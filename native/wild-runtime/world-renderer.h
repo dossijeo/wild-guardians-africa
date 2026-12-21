@@ -1,8 +1,13 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <memory>
+#include <atomic>
 #include <string>
+#include <filesystem>
 #include "world-frame.h"
+
+// CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
+struct WorldPreparedAssets;
 
 class WorldRenderer {
   public:
@@ -12,6 +17,9 @@ class WorldRenderer {
     WorldRenderer &operator=(const WorldRenderer &) = delete;
     bool init(SDL_GPUDevice *, SDL_GPUTextureFormat);
     bool load(const WorldFrame &);
+    static std::shared_ptr<WorldPreparedAssets> readAssets(const WorldFrame &, const std::filesystem::path &,
+                                                            const std::shared_ptr<std::atomic_bool> &cancelled);
+    bool load(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);
     bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.

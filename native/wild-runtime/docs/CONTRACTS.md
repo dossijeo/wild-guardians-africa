@@ -27,3 +27,9 @@ El componente aislado `TutorialPresentation` recibe publicaciones ordenadas. Ide
 - Seleccionar voz por identidad de lectura, variante e idioma. Una nueva notificación del mismo estado no reinicia un clip. Si se confirma antes del final, interrumpir una sola vez e ignorar señales tardías del clip viejo.
 - El texto y el gesto manual funcionan sin sonido. El fin de voz puede solicitar el cierre automático de esa lectura si sigue vigente. La autoridad no espera a un decodificador y puede ejecutarse sin audio.
 - Comprobar ES y EN desde introducción, construcción, primera siembra, contratación temprana y mensaje siguiente hasta guardar y reabrir. Repetir con rechazo, pausa, salida al menú y sin dispositivo. Comprobar también reanudación del ambiente y límites de voces simultáneas.
+
+## Componentes disponibles desde 11c
+
+El adaptador acepta el campo tutorial en start con enabled=true, seen e idioma language (es o en). Sin ese campo mantiene la partida anterior. tutorialPresent, tutorialUpdate y tutorialDismiss operan en la autoridad. La respuesta tutorial incluye presentation, profileRecords y value. Guardar los registros devueltos en cada respuesta antes de sustituirlos por los de la siguiente.
+
+El panel recibe una lectura confirmada y devuelve un ticket al solicitar cierre. El reproductor carga WAV en un único hilo auxiliar. Su estado ended estima el vaciado con dos períodos de margen del dispositivo. En el control SDL dummy se verificaron interrupción, suspensión y final natural. No acredita sonido físico ni autoriza un cambio de estado del juego.

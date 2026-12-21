@@ -16,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <random>
+#include <future>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -443,6 +444,26 @@ int main() {
                 return 1;
             if (measure)
                 reportMemory("first-frame", elapsedMs(start));
+            if (!measure) {
+                // Both paths must give identical pixels at a fixed time. Try again after cancellation.
+                const auto dir = std::filesystem::u8path(SDL_GetBasePath());
+                auto stop = std::make_shared<std::atomic_bool>(true);
+                try {
+                    WorldRenderer::readAssets(frame, dir, stop);
+                    throw std::logic_error("Cancelled world published");
+                } catch (const std::runtime_error &) {
+                    SDL_ClearError();
+                }
+                stop->store(false);
+                r.renderer.close();
+                auto draft = std::async(std::launch::async, [&] {
+                    return WorldRenderer::readAssets(frame, dir, stop);
+                });
+                if (!r.renderer.load(frame, draft.get()) || !capture(r, camera, moved) || moved != first) {
+                    fail("Cambio de imagen al preparar el mundo en segundo plano", r.renderer.error);
+                    return 1;
+                }
+            }
             if (biome == 0) {
                 // Isolate skinning: same camera, illumination, water and wind.
                 // Both samples must differ from a static pose at the same spot.

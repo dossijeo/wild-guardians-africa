@@ -36,7 +36,7 @@ static void test() {
     LivePipe host;
     host.open();
     auto s = run(host, {{"action", "start"}, {"snapshot", fresh.snapshot}});
-    check(s.at("day") == 1 && !s.at("center") && s.at("actors").empty(), "Unexpected opening");
+    check(!s.contains("tutorial") && s.at("day") == 1 && !s.at("center") && s.at("actors").empty(), "Unexpected opening");
     s = run(host, {{"action", "recommended"}});
     check(s.at("center") && s.at("note") == "", "Recommended center");
     const auto cash = s.at("money");
@@ -120,6 +120,25 @@ static void test() {
     check(restored.at("defense") == defended.at("defense") && restored.at("placed") == defended.at("placed"),
           "Defenses changed after loading");
     host.close();
+    std::string firstLanguage;
+    for (const char *language : {"es", "en"}) {
+        host.open();
+        const Json options = {{"enabled",true},{"seen",Json::array()},{"language",language}};
+        auto state = run(host, {{"action","start"},{"snapshot",fresh.snapshot},{"tutorial",options}});
+        const auto intro = state.at("tutorial").at("presentation");
+        const auto text = intro.at("text").get<std::string>();
+        check(intro.at("id") == "basic.introduction" && !text.empty() && text != firstLanguage, "Tutorial translation");
+        firstLanguage = text;
+        auto stale = run(host, {{"action","tutorialDismiss"},{"messageId","basic.center"}});
+        const auto &rejected = stale.at("tutorial");
+        check(rejected.at("value")==false && rejected.at("presentation")==intro &&
+              rejected.at("profileRecords").empty(), "Stale tutorial identity");
+        auto accepted = run(host, {{"action","tutorialDismiss"},{"messageId",intro.at("id")}});
+        const auto &confirmed = accepted.at("tutorial");
+        check(confirmed.at("value")==true && confirmed.at("profileRecords")==Json::array({"basic.introduction"})
+              && confirmed.at("presentation").at("id")=="basic.center", "Tutorial continuation");
+        host.close();
+    }
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "slots");

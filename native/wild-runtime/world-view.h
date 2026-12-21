@@ -7,7 +7,12 @@
 #include <stdexcept>
 
 class WorldView {
-    BackgroundJob<std::unique_ptr<WorldFrame>> worker;
+    struct Draft {
+        std::unique_ptr<WorldFrame> frame;
+        std::shared_ptr<WorldPreparedAssets> assets;
+    };
+    BackgroundJob<std::unique_ptr<Draft>> worker;
+    std::shared_ptr<std::atomic_bool> loadCancelled;
     std::unique_ptr<WorldFrame> frame;
     WorldControls controls;
     LiveWorld live;
@@ -21,10 +26,18 @@ class WorldView {
     bool fresh() const { return card.fresh; }
     bool ready() const { return bool(frame); }
     void begin(const Campaign &snapshot, float night) {
-        worker.start(std::packaged_task<std::unique_ptr<WorldFrame>()>([game = snapshot, night] {
-            auto result = std::make_unique<WorldFrame>(generateWorld(game));
-            populateWorld(*result, game);
-            result->night = night;
+        if (loadCancelled) loadCancelled->store(true, std::memory_order_relaxed);
+        loadCancelled = std::make_shared<std::atomic_bool>(false);
+        const auto cancelled = loadCancelled;
+        const char *base = SDL_GetBasePath();
+        if (!base) throw std::runtime_error(SDL_GetError());
+        const auto dir = std::filesystem::u8path(base);
+        worker.start(std::packaged_task<std::unique_ptr<Draft>()>([game = snapshot, night, dir, cancelled] {
+            auto result = std::make_unique<Draft>();
+            result->frame = std::make_unique<WorldFrame>(generateWorld(game));
+            populateWorld(*result->frame, game);
+            result->frame->night = night;
+            result->assets = WorldRenderer::readAssets(*result->frame, dir, cancelled);
             return result;
         }));
     }
@@ -33,11 +46,12 @@ class WorldView {
         auto result = worker.poll();
         if (!result)
             return;
-        if (!renderer.load(*result))
+        if (!renderer.load(*result->frame, std::move(result->assets)))
             throw std::runtime_error(renderer.error);
-        SDL_Log("world biome=%d chunks=%zu items=%zu focus=(%.2f,%.2f,%.2f) night=%.2f", result->biome,
-                result->chunks.size(), result->items.size(), result->x, result->y, result->z, result->night);
-        frame = std::move(result);
+        auto &ready = *result->frame;
+        SDL_Log("world biome=%d chunks=%zu items=%zu focus=(%.2f,%.2f,%.2f) night=%.2f", ready.biome,
+                ready.chunks.size(), ready.items.size(), ready.x, ready.y, ready.z, ready.night);
+        frame = std::move(result->frame);
     }
     void open(Campaign snapshot, Preferences settings, bool fresh, const Profile &profile) {
         card.open(std::move(snapshot), settings, fresh);
@@ -51,7 +65,9 @@ class WorldView {
     void suspend(bool paused) { live.suspend(paused); }
     void close() {
         live.close();
+        if (loadCancelled) loadCancelled->store(true, std::memory_order_relaxed);
         worker.cancel();
+        loadCancelled.reset();
         controls = WorldControls{};
         renderer.close();
         frame.reset();

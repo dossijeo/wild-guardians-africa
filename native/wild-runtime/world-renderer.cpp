@@ -204,7 +204,8 @@ SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profil
     code->Release();
     return out;
 }
-bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum) {
+bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum,
+               const std::atomic_bool *cancelled) {
     LoadReadScope timing(path);
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f)
@@ -213,8 +214,15 @@ bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, siz
     if (len < 0 || static_cast<uint64_t>(len) > maximum)
         return false;
     f.seekg(0);
+    if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
     out.resize(static_cast<size_t>(len));
-    return bool(f.read(reinterpret_cast<char *>(out.data()), static_cast<std::streamsize>(out.size())));
+    for (size_t offset = 0; offset < out.size();) {
+        if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
+        const size_t count = std::min<size_t>(1024 * 1024, out.size() - offset);
+        if (!f.read(reinterpret_cast<char *>(out.data() + offset), std::streamsize(count))) return false;
+        offset += count;
+    }
+    return true;
 }
 // Plan a single upload without duplicating all pixels and geometry on the heap.
 // D3D12 can copy RGBA8 rows directly from 512-byte offsets with 256-byte pitch.
@@ -418,9 +426,9 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
 // Appends one validated WGL1 package; the scene owns the resulting arrays.
 bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std::vector<Texture> &textures,
                std::unordered_map<std::string, size_t> &byName, std::vector<uint8_t> &verts,
-               std::vector<uint8_t> &inds) {
+               std::vector<uint8_t> &inds, const std::atomic_bool *cancelled) {
     std::vector<uint8_t> data;
-    if (!readBytes(path, data, 256 * 1024 * 1024) || data.size() < 24)
+    if (!readBytes(path, data, 256 * 1024 * 1024, cancelled) || data.size() < 24)
         return SDL_SetError("No se pudo leer recurso WGL del mundo");
     auto u32 = [&](size_t p) -> uint32_t {
         return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
@@ -479,6 +487,50 @@ bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std
 }
 } // namespace
 
+// CPU-only. Decode each package before opening the next one so raw WGL
+// files do not accumulate. No GPU handle is created until loadFrame.
+struct WorldPreparedAssets {
+    int biome = -1, culture = -1;
+    bool water = false;
+    std::vector<Mesh> meshes;
+    std::vector<Texture> textures;
+    std::unordered_map<std::string, size_t> byName;
+    std::vector<uint8_t> vertexData, indexData;
+    size_t daySky = 0, nightSky = 0, dayEnvironment = 0, nightEnvironment = 0, slopeTexture = 0;
+    bool prepare(const WorldFrame &frame, const std::filesystem::path &dir, const std::atomic_bool *cancelled) {
+        biome = frame.biome;
+        culture = frame.culture;
+        water = std::any_of(frame.chunks.begin(), frame.chunks.end(), [](const WorldChunk &c) { return !c.water.empty(); });
+        if (!appendWGL(dir / "wild-labs.wgl", meshes, textures, byName, vertexData, indexData, cancelled) ||
+            !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), meshes, textures, byName,
+                       vertexData, indexData, cancelled) ||
+            !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), meshes, textures,
+                       byName, vertexData, indexData, cancelled))
+            return false;
+        const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
+                                     bool panorama = false) {
+            Texture t;
+            t.w = width;
+            t.h = height;
+            t.panorama = panorama;
+            const size_t bytes = size_t(t.w) * t.h * 4;
+            if (!readBytes(dir / "world" / name, t.pixels, bytes, cancelled) || t.pixels.size() != bytes)
+                return SDL_SetError("Invalid world texture: %s", name);
+            id = textures.size();
+            textures.push_back(std::move(t));
+            return true;
+        };
+        if (!loadTexture("sky-day.rgba", daySky, 2048, 1024, true) ||
+            !loadTexture("sky-night.rgba", nightSky, 2048, 1024, true))
+            return false;
+        if (water && (!loadTexture("environment-day.rgba", dayEnvironment, 256, 128) ||
+                                   !loadTexture("environment-night.rgba", nightEnvironment, 256, 128) ||
+                                   !loadTexture("water-slope.rgba", slopeTexture, 256, 256)))
+            return false;
+        return true;
+    }
+};
+
 struct WorldRenderer::Impl {
     Meadow meadow;
     SDL_GPUDevice *gpu = nullptr;
@@ -528,7 +580,7 @@ struct WorldRenderer::Impl {
     bool loaded = false, prepared = false, sunDirty = false;
     bool pipelines();
     bool resize(Uint32, Uint32);
-    bool loadFrame(const WorldFrame &);
+    bool loadFrame(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
     bool updateSun(SDL_GPUCommandBuffer *);
@@ -548,7 +600,7 @@ struct WorldRenderer::Impl {
     void destroy();
 };
 
-bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
+bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<WorldPreparedAssets> assets) {
     LoadTraceScope timing;
     if (frame.biome < 0 || frame.biome > 5 || frame.culture < 0 || frame.culture > 4 ||
         !finite(frame.night) || frame.night < 0 || frame.night > 1 || frame.chunks.empty() ||
@@ -581,33 +633,24 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
         vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
     }
     const auto dir = std::filesystem::u8path(base);
-    std::vector<uint8_t> vertexData, indexData;
-    if (!appendWGL(dir / "wild-labs.wgl", meshes, textures, byName, vertexData, indexData) ||
-        !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), meshes, textures, byName,
-                   vertexData, indexData) ||
-        !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), meshes, textures,
-                   byName, vertexData, indexData))
-        return false;
+    if (!assets) {
+        assets = std::make_shared<WorldPreparedAssets>();
+        if (!assets->prepare(frame, dir, nullptr)) return false;
+    }
+    meshes = std::move(assets->meshes);
+    textures = std::move(assets->textures);
+    byName = std::move(assets->byName);
+    auto vertexData = std::move(assets->vertexData);
+    auto indexData = std::move(assets->indexData);
+    daySky = assets->daySky;
+    nightSky = assets->nightSky;
+    dayEnvironment = assets->dayEnvironment;
+    nightEnvironment = assets->nightEnvironment;
+    slopeTexture = assets->slopeTexture;
     auto ground = byName.find("ground");
     if (ground == byName.end())
         return SDL_SetError("Falta textura de suelo del bioma");
     groundTexture = meshes[ground->second].texture;
-    const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
-                                 bool panorama = false) {
-        Texture t;
-        t.w = width;
-        t.h = height;
-        t.panorama = panorama;
-        const size_t bytes = size_t(t.w) * t.h * 4;
-        if (!readBytes(dir / "world" / name, t.pixels, bytes) || t.pixels.size() != bytes)
-            return SDL_SetError("Invalid world texture: %s", name);
-        id = textures.size();
-        textures.push_back(std::move(t));
-        return true;
-    };
-    if (!loadTexture("sky-day.rgba", daySky, 2048, 1024, true) ||
-        !loadTexture("sky-night.rgba", nightSky, 2048, 1024, true))
-        return false;
     waterSeed = frame.seed ? frame.seed : 42;
     if (!waterData.empty()) {
         const auto &bed = frame.bed;
@@ -622,10 +665,6 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
         t.pixels = bed.pixels;
         textures.push_back(std::move(t));
     }
-    if (!waterData.empty() && (!loadTexture("environment-day.rgba", dayEnvironment, 256, 128) ||
-                               !loadTexture("environment-night.rgba", nightEnvironment, 256, 128) ||
-                               !loadTexture("water-slope.rgba", slopeTexture, 256, 256)))
-        return false;
     if (!byName.count("tuft") || !byName.count("verge"))
         return SDL_SetError("Missing village vegetation");
     meadow.meshes[0] = ground->second;
@@ -1159,13 +1198,33 @@ bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     error.clear();
     return true;
 }
-bool WorldRenderer::load(const WorldFrame &frame) {
+std::shared_ptr<WorldPreparedAssets> WorldRenderer::readAssets(const WorldFrame &frame,
+    const std::filesystem::path &dir, const std::shared_ptr<std::atomic_bool> &cancelled) {
+    if (frame.biome < 0 || frame.biome > 5 || frame.culture < 0 || frame.culture > 4)
+        throw std::runtime_error("Datos del mundo inválidos");
+    const auto start = LoadTrace::Clock::now();
+    auto assets = std::make_shared<WorldPreparedAssets>();
+    if (!assets->prepare(frame, dir, cancelled.get())) throw std::runtime_error(SDL_GetError());
+    if (cancelled && cancelled->load(std::memory_order_relaxed)) throw std::runtime_error("Carga cancelada");
+    const char *target = SDL_getenv("WG_FRAME_TRACE");
+    if (target && *target)
+        std::fprintf(stderr, "WG_LOAD_PREFETCH read_decode_cpu_ms=%.3f\n",
+                     LoadTrace::ns(start, LoadTrace::Clock::now()) / 1e6);
+    return assets;
+}
+bool WorldRenderer::load(const WorldFrame &frame) { return load(frame, {}); }
+bool WorldRenderer::load(const WorldFrame &frame, std::shared_ptr<WorldPreparedAssets> assets) {
+    if (assets && (assets.use_count() != 1 || assets->biome != frame.biome || assets->culture != frame.culture ||
+        assets->water != std::any_of(frame.chunks.begin(), frame.chunks.end(), [](const WorldChunk &c) { return !c.water.empty(); }))) {
+        error = "Recursos del mundo compartidos o incompatibles";
+        return false;
+    }
     if (!impl) {
         error = "Renderer del mundo no inicializado";
         return false;
     }
     impl->clearScene();
-    if (!impl->loadFrame(frame)) {
+    if (!impl->loadFrame(frame, std::move(assets))) {
         error = SDL_GetError();
         impl->clearScene();
         return false;

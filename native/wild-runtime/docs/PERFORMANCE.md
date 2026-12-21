@@ -57,3 +57,18 @@ Con `WG_FRAME_TRACE` activo, la salida de diagnóstico incluye una línea `WG_LO
 | Resto y liberación | 8,48 |
 
 Se miden llamadas en CPU, incluidas posibles esperas. La finalización en GPU y el tiempo para adquirir la siguiente imagen son independientes. No se deduce una mejora de rendimiento de la diferencia entre las dos muestras. La segunda sesión tuvo 757 intervalos de mundo, p99 de 41,65 ms y 24 con actores pendientes.
+
+## Lote 11c · carga en segundo plano
+
+Mismo recorrido D3D12 a 1280×720. La tarea de generación del mundo leyó y decodificó los WGL, cielo y entorno en 88,83 ms. Procesó un paquete cada vez. La ventana recibió las tablas por movimiento y mantuvo la creación de recursos gráficos. WG_LOAD_PREFETCH mide la tarea de fondo y puede solaparse con el dibujo del jardín.
+
+| Medición | 11b | 11c |
+| --- | ---: | ---: |
+| Tiempo en loadFrame del hilo de ventana | 241,37 ms | 135,66 ms |
+| Mayor intervalo del jardín | 242,87 ms | 154,15 ms |
+| p99 de intervalos de mundo | 41,65 ms | 42,27 ms |
+| Pico de conjunto de trabajo del EXE | 541,03 MiB | 539,95 MiB |
+
+La ventana aún dedicó 37,83 ms a preparación, 36,55 ms a creación gráfica, 48,26 ms a transferencia en CPU, 4,22 ms al envío y 8,79 ms al resto. Hubo 761 intervalos de mundo, 26 con actores pendientes, y un guardado con dos trabajadores a 19,604 s. Una ejecución por versión no establece una reducción sostenida del consumo o del p99. El pico excluye el proceso de simulación y la VRAM.
+
+El control fuera de pantalla compara píxeles de la primera imagen en cada bioma con y sin preparación en segundo plano a tiempo fijo. Comprueba también cancelación solicitada antes de leer y carga posterior. Falta medir cancelación durante una lectura y transferencias con GPU en vuelo.

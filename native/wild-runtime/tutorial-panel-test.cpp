@@ -1,0 +1,124 @@
+#include "tutorial-panel.h"
+#include <fstream>
+#include <iostream>
+#include <cstring>
+#include <vector>
+#include <json.hpp>
+struct Record {
+    std::string id, variant, lang, text;
+};
+static bool check(bool v, const char *s) {
+    if (!v)
+        std::cerr << "FAIL " << s << '\n';
+    return v;
+}
+#define CHECK(x)                                                                                             \
+    do {                                                                                                     \
+        if (!check(!!(x), #x))                                                                               \
+            return 1;                                                                                        \
+    } while (false)
+static unsigned u32(const unsigned char *p) {
+    return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24;
+}
+static bool atlas(WildUI &ui, const char *path) {
+    std::ifstream f(path, std::ios::binary);
+    unsigned char h[20];
+    if (!f.read((char *)h, 20))
+        return false;
+    ui.width = u32(h + 8);
+    ui.height = u32(h + 12);
+    unsigned count = u32(h + 16);
+    if (count > 10000)
+        return false;
+    for (unsigned i = 0; i < count; i++) {
+        unsigned char row[64];
+        if (!f.read((char *)row, 64))
+            return false;
+        std::size_t n = 0;
+        while (n < 36 && row[n])
+            ++n;
+        float a, b, c;
+        unsigned u = u32(row + 52);
+        std::memcpy(&a, &u, 4);
+        u = u32(row + 56);
+        std::memcpy(&b, &u, 4);
+        u = u32(row + 60);
+        std::memcpy(&c, &u, 4);
+        ui.entries.emplace(std::string((char *)row, n), WildUI::Entry{u32(row + 36), u32(row + 40),
+                                                                      u32(row + 44), u32(row + 48), a, b, c});
+    }
+    return true;
+}
+int main(int argc, char **argv) {
+    CHECK(argc == 3);
+    std::ifstream input(argv[2]);
+    const auto index = nlohmann::json::parse(input);
+    std::vector<Record> records;
+    for (const auto &item : index.at("records"))
+        records.push_back({item.at("id"), item.at("variant"), item.at("language"), item.at("text")});
+    CHECK(records.size() == 40);
+    WildUI ui;
+    CHECK(atlas(ui, argv[1]));
+    CHECK(ui.entries.count("panel"));
+    CHECK(ui.entries.count("b65"));
+    for (auto size : std::vector<std::pair<int, int>>{{1280, 720}, {740, 360}, {390, 844}})
+        for (const auto &record : records) {
+            TutorialPresentation p;
+            p.apply(TutorialView{record.id, record.variant, record.lang, record.text, true});
+            TutorialPanel panel(p);
+            panel.resize(size.first, size.second);
+            ui.begin();
+            panel.draw(ui);
+            CHECK(!ui.vertices.empty());
+            auto rect = panel.panel(), button = panel.button();
+            CHECK(rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= size.first &&
+                  rect.y + rect.h <= size.second);
+            CHECK(button.x >= rect.x && button.y + button.h <= rect.y + rect.h);
+            CHECK(panel.pageCount() > 0);
+            std::string collected;
+            for (auto &page : panel.pages()) {
+                CHECK(!page.empty());
+                CHECK(rect.y + 54 + (page.size() - 1) * 22 + 9 < button.y);
+                for (auto &line : page) {
+                    if (!collected.empty())
+                        collected += ' ';
+                    collected += line;
+                }
+            }
+            CHECK(collected == record.text);
+            SDL_Event key{};
+            key.type = SDL_EVENT_KEY_DOWN;
+            key.key.key = SDLK_RETURN;
+            for (int i = 1; i < panel.pageCount(); i++) {
+                CHECK(!panel.event(key));
+                CHECK(panel.page() == i);
+            }
+            auto request = panel.event(key);
+            CHECK(request);
+            CHECK(p.waiting());
+            CHECK(!panel.event(key));
+            CHECK(p.view()->text == record.text);
+            CHECK(p.resolved(request->ticket));
+            CHECK(p.view()->text == record.text);
+        }
+    TutorialPresentation p;
+    p.apply(TutorialView{"intro", "", "es", "Texto", true});
+    TutorialPanel panel(p);
+    panel.resize(390, 844);
+    auto b = panel.button();
+    SDL_Event down{};
+    down.type = SDL_EVENT_FINGER_DOWN;
+    down.tfinger.fingerID = 11;
+    down.tfinger.x = (b.x + 10) / 390;
+    down.tfinger.y = (b.y + 10) / 844;
+    CHECK(!panel.event(down));
+    SDL_Event up = down;
+    up.type = SDL_EVENT_FINGER_UP;
+    up.tfinger.fingerID = 12;
+    CHECK(!panel.event(up));
+    up.tfinger.fingerID = 11;
+    CHECK(panel.event(up));
+    CHECK(!panel.event(up));
+    std::cout << "real WildUI and tutorial text checks passed\n";
+    return 0;
+}

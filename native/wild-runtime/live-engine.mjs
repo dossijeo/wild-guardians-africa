@@ -19,6 +19,7 @@ import villages from 'game/public/content/villages.json';
 import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
 import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
+import {translate as translateTutorial} from 'game/public/i18n/catalog.js';
 
 // The simulation may request only its own immutable local physics data.
 const allowed=new Set(['/content/worker-center-templates.json','/content/destruction.json',
@@ -96,6 +97,15 @@ async function execute(command){
  return reply;
 }
 let palettes=[],gesture=null;
+let tutorialEnabled=false,tutorialLanguage='es',tutorialPresentation=null,tutorialResult=null,tutorialRecords=[];
+function acceptTutorial(data){
+ if(!data||!Array.isArray(data.profileRecords))throw Error('Invalid tutorial response');
+ tutorialPresentation=data.presentation??null;tutorialResult=data.value;tutorialRecords.push(...data.profileRecords);
+}
+function tutorialProjection(){
+ const p=tutorialPresentation;
+ return {presentation:p?{...p,text:translateTutorial(p.text,tutorialLanguage)}:null,profileRecords:[...tutorialRecords],value:tutorialResult};
+}
 function view(note='',extra={}){
  const s=game,center=s.structures.find(x=>x.kind==='center'&&x.status==='intact');
  const {n,d}=s.ledger.balance;
@@ -108,15 +118,31 @@ function view(note='',extra={}){
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:actors(s),result:s.result,placed,note,
-  defense:defenseView(s),palettes,gesture,...extra};
+  defense:defenseView(s),palettes,gesture,...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
- if(action==='start')await begin(input.snapshot);
+ tutorialRecords=[];tutorialResult=null;
+ if(action==='start'){
+  if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
+  await begin(input.snapshot);
+  if(input.tutorial?.enabled===true){
+   tutorialEnabled=true;tutorialLanguage=input.tutorial.language;
+   const initial=await execute({kind:'tutorialStart',seen:input.tutorial.seen});
+   game=JSON.parse(initial.liveSnapshot??initial.snapshot);acceptTutorial(initial.value);
+  }
+ }
  if(!authority)throw Error('No campaign');
  let command;
  switch(action){
   case 'start': command={kind:'snapshot'};break;
+  case 'tutorialUpdate':case 'tutorialPresent':case 'tutorialDismiss':{
+   if(!tutorialEnabled)throw Error('Tutorial not enabled');
+   const narrating=input.narrating??null;
+   command=action==='tutorialDismiss'?{kind:'tutorialCommand',action:'dismiss',automatic:input.automatic===true,messageId:input.messageId,variant:input.variant||null,narrating}:
+    {kind:'tutorialCommand',action:action==='tutorialUpdate'?'update':'present',narrating};
+   break;
+  }
   case 'advance':
    if(game.pauses.length||game.result)return view();
    command={kind:'advance',seconds:input.seconds,steps:1,nightFastForward:false};break;
@@ -148,9 +174,14 @@ async function submit(input){
  }
  let reply=await execute(command);
  game=JSON.parse(reply.liveSnapshot??reply.snapshot);
+ if(action==='tutorialUpdate'||action==='tutorialPresent'||action==='tutorialDismiss')acceptTutorial(reply.value);
  if(action==='plant'&&reply.value&&game.initialPreparation&&!game.pauses.includes('hiring')){
   reply=await execute({kind:'openInitialHiring'});
   game=JSON.parse(reply.liveSnapshot??reply.snapshot);
+ }
+ if(tutorialEnabled&&!['start','tutorialUpdate','tutorialPresent','tutorialDismiss'].includes(action)){
+  const updated=await execute({kind:'tutorialCommand',action:'update',narrating:input.narrating??null});
+  game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
  palettes=await confirmedPalettes(reply,game);
  // Start a gesture only for an accepted command, never when reopening a save.
