@@ -1,4 +1,7 @@
 #define SDL_MAIN_HANDLED
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <windows.h>
@@ -7,8 +10,9 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <algorithm>
 
-#include "landscape.h"
+#include "menu-renderer.h"
 
 namespace {
 
@@ -20,9 +24,7 @@ bool fail(const char* operation) {
 struct App {
     SDL_Window* window = nullptr;
     SDL_GPUDevice* gpu = nullptr;
-    SDL_GPUGraphicsPipeline* pipeline = nullptr;
-    SDL_GPUShader* vertex = nullptr;
-    SDL_GPUShader* fragment = nullptr;
+    MenuRenderer menu;
     bool initialized = false;
     bool claimed = false;
     bool idleWaited = false;
@@ -36,9 +38,7 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
-            if (pipeline) SDL_ReleaseGPUGraphicsPipeline(gpu, pipeline);
-            if (vertex) SDL_ReleaseGPUShader(gpu, vertex);
-            if (fragment) SDL_ReleaseGPUShader(gpu, fragment);
+            menu.release();
             if (claimed) SDL_ReleaseWindowFromGPUDevice(gpu, window);
             SDL_DestroyGPUDevice(gpu);
         }
@@ -47,44 +47,12 @@ struct App {
     }
 };
 
-SDL_GPUShader* compileShader(SDL_GPUDevice* gpu, const char* entry,
-                             const char* profile, SDL_GPUShaderStage stage,
-                             Uint32 uniformCount) {
-    ID3DBlob* code = nullptr;
-    ID3DBlob* diagnostics = nullptr;
-    HRESULT result = D3DCompile(landscapeShader, std::strlen(landscapeShader),
-        "landscape.hlsl", nullptr, nullptr, entry, profile,
-        D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diagnostics);
-    if (FAILED(result)) {
-        std::fprintf(stderr, "ERROR D3DCompile %s (0x%08lx): %s\n", entry,
-            static_cast<unsigned long>(result), diagnostics
-                ? static_cast<const char*>(diagnostics->GetBufferPointer())
-                : "no compiler diagnostic");
-        if (diagnostics) diagnostics->Release();
-        if (code) code->Release();
-        return nullptr;
-    }
-    if (diagnostics) diagnostics->Release();
-
-    SDL_GPUShaderCreateInfo info{};
-    info.code = static_cast<const Uint8*>(code->GetBufferPointer());
-    info.code_size = code->GetBufferSize();
-    info.entrypoint = entry;
-    info.format = SDL_GPU_SHADERFORMAT_DXBC;
-    info.stage = stage;
-    info.num_uniform_buffers = uniformCount;
-    SDL_GPUShader* output = SDL_CreateGPUShader(gpu, &info);
-    code->Release();
-    if (!output) fail("SDL_CreateGPUShader");
-    return output;
-}
-
 bool initialize(App& app) {
     SDL_SetMainReady();
     if (!SDL_Init(SDL_INIT_VIDEO)) return fail("SDL_Init");
     app.initialized = true;
-    app.window = SDL_CreateWindow("Wild Guardians", 1280, 720,
-        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    app.window =
+        SDL_CreateWindow("Wild Guardians", 1280, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!app.window) return fail("SDL_CreateWindow");
 
     app.gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXBC, false, "direct3d12");
@@ -106,30 +74,16 @@ bool initialize(App& app) {
     SDL_ClearError();
     if (!SDL_ClaimWindowForGPUDevice(app.gpu, app.window)) {
         const char* error = SDL_GetError();
-        if (!error || !*error)
-            SDL_SetError("No se pudo asociar la ventana al dispositivo D3D12");
+        if (!error || !*error) SDL_SetError("No se pudo asociar la ventana al dispositivo D3D12");
         return fail("SDL_ClaimWindowForGPUDevice");
     }
     app.claimed = true;
 
-    app.vertex = compileShader(app.gpu, "vs_main", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0);
-    if (!app.vertex) return false;
-    app.fragment = compileShader(app.gpu, "ps_main", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
-    if (!app.fragment) return false;
-
-    SDL_GPUColorTargetDescription color{};
-    color.format = SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window);
-    SDL_GPUGraphicsPipelineCreateInfo pipeline{};
-    pipeline.vertex_shader = app.vertex;
-    pipeline.fragment_shader = app.fragment;
-    pipeline.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    pipeline.target_info.color_target_descriptions = &color;
-    pipeline.target_info.num_color_targets = 1;
-    pipeline.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    pipeline.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-    pipeline.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    app.pipeline = SDL_CreateGPUGraphicsPipeline(app.gpu, &pipeline);
-    return app.pipeline != nullptr || fail("SDL_CreateGPUGraphicsPipeline");
+    WildAssets assets;
+    if (!assets.load()) return false;
+    if (!app.menu.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window), assets))
+        return fail("carga de recursos o creación del renderer");
+    return true;
 }
 
 } // namespace
@@ -137,7 +91,8 @@ bool initialize(App& app) {
 int main(int argc, char** argv) {
     bool smoke = false;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--smoke") == 0) smoke = true;
+        if (std::strcmp(argv[i], "--smoke") == 0)
+            smoke = true;
         else {
             std::fprintf(stderr, "Uso: wild-native [--smoke]\n");
             return 2;
@@ -152,14 +107,44 @@ int main(int argc, char** argv) {
     unsigned submissions = 0;
     Uint32 initialWidth = 0, initialHeight = 0;
     const Uint64 start = SDL_GetTicks();
+    Uint64 previous = start;
+    float time = 0, yaw = 0, pitch = 0, zoom = 1;
+    bool paused = false;
 
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
-                (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)) running = false;
+                (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE))
+                running = false;
+            if (event.type == SDL_EVENT_KEY_DOWN) {
+                switch (event.key.key) {
+                case SDLK_R:
+                    if (!event.key.repeat) {
+                        yaw = 0;
+                        pitch = 0;
+                        zoom = 1;
+                    }
+                    break;
+                case SDLK_SPACE:
+                    if (!event.key.repeat) paused = !paused;
+                    break;
+                default:
+                    break;
+                }
+            }
+            if (event.type == SDL_EVENT_MOUSE_WHEEL)
+                zoom = std::clamp(zoom * std::exp(-event.wheel.y * .10f), .55f, 1.8f);
         }
         if (!running) break;
+        const Uint64 now = SDL_GetTicks();
+        const float dt = std::min(float(now - previous) * .001f, .1f);
+        const bool* keys = SDL_GetKeyboardState(nullptr);
+        yaw += (float(keys[SDL_SCANCODE_RIGHT]) - float(keys[SDL_SCANCODE_LEFT])) * .8f * dt;
+        pitch = std::clamp(
+            pitch + (float(keys[SDL_SCANCODE_UP]) - float(keys[SDL_SCANCODE_DOWN])) * .25f * dt, -.2f, .4f);
+        if (!paused) time += dt;
+        previous = now;
         if (smoke && SDL_GetTicks() - start > 20000) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
@@ -170,7 +155,10 @@ int main(int argc, char** argv) {
         }
 
         SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
-        if (!cmd) { fail("SDL_AcquireGPUCommandBuffer"); return 1; }
+        if (!cmd) {
+            fail("SDL_AcquireGPUCommandBuffer");
+            return 1;
+        }
         SDL_GPUTexture* target = nullptr;
         Uint32 width = 0, height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, app.window, &target, &width, &height)) {
@@ -180,12 +168,16 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!target) {
-            if (!SDL_CancelGPUCommandBuffer(cmd)) { fail("SDL_CancelGPUCommandBuffer"); return 1; }
+            if (!SDL_CancelGPUCommandBuffer(cmd)) {
+                fail("SDL_CancelGPUCommandBuffer");
+                return 1;
+            }
             SDL_Delay(16);
             continue;
         }
         if (!initialWidth) {
-            initialWidth = width; initialHeight = height;
+            initialWidth = width;
+            initialHeight = height;
             std::printf("size_initial=%ux%u\n", width, height);
         }
         if (resized && (width != initialWidth || height != initialHeight) && !resizeObserved) {
@@ -193,31 +185,24 @@ int main(int argc, char** argv) {
             std::printf("size_resized=%ux%u\n", width, height);
         }
 
-        SDL_GPUColorTargetInfo color{};
-        color.texture = target;
-        color.load_op = SDL_GPU_LOADOP_CLEAR;
-        color.store_op = SDL_GPU_STOREOP_STORE;
-        color.clear_color = {0, 0, 0, 1};
-        SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr);
-        if (!pass) {
+        if (!app.menu.draw(cmd, target, width, height, time, yaw, pitch, zoom)) {
             const std::string original = SDL_GetError();
-            SDL_SubmitGPUCommandBuffer(cmd);
-            std::fprintf(stderr, "ERROR SDL_BeginGPURenderPass: %s\n", original.c_str());
+            // The swapchain texture is already acquired: SDL requires submission.
+            if (!SDL_SubmitGPUCommandBuffer(cmd))
+                std::fprintf(stderr, "ERROR al enviar comando tras fallo: %s\n", SDL_GetError());
+            std::fprintf(stderr, "ERROR dibujo del menú: %s\n", original.c_str());
             return 1;
         }
-        struct Uniform { float width, height, time, padding; };
-        const Uniform uniforms{static_cast<float>(width), static_cast<float>(height),
-            static_cast<float>(SDL_GetTicks() - start) / 1000.0f, 0};
-        SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof(uniforms));
-        SDL_BindGPUGraphicsPipeline(pass, app.pipeline);
-        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-        SDL_EndGPURenderPass(pass);
-        if (!SDL_SubmitGPUCommandBuffer(cmd)) { fail("SDL_SubmitGPUCommandBuffer"); return 1; }
+        if (!SDL_SubmitGPUCommandBuffer(cmd)) {
+            fail("SDL_SubmitGPUCommandBuffer");
+            return 1;
+        }
         ++submissions;
 
         if (smoke && submissions == 3) {
             if (!SDL_SetWindowSize(app.window, 1024, 640) || !SDL_SyncWindow(app.window)) {
-                fail("smoke resize"); return 1;
+                fail("smoke resize");
+                return 1;
             }
             resized = true;
         }

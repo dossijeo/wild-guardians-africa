@@ -1,33 +1,43 @@
-# Wild Guardians · Fase 1 nativa
+# Wild Guardians · Tótem nativo
 
-Prototipo independiente para Windows x64. Crea una ventana SDL3 redimensionable y dibuja una sabana con SDL_GPU y Direct3D 12. El paisaje se calcula en un shader HLSL sobre un triángulo de pantalla completa. El programa solo acepta el controlador `direct3d12`.
+Fase 2 del prototipo para Windows x64. La escena muestra el santuario del menú sin botones ni rótulos. El programa presenta la geometría 3D del juego mediante SDL3, SDL_GPU y Direct3D 12. El ejecutable funciona sin WebView2, navegador, servidor, Node ni JavaScript.
 
-Esta fase comprueba la presentación gráfica. Todavía no carga el mundo, las partidas, el tótem ni Wild UI. No inicia servidor, JavaScript o WebView2.
+## Abrir la escena
 
-## Ejecutar
+Descomprime el ZIP en una carpeta y ejecuta `wild-native.exe`. Mantén a su lado `SDL3.dll` y `wild-menu.wgn`. Se requiere un controlador de Windows compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`. La consola indica el adaptador elegido y la geometría cargada.
 
-En el paquete portátil, mantén `wild-native.exe` y `SDL3.dll` juntos. Abre el ejecutable y redimensiona la ventana, minimízala y vuelve a abrirla. Pulsa Esc o usa el cierre de Windows para salir. La consola muestra el controlador y el adaptador comunicados por SDL.
+| Control | Acción |
+| --- | --- |
+| ← y → | Girar la cámara alrededor del tótem |
+| ↑ y ↓ | Cambiar la inclinación de la cámara |
+| Rueda | Acercar y alejar la cámara |
+| Espacio | Pausar o reanudar la animación |
+| R | Recuperar el encuadre inicial |
+| Esc o cierre de la ventana | Salir |
 
-Se necesita Windows x64 con Direct3D 12, un controlador compatible y el compilador de shaders del sistema (`D3DCompiler_47.dll`). No hay conmutación automática a otra API.
+El modelo original es estático. La cámara, las luces y las luciérnagas dan movimiento a la escena. Las flechas y la rueda funcionan también con la animación en pausa. El paisaje del valle y el primer plano son las dos ilustraciones del menú. El suelo usa su textura original. Esta fase se limita a la presentación del santuario. No lee partidas, modifica perfiles ni inicia la simulación.
 
-## Compilar
+El renderizador usa un búfer de profundidad, texturas con mipmaps y sombreado propio. Combina el sol de atardecer, luz ambiental, iluminación de las puertas y fuego con 43 luciérnagas. Cuatro de ellas iluminan la superficie a su paso. La sombra de contacto se calcula sobre el suelo. El prototipo aún carece de sombras solares proyectadas y de antialiasing de geometría.
 
-Usa CMake 3.21 o posterior, Ninja, un compilador C++17 y el SDK de SDL 3.4 para la misma arquitectura y familia de compilador. La prueba inicial utilizó [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22). Para MSVC usa el paquete VC de SDL y las herramientas del SDK de Windows.
+## Generar los recursos
 
-Desde la raíz del repositorio en PowerShell, con CMake, Ninja y el compilador en PATH, indica dónde descomprimiste el SDK. Ejemplo para LLVM-MinGW
+CMake ejecuta `convert-assets.cjs` en la compilación. Lee `public/content/menu.json` y usa el GLB indicado por `totem`, junto con `public/menu/art/sanctuary-*`. El modelo de referencia tiene 147.931 vértices y 85.356 triángulos. La altura se normaliza a 10 unidades como en `src/ui/wild-ui/totem.js`.
+
+El conversor admite el formato concreto del santuario del juego, una malla GLB 2.0 sin compresión, con una primitiva indexada, posiciones, normales y UV en coma flotante e índices de 32 bits. El paquete WGN2 v1 guarda los vértices intercalados, los índices y seis imágenes en RGBA8. Tres de ellas contienen el color base, las normales y los canales de oclusión, rugosidad y metalicidad. Los archivos generados quedan fuera de Git.
+
+## Compilar y comprobar
+
+Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
+
+Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en PATH, indica dónde descomprimiste el SDK. En un árbol parcial asigna a `$assets` la raíz del repositorio completo que contiene `public` y `node_modules`.
 
 ```powershell
+$assets = $PWD.Path
 $sdk = 'C:\SDK\SDL3-3.4.22\x86_64-w64-mingw32'
-cmake -S native/wild-runtime -B .cache/native-win -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk"
+cmake -S native/wild-runtime -B .cache/native-win -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DWILD_ASSET_ROOT=$assets"
 cmake --build .cache/native-win
 ctest --test-dir .cache/native-win --output-on-failure -V
-.\.cache\native-win\wild-native.exe
+.\.cache\native-win\bin\Release\wild-native.exe
 ```
 
-CMake copia la biblioteca dinámica de SDL junto al ejecutable. Ejecuta las pruebas en una sesión gráfica de Windows.
-
-## Verificación
-
-`wild-native.exe --smoke` abre la ventana y solicita un cambio de tamaño tras los primeros fotogramas. Exige que cambie el tamaño de la imagen de presentación y espera a que la GPU termine antes de indicar `smoke=ok`. Un fallo de inicialización, compilación de shaders o presentación produce un código de error. CTest impone un límite de 30 segundos.
-
-El número de envíos contabiliza los comandos aceptados por SDL. La comprobación visual se hace por separado. El renderizado avanzado del juego y las demás plataformas quedan fuera de esta prueba.
+Ejecuta la prueba en una sesión gráfica de Windows. `wild-native.exe --smoke` comprueba la inicialización de Direct3D 12, la creación de los recursos, varios envíos de renderizado y un cambio de tamaño. El proceso termina tras esperar a la GPU. La inspección visual y la comprobación de los controles se realizan por separado.
