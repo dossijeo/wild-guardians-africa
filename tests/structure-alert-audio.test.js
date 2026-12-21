@@ -14,7 +14,11 @@ const nav=clearNavigation();
 const flush=()=>new Promise(done=>setImmediate(done));
 function fixture(culture='mapungubwe',deferRaid=false){
  const state=Game.newGame({seed:712,culture,slotId:'alert-'+culture});Game.resume(state,'intro');state.ledger.balance=rational(10000);state.day=3;state.initialPreparation=false;state.tutorial.step='done';
- Game.placeStructure(state,'center',{x:4,z:0},nav);if(!deferRaid)spawnRaid(state,{group:['warthog']},nav);
+ Game.placeStructure(state,'center',{x:4,z:0},nav);
+ if(!deferRaid){
+  const plan=state.nightPlan={at:state.time,group:['warthog'],done:false};
+  plan.done=spawnRaid(state,plan,nav)!==false;
+ }
  return state;
 }
 function hit(state,target,animalIndex=0){
