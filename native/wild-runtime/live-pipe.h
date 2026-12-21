@@ -12,7 +12,7 @@ class LivePipe {
     SDL_IOStream *input = nullptr, *output = nullptr;
     std::string outgoing, incoming;
     size_t written = 0;
-    Uint64 deadline = 0;
+    Uint64 deadline = 0, openNs = 0;
     static constexpr size_t limit = 96u * 1024 * 1024;
     [[noreturn]] void fail(const char *what) {
         close();
@@ -41,9 +41,14 @@ class LivePipe {
         outgoing.clear();
         incoming.clear();
     }
+    Uint64 openNanoseconds() const { return openNs; }
     void open() {
         close();
-        auto base = std::filesystem::u8path(SDL_GetBasePath()) / "engine";
+        const auto started = SDL_GetTicksNS();
+        const auto path = SDL_GetBasePath();
+        if (!path)
+            fail("Missing application path");
+        auto base = std::filesystem::u8path(path) / "engine";
         const auto exe = (base / "node.exe").u8string(), app = (base / "campaign.cjs").u8string();
         const char *args[] = {exe.c_str(), "--no-warnings", app.c_str(), nullptr};
         SDL_Environment *env = SDL_CreateEnvironment(true);
@@ -64,6 +69,7 @@ class LivePipe {
         SDL_DestroyEnvironment(env);
         if (!host || !(input = SDL_GetProcessInput(host)) || !(output = SDL_GetProcessOutput(host)))
             fail("Cannot open local simulation engine");
+        openNs = SDL_GetTicksNS() - started;
     }
     void send(std::string text) {
         if (!host || busy() || text.size() > limit || text.find('\n') != std::string::npos)

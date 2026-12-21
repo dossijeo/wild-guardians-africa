@@ -1,6 +1,7 @@
 #pragma once
 #include "world-controls.h"
 #include "live-pipe.h"
+#include "async-start.h"
 #include "defense-sound.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
@@ -14,7 +15,11 @@
 // presentation past the last state the authority actually committed.
 class LiveWorld {
     using Json = nlohmann::json;
-    LivePipe pipe;
+    std::unique_ptr<LivePipe> pipe = std::make_unique<LivePipe>();
+    AsyncStart<LivePipe> starter;
+    bool startingPipe = false;
+    Json startRequest;
+    Uint64 requestNs = 0, dispatchNs = 0;
     DefenseSound sounds;
     std::vector<WorldEffect> effects;
     Profile profile;
@@ -38,7 +43,7 @@ class LiveWorld {
     }
     void send(Json request) {
         sent = request.at("action").get<std::string>();
-        pipe.send(request.dump());
+        pipe->send(request.dump());
     }
     void applyTutorial(const Json &j) {
         if (!tutorialEnabled)
@@ -302,7 +307,10 @@ class LiveWorld {
     }
     void fail(LiveHud &h, const std::exception &e) {
         SDL_Log("Campaign stopped: %s", e.what());
-        pipe.close();
+        starter.cancel();
+        startingPipe = false;
+        startRequest = nullptr;
+        pipe->close();
         guide.reset();
         issuedGuide.reset();
         if (tutorialEnabled) {
@@ -326,7 +334,7 @@ class LiveWorld {
     bool requestTutorial(const TutorialDismiss &d) {
         if (pendingDismiss)
             return false;
-        if (!tutorialEnabled || stopped || !pipe.running()) {
+        if (!tutorialEnabled || stopped || !pipe->running()) {
             reading.resolved(d.ticket);
             return false;
         }
@@ -336,10 +344,14 @@ class LiveWorld {
         return true;
     }
     void suspend(bool paused) { sounds.suspend(paused); }
+    void finishStartup() { starter.shutdown(); }
     void close() {
+        starter.cancel();
+        startingPipe = false;
+        startRequest = nullptr;
         sounds.close();
         effects.clear();
-        pipe.close();
+        pipe->close();
         before.clear();
         after.clear();
         visible.clear();
@@ -399,12 +411,9 @@ class LiveWorld {
         if (action.empty() || h.busy || stopped)
             return;
         try {
-            if (action == "play" && h.available && !pipe.running()) {
+            if (action == "play" && h.available && !pipe->running()) {
                 h.busy = true;
-                const bool traceStart = SDL_getenv("WG_FRAME_TRACE") != nullptr;
-                const Uint64 beforeOpen = traceStart ? SDL_GetTicksNS() : 0;
-                pipe.open();
-                const Uint64 afterOpen = traceStart ? SDL_GetTicksNS() : 0;
+                const auto started = SDL_GetTicksNS();
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
                 if (tutorialEnabled) {
                     std::vector<std::string> seen;
@@ -417,12 +426,21 @@ class LiveWorld {
                     request["tutorial"] = {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
                 }
-                const Uint64 beforeSend = traceStart ? SDL_GetTicksNS() : 0;
-                send(std::move(request));
-                if (traceStart)
-                    SDL_Log("WG_SESSION_START open_ms=%.3f request_ms=%.3f send_ms=%.3f",
-                            double(afterOpen - beforeOpen) / 1e6, double(beforeSend - afterOpen) / 1e6,
-                            double(SDL_GetTicksNS() - beforeSend) / 1e6);
+                const auto dispatch = SDL_GetTicksNS();
+                requestNs = dispatch - started;
+                if (!starter.start([] {
+                        auto created = std::make_unique<LivePipe>();
+                        created->open();
+                        return created;
+                    })) {
+                    h.busy = false;
+                    message(h, "El inicio anterior aún se está cerrando. Reinténtalo",
+                            "Previous start is still closing. Please retry");
+                    return;
+                }
+                startRequest = std::move(request);
+                startingPipe = true;
+                dispatchNs = SDL_GetTicksNS() - dispatch;
             } else if (h.active) {
                 if (action == "pause") {
                     h.paused = !h.paused;
@@ -465,12 +483,32 @@ class LiveWorld {
             h.message.clear();
         try {
 
+            // No process handle is visible here until the worker publishes it.
+            auto opened = starter.poll();
+            if (startingPipe && opened.state == AsyncStart<LivePipe>::State::ready) {
+                pipe = std::move(opened.value);
+                startingPipe = false;
+                const auto beforeSend = SDL_GetTicksNS();
+                send(std::move(startRequest));
+                startRequest = nullptr;
+                if (SDL_getenv("WG_FRAME_TRACE"))
+                    SDL_Log(
+                        "WG_SESSION_START open_worker_ms=%.3f request_ms=%.3f dispatch_ms=%.3f send_ms=%.3f",
+                        double(pipe->openNanoseconds()) / 1e6, double(requestNs) / 1e6,
+                        double(dispatchNs) / 1e6, double(SDL_GetTicksNS() - beforeSend) / 1e6);
+            } else if (startingPipe && opened.state == AsyncStart<LivePipe>::State::failed) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Campaign start: %s", opened.error.c_str());
+                startingPipe = false;
+                startRequest = nullptr;
+                h.busy = false;
+                message(h, "No se pudo iniciar. Inténtalo de nuevo", "Could not start. Please retry", 10);
+            }
             const auto tool = controls.guideTool();
             const bool eligible = tutorialEnabled && h.active && !stopped && !h.hiring && !h.raid &&
                                   game.day == 1 && (tool == "center" ? !h.center : h.center);
             guide.setTool(eligible ? tool : "");
             std::string response;
-            if (pipe.poll(response)) {
+            if (pipe->poll(response)) {
                 const auto reply = Json::parse(response);
                 if (sent == "tutorialGuide" && issuedGuide) {
                     // An observation cannot reset interpolation, advance the clock or replay events.
@@ -485,13 +523,13 @@ class LiveWorld {
                     changed = true;
                 }
             }
-            if (pipe.running() && !stopped) {
+            if (pipe->running() && !stopped) {
                 if (h.active && !h.paused && !info && !h.hiring && !authorityPaused &&
                     !controls.bloqueaReloj())
                     accumulated = std::min(.2, accumulated + dt);
                 else
                     accumulated = 0;
-                if (!pipe.busy()) {
+                if (!pipe->busy()) {
                     if (pendingDismiss) {
                         auto dismiss = *pendingDismiss;
                         pendingDismiss.reset();

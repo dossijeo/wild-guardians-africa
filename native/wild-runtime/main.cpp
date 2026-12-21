@@ -269,7 +269,7 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
-            world.close();
+            world.shutdown();
             world.renderer.release();
             loading.release();
             media.release();

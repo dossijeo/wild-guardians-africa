@@ -97,3 +97,21 @@ En el pico de mundo, 1034,11 ms correspondieron a la fase de entrada. La traza n
 La prueba D3D12 de los seis biomas cancela después del primer lote, cierra, vuelve a entrar y exige igualdad exacta de la imagen a cámara y tiempo fijos. También comprueba el cierre al solicitar dos animales. La prueba no determina si la primera copia seguía en vuelo cuando llegó la cancelación.
 
 En el EXE, Escape canceló la carga tras 17 consultas sin crear ranura. Al volver a entrar, la escena quedó lista tras 52 consultas. La apertura del proceso ocupó 6,62 ms en esa sesión. De 817 intervalos de mundo, seis superaron 50 ms y el máximo fue 73,17 ms. En los seis predominó la adquisición de la imagen de la cadena de intercambio. El motor reabrió la copia guardada con dos trabajadores y conservó el reloj.
+
+## Geometría y arranque de sesión en segundo plano
+
+Comparación de dos sesiones Windows Release a 1280×720 con capturas, tutorial en español, salida de audio simulada y perfiles temporales. La referencia es a28e11522. La carga inicial en la ventana mide una llamada a loadFrame, no todo el jardín.
+
+| Medida | Anterior | Actual |
+| --- | ---: | ---: |
+| Preparación inicial en la ventana | 76,91 ms | 37,75 ms |
+| Preparación de CPU dentro de esa llamada | 39,28 ms | 2,49 ms |
+| Creación de recursos dentro de esa llamada | 37,58 ms | 35,21 ms |
+| Intervalo máximo durante la carga | 78,02 ms | 38,63 ms |
+| Pico de conjunto de trabajo del EXE hasta el guardado | 446,69 MiB | 446,56 MiB |
+
+La geometría ocupó 38,68 ms en el hilo de lectura. Las transferencias requirieron 52 consultas en 1,74 s, con un máximo de 9,31 ms por consulta. Los 31 PNG de día, noche, giro, cielo y fluidos a tiempos fijos coincidieron byte por byte entre las dos compilaciones.
+
+Al pulsar Jugar, preparar la solicitud ocupó 0,13 ms, despachar el inicio 0,05 ms y encolar el envío 0,10 ms. Abrir el proceso en segundo plano ocupó 6,51 ms. El juego registró 825 intervalos con p95 de 33,82 ms y máximo de 48,42 ms. En el menú cuatro de 75 superaron los 50 ms. Esta muestra no demuestra una mejora de memoria ni descarta que vuelva el pico de entrada.
+
+El control de cierre rápido comparó el hash de la ranura ya creada al completar el jardín antes de pulsar Jugar y después de salir. Se conservó y no quedó ningún proceso hijo de simulación. La prueba no identifica el instante de apertura. El control unitario sí fuerza la cancelación mientras la creación sigue pendiente.

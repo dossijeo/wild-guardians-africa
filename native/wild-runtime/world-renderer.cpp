@@ -499,6 +499,101 @@ bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std
     }
     return true;
 }
+
+struct PreparedGeometry {
+    std::vector<GroundVertex> terrain, water;
+    std::vector<uint32_t> indices;
+    Meadow meadow;
+    float bounds[4]{};
+    uint64_t fingerprint = 0;
+};
+
+// Guards the precomputed geometry against a frame changed after preparation.
+// Only fields read by terrain/water/Meadow are included; no frame is retained.
+uint64_t geometryFingerprint(const WorldFrame &frame, const std::atomic_bool *cancelled = nullptr) {
+    uint64_t hash = 14695981039346656037ull;
+    const auto bytes = [&](const void *ptr, size_t count) {
+        const auto *p = static_cast<const uint8_t *>(ptr);
+        for (size_t i = 0; i < count; ++i) {
+            if ((i & 4095) == 0 && cancelled && cancelled->load(std::memory_order_relaxed))
+                return;
+            hash ^= p[i];
+            hash *= 1099511628211ull;
+        }
+    };
+    const auto value = [&](const auto &v) { bytes(&v, sizeof(v)); };
+    const auto floats = [&](const std::vector<float> &v) {
+        const uint64_t n = v.size();
+        value(n);
+        bytes(v.data(), v.size() * sizeof(float));
+    };
+    value(frame.biome);
+    value(frame.seed);
+    value(frame.x);
+    value(frame.z);
+    value(frame.villageX);
+    value(frame.villageZ);
+    const uint64_t itemCount = frame.items.size();
+    value(itemCount);
+    for (const auto &item : frame.items) {
+        const uint64_t n = item.mesh.size();
+        value(n);
+        bytes(item.mesh.data(), item.mesh.size());
+        value(item.x);
+        value(item.z);
+    }
+    const uint64_t chunkCount = frame.chunks.size();
+    value(chunkCount);
+    for (const auto &chunk : frame.chunks) {
+        value(chunk.cx);
+        value(chunk.cz);
+        floats(chunk.heights);
+        floats(chunk.colors);
+        floats(chunk.water);
+        const uint64_t n = chunk.mask.size();
+        value(n);
+        bytes(chunk.mask.data(), chunk.mask.size());
+    }
+    return hash;
+}
+
+bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const std::atomic_bool *cancelled) {
+    if (frame.biome < 0 || frame.biome > 5 || frame.chunks.empty() || frame.chunks.size() > 256)
+        return SDL_SetError("Datos del mundo inválidos");
+    const auto isCancelled = [&] { return cancelled && cancelled->load(std::memory_order_relaxed); };
+    if (isCancelled())
+        return SDL_SetError("Carga cancelada");
+    out.terrain.reserve(frame.chunks.size() * 49 * 49);
+    out.indices.reserve(frame.chunks.size() * 48 * 48 * 6);
+    out.bounds[0] = out.bounds[1] = std::numeric_limits<float>::max();
+    out.bounds[2] = out.bounds[3] = -std::numeric_limits<float>::max();
+    out.meadow.layout(frame);
+    for (const auto &chunk : frame.chunks) {
+        if (isCancelled())
+            return SDL_SetError("Carga cancelada");
+        if (!appendChunkGeometry(chunk, out.terrain, out.indices, out.water))
+            return false;
+        out.meadow.add(chunk, out.terrain.data() + out.terrain.size() - 49 * 49);
+        out.bounds[0] = std::min(out.bounds[0], float(chunk.cx) * 48 - 24);
+        out.bounds[1] = std::min(out.bounds[1], float(chunk.cz) * 48 - 24);
+        out.bounds[2] = std::max(out.bounds[2], float(chunk.cx) * 48 + 24);
+        out.bounds[3] = std::max(out.bounds[3], float(chunk.cz) * 48 + 24);
+    }
+    static constexpr float tiling[] = {.155f, .155f, .115f, .12f, .2f, .1f};
+    for (size_t i = 0; i < out.terrain.size(); ++i) {
+        if ((i & 4095) == 0 && isCancelled())
+            return SDL_SetError("Carga cancelada");
+        auto &vertex = out.terrain[i];
+        vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
+        vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
+    }
+    if (isCancelled())
+        return SDL_SetError("Carga cancelada");
+    out.fingerprint = geometryFingerprint(frame, cancelled);
+    if (isCancelled())
+        return SDL_SetError("Carga cancelada");
+    return true;
+}
 } // namespace
 
 // CPU-only. Decode each package before opening the next one so raw WGL
@@ -510,11 +605,18 @@ struct WorldPreparedAssets {
     std::vector<Texture> textures;
     std::unordered_map<std::string, size_t> byName;
     std::vector<uint8_t> vertexData, indexData;
+    std::unique_ptr<PreparedGeometry> geometry;
+    uint64_t geometryNanoseconds = 0;
     size_t daySky = 0, nightSky = 0, dayEnvironment = 0, nightEnvironment = 0, slopeTexture = 0;
     bool prepare(const WorldFrame &frame, const std::filesystem::path &dir, const std::atomic_bool *cancelled) {
         biome = frame.biome;
         culture = frame.culture;
         water = std::any_of(frame.chunks.begin(), frame.chunks.end(), [](const WorldChunk &c) { return !c.water.empty(); });
+        const auto geometryStart = LoadTrace::Clock::now();
+        geometry = std::make_unique<PreparedGeometry>();
+        if (!prepareWorldGeometry(frame, *geometry, cancelled))
+            return false;
+        geometryNanoseconds = LoadTrace::ns(geometryStart, LoadTrace::Clock::now());
         if (!appendWGL(dir / "wild-labs.wgl", meshes, textures, byName, vertexData, indexData, cancelled) ||
             !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), meshes, textures, byName,
                        vertexData, indexData, cancelled) ||
@@ -678,36 +780,26 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         frame.chunks.size() > 256)
         return SDL_SetError("Datos del mundo inválidos");
     defenseTerrain.set(frame);
-    std::vector<GroundVertex> terrainData, waterData;
-    std::vector<uint32_t> terrainIndex;
-    terrainData.reserve(frame.chunks.size() * 49 * 49);
-    terrainIndex.reserve(frame.chunks.size() * 48 * 48 * 6);
-    bounds[0] = bounds[1] = std::numeric_limits<float>::max();
-    bounds[2] = bounds[3] = -std::numeric_limits<float>::max();
-    meadow.layout(frame);
-    for (const auto &chunk : frame.chunks) {
-        if (!appendChunkGeometry(chunk, terrainData, terrainIndex, waterData))
-            return false;
-        meadow.add(chunk, terrainData.data() + terrainData.size() - 49 * 49);
-        bounds[0] = std::min(bounds[0], float(chunk.cx) * 48 - 24);
-        bounds[1] = std::min(bounds[1], float(chunk.cz) * 48 - 24);
-        bounds[2] = std::max(bounds[2], float(chunk.cx) * 48 + 24);
-        bounds[3] = std::max(bounds[3], float(chunk.cz) * 48 + 24);
-    }
     const char *base = SDL_GetBasePath();
     if (!base)
         return false;
-    // Match the source ground tiling, independent of the mesh grid resolution.
-    static constexpr float tiling[] = {.155f, .155f, .115f, .12f, .2f, .1f};
-    for (auto &vertex : terrainData) {
-        vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
-        vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
-    }
     const auto dir = std::filesystem::u8path(base);
     if (!assets) {
         assets = std::make_shared<WorldPreparedAssets>();
         if (!assets->prepare(frame, dir, nullptr)) return false;
     }
+    if (!assets->geometry || assets->geometry->fingerprint != geometryFingerprint(frame)) {
+        // Rebuild if the frame's geometry inputs changed after readAssets.
+        assets->geometry = std::make_unique<PreparedGeometry>();
+        if (!prepareWorldGeometry(frame, *assets->geometry, nullptr))
+            return false;
+    }
+    auto terrainData = std::move(assets->geometry->terrain);
+    auto terrainIndex = std::move(assets->geometry->indices);
+    auto waterData = std::move(assets->geometry->water);
+    meadow = std::move(assets->geometry->meadow);
+    std::copy(std::begin(assets->geometry->bounds), std::end(assets->geometry->bounds), bounds);
+    assets->geometry.reset();
     meshes = std::move(assets->meshes);
     textures = std::move(assets->textures);
     byName = std::move(assets->byName);
@@ -1284,8 +1376,9 @@ std::shared_ptr<WorldPreparedAssets> WorldRenderer::readAssets(const WorldFrame 
     if (cancelled && cancelled->load(std::memory_order_relaxed)) throw std::runtime_error("Carga cancelada");
     const char *target = SDL_getenv("WG_FRAME_TRACE");
     if (target && *target)
-        std::fprintf(stderr, "WG_LOAD_PREFETCH read_decode_cpu_ms=%.3f\n",
-                     LoadTrace::ns(start, LoadTrace::Clock::now()) / 1e6);
+        std::fprintf(stderr, "WG_LOAD_PREFETCH read_decode_cpu_ms=%.3f geometry_cpu_ms=%.3f\n",
+                     (LoadTrace::ns(start, LoadTrace::Clock::now()) - assets->geometryNanoseconds) / 1e6,
+                     assets->geometryNanoseconds / 1e6);
     return assets;
 }
 bool WorldRenderer::load(const WorldFrame &frame) { return load(frame, {}); }

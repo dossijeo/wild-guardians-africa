@@ -36,7 +36,8 @@ template <class Draft> class BackgroundJob {
 
   public:
     BackgroundJob() = default;
-    ~BackgroundJob() {
+    ~BackgroundJob() { shutdown(); }
+    void shutdown() {
         {
             std::lock_guard lock(mutex);
             stopping = true;

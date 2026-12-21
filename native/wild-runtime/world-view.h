@@ -155,6 +155,12 @@ class WorldView {
         if (voice)
             voice->suspend(paused);
     }
+    // Only application shutdown waits for outstanding work. Leaving a world just cancels it.
+    void shutdown() {
+        close();
+        live.finishStartup();
+        worker.shutdown();
+    }
     void close() {
         tutorial.cancel();
         narrator.reset();
