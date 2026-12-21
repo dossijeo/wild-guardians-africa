@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as Game from '../src/simulation/game.js';
 import {rational} from '../src/simulation/money.js';
-import {spawnRaid,updateRaid} from '../src/simulation/raids.js';
+import {spawnPlannedNightRaid} from './helpers/planned-night-raid.js';
+import {updateRaid} from '../src/simulation/raids.js';
 import {animalSpec,collapseThreshold} from '../src/simulation/rules.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {structureAlertSound,WALL_HIT_SOUNDS} from '../src/audio/structure-audio.js';
@@ -15,10 +16,7 @@ const flush=()=>new Promise(done=>setImmediate(done));
 function fixture(culture='mapungubwe',deferRaid=false){
  const state=Game.newGame({seed:712,culture,slotId:'alert-'+culture});Game.resume(state,'intro');state.ledger.balance=rational(10000);state.day=3;state.initialPreparation=false;state.tutorial.step='done';
  Game.placeStructure(state,'center',{x:4,z:0},nav);
- if(!deferRaid){
-  const plan=state.nightPlan={at:state.time,group:['warthog'],done:false};
-  plan.done=spawnRaid(state,plan,nav)!==false;
- }
+ if(!deferRaid)spawnPlannedNightRaid(state,['warthog'],nav);
  return state;
 }
 function hit(state,target,animalIndex=0){
@@ -43,7 +41,7 @@ for(const culture of Game.CULTURES)test(culture+' first paid center hit alerts o
  assert.equal(fresh.sources.length,1);assert.equal(fresh.sources[0].buffer.url,bank.items.find(i=>i.id==='beast_hit_structure').audio.url);fresh.audio.stop();
 });
 for(const material of Object.keys(WALL_HIT_SOUNDS))for(const gate of [false,true])test(material+'/'+gate+' critical crossing uses captured damage and does not repeat below the threshold',async()=>{
- const state=fixture('mapungubwe',true);Game.placeStructure(state,'wall',{kind:'wall',material,gate,x:10,z:0},nav);const wall=state.structures[1];spawnRaid(state,{group:['warthog']},nav);
+ const state=fixture('mapungubwe',true);Game.placeStructure(state,'wall',{kind:'wall',material,gate,x:10,z:0},nav);const wall=state.structures[1];spawnPlannedNightRaid(state,['warthog'],nav);
  const threshold=collapseThreshold(wall)*2;wall.hp=threshold+animalSpec('warthog').structure_hit_damage/2;
  const first=hit(state,wall);assert.equal(structureAlertSound(first),'game_wall_critical');assert.equal(first.structureHit.criticalThreshold,threshold);
  const second=hit(state,wall);assert.equal(structureAlertSound(second),null);
@@ -80,7 +78,7 @@ test('simultaneous critical crossings group one warning while preserving each ma
   assert.equal(Game.placeStructure(state,'wall-'+i,{kind:'wall',material:'zarzas',x:10+i*8,z:0},nav),true);
   walls.push(state.structures.at(-1));
  }
- spawnRaid(state,{group:['warthog','warthog','warthog']},nav);const hits=[];
+ spawnPlannedNightRaid(state,['warthog','warthog','warthog'],nav);const hits=[];
  for(const [index,wall] of walls.entries()){wall.hp=collapseThreshold(wall)*2+10;hits.push(hit(state,wall,index));}
  const {audio,sources}=audioFixture();audio.process(hits,{state});await flush();
  assert.equal(sources.filter(s=>s.buffer.url===bank.items.find(i=>i.id==='game_wall_critical').audio.url).length,1);

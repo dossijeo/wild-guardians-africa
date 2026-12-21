@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as Game from '../src/simulation/game.js';
 import {resumeLoadedWorld} from '../src/app/resume-loaded-world.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
-import {spawnRaid} from '../src/simulation/raids.js';
+import {spawnPlannedNightRaid} from './helpers/planned-night-raid.js';
 
 test('authority replacement keeps the menu pause and refreshes visibility',()=>{
  const state={pauses:['menu','context-lost','manual','hidden','runtime-error']};
@@ -36,7 +36,7 @@ test('restoring current visibility retains mandatory hiring and removes only dis
 });
 test('an active saved incursion and shield keep damage, duration and cooldown frozen during hidden restoration',()=>{
  const saved=paidOpening();saved.time=320;Game.cast(saved,'shield','shield',saved.plants[0].x,saved.plants[0].z,nav);
- spawnRaid(saved,{group:['warthog']},nav);assert.ok(saved.raid);assert.equal(saved.cooldowns.shield,90);assert.equal(saved.spells[0].remaining,20);
+ spawnPlannedNightRaid(saved,['warthog'],nav);assert.ok(saved.raid);assert.equal(saved.cooldowns.shield,90);assert.equal(saved.spells[0].remaining,20);
  const state=deserialize(serialize(saved));resumeLoadedWorld(state,{hidden:true});const frozen=serialize(state);
  Game.advanceReal(state,600,nav);assert.equal(serialize(state),frozen);
  Game.resume(state,'hidden');Game.advanceReal(state,.1,nav);

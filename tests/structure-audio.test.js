@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {AudioSystem} from '../src/audio/audio.js';
 import {WALL_HIT_SOUNDS,structureHitSound,structureDetailSound,STRUCTURE_CONTACT_FAMILY} from '../src/audio/structure-audio.js';
 import * as Game from '../src/simulation/game.js';
-import {spawnRaid,updateRaid} from '../src/simulation/raids.js';
+import {spawnPlannedNightRaid} from './helpers/planned-night-raid.js';
+import {updateRaid} from '../src/simulation/raids.js';
 import {rational} from '../src/simulation/money.js';
 import {serialize} from '../src/persistence/snapshots.js';
 const bank=JSON.parse(readFileSync(new URL('../public/content/sfx.json',import.meta.url),'utf8'));
@@ -14,7 +15,7 @@ function fixture(){const audio=new AudioSystem({sfx:1,music:1});audio.context={s
 for(const [material,id] of Object.entries(WALL_HIT_SOUNDS))for(const gate of [false,true])test(`paid ${material} ${gate?'gate':'wall'}: one actual raid hit chooses one original material clip`,async()=>{
  const s=Game.newGame({seed:712,slotId:`qa-wall-audio-${material}-${gate}`});Game.resume(s,'intro');s.ledger.balance=rational(10000);s.day=3;s.initialPreparation=false;s.tutorial.step='done';
  Game.placeStructure(s,'center',{x:4,z:0},nav);Game.placeStructure(s,'wall',{kind:'wall',material,gate,x:10,z:0},nav);const wall=s.structures[1];
- spawnRaid(s,{group:['warthog']},nav);const animal=s.raid.animals[0];
+ spawnPlannedNightRaid(s,['warthog'],nav);const animal=s.raid.animals[0];
  // Directed setup at the committed attack boundary; updateRaid owns damage/events.
  Object.assign(animal,{status:'attacking',animation:'Right_Hand_Sword_Slash',targetId:wall.id,attackRemaining:.01,hitsRemaining:2,hitApplied:false,approachShieldId:null});const hp=wall.hp;updateRaid(s,.02,nav);
  const hits=s.events.filter(e=>e.type==='StructureHit');assert.equal(hits.length,1);assert.equal(wall.hp,hp-20);assert.equal(hits[0].structureHit.material,material);assert.equal(structureHitSound(hits[0],s),id);assert.equal(structureHitSound(hits[0],{structures:[]}),id);

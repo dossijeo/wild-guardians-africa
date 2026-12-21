@@ -11,7 +11,7 @@ import {LocomotionVfx,movingPose,crossedFootsteps} from '../src/rendering/locomo
 import {VfxLibrary} from '../src/rendering/vfx.js';
 import {BuildingDestructionPass} from '../src/rendering/buildings.js';
 import * as Game from '../src/simulation/game.js';
-import {spawnRaid} from '../src/simulation/raids.js';
+import {spawnPlannedNightRaid} from './helpers/planned-night-raid.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 const catalog=JSON.parse(fs.readFileSync(new URL('../public/content/vfx.json',import.meta.url))),nav={placement:()=>({valid:true}),setState(){},terrainValid:()=>true,walkable:()=>true,path:(_a,b)=>[{x:b.x,z:b.z}]};
 function graphics(){const pipeline=new BuildingDestructionPass({shadowMap:{enabled:false},getDrawingBufferSize:v=>v.set(800,600)}),library=new VfxLibrary(catalog,new THREE.Texture({width:4096,height:2048})),scene=new THREE.Scene(),manager=new LocomotionVfx(library,pipeline,scene,()=>0);return {manager,library,scene,dispose(){manager.dispose();library.dispose();pipeline.dispose();}};}
@@ -46,7 +46,7 @@ test('Waiting, falling, incapacitation, stationary animation and backwards time 
  base.x=.1;base.walkPhase=4;s.elapsed=.2;g.manager.update(s);assert.ok(g.manager.effects.size>0);s.elapsed=0;g.manager.update(s);assert.equal(g.manager.effects.size,0);g.dispose();
 });
 for(const species of ['warthog','hyena','buffalo','lion','rhino'])test(`${species}: real animal movement phases drive native dust independently of combat budgets`,()=>{
- const s=ready();Game.hire(s,'hire',{});s.day=30;s.time=320;spawnRaid(s,{group:[species]},nav);const g=graphics();g.manager.update(s);let seen=false;
+ const s=ready();Game.hire(s,'hire',{});s.day=30;s.time=320;spawnPlannedNightRaid(s,[species],nav);const g=graphics();g.manager.update(s);let seen=false;
  for(let i=0;i<30;i++){Game.tick(s,.05,nav);const before=serialize(s);g.manager.update(s);assert.equal(serialize(s),before);seen||=g.manager.effects.size>0;}
  assert.ok(seen);assert.equal(s.events.filter(e=>e.type==='AnimalLogicalHit').length,0);g.dispose();
 });
