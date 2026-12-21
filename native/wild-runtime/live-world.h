@@ -401,7 +401,10 @@ class LiveWorld {
         try {
             if (action == "play" && h.available && !pipe.running()) {
                 h.busy = true;
+                const bool traceStart = SDL_getenv("WG_FRAME_TRACE") != nullptr;
+                const Uint64 beforeOpen = traceStart ? SDL_GetTicksNS() : 0;
                 pipe.open();
+                const Uint64 afterOpen = traceStart ? SDL_GetTicksNS() : 0;
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
                 if (tutorialEnabled) {
                     std::vector<std::string> seen;
@@ -414,7 +417,12 @@ class LiveWorld {
                     request["tutorial"] = {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
                 }
+                const Uint64 beforeSend = traceStart ? SDL_GetTicksNS() : 0;
                 send(std::move(request));
+                if (traceStart)
+                    SDL_Log("WG_SESSION_START open_ms=%.3f request_ms=%.3f send_ms=%.3f",
+                            double(afterOpen - beforeOpen) / 1e6, double(beforeSend - afterOpen) / 1e6,
+                            double(SDL_GetTicksNS() - beforeSend) / 1e6);
             } else if (h.active) {
                 if (action == "pause") {
                     h.paused = !h.paused;

@@ -201,10 +201,13 @@ bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out,
     SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     if (!fence)
         return fail("enviar y adquirir fence");
-    bool ready = SDL_WaitForGPUFences(r.gpu, true, &fence, 1);
+    const auto waitStart = Clock::now();
+    bool ready = false;
+    while (!(ready = SDL_QueryGPUFence(r.gpu, fence)) && elapsedMs(waitStart) < 15000)
+        SDL_Delay(1);
     SDL_ReleaseGPUFence(r.gpu, fence);
     if (!ready)
-        return fail("esperar readback");
+        return fail("readback timeout", "fence sin señal durante 15 s");
     auto *data = static_cast<const uint8_t *>(SDL_MapGPUTransferBuffer(r.gpu, r.readback, false));
     if (!data)
         return fail("mapear readback");
@@ -224,6 +227,78 @@ size_t changed(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b) {
             ++n;
     }
     return n;
+}
+// Exercise the opt-in upload on the same device, resources and fixed camera.
+// A pump can submit at most one batch; there is no GPU idle inside this loop.
+bool incrementalParity(Resources &r, const WorldFrame &frame, const WorldCamera &camera,
+                       const std::vector<uint8_t> &synchronous) {
+    using Status = WorldRenderer::LoadStatus;
+    constexpr uint32_t budget = 4u * 1024u * 1024u;
+    constexpr double deadlineMs = 30000;
+    const auto directory = std::filesystem::u8path(SDL_GetBasePath());
+    auto fresh = [&] {
+        return WorldRenderer::readAssets(frame, directory, std::make_shared<std::atomic_bool>(false));
+    };
+    auto await = [&](Status expected, const char *phase) {
+        const auto started = Clock::now();
+        size_t polls = 0;
+        for (;;) {
+            auto status = r.renderer.pollLoad(budget);
+            ++polls;
+            if (status == expected) {
+                std::printf("ASYNC %s polls=%zu elapsed_ms=%.2f budget=%u\n", phase, polls,
+                            elapsedMs(started), budget);
+                return true;
+            }
+            if (status == Status::Failed || status == Status::Uncertain || status == Status::Cancelled ||
+                status == Status::Ready || elapsedMs(started) > deadlineMs) {
+                std::fprintf(stderr, "ASYNC %s status=%d polls=%zu elapsed_ms=%.2f error=%s\n", phase,
+                             int(status), polls, elapsedMs(started), r.renderer.error.c_str());
+                return false;
+            }
+            SDL_Delay(1);
+        }
+    };
+    r.renderer.close();
+    if (!r.renderer.beginLoad(frame, fresh()))
+        return fail("async begin cancel", r.renderer.error);
+    const auto initial = r.renderer.pollLoad(budget);
+    if (initial != Status::Uploading)
+        return fail("async first pump not in progress", r.renderer.error);
+    // No half-uploaded scene may be prepared for rendering.
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
+    if (!cmd)
+        return fail("async pre-ready command");
+    const bool published = r.renderer.prepare(cmd, camera, int(W), int(H), 0.f);
+    SDL_CancelGPUCommandBuffer(cmd);
+    if (published)
+        return fail("async scene published before ready");
+    r.renderer.cancelLoad();
+    r.renderer.close(); // Must retain in-flight resources until the following polls retire them.
+    if (!await(Status::Cancelled, "cancel-retired"))
+        return false;
+    r.renderer.close();
+    if (!r.renderer.beginLoad(frame, fresh()))
+        return fail("async reentry", r.renderer.error);
+    if (!await(Status::Ready, "ready-after-reentry"))
+        return false;
+    std::vector<uint8_t> asynchronous;
+    if (!capture(r, camera, asynchronous, 0.f))
+        return false;
+    if (asynchronous.size() != synchronous.size())
+        return fail("async readback size mismatch");
+    size_t differing = 0;
+    int maximum = 0;
+    for (size_t i = 0; i < asynchronous.size(); ++i) {
+        int delta = std::abs(int(asynchronous[i]) - int(synchronous[i]));
+        maximum = std::max(maximum, delta);
+        if (delta)
+            ++differing;
+    }
+    std::printf("ASYNC parity differing_channels=%zu max_delta=%d\n", differing, maximum);
+    if (asynchronous != synchronous)
+        return fail("async pixels differ from synchronous");
+    return true;
 }
 size_t variation(const std::vector<uint8_t> &a) {
     // Cuenta píxeles distintos del primero; no exige un color golden de driver.
@@ -465,6 +540,7 @@ int main() {
                     return 1;
                 }
             }
+            if (!measure && !incrementalParity(r, frame, camera, first)) return 1;
             if (biome == 0) {
                 // Isolate skinning: same camera, illumination, water and wind.
                 // Both samples must differ from a static pose at the same spot.
@@ -700,8 +776,23 @@ int main() {
                 // Close while the second job is live.
             }
             r.renderer.close();
-            if (r.renderer.pendingActors() || r.renderer.assetWarning())
+            if (r.renderer.pendingActors() || r.renderer.assetWarning()) {
+                fail("Closed world still reports actor requests", r.renderer.error);
                 return 1;
+            }
+            const auto retirement = Clock::now();
+            auto state = r.renderer.pollLoad(0);
+            const bool draining = state == WorldRenderer::LoadStatus::Cancelling;
+            while (state == WorldRenderer::LoadStatus::Cancelling && elapsedMs(retirement) < 10000) {
+                SDL_Delay(1);
+                state = r.renderer.pollLoad(0);
+            }
+            std::printf("ASYNC close biome=%d deferred=%d elapsed_ms=%.2f\n", biome, int(draining),
+                        elapsedMs(retirement));
+            if (state != WorldRenderer::LoadStatus::Idle && state != WorldRenderer::LoadStatus::Cancelled) {
+                fail("Scene failed to retire", r.renderer.error);
+                return 1;
+            }
             if (!SDL_WaitForGPUIdle(r.gpu)) {
                 fail("idle tras cerrar");
                 return 1;

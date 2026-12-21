@@ -1,0 +1,152 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "world-upload-draft.h"
+#include <cassert>
+#include <iostream>
+#include <vector>
+struct Fake final : UploadDriver {
+    struct Transfer {
+        std::vector<uint8_t> data;
+        explicit Transfer(size_t n) : data(n) {}
+    };
+    std::vector<bool *> fences;
+    unsigned submissions = 0, releases = 0;
+    bool failCreate = false, failSubmit = false;
+    void *createTransfer(uint32_t n) override { return failCreate ? nullptr : new Transfer(n); }
+    uint8_t *map(void *p) override { return static_cast<Transfer *>(p)->data.data(); }
+    void unmap(void *) override {}
+    void releaseTransfer(void *p) override {
+        ++releases;
+        delete static_cast<Transfer *>(p);
+    }
+    void *acquire() override { return this; }
+    void *beginCopy(void *) override { return this; }
+    void upload(void *, void *, void *, const UploadSlice &, const UploadItem &) override {}
+    void endCopy(void *) override {}
+    void cancelCommand(void *) override {}
+    void *submit(void *) override {
+        ++submissions;
+        if (failSubmit)
+            return nullptr;
+        auto p = new bool(false);
+        fences.push_back(p);
+        return p;
+    }
+    bool signaled(void *p) override { return *static_cast<bool *>(p); }
+    void releaseFence(void *p) override {
+        auto it = std::find(fences.begin(), fences.end(), p);
+        assert(it != fences.end());
+        fences.erase(it);
+        delete static_cast<bool *>(p);
+    }
+    std::string error() const override { return "mock failure"; }
+    void signal() {
+        for (auto p : fences)
+            *p = true;
+    }
+};
+struct End final : WorldUploadFinish {
+    bool submitted = false, complete = false;
+    unsigned calls = 0, releases = 0;
+    Start result = Start::Submitted;
+    Start submit() override {
+        ++calls;
+        submitted = result == Start::Submitted;
+        return result;
+    }
+    bool signaled() override { return complete; }
+    void releaseFence() override {
+        assert(submitted);
+        submitted = false;
+        ++releases;
+    }
+    std::string error() const override { return "final failed"; }
+};
+using S = WorldUploadDraft::State;
+int main() {
+    Fake gpu;
+    End end;
+    auto data = std::make_shared<std::vector<uint8_t>>(4096, 42);
+    std::weak_ptr<std::vector<uint8_t>> weak = data;
+    WorldUploadPayload source{UploadItem::buffer(data->size()), data->data(), data->size(), &gpu, data};
+    {
+        WorldUploadDraft draft(gpu, end, {source});
+        data.reset();
+        source.keepAlive.reset();
+        assert(!weak.expired());
+        assert(draft.poll(0) == S::Uploading && gpu.submissions == 0);
+        assert(draft.poll(1024) == S::Uploading);
+        assert(draft.poll(1024) == S::Uploading);
+        const auto n = gpu.submissions;
+        assert(draft.poll(1024) == S::Uploading && gpu.submissions == n);
+        while (draft.state() == S::Uploading) {
+            gpu.signal();
+            draft.poll(1024);
+        }
+        assert(draft.state() == S::AwaitFinal && end.calls == 0);
+        assert(draft.poll(0) == S::AwaitFinal && end.calls == 0);
+        assert(draft.poll(1024) == S::Finalizing && end.calls == 1);
+        assert(draft.poll(1024) == S::Finalizing);
+        end.complete = true;
+        assert(draft.poll(1024) == S::Ready && end.releases == 1 && !weak.expired());
+    }
+    assert(weak.expired());
+    auto next = std::make_shared<std::vector<uint8_t>>(4096, 7);
+    WorldUploadPayload p{UploadItem::buffer(next->size()), next->data(), next->size(), &gpu, next};
+    {
+        End finish;
+        WorldUploadDraft draft(gpu, finish, {p});
+        assert(draft.poll(1024) == S::Uploading);
+        const auto n = gpu.submissions;
+        draft.cancel();
+        assert(draft.poll(1024) == S::Cancelling && gpu.submissions == n);
+        gpu.signal();
+        assert(draft.poll(1024) == S::Cancelled && finish.calls == 0);
+    }
+    {
+        End finish;
+        WorldUploadDraft draft(gpu, finish, {p});
+        while (draft.state() == S::Uploading) {
+            gpu.signal();
+            draft.poll(4096);
+        }
+        assert(draft.poll(4096) == S::Finalizing);
+        draft.cancel();
+        assert(draft.poll(4096) == S::Cancelling);
+        finish.complete = true;
+        assert(draft.poll(4096) == S::Cancelled && finish.releases == 1);
+    }
+    {
+        End finish;
+        WorldUploadDraft draft(gpu, finish, {p});
+        assert(draft.poll(1024) == S::Uploading);
+        gpu.failCreate = true;
+        assert(draft.poll(1024) == S::Cancelling);
+        assert(draft.poll(1024) == S::Cancelling);
+        gpu.signal();
+        assert(draft.poll(1024) == S::Failed && !draft.error().empty());
+        gpu.failCreate = false;
+    }
+    {
+        Fake broken;
+        End finish;
+        broken.failSubmit = true;
+        WorldUploadDraft draft(broken, finish, {p});
+        assert(draft.poll(1024) == S::Uncertain && finish.calls == 0 && !draft.error().empty());
+        draft.cancel();
+        assert(draft.poll(1024) == S::Uncertain && finish.calls == 0);
+    }
+    for (const auto result : {WorldUploadFinish::Start::Failed, WorldUploadFinish::Start::Uncertain}) {
+        End finish;
+        finish.result = result;
+        WorldUploadDraft draft(gpu, finish, {p});
+        while (draft.state() == S::Uploading) {
+            gpu.signal();
+            draft.poll(4096);
+        }
+        assert(draft.poll(4096) == (result == WorldUploadFinish::Start::Failed ? S::Failed : S::Uncertain));
+        assert(!draft.error().empty() && finish.releases == 0);
+    }
+    std::cout << "world upload lifecycle, ownership, final fence and cancellation OK\n";
+}

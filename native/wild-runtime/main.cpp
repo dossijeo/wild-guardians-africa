@@ -679,6 +679,10 @@ int main(int argc, char **argv) {
             } catch (const std::exception &e) {
                 app.loadingFailed(e);
             }
+        } else if (!app.world.active) {
+            // Cancellation returns to the menu immediately. Retire outstanding uploads
+            // here even if the player never opens another campaign.
+            app.world.renderer.pollLoad(0);
         }
         // Poll and send campaign commands even if this turn yields no swapchain image.
         const Uint64 sessionStart = trace.now();

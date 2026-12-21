@@ -72,3 +72,28 @@ Mismo recorrido D3D12 a 1280×720. La tarea de generación del mundo leyó y dec
 La ventana aún dedicó 37,83 ms a preparación, 36,55 ms a creación gráfica, 48,26 ms a transferencia en CPU, 4,22 ms al envío y 8,79 ms al resto. Hubo 761 intervalos de mundo, 26 con actores pendientes, y un guardado con dos trabajadores a 19,604 s. Una ejecución por versión no establece una reducción sostenida del consumo o del p99. El pico excluye el proceso de simulación y la VRAM.
 
 El control fuera de pantalla compara píxeles de la primera imagen en cada bioma con y sin preparación en segundo plano a tiempo fijo. Comprueba también cancelación solicitada antes de leer y carga posterior. Falta medir cancelación durante una lectura y transferencias con GPU en vuelo.
+
+## Transferencias progresivas durante el jardín · 11i
+
+La ventana inicia la subida cuando el lector termina. En cada vuelta prepara como máximo un lote de 4 MiB y admite hasta dos lotes pendientes. Tras retirar las copias genera los mipmaps y el mapa de sombras. Solo publica el mundo cuando la GPU confirma el último envío. Al cancelar, el menú sigue retirando trabajo pendiente. La simulación no consulta estos estados.
+
+Para comparar, definir `WG_SYNC_WORLD_UPLOAD=1` antes de abrir el EXE y quitar la variable para usar los lotes. Con `WG_FRAME_TRACE`, `WG_LOAD_FRAME` mide la preparación inicial en la ventana. `WG_WORLD_READY` incluye el tiempo transcurrido entre cuadros del jardín hasta la publicación. `max_poll_ms` mide el trabajo en la ventana en una llamada, no tiempo de ejecución de GPU. `WG_SESSION_START` separa la apertura del proceso, la preparación de la solicitud y el envío inicial.
+
+Prueba de día 1 en Windows D3D12 con GTX 1660, 1280×720, tutorial ES, salida de audio simulada, dos trabajadores y guardado. Son muestras individuales.
+
+| Medición | 11h síncrona | 11i por lotes | 11i por lotes sin capturas |
+| --- | ---: | ---: | ---: |
+| Preparación inicial en la ventana | 141,20 ms | 76,91 ms | 77,12 ms |
+| Mayor intervalo del jardín | 142,31 ms | 78,02 ms | 78,30 ms |
+| Cuadros del jardín por encima de 50 ms | 11 | 2 | 1 |
+| p95 de mundo | 33,91 ms | 33,92 ms | 33,96 ms |
+| Mayor intervalo de mundo | 43,44 ms | 1035,46 ms | 43,75 ms |
+| Pico de conjunto de trabajo del EXE hasta la muestra de guardado | 541,03 MiB | 446,69 MiB | 428,79 MiB |
+
+La primera pasada por lotes necesitó 51 llamadas y 1,70 s de tiempo transcurrido. La más larga ocupó 9,30 ms de ventana. Persisten 39,28 ms de preparación de CPU y 37,58 ms de creación de recursos en el arranque. La memoria excluye la VRAM y el proceso de simulación. No se ha medido una campaña prolongada.
+
+En el pico de mundo, 1034,11 ms correspondieron a la fase de entrada. La traza no demuestra qué llamada se detuvo. Ese pico no se reprodujo al omitir las capturas. No se puede atribuir a la grabación ni descartar que vuelva a ocurrir.
+
+La prueba D3D12 de los seis biomas cancela después del primer lote, cierra, vuelve a entrar y exige igualdad exacta de la imagen a cámara y tiempo fijos. También comprueba el cierre al solicitar dos animales. La prueba no determina si la primera copia seguía en vuelo cuando llegó la cancelación.
+
+En el EXE, Escape canceló la carga tras 17 consultas sin crear ranura. Al volver a entrar, la escena quedó lista tras 52 consultas. La apertura del proceso ocupó 6,62 ms en esa sesión. De 817 intervalos de mundo, seis superaron 50 ms y el máximo fue 73,17 ms. En los seis predominó la adquisición de la imagen de la cadena de intercambio. El motor reabrió la copia guardada con dos trabajadores y conservó el reloj.

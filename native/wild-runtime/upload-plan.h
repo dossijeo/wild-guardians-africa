@@ -40,7 +40,7 @@ class UploadPlan {
             if (v.kind == UploadItem::Kind::Buffer) {
                 if (!v.bytes || v.bytes > UINT32_MAX || (v.bytes & 3))
                     throw std::invalid_argument("invalid buffer");
-            } else if (!v.width || !v.height || v.width > 2048 || v.height > 2048 ||
+            } else if (!v.width || !v.height || v.width > 4096 || v.height > 4096 ||
                        v.bytes != uint64_t(v.width) * v.height * 4)
                 throw std::invalid_argument("invalid texture");
         }

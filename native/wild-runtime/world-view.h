@@ -15,7 +15,9 @@ class WorldView {
     };
     BackgroundJob<std::unique_ptr<Draft>> worker;
     std::shared_ptr<std::atomic_bool> loadCancelled;
-    std::unique_ptr<WorldFrame> frame;
+    std::unique_ptr<WorldFrame> frame, pendingFrame;
+    Uint64 uploadStarted = 0, maxPump = 0;
+    unsigned uploadPolls = 0;
     WorldControls controls;
     LiveWorld live;
     CampaignView card;
@@ -90,15 +92,52 @@ class WorldView {
     }
     // Called outside the swapchain pass. Admission precedes publication of a new slot.
     void poll() {
-        auto result = worker.poll();
-        if (!result)
+        using Status = WorldRenderer::LoadStatus;
+        if (frame)
             return;
-        if (!renderer.load(*result->frame, std::move(result->assets)))
-            throw std::runtime_error(renderer.error);
-        auto &ready = *result->frame;
+        if (!pendingFrame) {
+            // A cancelled scene may still own GPU resources or a reader. Leave the
+            // next draft with its worker until the previous scene has retired.
+            auto state = renderer.pollLoad(0);
+            if (state == Status::Cancelling)
+                return;
+            if (state == Status::Uncertain)
+                throw std::runtime_error(renderer.error);
+            auto result = worker.poll();
+            if (!result)
+                return;
+            const bool synchronous = SDL_getenv("WG_SYNC_WORLD_UPLOAD") != nullptr;
+            uploadStarted = SDL_GetTicksNS();
+            uploadPolls = 0;
+            maxPump = 0;
+            if (synchronous) {
+                if (!renderer.load(*result->frame, std::move(result->assets)))
+                    throw std::runtime_error(renderer.error);
+            } else if (!renderer.beginLoad(*result->frame, std::move(result->assets))) {
+                throw std::runtime_error(renderer.error);
+            }
+            pendingFrame = std::move(result->frame);
+            if (!synchronous)
+                return;
+        } else {
+            // The garden gets a frame between transfer batches. Never wait for a fence here.
+            constexpr uint32_t budget = 4u * 1024u * 1024u;
+            const auto start = SDL_GetTicksNS();
+            const auto state = renderer.pollLoad(budget);
+            ++uploadPolls;
+            maxPump = std::max(maxPump, SDL_GetTicksNS() - start);
+            if (state == Status::Uploading || state == Status::Finalizing || state == Status::Cancelling)
+                return;
+            if (state != Status::Ready)
+                throw std::runtime_error(renderer.error.empty() ? "World upload interrupted" : renderer.error);
+        }
+        if (SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_WORLD_READY polls=%u max_poll_ms=%.3f elapsed_ms=%.3f", uploadPolls,
+                    double(maxPump) / 1e6, double(SDL_GetTicksNS() - uploadStarted) / 1e6);
+        const auto &ready = *pendingFrame;
         SDL_Log("world biome=%d chunks=%zu items=%zu focus=(%.2f,%.2f,%.2f) night=%.2f", ready.biome,
                 ready.chunks.size(), ready.items.size(), ready.x, ready.y, ready.z, ready.night);
-        frame = std::move(result->frame);
+        frame = std::move(pendingFrame);
     }
     void open(Campaign snapshot, Preferences settings, bool fresh, const Profile &profile) {
         card.open(std::move(snapshot), settings, fresh);
@@ -126,7 +165,10 @@ class WorldView {
         worker.cancel();
         loadCancelled.reset();
         controls = WorldControls{};
+        if (pendingFrame && SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_WORLD_CANCEL polls=%u", uploadPolls);
         renderer.close();
+        pendingFrame.reset();
         frame.reset();
         card = CampaignView{};
         active = false;
