@@ -64,6 +64,9 @@ jobs:
             throw "Installed executable differs from expected NSIS payload (expected $expected, got $actual)"
           }
           "WG_NSIS_QA_EXE=$installed" >> $env:GITHUB_ENV
+          # The hosted VM may have no hardware adapter. Only the installed-app tests need WebGPU.
+          "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader" >> $env:GITHUB_ENV
+          "WebView2 functional tests request SwiftShader (software WebGPU). Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
           "NSIS installed executable matches payload SHA256 $expected" >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         shell: pwsh
@@ -90,6 +93,7 @@ jobs:
             Write-Host ('::error title=Windows WebView2 smoke::' + ($detail -replace '%','%25' -replace '[\r\n]',' '))
             throw 'WebView2 smoke failed'
           }
+          if ($result.checks.world.webGpuActive -ne $true) { throw 'No WebGPU worker frame in the installed game' }
       - name: Check genuine native minimization and restoration
         shell: pwsh
         run: |

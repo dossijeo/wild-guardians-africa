@@ -21,10 +21,15 @@ en `dist` y verifica los recursos, enlaces y tres workers del paquete.
 El [flujo de Windows](../../../.github/workflows/windows.yml) instala el
 paquete NSIS en modo silencioso en una máquina temporal de GitHub. Exige
 una carpeta de instalación nueva y compara el SHA-256 del ejecutable
-instalado con el de la compilación. Desde la carpeta instalada prueba
+instalado con el esperado para el contenido de NSIS. Desde la carpeta instalada prueba
 WebView2, minimizar y restaurar, y la persistencia al cerrar y reabrir.
 Para acreditar el resultado, comprobar que esos pasos finalizaron bien
-en la revisión elegida. El instalador puede estar disponible como artefacto
+en la revisión elegida. Tras instalar, las pruebas de WebView2 en GitHub
+solicitan SwiftShader para ejecutar WebGPU por software. El primer arranque
+debe confirmar que el worker WebGPU ha dibujado un fotograma. Esta opción
+se limita al entorno de pruebas y no se incluye en el instalador.
+
+El instalador puede estar disponible como artefacto
 aunque falle una prueba. La instalación interactiva y un equipo sin
 WebView2 previo quedan fuera de ese recorrido.
 Comprobar el backend efectivo en el equipo de destino sin opciones de QA.
