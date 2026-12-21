@@ -6854,7 +6854,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_collapse(double actor,doub
     gate==s.gates.end()&&gateSource->attackGate==finished.target&&gateFlightHomeRetired(s,*gateSource)&&
     (previous==s.targets.end()||(previous->second.kind==3&&previous->second.damageKnown&&previous->second.status==2));
   const bool wallLost=finished.wallBarrier&&previous!=s.targets.end()&&previous->second.kind==3&&
-    previous->second.damageKnown&&previous->second.status==1&&previous->second.active&&
+    previous->second.damageKnown&&
+    ((previous->second.status==1&&previous->second.active)||
+     (previous->second.status==2&&previous->second.hp==0&&liveAnimalWaveBody(s,finished.actor,finished.body)))&&
     !s.gates.count(finished.target)&&shelteredWallOwner(s,finished.actor,finished.body,finished.center);
   const bool previousMatches=wallLost||gateRetired||(gateSuccessor?
     previous!=s.targets.end()&&previous->second.active&&previous->second.damageKnown&&

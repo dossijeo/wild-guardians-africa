@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as Game from '../src/simulation/game.js';
 import {Navigation} from '../src/world/navigation.js';
 import {rational,transact,numberOf} from '../src/simulation/money.js';
+import {wallCollapseHit} from '../src/simulation/raids.js';
 import {hitStructure} from '../src/simulation/rules.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
@@ -53,10 +54,29 @@ for(const [material,cost,hp] of [['zarzas',10,100],['empalizada',20,200],['adobe
  const saved=serialize(first.s);assert.equal(Game.buildWallChain(first.s,'closed-chain',material,points,first.nav,options),false);assert.equal(serialize(first.s),saved);assert.equal(serialize(deserialize(saved)),saved);
 });
 test('QA-073: four committed warthog hits start bramble collapse at 20 HP, then 1.4 simulated seconds produce one persistent ruin',()=>{
- let {s,nav}=fixture();Game.placeStructure(s,'bramble',{kind:'wall',material:'zarzas',x:0,z:0},nav);let target=s.structures.at(-1);night(s);
+ let {s,nav}=fixture();assert(Game.placeStructure(s,'bramble',{kind:'wall',material:'zarzas',x:10,z:10},nav));let target=s.structures.at(-1);night(s);
  for(let i=0;i<4;i++){({s,target}=committedStrike(s,nav,target,'warthog',i));assert.equal(target.hp,100-(i+1)*20);assert.equal(target.status,i<3?'intact':'collapsing');}
  assert.equal(s.events.filter(e=>e.type==='StructureHit'&&e.targetId===target.id).length,4);
  completeCollapse(s,nav,target,1.4);
+});
+test('a bramble ruined after a 21 to 1 HP strike preserves the evidence for that attacker alone',()=>{
+ const {s,nav}=fixture();
+ assert(Game.placeStructure(s,'bramble',{kind:'wall',material:'zarzas',x:10,z:10},nav));
+ const wall=s.structures.at(-1);
+ night(s);
+ hitStructure(wall,79,s.elapsed,s);
+ const impact=committedStrike(s,nav,wall,'warthog',1);
+ const actor=impact.s.raid.animals[0];
+ const hit=impact.s.events.findLast(e=>e.type==='AnimalLogicalHit');
+ const damage=impact.s.events.findLast(e=>e.type==='StructureHit');
+ assert.equal(impact.target.hp,1);
+ assert(wallCollapseHit(impact.s,actor,impact.target,hit,damage));
+ const loaded=completeCollapse(impact.s,nav,impact.target,1.4);
+ const ruin=loaded.structures.find(e=>e.id===wall.id);
+ assert(wallCollapseHit(loaded,actor,ruin,hit,damage));
+ assert(!wallCollapseHit(loaded,{...actor,id:'animal-other'},ruin,hit,damage));
+ assert(!wallCollapseHit(loaded,{...actor,attackId:'attack-other'},ruin,hit,damage));
+ assert(!wallCollapseHit({...loaded,events:[]},actor,ruin,hit,damage));
 });
 for(const [species,spec] of Object.entries(specs))test('QA-074: '+species+' collapses 600 HP centers after '+spec.hits+' committed hits in each culture',()=>{
  for(const culture of Game.CULTURES){let {s,nav}=fixture(culture),target=s.structures[0];transact(s.ledger,'qa-recovery-funding',rational(600));night(s);

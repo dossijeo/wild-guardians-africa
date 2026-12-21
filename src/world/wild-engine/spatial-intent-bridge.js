@@ -20,7 +20,7 @@ import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} 
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {hasRaidFootprint} from '../../simulation/raid-wave-profile.js';
 import {nativeCarryRaid,shiftReturnEvent,nativeGateFlightLayout,nativeFarmFlightUsesBirthCut,nativeDamagedGatePresentation,nativeGateCenterSuccessor,nativeGateCollapseSuccessor,canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,returningFromShift,nativeShelteredSingleCenterNight,nativeShelteredCropRaid,nativeShelteredPressureWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateCenterApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
-import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeWaveBarrierPurpose,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
+import {nativeShelterWitness,nativeNeighborStrikeAfterSolidWall,nativePalisadeApproachAfterSolidWall,nativePalisadeGateImpact,nativePalisadeTerminalGate,nativeShelteredPalisadeBirthTarget,nativeShelteredPalisadeRaid,nativeWaveBarrierPurpose,nativeShelteredSolidWallTarget,nativeShelteredSolidWallCollapseHit,wallCollapseHit,raidApproachSamples} from '../../simulation/raids.js';
 import {nativeCropOwnersMatch,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHits,nativeProtectedCropCheckpoint} from '../../simulation/raids.js';
 import {expiredShieldStrikeSubject} from '../../simulation/expired-shield-strike-checkpoint.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,supportsAnimalWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
@@ -2226,13 +2226,15 @@ export function createSpatialIntentBridge(session,{presentation='draw',qualifyFa
       if(flight&&!finishedStrikeHomeMatches(flight,homeAssignment,homeTicket,homeActor,homeBody,spawn))return null;
       const hit=state.events.findLast(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId&&e.targetId===wall.id);
       const damage=state.events.findLast(e=>e.type==='StructureHit'&&e.simulationTime===at&&e.animalId===animal.id&&e.targetId===wall.id);
+      // Ruin zeroes HP while a completed strike can still be waiting for its next target.
+      const ruined=wave&&purpose==='wall'&&wall.status==='ruined'&&wallCollapseHit(state,animal,wall,hit,damage);
       if(version!==1||sid!==reference.worldBoundary.nativeSession||actor!==reference.actorId||body!==reference.bodyId||
          attack!==attackId||animal.attackId!=='attack-'+attack||target!==reference.targetId||polygon||
          x!==animal.x||z!==animal.z||radius!==animal.radius||phase!==animal.motionPhase||yaw!==animal.heading||
          at>state.elapsed||!hit||hit.simulationTime!==at||hit.presentation?.target?.kind!=='wall'||
-         hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||damage?.structureHit?.hp!==wall.hp)return null;
+         hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||(!ruined&&damage?.structureHit?.hp!==wall.hp))return null;
       let retarget=false;
-      if(wave&&wall.status==='collapsing'){
+      if(ruined||(wave&&wall.status==='collapsing')){
         retarget=true;
       }else if(purpose==='wall'){
         retarget=animal.hitsRemaining===1&&wall.status==='collapsing'&&nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage);

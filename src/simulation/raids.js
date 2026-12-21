@@ -1814,8 +1814,11 @@ export function nativeShelteredSolidWallCollapseHit(state,animal,wall,hit,damage
    wall?.gate===false&&palisadeCollapseHit(state,animal,wall,hit,damage);
 }
 function palisadeCollapseHit(state,animal,wall,hit,damage){
- if(!state.workers.every(shelteredWorker)||wall?.kind!=='wall'||
-    wall.material!=='empalizada'||!animal.hitApplied||!Number.isInteger(animal.hitsRemaining)||animal.hitsRemaining<0||
+ return state.workers.every(shelteredWorker)&&wall?.material==='empalizada'&&
+   wallCollapseHit(state,animal,wall,hit,damage);
+}
+export function wallCollapseHit(state,animal,wall,hit,damage){
+ if(wall?.kind!=='wall'||!animal.hitApplied||!Number.isInteger(animal.hitsRemaining)||animal.hitsRemaining<0||
     hit?.type!=='AnimalLogicalHit'||hit.attackId!==animal.attackId||hit.targetId!==wall.id||
     hit.species!==animal.species||hit.simulationTime>state.elapsed||
     hit.presentation?.target?.kind!=='wall'||hit.presentation.target.gate!==wall.gate||hit.presentation.shield!==null||
