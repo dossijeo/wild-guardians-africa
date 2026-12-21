@@ -213,6 +213,17 @@ std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, b
     pending->stage(slot(root, pending->preview().id));
     return pending;
 }
+Campaign Profile::saveCopy(const std::string &snapshot) const {
+    // The engine assigns a fresh UUID. Its bootstrap compares serialized
+    // spatial state, so even sorting the keys breaks a valid checkpoint.
+    const auto state = parse(snapshot);
+    require(state.at("workerNativeAuthorityCheckpoint").is_object());
+    PendingCampaign pending(decode(snapshot));
+    const auto dest=slot(root,pending.preview().id);
+    require(!fs::exists(dest));
+    pending.stage(dest);
+    return pending.finish();
+}
 Campaign Profile::load(const std::string &id) const {
     const auto file = slot(root, id);
     auto c = decode(bytes(file, 64 * 1024 * 1024));

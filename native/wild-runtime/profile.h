@@ -69,5 +69,6 @@ struct Profile {
     Campaign start(int biome, int culture) const;
     Campaign load(const std::string &id) const;
     Campaign importCopy(const std::filesystem::path &) const;
+    Campaign saveCopy(const std::string &snapshot) const;
     void erase(const std::string &id) const;
 };

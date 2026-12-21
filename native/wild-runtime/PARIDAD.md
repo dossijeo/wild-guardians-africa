@@ -43,9 +43,16 @@ Referencias de cámara y controles en `src/ui/wild-ui/`, especialmente `journey.
 - Comprueba en pantalla las dos rutas de Juego nuevo. En Ver poblado, revisa el encuadre de las dos orillas del cañón. En Terreno al azar, comprueba que la semilla se conserva al volver desde Continuar. Cancela durante la carga y confirma que no aparece una nueva ranura.
 - Usa una copia de un guardado con defensas y cultivos. Contrasta día, saldo, hora, edificios y encuadre. Abre Información, ciérrala, gira y vuelve al menú. Compara los bytes guardados antes y después.
 
+## Juego en vivo
+
+- `wild-live-test` conecta el proceso de simulación, construye, comprueba el rechazo sin cargo de una siembra superpuesta, contrata, observa movimiento y vuelve a abrir la copia sin alterar la ranura de origen.
+- `wild-world-render-test` compara los píxeles de los cuatro perfiles de trabajador y cinco especies con la cámara fija al cambiar solo el tiempo del clip. Mide visibilidad y movimiento. La orientación de manos, pies, herramientas, el color y las transiciones necesitan comparación visual.
+- Para comparar la sabana usa Mapungubwe y la misma semilla de la plantilla. Contrasta los techos y los caminos, los contornos de las placas, la posición de las herramientas y el contacto con el suelo. Repite al cambiar de día y con una partida importada.
+
 ## Diferencias que siguen abiertas
 
 - El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. El agua, el cielo y las sombras requieren comparación visual. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
-- La ficha de campaña lee el estado y muestra sus datos. Faltan la ejecución de la simulación, la recuperación de la sesión jugable y el uso de los ajustes del mundo dentro de ella. La validación al importar comprueba la estructura necesaria para el menú. La admisión completa del estado por el motor es una comprobación independiente.
+- La simulación se activa bajo demanda y admite copias con checkpoint de la autoridad nativa. Faltan la interfaz de magia, las defensas, el tutorial, el flujo completo de eventos y el control de una campaña larga. No se reanuda una caída con física activa.
+- El render de personajes adapta las curvas de color y los contornos de WebGPU. Aproxima la reflexión del cielo y el relleno del pelaje oscuro. Los personajes tienen sombra de contacto, con proyección suave sobre el suelo y la vegetación para hasta 12 actores. Las sombras solares de las mallas estáticas se calculan por separado.
 - Cultivos cambia de malla por etapas. Destrucción aproxima el derrumbe por grupos y Bastión cubre una parte de las herramientas del editor. Queda comparar las transiciones, la fragmentación y los portones con los laboratorios web. Los guardados nativos de laboratorio usan su propio formato.
 - Queda contrastar la accesibilidad con lector de pantalla, el escalado de pantalla, el tacto físico y la fidelidad de sonido en el dispositivo final.

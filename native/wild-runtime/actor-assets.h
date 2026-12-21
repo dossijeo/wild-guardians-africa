@@ -1,0 +1,261 @@
+#pragma once
+#include <SDL3/SDL.h>
+#include <json.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+// CPU decoder for Terra 2's WGA1. Offsets in the manifest are relative to the
+// 16-byte aligned payload. GPU ownership is separate and stays in the scene.
+struct ActorMaterial {
+    std::array<float, 4> color{1, 1, 1, 1};
+    float metallic = 0, roughness = 1, cutoff = .5f, normalScale = 1;
+    int albedo = -1, normal = -1, metallicRoughness = -1, alpha = 0;
+    bool doubleSided = false;
+};
+struct ActorImage {
+    Uint32 width = 0, height = 0;
+    std::vector<uint8_t> pixels;
+};
+struct ActorMesh {
+    std::string name, channel, attachment;
+    Uint32 vertices = 0, indices = 0, vertexOffset = 0, indexOffset = 0, material = 0;
+    bool rigged = true;
+    std::array<float, 16> bind{}, inverse{};
+};
+struct ActorClip {
+    std::string name;
+    double duration = 0, rate = 0;
+    Uint32 frames = 0, layers = 0, baseFloat4 = 0;
+    bool loop = true;
+    std::vector<double> times;
+    std::vector<std::string> bones, attachments;
+};
+struct ActorPackage {
+    std::vector<uint8_t> vertices, indices;
+    std::vector<float> matrices;
+    std::vector<ActorMesh> meshes;
+    std::vector<ActorMaterial> materials;
+    std::vector<ActorImage> images;
+    std::vector<ActorClip> clips;
+};
+
+inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out, std::string &error) {
+    try {
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        if (!input)
+            throw std::runtime_error("No se pudo abrir " + path.u8string());
+        auto size = input.tellg();
+        if (size < 16 || uint64_t(size) > 512ull * 1024 * 1024)
+            throw std::runtime_error("Tamaño WGA inválido");
+        std::vector<uint8_t> bytes(size_t(size), 0);
+        input.seekg(0);
+        if (!input.read(reinterpret_cast<char *>(bytes.data()), std::streamsize(bytes.size())))
+            throw std::runtime_error("WGA truncado");
+        auto word = [&](size_t p) {
+            return uint32_t(bytes[p]) | (uint32_t(bytes[p + 1]) << 8) | (uint32_t(bytes[p + 2]) << 16) |
+                   (uint32_t(bytes[p + 3]) << 24);
+        };
+        if (std::memcmp(bytes.data(), "WGA1", 4) || word(4) != 1)
+            throw std::runtime_error("Cabecera WGA inválida");
+        const uint32_t jsonSize = word(8), payload = word(12);
+        if (jsonSize > 16 * 1024 * 1024 || uint64_t(16) + jsonSize > bytes.size() ||
+            payload != (uint64_t(16) + jsonSize + 15) / 16 * 16 || payload > bytes.size())
+            throw std::runtime_error("Índice WGA inválido");
+        auto json = nlohmann::json::parse(bytes.begin() + 16, bytes.begin() + 16 + jsonSize);
+        if (json.at("id").get<std::string>() != path.stem().u8string())
+            throw std::runtime_error("Identidad WGA no coincide");
+        auto region = [&](uint64_t off, uint64_t len) -> const uint8_t * {
+            if (off > bytes.size() - payload || len > bytes.size() - payload - off)
+                throw std::runtime_error("Rango WGA inválido");
+            return bytes.data() + payload + size_t(off);
+        };
+        auto matrix = [](const nlohmann::json &v) {
+            if (!v.is_array() || v.size() != 16)
+                throw std::runtime_error("Matriz WGA inválida");
+            std::array<float, 16> a{};
+            for (size_t i = 0; i < 16; ++i) {
+                a[i] = v.at(i).get<float>();
+                if (!std::isfinite(a[i]))
+                    throw std::runtime_error("Matriz no finita");
+            }
+            return a;
+        };
+        ActorPackage p;
+        for (const auto &item : json.at("textures")) {
+            ActorImage image;
+            image.width = item.at("width").get<Uint32>();
+            image.height = item.at("height").get<Uint32>();
+            uint64_t len = item.at("length").get<uint64_t>();
+            if (!image.width || !image.height || image.width > 4096 || image.height > 4096 ||
+                len != uint64_t(image.width) * image.height * 4)
+                throw std::runtime_error("Textura WGA inválida");
+            const auto *data = region(item.at("offset").get<uint64_t>(), len);
+            image.pixels.assign(data, data + len);
+            p.images.push_back(std::move(image));
+        }
+        if (p.images.size() > 512)
+            throw std::runtime_error("Demasiadas texturas WGA");
+        for (const auto &item : json.at("materials")) {
+            ActorMaterial m;
+            const auto &color = item.at("baseColorFactor");
+            if (!color.is_array() || color.size() != 4)
+                throw std::runtime_error("Factor de material inválido");
+            for (size_t k = 0; k < 4; ++k) {
+                m.color[k] = color[k].get<float>();
+                if (!std::isfinite(m.color[k]) || m.color[k] < 0 || m.color[k] > 1)
+                    throw std::runtime_error("Factor fuera de rango");
+            }
+            m.metallic = item.at("metallic").get<float>();
+            m.roughness = item.at("roughness").get<float>();
+            m.cutoff = item.at("alphaCutoff").get<float>();
+            m.normalScale = item.value("normalScale", 1.f);
+            m.doubleSided = item.at("doubleSided").get<bool>();
+            m.albedo = item.at("albedo").get<int>();
+            m.normal = item.at("normal").get<int>();
+            m.metallicRoughness = item.value("metallicRoughness", -1);
+            auto mode = item.at("alphaMode").get<std::string>();
+            m.alpha = mode == "OPAQUE" ? 0 : mode == "MASK" ? 1 : mode == "BLEND" ? 2 : -1;
+            if (m.alpha < 0 || m.albedo < -1 || m.normal < -1 || m.metallicRoughness < -1 ||
+                m.albedo >= int(p.images.size()) || m.normal >= int(p.images.size()) ||
+                m.metallicRoughness >= int(p.images.size()) || !std::isfinite(m.metallic) ||
+                !std::isfinite(m.roughness) || !std::isfinite(m.cutoff) || !std::isfinite(m.normalScale))
+                throw std::runtime_error("Material WGA inválido");
+            p.materials.push_back(m);
+        }
+        if (p.materials.empty() || p.materials.size() > 1024)
+            throw std::runtime_error("Materiales WGA ausentes");
+        for (const auto &item : json.at("meshes")) {
+            ActorMesh m;
+            m.name = item.at("name").get<std::string>();
+            if (!item.at("channel").is_null())
+                m.channel = item.at("channel").get<std::string>();
+            if (!item.at("attachment").is_null())
+                m.attachment = item.at("attachment").get<std::string>();
+            m.rigged = !m.channel.empty();
+            m.vertices = item.at("vertexCount").get<Uint32>();
+            m.indices = item.at("indexCount").get<Uint32>();
+            m.material = item.at("material").get<Uint32>();
+            if (!m.vertices || m.vertices > 2000000 || !m.indices || m.indices % 3 || m.indices > 6000000 ||
+                m.material >= p.materials.size() || (m.rigged ? m.channel.empty() : m.attachment.empty()))
+                throw std::runtime_error("Malla WGA inválida");
+            if (m.rigged) {
+                m.bind = matrix(item.at("bindMatrix"));
+                m.inverse = matrix(item.at("bindMatrixInverse"));
+            } else {
+                for (int j = 0; j < 4; ++j)
+                    m.bind[j * 5] = m.inverse[j * 5] = 1;
+            }
+            auto vertices = region(item.at("vertexOffset").get<uint64_t>(), uint64_t(m.vertices) * 60),
+                 indices = region(item.at("indexOffset").get<uint64_t>(), uint64_t(m.indices) * 4);
+            if (p.vertices.size() + uint64_t(m.vertices) * 60 > UINT32_MAX ||
+                p.indices.size() + uint64_t(m.indices) * 4 > UINT32_MAX)
+                throw std::runtime_error("Geometría WGA excesiva");
+            for (Uint32 k = 0; k < m.indices; ++k) {
+                uint32_t idx;
+                std::memcpy(&idx, indices + 4 * k, 4);
+                if (idx >= m.vertices)
+                    throw std::runtime_error("Índice WGA fuera de rango");
+            }
+            for (Uint32 k = 0; k < m.vertices; ++k)
+                for (int j = 0; j < 8; ++j) {
+                    float v;
+                    std::memcpy(&v, vertices + size_t(k) * 60 + j * 4, 4);
+                    if (!std::isfinite(v))
+                        throw std::runtime_error("Vértice WGA no finito");
+                }
+            m.vertexOffset = Uint32(p.vertices.size());
+            m.indexOffset = Uint32(p.indices.size());
+            p.vertices.insert(p.vertices.end(), vertices, vertices + size_t(m.vertices) * 60);
+            p.indices.insert(p.indices.end(), indices, indices + size_t(m.indices) * 4);
+            p.meshes.push_back(std::move(m));
+        }
+        if (p.meshes.empty() || p.meshes.size() > 1024)
+            throw std::runtime_error("Mallas WGA ausentes");
+        for (const auto &item : json.at("clips")) {
+            ActorClip c;
+            c.name = item.at("name").get<std::string>();
+            c.duration = item.at("duration").get<double>();
+            c.rate = item.at("sampleRate").get<double>();
+            c.frames = item.at("frames").get<Uint32>();
+            c.layers = item.at("layers").get<Uint32>();
+            c.loop = item.at("playback").get<std::string>() != "once";
+            c.times = item.at("sampleTimes").get<std::vector<double>>();
+            c.bones = item.at("bones").get<std::vector<std::string>>();
+            for (const auto &a : item.at("attachments"))
+                c.attachments.push_back(a.at("name").get<std::string>());
+            if (c.name.empty() || !std::isfinite(c.duration) || c.duration <= 0 || !std::isfinite(c.rate) ||
+                c.rate <= 0 || c.frames < 2 || c.frames > 10000 || !c.layers || c.layers > 5 ||
+                c.times.size() != c.frames || c.bones.empty() || c.bones.size() + c.attachments.size() > 1024)
+                throw std::runtime_error("Clip WGA inválido");
+            for (size_t i = 0; i < c.times.size(); ++i)
+                if (!std::isfinite(c.times[i]) || c.times[i] < 0 || c.times[i] >= c.duration ||
+                    (i && c.times[i] <= c.times[i - 1]))
+                    throw std::runtime_error("Tiempos WGA inválidos");
+            const uint64_t floats =
+                uint64_t(c.frames) * c.layers * (c.bones.size() + c.attachments.size()) * 16;
+            if (item.at("matrixCount").get<uint64_t>() != floats / 16 ||
+                p.matrices.size() + floats > UINT32_MAX)
+                throw std::runtime_error("Paleta WGA inválida");
+            auto data = region(item.at("matricesOffset").get<uint64_t>(), floats * 4);
+            c.baseFloat4 = Uint32(p.matrices.size() / 4);
+            for (uint64_t j = 0; j < floats; ++j) {
+                float f;
+                std::memcpy(&f, data + j * 4, 4);
+                if (!std::isfinite(f))
+                    throw std::runtime_error("Paleta no finita");
+                p.matrices.push_back(f);
+            }
+            p.clips.push_back(std::move(c));
+        }
+        if (p.clips.empty() || p.clips.size() > 128)
+            throw std::runtime_error("Clips WGA ausentes");
+        std::unordered_set<std::string> clipNames, meshNames;
+        for (const auto &clip : p.clips) {
+            if (!clipNames.insert(clip.name).second || clip.bones != p.clips[0].bones)
+                throw std::runtime_error("Paletas incompatibles");
+            std::unordered_set<std::string> names(clip.bones.begin(), clip.bones.end());
+            if (names.size() != clip.bones.size() || names.count(""))
+                throw std::runtime_error("Huesos WGA inválidos");
+            for (const auto &name : clip.attachments)
+                if (name.empty() || !names.insert(name).second)
+                    throw std::runtime_error("Accesorio WGA inválido");
+        }
+        for (const auto &mesh : p.meshes) {
+            if (mesh.name.empty() || !meshNames.insert(mesh.name).second)
+                throw std::runtime_error("Nombre de malla WGA duplicado");
+            if (!mesh.rigged)
+                continue;
+            const auto *v = p.vertices.data() + mesh.vertexOffset;
+            for (Uint32 k = 0; k < mesh.vertices; ++k) {
+                const auto *entry = v + size_t(k) * 60;
+                float total = 0;
+                for (int j = 0; j < 4; ++j) {
+                    uint16_t bone;
+                    float weight;
+                    std::memcpy(&bone, entry + 32 + j * 2, 2);
+                    std::memcpy(&weight, entry + 40 + j * 4, 4);
+                    if (bone >= p.clips[0].bones.size() || !std::isfinite(weight) || weight < 0 || weight > 1)
+                        throw std::runtime_error("Pesos WGA inválidos");
+                    total += weight;
+                }
+                if (std::abs(total - 1) > 0.02f)
+                    throw std::runtime_error("Pesos WGA no normalizados");
+            }
+        }
+        out = std::move(p);
+        return true;
+    } catch (const std::exception &e) {
+        error = e.what();
+        return false;
+    }
+}\n

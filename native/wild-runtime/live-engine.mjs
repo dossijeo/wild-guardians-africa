@@ -1,0 +1,159 @@
+// The same production authority drives this headless host and the browser
+// worker. All input is serialized on one pipe; only confirmed poses leave it.
+import {readFileSync, readSync, writeSync} from 'node:fs';
+import {join} from 'node:path';
+import {StringDecoder} from 'node:string_decoder';
+import {randomUUID} from 'node:crypto';
+import {createSimulationAuthority} from 'game/src/simulation/simulation-authority.js';
+import {executeWithDrawClock} from 'game/src/simulation/advance-draw-clock-boundary.js';
+import {prepareFreshWorkerBootstrapFromOptions} from 'game/src/simulation/fresh-worker-bootstrap.js';
+import {savedNativeAuthorityOptions} from 'game/src/simulation/native-authority-checkpoint.js';
+import {loadAuthoredCenterTemplates} from 'game/src/simulation/authored-center-templates.js';
+import {prepareWorkerCheckpoint} from 'game/src/persistence/prepare-worker-checkpoint.js';
+import {workerPose} from 'game/src/rendering/worker-actions.js';
+import {RECOVERY_EXIT_SECONDS} from 'game/src/simulation/worker-recovery.js';
+import {animalPose} from 'game/src/rendering/animal-actions.js';
+import workforce from 'game/public/content/worker-actions.json';
+import {BALANCE as balance} from 'game/src/simulation/balance.js';
+import villages from 'game/public/content/villages.json';
+
+// The simulation may request only its own immutable local physics data.
+const allowed=new Set(['/content/worker-center-templates.json','/content/destruction.json',
+ '/content/guardian/recovery/recovery.json','/content/guardian/recovery/recovery.bin',
+ '/content/guardian/ragdoll-fallback/falls.json','/content/guardian/ragdoll-fallback/falls.bin']);
+globalThis.fetch=async name=>{
+ if(!allowed.has(name))throw Error('Missing local simulation resource: '+String(name).slice(0,128));
+ return new Response(readFileSync(join(__dirname,name)));
+};
+const session=randomUUID();
+const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
+const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
+ Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
+let game, authority, sequence=0;
+function actors(s){
+ const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
+ for(const w of s.workers){
+  if(w.status==='home'||w.status==='gone')continue;
+  const pose=workerPose(w,tasks.get(w.taskId),s.elapsed,workforce[w.profile]);
+  result.push([w.id,w.profile,clips[pose.name]||pose.name,w.x,w.z,
+   w.downHeading!=null&&(w.fallRemaining>0||w.recovery)?w.downHeading:w.heading||0,pose.time,
+   Math.min(1,Math.max(0,(w.recoveryExitRemaining||0)/RECOVERY_EXIT_SECONDS))]);
+ }
+ for(const a of s.raid?.animals??[]){
+  if(a.status==='gone')continue;
+  const pose=animalPose(a,s.elapsed);
+  result.push([a.id,a.species,pose.name==='Walking'?'walk':pose.name==='Running'?'run':pose.name,
+   a.x,a.z,a.heading||0,pose.time]);
+ }
+ return result;
+}
+async function begin(snapshot){
+ if(authority)throw Error('A session already exists');
+ const wasm=new WebAssembly.Module(readFileSync(join(__dirname,'spatial-savanna.wasm')));
+ const state=JSON.parse(snapshot);
+ if(state.workerPhysicsCheckpoint)throw Error('Saved impact is still active');
+ let initial;
+ if(state.workerNativeAuthorityCheckpoint){
+  initial=savedNativeAuthorityOptions(snapshot);
+ }else{
+  const {culture,biome,slotId}=state;
+  if(state.elapsed!==0||state.structures.length||state.workers.length||state.plants.length||state.day!==1)
+   throw Error('A live save requires a checkpoint');
+  const pack=villages.find(x=>x.id===(culture==='saheliana'?'saheliano':culture));
+  const result=await prepareFreshWorkerBootstrapFromOptions(wasm,{culture,biome,slotId,seed:Number(state.seed)},pack);
+  initial=result.initial;
+  const fresh=JSON.parse(initial.snapshot);
+  const a=fresh.villages[0],b=state.villages[0];
+  if(a.x!==b.x||a.z!==b.z||!b.buildings.length||a.buildings.length!==b.buildings.length)
+   throw Error('Terrain and settlement do not match');
+ }
+ const {chunkKeys,snapshot:text,...options}=initial;
+ authority=createSimulationAuthority(wasm,text,chunkKeys,{...options,presentation:'none',nativeWorkerLifecycle:true});
+ if(options.nativeBootstrap)authority.verifyNativeBootstrap(options.nativeBootstrap);
+ const structureTemplates=await loadAuthoredCenterTemplates(state);
+ await authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates});
+}
+function execute(command){
+ return executeWithDrawClock(authority,{...command,sequence:++sequence});
+}
+function view(note='',extra={}){
+ const s=game,center=s.structures.find(x=>x.kind==='center'&&x.status==='intact');
+ const {n,d}=s.ledger.balance;
+ // Do not transport navigation, checkpoint or the event history on every tick.
+ const placed={structures:s.structures.map(({x,z,yaw,kind,status,culture,material,hp,maxHp,gate,baseScaleX})=>
+  ({x,z,yaw,kind,status,culture,material,hp,maxHp,gate,baseScaleX})),
+  plants:s.plants.filter(p=>p.alive).map(({x,z,species,growth,alive})=>({x,z,species,growth,alive}))};
+ return {day:s.day,nights:s.completedNights,time:s.time,elapsed:s.elapsed,money:Number(n)/Number(d),
+  center:!!center,hiring:s.pauses.includes('hiring'),extra:!!center&&s.hiringPaidDay===s.day&&!s.raid&&s.time<300,
+  wages:[balance.workers.young_wage,balance.workers.older_wage],
+  energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
+  raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:actors(s),result:s.result,placed,note,...extra};
+}
+async function submit(input){
+ const {action}=input,id=session+'-'+(sequence+1);
+ if(action==='start')await begin(input.snapshot);
+ if(!authority)throw Error('No campaign');
+ let command;
+ switch(action){
+  case 'start': command={kind:'snapshot'};break;
+  case 'advance':
+   if(game.pauses.length||game.result)return view();
+   command={kind:'advance',seconds:input.seconds,steps:1,nightFastForward:false};break;
+  case 'center':case 'recommended':{
+   const {x,z}=action==='recommended'?game.villages[0].center:input;
+   command={kind:'placeStructure',id,structure:{kind:'center',x,z,yaw:0}};break;
+  }
+  case 'plant':command={kind:'plant',id,species:balance.crops[input.crop].id,x:input.x,z:input.z};break;
+  case 'hire':case 'extra':{
+   const selection=Object.fromEntries(profiles.map((k,i)=>[k,input.crew[i]]));
+   command=action==='hire'?{kind:'hire',id,selection}:{kind:'hireAdditional',id,selection,
+     centerId:game.structures.find(c=>c.kind==='center'&&c.status==='intact')?.id};
+   break;
+  }
+  case 'save':{
+   const result=await execute({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(result,{slotId:game.slotId,policy:{nativeAuthority:true},savedAt:Date.now()});
+   if(!saved.saved||!saved.state.workerNativeAuthorityCheckpoint)return view('save-unavailable');
+   const text=JSON.stringify({...saved.state,slotId:randomUUID()});
+   savedNativeAuthorityOptions(text);
+   return view('',{save:text});
+  }
+  default:throw Error('Invalid session command');
+ }
+ let reply=await execute(command);
+ game=JSON.parse(reply.liveSnapshot??reply.snapshot);
+ if(action==='plant'&&reply.value&&game.initialPreparation&&!game.pauses.includes('hiring')){
+  reply=await execute({kind:'openInitialHiring'});
+  game=JSON.parse(reply.liveSnapshot??reply.snapshot);
+ }
+ return view(reply.rejection|| (reply.value===false?'rejected':''));
+}
+// SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
+// expects overlapped handles. Only this dedicated child blocks between commands.
+function publish(result){
+ const payload=Buffer.from(JSON.stringify(result)+'\n');
+ for(let offset=0;offset<payload.length;){
+  const count=writeSync(1,payload,offset,Math.min(payload.length-offset,32768));
+  if(!count)throw Error('Closed campaign output');
+  offset+=count;
+ }
+}
+async function main(){
+ const chunk=Buffer.alloc(32768), decoder=new StringDecoder('utf8');
+ let line='';
+ for(;;){
+  const count=readSync(0,chunk,0,chunk.length,null);
+  if(!count)return;
+  line+=decoder.write(chunk.subarray(0,count));
+  if(line.length>96*1024*1024)throw Error('Excessive session request');
+  for(let index;(index=line.indexOf('\n'))>=0;){
+   const command=JSON.parse(line.slice(0,index));
+   line=line.slice(index+1);
+   publish(await submit(command));
+  }
+ }
+}
+main().catch(error=>{
+ publish({error:String(error?.message||error).slice(0,512)});
+ process.exitCode=1;
+}).finally(()=>authority?.dispose());\n

@@ -93,6 +93,25 @@ async function main() {
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
   const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
+  const nativeHud = path.join(root, "src/ui/native-hud.js");
+  const thumbnails = path.join(root,"public/content/crop-thumbnails.json");
+  const rules = path.join(root,"content/balance/balance_confirmado.json");
+  inputs.push(nativeHud, thumbnails, rules);
+  const assets = JSON.parse(fs.readFileSync(nativeHud, "utf8").match(/const ASSETS\s*=\s*(\{[^\n]*?\});/)[1]);
+  const crops = JSON.parse(fs.readFileSync(thumbnails, "utf8"));
+  const hud = [];
+  function sprite(id, url, size) {
+    const file = path.join(root, "public", url);
+    inputs.push(file);
+    hud.push({id:"hud-"+id, file, size});
+  }
+  for (const id of ["clock","money","days","menu","home_landscape","build_landscape","grow_landscape",
+                    "home_portrait","build_portrait","grow_portrait"])
+    sprite(id.replace("_","-"), assets[id].src, 384);
+  sprite("energy", assets.magic_icon.src, 120);
+  ["young_man","young_woman","older_man","older_woman"].forEach((key,i) =>
+    sprite("portrait"+i,assets["npc_"+key].src,240));
+  JSON.parse(fs.readFileSync(rules,"utf8")).crops.forEach(({id},i) => sprite("crop"+i,crops[id],224));
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -130,6 +149,15 @@ async function main() {
   await raw("panel", panel());
   await raw("help", help());
   await raw("focus", focus());
+  for (const {id,file,size} of hud) {
+    if (id.startsWith("hud-portrait")) {
+      // Frame the complete square portrait. Keep the hair and chin inside the rim.
+      const clip = svg(240,240,'<rect x="7" y="7" width="226" height="226" rx="50" fill="#fff"/>');
+      const rim = svg(240,240,'<defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#ffe69d"/><stop offset=".48" stop-color="#b7772c"/><stop offset=".8" stop-color="#774520"/><stop offset="1" stop-color="#f2bc64"/></linearGradient></defs><rect x="7" y="7" width="226" height="226" rx="50" stroke="#351c13" stroke-width="13" fill="none"/><rect x="7" y="7" width="226" height="226" rx="50" stroke="url(#metal)" stroke-width="8" fill="none"/>');
+      await raw(id,await sharp(file).resize(240,240,{fit:"contain",background:"#f5eadd"})
+        .ensureAlpha().composite([{input:clip,blend:"dest-in"},{input:rim}]).png().toBuffer());
+    } else await raw(id, await sharp(file).resize(size,size,{fit:"inside",withoutEnlargement:true}).png().toBuffer());
+  }
   // Original loading artwork. The screen places the garden at 3:1;
   // the cancel frame is composed once at four times the 150x56 reference.
   await raw("loading-garden", await sharp(src.loadingGarden).resize(960,320,{fit:"fill"}).png().toBuffer());

@@ -3,12 +3,14 @@
 #include "campaign-view.h"
 #include "world-controls.h"
 #include "world-renderer.h"
+#include "live-world.h"
 #include <stdexcept>
 
 class WorldView {
     BackgroundJob<std::unique_ptr<WorldFrame>> worker;
     std::unique_ptr<WorldFrame> frame;
     WorldControls controls;
+    LiveWorld live;
     CampaignView card;
     float elapsed = 0;
 
@@ -36,14 +38,16 @@ class WorldView {
                 result->chunks.size(), result->items.size(), result->x, result->y, result->z, result->night);
         frame = std::move(result);
     }
-    void open(Campaign snapshot, Preferences settings, bool fresh) {
+    void open(Campaign snapshot, Preferences settings, bool fresh, const Profile &profile) {
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
+        live.open(card.game, *frame, profile, settings.english, controls.live);
         active = true;
         elapsed = 0;
     }
     void close() {
+        live.close();
         worker.cancel();
         controls = WorldControls{};
         renderer.close();
@@ -58,6 +62,7 @@ class WorldView {
             return;
         }
         controls.event(ev);
+        live.command(controls, card.game);
         if (std::exchange(controls.info, false)) {
             controls.cancelPointer();
             card.active = true;
@@ -76,6 +81,9 @@ class WorldView {
             camera.pitch = std::min(1.5f, camera.pitch + .36f * t * t);
             camera.distance = std::min(65.f, camera.distance + 13 * t * t);
         }
+        if (!live.update(card.game, *frame, controls, renderer, card.active, dt))
+            return false;
+        card.inPlay = controls.live.active;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed))
             return false;
         if (card.active)

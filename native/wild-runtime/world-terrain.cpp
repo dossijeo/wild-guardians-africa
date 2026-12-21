@@ -341,6 +341,9 @@ WorldFrame generateWorld(const Campaign &game) {
     restoreSettlements(state, seed);
     restoreSuppressed(suppressedProps(state));
     WorldFrame frame;
+    frame.seed = seed;
+    frame.villageX=village.at("x").get<float>();
+    frame.villageZ=village.at("z").get<float>();
     frame.biome = game.biome;
     frame.culture = game.culture;
     frame.x = float(x);

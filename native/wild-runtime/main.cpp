@@ -225,7 +225,7 @@ struct App {
             journey.go("continue", now, true);
         }
         m.cancelPointer();
-        world.open(std::move(state), Preferences::from(m), fresh);
+        world.open(std::move(state), Preferences::from(m), fresh,profile);
         reveal = m.reduced ? .12f : .45f;
         audio();
     }
@@ -506,8 +506,10 @@ int main(int argc, char **argv) {
                     else {
                         bool fresh = app.world.fresh();
                         app.world.event(scaled, pixelW, pixelH);
-                        if (!app.world.active)
+                        if (!app.world.active) {
                             app.loading.stopAmbient();
+                            app.refresh();
+                        }
                         if (!app.world.active && fresh) {
                             app.displayedMenu = app.wildMenu;
                             app.wildMenu.show("home", "new");

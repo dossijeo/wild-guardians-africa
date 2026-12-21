@@ -1,3 +1,4 @@
+#define WILD_HUD_TEST 1
 #include "world-controls.h"
 #include <cmath>
 #include <cstdio>
@@ -196,6 +197,303 @@ int main() {
     check(ui.vertices.size() >= 120, "accented text creates real glyph vertices");
 #endif
     check(g.day == 73 && g.money == 626 && g.time == 0, "read-only campaign");
+    // Live controls are exercised against the same class and geometry as draw.
+    auto press = [&](int id) {
+        auto controls = c.testControls();
+        for (const auto &r : controls)
+            if (int(r[0]) == id) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                event.button.button = SDL_BUTTON_LEFT;
+                event.button.x = r[1] + r[3] / 2;
+                event.button.y = r[2] + r[4] / 2;
+                c.event(event);
+                event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+                c.event(event);
+                return;
+            }
+        check(false, "control exists");
+    };
+    int viewportW = 1280, viewportH = 720;
+    auto touchPress = [&](int id) {
+        auto controls = c.testControls();
+        for (const auto &r : controls)
+            if (int(r[0]) == id) {
+                SDL_Event event{};
+                event.type = SDL_EVENT_FINGER_DOWN;
+                event.tfinger.fingerID = 97;
+                event.tfinger.x = (r[1] + r[3] / 2) / viewportW;
+                event.tfinger.y = (r[2] + r[4] / 2) / viewportH;
+                c.event(event);
+                event.type = SDL_EVENT_FINGER_UP;
+                c.event(event);
+                return;
+            }
+        check(false, "touch control exists");
+    };
+    auto geometry = [&](const char *label) {
+        auto controls = c.testControls();
+        for (size_t i = 0; i < controls.size(); ++i) {
+            auto a = controls[i];
+            check(a[1] >= 0 && a[2] >= 0 && a[1] + a[3] <= viewportW && a[2] + a[4] <= viewportH &&
+                      a[3] >= 44 && a[4] >= 44,
+                  label);
+            for (size_t j = 0; j < i; ++j) {
+                auto b = controls[j];
+                bool overlap =
+                    a[1] < b[1] + b[3] && b[1] < a[1] + a[3] && a[2] < b[2] + b[4] && b[2] < a[2] + a[4];
+                check(!overlap, label);
+            }
+        }
+    };
+    auto renderBounds = [&]() {
+#ifndef WORLD_UI_TEST_CAPTURE
+        ui.begin();
+        c.draw(ui);
+        check(!ui.vertices.empty(), "modal produces real vertices");
+        for (const auto &v : ui.vertices)
+            check(std::isfinite(v.x) && std::isfinite(v.y) && v.x >= -1 && v.y >= -1 &&
+                      v.x <= viewportW + 1 && v.y <= viewportH + 1,
+                  "modal stays in viewport");
+#endif
+    };
+    c.resize(1280, 720);
+    c.open(f, g, p);
+    c.live.available = true;
+    press(90);
+    check(c.action == "play", "play action");
+    c.action.clear();
+    c.live.active = true;
+    c.live.extra = true;
+    check(!c.bloqueaReloj(), "clock runs during exploration");
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("live geometry");
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    key(c, SDLK_P);
+    check(c.action == "pause", "pause action");
+    c.action.clear();
+    press(12);
+    check(c.action == "speed", "speed action");
+    c.action.clear();
+    key(c, SDLK_B);
+    geometry("center placement geometry");
+    key(c, SDLK_N);
+    check(c.action == "recommended", "recommended action");
+    c.action.clear();
+    key(c, SDLK_B);
+    SDL_Event ground{};
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    ground.button.button = SDL_BUTTON_LEFT;
+    ground.button.x = 640;
+    ground.button.y = 360;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "center" && std::isfinite(c.pointX) && std::isfinite(c.pointZ), "center ground pick");
+    c.action.clear();
+    key(c, SDLK_C);
+    check(c.bloqueaReloj(), "crop chooser blocks clock");
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("crop chooser geometry");
+        renderBounds();
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    press(43);
+    check(c.crop == 3 && !c.bloqueaReloj(), "crop index and clock resumes");
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "plant", "plant ground pick");
+    c.action.clear();
+    key(c, SDLK_H);
+    check(c.bloqueaReloj(), "additional hiring blocks clock");
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("additional hiring geometry");
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    press(70);
+    check(c.crew[0] == 1, "extra count");
+    check(c.testHireCost() == 40, "full day young wage");
+    g.time = 100;
+    check(c.testHireCost() == 24, "prorated young wage");
+    press(71);
+    press(72);
+    press(73);
+    check(c.testHireCost() == 89, "combined cost rounded once");
+    c.live.youngWage = 50;
+    c.live.olderWage = 35;
+    check(c.testHireCost() == 108, "cost uses engine wages");
+    c.live.youngWage = 40;
+    c.live.olderWage = 30;
+    for (int i = 0; i < 25; i++)
+        press(70);
+    check(c.testHireCost() > g.money, "over budget fixture");
+    press(80);
+    check(c.action == "extra", "engine receives over-budget request");
+    c.action.clear();
+    c.live.busy = true;
+    press(80);
+    check(c.action.empty(), "busy prevents duplicate request");
+    c.live.busy = false;
+    c.live.message = "Saldo insuficiente";
+    int prior = c.crew[0];
+    press(60);
+    check(c.crew[0] == prior - 1 && c.live.message == "Saldo insuficiente",
+          "rejection retains editable selection");
+    press(80);
+    check(c.action == "extra", "retry sends corrected selection");
+    c.action.clear();
+    c.live.message.clear();
+    c.extraAccepted();
+    check(c.crew[0] == 0 && !c.bloqueaReloj(), "success closes and clears extra selection");
+    g.time = 0;
+    c.live.hiring = true;
+    c.update(.01f);
+    check(c.bloqueaReloj(), "mandatory hiring blocks clock");
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("mandatory hiring geometry");
+        renderBounds();
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    g.money = 0;
+    press(72);
+    check(c.crew[2] == 1, "hiring count");
+    press(80);
+    check(c.action == "hire", "hire action even with zero balance");
+    c.action.clear();
+    c.live.message = "Saldo insuficiente";
+    c.back = false;
+    key(c, SDLK_ESCAPE);
+    check(!c.back && c.bloqueaReloj(), "mandatory hiring escape confirms exit");
+    geometry("hiring return confirmation geometry");
+    key(c, SDLK_RETURN);
+    check(!c.back && c.crew[2] == 1 && c.bloqueaReloj(), "cancel return retains rejected selection");
+    touchPress(84);
+    check(!c.back, "mandatory hiring touch back requires confirmation");
+    touchPress(83);
+    check(c.back, "mandatory hiring touch confirms return");
+    c.back = false;
+    g.money = 626;
+    c.live.message.clear();
+    c.live.hiring = false;
+    c.update(.01f);
+    press(10);
+    check(c.bloqueaReloj(), "menu blocks clock");
+    geometry("menu geometry");
+    press(18);
+    check(c.action == "save" && !c.bloqueaReloj(), "save action and clock resumes");
+    c.action.clear();
+    c.live.busy = true;
+    key(c, SDLK_P);
+    check(c.action.empty(), "busy suppresses commands");
+    c.live.busy = false;
+    key(c, SDLK_B);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    ground.button.x = 640;
+    ground.button.y = 360;
+    c.event(ground);
+    SDL_Event drag{};
+    drag.type = SDL_EVENT_MOUSE_MOTION;
+    drag.motion.x = 680;
+    drag.motion.y = 360;
+    c.event(drag);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    ground.button.x = 680;
+    c.event(ground);
+    check(c.action.empty(), "drag never places");
+    key(c, SDLK_ESCAPE);
+    key(c, SDLK_B);
+    SDL_Event touch{};
+    touch.type = SDL_EVENT_FINGER_DOWN;
+    touch.tfinger.fingerID = 1;
+    touch.tfinger.x = .4f;
+    touch.tfinger.y = .5f;
+    c.event(touch);
+    touch.tfinger.fingerID = 2;
+    touch.tfinger.x = .6f;
+    c.event(touch);
+    touch.type = SDL_EVENT_FINGER_UP;
+    c.event(touch);
+    touch.tfinger.fingerID = 1;
+    c.event(touch);
+    check(c.action.empty(), "pinch never places");
+    key(c, SDLK_ESCAPE);
+    c.back = false;
+    key(c, SDLK_ESCAPE);
+    check(!c.back, "return asks confirmation");
+    geometry("return confirmation geometry");
+    key(c, SDLK_RETURN);
+    check(!c.back, "default confirmation cancels");
+    key(c, SDLK_ESCAPE);
+    press(83);
+    check(c.back, "explicit confirmation returns");
+    c.back = false;
+#ifndef WORLD_UI_TEST_CAPTURE
+    for (const char *id :
+         {"hud-clock", "hud-money", "hud-days", "hud-menu", "hud-home-landscape", "hud-build-landscape",
+          "hud-grow-landscape", "hud-home-portrait", "hud-build-portrait", "hud-grow-portrait"})
+        check(ui.entries.count(id) == 1, "HUD atlas sprite exists");
+    for (int i = 0; i < 4; i++)
+        check(ui.entries.count("hud-portrait" + std::to_string(i)) == 1, "hiring portrait exists");
+    for (int i = 0; i < 8; i++)
+        check(ui.entries.count("hud-crop" + std::to_string(i)) == 1, "crop sprite exists");
+    ui.begin();
+    c.draw(ui);
+    check(ui.vertices.size() > 180, "live HUD draws with real WildUI");
+#endif
+    check(g.day == 73 && g.money == 626 && g.time == 0, "live HUD does not mutate campaign");
+    WorldFrame village = f;
+    village.items.push_back({});
+    g.biome = 0;
+    WorldControls focused;
+    focused.resize(1280, 720);
+    focused.open(village, g, p);
+    check(focused.camera.distance == 25 && std::abs(focused.camera.pitch - .72f) < 1e-6,
+          "savanna village framing");
+    focused.focusCenter(14, 3);
+    check(focused.camera.x == 10 && focused.camera.z == -5, "focus transition starts at existing camera");
+    for (int i = 0; i < 8; i++)
+        focused.update(.1f);
+    check(std::abs(focused.camera.x - 14) < 1e-5 && std::abs(focused.camera.z - 3) < 1e-5,
+          "focus transition reaches center");
+    focused.recenter();
+    check(focused.camera.x == 14 && focused.camera.z == 3, "recenter uses new home");
+    focused.focusCenter(16, 6);
+    key(focused, SDLK_LEFT);
+    focused.update(.1f);
+    key(focused, SDLK_LEFT, false);
+    float heldX = focused.camera.x, heldZ = focused.camera.z;
+    for (int i = 0; i < 8; i++)
+        focused.update(.1f);
+    check(focused.camera.x == heldX && focused.camera.z == heldZ, "pan interrupts automatic focus");
+    Preferences reduced = p;
+    reduced.reduced = true;
+    focused.open(village, g, reduced);
+    focused.focusCenter(14, 3);
+    check(focused.camera.x == 14 && focused.camera.z == 3, "reduced motion focuses immediately");
+    g.biome = 4;
     std::printf("world controls: %d failures\n", failures);
     return failures ? 1 : 0;
 }

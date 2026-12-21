@@ -3,6 +3,7 @@
 #endif
 #include "world-renderer.h"
 #include "world-shaders.h"
+#include "actor-assets.h"
 #include <d3dcompiler.h>
 #include <algorithm>
 #include <array>
@@ -12,8 +13,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -23,15 +26,9 @@ struct V3 {
 struct Matrix {
     float x[16]{};
 };
-float dot(V3 a, V3 b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-V3 sub(V3 a, V3 b) {
-    return {a.x - b.x, a.y - b.y, a.z - b.z};
-}
-V3 cross(V3 a, V3 b) {
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
+float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+V3 sub(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+V3 cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 V3 unit(V3 v) {
     float l = std::sqrt(dot(v, v));
     return l > 1e-8f ? V3{v.x / l, v.y / l, v.z / l} : V3{0, 1, 0};
@@ -76,7 +73,7 @@ Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
 }
 // Proyección fija en espacio de luz; cubre la escena completa, no la cámara.
 Matrix sunMatrix(const float bounds[4], float minY, float maxY) {
-    V3 forward = unit({.4f, -.8f, -.45f});
+    V3 forward = unit({.4f, -.8f, -.6f});
     V3 right = unit(cross(forward, {0, 1, 0})), up = cross(right, forward);
     float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     for (int i = 0; i < 8; ++i) {
@@ -104,7 +101,7 @@ Matrix sunMatrix(const float bounds[4], float minY, float maxY) {
     return m;
 }
 SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profile, SDL_GPUShaderStage stage,
-                       Uint32 uniforms, Uint32 samplers) {
+                       Uint32 uniforms, Uint32 samplers, Uint32 storageBuffers = 0) {
     ID3DBlob *code = nullptr;
     ID3DBlob *diag = nullptr;
     HRESULT r = D3DCompile(worldShaders, std::strlen(worldShaders), "world.hlsl", nullptr, nullptr, entry,
@@ -129,6 +126,7 @@ SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profil
     info.stage = stage;
     info.num_uniform_buffers = uniforms;
     info.num_samplers = samplers;
+    info.num_storage_buffers = storageBuffers;
     auto *out = SDL_CreateGPUShader(gpu, &info);
     code->Release();
     return out;
@@ -145,7 +143,7 @@ bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, siz
     return bool(f.read(reinterpret_cast<char *>(out.data()), static_cast<std::streamsize>(out.size())));
 }
 struct GroundVertex {
-    float x, y, z, nx, ny, nz, u, v, r, g, b;
+    float x, y, z, nx, ny, nz, u, v, r, g, b, wear = 0, cover = 0;
 };
 struct Instance {
     float x, y, z, scale, yaw, radius, scaleX, pad;
@@ -163,9 +161,71 @@ struct Batch {
     size_t mesh = 0;
     Uint32 first = 0, count = 0;
 };
-bool finite(float v) {
-    return std::isfinite(v);
+#include "world-meadow.h"
+struct ActorGpuImage {
+    SDL_GPUTexture *srgb = nullptr, *linear = nullptr;
+    Uint32 levels = 1;
+};
+struct ActorGpu {
+    ActorPackage data;
+    SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
+    std::vector<ActorGpuImage> images;
+};
+void releaseActor(SDL_GPUDevice *gpu, ActorGpu &a) {
+    if (a.vertices)
+        SDL_ReleaseGPUBuffer(gpu, a.vertices);
+    if (a.indices)
+        SDL_ReleaseGPUBuffer(gpu, a.indices);
+    if (a.matrices)
+        SDL_ReleaseGPUBuffer(gpu, a.matrices);
+    for (auto &image : a.images) {
+        if (image.srgb)
+            SDL_ReleaseGPUTexture(gpu, image.srgb);
+        if (image.linear)
+            SDL_ReleaseGPUTexture(gpu, image.linear);
+    }
+    a.vertices = a.indices = a.matrices = nullptr;
+    a.images.clear();
 }
+const ActorClip *actorClip(const ActorPackage &asset, const std::string &model,
+                           const std::string &requested) {
+    auto find = [&](const std::string &name) -> const ActorClip * {
+        for (const auto &clip : asset.clips)
+            if (clip.name == name)
+                return &clip;
+        return nullptr;
+    };
+    if (auto *exact = find(requested))
+        return exact;
+    const bool person =
+        model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale";
+    if (requested == "walk")
+        return find(person ? "Walk_Skip" : "Walking");
+    if (requested == "run")
+        return find(person ? "Run" : "Running");
+    if (requested == "idle")
+        return find(person ? "Idle" : "Walking");
+    if (requested == "plant")
+        return find("Plant");
+    if (requested == "harvest")
+        return find("Harvest");
+    if (requested == "carry")
+        return find("Carry_Crate");
+    if (requested == "water")
+        return find("Water");
+    if (requested == "fall")
+        return find("Fall");
+    if (requested == "getup")
+        return find("Worker_GetUp");
+    if (requested == "alert")
+        return find("Alert");
+    if (requested == "attack")
+        return find("Charged_Upward_Slash");
+    if (requested == "Dig")
+        return find("Harvest");
+    return nullptr;
+}
+bool finite(float v) { return std::isfinite(v); }
 
 bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &terrain,
                          std::vector<uint32_t> &indices, std::vector<GroundVertex> &water) {
@@ -274,6 +334,7 @@ bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std
 } // namespace
 
 struct WorldRenderer::Impl {
+    Meadow meadow;
     SDL_GPUDevice *gpu = nullptr;
     SDL_GPUTextureFormat format{};
     SDL_GPUTexture *color = nullptr, *depth = nullptr, *sunDepth = nullptr;
@@ -287,16 +348,27 @@ struct WorldRenderer::Impl {
     std::vector<Mesh> meshes;
     std::vector<Texture> textures;
     std::unordered_map<std::string, size_t> byName;
-    std::vector<std::vector<Instance>> groups;
+    std::vector<std::vector<Instance>> groups, propGroups;
+    std::vector<WorldItem> worldItems;
+    std::vector<WorldActor> worldActors;
+    std::vector<size_t> visibleActors;
+    std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
+    SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
     std::vector<Batch> batches;
     Uint32 terrainIndexCount = 0, waterCount = 0, instanceCapacity = 0, visibleCount = 0, groundTexture = 0;
     int biome = 0;
     float night = 0, bounds[4]{}, lamps[48]{};
     Matrix sunVP{};
-    bool loaded = false, prepared = false;
+    bool loaded = false, prepared = false, sunDirty = false;
     bool pipelines();
     bool resize(Uint32, Uint32);
     bool loadFrame(const WorldFrame &);
+    bool setItems(const std::vector<WorldItem> &);
+    bool ensureInstanceCapacity(Uint32);
+    bool updateSun(SDL_GPUCommandBuffer *);
+    bool loadActor(const std::string &, std::string &);
+    bool actorPipelines();
+    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *);
     void clearScene();
     void destroy();
 };
@@ -312,9 +384,11 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     terrainIndex.reserve(frame.chunks.size() * 48 * 48 * 6);
     bounds[0] = bounds[1] = std::numeric_limits<float>::max();
     bounds[2] = bounds[3] = -std::numeric_limits<float>::max();
+    meadow.layout(frame);
     for (const auto &chunk : frame.chunks) {
         if (!appendChunkGeometry(chunk, terrainData, terrainIndex, waterData))
             return false;
+        meadow.add(chunk, terrainData.data() + terrainData.size() - 49 * 49);
         bounds[0] = std::min(bounds[0], float(chunk.cx) * 48 - 24);
         bounds[1] = std::min(bounds[1], float(chunk.cz) * 48 - 24);
         bounds[2] = std::max(bounds[2], float(chunk.cx) * 48 + 24);
@@ -326,8 +400,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     // Match the source ground tiling, independent of the mesh grid resolution.
     static constexpr float tiling[] = {.155f, .155f, .115f, .12f, .2f, .1f};
     for (auto &vertex : terrainData) {
-        vertex.u = vertex.x * tiling[frame.biome];
-        vertex.v = vertex.z * tiling[frame.biome];
+        vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
+        vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
     }
     const auto dir = std::filesystem::u8path(base);
     std::vector<uint8_t> vertexData, indexData;
@@ -341,6 +415,11 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     if (ground == byName.end())
         return SDL_SetError("Falta textura de suelo del bioma");
     groundTexture = meshes[ground->second].texture;
+    if (!byName.count("tuft") || !byName.count("verge"))
+        return SDL_SetError("Missing village vegetation");
+    meadow.meshes[0] = ground->second;
+    meadow.meshes[1] = byName.at("tuft");
+    meadow.meshes[2] = byName.at("verge");
     groups.resize(meshes.size());
     for (const auto &chunk : frame.chunks) {
         for (const auto &prop : chunk.props) {
@@ -354,6 +433,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
             groups[m->second].push_back({prop.x, prop.y, prop.z, prop.scale, prop.yaw, prop.radius, 1, 0});
         }
     }
+    propGroups = groups;
+    worldItems = frame.items;
     std::fill_n(lamps, 48, 0.f);
     int lamp = 0;
     for (const auto &item : frame.items) {
@@ -613,10 +694,11 @@ bool WorldRenderer::Impl::pipelines() {
         const SDL_GPUVertexAttribute ga[] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0},
                                              {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 12},
                                              {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24},
-                                             {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 32}};
+                                             {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 32},
+                                             {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 44}};
         p.vertex_shader = terrainVS;
         p.fragment_shader = terrainPS;
-        p.vertex_input_state = {&gv, 1, ga, 4};
+        p.vertex_input_state = {&gv, 1, ga, 5};
         p.depth_stencil_state.enable_depth_test = true;
         p.depth_stencil_state.enable_depth_write = true;
         p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
@@ -777,9 +859,17 @@ void WorldRenderer::Impl::clearScene() {
     meshes.clear();
     byName.clear();
     groups.clear();
+    propGroups.clear();
+    worldItems.clear();
+    meadow = Meadow{};
+    worldActors.clear();
+    visibleActors.clear();
+    for (auto &entry : actorAssets)
+        releaseActor(gpu, *entry.second);
+    actorAssets.clear();
     batches.clear();
     terrainIndexCount = waterCount = instanceCapacity = visibleCount = 0;
-    loaded = prepared = false;
+    loaded = prepared = sunDirty = false;
 }
 void WorldRenderer::Impl::destroy() {
     if (!gpu)
@@ -805,12 +895,14 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUGraphicsPipeline(gpu, screen);
     if (sunPipeline)
         SDL_ReleaseGPUGraphicsPipeline(gpu, sunPipeline);
+    if (actorOpaque)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, actorOpaque);
+    if (actorBlend)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, actorBlend);
     gpu = nullptr;
 }
 WorldRenderer::WorldRenderer() = default;
-WorldRenderer::~WorldRenderer() {
-    release();
-}
+WorldRenderer::~WorldRenderer() { release(); }
 bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     if (impl)
         return true;
@@ -844,6 +936,515 @@ bool WorldRenderer::load(const WorldFrame &frame) {
     error.clear();
     return true;
 }
+bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
+    auto equal = [](const WorldItem &a, const WorldItem &b) {
+        return a.mesh == b.mesh && a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
+               a.yaw == b.yaw && a.radius == b.radius && a.scaleX == b.scaleX;
+    };
+    if (items.size() == worldItems.size() &&
+        std::equal(items.begin(), items.end(), worldItems.begin(), equal))
+        return true;
+    auto structural = [](const WorldItem &a) {
+        return a.mesh.rfind("unit:", 0) == 0 || a.mesh.rfind("house:", 0) == 0 ||
+               a.mesh.rfind("wall:", 0) == 0;
+    };
+    std::vector<WorldItem> oldStructures, newStructures;
+    std::copy_if(worldItems.begin(), worldItems.end(), std::back_inserter(oldStructures), structural);
+    std::copy_if(items.begin(), items.end(), std::back_inserter(newStructures), structural);
+    const bool structuresChanged =
+        oldStructures.size() != newStructures.size() ||
+        !std::equal(oldStructures.begin(), oldStructures.end(), newStructures.begin(), equal);
+    auto next = propGroups;
+    float nextLamps[48]{};
+    int lamp = 0;
+    for (const auto &item : items) {
+        if (!finite(item.x) || !finite(item.y) || !finite(item.z) || !finite(item.scale) || item.scale <= 0 ||
+            !finite(item.yaw) || !finite(item.radius) || item.radius < 0 || !finite(item.scaleX) ||
+            item.scaleX <= 0)
+            return SDL_SetError("Objeto de mundo inválido");
+        auto found = byName.find(item.mesh);
+        if (found == byName.end())
+            return SDL_SetError("Falta malla de mundo %s", item.mesh.c_str());
+        next[found->second].push_back(
+            {item.x, item.y, item.z, item.scale, item.yaw, item.radius, item.scaleX, 0});
+        if (lamp < 12 && (item.mesh.rfind("unit:", 0) == 0 || item.mesh.rfind("house:", 0) == 0)) {
+            float *light = nextLamps + 4 * lamp++;
+            light[0] = item.x + std::sin(item.yaw) * item.radius * .7f;
+            light[1] = item.y + 1.65f;
+            light[2] = item.z + std::cos(item.yaw) * item.radius * .7f;
+            light[3] = item.mesh.rfind("house:", 0) == 0 ? 1.5f : 1.f;
+        }
+    }
+    uint64_t count = 0;
+    for (const auto &g : next)
+        count += g.size();
+    if (count > 200000)
+        return SDL_SetError("Demasiadas instancias de mundo");
+    if (!ensureInstanceCapacity(Uint32(count)))
+        return false;
+    groups = std::move(next);
+    worldItems = items;
+    std::copy_n(nextLamps, 48, lamps);
+    sunDirty |= structuresChanged;
+    return true;
+}
+bool WorldRenderer::Impl::ensureInstanceCapacity(Uint32 capacity) {
+    if (capacity <= instanceCapacity)
+        return true;
+    SDL_GPUBufferCreateInfo b{};
+    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    b.size = capacity * sizeof(Instance);
+    SDL_GPUBuffer *newBuffer = SDL_CreateGPUBuffer(gpu, &b);
+    if (!newBuffer)
+        return false;
+    SDL_GPUTransferBufferCreateInfo t{};
+    t.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    t.size = b.size;
+    SDL_GPUTransferBuffer *newTransfer = SDL_CreateGPUTransferBuffer(gpu, &t);
+    if (!newTransfer) {
+        SDL_ReleaseGPUBuffer(gpu, newBuffer);
+        return false;
+    }
+    SDL_ReleaseGPUBuffer(gpu, instances);
+    SDL_ReleaseGPUTransferBuffer(gpu, instanceTransfer);
+    instances = newBuffer;
+    instanceTransfer = newTransfer;
+    instanceCapacity = capacity;
+    return true;
+}
+bool WorldRenderer::Impl::actorPipelines() {
+    if (actorOpaque && actorBlend)
+        return true;
+    SDL_GPUShader *vs = compile(gpu, "actorVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 2, 0, 1);
+    SDL_GPUShader *ps = compile(gpu, "actorPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 4);
+    if (!vs || !ps) {
+        if (vs)
+            SDL_ReleaseGPUShader(gpu, vs);
+        if (ps)
+            SDL_ReleaseGPUShader(gpu, ps);
+        return false;
+    }
+    SDL_GPUColorTargetDescription out{};
+    out.format = format;
+    SDL_GPUVertexBufferDescription vb{};
+    vb.slot = 0;
+    vb.pitch = 60;
+    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    SDL_GPUVertexAttribute attrs[] = {
+        {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0},  {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 12},
+        {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24}, {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_USHORT4, 32},
+        {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 40}, {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, 56}};
+    SDL_GPUGraphicsPipelineCreateInfo p{};
+    p.vertex_shader = vs;
+    p.fragment_shader = ps;
+    p.vertex_input_state = {&vb, 1, attrs, 6};
+    p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    p.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    p.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    p.target_info.color_target_descriptions = &out;
+    p.target_info.num_color_targets = 1;
+    p.target_info.has_depth_stencil_target = true;
+    p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    p.depth_stencil_state.enable_depth_test = true;
+    p.depth_stencil_state.enable_depth_write = true;
+    p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    actorOpaque = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    out.blend_state.enable_blend = true;
+    out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    p.depth_stencil_state.enable_depth_write = false;
+    actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    SDL_ReleaseGPUShader(gpu, vs);
+    SDL_ReleaseGPUShader(gpu, ps);
+    if (!actorOpaque || !actorBlend) {
+        if (actorOpaque)
+            SDL_ReleaseGPUGraphicsPipeline(gpu, actorOpaque);
+        if (actorBlend)
+            SDL_ReleaseGPUGraphicsPipeline(gpu, actorBlend);
+        actorOpaque = actorBlend = nullptr;
+        return false;
+    }
+    return true;
+}
+bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &message) {
+    if (actorAssets.count(model))
+        return true;
+    if (!actorPipelines()) {
+        message = SDL_GetError();
+        return false;
+    }
+    const char *base = SDL_GetBasePath();
+    if (!base) {
+        message = SDL_GetError();
+        return false;
+    }
+    auto asset = std::make_unique<ActorGpu>();
+    if (!readActorPackage(std::filesystem::u8path(base) / "world" / "actors" / (model + ".wga"), asset->data,
+                          message))
+        return false;
+    auto &data = asset->data;
+    // Missing albedo/normal has a defined identity texture, not an arbitrary
+    // mesh material. Texture copies retain their sRGB/linear interpretation.
+    const int white = int(data.images.size());
+    data.images.push_back({1, 1, {255, 255, 255, 255}});
+    const int flat = int(data.images.size());
+    data.images.push_back({1, 1, {128, 128, 255, 255}});
+    std::vector<bool> color(data.images.size()), normal(data.images.size());
+    for (auto &m : data.materials) {
+        if (m.albedo < 0)
+            m.albedo = white;
+        if (m.normal < 0) {
+            m.normal = flat;
+            m.normalScale = 0;
+        }
+        if (m.metallicRoughness < 0)
+            m.metallicRoughness = white;
+        color[size_t(m.albedo)] = true;
+        normal[size_t(m.normal)] = true;
+        normal[size_t(m.metallicRoughness)] = true;
+    }
+    uint64_t total = data.vertices.size() + data.indices.size() + data.matrices.size() * sizeof(float);
+    for (const auto &img : data.images)
+        total += img.pixels.size();
+    if (total > 512ull * 1024 * 1024 || total > UINT32_MAX) {
+        message = "Actores demasiado grandes";
+        return false;
+    }
+    auto fail = [&]() {
+        message = SDL_GetError();
+        releaseActor(gpu, *asset);
+        return false;
+    };
+    SDL_GPUBufferCreateInfo b{};
+    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    b.size = Uint32(data.vertices.size());
+    asset->vertices = SDL_CreateGPUBuffer(gpu, &b);
+    b.usage = SDL_GPU_BUFFERUSAGE_INDEX;
+    b.size = Uint32(data.indices.size());
+    asset->indices = SDL_CreateGPUBuffer(gpu, &b);
+    b.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
+    b.size = Uint32(data.matrices.size() * sizeof(float));
+    asset->matrices = SDL_CreateGPUBuffer(gpu, &b);
+    if (!asset->vertices || !asset->indices || !asset->matrices)
+        return fail();
+    asset->images.resize(data.images.size());
+    for (size_t i = 0; i < data.images.size(); ++i) {
+        const auto &img = data.images[i];
+        auto &dst = asset->images[i];
+        for (Uint32 size = std::max(img.width, img.height); size > 1; size >>= 1)
+            ++dst.levels;
+        SDL_GPUTextureCreateInfo t{};
+        t.type = SDL_GPU_TEXTURETYPE_2D;
+        t.width = img.width;
+        t.height = img.height;
+        t.layer_count_or_depth = 1;
+        t.num_levels = dst.levels;
+        t.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        if (color[i]) {
+            t.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+            dst.srgb = SDL_CreateGPUTexture(gpu, &t);
+            if (!dst.srgb)
+                return fail();
+        }
+        if (normal[i]) {
+            t.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            dst.linear = SDL_CreateGPUTexture(gpu, &t);
+            if (!dst.linear)
+                return fail();
+        }
+    }
+    std::vector<uint8_t> upload;
+    upload.reserve(size_t(total));
+    auto append = [&](const void *ptr, size_t length) {
+        Uint32 offset = Uint32(upload.size());
+        const auto *p = static_cast<const uint8_t *>(ptr);
+        upload.insert(upload.end(), p, p + length);
+        return offset;
+    };
+    const Uint32 vo = append(data.vertices.data(), data.vertices.size()),
+                 io = append(data.indices.data(), data.indices.size());
+    const Uint32 mo = append(data.matrices.data(), data.matrices.size() * sizeof(float));
+    std::vector<Uint32> imageOffsets;
+    for (const auto &img : data.images)
+        imageOffsets.push_back(append(img.pixels.data(), img.pixels.size()));
+    SDL_GPUTransferBufferCreateInfo ti{};
+    ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    ti.size = Uint32(upload.size());
+    SDL_GPUTransferBuffer *transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+    if (!transfer)
+        return fail();
+    void *mapped = SDL_MapGPUTransferBuffer(gpu, transfer, false);
+    if (!mapped) {
+        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+        return fail();
+    }
+    std::memcpy(mapped, upload.data(), upload.size());
+    SDL_UnmapGPUTransferBuffer(gpu, transfer);
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
+    if (!cmd) {
+        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+        return fail();
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+        return fail();
+    }
+    auto push = [&](SDL_GPUBuffer *buffer, Uint32 offset, Uint32 size) {
+        SDL_GPUTransferBufferLocation src{transfer, offset};
+        SDL_GPUBufferRegion dst{buffer, 0, size};
+        SDL_UploadToGPUBuffer(copy, &src, &dst, false);
+    };
+    push(asset->vertices, vo, Uint32(data.vertices.size()));
+    push(asset->indices, io, Uint32(data.indices.size()));
+    push(asset->matrices, mo, Uint32(data.matrices.size() * sizeof(float)));
+    for (size_t i = 0; i < data.images.size(); ++i) {
+        const auto &img = data.images[i];
+        const auto &gpuImage = asset->images[i];
+        SDL_GPUTextureTransferInfo src{};
+        src.transfer_buffer = transfer;
+        src.offset = imageOffsets[i];
+        src.pixels_per_row = img.width;
+        src.rows_per_layer = img.height;
+        for (SDL_GPUTexture *tex : {gpuImage.srgb, gpuImage.linear})
+            if (tex) {
+                SDL_GPUTextureRegion dst{};
+                dst.texture = tex;
+                dst.w = img.width;
+                dst.h = img.height;
+                dst.d = 1;
+                SDL_UploadToGPUTexture(copy, &src, &dst, false);
+            }
+    }
+    SDL_EndGPUCopyPass(copy);
+    for (const auto &img : asset->images)
+        if (img.levels > 1) {
+            if (img.srgb)
+                SDL_GenerateMipmapsForGPUTexture(cmd, img.srgb);
+            if (img.linear)
+                SDL_GenerateMipmapsForGPUTexture(cmd, img.linear);
+        }
+    const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
+    SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+    if (!submitted)
+        return fail();
+    std::vector<uint8_t>().swap(data.vertices);
+    std::vector<uint8_t>().swap(data.indices);
+    std::vector<float>().swap(data.matrices);
+    for (auto &img : data.images)
+        std::vector<uint8_t>().swap(img.pixels);
+    actorAssets.emplace(model, std::move(asset));
+    return true;
+}
+bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
+                           const std::vector<WorldItem> *items) {
+    if (!impl || !impl->loaded) {
+        error = "Mundo no cargado";
+        return false;
+    }
+    if (!finite(night) || night < 0 || night > 1 || actors.size() > 10000) {
+        error = "Estado de actores o noche inválido";
+        return false;
+    }
+    static const std::unordered_set<std::string> models = {"olderMale",   "olderFemale", "youngMale",
+                                                           "youngFemale", "warthog",     "lion",
+                                                           "rhino",       "hyena",       "buffalo"};
+    std::unordered_set<std::string> ids;
+    for (const auto &a : actors)
+        if (a.id.empty() || !ids.insert(a.id).second || !models.count(a.model) || a.clip.empty() ||
+            !finite(a.x) || !finite(a.y) || !finite(a.z) || !finite(a.yaw) || !finite(a.time) || a.time < 0 ||
+            !finite(a.scale) || a.scale <= 0 || !finite(a.recoveryExit) || a.recoveryExit < 0 ||
+            a.recoveryExit > 1) {
+            error = "Actor de mundo inválido";
+            return false;
+        }
+    for (const auto &a : actors) {
+        if (!impl->loadActor(a.model, error))
+            return false;
+        const auto *selected = actorClip(impl->actorAssets.at(a.model)->data, a.model, a.clip);
+        if (!selected) {
+            error = "Animación no disponible: " + a.model + "/" + a.clip;
+            return false;
+        }
+        if (a.clip == "Dig" && selected->name == "Harvest") {
+            static bool reported = false;
+            if (!reported) {
+                std::fprintf(stderr, "Aviso: Dig usa temporalmente la animación Harvest.\n");
+                reported = true;
+            }
+        }
+    }
+    if (items && !impl->setItems(*items)) {
+        error = SDL_GetError();
+        return false;
+    }
+    uint64_t count = actors.size();
+    for (const auto &g : impl->groups)
+        count += g.size();
+    if (count > 200000) {
+        error = "Demasiadas instancias";
+        return false;
+    }
+    if (!impl->ensureInstanceCapacity(Uint32(count))) {
+        error = SDL_GetError();
+        return false;
+    }
+    impl->worldActors = actors;
+    impl->night = night;
+    error.clear();
+    return true;
+}
+bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
+    std::vector<Instance> all;
+    std::vector<Batch> draw;
+    for (size_t i = 0; i < groups.size(); ++i) {
+        const Uint32 first = Uint32(all.size());
+        all.insert(all.end(), groups[i].begin(), groups[i].end());
+        if (!groups[i].empty())
+            draw.push_back({i, first, Uint32(groups[i].size())});
+    }
+    if (!all.empty()) {
+        void *mapped = SDL_MapGPUTransferBuffer(gpu, instanceTransfer, true);
+        if (!mapped)
+            return false;
+        std::memcpy(mapped, all.data(), all.size() * sizeof(Instance));
+        SDL_UnmapGPUTransferBuffer(gpu, instanceTransfer);
+        SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy)
+            return false;
+        SDL_GPUTransferBufferLocation src{instanceTransfer, 0};
+        SDL_GPUBufferRegion dst{instances, 0, Uint32(all.size() * sizeof(Instance))};
+        SDL_UploadToGPUBuffer(copy, &src, &dst, true);
+        SDL_EndGPUCopyPass(copy);
+    }
+    SDL_GPUDepthStencilTargetInfo target{};
+    target.texture = sunDepth;
+    target.clear_depth = 1;
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    target.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+    target.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &target);
+    if (!pass)
+        return false;
+    SDL_PushGPUVertexUniformData(cmd, 0, &sunVP, sizeof(sunVP));
+    SDL_BindGPUGraphicsPipeline(pass, sunPipeline);
+    for (const auto &batch : draw) {
+        const auto &m = meshes[batch.mesh];
+        SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
+                                     {instances, batch.first * Uint32(sizeof(Instance))}};
+        SDL_GPUBufferBinding ib{indices, m.ioffset};
+        SDL_GPUTextureSamplerBinding tex{textures[m.texture].gpu, clampSampler};
+        SDL_BindGPUVertexBuffers(pass, 0, vb, 2);
+        SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+        SDL_BindGPUFragmentSamplers(pass, 0, &tex, 1);
+        SDL_DrawGPUIndexedPrimitives(pass, m.icount, batch.count, 0, 0, 0);
+    }
+    SDL_EndGPURenderPass(pass);
+    sunDirty = false;
+    return true;
+}
+void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass) {
+    if (worldActors.empty())
+        return;
+    struct Pose {
+        float bind[16], inverse[16], placement[4], timing[4];
+        Uint32 offsets[4], offsets2[4];
+    };
+    struct Material {
+        float color[4], surface[4], pbr[4];
+    };
+    for (int transparent = 0; transparent < 2; ++transparent) {
+        SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
+        for (size_t actorIndex : visibleActors) {
+            const auto &entity = worldActors[actorIndex];
+            auto &asset = *actorAssets.at(entity.model);
+            const auto *clip = actorClip(asset.data, entity.model, entity.clip);
+            const bool person = entity.model == "olderMale" || entity.model == "olderFemale" ||
+                                entity.model == "youngMale" || entity.model == "youngFemale";
+            double time = entity.clip == "idle" && !person ? 0 : double(entity.time);
+            time = clip->loop ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+            if (clip->name == "Idle" && entity.recoveryExit > 0) {
+                const double x = entity.recoveryExit;
+                time *= 1 - x * x * (3 - 2 * x);
+            }
+            auto next = std::upper_bound(clip->times.begin(), clip->times.end(), time);
+            size_t a = next == clip->times.begin()
+                           ? 0
+                           : std::min<size_t>(size_t(next - clip->times.begin() - 1), clip->frames - 2);
+            size_t b = a + 1;
+            const double span = clip->times[b] - clip->times[a];
+            const float fraction = float(std::clamp((time - clip->times[a]) / span, 0.0, 1.0));
+            const Uint32 stride = Uint32((clip->bones.size() + clip->attachments.size()) * 4);
+            SDL_GPUBuffer *palette = asset.matrices;
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
+            for (const auto &mesh : asset.data.meshes) {
+                const auto &mat = asset.data.materials[mesh.material];
+                if ((mat.alpha == 2) != bool(transparent))
+                    continue;
+                Uint32 attachment = 0;
+                if (!mesh.rigged) {
+                    auto found =
+                        std::find(clip->attachments.begin(), clip->attachments.end(), mesh.attachment);
+                    if (found == clip->attachments.end())
+                        continue;
+                    attachment = Uint32(clip->bones.size() + size_t(found - clip->attachments.begin()));
+                }
+                Pose pose{};
+                std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
+                std::copy(mesh.inverse.begin(), mesh.inverse.end(), pose.inverse);
+                pose.placement[0] = entity.x;
+                pose.placement[1] = entity.y + (person ? .025f : 0);
+                pose.placement[2] = entity.z;
+                pose.placement[3] = entity.scale;
+                const float layer = entity.recoveryExit * float(clip->layers - 1);
+                const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
+                pose.timing[0] = entity.yaw;
+                pose.timing[1] = fraction;
+                pose.timing[2] = layer - float(lo);
+                pose.offsets[0] = clip->baseFloat4 + (lo * clip->frames + Uint32(a)) * stride;
+                pose.offsets[1] = clip->baseFloat4 + (lo * clip->frames + Uint32(b)) * stride;
+                pose.offsets[2] = mesh.rigged ? 0 : 1;
+                pose.offsets[3] = attachment;
+                pose.offsets2[0] = clip->baseFloat4 + (hi * clip->frames + Uint32(a)) * stride;
+                pose.offsets2[1] = clip->baseFloat4 + (hi * clip->frames + Uint32(b)) * stride;
+                Material material{};
+                std::copy(mat.color.begin(), mat.color.end(), material.color);
+                material.surface[0] = mat.doubleSided ? 1.f : 0.f;
+                material.surface[1] = mat.normalScale;
+                material.surface[2] = float(mat.alpha);
+                material.surface[3] = mat.cutoff;
+                material.pbr[0] = mat.metallic;
+                material.pbr[1] = mat.roughness;
+                material.pbr[3] = person ? 1.f : 0.f;
+                material.pbr[2] = (format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB &&
+                                   format != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB)
+                                      ? 1.f
+                                      : 0.f;
+                SDL_PushGPUVertexUniformData(cmd, 1, &pose, sizeof(pose));
+                SDL_PushGPUFragmentUniformData(cmd, 1, &material, sizeof(material));
+                SDL_GPUBufferBinding vb{asset.vertices, mesh.vertexOffset},
+                    ib{asset.indices, mesh.indexOffset};
+                SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+                SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+                SDL_GPUTextureSamplerBinding textures[] = {
+                    {asset.images[size_t(mat.albedo)].srgb, clampSampler},
+                    {sunDepth, sunSampler},
+                    {asset.images[size_t(mat.normal)].linear, clampSampler},
+                    {asset.images[size_t(mat.metallicRoughness)].linear, clampSampler}};
+                SDL_BindGPUFragmentSamplers(pass, 0, textures, 4);
+                SDL_DrawGPUIndexedPrimitives(pass, mesh.indices, 1, 0, 0, 0);
+            }
+        }
+    }
+}
 void WorldRenderer::close() {
     if (impl)
         impl->clearScene();
@@ -863,7 +1464,17 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         return false;
     }
     auto &p = *impl;
+    // Supersample the fine geometry of the blades, roof trim and characters.
+    // Resolve through the existing linear composite before drawing the HUD.
+    if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
+        w *= 2;
+        h *= 2;
+    }
     if (!p.resize(Uint32(w), Uint32(h))) {
+        error = SDL_GetError();
+        return false;
+    }
+    if (p.sunDirty && !p.updateSun(cmd)) {
         error = SDL_GetError();
         return false;
     }
@@ -885,7 +1496,39 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         if (count)
             p.batches.push_back({id, first, count});
     }
+    // Los actores conservan el contacto local sin regenerar el mapa solar.
+    p.visibleActors.clear();
+    for (size_t actorIndex = 0; actorIndex < p.worldActors.size(); ++actorIndex) {
+        const auto &a = p.worldActors[actorIndex];
+        const V3 d = {a.x - eye.x, a.y - eye.y, a.z - eye.z};
+        const float reach = std::max(3.f, 5 * a.scale);
+        if (dot(d, forward) < -reach || dot(d, d) > (225 + reach) * (225 + reach))
+            continue;
+        p.visibleActors.push_back(actorIndex);
+        const bool person = a.model == "olderMale" || a.model == "olderFemale" || a.model == "youngMale" ||
+                            a.model == "youngFemale";
+        const float radius = person                 ? .45f
+                             : a.model == "warthog" ? 1.1f
+                             : a.model == "hyena"   ? .9f
+                             : a.model == "buffalo" ? .97f
+                             : a.model == "lion"    ? .85f
+                                                    : 1.55f;
+        visible.push_back({a.x, a.y, a.z, 1, a.yaw, radius * a.scale, 1, 0});
+    }
+    // Los materiales transparentes se emiten detrás de los opacos. Ordenar
+    // actores por distancia reduce solapes sin ordenar mallas en cada píxel.
+    std::stable_sort(p.visibleActors.begin(), p.visibleActors.end(), [&](size_t a, size_t b) {
+        const auto &x = p.worldActors[a], &y = p.worldActors[b];
+        return dot(sub({x.x, x.y, x.z}, eye), sub({x.x, x.y, x.z}, eye)) >
+               dot(sub({y.x, y.y, y.z}, eye), sub({y.x, y.y, y.z}, eye));
+    });
+    const auto contacts = Uint32(visible.size());
+    p.meadow.gather(visible, p.batches, p.worldItems, eye, forward, elapsed);
     p.visibleCount = Uint32(visible.size());
+    if (p.visibleCount > p.instanceCapacity && !p.ensureInstanceCapacity((p.visibleCount + 4095u) & ~4095u)) {
+        error = SDL_GetError();
+        return false;
+    }
     if (!visible.empty()) {
         void *mapped = SDL_MapGPUTransferBuffer(p.gpu, p.instanceTransfer, true);
         if (!mapped) {
@@ -924,8 +1567,18 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     const float palettes[6][3] = {{.74f, .72f, .60f}, {.67f, .75f, .69f}, {.65f, .73f, .68f},
                                   {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};
     struct Scene {
-        float eyeNight[4], visual[4], fog[4], bounds[4], lamps[48], sunVP[16];
+        float eyeNight[4], visual[4], fog[4], bounds[4], lamps[48], sunVP[16], footprints[12][4];
     } scene{};
+    // Los contactos de actores están al final de la lista, antes de la pradera.
+    // Limitar las sombras sobre hojas para acotar el coste en oleadas grandes.
+    const size_t actorCount = p.visibleActors.size();
+    for (size_t i = 0; i < std::min<size_t>(actorCount, 12); ++i) {
+        const auto &a = visible[contacts - actorCount + i];
+        scene.footprints[i][0] = a.x;
+        scene.footprints[i][1] = a.z;
+        scene.footprints[i][2] = a.radius;
+        scene.footprints[i][3] = a.radius < .6f ? 1.52f : a.radius * 1.8f;
+    }
     std::copy_n(p.lamps, 48, scene.lamps);
     std::copy_n(p.sunVP.x, 16, scene.sunVP);
     scene.eyeNight[0] = eye.x;
@@ -964,21 +1617,24 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         SDL_BindGPUGraphicsPipeline(pass, p.shadows);
         SDL_GPUBufferBinding all{p.instances, 0};
         SDL_BindGPUVertexBuffers(pass, 0, &all, 1);
-        SDL_DrawGPUPrimitives(pass, 6, p.visibleCount, 0, 0);
+        if (contacts)
+            SDL_DrawGPUPrimitives(pass, 6, contacts, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, p.props);
         for (const auto &batch : p.batches) {
             const auto &m = p.meshes[batch.mesh];
             SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
                                                {p.instances, batch.first * Uint32(sizeof(Instance))}};
             SDL_GPUBufferBinding index{p.indices, m.ioffset};
-            SDL_GPUTextureSamplerBinding tex[] = {{p.textures[m.texture].gpu, p.clampSampler},
-                                                  {p.sunDepth, p.sunSampler}};
+            SDL_GPUTextureSamplerBinding tex[] = {
+                {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
+                {p.sunDepth, p.sunSampler}};
             SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
             SDL_BindGPUIndexBuffer(pass, &index, SDL_GPU_INDEXELEMENTSIZE_32BIT);
             SDL_BindGPUFragmentSamplers(pass, 0, tex, 2);
             SDL_DrawGPUIndexedPrimitives(pass, m.icount, batch.count, 0, 0, 0);
         }
     }
+    p.drawActors(cmd, pass);
     SDL_EndGPURenderPass(pass);
     p.prepared = true;
     error.clear();

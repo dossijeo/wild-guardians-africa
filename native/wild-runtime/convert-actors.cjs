@@ -1,0 +1,162 @@
+'use strict';
+
+// WGA1 converter, private draft. Requires verification after the LONG run.
+// node convert-actors.cjs --inputs <repository-root>
+// node convert-actors.cjs <repository-root> <world/actors-output-directory>
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const {createRequire} = require('node:module');
+const {pathToFileURL} = require('node:url');
+const {workers, animals, clipPaths, readClip} = require('./actors-clips.cjs');
+
+const args = process.argv.slice(2), inputsOnly = args[0] === '--inputs';
+if ((!inputsOnly && args.length !== 2) || (inputsOnly && args.length !== 2)) {
+  throw Error('Usage: convert-actors.cjs --inputs root | root output-directory');
+}
+const root = path.resolve(args[inputsOnly ? 1 : 0]);
+const output = inputsOnly ? null : path.resolve(args[1]);
+const publicRoot = path.join(root, 'public');
+const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const inputs = new Set([__filename, require.resolve('./actors-clips.cjs')]);
+function add(file) { inputs.add(path.resolve(file)); return file; }
+function local(base, name) {
+  const file = path.resolve(base, name);
+  if (!file.startsWith(path.resolve(base) + path.sep)) throw Error('Path outside package: ' + name);
+  return file;
+}
+function plan(id) {
+  const dir = path.join(publicRoot, 'content', 'character-preview', id);
+  const pkg = json(add(path.join(dir, 'package.json')));
+  if (pkg.id !== id || !pkg.preview?.path || !pkg.variants?.webp?.files) throw Error('Missing preview: ' + id);
+  const glb = add(local(dir, pkg.preview.path));
+  const base = path.join(dir, 'webp');
+  const mapping = json(add(path.join(base, 'mapping.json')));
+  const materialsFile = add(path.join(base, 'materials.gltf'));
+  const materialDoc = json(materialsFile);
+  for (const image of materialDoc.images ?? []) {
+    if (typeof image.uri !== 'string' || /^(?:[a-z]+:|\/)/i.test(image.uri)) throw Error('Unsupported texture URI: ' + id);
+    add(local(base, image.uri));
+  }
+  const clips = clipPaths(root, id);
+  for (const clip of clips) { add(clip.json); add(clip.binary); }
+  return {id, dir, base, pkg, glb, mapping, materialDoc, clips};
+}
+const plans = [...workers, ...animals].map(plan);
+if (inputsOnly) {
+  process.stdout.write(JSON.stringify([...inputs]) + '\n');
+} else {
+  main().catch(error => { console.error(error.stack || error); process.exitCode = 1; });
+}
+
+async function main() {
+  const requireRoot = createRequire(path.join(root, 'package.json'));
+  const sharp = requireRoot('sharp');
+  sharp.concurrency(1);
+  const load = spec => import(pathToFileURL(requireRoot.resolve(spec)).href);
+  const [{GLTFLoader}, {MeshoptDecoder}] = await Promise.all([
+    load('three/addons/loaders/GLTFLoader.js'), load('three/addons/libs/meshopt_decoder.module.js'),
+  ]);
+  await MeshoptDecoder.ready;
+  fs.mkdirSync(output, {recursive: true});
+
+  for (const p of plans) {
+    const bytes = fs.readFileSync(p.glb);
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== p.pkg.preview.sha256) throw Error('Preview hash mismatch: ' + p.id);
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const array = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const gltf = await loader.parseAsync(array, '');
+    gltf.scene.updateMatrixWorld(true);
+    const clips = p.clips.map(c => readClip(p.id, c));
+    const canonical = clips[0];
+    const expectedSource = workers.includes(p.id) ? p.pkg.preview.sha256 : p.mapping.sourceSha256;
+    if (!expectedSource || clips.some(clip => clip.sourceSha256 !== expectedSource)) throw Error('Clip source hash mismatch: ' + p.id);
+    const canonicalBones = JSON.stringify(canonical.descriptor.bones);
+    for (const clip of clips) {
+      if (JSON.stringify(clip.descriptor.bones) !== canonicalBones ||
+          JSON.stringify(clip.channels) !== JSON.stringify(canonical.channels)) {
+        throw Error('Incompatible clip rig: ' + p.id + '/' + clip.descriptor.name);
+      }
+    }
+    const channels = new Map(canonical.channels.map(c => [c.name, c]));
+    const attachmentNames = new Set(clips.flatMap(c => c.descriptor.attachments.map(a => a.name)));
+    const byPrimitive = new Map(p.mapping.primitives.map(a => [a.mesh + ':' + a.primitive, a.material]));
+    const parts = [], descriptors = {id:p.id, kind:workers.includes(p.id) ? 'worker' : 'animal',
+      aliases:animals.includes(p.id) ? {attack:'Charged_Upward_Slash'} : {}, meshes:[], materials:[], textures:[], clips:[]};
+    let length = 0;
+    function append(buffer) {
+      const pad = (4 - (length % 4)) % 4;
+      if (pad) { parts.push(Buffer.alloc(pad)); length += pad; }
+      const offset = length; parts.push(buffer); length += buffer.length; return offset;
+    }
+    const textureIds = new Map();
+    async function texture(index) {
+      if (index == null) return -1;
+      const source = p.materialDoc.textures?.[index]?.source;
+      const image = p.materialDoc.images?.[source];
+      if (!image?.uri) throw Error('Missing material texture: ' + p.id);
+      if (textureIds.has(source)) return textureIds.get(source);
+      const file = local(p.base, image.uri);
+      const {data, info} = await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+      if (info.channels !== 4 || data.length !== info.width * info.height * 4) throw Error('Invalid texture: ' + file);
+      const id = descriptors.textures.length;
+      descriptors.textures.push({width:info.width,height:info.height,offset:append(data),length:data.length});
+      textureIds.set(source, id); return id;
+    }
+    for (const material of p.materialDoc.materials ?? []) {
+      const mr = material.pbrMetallicRoughness ?? {};
+      // Match prepareWorkerMaterials: only the older male's body atlas.
+      const matteWorkerBody = p.id === 'olderMale' && material.name === 'BakedMaterial';
+      descriptors.materials.push({
+        name:material.name ?? '', baseColorFactor:mr.baseColorFactor ?? [1,1,1,1],
+        metallic:matteWorkerBody ? 0 : (mr.metallicFactor ?? 1), roughness:matteWorkerBody ? 0.88 : (mr.roughnessFactor ?? 1),
+        alphaMode:material.alphaMode ?? 'OPAQUE', alphaCutoff:material.alphaCutoff ?? 0.5,
+        doubleSided:!!material.doubleSided, albedo:await texture(mr.baseColorTexture?.index),
+        normal:await texture(material.normalTexture?.index), normalScale:material.normalTexture?.scale ?? 1,
+        metallicRoughness:await texture(mr.metallicRoughnessTexture?.index),
+      });
+    }
+    const seen = new Set();
+    gltf.scene.traverse(object => {
+      if (!object.isMesh) return;
+      const channel = channels.get(object.name);
+      const rigid = attachmentNames.has(object.name);
+      if (!channel && !rigid) return;
+      if (!!channel !== !!object.isSkinnedMesh || seen.has(object.name)) throw Error('Ambiguous actor mesh: ' + p.id + '/' + object.name);
+      const assoc = gltf.parser.associations.get(object);
+      const material = byPrimitive.get(assoc?.meshes + ':' + (assoc?.primitives ?? 0));
+      if (!Number.isInteger(material) || !descriptors.materials[material]) throw Error('Missing material mapping: ' + p.id + '/' + object.name);
+      if (channel && JSON.stringify(object.skeleton.bones.map(b => b.name)) !== canonicalBones) throw Error('Bone order mismatch: ' + p.id + '/' + object.name);
+      const a = object.geometry.attributes, position = a.position, normal = a.normal, uv = a.uv, joints = a.skinIndex, weights = a.skinWeight, color = a.color;
+      const idx = object.geometry.index;
+      if (!position || !normal || !idx || (channel && (!joints || !weights)) || position.count !== normal.count) throw Error('Missing geometry: ' + p.id + '/' + object.name);
+      const vertices = Buffer.alloc(position.count * 60), indices = Buffer.alloc(idx.count * 4);
+      const component = (attribute, i, c, fallback) => attribute ? attribute.getComponent(i, c) : fallback;
+      for (let i=0; i<position.count; i++) {
+        const values = [position.getX(i),position.getY(i),position.getZ(i),normal.getX(i),normal.getY(i),normal.getZ(i),component(uv,i,0,0),component(uv,i,1,0)];
+        for (let k=0;k<8;k++) { if (!Number.isFinite(values[k])) throw Error('Nonfinite vertex'); vertices.writeFloatLE(values[k],i*60+k*4); }
+        for (let k=0;k<4;k++) {
+          const bone = component(joints,i,k,0), weight = component(weights,i,k,0);
+          if (!Number.isInteger(bone) || bone < 0 || bone > 65535 || !Number.isFinite(weight)) throw Error('Invalid skin vertex');
+          vertices.writeUInt16LE(bone,i*60+32+k*2); vertices.writeFloatLE(weight,i*60+40+k*4);
+          const c = color && k < color.itemSize ? component(color,i,k,1) : 1;
+          vertices[i*60+56+k] = Math.round(Math.max(0,Math.min(1,c))*255);
+        }
+      }
+      for (let i=0;i<idx.count;i++) { const value=idx.getX(i); if (!Number.isInteger(value) || value<0 || value>=position.count) throw Error('Invalid index'); indices.writeUInt32LE(value,i*4); }
+      const vertexOffset=append(vertices), indexOffset=append(indices);
+      descriptors.meshes.push({name:object.name,vertexOffset,vertexCount:position.count,indexOffset,indexCount:idx.count,material,
+        channel:channel?.name ?? null, bindMatrix:channel?.bindMatrix ?? null, bindMatrixInverse:channel?.bindMatrixInverse ?? null,
+        attachment:rigid ? object.name : null});
+      seen.add(object.name);
+    });
+    for (const name of [...channels.keys(), ...attachmentNames]) if (!seen.has(name)) throw Error('Missing required mesh: ' + p.id + '/' + name);
+    for (const clip of clips) descriptors.clips.push({...clip.descriptor, matricesOffset:append(clip.matrices)});
+    const metadata = Buffer.from(JSON.stringify(descriptors),'utf8');
+    const start = Math.ceil((16 + metadata.length)/16)*16;
+    const header = Buffer.alloc(start); header.write('WGA1',0,'ascii'); header.writeUInt32LE(1,4); header.writeUInt32LE(metadata.length,8); header.writeUInt32LE(start,12); metadata.copy(header,16);
+    fs.writeFileSync(path.join(output,p.id+'.wga'),Buffer.concat([header,...parts]));
+    process.stdout.write(JSON.stringify({id:p.id,meshes:descriptors.meshes.length,clips:clips.length,bytes:start+length})+'\n');
+  }
+}\n

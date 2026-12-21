@@ -234,6 +234,49 @@ int main() {
             std::vector<uint8_t> first, moved;
             if (!capture(r, camera, first))
                 return 1;
+            if (biome == 0) {
+                // Isolate skinning: same camera, illumination, water and wind.
+                // Both samples must differ from a static pose at the same spot.
+                WorldCamera close = camera;
+                close.x += 23;
+                close.distance = 8.5f;
+                close.pitch = .43f;
+                float y = frame.heightAt(close.x, close.z);
+                close.y = y + 1.25f;
+                std::vector<uint8_t> bare, initial, animated;
+                if (!capture(r, close, bare))
+                    return 1;
+                for (const char *model : {"youngMale", "youngFemale", "olderMale", "olderFemale", "buffalo",
+                                          "rhino", "hyena", "lion", "warthog"}) {
+                    WorldActor a{"example", model, "walk", close.x, y + .025f, close.z, 1.f, 0.f};
+                    if (!r.renderer.update({a}, frame.night) || !capture(r, close, initial)) {
+                        fail(model, r.renderer.error);
+                        return 1;
+                    }
+                    a.time = .27f;
+                    if (!r.renderer.update({a}, frame.night) || !capture(r, close, animated)) {
+                        fail(model, r.renderer.error);
+                        return 1;
+                    }
+                    auto present = changed(bare, initial), motion = changed(initial, animated);
+                    if (const char *folder = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                        auto file = std::filesystem::u8path(folder) / (std::string(model) + ".png");
+                        auto *image =
+                            SDL_CreateSurfaceFrom(W, H, SDL_PIXELFORMAT_RGBA32, animated.data(), W * 4);
+                        if (!image || !SDL_SavePNG(image, file.u8string().c_str())) {
+                            SDL_DestroySurface(image);
+                            fail("actor capture", SDL_GetError());
+                            return 1;
+                        }
+                        SDL_DestroySurface(image);
+                    }
+                    std::printf("%s: visible=%zu animated=%zu\n", model, present, motion);
+                    if (present < 100 || motion < 30)
+                        return 1;
+                }
+                if (!r.renderer.update({}, frame.night))
+                    return 1;
+            }
             camera.yaw += .35f;
             if (!capture(r, camera, moved))
                 return 1;

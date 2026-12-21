@@ -1,5 +1,6 @@
 #pragma once
 #include "profile.h"
+#include <cstdint>
 #include <vector>
 #include <string>
 
@@ -17,7 +18,13 @@ struct WorldItem {
     std::string mesh; // name as stored in WGL or world resources
     float x = 0, y = 0, z = 0, scale = 1, yaw = 0, radius = 0, scaleX = 1;
 };
+struct WorldActor {
+    std::string id, model, clip;
+    float x = 0, y = 0, z = 0, yaw = 0, time = 0, scale = 1, recoveryExit = 0;
+};
 struct WorldFrame {
+    uint32_t seed = 0;
+    float villageX = 0, villageZ = 0;
     int biome = 0, culture = 0; // selector indices
     float x = 0, y = 0, z = 0;  // camera focus
     float night = 0;

@@ -32,7 +32,9 @@ const plans=map.map(([id,key],i)=>{
  }
  return {id,key,index:i,manifest,pack,binary:asset(pack.binary.url),ground:asset(ground.base),base,sets,used:[...used]};
 });
-const inputs=[__filename,selectorFile,groundFile,...plans.flatMap(p=>[p.manifest,p.binary,p.ground,...p.used])];
+const blades=asset('/assets/visual-lab/continuous-grass/modules.json');
+const yardFiles=['webgpu-savanna-yard.js','webgpu-village-yard.js'].map(x=>path.join(root,'src/rendering',x));
+const inputs=[__filename,selectorFile,groundFile,blades,...yardFiles,...plans.flatMap(p=>[p.manifest,p.binary,p.ground,...p.used])];
 if(inputsOnly){console.log(JSON.stringify([...new Set(inputs)]));return;}
 const dest=path.resolve(args[1]),sharp=createRequire(path.join(root,'package.json'))('sharp');
 sharp.concurrency(1);
@@ -66,11 +68,51 @@ function geometry(buffer,lod,removed,name) {
  if(!indices.length)throw Error('Empty mesh after cleanup '+name);
  return {vertices,indices,bounds};
 }
+// Reuse the two geometry factories and per-biome palette at build time.
+const yardModule={exports:{}};
+const yardCode=createRequire(path.join(root,'package.json'))('esbuild').buildSync({
+ stdin:{contents:"export {vergeShapes} from './src/rendering/webgpu-savanna-yard.js';export {yardProfiles} from './src/rendering/webgpu-village-yard.js';",resolveDir:root},
+ bundle:true,platform:'node',format:'cjs',write:false,define:{'import.meta.env':'{}','import.meta.url':'"file:///yard"'}
+});
+new Function('module','exports','require',yardCode.outputFiles[0].text)(yardModule,yardModule.exports,require);
+function yardGeometry({p,tints}) {
+ // These two unlit meshes use the second float3 for the authored linear tint.
+ const count=p.length/3,vertices=Buffer.alloc(count*32),indices=Buffer.alloc(count*4);
+ if(!count||count%3||tints.length!==p.length)throw Error('Invalid verge shape');
+ const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<count;i++){
+   for(let j=0;j<3;j++){
+    const v=p[3*i+j];
+    vertices.writeFloatLE(v,32*i+4*j);
+    vertices.writeFloatLE(tints[3*i+j],32*i+12+4*j);
+    bounds[j]=Math.min(bounds[j],v);bounds[3+j]=Math.max(bounds[3+j],v);
+   }
+   indices.writeUInt32LE(i,4*i);
+ }
+ return {vertices,indices,bounds};
+}
 function groundGeometry() {
- const values=[-.5,0,-.5, 0,1,0, 0,0, .5,0,-.5, 0,1,0, 1,0, 0,0,.5, 0,1,0, .5,1];
- const vertices=Buffer.alloc(96);values.forEach((v,i)=>vertices.writeFloatLE(v,i*4));
- const indices=Buffer.alloc(12);[0,2,1].forEach((v,i)=>indices.writeUInt32LE(v,i*4));
- return {vertices,indices,bounds:[-.5,0,-.5,.5,0,.5]};
+ // The ground entry carries the authored clump, using the same atlas as the soil.
+ const {position,normal,uv,index}=json(blades).refined;
+ const count=position.length/3, bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+ if(!count||normal.length!==count*3||uv.length!==count*2||!index.length||index.length%3)
+   throw Error('Invalid grass module');
+ const vertices=Buffer.alloc(count*32),indices=Buffer.alloc(index.length*4);
+ for(let i=0;i<count;i++){
+   for(let j=0;j<3;j++){
+     const v=position[i*3+j];
+     bounds[j]=Math.min(bounds[j],v);bounds[3+j]=Math.max(bounds[3+j],v);
+     vertices.writeFloatLE(v,32*i+4*j);
+     vertices.writeFloatLE(normal[i*3+j],32*i+12+4*j);
+   }
+   vertices.writeFloatLE(uv[i*2],32*i+24);
+   vertices.writeFloatLE(uv[i*2+1],32*i+28);
+ }
+ index.forEach((v,i)=>{
+   if(!Number.isInteger(v)||v<0||v>=count)throw Error('Invalid grass index');
+   indices.writeUInt32LE(v,i*4);
+ });
+ return {vertices,indices,bounds};
 }
 async function make(plan) {
  const data=fs.readFileSync(plan.binary),textures=[],ids=new Map(),meshes=[];
@@ -88,7 +130,11 @@ async function make(plan) {
   const mesh=geometry(data,a.lods[0],a.geometryCleanup?.removedTriangles?.[0],`${plan.key}:${slot}`);
   meshes.push({name:`prop:${slot}`,textureId:await texture(file),...mesh});
  }
- meshes.push({name:'ground',textureId:await texture(plan.ground,true),...groundGeometry()});
+ const textureId=await texture(plan.ground,true);
+ meshes.push({name:'ground',textureId,...groundGeometry()});
+ const {yardProfiles,vergeShapes}=yardModule.exports;
+ const [tuft,verge]=vergeShapes(yardProfiles[plan.key]);
+ meshes.push({name:'tuft',textureId,...yardGeometry(tuft)},{name:'verge',textureId,...yardGeometry(verge)});
  const header=Buffer.alloc(24+meshes.length*96+textures.length*16),payload=[];
  header.write('WGL1',0,'ascii');header.writeUInt32LE(1,4);header.writeUInt32LE(meshes.length,8);header.writeUInt32LE(textures.length,12);header.writeUInt32LE(0,20);
  let offset=header.length;
