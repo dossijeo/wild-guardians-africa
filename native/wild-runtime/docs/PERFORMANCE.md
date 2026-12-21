@@ -125,3 +125,20 @@ En una sesión a 1280×720 con el mismo recorrido y capturas que f1d309f11, la p
 El máximo de 266 intervalos de carga fue 37,34 ms y el de 824 de juego fue 43,38 ms. Cuatro intervalos de menú superaron los 50 ms. El pico de conjunto de trabajo del EXE hasta el guardado fue 451,28 MiB frente a 446,56 MiB. Son sesiones individuales sin incursión y sin evidencia de ahorro de memoria.
 
 Los 31 PNG de referencia de D3D12 coinciden con f1d309f11. La prueba de los seis biomas cancela tanto en creación parcial como al comenzar la subida, reentra y comprueba la imagen final. El control de inicio de sesión usa un perfil temporal y procesos reales, cancela un arranque, reintenta y construye el centro. No identifica si la cancelación coincidió con la llamada del sistema que crea el proceso.
+
+## Primera incursión y observación de finalización
+
+En Windows Release D3D12 con GeForce GTX 1660, 1280×720, perfil nuevo de Sabana, audio simulado y tutorial desactivado se construyó el centro, se sembró, se contrataron dos trabajadores y se seleccionó 5×. Sin capturas durante el recorrido. WG_FRAME_TRACE incluye en el registro las marcas WG_SPEED y WG_RAID con el mismo reloj de SDL que end_ns. La incursión se marca al recibir el cambio de estado, no al presentar la primera imagen. El primer cambio a activa fue el día 1 a tiempo 442,04 con una bestia.
+
+| Ventana de tiempo real | Cuadros | Mediana | p95 | Máximo | Con actores pendientes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 s antes de la marca | 600 | 33,33 ms | 33,69 ms | 49,39 ms | 0 |
+| 20 s desde la marca | 600 | 33,33 ms | 33,75 ms | 41,26 ms | 4 |
+
+Ningún intervalo de mundo superó 50 ms en esta sesión. El máximo de todo el mundo incluyó 31,82 ms en adquisición y 17,05 ms en preparación. Los picos del conjunto de trabajo observados fueron 438,59 MiB en el EXE y 183,10 MiB en el proceso de simulación. Se midieron por separado y no incluyen una medida de VRAM. La prueba terminó tras la ventana de 20 s. No acredita la noche completa ni oleadas mayores.
+
+Pasaron 193,59 s entre elegir 5× y recibir la incursión. Incluso suponiendo que el reloj de juego partiera de cero al elegir la velocidad, el ritmo medio no habría superado 2,29×. El tiempo de partida al elegir 5× no se registró. LivePipe encola en send y comienza a escribir en poll. Falta aislar la espera hasta el siguiente ciclo, el coste del motor y posibles pausas.
+
+Para observar la cola, asignar a WG_GPU_FENCE_TRACE una ruta de CSV nueva distinta de la de WG_FRAME_TRACE. Solo se pide fence en envíos de mundo. Se consulta sin esperar y el fichero se escribe al salir. El intervalo desde la devolución del envío hasta la primera consulta positiva incluye el tiempo hasta esa consulta y posible trabajo en cola. No mide la duración de GPU ni la latencia hasta la pantalla.
+
+Se recogieron 6 895 observaciones únicas con mediana 66,67 ms. Quedaron tres sin observar al salir, sin omisiones por capacidad, sobrescrituras ni relojes inválidos. En los primeros 20 s tras elegir 5× el p95 de cuadro fue 33,78 ms con observación y 33,83 ms en otro recorrido corto sin ella. Un par de sesiones no establece el coste exacto de la instrumentación.

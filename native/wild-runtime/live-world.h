@@ -171,8 +171,13 @@ class LiveWorld {
         h.hiring = j.at("hiring");
         h.center = j.at("center");
         h.extra = j.at("extra");
+        const bool previousRaid = h.raid;
         h.raid = j.at("raid");
         defense(h, frame, j.at("defense"));
+        if (previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu",
+                    int(h.raid), game.day, game.time, h.beasts.size(), h.speed,
+                    static_cast<unsigned long long>(SDL_GetTicksNS()));
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues"))
                 sounds.play(cue.get<std::string>());
@@ -451,6 +456,9 @@ class LiveWorld {
                 }
                 if (action == "speed") {
                     h.speed = h.speed == 1 ? 2 : h.speed == 2 ? 5 : 1;
+                    if (SDL_getenv("WG_FRAME_TRACE"))
+                        SDL_Log("WG_SPEED speed=%d at_ns=%llu", h.speed,
+                                static_cast<unsigned long long>(SDL_GetTicksNS()));
                     return;
                 }
                 h.busy = true;

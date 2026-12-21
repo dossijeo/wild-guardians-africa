@@ -23,6 +23,7 @@
 #include "world-view.h"
 #include "loading-screen.h"
 #include "frame-trace.h"
+#include "fence-observation.h"
 
 namespace {
 
@@ -48,6 +49,72 @@ struct SessionTrace {
         std::fprintf(stderr, "Cannot create new frame trace: %s\n", path.c_str());
     }
     Uint64 now() const { return frames ? SDL_GetTicksNS() : 0; }
+};
+
+// Optional separate output. Times are CPU observations, never GPU timestamps.
+struct GpuFenceSession {
+    std::string path;
+    SDL_GPUDevice *device = nullptr;
+    std::unique_ptr<FenceObservation<SDL_GPUFence *>> observations;
+    explicit GpuFenceSession(SDL_GPUDevice *gpu) : device(gpu) {
+        const char *target = SDL_getenv("WG_GPU_FENCE_TRACE");
+        if (target && *target) {
+            path = target;
+            observations = std::make_unique<FenceObservation<SDL_GPUFence *>>();
+        }
+    }
+    void poll() {
+        if (!observations)
+            return;
+        observations->poll([&](SDL_GPUFence *f) { return SDL_QueryGPUFence(device, f); },
+                           [&](SDL_GPUFence *f) { SDL_ReleaseGPUFence(device, f); },
+                           [] { return SDL_GetTicksNS(); });
+    }
+    void abandon() {
+        if (observations)
+            observations->abandon([&](SDL_GPUFence *f) { SDL_ReleaseGPUFence(device, f); });
+    }
+    ~GpuFenceSession() {
+        if (!observations)
+            return;
+        abandon();
+        std::fprintf(stderr,
+                     "WG_FENCE_OBSERVATION skipped=%llu abandoned=%llu overwritten=%llu invalid_clock=%llu\n",
+                     static_cast<unsigned long long>(observations->skippedCount()),
+                     static_cast<unsigned long long>(observations->abandonedCount()),
+                     static_cast<unsigned long long>(observations->overwrittenCount()),
+                     static_cast<unsigned long long>(observations->invalidClockCount()));
+        try {
+#ifdef _WIN32
+            std::FILE *f = _wfopen(std::filesystem::u8path(path).c_str(), L"wbx");
+#else
+            std::FILE *f = std::fopen(path.c_str(), "wbx");
+#endif
+            if (!f) {
+                std::fprintf(stderr, "Cannot create GPU fence trace: %s\n", path.c_str());
+                return;
+            }
+            bool ok =
+                std::fputs(
+                    "submit_begin_ns,submit_return_ns,observed_ns,observation_delay_ns,frame,width,height\n",
+                    f) >= 0;
+            for (size_t i = 0; ok && i < observations->size(); ++i) {
+                const auto &s = observations->at(i);
+                ok = std::fprintf(f, "%llu,%llu,%llu,%llu,%llu,%u,%u\n",
+                                  static_cast<unsigned long long>(s.submitBegin),
+                                  static_cast<unsigned long long>(s.submitEnd),
+                                  static_cast<unsigned long long>(s.observed),
+                                  static_cast<unsigned long long>(s.observed - s.submitEnd),
+                                  static_cast<unsigned long long>(s.frame), s.width, s.height) >= 0;
+            }
+            if (std::fclose(f) != 0)
+                ok = false;
+            if (!ok)
+                std::fprintf(stderr, "Cannot write GPU fence trace: %s\n", path.c_str());
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "GPU fence trace: %s\n", e.what());
+        }
+    }
 };
 
 bool fail(const char *operation) {
@@ -451,6 +518,7 @@ int main(int argc, char **argv) {
     bool drewUI = false;
     int inputPhase = 0;
     SessionTrace trace;
+    GpuFenceSession gpuTrace(app.gpu);
 
     while (running) {
         const Uint64 loopStart = trace.now();
@@ -663,6 +731,10 @@ int main(int argc, char **argv) {
             app.suspended = hidden;
             app.audio();
         }
+        if (hidden || !app.world.active)
+            gpuTrace.abandon();
+        else
+            gpuTrace.poll();
         if (hidden) {
             if (trace.frames)
                 trace.frames->resetInterval();
@@ -796,9 +868,26 @@ int main(int argc, char **argv) {
             return 1;
         }
         const Uint64 submitStart = trace.now();
-        if (!SDL_SubmitGPUCommandBuffer(cmd)) {
-            fail("SDL_SubmitGPUCommandBuffer");
-            return 1;
+        if (gpuTrace.observations && app.world.active && gpuTrace.observations->available()) {
+            const Uint64 begin = SDL_GetTicksNS();
+            SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+            const Uint64 returned = SDL_GetTicksNS();
+            if (!fence) {
+                fail("SDL_SubmitGPUCommandBufferAndAcquireFence");
+                return 1;
+            }
+            if (!gpuTrace.observations->add(fence,
+                                            {begin, returned, 0, uint64_t(submissions) + 1, width, height})) {
+                SDL_ReleaseGPUFence(app.gpu, fence);
+                gpuTrace.observations->skipped();
+            }
+        } else {
+            if (gpuTrace.observations && app.world.active)
+                gpuTrace.observations->skipped();
+            if (!SDL_SubmitGPUCommandBuffer(cmd)) {
+                fail("SDL_SubmitGPUCommandBuffer");
+                return 1;
+            }
         }
         if (trace.frames) {
             const Uint64 end = trace.now();
