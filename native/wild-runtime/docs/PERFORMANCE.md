@@ -163,3 +163,11 @@ Repetición del recorrido anterior en D3D12 con ambas trazas, sin capturas. Las 
 La nueva marca WG_SPEED registró el reloj confirmado del día en 6,558 s al seleccionar 5×. Hasta la incursión avanzó 435,516 s en 96,803 s reales, equivalente a 4,50×. El límite actual de 0,15 s por solicitud y un solo avance por vuelta a 30 cuadros/s es compatible con ese techo. La primera sesión solo permite acotar la media por arriba. Falta desacoplar el despacho de la cadencia visual.
 
 La segunda sesión recibió el fin de la incursión 16,53 s después de su inicio. Un intervalo de mundo alcanzó 50,12 ms antes de seleccionar 5×. Los 20 s posteriores al inicio incluyeron cuatro cuadros con modelos pendientes. No se acredita ahorro de memoria ni continuidad en oleadas mayores.
+
+## Control del guardián y del reloj de sesión
+
+Con WILD_GUARDIAN_FACE_BANK=ON y WG_WORLD_PROFILE=1 en wild-world-render-test (D3D12, 640×360), el primer guardián quedó disponible en 1,16 s. La consulta de actualización más larga durante la espera fue de 0,066 ms. El intervalo máximo con lectura sincronizada de la imagen fue de 94,74 ms. Esa medida incluye esperar a la GPU y copiar píxeles. Falta aislar la primera aparición en una ventana sin capturas. La órbita posterior de 360 cuadros con dos trabajadores y dos animales dio p95 de 3,01 ms y máximo de 3,23 ms. No incluye al guardián ni al simulador.
+
+En el retrato de 138 px, ES_01 y EN_01 a 0,4 s cambiaron respectivamente 96 y 122 píxeles frente al reposo con el mismo reloj visual y un umbral de cuatro niveles en al menos un canal RGB. En vuelo se midieron 104 con ES_01. El resultado al retirar cada muestra coincidió exactamente con el previo. Las 31 capturas de referencia de mundo coincidieron con 4810fad92.
+
+En un prototipo aislado de transporte con el mismo motor, cinco segundos activos a 5× y un segundo de pausa, se observaron 166 respuestas a 166 avances de 0,15 s con consultas simuladas cada 33 ms, cada 100 ms y sin lector. En los tres casos el reloj del juego avanzó 24,9 s y quedaron 0,1 s acumulados. El lector simulado y el envío compartían hilo. No se ha sustituido el reloj de producción ni comprobado la entrega de eventos entre hilos.

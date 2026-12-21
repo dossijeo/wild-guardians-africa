@@ -149,6 +149,22 @@ ActorOut actorVS(ActorIn v){
  if(actorTiming.w>.5) o.p=float4(p.xy/.56,.5-p.z*.4,1);
  return o;
 }
+// The index buffer is mesh-local with base vertex zero. WGF stores
+// interleaved position and normal deltas in exactly this vertex order.
+ByteAddressBuffer faceDeltas : register(t1,space0);
+cbuffer FacialPose : register(b2,space1) {
+ uint4 faceInfo;
+ uint4 faceTargets[16];
+};
+ActorOut speakingVS(ActorIn v, uint vertex:SV_VertexID){
+ [loop] for(uint j=0;j<faceInfo.x;j++){
+  uint pos=faceTargets[j].x+24*vertex;
+  float weight=asfloat(faceTargets[j].y);
+  v.p+=asfloat(faceDeltas.Load3(pos))*weight;
+  v.n+=asfloat(faceDeltas.Load3(pos+12))*weight;
+ }
+ return actorVS(v);
+}
 float fogAmount(float3 world){
  float2 edge=min(world.xz-worldBounds.xy,worldBounds.zw-world.xz);
  return max(smoothstep(85,185,length(world-eyeNight.xyz)),1-smoothstep(0,32,min(edge.x,edge.y)));

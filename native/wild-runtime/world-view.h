@@ -275,6 +275,11 @@ class WorldView {
             if (const auto *bank = renderer.tutorialGestures())
                 if (auto sample = narrator->gesture(*bank, elapsed, false))
                     renderer.tutorialGesture(*sample);
+#ifdef WILD_GUARDIAN_FACE_BANK
+            if (const auto *unit = renderer.tutorialFaceUnit())
+                if (auto sample = narrator->face(*unit, elapsed, false))
+                    renderer.tutorialFace(*sample);
+#endif
         }
         if (!renderer.update(live.actors(), frame->night, itemsChanged ? &frame->items : nullptr))
             return false;

@@ -10,6 +10,10 @@
 struct WorldPreparedAssets;
 class GuardianGestureBank;
 struct GuardianGestureSample;
+#ifdef WILD_GUARDIAN_FACE_BANK
+class GuardianFaceUnit;
+struct GuardianFaceFrame;
+#endif
 
 class WorldRenderer {
   public:
@@ -41,6 +45,10 @@ class WorldRenderer {
     // Valid until the next scene update. Absent while the model is streaming.
     const GuardianGestureBank *tutorialGestures() const;
     void tutorialGesture(const GuardianGestureSample &);
+#ifdef WILD_GUARDIAN_FACE_BANK
+    const GuardianFaceUnit *tutorialFaceUnit() const;
+    void tutorialFace(const GuardianFaceFrame &);
+#endif
     bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.

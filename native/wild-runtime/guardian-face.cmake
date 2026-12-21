@@ -15,6 +15,7 @@ if(WILD_GUARDIAN_FACE_BANK)
   add_custom_target(wild-guardian-face DEPENDS "${_guardian_wgf}")
   add_dependencies(wild-native wild-guardian-face)
   if(BUILD_TESTING)
+    add_dependencies(wild-world-render-test wild-guardian-face)
     set(_face_ref "${CMAKE_CURRENT_BINARY_DIR}/guardian-face-reference.json")
     add_custom_command(OUTPUT "${_face_ref}"
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/face-reference.cjs" "${WILD_ASSET_ROOT}" "${_face_ref}"

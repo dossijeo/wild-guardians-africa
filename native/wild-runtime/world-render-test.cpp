@@ -8,6 +8,9 @@
 #include "world-frame.h"
 #include "world-renderer.h"
 #include "tutorial-guardian-gestures.h"
+#ifdef WILD_GUARDIAN_FACE_BANK
+#include "guardian-face-sample.h"
+#endif
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -589,8 +592,59 @@ int main() {
                     }
                 }
                 // The HUD is specified in output pixels even when the world supersamples.
+                auto sameOutsidePortrait = [](const auto &a, const auto &b) {
+                    for (Uint32 z = 0; z < H; ++z) for (Uint32 x = 0; x < W; ++x) {
+                        if (x >= 12 && x < 150 && z >= 214 && z < 352) continue;
+                        const size_t p = (z * W + x) * 4;
+                        if (std::memcmp(&a[p], &b[p], 4)) return false;
+                    }
+                    return true;
+                };
                 r.renderer.tutorialPortrait(12, 214, 138, .25f);
                 if (!r.renderer.update({},frame.night) || !capture(r,close,initial)) return 1;
+#ifdef WILD_GUARDIAN_FACE_BANK
+                // Same camera, time and untouched portrait: isolate facial deformation.
+                const auto *faces = r.renderer.tutorialFaceUnit();
+                if (!faces) {
+                    fail("Missing optional tutorial face bank", r.renderer.error);
+                    return 1;
+                }
+                const char *output = SDL_getenv("WG_WORLD_PARITY_DIR");
+                if (output && !saveParityPng(fs::u8path(output), "face-rest.png", initial)) return 1;
+                GuardianFaceFrame blink;
+                blink.blink = 1;
+                r.renderer.tutorialFace(blink);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) || !changed(initial, animated)) {
+                    fail("Missing tutorial blink", r.renderer.error);
+                    return 1;
+                }
+                if (output && !saveParityPng(fs::u8path(output), "face-blink.png", animated)) return 1;
+                for (const auto &voice : {std::pair<const char *, const char *>{"ES_01", "es"},
+                                          {"EN_01", "en"}}) {
+                    const auto face = faces->sample(voice.first, voice.second, .4, .25, true, false,
+                                                    false, false);
+                    if (!face) return 1;
+                    r.renderer.tutorialPortrait(12, 214, 138, .25f);
+                    r.renderer.tutorialFace(*face);
+                    if (!r.renderer.update({}, frame.night) || !capture(r, close, animated)) return 1;
+                    const auto differences = changed(initial, animated);
+                    std::printf("FACE %s changed_pixels=%zu\n", voice.first, differences);
+                    if (!differences) {
+                        fail("Face sample produced no visible change", voice.first);
+                        return 1;
+                    }
+                    if (!sameOutsidePortrait(initial, animated)) return 1;
+                    if (output && !saveParityPng(fs::u8path(output), std::string("face-") + voice.first + ".png", animated))
+                        return 1;
+                    // The next portrait starts neutral; speech must not persist.
+                    r.renderer.tutorialPortrait(12, 214, 138, .25f);
+                    if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||
+                        animated != initial) {
+                        fail("Stale tutorial face", voice.first);
+                        return 1;
+                    }
+                }
+#endif
                 // Hold the camera, vortex and model clock fixed. Only speech may change the portrait.
                 const auto *cues = r.renderer.tutorialGestures();
                 if (!cues) {
@@ -622,12 +676,9 @@ int main() {
                     fail("Missing animated tutorial guide", r.renderer.error);
                     return 1;
                 }
-                for (Uint32 z=0;z<H;z++) for (Uint32 x=0;x<W;x++) {
-                    if (x>=12 && x<150 && z>=214 && z<352) continue;
-                    if (std::memcmp(&initial[(z*W+x)*4], &bare[(z*W+x)*4], 4)) {
-                        fail("Tutorial guide outside HUD", r.renderer.error);
-                        return 1;
-                    }
+                if (!sameOutsidePortrait(initial, bare)) {
+                    fail("Tutorial guide outside HUD", r.renderer.error);
+                    return 1;
                 }
                 r.renderer.tutorialPortrait(0,0,0,0);
                 if (!capture(r,close,animated) || changed(bare,animated)!=0) return 1;
@@ -643,6 +694,39 @@ int main() {
                     return 1;
                 }
                 const auto speaking = animated;
+#ifdef WILD_GUARDIAN_FACE_BANK
+                const auto inFlight = faces->sample("ES_01", "es", .4, .25, true, false, false, false);
+                if (!inFlight) return 1;
+                r.renderer.tutorialFace(*inFlight);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated)) return 1;
+                const auto motion = changed(speaking, animated);
+                std::printf("FACE flight changed_pixels=%zu\n", motion);
+                if (!motion) {
+                    fail("Missing facial motion in flight", r.renderer.error);
+                    return 1;
+                }
+                if (output && !saveParityPng(fs::u8path(output), "face-flight.png", animated)) return 1;
+                r.renderer.tutorialPortrait(0, 0, 0, 0);
+                r.renderer.tutorialFlight(flight);
+                r.renderer.tutorialGesture(*explain);
+                if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) || animated != speaking)
+                    return 1;
+                // A spell uses the same WGA. Only the tutorial portrait may change.
+                WorldActor caster{"caster", "guardian", "Spell_Grow", close.x, y + 1.6f, close.z,
+                                  0, .60f, 2.4f, 0, {}};
+                r.renderer.tutorialPortrait(12, 214, 138, .25f);
+                std::vector<uint8_t> casting;
+                if (!r.renderer.update({caster}, frame.night) || !capture(r, close, casting)) return 1;
+                r.renderer.tutorialFace(blink);
+                if (!r.renderer.update({caster}, frame.night) || !capture(r, close, animated) ||
+                    !changed(casting, animated)) return 1;
+                if (!sameOutsidePortrait(casting, animated)) {
+                    fail("Tutorial face leaked into spell", r.renderer.error);
+                    return 1;
+                }
+                r.renderer.tutorialPortrait(0, 0, 0, 0);
+                r.renderer.tutorialGesture(*explain);
+#endif
                 flight.targetX -= 4.f;
                 r.renderer.tutorialFlight(flight);
                 if (!r.renderer.update({}, frame.night) || !capture(r, close, animated) ||

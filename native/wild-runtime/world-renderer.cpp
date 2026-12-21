@@ -332,6 +332,10 @@ struct VoiceRig {
 };
 struct ActorGpu {
     std::unique_ptr<VoiceRig> voiceRig;
+#ifdef WILD_GUARDIAN_FACE_BANK
+    std::unique_ptr<GuardianFaceBank> face;
+    SDL_GPUBuffer *deltas = nullptr;
+#endif
     explicit ActorGpu(SDL_GPUDevice *device) : gpu(device) {}
     ActorGpu(const ActorGpu &) = delete;
     ActorGpu &operator=(const ActorGpu &) = delete;
@@ -343,6 +347,10 @@ struct ActorGpu {
     std::vector<ActorGpuImage> images;
 };
 ActorGpu::~ActorGpu() {
+#ifdef WILD_GUARDIAN_FACE_BANK
+    if (deltas)
+        SDL_ReleaseGPUBuffer(gpu, deltas);
+#endif
     if (vertices)
         SDL_ReleaseGPUBuffer(gpu, vertices);
     if (indices)
@@ -740,6 +748,10 @@ struct WorldRenderer::Impl {
     std::optional<WorldRenderer::GuideFlight> flight;
     std::vector<float> pointingPalette;
     std::optional<GuardianGestureSample> speech;
+#ifdef WILD_GUARDIAN_FACE_BANK
+    std::optional<GuardianFaceFrame> facialSample;
+    SDL_GPUGraphicsPipeline *speaking[2]{};
+#endif
     Uint32 portraitOffset = 0;
     std::vector<Instance> visibleInstances;
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
@@ -1402,6 +1414,11 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUGraphicsPipeline(gpu, screen);
     if (sunPipeline)
         SDL_ReleaseGPUGraphicsPipeline(gpu, sunPipeline);
+#ifdef WILD_GUARDIAN_FACE_BANK
+    for (auto *pipeline : speaking)
+        if (pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(gpu, pipeline);
+#endif
     if (actorOpaque)
         SDL_ReleaseGPUGraphicsPipeline(gpu, actorOpaque);
     if (actorBlend)
@@ -1886,6 +1903,21 @@ bool WorldRenderer::Impl::actorPipelines() {
     out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     p.depth_stencil_state.enable_depth_write = false;
     actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+#ifdef WILD_GUARDIAN_FACE_BANK
+    if (actorOpaque && actorBlend) {
+        auto *faceVS = compile(gpu, "speakingVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 3, 0, 2);
+        if (faceVS) {
+            p.vertex_shader = faceVS;
+            speaking[1] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+            out.blend_state.enable_blend = false;
+            p.depth_stencil_state.enable_depth_write = true;
+            speaking[0] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+            SDL_ReleaseGPUShader(gpu, faceVS);
+        }
+        if (!speaking[0] || !speaking[1])
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian face shaders unavailable: %s", SDL_GetError());
+    }
+#endif
     SDL_ReleaseGPUShader(gpu, vs);
     SDL_ReleaseGPUShader(gpu, ps);
     if (!actorOpaque || !actorBlend) {
@@ -1918,6 +1950,16 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     if (cancelled)
         return false;
     auto &data = asset->data;
+#ifdef WILD_GUARDIAN_FACE_BANK
+    if (model == "guardian" && speaking[0] && speaking[1]) {
+        auto face = std::make_unique<GuardianFaceBank>();
+        std::string faceError;
+        if (readGuardianFace(std::filesystem::u8path(base) / "world" / "actors" / "guardian.wgf", source, *face, faceError))
+            asset->face = std::move(face);
+        else
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian face unavailable: %s", faceError.c_str());
+    }
+#endif
     // Load the small shared tracks on the model reader, never in the render pass.
     if (model == "guardian" && data.pointing && !data.clips.empty()) {
         const auto dir = std::filesystem::u8path(base) / "tutorial";
@@ -1973,6 +2015,19 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     asset->matrices = SDL_CreateGPUBuffer(gpu, &b);
     if (!asset->vertices || !asset->indices || !asset->matrices)
         return fail();
+#ifdef WILD_GUARDIAN_FACE_BANK
+    Uint32 deltaBytes = 0;
+    if (asset->face) {
+        deltaBytes = Uint32(asset->face->bytes.size() - asset->face->payload);
+        b.size = deltaBytes;
+        if (deltaBytes)
+            asset->deltas = SDL_CreateGPUBuffer(gpu, &b);
+        if (!asset->deltas) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian face storage unavailable");
+            asset->face.reset();
+        }
+    }
+#endif
     asset->images.resize(source.images.size());
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
@@ -2004,6 +2059,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     const auto vo = upload.stream(source.vertices);
     const auto io = upload.stream(source.indices);
     const auto mo = upload.stream(source.matrices);
+#ifdef WILD_GUARDIAN_FACE_BANK
+    const auto fo = asset->face ? upload.buffer(asset->face->bytes.data() + asset->face->payload, deltaBytes) : 0;
+#endif
     std::vector<Uint32> imageOffsets;
     if (cancelled)
         return false;
@@ -2012,6 +2070,11 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     auto *transfer = upload.stage(gpu);
     if (!transfer)
         return fail();
+#ifdef WILD_GUARDIAN_FACE_BANK
+    // The staging allocation now owns the deltas. Keep only the cue and offset tables.
+    if (asset->face)
+        std::vector<uint8_t>().swap(asset->face->bytes);
+#endif
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(gpu, transfer);
@@ -2031,6 +2094,10 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     push(asset->vertices, vo, Uint32(source.vertices.bytes));
     push(asset->indices, io, Uint32(source.indices.bytes));
     push(asset->matrices, mo, Uint32(source.matrices.bytes));
+#ifdef WILD_GUARDIAN_FACE_BANK
+    if (asset->face)
+        push(asset->deltas, fo, deltaBytes);
+#endif
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
         const auto &gpuImage = asset->images[i];
@@ -2151,6 +2218,9 @@ void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
     impl->guideViewport = {x,y,size,size,0.f,.0001f};
     impl->guide.time = seconds;
     impl->speech.reset();
+#ifdef WILD_GUARDIAN_FACE_BANK
+    impl->facialSample.reset();
+#endif
     impl->guide.bones.clear();
     impl->flight.reset();
 }
@@ -2166,6 +2236,20 @@ void WorldRenderer::tutorialGesture(const GuardianGestureSample &sample) {
         (sample.clip == "Explain" || sample.clip == "Warning" || sample.clip == "Enthusiasm"))
         impl->speech = sample;
 }
+#ifdef WILD_GUARDIAN_FACE_BANK
+const GuardianFaceUnit *WorldRenderer::tutorialFaceUnit() const {
+    if (!impl) return nullptr;
+    auto it = impl->actorAssets.find("guardian");
+    return it != impl->actorAssets.end() && it->second->face ? &it->second->face->voices : nullptr;
+}
+void WorldRenderer::tutorialFace(const GuardianFaceFrame &frame) {
+    if (!impl) return;
+    for (double v : frame.visemes) if (!std::isfinite(v) || v < 0 || v > 1) return;
+    if (!std::isfinite(frame.blink) || frame.blink < 0 || frame.blink > 1 ||
+        !std::isfinite(frame.expressionWeight) || frame.expressionWeight < 0 || frame.expressionWeight > 1) return;
+    impl->facialSample = frame;
+}
+#endif
 void WorldRenderer::tutorialFlight(const GuideFlight &f) {
     if (!impl)
         return;
@@ -2440,7 +2524,15 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             const float fraction = float(std::clamp((time - clip->times[a]) / span, 0.0, 1.0));
             const Uint32 stride = Uint32((clip->bones.size() + clip->attachments.size()) * 4);
             SDL_GPUBuffer *palette = entity.bones.empty() ? asset.matrices : liveBones;
-            SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
+#ifdef WILD_GUARDIAN_FACE_BANK
+            const bool talking = facialSample && asset.face && (portrait || entity.id == "tutorial-guide");
+            if (talking) {
+                SDL_BindGPUGraphicsPipeline(pass, speaking[transparent]);
+                SDL_GPUBuffer *buffers[]{palette, asset.deltas};
+                SDL_BindGPUVertexStorageBuffers(pass, 0, buffers, 2);
+            } else
+#endif
+                SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
             for (const auto &mesh : asset.data.meshes) {
                 const auto &mat = asset.data.materials[mesh.material];
                 if ((mat.alpha == 2) != bool(transparent))
@@ -2503,6 +2595,25 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                                    format != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB)
                                       ? 1.f
                                       : 0.f;
+#ifdef WILD_GUARDIAN_FACE_BANK
+                if (talking) {
+                    // Nine visemes, one expression and up to two shells per eyelid.
+                    struct Target { Uint32 offset; float weight; Uint32 pad[2]; };
+                    struct { Uint32 count, pad[3]; Target targets[16]; } face{};
+                    static_assert(sizeof(face) == 17 * 16);
+                    for (const auto &part : asset.face->meshes) {
+                        if (part.name != mesh.name)
+                            continue;
+                        for (const auto &target : part.targets) {
+                            const float w = float(GuardianFaceBank::weight(*facialSample, part, target.name));
+                            if (w > 0 && face.count < 16)
+                                face.targets[face.count++] = {Uint32(target.offset), w, {}};
+                        }
+                        break;
+                    }
+                    SDL_PushGPUVertexUniformData(cmd, 2, &face, sizeof(face));
+                }
+#endif
                 SDL_PushGPUVertexUniformData(cmd, 1, &pose, sizeof(pose));
                 SDL_PushGPUFragmentUniformData(cmd, 1, &material, sizeof(material));
                 SDL_GPUBufferBinding vb{asset.vertices, mesh.vertexOffset},
@@ -2519,6 +2630,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 SDL_BindGPUFragmentSamplers(pass, 0, textures, 6);
                 SDL_DrawGPUIndexedPrimitives(pass, mesh.indices, 1, 0, 0, 0);
             }
+#ifdef WILD_GUARDIAN_FACE_BANK
+            if (talking)
+                SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
+#endif
         }
     }
 }
