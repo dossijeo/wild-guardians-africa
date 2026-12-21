@@ -12,6 +12,8 @@ class TutorialVoice {
         Status status;
         std::uint64_t generation;
         std::string error;
+        std::string voiceId, language;
+        double playedSeconds = 0; // Active playback estimate, not hardware position.
     };
     explicit TutorialVoice(std::filesystem::path tutorialDirectory);
     ~TutorialVoice();

@@ -1,10 +1,10 @@
 #include "tutorial-voice.h"
 #include <SDL3/SDL.h>
-#include <json.hpp>
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
 #include <fstream>
+#include <json.hpp>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -20,7 +20,7 @@ struct Result {
     Job job;
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
-    std::string error;
+    std::string error, voiceId;
 };
 bool safeName(const std::string &s) {
     return !s.empty() && s.size() < 180 && s.find("..") == std::string::npos &&
@@ -46,6 +46,8 @@ Result load(const std::filesystem::path &dir, Job job) {
             if (item.at("id") == result.job.id && item.at("variant") == result.job.variant &&
                 item.at("language") == result.job.language) {
                 name = item.at("path").get<std::string>();
+                // Older indexes may lack gesture metadata. Their audio remains playable.
+                result.voiceId = item.value("voiceId", std::string{});
                 ++matches;
             }
         if (matches != 1 || !safeName(name) || name.size() < 4 || name.substr(name.size() - 4) != ".wav")
@@ -81,7 +83,10 @@ struct TutorialVoice::Impl {
     bool hasGeneration = false, paused = false;
     float gain = 1;
     Status status = Status::idle;
-    std::string error;
+    std::string error, voiceId, language;
+    double elapsed = 0, duration = 0;
+    Uint64 clockAt = 0;
+    bool clockRunning = false;
     SDL_AudioStream *stream = nullptr;
     Uint64 emptyAt = 0;
     // Last member: the reader can run immediately upon construction.
@@ -119,7 +124,28 @@ struct TutorialVoice::Impl {
         if (stream)
             SDL_DestroyAudioStream(stream);
     }
+    void stopClock() {
+        if (clockRunning) {
+            const Uint64 now = SDL_GetTicksNS();
+            if (now >= clockAt)
+                elapsed = std::min(duration, elapsed + double(now - clockAt) / 1000000000.0);
+            clockRunning = false;
+        }
+    }
+    void startClock() {
+        if (!clockRunning) {
+            clockAt = SDL_GetTicksNS();
+            clockRunning = true;
+        }
+    }
+    double played() const {
+        if (!clockRunning)
+            return elapsed;
+        const Uint64 now = SDL_GetTicksNS();
+        return std::min(duration, elapsed + (now >= clockAt ? double(now - clockAt) / 1000000000.0 : 0.0));
+    }
     void stopStream() {
+        stopClock();
         if (stream)
             SDL_DestroyAudioStream(stream);
         stream = nullptr;
@@ -137,6 +163,10 @@ void TutorialVoice::start(const std::string &id, const std::string &variant, con
     p.hasGeneration = true;
     p.generation = generation;
     p.error.clear();
+    p.voiceId.clear();
+    p.language = language;
+    p.elapsed = 0;
+    p.duration = 0;
     p.status = Status::loading;
     {
         std::lock_guard<std::mutex> lock(p.mutex);
@@ -151,6 +181,10 @@ void TutorialVoice::interrupt() {
     p.stopStream();
     p.status = Status::idle;
     p.error.clear();
+    p.voiceId.clear();
+    p.language.clear();
+    p.elapsed = 0;
+    p.duration = 0;
     {
         std::lock_guard<std::mutex> lock(p.mutex);
         ++p.serial;
@@ -171,10 +205,19 @@ void TutorialVoice::suspend(bool paused) {
     p.paused = paused;
     p.emptyAt = 0;
     if (p.stream) {
-        if (paused)
-            SDL_PauseAudioStreamDevice(p.stream);
-        else
-            SDL_ResumeAudioStreamDevice(p.stream);
+        if (paused) {
+            p.stopClock();
+            if (!SDL_PauseAudioStreamDevice(p.stream)) {
+                p.error = SDL_GetError();
+                p.stopStream();
+                p.status = Status::unavailable;
+            }
+        } else if (!SDL_ResumeAudioStreamDevice(p.stream)) {
+            p.error = SDL_GetError();
+            p.stopStream();
+            p.status = Status::unavailable;
+        } else if (p.status == Status::playing)
+            p.startClock();
     }
 }
 TutorialVoice::Observation TutorialVoice::poll() {
@@ -188,10 +231,18 @@ TutorialVoice::Observation TutorialVoice::poll() {
         }
     }
     if (result && p.status == Status::loading && result->job.generation == p.generation) {
+        p.voiceId = result->voiceId;
         if (!result->error.empty()) {
             p.status = Status::unavailable;
             p.error = result->error;
         } else {
+            const auto bytesPerFrame = SDL_AUDIO_FRAMESIZE(result->spec);
+            if (!bytesPerFrame || result->spec.freq <= 0) {
+                p.status = Status::unavailable;
+                p.error = "Invalid tutorial audio format";
+                return {p.status, p.generation, p.error, p.voiceId, p.language, 0};
+            }
+            p.duration = double(result->data.size()) / (double(bytesPerFrame) * result->spec.freq);
             p.stream =
                 SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &result->spec, nullptr, nullptr);
             if (!p.stream) {
@@ -204,8 +255,11 @@ TutorialVoice::Observation TutorialVoice::poll() {
                 p.error = SDL_GetError();
                 p.stopStream();
                 p.status = Status::unavailable;
-            } else
+            } else {
                 p.status = Status::playing;
+                if (!p.paused)
+                    p.startClock();
+            }
         }
     }
     if (p.status == Status::playing && !p.paused && p.stream) {
@@ -233,5 +287,5 @@ TutorialVoice::Observation TutorialVoice::poll() {
             }
         }
     }
-    return {p.status, p.generation, p.error};
+    return {p.status, p.generation, p.error, p.voiceId, p.language, p.played()};
 }
