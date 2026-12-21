@@ -25,6 +25,73 @@
 #include <vector>
 
 namespace {
+// CPU wall time for one load only. No timing or output when tracing is disabled.
+struct LoadTrace {
+    using Clock = std::chrono::steady_clock;
+    using Time = Clock::time_point;
+    bool enabled = false, ok = false;
+    Time start{}, phaseStart{};
+    uint64_t readWgl = 0, readSky = 0, readOther = 0;
+    uint64_t preGpu = 0, gpuCreate = 0, staging = 0, recordSubmit = 0;
+    int phase = 0;
+    static uint64_t ns(Time a, Time b) {
+        return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(b-a).count());
+    }
+    LoadTrace() {
+        const char *target = SDL_getenv("WG_FRAME_TRACE");
+        enabled = target && *target;
+        if (enabled) start = phaseStart = Clock::now();
+    }
+    void next() {
+        if (!enabled) return;
+        const Time now = Clock::now();
+        const uint64_t elapsed = ns(phaseStart, now);
+        if (phase == 0) preGpu += elapsed;
+        else if (phase == 1) gpuCreate += elapsed;
+        else if (phase == 2) staging += elapsed;
+        else if (phase == 3) recordSubmit += elapsed;
+        ++phase; phaseStart = now;
+    }
+    ~LoadTrace() {
+        if (!enabled) return;
+        const Time end = Clock::now();
+        const uint64_t current = ns(phaseStart, end);
+        if (phase == 0) preGpu += current;
+        else if (phase == 1) gpuCreate += current;
+        else if (phase == 2) staging += current;
+        else if (phase == 3) recordSubmit += current;
+        const uint64_t reads = readWgl + readSky + readOther;
+        const uint64_t cpu = preGpu >= reads ? preGpu - reads : 0;
+        const uint64_t total = ns(start, end);
+        const uint64_t known = preGpu + gpuCreate + staging + recordSubmit;
+        std::fprintf(stderr, "WG_LOAD_FRAME ok=%d read_wgl_ms=%.3f read_sky_ms=%.3f read_other_ms=%.3f cpu_prepare_ms=%.3f gpu_create_cpu_ms=%.3f staging_cpu_ms=%.3f record_submit_cpu_ms=%.3f remainder_ms=%.3f total_ms=%.3f\n",
+                     ok ? 1 : 0, readWgl/1e6, readSky/1e6, readOther/1e6, cpu/1e6,
+                     gpuCreate/1e6, staging/1e6, recordSubmit/1e6,
+                     (total >= known ? total-known : 0)/1e6, total/1e6);
+    }
+};
+thread_local LoadTrace *activeLoadTrace = nullptr;
+struct LoadTraceScope {
+    LoadTrace trace;
+    LoadTrace *previous;
+    LoadTraceScope() : previous(activeLoadTrace) { if (trace.enabled) activeLoadTrace = &trace; }
+    ~LoadTraceScope() { activeLoadTrace = previous; }
+};
+struct LoadReadScope {
+    LoadTrace *trace;
+    const std::filesystem::path &path;
+    LoadTrace::Time start{};
+    explicit LoadReadScope(const std::filesystem::path &p) : trace(activeLoadTrace), path(p) {
+        if (trace) start = LoadTrace::Clock::now();
+    }
+    ~LoadReadScope() {
+        if (!trace) return;
+        const auto elapsed = LoadTrace::ns(start, LoadTrace::Clock::now());
+        if (path.extension() == ".wgl") trace->readWgl += elapsed;
+        else if (path.filename() == "sky-day.rgba" || path.filename() == "sky-night.rgba") trace->readSky += elapsed;
+        else trace->readOther += elapsed;
+    }
+};
 struct V3 {
     float x, y, z;
 };
@@ -138,6 +205,7 @@ SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profil
     return out;
 }
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum) {
+    LoadReadScope timing(path);
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f)
         return false;
@@ -481,6 +549,7 @@ struct WorldRenderer::Impl {
 };
 
 bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
+    LoadTraceScope timing;
     if (frame.biome < 0 || frame.biome > 5 || frame.culture < 0 || frame.culture > 4 ||
         !finite(frame.night) || frame.night < 0 || frame.night > 1 || frame.chunks.empty() ||
         frame.chunks.size() > 256)
@@ -635,6 +704,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     if (!total || total > 512ull * 1024 * 1024 || groundBytes > UINT32_MAX || groundIndexBytes > UINT32_MAX ||
         waterBytes > UINT32_MAX)
         return SDL_SetError("Recursos del mundo demasiado grandes");
+    timing.trace.next(); // CPU preparation and asset reads end; GPU object creation begins.
     SDL_GPUBufferCreateInfo b{};
     b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     b.size = Uint32(vertexData.size());
@@ -695,6 +765,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
         if (!t.gpu)
             return false;
     }
+    timing.trace.next(); // GPU resource creation calls, measured on CPU.
     UploadLayout upload;
     const auto vo = upload.buffer(vertexData.data(), vertexData.size());
     const auto io = upload.buffer(indexData.data(), indexData.size());
@@ -708,6 +779,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     auto *transfer = upload.stage(gpu);
     if (!transfer)
         return false;
+    timing.trace.next(); // Transfer allocation/map/copy/unmap and layout.
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(gpu, transfer);
@@ -778,12 +850,14 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame) {
     }
     SDL_EndGPURenderPass(sunPass);
     const bool submitted = SDL_SubmitGPUCommandBuffer(cmd);
+    timing.trace.next(); // Command recording and submission calls, not GPU completion.
     SDL_ReleaseGPUTransferBuffer(gpu, transfer);
     if (!submitted)
         return false;
     for (auto &t : textures)
         std::vector<uint8_t>().swap(t.pixels);
     loaded = true;
+    timing.trace.ok = true;
     return true;
 }
 

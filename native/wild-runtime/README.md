@@ -8,7 +8,9 @@ La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la venta
 
 ## Abrir el menú
 
-Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `defense`, `world`, `engine` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `defense`, `tutorial`, `world`, `engine` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+
+La build genera `tutorial/index.json` y 40 WAV mono de 24 kHz. Por ahora son recursos preparados para la integración. Todavía no se reproducen en la partida.
 
 - **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Elige **Ver poblado** para una visita con casas o **Terreno al azar** para un paisaje sin asentamiento, con semilla nueva. Intro sobre una cultura abre su poblado. Al terminar el jardín se crea una ranura.
 - **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.

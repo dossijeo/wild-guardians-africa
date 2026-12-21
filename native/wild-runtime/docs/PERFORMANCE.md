@@ -42,3 +42,18 @@ Windows, D3D12, GTX 1660, 1280 × 720, audio SDL simulado, día 1. Perfil desech
 El cuadro de 251,35 ms contiene 250,67 ms en carga. El siguiente tarda 149,52 ms con 148,96 ms en adquisición. Separar lectura de paquetes, preparación CPU y envío a GPU antes de atribuir la causa. La mediana cercana a 33,33 ms requiere comprobar la cadencia de presentación y el monitor.
 
 En el mundo hubo 25 intervalos con actores pendientes. Se confirmó una copia en tiempo de partida 19,392 con dos trabajadores. Memoria privada tras guardar: 679,9 MiB del cliente y 153,1 MiB del proceso de reglas. Son muestras de proceso, no VRAM ni una medición de fugas.
+
+## Segunda muestra con tiempos internos
+
+Con `WG_FRAME_TRACE` activo, la salida de diagnóstico incluye una línea `WG_LOAD_FRAME` por carga. Segunda apertura del mismo recorrido a 1280 × 720 con dos contrataciones y copia confirmada. El peor intervalo durante el jardín fue de 242,87 ms. La etapa de carga midió 242,26 ms, de los que 241,37 ms transcurrieron dentro de la preparación del renderer.
+
+| Etapa en el hilo de ventana | ms |
+| --- | ---: |
+| Lectura de paquetes, cielo y otros datos | 46,38 |
+| Preparación CPU restante | 84,91 |
+| Creación de recursos por la API gráfica | 35,53 |
+| Preparación de la transferencia | 61,97 |
+| Grabación y envío | 4,11 |
+| Resto y liberación | 8,48 |
+
+Se miden llamadas en CPU, incluidas posibles esperas. La finalización en GPU y el tiempo para adquirir la siguiente imagen son independientes. No se deduce una mejora de rendimiento de la diferencia entre las dos muestras. La segunda sesión tuvo 757 intervalos de mundo, p99 de 41,65 ms y 24 con actores pendientes.

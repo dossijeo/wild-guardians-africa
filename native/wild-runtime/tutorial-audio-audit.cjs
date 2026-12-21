@@ -14,7 +14,7 @@ function safePublic(p){if(typeof p!=='string'||!p.startsWith('content/')||p.spli
  for(const item of entries)for(const language of ['es','en']){
   const canonical=guardianCopy(item.text),rendered=translate(canonical,language),matches=records.filter(r=>r.language===language&&r.text===rendered),record=matches[0];
   let present=false;if(record){const file=safePublic(record.path);try{const stat=fs.statSync(file);present=stat.isFile()&&stat.size>0;}catch(e){if(e.code!=='ENOENT')throw e;}}
-  rows.push({id:item.id,variant:item.variant,language,translated:language==='es'||rendered!==canonical,voiceId:record?.id??null,path:record?.path??null,manifest:record?.manifest??null,candidates:matches.length,status:record?(present?'available':'missing-file'):'missing-record'});
+  rows.push({id:item.id,variant:item.variant,language,text:rendered,translated:language==='es'||rendered!==canonical,voiceId:record?.id??null,path:record?.path??null,sha256:record?.sha256??null,manifest:record?.manifest??null,candidates:matches.length,status:record?(present?'available':'missing-file'):'missing-record'});
  }
  const counts={};for(const row of rows)counts[row.status]=(counts[row.status]??0)+1;
  const issues=rows.filter(r=>r.status!=='available'||r.candidates!==1||!r.translated);
