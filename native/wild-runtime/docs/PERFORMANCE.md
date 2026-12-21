@@ -183,3 +183,16 @@ En los tres casos se generaron 25 s a 5× con un segundo adicional de pausa sin 
 Sesión de Sabana en Windows D3D12 a 1280×720 con el banco facial activado y salida SDL simulada. La mezcla de cuatro capas entregó PCM no silencioso. Se confirmó una sola voz de contratación, su interrupción, la lectura de trabajo y la copia en ranura nueva con dos trabajadores. El motor reabrió basic.work. No se comprobó la audición física.
 
 La traza de 824 cuadros de mundo registró p95 de 33,97 ms, p99 de 39,81 ms y máximo de 47,83 ms, con 45 cuadros con algún modelo pendiente. En el menú hubo cuatro intervalos por encima de 50 ms y en el jardín ninguno. Hubo capturas de la ventana y no se aisló el coste de audio. Los cuatro o cinco bucles residentes añaden unos 8,6 o 10,6 MiB de PCM. El coste real del proceso incluye otros recursos.
+
+## Reloj autónomo con transporte real
+
+Ensayo de CPU, checkpoint del día 10 con dos empleados, SessionThread y LivePipe con variante privada del motor que confirma consumo. Se activó el avance durante tres segundos por caso. Un consumidor independiente retiró los efectos. Tras pedir pausa se esperaron 250 ms sin recibos, se pidió el guardado y se comprobaron otros 250 ms sin avances. Los cuatro casos cerraron sin resultado incierto y reabrieron las copias con el día, tiempo y dos empleados esperados.
+
+| Velocidad | Lectura visual | Recibos | Entrada confirmada (s) | Intervalo nominal × velocidad (s) | Mayor separación entre recibos (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1× | Sí | 86 | 2,990872 | 3,001907 | 83,96 |
+| 1× | No | 84 | 3,000001 | 3,000015 | 98,98 |
+| 5× | Sí | 342 | 14,973807 | 15,003655 | 111,96 |
+| 5× | No | 365 | 14,984593 | 15,004725 | 83,97 |
+
+El nominal toma los instantes de envío de reanudar y pausar al buzón. El propietario aplica esos cambios de forma asíncrona. La diferencia máxima de 29,85 ms de entrada respecto al nominal no identifica por sí sola el tiempo pendiente. La separación entre recibos incluye sondeo y planificación del consumidor. No mide duración de cuadro, coste de GPU ni latencia aislada del motor. El ensayo no incluye incursiones.

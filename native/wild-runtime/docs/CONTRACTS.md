@@ -91,3 +91,9 @@ Como último recurso durante la destrucción, cuando el consumidor ya no puede v
 ## Efectos de la partida
 
 El lector de WAV acepta hasta 16 solicitudes, lee bajo demanda y conserva hasta 16 MiB de caché. El máximo por clip es 4 MiB. La admisión no implica reproducción. El hilo de presentación procesa los resultados en orden, descarta los que superan 500 ms y entrega los demás a las cuatro voces disponibles. Abrir la salida y enviar PCM sigue siendo trabajo de presentación. Suspender o abandonar invalida las lecturas pendientes. Salir al menú conserva un lector inactivo, sin caché de esa partida. Al apagar la aplicación se espera su terminación antes de cerrar SDL.
+
+## Órdenes identificadas
+
+SessionOwner admite una orden pendiente además de la petición en curso. Los identificadores locales son enteros positivos crecientes y aparecen como cmd seguido de dos puntos y el número. El propietario reserva los avances y el arranque. Admite centro recomendado, siembra, contratación, guardar y las acciones de presentar, actualizar, descartar y omitir el tutorial. La autoridad conserva la decisión sobre los efectos de la orden. El cierre distingue el resultado incierto de la petición enviada y la cancelación de la orden que aún esperaba. Solo se reintenta entregar el resultado local si el canal está lleno.
+
+TutorialScheduler se prueba en el lado propietario, separado de la proyección del consumidor. Se elige una acción y se solicita su admisión en el mismo turno. El emisor síncrono debe rechazar solo cuando sepa que nada se ha enviado. Si lanza una excepción, la decisión queda incierta y se detiene el reintento. Los tickets sin enviar se cancelan al cambiar la lectura o perder el permiso de omisión. Falta conectar las órdenes identificadas al buzón del hilo y a LiveWorld.

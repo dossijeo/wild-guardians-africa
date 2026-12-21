@@ -45,11 +45,25 @@ template <class Transport> class SessionOwner {
     }
     bool save() {
         checkThread();
-        if (state_ != State::Running || saveQueued_)
+        if (state_ != State::Running || queuedCommand_)
             return false;
         if (!clock_.queueCommand())
             return false;
-        saveQueued_ = true;
+        queuedCommand_ = Json{{"action", "save"}};
+        queuedIdentity_.clear(); // Preserve the existing automatic ID for save().
+        return true;
+    }
+    // IDs are session-local and strictly increasing. The envelope is private:
+    // caller input can never set a transport requestId or an acknowledgement.
+    bool command(uint64_t id, const Json &input) {
+        checkThread();
+        if (state_ != State::Running || queuedCommand_ || !id || id <= lastCommandId_ || !validCommand(input))
+            return false;
+        if (!clock_.queueCommand())
+            return false;
+        queuedCommand_ = input;
+        queuedIdentity_ = "cmd:" + std::to_string(id);
+        lastCommandId_ = id;
         return true;
     }
     void step(double dt) {
@@ -78,13 +92,20 @@ template <class Transport> class SessionOwner {
                 return;
             ++requestId_;
             sentSeconds_ = next.seconds;
-            action_ = next.kind == SessionClock::Kind::Advance ? "advance" : "save";
-            Json request = {{"action", action_}};
+            action_ = next.kind == SessionClock::Kind::Advance
+                          ? "advance"
+                          : queuedCommand_->at("action").get<std::string>();
+            Json request = action_ == "advance" ? Json{{"action", "advance"}} : *queuedCommand_;
+            effectIdentity_ = action_ == "advance" || queuedIdentity_.empty() ? std::to_string(requestId_)
+                                                                              : queuedIdentity_;
             if (action_ == "advance") {
                 request["seconds"] = sentSeconds_;
                 request["requestId"] = requestId_;
-            } else
-                saveQueued_ = false;
+            } else {
+                queuedCommand_.reset();
+                queuedIdentity_.clear();
+                commandInFlight_ = true;
+            }
             transport_.send(request.dump());
         } catch (...) {
             unknown();
@@ -125,8 +146,7 @@ template <class Transport> class SessionOwner {
                 return;
             }
             // The replaceable view cannot carry save data, cues or command results.
-            auto status =
-                effects_.submit(session_, sequence_ + 1, std::to_string(requestId_), action_, *local_);
+            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *local_);
             if (status == ResponseEffects::Status::full)
                 return;
             if (status != ResponseEffects::Status::accepted) {
@@ -134,6 +154,8 @@ template <class Transport> class SessionOwner {
                 return;
             }
             ++sequence_;
+            if (action_ != "advance")
+                commandInFlight_ = false;
             Json view = std::move(*local_);
             local_.reset();
             raw_.clear();
@@ -199,23 +221,80 @@ template <class Transport> class SessionOwner {
     }
 
   private:
+    static bool validCommand(const Json &j) {
+        if (!j.is_object() || !j.contains("action") || !j.at("action").is_string() || j.dump().size() > 8192)
+            return false;
+        const auto a = j.at("action").get<std::string>();
+        if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
+            a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save")
+            return false;
+        // Reject malformed envelopes before the host dereferences crop and crew.
+        // Price, availability and legality remain authority decisions.
+        if (a == "plant") {
+            for (auto key : {"x", "z"})
+                if (!j.contains(key) || !j.at(key).is_number() || !std::isfinite(j.at(key).get<double>()))
+                    return false;
+            if (!j.contains("crop") || !j.at("crop").is_number_integer() || j.at("crop") < 0 ||
+                j.at("crop") >= 8)
+                return false;
+        }
+        if (a == "hire") {
+            if (!j.contains("crew") || !j.at("crew").is_array() || j.at("crew").size() != 4)
+                return false;
+            for (const auto &n : j.at("crew"))
+                if (!n.is_number_integer() || n < 0)
+                    return false;
+        }
+        if (a == "tutorialDismiss" && (!j.contains("messageId") || !j.at("messageId").is_string()))
+            return false;
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            auto k = it.key();
+            if (k == "action")
+                continue;
+            if (a == "plant" && (k == "x" || k == "z" || k == "crop"))
+                continue;
+            if (a == "hire" && k == "crew")
+                continue;
+            if ((a == "tutorialDismiss" || a == "tutorialSkip") &&
+                (k == "messageId" || k == "variant" || k == "automatic" || k == "narrating"))
+                continue;
+            if ((a == "tutorialPresent" || a == "tutorialUpdate") && k == "narrating")
+                continue;
+            return false;
+        }
+        return true;
+    }
     void checkThread() const {
         if (std::this_thread::get_id() != owner_)
             throw std::logic_error("not session owner");
     }
     // While Closing, keep flushing on the owner thread as the reader drains.
     void finish() {
-        // A queued save has not touched the pipe. Report cancellation separately
+        // A queued command has not touched the pipe. Report cancellation separately
         // from the unknown outcome of any request already in flight.
-        if (saveQueued_) {
-            auto cancelled = effects_.submit(session_, sequence_ + 1, std::to_string(requestId_ + 1), "save",
-                                             Json{{"error", "session-closed-before-send"}});
+        if (commandInFlight_) {
+            auto uncertain = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_,
+                                             Json{{"error", "session-outcome-unknown"}});
+            if (uncertain == ResponseEffects::Status::full)
+                return;
+            if (uncertain != ResponseEffects::Status::accepted)
+                throw std::runtime_error("unknown command rejected");
+            ++sequence_;
+            commandInFlight_ = false;
+        }
+        if (queuedCommand_) {
+            const auto queuedAction = queuedCommand_->at("action").get<std::string>();
+            auto cancelled =
+                effects_.submit(session_, sequence_ + 1,
+                                queuedIdentity_.empty() ? std::to_string(requestId_ + 1) : queuedIdentity_,
+                                queuedAction, Json{{"error", "session-closed-before-send"}});
             if (cancelled == ResponseEffects::Status::full)
                 return;
             if (cancelled != ResponseEffects::Status::accepted)
-                throw std::runtime_error("save cancellation rejected");
+                throw std::runtime_error("command cancellation rejected");
             ++sequence_;
-            saveQueued_ = false;
+            queuedCommand_.reset();
+            queuedIdentity_.clear();
         }
         auto r = effects_.finish(session_, sequence_ + 1, "close", failed_ ? "unknown" : "normal");
         if (r == ResponseEffects::Status::full)
@@ -239,8 +318,9 @@ template <class Transport> class SessionOwner {
     std::thread::id owner_;
     SessionClock clock_;
     State state_ = State::Running;
-    std::string action_, raw_;
-    std::optional<Json> local_;
+    std::string action_, raw_, queuedIdentity_, effectIdentity_;
+    std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
-    bool saveQueued_ = false, failed_ = false;
+    uint64_t lastCommandId_ = 0;
+    bool commandInFlight_ = false, failed_ = false;
 };

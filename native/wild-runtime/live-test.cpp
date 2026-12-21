@@ -259,7 +259,8 @@ static void test() {
         }
         check(std::count(recorded.begin(), recorded.end(), "basic.introduction") == 1, "Intro profile count");
         auto persisted = TutorialProfileStore(path).read();
-        check(std::count(persisted.begin(), persisted.end(), "basic.introduction") == 1, "Reopen intro profile");
+        check(std::count(persisted.begin(), persisted.end(), "basic.introduction") == 1,
+              "Reopen intro profile");
         for (const auto &id : recorded)
             check(std::count(persisted.begin(), persisted.end(), id) == 1, "Profile persistence");
         check(profile.load(fresh.id).snapshot == fresh.snapshot, "Tutorial changed source slot");
@@ -303,6 +304,57 @@ static void test() {
     auto skippedGuide = run(host, {{"action", "tutorialGuide"}, {"toolKind", "center"}});
     check(skippedGuide.at("guide").at("target").is_null(), "Skipped tutorial fabricated guide");
     host.close();
+    // Drive the real host through the owner without consuming visual snapshots.
+    host.open();
+    run(host, {{"action", "start"},
+               {"snapshot", fresh.snapshot},
+               {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
+    {
+        ResponseEffects events(1);
+        VisualPublication views;
+        SessionOwner<LivePipe> session(host, views, events, 8);
+        session.paused(true);
+        uint64_t id = 0;
+        auto execute = [&](const Json &request) {
+            check(session.command(++id, request), "Owner rejected valid command");
+            session.step(0);
+            while (session.pending() && !session.faulted()) {
+                SDL_Delay(1);
+                session.step(0);
+            }
+            auto batch = events.take();
+            check(!session.faulted() && batch && batch->requestId == "cmd:" + std::to_string(id) &&
+                      batch->action == request.at("action") && batch->sequence == id,
+                  "Owner command result identity");
+            for (const auto &item : batch->events)
+                check(item.at("type") != "error" && item.value("note", std::string{}).empty(),
+                      "Unexpected command failure");
+            check(events.ack(8, id), "Owner effect acknowledgement");
+            return batch->events;
+        };
+        auto has = [](const Json &events, const char *type, const Json &value, const char *field = "") {
+            return std::any_of(events.begin(), events.end(), [&](const Json &item) {
+                return item.at("type") == type && item.at("value") == value &&
+                       item.value("field", std::string{}) == field;
+            });
+        };
+        execute({{"action", "tutorialPresent"}});
+        execute({{"action", "tutorialUpdate"}});
+        auto dismissed = execute({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+        check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
+              "Owner intro dismissal");
+        check(has(execute({{"action", "recommended"}}), "transition", true, "center"), "Owner center");
+        const auto planted = Json::parse(saved.at("save").get<std::string>()).at("plants").at(0);
+        auto purchase =
+            execute({{"action", "plant"}, {"x", planted.at("x")}, {"z", planted.at("z")}, {"crop", 0}});
+        check(has(purchase, "cue", "ui_buy") && has(purchase, "transition", true, "hiring"), "Owner plant");
+        check(has(execute({{"action", "hire"}, {"crew", {1, 0, 0, 1}}}), "transition", false, "hiring"),
+              "Owner hire");
+        session.close();
+        auto end = events.take();
+        check(end && has(end->events, "sessionClosed", "normal") && events.ack(8, end->sequence),
+              "Owner shutdown");
+    }
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "tutorial-profile.json");

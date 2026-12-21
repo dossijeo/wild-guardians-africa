@@ -51,6 +51,75 @@ int main() {
         {
             Fake t;
             VisualPublication v;
+            ResponseEffects q(2, 8192);
+            SessionOwner<Fake> o(t, v, q, 20);
+            o.paused(true);
+            check(!o.command(1, {{"action", "advance"}, {"seconds", 1}}) &&
+                      !o.command(1, {{"action", "save"}, {"requestId", 44}}) &&
+                      !o.command(1, {{"action", "start"}}),
+                  "forbidden envelope");
+            check(!o.command(1, {{"action", "hire"}}) &&
+                      !o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 8}}) &&
+                      !o.command(1, {{"action", "tutorialDismiss"}}),
+                  "malformed input");
+            J commands = J::array({J{{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}},
+                                   J{{"action", "hire"}, {"crew", J::array({1, 0, 0, 1})}},
+                                   J{{"action", "recommended"}},
+                                   J{{"action", "tutorialDismiss"}, {"messageId", "basic"}},
+                                   J{{"action", "tutorialSkip"},
+                                     {"messageId", "basic.introduction"},
+                                     {"variant", ""},
+                                     {"automatic", false}},
+                                   J{{"action", "save"}}});
+            for (uint64_t id = 1; id <= commands.size(); ++id) {
+                check(o.command(id, commands.at(id - 1)), "command accepted");
+                check(!o.command(id, commands.at(id - 1)), "queue bounded");
+                o.step(0);
+                o.step(0);
+                auto b = q.take();
+                check(b && b->requestId == "cmd:" + std::to_string(id) &&
+                          b->action == commands.at(id - 1).at("action"),
+                      "command identity");
+                check(q.ack(20, b->sequence), "command ack");
+            }
+            check(!o.command(6, {{"action", "save"}}), "stale command id");
+            o.close();
+        }
+        {
+            Fake t;
+            t.never = true;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            SessionOwner<Fake> o(t, v, q, 21);
+            o.paused(true);
+            check(o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}}), "first command");
+            o.step(0);
+            check(t.sends == 1 && o.command(2, {{"action", "hire"}, {"crew", J::array({1, 0, 0, 1})}}),
+                  "queued behind slow reply");
+            o.close();
+            auto first = q.take();
+            check(first && first->requestId == "cmd:1" &&
+                      first->events.at(0).at("value") == "session-outcome-unknown",
+                  "inflight identity");
+            o.flush();
+            check(o.state() == SessionOwner<Fake>::State::Closing, "must wait for effect ack");
+            check(q.ack(21, first->sequence), "first ack");
+            o.flush();
+            auto second = q.take();
+            check(second && second->requestId == "cmd:2" &&
+                      second->events.at(0).at("value") == "session-closed-before-send",
+                  "queued cancellation");
+            check(q.ack(21, second->sequence), "second ack");
+            o.flush();
+            auto end = q.take();
+            check(end && end->action == "sessionClose" && end->events.at(0).at("value") == "unknown" &&
+                      t.sends == 1,
+                  "terminal and no retry");
+            check(q.ack(21, end->sequence), "terminal ack");
+        }
+        {
+            Fake t;
+            VisualPublication v;
             ResponseEffects q(1, 8192);
             SessionOwner<Fake> o(t, v, q, 1);
             o.speed(5);

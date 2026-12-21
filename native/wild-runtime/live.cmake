@@ -13,7 +13,7 @@ endforeach()
 list(TRANSFORM liveFiles PREPEND "${host}/")
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
-  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs farm-cues.mjs advance-receipt.mjs
+  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs
   DEPFILE "${host}/campaign.cjs.d" VERBATIM)
 set(notices "${WILD_RUNTIME_DIR}/licenses")
 set(threeLicense "${WILD_ASSET_ROOT}/node_modules/three/LICENSE")
@@ -32,13 +32,13 @@ wild_scene_resources(defense convert-defense
     game_attack_alert.wav game_attack_over.wav spirit_power_activate.wav beast_take_damage.wav
     build_place.wav build_wood.wav build_stone.wav build_adobe.wav build_repair.wav
     wall_hit_thorns.wav wall_hit_wood.wav wall_hit_stone.wav wall_hit_adobe.wav
-    wall_hit_reinforced_adobe.wav wall_collapse_full.wav
+    wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav
     ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
 if(BUILD_TESTING)
   add_dependencies(wild-world-render-test convert-actors)
-  foreach(name IN ITEMS advance-receipt farm-cues)
+  foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
     add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")
   endforeach()
   foreach(name IN ITEMS farm-sound defense-sound)

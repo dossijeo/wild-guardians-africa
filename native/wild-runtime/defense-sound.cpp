@@ -8,7 +8,7 @@
 #include <thread>
 #include <unordered_map>
 namespace {
-constexpr std::array<const char *, 20> names = {{"game_attack_alert",     "game_attack_over",
+constexpr std::array<const char *, 22> names = {{"game_attack_alert",     "game_attack_over",
                                                  "spirit_power_activate", "beast_take_damage",
                                                  "build_place",           "build_wood",
                                                  "build_stone",           "build_adobe",
@@ -17,7 +17,8 @@ constexpr std::array<const char *, 20> names = {{"game_attack_alert",     "game_
                                                  "wall_hit_adobe",        "wall_hit_reinforced_adobe",
                                                  "wall_collapse_full",    "ui_buy",
                                                  "farm_crop_to_crate",    "eco_crop_sold",
-                                                 "farm_crate_move",       "ui_click"}};
+                                                 "farm_crate_move",       "ui_click",
+                                                 "npc_hit",               "npc_fall"}};
 constexpr size_t maxQueue = 16, maxClip = 4u * 1024 * 1024, maxCache = 16u * 1024 * 1024;
 constexpr Uint64 ttl = 500, cooldown = 180;
 struct Clip {

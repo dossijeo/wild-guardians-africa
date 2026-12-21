@@ -1,4 +1,4 @@
-import {farmCue} from './farm-cues.mjs';
+export {defenseCues} from './defense-cues.mjs';
 // Project only confirmed simulation data. Target IDs survive camera movement and
 // delayed input. Resolve coordinates again on the FIFO head before spending.
 import {BALANCE} from 'game/src/simulation/balance.js';
@@ -67,25 +67,6 @@ export function defenseCommand(s,input,id){
   return {kind:'castAgricultural',spell:action,id,x:plant.x,z:plant.z,selection:{targetId}};
  }
  throw Error('Invalid defense command');
-}
-
-const cues={RaidSpawned:'game_attack_alert',RaidEnded:'game_attack_over',SpellActivated:'spirit_power_activate',
- GuardianMagicHit:'beast_take_damage',RepairApplied:'build_repair',BlessingApplied:'spirit_power_activate'};
-const build={empalizada:'build_wood',adobe:'build_adobe',reforzado:'build_adobe',piedra:'build_stone'};
-const hits={zarzas:'wall_hit_thorns',empalizada:'wall_hit_wood',adobe:'wall_hit_adobe',
- reforzado:'wall_hit_reinforced_adobe',piedra:'wall_hit_stone'};
-export function defenseCues(events,s){
- const sounds=new Set();
- for(const event of events??[]){
-  let cue=cues[event.type] ?? farmCue(event);
-  if(event.type==='WallChainBuilt'&&event.count>0)cue=build[event.material]??'build_place';
-  if(event.type==='StructureHit'||event.type==='StructureRuined'){
-   const v=s.structures.find(x=>x.id===event.targetId);
-   if(v?.kind==='wall')cue=event.type==='StructureRuined'?'wall_collapse_full':hits[v.material];
-  }
-  if(cue)sounds.add(cue);
- }
- return [...sounds];
 }
 
 // The physics authority returns local bone transforms. Evaluate the original
