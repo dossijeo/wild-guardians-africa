@@ -22,9 +22,9 @@ class WorldRenderer {
     static std::shared_ptr<WorldPreparedAssets> readAssets(const WorldFrame &, const std::filesystem::path &,
                                                             const std::shared_ptr<std::atomic_bool> &cancelled);
     bool load(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);
-    enum class LoadStatus { Idle, Uploading, Finalizing, Ready, Cancelling, Cancelled, Failed, Uncertain };
+    enum class LoadStatus { Idle, Creating, Uploading, Finalizing, Ready, Cancelling, Cancelled, Failed, Uncertain };
     // Moves an exclusive draft on the render thread. A successful beginLoad
-    // starts staging only. Publish the scene once pollLoad returns Ready.
+    // only plans resource creation. Publish the scene once pollLoad returns Ready.
     // After close/cancel keep polling, including in the menu, until retired.
     // pollLoad(0) only retires work. Uncertain requires tearing down the device.
     bool beginLoad(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);

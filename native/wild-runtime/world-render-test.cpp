@@ -262,9 +262,16 @@ bool incrementalParity(Resources &r, const WorldFrame &frame, const WorldCamera 
     r.renderer.close();
     if (!r.renderer.beginLoad(frame, fresh()))
         return fail("async begin cancel", r.renderer.error);
-    const auto initial = r.renderer.pollLoad(budget);
-    if (initial != Status::Uploading)
-        return fail("async first pump not in progress", r.renderer.error);
+    if (r.renderer.pollLoad(0) != Status::Creating ||
+        r.renderer.pollLoad(budget) != Status::Creating || r.renderer.pollLoad(0) != Status::Creating)
+        return fail("partial creation", r.renderer.error);
+    r.renderer.cancelLoad();
+    if (r.renderer.pollLoad(0) != Status::Cancelled)
+        return fail("partial creation not discarded", r.renderer.error);
+    if (!r.renderer.beginLoad(frame, fresh()))
+        return fail("begin after partial creation", r.renderer.error);
+    if (!await(Status::Uploading, "first upload"))
+        return false;
     // No half-uploaded scene may be prepared for rendering.
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
     if (!cmd)

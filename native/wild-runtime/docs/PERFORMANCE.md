@@ -115,3 +115,13 @@ La geometría ocupó 38,68 ms en el hilo de lectura. Las transferencias requirie
 Al pulsar Jugar, preparar la solicitud ocupó 0,13 ms, despachar el inicio 0,05 ms y encolar el envío 0,10 ms. Abrir el proceso en segundo plano ocupó 6,51 ms. El juego registró 825 intervalos con p95 de 33,82 ms y máximo de 48,42 ms. En el menú cuatro de 75 superaron los 50 ms. Esta muestra no demuestra una mejora de memoria ni descarta que vuelva el pico de entrada.
 
 El control de cierre rápido comparó el hash de la ranura ya creada al completar el jardín antes de pulsar Jugar y después de salir. Se conservó y no quedó ningún proceso hijo de simulación. La prueba no identifica el instante de apertura. El control unitario sí fuerza la cancelación mientras la creación sigue pendiente.
+
+## Creación progresiva durante el jardín
+
+La ruta normal crea hasta dos recursos por consulta antes de iniciar las transferencias. La vía síncrona recorre el mismo plan de una vez. WG_WORLD_CREATE mide las llamadas de creación en CPU por separado de WG_LOAD_FRAME. Ninguna de las dos métricas representa el tiempo de ejecución en GPU.
+
+En una sesión a 1280×720 con el mismo recorrido y capturas que f1d309f11, la preparación inicial en la ventana ocupó 2,85 ms. Las 27 llamadas de creación posteriores sumaron 41,32 ms y la mayor ocupó 4,00 ms. La consulta más larga durante la creación y subida ocupó 9,25 ms. El mundo quedó listo tras 65 consultas y 2,17 s, frente a 52 y 1,74 s antes. El reparto reduce el trabajo concentrado en el primer cuadro a costa de más tiempo hasta que el mundo está listo.
+
+El máximo de 266 intervalos de carga fue 37,34 ms y el de 824 de juego fue 43,38 ms. Cuatro intervalos de menú superaron los 50 ms. El pico de conjunto de trabajo del EXE hasta el guardado fue 451,28 MiB frente a 446,56 MiB. Son sesiones individuales sin incursión y sin evidencia de ahorro de memoria.
+
+Los 31 PNG de referencia de D3D12 coinciden con f1d309f11. La prueba de los seis biomas cancela tanto en creación parcial como al comenzar la subida, reentra y comprueba la imagen final. El control de inicio de sesión usa un perfil temporal y procesos reales, cancela un arranque, reintenta y construye el centro. No identifica si la cancelación coincidió con la llamada del sistema que crea el proceso.

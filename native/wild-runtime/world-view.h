@@ -126,7 +126,8 @@ class WorldView {
             const auto state = renderer.pollLoad(budget);
             ++uploadPolls;
             maxPump = std::max(maxPump, SDL_GetTicksNS() - start);
-            if (state == Status::Uploading || state == Status::Finalizing || state == Status::Cancelling)
+            if (state == Status::Creating || state == Status::Uploading || state == Status::Finalizing ||
+                state == Status::Cancelling)
                 return;
             if (state != Status::Ready)
                 throw std::runtime_error(renderer.error.empty() ? "World upload interrupted" : renderer.error);

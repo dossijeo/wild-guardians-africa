@@ -12,6 +12,7 @@
 #include "upload-stager-sdl.h"
 #include "world-upload-finish-sdl.h"
 #include "world-upload-sources.h"
+#include "world-create-plan.h"
 #include "world-retirement.h"
 #include <d3dcompiler.h>
 #include <algorithm>
@@ -648,6 +649,36 @@ struct WorldPreparedAssets {
 };
 
 struct WorldRenderer::Impl {
+    struct ResourceSizes {
+        Uint32 vertices, indices, terrain, terrainIndices, water;
+    } resourceSizes{};
+    struct AsyncCreate {
+        std::vector<uint8_t> vertexData, indexData;
+        std::vector<GroundVertex> terrainData, waterData;
+        std::vector<uint32_t> terrainIndex;
+        std::vector<Instance> sunInstances;
+        std::vector<Batch> sunBatches;
+        WorldCreatePlan plan;
+        bool trace = false;
+        uint64_t totalNs = 0, maxNs = 0, calls = 0;
+        AsyncCreate(std::vector<uint8_t> vertices, std::vector<uint8_t> indices,
+                    std::vector<GroundVertex> terrain, std::vector<uint32_t> terrainIndices,
+                    std::vector<GroundVertex> water, std::vector<Instance> sun, std::vector<Batch> batches,
+                    size_t textureCount)
+            : vertexData(std::move(vertices)), indexData(std::move(indices)), terrainData(std::move(terrain)),
+              waterData(std::move(water)), terrainIndex(std::move(terrainIndices)),
+              sunInstances(std::move(sun)), sunBatches(std::move(batches)),
+              plan(!waterData.empty(), textureCount) {
+            const char *target = SDL_getenv("WG_FRAME_TRACE");
+            trace = target && *target;
+        }
+        ~AsyncCreate() {
+            if (trace)
+                std::fprintf(
+                    stderr, "WG_WORLD_CREATE completed=%d calls=%llu total_cpu_ms=%.3f max_call_ms=%.3f\n",
+                    plan.done() ? 1 : 0, static_cast<unsigned long long>(calls), totalNs / 1e6, maxNs / 1e6);
+        }
+    };
     struct AsyncWorld {
         std::vector<Batch> sunBatches;
         SDLUploadDriver driver;
@@ -662,6 +693,7 @@ struct WorldRenderer::Impl {
               draft(driver, finish, std::move(payloads)) {}
     };
     std::unique_ptr<AsyncWorld> worldUpload;
+    std::unique_ptr<AsyncCreate> worldCreate;
     WorldRenderer::LoadStatus loadStatus = WorldRenderer::LoadStatus::Idle;
     std::string asyncFailure;
     bool incrementalMode = false, actorCleanupPending = false;
@@ -721,6 +753,8 @@ struct WorldRenderer::Impl {
     bool pipelines();
     bool resize(Uint32, Uint32);
     bool loadFrame(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>, bool incremental = false);
+    bool createWorldStep(const WorldCreateStep &);
+    bool startWorldUpload();
     bool recordWorldFinal(SDL_GPUCommandBuffer *, const std::vector<Batch> &);
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
@@ -770,6 +804,93 @@ bool WorldRenderer::Impl::recordWorldFinal(SDL_GPUCommandBuffer *cmd, const std:
     }
     SDL_EndGPURenderPass(sunPass);
     return true;
+}
+
+bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
+    const auto &sizes = resourceSizes;
+    SDL_GPUBufferCreateInfo b{};
+    const auto buffer = [&](SDL_GPUBuffer *&out, SDL_GPUBufferUsageFlags usage, Uint32 size) {
+        b.usage = usage;
+        b.size = size;
+        out = SDL_CreateGPUBuffer(gpu, &b);
+        return out != nullptr;
+    };
+    switch (step.kind) {
+    case WorldCreateKind::Vertices:
+        return buffer(vertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.vertices);
+    case WorldCreateKind::Indices:
+        return buffer(indices, SDL_GPU_BUFFERUSAGE_INDEX, sizes.indices);
+    case WorldCreateKind::Terrain:
+        return buffer(terrainVertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.terrain);
+    case WorldCreateKind::TerrainIndices:
+        return buffer(terrainIndices, SDL_GPU_BUFFERUSAGE_INDEX, sizes.terrainIndices);
+    case WorldCreateKind::Water:
+        return buffer(waterVertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.water);
+    case WorldCreateKind::Instances:
+        return buffer(instances, SDL_GPU_BUFFERUSAGE_VERTEX, instanceCapacity * Uint32(sizeof(Instance)));
+    case WorldCreateKind::InstanceTransfer: {
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        info.size = instanceCapacity * Uint32(sizeof(Instance));
+        instanceTransfer = SDL_CreateGPUTransferBuffer(gpu, &info);
+        return instanceTransfer != nullptr;
+    }
+    case WorldCreateKind::SunDepth: {
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+        info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        info.width = info.height = 2048;
+        info.layer_count_or_depth = info.num_levels = 1;
+        info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        sunDepth = SDL_CreateGPUTexture(gpu, &info);
+        return sunDepth != nullptr;
+    }
+    case WorldCreateKind::Texture: {
+        if (step.texture >= textures.size())
+            return SDL_SetError("Índice de textura fuera de rango");
+        auto &t = textures[step.texture];
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format =
+            t.panorama ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (!t.panorama) {
+            info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+            for (Uint32 size = std::max(t.w, t.h); size > 1; size >>= 1)
+                ++t.levels;
+        }
+        info.width = t.w;
+        info.height = t.h;
+        info.layer_count_or_depth = 1;
+        info.num_levels = t.levels;
+        info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        t.gpu = SDL_CreateGPUTexture(gpu, &info);
+        return t.gpu != nullptr;
+    }
+    }
+    return SDL_SetError("Tipo de recurso inválido");
+}
+
+bool WorldRenderer::Impl::startWorldUpload() {
+    try {
+        auto &source = *worldCreate;
+        std::vector<WorldUploadPayload> payloads;
+        payloads.reserve(6 + textures.size());
+        addWorldBuffer(payloads, std::move(source.vertexData), vertices);
+        addWorldBuffer(payloads, std::move(source.indexData), indices);
+        addWorldBuffer(payloads, std::move(source.terrainData), terrainVertices);
+        addWorldBuffer(payloads, std::move(source.terrainIndex), terrainIndices);
+        addWorldBuffer(payloads, std::move(source.waterData), waterVertices);
+        addWorldBuffer(payloads, std::move(source.sunInstances), instances);
+        for (auto &t : textures)
+            addWorldTexture(payloads, std::move(t.pixels), t.w, t.h, t.gpu);
+        worldUpload = std::make_unique<AsyncWorld>(this, std::move(source.sunBatches), std::move(payloads));
+        worldCreate.reset();
+        return true;
+    } catch (const std::exception &error) {
+        return SDL_SetError("No se pudo preparar la subida: %s", error.what());
+    }
 }
 
 bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<WorldPreparedAssets> assets,
@@ -906,88 +1027,29 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     if (!total || total > 512ull * 1024 * 1024 || groundBytes > UINT32_MAX || groundIndexBytes > UINT32_MAX ||
         waterBytes > UINT32_MAX)
         return SDL_SetError("Recursos del mundo demasiado grandes");
-    timing.trace.next(); // CPU preparation and asset reads end; GPU object creation begins.
-    SDL_GPUBufferCreateInfo b{};
-    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    b.size = Uint32(vertexData.size());
-    vertices = SDL_CreateGPUBuffer(gpu, &b);
-    b.usage = SDL_GPU_BUFFERUSAGE_INDEX;
-    b.size = Uint32(indexData.size());
-    indices = SDL_CreateGPUBuffer(gpu, &b);
-    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    b.size = Uint32(groundBytes);
-    terrainVertices = SDL_CreateGPUBuffer(gpu, &b);
-    b.usage = SDL_GPU_BUFFERUSAGE_INDEX;
-    b.size = Uint32(groundIndexBytes);
-    terrainIndices = SDL_CreateGPUBuffer(gpu, &b);
-    if (waterBytes) {
-        b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-        b.size = Uint32(waterBytes);
-        waterVertices = SDL_CreateGPUBuffer(gpu, &b);
-    }
-    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-    b.size = instanceCapacity * sizeof(Instance);
-    instances = SDL_CreateGPUBuffer(gpu, &b);
-    if (!vertices || !indices || !terrainVertices || !terrainIndices || !instances ||
-        (waterBytes && !waterVertices))
-        return false;
-    SDL_GPUTransferBufferCreateInfo it{};
-    it.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    it.size = instanceCapacity * sizeof(Instance);
-    instanceTransfer = SDL_CreateGPUTransferBuffer(gpu, &it);
-    if (!instanceTransfer)
-        return false;
-    SDL_GPUTextureCreateInfo shadowInfo{};
-    shadowInfo.type = SDL_GPU_TEXTURETYPE_2D;
-    shadowInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    shadowInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    shadowInfo.width = shadowInfo.height = 2048;
-    shadowInfo.layer_count_or_depth = shadowInfo.num_levels = 1;
-    shadowInfo.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    sunDepth = SDL_CreateGPUTexture(gpu, &shadowInfo);
-    if (!sunDepth)
-        return false;
-    for (auto &t : textures) {
-        SDL_GPUTextureCreateInfo c{};
-        c.type = SDL_GPU_TEXTURETYPE_2D;
-        c.format =
-            t.panorama ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-        c.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        if (!t.panorama) {
-            c.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-            for (Uint32 size = std::max(t.w, t.h); size > 1; size >>= 1)
-                ++t.levels;
-        }
-        c.width = t.w;
-        c.height = t.h;
-        c.layer_count_or_depth = 1;
-        c.num_levels = t.levels;
-        c.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        t.gpu = SDL_CreateGPUTexture(gpu, &c);
-        if (!t.gpu)
-            return false;
-    }
-    timing.trace.next(); // GPU resource creation calls, measured on CPU.
+    resourceSizes = {Uint32(vertexData.size()), Uint32(indexData.size()), Uint32(groundBytes),
+                     Uint32(groundIndexBytes), Uint32(waterBytes)};
     if (incremental) {
         try {
-            std::vector<WorldUploadPayload> sources;
-            sources.reserve(6 + textures.size());
-            addWorldBuffer(sources, std::move(vertexData), vertices);
-            addWorldBuffer(sources, std::move(indexData), indices);
-            addWorldBuffer(sources, std::move(terrainData), terrainVertices);
-            addWorldBuffer(sources, std::move(terrainIndex), terrainIndices);
-            addWorldBuffer(sources, std::move(waterData), waterVertices);
-            addWorldBuffer(sources, std::move(sunInstances), instances);
-            for (auto &t : textures)
-                addWorldTexture(sources, std::move(t.pixels), t.w, t.h, t.gpu);
-            worldUpload = std::make_unique<AsyncWorld>(this, std::move(sunBatches), std::move(sources));
-            loadStatus = WorldRenderer::LoadStatus::Uploading;
-            timing.trace.ok = true; // Preparation succeeded; publication still waits for pollLoad.
+            worldCreate = std::make_unique<AsyncCreate>(
+                std::move(vertexData), std::move(indexData), std::move(terrainData), std::move(terrainIndex),
+                std::move(waterData), std::move(sunInstances), std::move(sunBatches), textures.size());
+            loadStatus = WorldRenderer::LoadStatus::Creating;
+            timing.trace.ok = true;
             return true;
         } catch (const std::exception &error) {
-            return SDL_SetError("No se pudo preparar la subida: %s", error.what());
+            return SDL_SetError("No se pudo planificar recursos: %s", error.what());
         }
     }
+    timing.trace.next(); // CPU preparation and asset reads end; GPU object creation begins.
+    // The synchronous path uses identical descriptors, consuming the entire plan at once.
+    WorldCreatePlan immediate(waterBytes != 0, textures.size());
+    while (auto step = immediate.next()) {
+        if (!createWorldStep(*step))
+            return false;
+        immediate.complete();
+    }
+    timing.trace.next(); // GPU resource creation calls, measured on CPU.
     UploadLayout upload;
     const auto vo = upload.buffer(vertexData.data(), vertexData.size());
     const auto io = upload.buffer(indexData.data(), indexData.size());
@@ -1230,6 +1292,7 @@ void WorldRenderer::Impl::clearScene() {
     // Drop transfer/fence handles before scene handles; SDL defers destruction
     // of submitted resources. Normal cancellation drains through pollLoad.
     worldUpload.reset();
+    worldCreate.reset();
     if (!gpu)
         return;
     defenseEffects.clear();
@@ -1392,7 +1455,7 @@ bool WorldRenderer::load(const WorldFrame &frame, std::shared_ptr<WorldPreparedA
         error = "Renderer del mundo no inicializado";
         return false;
     }
-    if (impl->worldUpload || impl->actorCleanupPending) {
+    if (impl->worldUpload || impl->worldCreate || impl->actorCleanupPending) {
         error = "Una carga o retirada incremental sigue activa";
         return false;
     }
@@ -1413,7 +1476,7 @@ bool WorldRenderer::beginLoad(const WorldFrame &frame, std::shared_ptr<WorldPrep
         error = "Renderer del mundo no inicializado";
         return false;
     }
-    if (impl->worldUpload) {
+    if (impl->worldUpload || impl->worldCreate) {
         error = "Una carga incremental sigue activa";
         return false;
     }
@@ -1450,13 +1513,53 @@ bool WorldRenderer::beginLoad(const WorldFrame &frame, std::shared_ptr<WorldPrep
 WorldRenderer::LoadStatus WorldRenderer::pollLoad(uint32_t byteBudget) {
     if (!impl)
         return LoadStatus::Idle;
-    if (impl->actorCleanupPending && !impl->worldUpload) {
+    if (impl->actorCleanupPending && !impl->worldUpload && !impl->worldCreate) {
         if (!worldActorRetired(impl->loading))
             return impl->loadStatus = LoadStatus::Cancelling;
         impl->clearScene();
         impl->actorCleanupPending = false;
         error.clear();
         return impl->loadStatus = LoadStatus::Cancelled;
+    }
+    if (impl->worldCreate) {
+        if (!byteBudget)
+            return impl->loadStatus = LoadStatus::Creating;
+        try {
+            if (impl->worldCreate->plan.done()) {
+                if (!impl->startWorldUpload()) {
+                    error = SDL_GetError();
+                    impl->clearScene();
+                    return impl->loadStatus = LoadStatus::Failed;
+                }
+            } else {
+                // At most two SDL creation calls per presentation; no GPU waits.
+                for (unsigned n = 0; n < 2; n++) {
+                    const auto step = impl->worldCreate->plan.next();
+                    if (!step)
+                        break;
+                    auto &pending = *impl->worldCreate;
+                    const auto start = pending.trace ? LoadTrace::Clock::now() : LoadTrace::Time{};
+                    const bool ok = impl->createWorldStep(*step);
+                    if (pending.trace) {
+                        const auto ns = LoadTrace::ns(start, LoadTrace::Clock::now());
+                        pending.totalNs += ns;
+                        pending.maxNs = std::max(pending.maxNs, ns);
+                        ++pending.calls;
+                    }
+                    if (!ok) {
+                        error = SDL_GetError();
+                        impl->clearScene();
+                        return impl->loadStatus = LoadStatus::Failed;
+                    }
+                    pending.plan.complete();
+                }
+                return impl->loadStatus = LoadStatus::Creating;
+            }
+        } catch (const std::exception &exception) {
+            error = exception.what();
+            impl->clearScene();
+            return impl->loadStatus = LoadStatus::Failed;
+        }
     }
     if (!impl->worldUpload)
         return impl->loadStatus;
@@ -1495,7 +1598,16 @@ WorldRenderer::LoadStatus WorldRenderer::pollLoad(uint32_t byteBudget) {
     return impl->loadStatus = LoadStatus::Uploading;
 }
 void WorldRenderer::cancelLoad() {
-    if (!impl || !impl->worldUpload || impl->loadStatus == LoadStatus::Uncertain)
+    if (!impl)
+        return;
+    if (impl->worldCreate) {
+        impl->worldCreate->plan.cancel();
+        impl->clearScene();
+        error.clear();
+        impl->loadStatus = LoadStatus::Cancelled;
+        return;
+    }
+    if (!impl->worldUpload || impl->loadStatus == LoadStatus::Uncertain)
         return;
     impl->worldUpload->draft.cancel();
     impl->loadStatus = LoadStatus::Cancelling;
@@ -2411,7 +2523,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
     }
 }
 void WorldRenderer::close() {
-    if (impl && impl->worldUpload) {
+    if (impl && (impl->worldUpload || impl->worldCreate)) {
         cancelLoad();
         return; // caller keeps polling until the transfer/final fences retire
     }
