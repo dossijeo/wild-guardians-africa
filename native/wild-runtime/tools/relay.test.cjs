@@ -1,0 +1,40 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const sandbox=fs.mkdtempDisposableSync(path.join(process.env.WG_BETA_TMP||require('node:os').tmpdir(),'wild-relay-'));
+const root=sandbox.path;
+const run=require('./relay.cjs'),dir=path.join(root,'.coordination','native');
+const invoke=(args,t=1000)=>run(dir,args.split(' '),t);
+function put(f,s){const abs=path.join(root,'.coordination',f);fs.mkdirSync(path.dirname(abs),{recursive:true});fs.writeFileSync(abs,s);}
+fs.mkdirSync(dir,{recursive:true});
+put('beta3/TEAM.json',JSON.stringify({astra:'A',team:[{role:'ux',threadId:'B'},{role:'visual',threadId:'C'}]}));
+assert.equal(invoke('status'),'INACTIVE');
+assert.throws(()=>invoke('start ../tmp ux'));
+invoke('start n11 ux visual');
+assert.throws(()=>invoke('start n12 ux'));
+assert.throws(()=>invoke('finish bad ux'));
+assert.throws(()=>invoke('finish n11 ux'));
+put('work/ux/beta3/n11/REPORT.md','PASS');
+put('work/visual/beta3/n11/REPORT.md','BLOCKED');
+assert.equal(invoke('finish n11 ux'),'RECORDED');
+assert.equal(invoke('finish n11 visual'),'WAKE n11 A');
+assert.equal(invoke('finish n11 visual'),'WAIT');
+assert.equal(invoke('claim n11 luna'),'WAIT');
+assert.equal(invoke('claim n11 luna',6000000),'WAKE n11 A');
+invoke('ack n11');invoke('start n12 ux');
+put('GPU-LOCK.json','busy');
+assert.equal(invoke('claim n12 luna'),'WAIT');
+fs.unlinkSync(path.join(root,'.coordination','GPU-LOCK.json'));
+assert.equal(invoke('claim n12 luna'),'WAKE n12 A');
+invoke('pause n12');assert.equal(invoke('claim n12 luna'),'PAUSED');
+invoke('resume n12');invoke('close n12');assert.equal(invoke('status'),'CLOSED');
+const child=require('node:child_process');
+async function race(){
+  invoke('start n13 ux visual');
+  const results=await Promise.all(['ux','visual'].map(role=>{
+    put('work/'+role+'/beta3/n13/REPORT.md','PASS');
+    return new Promise((resolve,reject)=>child.execFile(process.execPath,[path.join(__dirname,'relay.cjs'),'finish','n13',role],
+        {cwd:root,windowsHide:true},(e,out)=>e?reject(e):resolve(out.trim())));
+  }));
+  assert.equal(results.filter(s=>s==='WAKE n13 A').length,1);
+  console.log('PASS assignment, report, stale id, retry, GPU, stop and concurrent completion');
+}
+race().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>sandbox.remove());

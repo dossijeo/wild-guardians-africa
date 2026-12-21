@@ -9,4 +9,4 @@
 
 **Siguiente lote.** Separar los tiempos de carga de paquetes, creación de recursos y transferencias. Medir presentación y latencia de sesión, después independizar el reloj. En paralelo, exponer los mensajes y pausas del tutorial confirmado antes de activar la voz. Asegurar que un fallo de audio no afecte a la campaña.
 
-[Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Diferencias visuales](../PARIDAD.md)
+[Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
