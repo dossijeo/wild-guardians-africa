@@ -36,7 +36,27 @@ jobs:
       - run: npm run verify:balance
       - run: npm run verify:browser-syntax
       - run: npm run test:playable
-      - run: npm test
+      - name: Run npm test
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/npm-test.log"
+          set +e
+          npm test 2>&1 | tee "$log"
+          result=("${PIPESTATUS[@]}")
+          set -e
+          if (( result[0] != 0 )); then
+            # Keep the first failing TAP test visible in the check summary.
+            detail=$(awk '
+              /^[[:space:]]*not ok / { if (found) exit; found=1; printf "%s", substr($0,1,400) }
+              found && /^[[:space:]]*error:/ { printf " %s", substr($0,1,600); exit }
+            ' "$log") || detail=""
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            echo "::error title=npm test::Exit ${result[0]} $detail"
+            exit "${result[0]}"
+          fi
+          exit "${result[1]}"
         env:
           WILD_ENGINE_NATIVE_ROUTE_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
           WILD_ENGINE_SPATIAL_SERVICES_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
