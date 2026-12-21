@@ -80,4 +80,14 @@ El hilo propietario construye SessionOwner con el transporte de una partida ya a
 
 Al cerrar se deja de enviar. Mientras el estado sea Closing, el propietario debe seguir llamando a flush mientras el consumidor retira y confirma los lotes. La respuesta local precede a la cancelación explícita de un guardado aún en cola y al aviso final. Una solicitud en vuelo sin respuesta termina con resultado desconocido. Una respuesta no admisible conserva el texto para diagnóstico. El cierre del proceso SDL todavía puede esperar y debe mantenerse fuera del hilo de la ventana.
 
-TutorialEffectsConsumer recibe el idioma y correlaciona el identificador de petición con el ticket y la acción de la lectura. El consumidor procesa cada lote en orden, persiste los registros de forma idempotente por sesión y secuencia, retira el resultado y confirma el lote tras completar también los demás efectos. Su proyección carece de acceso al transporte. El control de proceso comprueba respuestas reales ES/EN con registros en memoria.
+TutorialEffectsConsumer recibe el idioma y correlaciona el identificador de petición con el ticket y la acción de la lectura. El consumidor procesa cada lote en orden, persiste los registros de forma idempotente por sesión y secuencia, retira el resultado y confirma el lote tras completar también los demás efectos. Su proyección carece de acceso al transporte. El control de proceso comprueba respuestas reales ES/EN con registros persistidos y reabiertos en un perfil temporal.
+
+## Hilo autónomo y cierre
+
+SessionThread controla el transporte en un único hilo. Su buzón admite 16 órdenes de pausa, velocidad, guardado y reanudación. Los controles aún en el buzón al cerrar se cuentan como cancelados. Falta identificar cada cancelación individualmente. El llamador pide la parada, drena los efectos, comprueba el estado final y recoge el hilo. Una petición ya enviada puede quedar sin confirmar.
+
+Como último recurso durante la destrucción, cuando el consumidor ya no puede vaciar la cola porque está esperando al hilo, el productor puede añadir hasta tres lotes tras cerrar el transporte. Solo pueden ser una respuesta retenida, una cancelación y el aviso final. Cada lote sigue sujeto al límite individual. La reserva se reinicia al cambiar de sesión. El canal sobrevive al hilo y el consumidor sigue siendo responsable de confirmar lo pendiente. La aplicación todavía no usa SessionThread para conducir el juego.
+
+## Efectos de la partida
+
+El lector de WAV acepta hasta 16 solicitudes, lee bajo demanda y conserva hasta 16 MiB de caché. El máximo por clip es 4 MiB. La admisión no implica reproducción. El hilo de presentación procesa los resultados en orden, descarta los que superan 500 ms y entrega los demás a las cuatro voces disponibles. Abrir la salida y enviar PCM sigue siendo trabajo de presentación. Suspender o abandonar invalida las lecturas pendientes. Salir al menú conserva un lector inactivo, sin caché de esa partida. Al apagar la aplicación se espera su terminación antes de cerrar SDL.

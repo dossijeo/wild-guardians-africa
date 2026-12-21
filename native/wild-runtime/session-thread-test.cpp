@@ -1,0 +1,204 @@
+#include "session-thread.h"
+#include <atomic>
+#include <chrono>
+#include <iostream>
+#include <thread>
+using J = ResponseEffects::Json;
+static void check(bool b, const char *s) {
+    if (!b)
+        throw std::runtime_error(s);
+}
+struct Counters {
+    std::atomic<int> sends{0}, closes{0}, wrongThread{0}, saves{0}, replies{0};
+};
+struct Fake {
+    Counters &c;
+    std::thread::id id;
+    bool busy = false, uncertain = false;
+    J cmd;
+    Fake(Counters &n, bool u) : c(n), id(std::this_thread::get_id()), uncertain(u) {}
+    ~Fake() {
+        if (std::this_thread::get_id() != id)
+            c.wrongThread++;
+    }
+    void send(std::string s) {
+        if (std::this_thread::get_id() != id)
+            c.wrongThread++;
+        check(!busy, "overlap");
+        cmd = J::parse(s);
+        busy = true;
+        c.sends++;
+    }
+    bool poll(std::string &out) {
+        if (std::this_thread::get_id() != id)
+            c.wrongThread++;
+        if (!busy)
+            return false;
+        busy = false;
+        J j = {{"money", c.sends.load()}};
+        if (cmd.at("action") == "advance") {
+            auto n = cmd.at("requestId");
+            if (uncertain)
+                j["advanceUnconfirmed"] = {{"requestId", n}};
+            else
+                j["advanceAck"] = {{"requestId", n}, {"inputSecondsConsumed", cmd.at("seconds")}};
+        } else {
+            c.saves++;
+            j["save"] = "snapshot";
+        }
+        out = j.dump();
+        c.replies++;
+        return true;
+    }
+    void close() {
+        if (std::this_thread::get_id() != id)
+            c.wrongThread++;
+        c.closes++;
+        busy = false;
+    }
+};
+static void nap(int n) { std::this_thread::sleep_for(std::chrono::milliseconds(n)); }
+static void drain(ResponseEffects &q, int &batches, bool &terminal) {
+    if (auto b = q.take()) {
+        for (auto &x : b->events)
+            if (x.at("type") == "sessionClosed")
+                terminal = true;
+        check(q.ack(b->session, b->sequence), "effect ack");
+        batches++;
+    }
+}
+int main() {
+    try {
+        for (int period : {1, 30, 0}) {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(2, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 1, 5, false);
+            check(t.save(), "save enqueue");
+            check(t.speed(2) && t.speed(5), "speed enqueue");
+            auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(350);
+            int batches = 0, reads = 0;
+            bool terminal = false;
+            while (std::chrono::steady_clock::now() < deadline) {
+                drain(q, batches, terminal);
+                if (period && v.read(1))
+                    reads++;
+                nap(period ? period : 5);
+            }
+            check(t.pause(true), "pause before stop");
+            auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(200);
+            while (std::chrono::steady_clock::now() < until) {
+                drain(q, batches, terminal);
+                nap(2);
+            }
+            t.requestStop();
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "nonblocking close not finished");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(t.status().phase == T::Phase::Closed && terminal, "normal terminal");
+            check(c.closes == 1 && c.wrongThread == 0 && c.saves == 1, "transport ownership/save");
+            check(c.sends > 1 && bool(v.read(1)) && (period == 0 || reads > 0),
+                  "visual-independent advancement");
+        }
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 2, 5, false);
+            nap(120);
+            t.requestStop();
+            nap(30);
+            check(!t.joinIfFinished(), "must retain closing effects");
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "closing did not drain");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal && c.closes == 1, "closing terminal");
+        }
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(4, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 4, 5, true);
+            nap(80);
+            check(c.sends == 0, "initial pause");
+            check(t.pause(false), "resume enqueue");
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 80 && c.sends == 0; i++) {
+                drain(q, batches, terminal);
+                nap(2);
+            }
+            check(c.sends > 0, "resume did not advance");
+            t.requestStop();
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "resume close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal, "resume terminal");
+        }
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(2, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, true); }, v, q, 3, 5, false);
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "unknown did not close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(t.status().phase == T::Phase::Error && terminal && c.sends == 1 && c.closes == 1,
+                  "unknown error/retry");
+        }
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            {
+                SessionThread<Fake> t([&] { return std::make_unique<Fake>(c, false); }, v, q, 8, 5, false);
+                for (int i = 0; i < 200 && (c.replies < 2 || !q.pending()); ++i)
+                    nap(2);
+                check(q.pending() == 1 && c.sends == 2 && c.replies == 2, "full before destructor");
+                // No reader can unblock the destructor on this thread.
+            }
+            int batches = 0;
+            bool terminal = false;
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal && batches == 3 && c.closes == 1, "destructor dropped tail");
+            check(q.begin(9), "restart after teardown");
+            check(q.submit(9, 1, "1", "save", {{"save", "abc"}}) == ResponseEffects::Status::accepted &&
+                      q.submit(9, 2, "2", "save", {{"save", "def"}}) == ResponseEffects::Status::full,
+                  "shutdown capacity leaked");
+        }
+        std::cout << "PASS: owner thread, visual rates, slow effects, closing and unknown\n";
+        return 0;
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

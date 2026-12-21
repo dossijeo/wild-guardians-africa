@@ -1,121 +1,237 @@
 #include "defense-sound.h"
-#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
-#include <string>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
-#include <vector>
-
 namespace {
-constexpr std::array<const char *, 20> names = {
-    {"game_attack_alert", "game_attack_over", "spirit_power_activate", "beast_take_damage", "build_place",
-     "build_wood", "build_stone", "build_adobe", "build_repair", "wall_hit_thorns", "wall_hit_wood",
-     "wall_hit_stone", "wall_hit_adobe", "wall_hit_reinforced_adobe", "wall_collapse_full",
-     "ui_buy", "farm_crop_to_crate", "eco_crop_sold", "farm_crate_move", "ui_click"}};
+constexpr std::array<const char *, 20> names = {{"game_attack_alert",     "game_attack_over",
+                                                 "spirit_power_activate", "beast_take_damage",
+                                                 "build_place",           "build_wood",
+                                                 "build_stone",           "build_adobe",
+                                                 "build_repair",          "wall_hit_thorns",
+                                                 "wall_hit_wood",         "wall_hit_stone",
+                                                 "wall_hit_adobe",        "wall_hit_reinforced_adobe",
+                                                 "wall_collapse_full",    "ui_buy",
+                                                 "farm_crop_to_crate",    "eco_crop_sold",
+                                                 "farm_crate_move",       "ui_click"}};
+constexpr size_t maxQueue = 16, maxClip = 4u * 1024 * 1024, maxCache = 16u * 1024 * 1024;
+constexpr Uint64 ttl = 500, cooldown = 180;
 struct Clip {
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
-    bool attempted = false;
 };
+struct Request {
+    std::string cue;
+    Uint64 deadline;
+    uint64_t epoch;
+    std::shared_ptr<Clip> clip;
+    bool ready = false;
+};
+bool defaultLoad(const std::filesystem::path &path, SDL_AudioSpec &spec, std::vector<Uint8> &data) {
+    std::error_code ec;
+    auto fileSize = std::filesystem::file_size(path, ec);
+    if (ec || fileSize > maxClip + 65536u)
+        return false;
+    Uint8 *bytes = nullptr;
+    Uint32 size = 0;
+    if (!SDL_LoadWAV(path.u8string().c_str(), &spec, &bytes, &size))
+        return false;
+    std::unique_ptr<Uint8, decltype(&SDL_free)> owned(bytes, &SDL_free);
+    if (size <= maxClip && size)
+        data.assign(bytes, bytes + size);
+    return !data.empty();
+}
 } // namespace
 struct DefenseSound::Impl {
-    std::unordered_map<std::string, Clip> clips;
+    Loader loader;
+    std::filesystem::path base;
+    mutable std::mutex mutex;
+    std::condition_variable cv;
+    std::deque<std::shared_ptr<Request>> pending, work;
+    std::unordered_map<std::string, std::shared_ptr<Clip>> cache;
     std::unordered_map<std::string, Uint64> last;
     std::array<SDL_AudioStream *, 4> streams{};
-    bool active = false, paused = false, deviceFailed = false;
-    float gain = 1.f;
-    Clip *get(const std::string &id) {
-        if (std::none_of(names.begin(), names.end(), [&](const char *n) { return id == n; }))
-            return nullptr;
-        auto &clip = clips[id];
-        if (clip.attempted)
-            return clip.data.empty() ? nullptr : &clip;
-        clip.attempted = true;
-        const char *base = SDL_GetBasePath();
-        if (!base)
-            return nullptr;
-        const auto file = id == "ui_click" ? std::filesystem::u8path(base) / "media" / "click.wav"
-                                         : std::filesystem::u8path(base) / "defense" / (id + ".wav");
-        Uint8 *bytes = nullptr;
-        Uint32 size = 0;
-        if (!SDL_LoadWAV(file.u8string().c_str(), &clip.spec, &bytes, &size)) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense sound %s unavailable: %s", id.c_str(),
-                        SDL_GetError());
-            return nullptr;
+    std::thread thread;
+    bool active = false, paused = false, stop = false, deviceFailed = false;
+    float gain = 1;
+    uint64_t epoch = 0;
+    size_t bytes = 0, played = 0, expired = 0;
+    std::vector<std::string> recent;
+    explicit Impl(Loader l) : loader(l ? std::move(l) : defaultLoad) {}
+    void run() {
+        for (;;) {
+            std::shared_ptr<Request> r;
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                cv.wait(lock, [&] { return stop || !work.empty(); });
+                if (stop)
+                    return;
+                r = work.front();
+                work.pop_front();
+                if (r->epoch != epoch)
+                    continue;
+                if (SDL_GetTicks() >= r->deadline) {
+                    r->ready = true;
+                    continue;
+                }
+                auto it = cache.find(r->cue);
+                if (it != cache.end()) {
+                    r->clip = it->second;
+                    r->ready = true;
+                    continue;
+                }
+            }
+            auto clip = std::make_shared<Clip>();
+            bool ok = false;
+            try {
+                const auto file = r->cue == "ui_click" ? base / "media" / "click.wav"
+                                                       : base / "defense" / (r->cue + ".wav");
+                ok = loader(file, clip->spec, clip->data) && !clip->data.empty() &&
+                     clip->data.size() <= maxClip;
+            } catch (...) {
+                ok = false;
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                if (stop || r->epoch != epoch)
+                    continue;
+                if (ok) {
+                    if (clip->data.size() <= maxCache - bytes) {
+                        cache.emplace(r->cue, clip);
+                        bytes += clip->data.size();
+                    }
+                    r->clip = std::move(clip);
+                }
+                r->ready = true;
+            }
         }
-        if (size)
-            clip.data.assign(bytes, bytes + size);
-        SDL_free(bytes);
-        return clip.data.empty() ? nullptr : &clip;
     }
-    void clear() {
+    void resetQueues() {
+        std::lock_guard<std::mutex> lock(mutex);
+        ++epoch;
+        pending.clear();
+        work.clear();
+        last.clear();
+    }
+    void clearStreams() {
         for (auto &s : streams) {
             if (s)
                 SDL_DestroyAudioStream(s);
             s = nullptr;
         }
-        clips.clear();
-        last.clear();
     }
 };
-DefenseSound::DefenseSound() : impl(std::make_unique<Impl>()) {}
-DefenseSound::~DefenseSound() { close(); }
+DefenseSound::DefenseSound(Loader loader) : impl(std::make_unique<Impl>(std::move(loader))) {}
+DefenseSound::~DefenseSound() { shutdown(); }
 void DefenseSound::open(float gain) {
     auto &p = *impl;
-    if (!p.active)
-        p.deviceFailed = false;
-    p.active = true;
     p.gain = std::isfinite(gain) ? std::clamp(gain, 0.f, 1.f) : 0.f;
+    if (!p.active) {
+        if (!p.thread.joinable()) {
+            const char *b = SDL_GetBasePath();
+            p.base = b ? std::filesystem::u8path(b) : std::filesystem::path{};
+            p.stop = false;
+            try {
+                p.thread = std::thread([&p] { p.run(); });
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Effect reader unavailable: %s", e.what());
+                return;
+            }
+        }
+        p.played = p.expired = 0;
+        p.recent.clear();
+        p.deviceFailed = false;
+        p.active = true;
+    }
     for (auto *s : p.streams)
         if (s)
             SDL_SetAudioStreamGain(s, p.gain);
 }
 bool DefenseSound::play(const std::string &cue) {
     auto &p = *impl;
-    if (!p.active || p.paused || p.deviceFailed || p.gain <= 0)
+    if (!p.active || p.paused || p.deviceFailed || p.gain <= 0 ||
+        std::none_of(names.begin(), names.end(), [&](const char *n) { return cue == n; }))
         return false;
-    const Uint64 now = SDL_GetTicks();
+    auto now = SDL_GetTicks();
+    std::lock_guard<std::mutex> lock(p.mutex);
     auto it = p.last.find(cue);
-    if (it != p.last.end() && now - it->second < 180)
+    if ((it != p.last.end() && now - it->second < cooldown) || p.pending.size() >= maxQueue ||
+        p.work.size() >= maxQueue)
         return false;
-    Clip *clip = p.get(cue);
-    if (!clip)
-        return false;
-    for (auto &stream : p.streams) {
-        if (stream && SDL_GetAudioStreamQueued(stream) > 0)
+    auto r = std::make_shared<Request>(Request{cue, now + ttl, p.epoch, {}, false});
+    p.last[cue] = now;
+    p.pending.push_back(r);
+    p.work.push_back(r);
+    p.cv.notify_one();
+    return true;
+}
+void DefenseSound::pump() {
+    auto &p = *impl;
+    if (!p.active || p.paused)
+        return;
+    for (;;) {
+        std::shared_ptr<Request> r;
+        {
+            std::lock_guard<std::mutex> lock(p.mutex);
+            if (p.pending.empty())
+                break;
+            r = p.pending.front();
+            if (SDL_GetTicks() >= r->deadline) {
+                p.pending.pop_front();
+                ++p.expired;
+                continue;
+            }
+            if (!r->ready)
+                break;
+            p.pending.pop_front();
+        }
+        if (!r->clip) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Effect load failed: %s", r->cue.c_str());
             continue;
-        // Streams belong to a clip's source format; recreate before reuse.
-        if (stream) {
-            SDL_DestroyAudioStream(stream);
-            stream = nullptr;
         }
-        stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &clip->spec, nullptr, nullptr);
-        if (!stream) {
-            p.deviceFailed = true;
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio unavailable: %s", SDL_GetError());
-            return false;
+        if (p.deviceFailed)
+            continue;
+        for (auto &stream : p.streams) {
+            if (stream && SDL_GetAudioStreamQueued(stream) > 0)
+                continue;
+            if (stream) {
+                SDL_DestroyAudioStream(stream);
+                stream = nullptr;
+            }
+            stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &r->clip->spec, nullptr,
+                                               nullptr);
+            if (!stream) {
+                p.deviceFailed = true;
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio unavailable: %s", SDL_GetError());
+                break;
+            }
+            SDL_SetAudioStreamGain(stream, p.gain);
+            if (!SDL_PutAudioStreamData(stream, r->clip->data.data(), int(r->clip->data.size())) ||
+                !SDL_ResumeAudioStreamDevice(stream)) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio playback failed: %s", SDL_GetError());
+                SDL_DestroyAudioStream(stream);
+                stream = nullptr;
+                break;
+            }
+            ++p.played;
+            if (p.recent.size() == 16)
+                p.recent.erase(p.recent.begin());
+            p.recent.push_back(r->cue);
+            break;
         }
-        SDL_SetAudioStreamGain(stream, p.gain);
-        if (!SDL_PutAudioStreamData(stream, clip->data.data(), int(clip->data.size())) ||
-            !SDL_ResumeAudioStreamDevice(stream)) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio playback failed: %s", SDL_GetError());
-            SDL_DestroyAudioStream(stream);
-            stream = nullptr;
-            return false;
-        }
-        p.last[cue] = SDL_GetTicks();
-        return true;
     }
-    // Four active voices: drop excess instead of accumulating an unbounded queue.
-    return false;
 }
 void DefenseSound::suspend(bool paused) {
     auto &p = *impl;
     if (p.paused == paused)
         return;
     p.paused = paused;
+    if (paused)
+        p.resetQueues();
     for (auto *s : p.streams)
         if (s) {
             if (paused)
@@ -125,10 +241,36 @@ void DefenseSound::suspend(bool paused) {
         }
 }
 void DefenseSound::close() {
-    if (!impl)
+    auto &p = *impl;
+    if (!p.active)
         return;
-    impl->active = false;
-    impl->paused = false;
-    impl->deviceFailed = false;
-    impl->clear();
+    p.active = false;
+    p.resetQueues();
+    p.clearStreams();
+    {
+        std::lock_guard<std::mutex> lock(p.mutex);
+        p.cache.clear();
+        p.bytes = 0;
+    }
+    p.paused = false;
+    p.deviceFailed = false;
+}
+void DefenseSound::shutdown() {
+    auto &p = *impl;
+    close();
+    {
+        std::lock_guard<std::mutex> lock(p.mutex);
+        p.stop = true;
+        ++p.epoch;
+        p.pending.clear();
+        p.work.clear();
+    }
+    p.cv.notify_one();
+    if (p.thread.joinable())
+        p.thread.join();
+}
+DefenseSound::Stats DefenseSound::stats() const {
+    auto &p = *impl;
+    std::lock_guard<std::mutex> lock(p.mutex);
+    return {p.pending.size(), p.bytes, p.played, p.expired, p.recent};
 }

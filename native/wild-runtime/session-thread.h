@@ -1,0 +1,210 @@
+#pragma once
+#include "session-owner.h"
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+// The factory runs on the session thread and opens/configures its transport.
+// A caller must keep this object alive, requestStop(), drain ResponseEffects,
+// then call joinIfFinished(). Destruction is for final shutdown and joins.
+template <class Transport> class SessionThread {
+  public:
+    enum class Phase { Starting, Running, Closing, Closed, Error };
+    struct Status {
+        Phase phase;
+        std::string error;
+        size_t cancelledControls;
+    };
+    using Factory = std::function<std::unique_ptr<Transport>()>;
+    SessionThread(Factory factory, VisualPublication &visual, ResponseEffects &effects, uint64_t session,
+                  int initialSpeed = 1, bool initialPaused = false)
+        : visual_(visual), effects_(effects), session_(session), speed_(validSpeed(initialSpeed)),
+          paused_(initialPaused),
+          worker_([this, factory = std::move(factory)]() mutable { run(std::move(factory)); }) {}
+    SessionThread(const SessionThread &) = delete;
+    SessionThread &operator=(const SessionThread &) = delete;
+    ~SessionThread() {
+        if (!worker_.joinable())
+            return;
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            stop_ = true;
+            joining_ = true;
+        }
+        cv_.notify_one();
+        worker_.join();
+    }
+    bool pause(bool value) { return enqueue({Kind::Pause, value ? 1 : 0}); }
+    bool speed(int value) {
+        if (value != 1 && value != 2 && value != 5)
+            return false;
+        return enqueue({Kind::Speed, value});
+    }
+    bool save() { return enqueue({Kind::Save, 0}); }
+    bool resumeBoundary() { return enqueue({Kind::Resume, 0}); }
+    void requestStop() {
+        std::lock_guard<std::mutex> l(mu_);
+        stop_ = true;
+        cv_.notify_one();
+    }
+    void wake() { cv_.notify_one(); }
+    Status status() const {
+        std::lock_guard<std::mutex> l(mu_);
+        return {phase_, error_, cancelled_};
+    }
+    bool joinIfFinished() {
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            if (!finished_)
+                return false;
+        }
+        if (worker_.joinable())
+            worker_.join();
+        return true;
+    }
+
+  private:
+    static int validSpeed(int n) {
+        if (n != 1 && n != 2 && n != 5)
+            throw std::invalid_argument("invalid speed");
+        return n;
+    }
+    enum class Kind { Pause, Speed, Save, Resume };
+    struct Control {
+        Kind kind;
+        int value;
+    };
+    bool enqueue(Control c) {
+        std::lock_guard<std::mutex> l(mu_);
+        if (stop_ || finished_ || phase_ == Phase::Closing || phase_ == Phase::Error ||
+            phase_ == Phase::Closed || queue_.size() >= 16)
+            return false;
+        queue_.push_back(c);
+        cv_.notify_one();
+        return true;
+    }
+    void phase(Phase p) {
+        std::lock_guard<std::mutex> l(mu_);
+        phase_ = p;
+    }
+    void run(Factory factory) noexcept {
+        try {
+            auto transport = factory();
+            if (!transport)
+                throw std::runtime_error("empty transport");
+            SessionOwner<Transport> owner(*transport, visual_, effects_, session_);
+            owner.speed(speed_);
+            owner.paused(paused_);
+            phase(Phase::Running);
+            auto previous = std::chrono::steady_clock::now();
+            bool closing = false, tail = false;
+            auto close = [&] {
+                {
+                    std::lock_guard<std::mutex> l(mu_);
+                    phase_ = Phase::Closing;
+                    stop_ = true;
+                    cancelled_ += queue_.size();
+                    queue_.clear();
+                }
+                closing = true;
+                owner.close();
+            };
+            for (;;) {
+                auto now = std::chrono::steady_clock::now();
+                double dt = std::chrono::duration<double>(now - previous).count();
+                previous = now;
+                Control c{};
+                bool has = false, stop = false, joining = false;
+                {
+                    std::lock_guard<std::mutex> l(mu_);
+                    stop = stop_;
+                    joining = joining_;
+                    if (!stop && !queue_.empty()) {
+                        c = queue_.front();
+                        has = true;
+                    }
+                }
+                if (stop && !closing)
+                    close();
+                if (!closing) {
+                    owner.step(dt);
+                    if (owner.state() == SessionOwner<Transport>::State::Unknown)
+                        close();
+                }
+                if (closing && joining && !tail) {
+                    effects_.reserveShutdownTail(session_);
+                    tail = true;
+                }
+                if (has && !closing) {
+                    bool accepted = true;
+                    switch (c.kind) {
+                    case Kind::Pause:
+                        owner.paused(c.value != 0);
+                        break;
+                    case Kind::Speed:
+                        owner.speed(c.value);
+                        break;
+                    case Kind::Save:
+                        accepted = owner.save();
+                        break;
+                    case Kind::Resume:
+                        owner.resumeBoundary();
+                        break;
+                    }
+                    if (accepted) {
+                        std::lock_guard<std::mutex> l(mu_);
+                        queue_.pop_front();
+                    }
+                }
+                if (closing) {
+                    owner.flush();
+                    if (owner.state() == SessionOwner<Transport>::State::Closed) {
+                        if (owner.faulted()) {
+                            std::lock_guard<std::mutex> l(mu_);
+                            error_ = "unknown outcome";
+                            phase_ = Phase::Error;
+                        } else
+                            phase(Phase::Closed);
+                        break;
+                    }
+                }
+                std::unique_lock<std::mutex> l(mu_);
+                cv_.wait_for(l, std::chrono::milliseconds(2));
+            }
+        } catch (const std::exception &e) {
+            std::lock_guard<std::mutex> l(mu_);
+            error_ = e.what();
+            phase_ = Phase::Error;
+        } catch (...) {
+            std::lock_guard<std::mutex> l(mu_);
+            error_ = "unknown exception";
+            phase_ = Phase::Error;
+        }
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            cancelled_ += queue_.size();
+            queue_.clear();
+            finished_ = true;
+        }
+        cv_.notify_all();
+    }
+    VisualPublication &visual_;
+    ResponseEffects &effects_;
+    uint64_t session_;
+    int speed_;
+    bool paused_;
+    mutable std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Control> queue_;
+    Phase phase_ = Phase::Starting;
+    std::string error_;
+    size_t cancelled_ = 0;
+    bool stop_ = false, finished_ = false, joining_ = false;
+    std::thread worker_;
+};

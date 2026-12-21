@@ -176,7 +176,7 @@ class WorldView {
     // Only application shutdown waits for outstanding work. Leaving a world just cancels it.
     void shutdown() {
         close();
-        live.finishStartup();
+        live.shutdown();
         worker.shutdown();
         soundReader.shutdown();
     }
@@ -236,6 +236,7 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+        live.pumpSounds();
         if (!ambient) {
             try {
                 ambient = soundReader.poll();

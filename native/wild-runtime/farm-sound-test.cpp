@@ -1,28 +1,38 @@
 #include "defense-sound.h"
 #include <SDL3/SDL.h>
 #include <cstdio>
-
 int main() {
     if (!SDL_Init(SDL_INIT_AUDIO))
         return 1;
     bool ok = true;
     {
-        DefenseSound player;
-        for (const char *id : {"ui_buy", "farm_crop_to_crate", "eco_crop_sold", "farm_crate_move", "ui_click"}) {
-            player.open(0);
-            ok &= !player.play(id);
-            player.open(1);
-            player.suspend(true);
-            ok &= !player.play(id);
-            player.suspend(false);
-            if (!player.play(id)) {
-                std::fprintf(stderr, "Could not queue %s: %s\n", id, SDL_GetError());
-                ok = false;
+        DefenseSound p;
+        for (const char *id :
+             {"ui_buy", "farm_crop_to_crate", "eco_crop_sold", "farm_crate_move", "ui_click"}) {
+            p.open(0);
+            ok &= !p.play(id);
+            p.open(1);
+            p.suspend(true);
+            ok &= !p.play(id);
+            p.suspend(false);
+            auto before = p.stats().played;
+            bool admitted = p.play(id);
+            ok &= admitted;
+            ok &= !p.play(id);
+            const auto until = SDL_GetTicks() + 2000;
+            while (SDL_GetTicks() < until && p.stats().played == before) {
+                p.pump();
+                SDL_Delay(5);
             }
-            ok &= !player.play(id);
-            player.close();
-            ok &= !player.play(id);
+            auto s = p.stats();
+            bool delivered = s.played == before + 1;
+            std::printf("%s admitted=%d delivered=%d cached=%zu expired=%zu\n", id, int(admitted),
+                        int(delivered), s.cacheBytes, s.expired);
+            ok &= delivered && s.cacheBytes > 0;
+            p.close();
+            ok &= !p.play(id);
         }
+        p.shutdown();
     }
     SDL_Quit();
     return ok ? 0 : 1;

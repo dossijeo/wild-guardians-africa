@@ -7,6 +7,7 @@
 #include "live-pipe.h"
 #include "session-owner.h"
 #include "tutorial-effects-consumer.h"
+#include "tutorial-profile.h"
 #include "visual-publication.h"
 #include <algorithm>
 #include "profile.h"
@@ -221,8 +222,10 @@ static void test() {
         TutorialPresentation reading;
         TutorialFlow flow;
         TutorialEffectsConsumer consumer(1, language, reading, flow);
+        TutorialProfileStore store(path);
         std::vector<std::string> recorded;
         auto persist = [&](uint64_t, uint64_t, const auto &values) {
+            store.add(values);
             recorded.insert(recorded.end(), values.begin(), values.end());
             return true;
         };
@@ -255,6 +258,11 @@ static void test() {
             check(events.ack(1, batch->sequence), "Batch ack");
         }
         check(std::count(recorded.begin(), recorded.end(), "basic.introduction") == 1, "Intro profile count");
+        auto persisted = TutorialProfileStore(path).read();
+        check(std::count(persisted.begin(), persisted.end(), "basic.introduction") == 1, "Reopen intro profile");
+        for (const auto &id : recorded)
+            check(std::count(persisted.begin(), persisted.end(), id) == 1, "Profile persistence");
+        check(profile.load(fresh.id).snapshot == fresh.snapshot, "Tutorial changed source slot");
         check(batches == 7 && purchases == 1 && intros == 1, "Slow reader lost or replayed effects");
         host.close();
     }
@@ -297,6 +305,7 @@ static void test() {
     host.close();
     profile.erase(second.id);
     profile.erase(fresh.id);
+    std::filesystem::remove(path / "tutorial-profile.json");
     std::filesystem::remove(path / "slots");
     std::filesystem::remove(path);
 }

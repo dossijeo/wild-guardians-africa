@@ -353,11 +353,21 @@ class LiveWorld {
         return true;
     }
     void suspend(bool paused) { sounds.suspend(paused); }
-    void finishStartup() { starter.shutdown(); }
+    void pumpSounds() { sounds.pump(); }
+    void shutdown() {
+        starter.shutdown();
+        sounds.shutdown();
+    }
     void close() {
         starter.cancel();
         startingPipe = false;
         startRequest = nullptr;
+        if (SDL_getenv("WG_FRAME_TRACE")) {
+            auto stats = sounds.stats();
+            if (stats.played || stats.expired)
+                SDL_Log("WG_EFFECTS played=%zu expired=%zu cached=%zu last=%s", stats.played, stats.expired,
+                        stats.cacheBytes, stats.recent.empty() ? "-" : stats.recent.back().c_str());
+        }
         sounds.close();
         effects.clear();
         pipe->close();

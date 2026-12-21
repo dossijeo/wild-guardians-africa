@@ -32,6 +32,8 @@ class ResponseEffects {
     std::uint64_t session_ = 0;
     std::uint64_t last_ = 0;
     bool closed_ = true;
+    unsigned shutdownSlots_ = 0;
+    bool shutdownReserved_ = false;
     Json previous_ = Json::object();
 
   public:
@@ -48,8 +50,21 @@ class ResponseEffects {
         session_ = id;
         last_ = 0;
         previous_ = Json::object();
+        shutdownSlots_ = 0;
+        shutdownReserved_ = false;
         closed_ = false;
         return true;
+    }
+    // Last resort when joining the owner without a concurrent reader. Preserve
+    // the already retained reply, a queued save cancellation and the terminal.
+    // The per-batch limit stays in force. Only the producer calls this once,
+    // after it has closed the transport and stopped accepting commands.
+    void reserveShutdownTail(std::uint64_t session) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!closed_ && session == session_ && !shutdownReserved_) {
+            shutdownReserved_ = true;
+            shutdownSlots_ = 3;
+        }
     }
     void close() {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -171,8 +186,11 @@ class ResponseEffects {
                 events.dump().size() + sizeof(session) + requestId.size() + action.size();
             if (cost > maxBytes_)
                 return Status::oversize;
-            if (queue_.size() + (inFlightSeq_ ? 1u : 0u) >= maxBatches_ || cost > maxBytes_ - bytes_)
-                return Status::full;
+            if (queue_.size() + (inFlightSeq_ ? 1u : 0u) >= maxBatches_ || bytes_ > maxBytes_ - cost) {
+                if (!shutdownSlots_)
+                    return Status::full;
+                --shutdownSlots_;
+            }
             queue_.push_back(Batch{session, requestId, action, seq, std::move(events), cost});
             bytes_ += cost;
             last_ = seq;
