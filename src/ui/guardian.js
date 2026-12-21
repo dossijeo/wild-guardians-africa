@@ -38,7 +38,14 @@ export class NativeGuardian {
   this.voiceRecord=spiritVoice(this.message,language);this.mesh?.setRecord(this.voiceRecord);this.hud?.invalidate();
   this.voice?.play(this.voiceRecord,()=>{if(this.disposed||this.key!==key)return;onVoiceEnded?.();if(closeAfter&&this.key===key)this.hide()});
  }
- hide({immediate=false,interrupt=false}={}){
+ hide({immediate=false,interrupt=false,preserveVoice=false}={}){
+  // Keep the message key so the original voice completion still acknowledges it.
+  if(preserveVoice&&this.voice?.active){
+   if(this.lifecycle.phase!=='closed'){
+    this.lifecycle.close();this.lastStamp=null;this.present('hidden');this.hud?.invalidate();
+   }
+   return;
+  }
   this.voice?.stop();const dismiss=interrupt&&this.key?this.dismiss:null;this.dismiss=null;dismiss?.();this.blocking=false;this.advance=null;this.skip=null;this.key=null;
   if(immediate){this.lifecycle.close();this.lastStamp=null;this.present('hidden')}else this.lifecycle.finish();this.hud?.invalidate();
  }

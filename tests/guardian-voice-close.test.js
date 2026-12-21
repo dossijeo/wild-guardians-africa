@@ -18,6 +18,26 @@ function fixture(status='loading'){
   f.ended();assert.equal(f.closed(),1);
  }
 });
+test('opening hiring can hide the guardian while the instructions finish or the player confirms',()=>{
+ for(const confirm of [false,true]){
+  const f=fixture('playing'),{actor}=f;
+  delete actor.hide;
+  let stops=0,ended=0,dismissed=0,closes=0;
+  actor.voice.active=true;
+  actor.voice.stop=()=>{stops++;actor.voice.active=false};
+  actor.lifecycle.close=()=>{closes++;actor.lifecycle.phase='closed'};
+  actor.show({key:'basic.hiring:reading:',text:'Contrata',onVoiceEnded:()=>ended++,dismiss:()=>dismissed++});
+  for(let i=0;i<3;i++)actor.hide({immediate:true,preserveVoice:true});
+  assert.equal(closes,1);
+  assert.equal(stops,0);
+  assert.equal(actor.voice.active,true);
+  if(confirm)actor.hide({immediate:true,interrupt:true});
+  f.ended();
+  assert.equal(ended,confirm?0:1);
+  assert.equal(dismissed,confirm?1:0);
+  assert.equal(stops,confirm?1:0);
+ }
+});
 test('a superseded ended callback cannot close the next presentation',()=>{
  const f=fixture('playing');f.actor.show({key:'old',text:'Uno',closeAfter:true});f.actor.key='new';f.ended();assert.equal(f.closed(),0);
 });

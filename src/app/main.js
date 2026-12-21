@@ -912,12 +912,20 @@ function toolPanel(type) {
 function showHudPanel(id,title,model){
  if(openSurface('panel',title))wildHud.show(id,sheet(()=>({title,close:closeSurface,...model()})));
 }
+// The first hiring sheet opens automatically while the spirit explains wages.
+function preserveInitialHiringVoice(kind){
+  return kind==='hiring'&&guardian?.key?.startsWith('basic.hiring:')&&guardian.voice?.active&&
+    !document.hidden&&!confirmedUiState().pauses.some(p=>['menu','hidden','context-lost'].includes(p));
+}
 function openSurface(kind,key=kind){
   if(confirmedUiState().pauses.includes('hiring')&&!['hiring','result'].includes(kind))return false;
   if(!surfaces.open(kind,{mandatory:kind==='hiring',force:kind==='result'}))return false;
   if(tool?.kind==='awakening')cancelTool();
   dialogVoice.stop();
-  if(!(kind==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(confirmedUiState().tutorial.reading)))guardian?.hide({immediate:true,interrupt:true});
+  if(!(kind==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(confirmedUiState().tutorial.reading))){
+    const preserveVoice=preserveInitialHiringVoice(kind);
+    guardian?.hide({immediate:true,interrupt:!preserveVoice,preserveVoice});
+  }
   if(kind!=='context')selection=null;
   commandFeedback='';
   if(kind!=='modal')changeSimulationPause(false,'menu',{sound:true});
@@ -1143,7 +1151,11 @@ function narrator() {
   ensureGuardianView();
   updateTutorialUnlessMenu();const view=world?.workerGpuOnly?world.actorAudio??state:state,warning=budgetWarningVisible();const message=surfaces.active&&!(surfaces.active==='panel'&&['basic.center','basic.plant','magic.growth','magic.multiply'].includes(view.tutorial.reading))?null:warning?{id:'budget.reserve',gesture:'warning',text:RESERVE_MESSAGE,blocking:false}:tutorial?.presentation();
   refreshTutorialGuidance();
-  if(!message){guardian.hide({immediate:view.pauses.some(p=>['menu','hiring','hidden','context-lost'].includes(p))});return null;}
+  if(!message){
+    guardian.hide({immediate:view.pauses.some(p=>['menu','hiring','hidden','context-lost'].includes(p)),
+      preserveVoice:preserveInitialHiringVoice(surfaces.active)});
+    return null;
+  }
   if(!world.workerRuntime)recordTutorialMessageToday(state,message.id);
   const dismiss=(automatic=false)=>{if(warning){budgetWarningUntil=0;return;}const result=tutorial.dismiss({automatic,message});return tutorial.worker?result:save();};
   const advance=message.reading?()=>safe(()=>dismiss(true)):null;
@@ -1170,6 +1182,7 @@ function hiringDialog(centerId=null) {
    },
    async confirm(draft){
     if(!active())return;
+    if(!additional&&preserveInitialHiringVoice('hiring'))guardian.hide({immediate:true,interrupt:true});
     if(runtime){
      ensureWorkerSave(owner,ownerState);
      const command={kind:additional?'hireAdditional':'hire',id:commandId(),selection:draft,...(additional?{centerId}:{})};
