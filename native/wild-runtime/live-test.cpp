@@ -158,6 +158,43 @@ static void test() {
               "Hiring must retire the old line");
         host.close();
     }
+    // Optional skip is delegated to the real tutorial authority.
+    host.open();
+    auto cannotSkip =
+        run(host, {{"action", "start"},
+                   {"snapshot", fresh.snapshot},
+                   {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
+    check(cannotSkip.at("tutorial").at("presentation").at("canSkip") == false,
+          "Fresh skip must be unavailable");
+    auto rejectedSkip = run(host, {{"action", "tutorialSkip"}});
+    check(rejectedSkip.at("tutorial").at("value") == false &&
+              rejectedSkip.at("tutorial").at("presentation").at("id") == "basic.introduction" &&
+              rejectedSkip.at("tutorial").at("profileRecords").empty(),
+          "Invalid skip changed tutorial");
+    auto acceptedIntro = run(host, {{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+    check(acceptedIntro.at("tutorial").at("value") == true, "Intro dismissal");
+    const auto beforeGuide = acceptedIntro.at("elapsed");
+    auto guide = run(host, {{"action", "tutorialGuide"}, {"toolKind", "center"}});
+    check(guide.at("elapsed") == beforeGuide && guide.at("guide").at("toolKind") == "center" &&
+              guide.at("guide").at("target").at("target") == "center-site" &&
+              guide.at("guide").at("target").at("position").size() == 3,
+          "Confirmed center guide");
+    auto timed = run(host, {{"action", "advance"}, {"seconds", .15}});
+    check(timed.at("elapsed") > beforeGuide, "Guide stalled clock");
+    host.close();
+    host.open();
+    auto allowed = run(
+        host,
+        {{"action", "start"},
+         {"snapshot", fresh.snapshot},
+         {"tutorial", {{"enabled", true}, {"seen", Json::array({"basic.complete"})}, {"language", "en"}}}});
+    check(allowed.at("tutorial").at("presentation").at("canSkip") == true, "Expected eligible skip");
+    auto skipped = run(host, {{"action", "tutorialSkip"}});
+    check(skipped.at("tutorial").at("value") == true && skipped.at("tutorial").at("profileRecords").empty(),
+          "Skip fabricated profile record");
+    auto skippedGuide = run(host, {{"action", "tutorialGuide"}, {"toolKind", "center"}});
+    check(skippedGuide.at("guide").at("target").is_null(), "Skipped tutorial fabricated guide");
+    host.close();
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "slots");

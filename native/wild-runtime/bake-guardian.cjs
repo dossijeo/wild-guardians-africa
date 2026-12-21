@@ -79,6 +79,28 @@ async function bakeGuardian(plan,bytes,loader,three){
       descriptor:{name,frames,sampleRate,sampleTimes,duration,playback:'once',layers:1,bones,
         matrixCount:frames*bones.length,attachments:[],emit}});
   }
+  // Tutorial's ungestured Guardian3D pose: the actual Idle, Float and
+  // Mantle_Breeze actions run concurrently at weight 1. This is a new WGA
+  // clip; original spell clips below are unchanged.
+  {
+    const mixer=new three.AnimationMixer(gltf.scene);
+    const names=['Idle','Float','Mantle_Breeze'];
+    const originals=names.map(name=>{
+      const clip=three.AnimationClip.findByName(gltf.animations,name);
+      if(!clip||!(clip.duration>0))throw Error('Missing tutorial Guardian clip '+name);
+      return clip;
+    });
+    const actions=originals.map(clip=>mixer.clipAction(clip).play());
+    const duration=Math.min(...originals.map(clip=>clip.duration)),sampleRate=30,frames=Math.ceil(duration*sampleRate),sampleTimes=Array.from({length:frames},(_,i)=>i/sampleRate);
+    const palette=new Float32Array(frames*bones.length*16);
+    for(const [frame,time] of sampleTimes.entries()){
+      actions.forEach((action,i)=>{action.enabled=true;action.weight=1;action.time=time%originals[i].duration;});
+      mixer.update(0);gltf.scene.updateMatrixWorld(true);skeleton.update();palette.set(skeleton.boneMatrices,frame*bones.length*16);
+    }
+    mixer.stopAllAction();
+    if(!palette.every(Number.isFinite))throw Error('Nonfinite tutorial Guardian pose');
+    clips.push({channels,sourceSha256,matrices:Buffer.from(palette.buffer),descriptor:{name:'Tutorial_Idle',frames,sampleRate,sampleTimes,duration,playback:'loop',layers:1,bones,matrixCount:frames*bones.length,attachments:[]}});
+  }
   return {gltf,clips};
 }
 module.exports=bakeGuardian;

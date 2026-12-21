@@ -276,8 +276,8 @@ int main() {
         auto pause = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 11; });
         auto speed = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 12; });
         check(pause != controls.end() && speed != controls.end() &&
-                  (*pause)[1] + (*pause)[3] == (*speed)[1] && (*pause)[1] + 72 == viewportW * .5f,
-              "centered player has adjacent pause and speed controls");
+                  (*pause)[1] + (*pause)[3] == (*speed)[1] && (*speed)[1]+(*speed)[3]==viewportW-12 && (*speed)[2]==viewportH-54,
+              "bottom-right player has adjacent pause and speed controls");
         touchPress(11);
         check(c.action == "pause", "touch toggles playback");
         c.action.clear();

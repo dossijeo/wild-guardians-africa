@@ -34,9 +34,11 @@ El adaptador acepta el campo tutorial en start con enabled=true, seen e idioma l
 
 El panel recibe una lectura confirmada y devuelve un ticket al solicitar cierre. El reproductor carga WAV en un único hilo auxiliar. Su estado ended estima el vaciado con dos períodos de margen del dispositivo. En el control SDL dummy se verificaron interrupción, suspensión y final natural. No acredita sonido físico ni autoriza un cambio de estado del juego.
 
-## Integración opcional del lote 11d
+## Integración opcional de la guía
 
 Con WG_NATIVE_TUTORIAL=1, el cliente lee tutorial-profile.json del perfil y solicita el tutorial en start. Si el perfil está dañado, conserva el archivo y desactiva su escritura durante la sesión. La copia de partida sigue conservando el progreso de la simulación por separado. El archivo de perfil presupone un único escritor.
+
+El retrato usa el modelo del guardián y mezcla sus animaciones Idle, Float y Mantle_Breeze en un ciclo de doce segundos. Se dibuja sobre el mundo en una región propia, sin introducir una entidad en la simulación. El panel sigue admitiendo lectura y avance si falta el retrato. La orden tutorialSkip requiere una introducción activa y permiso canSkip. La consulta tutorialGuide para centro o siembra devuelve el destino que confirma la autoridad, pendiente de integrarse en la vista.
 
 La guía recibe una publicación por respuesta. La UI guarda una sola solicitud de cierre mientras termina una orden y vuelve a comprobar la identidad antes de enviarla. El cierre automático solo se solicita si la voz termina con una lectura visible de una página. En varias páginas se requiere continuar manualmente. El audio sigue a la lectura confirmada y no autoriza compras, avances ni guardados.
 

@@ -15,6 +15,7 @@ struct TutorialPanelRect {
 class TutorialPanel {
     TutorialPresentation &presentation_;
     int w_ = 1, h_ = 1, page_ = 0, held_ = 0;
+    float dockLeft_ = 0;
     SDL_FingerID finger_ = 0;
     bool touch_ = false;
     std::string key_;
@@ -33,8 +34,8 @@ class TutorialPanel {
             return;
         auto r = panel();
         const auto maxChars =
-            std::max<std::size_t>(10, static_cast<std::size_t>(std::max(0.f, r.w - 48) / 9.6f));
-        const int linesPerPage = std::max(1, int((r.h - 105) / 22));
+            std::max<std::size_t>(10, static_cast<std::size_t>(textWidth() / (fontSize() * .565f)));
+        const int linesPerPage = std::max(1, int((r.h - 22) / lineHeight()));
         std::istringstream input(presentation_.view()->text);
         std::string word, line;
         std::vector<std::string> lines;
@@ -49,6 +50,18 @@ class TutorialPanel {
         }
         if (!line.empty())
             lines.push_back(line);
+        // Keep the last word with part of the preceding line, without adding a page.
+        if (lines.size() > 1 && lines.back().find(' ') == std::string::npos) {
+            auto &previous = lines[lines.size() - 2];
+            const auto split = previous.find_last_of(' ', previous.size() * 2 / 3);
+            if (split != std::string::npos) {
+                const auto tail = previous.substr(split + 1) + " " + lines.back();
+                if (chars(tail) <= maxChars) {
+                    previous.resize(split);
+                    lines.back() = tail;
+                }
+            }
+        }
         if (lines.empty())
             lines.push_back("");
         for (std::size_t i = 0; i < lines.size(); i += linesPerPage)
@@ -64,7 +77,8 @@ class TutorialPanel {
             return;
         }
         const auto &v = *presentation_.view();
-        std::string k = v.id + '\x1f' + v.variant + '\x1f' + v.language + '\x1f' + v.text;
+        std::string k =
+            v.id + '\x1f' + v.variant + '\x1f' + v.language + '\x1f' + v.text + (v.canSkip ? "1" : "0");
         if (k != key_) {
             key_ = k;
             cancelPointer();
@@ -83,32 +97,86 @@ class TutorialPanel {
 
   public:
     explicit TutorialPanel(TutorialPresentation &p) : presentation_(p) {}
-    void resize(int w, int h) {
+    void resize(int w, int h, float dockLeft = 0) {
         w = std::max(1, w);
         h = std::max(1, h);
-        if (w == w_ && h == h_)
+        if (w == w_ && h == h_ && dockLeft_ == dockLeft)
             return;
-        const int old = page_;
+        std::size_t oldWords = 0;
+        for (int i = 0; i < page_ && i < int(pages_.size()); ++i)
+            for (const auto &line : pages_[i]) {
+                std::istringstream words(line);
+                std::string word;
+                while (words >> word)
+                    ++oldWords;
+            }
+        dockLeft_ = dockLeft;
         w_ = w;
         h_ = h;
         key_.clear();
         sync();
-        page_ = std::min(old, std::max(0, int(pages_.size()) - 1));
+        std::size_t seen = 0;
+        for (int i = 0; i < int(pages_.size()); ++i) {
+            std::size_t count = 0;
+            for (const auto &line : pages_[i]) {
+                std::istringstream words(line);
+                std::string word;
+                while (words >> word)
+                    ++count;
+            }
+            page_ = i;
+            if (seen + count > oldWords)
+                break;
+            seen += count;
+        }
+    }
+    float fontSize() const { return w_ < 960 ? 14.f : 17.f; }
+    float lineHeight() const { return fontSize() + 4; }
+    bool stacked() const {
+        return w_ < 690 || h_ > w_ || (dockLeft_ > 0 && dockLeft_ < guideSizeBasic() + 246.f);
+    }
+    float guideSizeBasic() const { return std::clamp(h_ * .24f, 102.f, 204.f); }
+    float guideSize() const {
+        return stacked() ? std::clamp(.24f * w_, 70.f, 108.f) : std::clamp(h_ * .24f, 102.f, 204.f);
     }
     TutorialPanelRect panel() const {
-        const bool portrait = h_ > w_ * 1.08f;
-        const float side = portrait ? std::clamp(w_ * .20f, 60.f, 82.f) : std::clamp(w_ * .15f, 96.f, 128.f);
-        const float width = std::min(float(w_) - side - 26.f, 680.f),
-                    height = std::clamp(float(h_) - 235.f, 125.f, portrait ? 250.f : 214.f);
-        return {8.f, float(h_) - height - 116.f, width, height};
+        const float side =
+            h_ > w_ * 1.08f ? std::clamp(w_ * .20f, 60.f, 82.f) : std::clamp(w_ * .15f, 96.f, 128.f);
+        const float right = stacked() ? w_ - side - 16.f : (dockLeft_ > 0 ? dockLeft_ - 12.f : w_ - 272.f);
+        const float left = guideSize() + 6.f;
+        const float width = std::min(740.f, right - left);
+        const float height = stacked() ? std::min(188.f, h_ * .32f) : w_ < 960 ? 114.f : 110.f;
+        return {std::max(left, std::min(right - width, (w_ - width) * .5f)),
+                h_ - height - (stacked() ? 66.f : 12.f), width, height};
+    }
+    TutorialPanelRect guardian() const {
+        auto r = panel();
+        const float s = guideSize();
+        return {r.x - s, std::min(h_ - s - 3.f, r.y + (r.h - s) * .5f), s, s};
+    }
+    bool canSkip() const { return presentation_.view() && presentation_.view()->canSkip; }
+    bool hasReading() const { return presentation_.view().has_value(); }
+    std::string identity() const {
+        const auto &v = presentation_.view();
+        return v ? v->id + "\x1f" + v->variant + "\x1f" + v->language : "";
+    }
+    TutorialPanelRect skipButton() const {
+        auto r = panel();
+        return {r.x, r.y, canSkip() ? 65.f : 0.f, r.h};
     }
     TutorialPanelRect button() const {
         auto r = panel();
-        return {r.x + r.w - 148.f, r.y + r.h - 52.f, 132.f, 40.f};
+        auto left = skipButton().w;
+        return {r.x + left, r.y, r.w - left, r.h};
+    }
+    float dock() const { return dockLeft_; }
+    float textWidth() const {
+        auto r = button();
+        return std::max(50.f, r.w - std::min(108.f, r.w * .10f + 42.f));
     }
     float firstLine(std::size_t count) const {
         const auto r = panel();
-        return r.y + (r.h - 18.f) * .5f - 11.f * (float(count) - 1.f);
+        return r.y + (r.h - lineHeight() * (float(count) - 1.f)) * .5f;
     }
     int page() const { return page_; }
     int pageCount() const { return int(pages_.size()); }
@@ -120,22 +188,23 @@ class TutorialPanel {
         auto r = panel(), b = button();
         const auto &v = *presentation_.view();
         ui.sprite("panel", r.x, r.y, r.w, r.h);
-        ui.text(v.language == "es" ? "Espíritu guardián" : "Guardian spirit", r.x + r.w * .5f, r.y + 25, 20,
-                r.w - 40, 0xfff4d2ff, true);
         float y = firstLine(pages_[page_].size());
         for (const auto &line : pages_[page_]) {
-            ui.text(line, r.x + r.w * .5f, y, 17, r.w - std::max(40.f, r.w * .15f));
-            y += 22;
+            ui.text(line, b.x + b.w * .5f - 14.f, y, fontSize(), textWidth());
+            y += lineHeight();
         }
-        ui.sprite("button", b.x, b.y, b.w, b.h, presentation_.waiting() ? 0xffffff88 : 0xffffffff);
-        ui.text(page_ + 1 < int(pages_.size()) ? (v.language == "es" ? "Siguiente" : "Next")
-                                               : (v.language == "es" ? "Continuar" : "Continue"),
-                b.x + b.w * .5f, b.y + b.h * .5f, 17, b.w - 18);
-        const std::string hint = v.language == "es" ? "F6 · Intro" : "F6 · Enter";
-        const std::string counter =
-            pages_.size() > 1 ? " " + std::to_string(page_ + 1) + "/" + std::to_string(pages_.size()) : "";
-        ui.text(hint + counter, r.x + std::min(94.f, (b.x - r.x) * .5f), b.y + 20, 13,
-                std::min(118.f, b.x - r.x - 22.f));
+        // The entire message is the advance target. Keep the visual affordance small.
+        const float x = r.x + r.w - std::clamp(r.w * .066f, 28.f, 46.f);
+        const float mid = r.y + r.h * .5f;
+        ui.sprite("forward-icon", x - 9, mid - (pages_.size() > 1 ? 16 : 8), 18, 16,
+                  presentation_.waiting() ? 0xffffff66 : 0xffffffff);
+        if (pages_.size() > 1)
+            ui.text(std::to_string(page_ + 1) + "/" + std::to_string(pages_.size()), x, mid + 11, 12, 30,
+                    0xffdb94ff);
+        if (canSkip()) {
+            auto skip = skipButton();
+            ui.text(v.language == "es" ? "Omitir" : "Skip", skip.x + skip.w * .62f, mid, 13, 44, 0xffdb94ff);
+        }
     }
     void cancelPointer() {
         held_ = 0;
@@ -149,28 +218,46 @@ class TutorialPanel {
             cancelPointer();
             return {};
         }
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_S && canSkip())
+            return presentation_.dismiss(false, true);
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat &&
             (e.key.key == SDLK_RETURN || e.key.key == SDLK_SPACE))
             return activate();
         if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && !touch_) {
-            held_ = button().contains(e.button.x, e.button.y) ? 1 : 0;
+            held_ = button().contains(e.button.x, e.button.y)
+                        ? 1
+                        : (canSkip() && skipButton().contains(e.button.x, e.button.y) ? 2 : 0);
         }
         if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && e.button.button == SDL_BUTTON_LEFT && !touch_) {
-            bool hit = held_ && button().contains(e.button.x, e.button.y);
+            int hit =
+                held_ == 1 && button().contains(e.button.x, e.button.y)
+                    ? 1
+                    : (held_ == 2 && canSkip() && skipButton().contains(e.button.x, e.button.y) ? 2 : 0);
             held_ = 0;
-            if (hit)
+            if (hit == 1)
                 return activate();
+            if (hit == 2)
+                return presentation_.dismiss(false, true);
         }
         if (e.type == SDL_EVENT_FINGER_DOWN && !held_) {
             touch_ = true;
             finger_ = e.tfinger.fingerID;
-            held_ = button().contains(e.tfinger.x * w_, e.tfinger.y * h_) ? 1 : 2;
+            held_ = button().contains(e.tfinger.x * w_, e.tfinger.y * h_)
+                        ? 1
+                        : (canSkip() && skipButton().contains(e.tfinger.x * w_, e.tfinger.y * h_) ? 2 : 3);
         }
         if (e.type == SDL_EVENT_FINGER_UP && touch_ && e.tfinger.fingerID == finger_) {
-            bool hit = held_ == 1 && button().contains(e.tfinger.x * w_, e.tfinger.y * h_);
+            int hit =
+                held_ == 1 && button().contains(e.tfinger.x * w_, e.tfinger.y * h_)
+                    ? 1
+                    : (held_ == 2 && canSkip() && skipButton().contains(e.tfinger.x * w_, e.tfinger.y * h_)
+                           ? 2
+                           : 0);
             cancelPointer();
-            if (hit)
+            if (hit == 1)
                 return activate();
+            if (hit == 2)
+                return presentation_.dismiss(false, true);
         }
         if (e.type == SDL_EVENT_FINGER_CANCELED && touch_ && e.tfinger.fingerID == finger_)
             cancelPointer();

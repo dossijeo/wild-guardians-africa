@@ -569,6 +569,8 @@ struct WorldRenderer::Impl {
     std::vector<Uint32> liveBonesOffsets;
     bool prepareLiveBones(SDL_GPUCommandBuffer *);
     std::vector<size_t> visibleActors;
+    WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
+    SDL_GPUViewport guideViewport{};
     std::vector<Instance> visibleInstances;
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
@@ -595,7 +597,7 @@ struct WorldRenderer::Impl {
     void streamActors(const std::vector<WorldActor> &);
     bool loadActor(const std::string &, std::string &);
     bool actorPipelines();
-    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *);
+    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false, float renderScale=1.f);
     void clearScene();
     void destroy();
 };
@@ -1126,6 +1128,7 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesCapacity = 0;
     liveBonesOffsets.clear();
     visibleActors.clear();
+    guideViewport = {};
     std::vector<Instance>().swap(visibleInstances);
     cancelled = true;
     if (loading.valid()) {
@@ -1674,7 +1677,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             loadError = e.what();
             staged.reset();
         }
-        const bool wanted = std::any_of(actors.begin(), actors.end(), [&](const auto &a) {
+        const bool wanted = (guideViewport.w>0 && loadingModel=="guardian") || std::any_of(actors.begin(), actors.end(), [&](const auto &a) {
             return a.model == loadingModel;
         });
         if (staged && wanted)
@@ -1692,7 +1695,8 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     pending = 0;
     unavailable = false;
     threatMarkers.clear();
-    for (const auto &a : actors) {
+    for (size_t i=0; i<actors.size()+size_t(guideViewport.w>0); ++i) {
+        const auto &a = i<actors.size() ? actors[i] : guide;
         auto available = actorAssets.find(a.model);
         if (available != actorAssets.end()) {
             available->second->lastSeen = now;
@@ -1737,6 +1741,11 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             unavailable = true;
         }
     }
+}
+void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
+    if (!impl) return;
+    impl->guideViewport = {x,y,size,size,0.f,.0001f};
+    impl->guide.time = seconds;
 }
 size_t WorldRenderer::pendingActors() const {
     return impl ? impl->pending : 0;
@@ -1926,8 +1935,15 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     sunDirty = false;
     return true;
 }
-void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass) {
-    if (worldActors.empty())
+void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, bool portrait, float renderScale) {
+    if (portrait) {
+        auto loaded = actorAssets.find(guide.model);
+        if(guideViewport.w<=0 || loaded==actorAssets.end() ||
+           !actorClip(loaded->second->data,guide.model,guide.clip)) return;
+        const SDL_GPUViewport viewport{guideViewport.x*renderScale,guideViewport.y*renderScale,
+                                       guideViewport.w*renderScale,guideViewport.h*renderScale,0.f,.0001f};
+        SDL_SetGPUViewport(pass,&viewport);
+    } else if (worldActors.empty())
         return;
     struct Pose {
         float bind[16], inverse[16], placement[4], timing[4];
@@ -1938,8 +1954,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
     };
     for (int transparent = 0; transparent < 2; ++transparent) {
         SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
-        for (size_t actorIndex : visibleActors) {
-            const auto &entity = worldActors[actorIndex];
+        const size_t count = portrait ? 1 : visibleActors.size();
+        for(size_t i=0;i<count;++i) {
+            const size_t actorIndex = portrait ? 0 : visibleActors[i];
+            const auto &entity = portrait ? guide : worldActors[actorIndex];
             auto &asset = *actorAssets.at(entity.model);
             const auto *clip = entity.bones.empty() ? actorClip(asset.data, entity.model, entity.clip)
                                                     : &asset.data.clips.front();
@@ -1984,6 +2002,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 pose.placement[3] = entity.scale;
                 const float layer = entity.recoveryExit * float(clip->layers - 1);
                 const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
+                pose.timing[3] = portrait ? 1.f : 0.f;
                 pose.timing[0] = entity.yaw;
                 pose.timing[1] = fraction;
                 pose.timing[2] = layer - float(lo);
@@ -2010,7 +2029,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 if (entity.model == "guardian") {
                     material.pbr[0] = entity.time;
                     material.pbr[1] = entity.y;
-                    material.pbr[3] = entity.clip == "Spell_Attack"   ? 2.f
+                    material.pbr[3] = portrait ? 6.f : entity.clip == "Spell_Attack"   ? 2.f
                                       : entity.clip == "Spell_Shield" ? 3.f
                                       : entity.clip == "Spell_Grow"   ? 4.f
                                                                       : 5.f;
@@ -2057,6 +2076,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         return false;
     }
     auto &p = *impl;
+    const int displayWidth = w;
     // Supersample the fine geometry of the blades, roof trim and characters.
     // Resolve through the existing linear composite before drawing the HUD.
     if (w <= 1440 && h <= 1440 && uint64_t(w) * h <= 1050000) {
@@ -2272,6 +2292,9 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
         SDL_DrawGPUPrimitives(pass, p.defenseCount, 1, 0, 0);
     }
+    // Last draw uses its own orthographic viewport and near depth range.
+    // The guide shares the spell model's immutable buffers but never enters world physics.
+    if (p.guideViewport.w>0) p.drawActors(cmd,pass,true,float(w)/displayWidth);
     SDL_EndGPURenderPass(pass);
     p.prepared = true;
     error.clear();

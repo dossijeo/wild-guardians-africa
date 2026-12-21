@@ -5,6 +5,7 @@ class TutorialRouting {
     TutorialPanel panel_;
     bool captured_ = false, touch_ = false, keyboard_ = false;
     SDL_FingerID finger_ = 0;
+    std::string focusKey_;
 
   public:
     explicit TutorialRouting(TutorialPresentation &p) : panel_(p) {}
@@ -14,8 +15,13 @@ class TutorialRouting {
         panel_.cancelPointer();
     }
     bool event(const SDL_Event &ev, int w, int h, bool visible, std::optional<TutorialDismiss> &request) {
-        panel_.resize(w, h);
-        if (!visible) {
+        panel_.resize(w, h, panel_.dock());
+        const auto key = panel_.identity();
+        if (key != focusKey_) {
+            cancel();
+            focusKey_ = key;
+        }
+        if (!visible || !panel_.hasReading()) {
             cancel();
             return false;
         }
@@ -30,7 +36,8 @@ class TutorialRouting {
         if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE)
             keyboard_ = false;
         if (keyboard_ && ev.type == SDL_EVENT_KEY_DOWN &&
-            (ev.key.key == SDLK_RETURN || ev.key.key == SDLK_SPACE)) {
+            (ev.key.key == SDLK_RETURN || ev.key.key == SDLK_SPACE ||
+             (ev.key.key == SDLK_S && panel_.canSkip()))) {
             request = panel_.event(ev);
             return true;
         }

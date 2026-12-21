@@ -140,6 +140,16 @@ async function submit(input){
  let command;
  switch(action){
   case 'start': command={kind:'snapshot'};break;
+  case 'tutorialSkip':{
+   if(!tutorialEnabled)throw Error('Tutorial not enabled');
+   if(tutorialPresentation?.id!=='basic.introduction'||tutorialPresentation.reading!==true||tutorialPresentation.canSkip!==true){tutorialResult=false;return view();}
+   command={kind:'tutorialCommand',action:'skip',narrating:input.narrating??null};break;
+  }
+  case 'tutorialGuide':{
+   if(!tutorialEnabled)throw Error('Tutorial not enabled');
+   if(!['center','plant'].includes(input.toolKind))throw Error('Invalid tutorial guide tool');
+   command={kind:'tutorialGuideTarget',toolKind:input.toolKind,toolSpell:null};break;
+  }
   case 'tutorialUpdate':case 'tutorialPresent':case 'tutorialDismiss':{
    if(!tutorialEnabled)throw Error('Tutorial not enabled');
    const narrating=input.narrating??null;
@@ -178,7 +188,7 @@ async function submit(input){
  }
  let reply=await execute(command);
  game=JSON.parse(reply.liveSnapshot??reply.snapshot);
- if(action==='tutorialUpdate'||action==='tutorialPresent'||action==='tutorialDismiss')acceptTutorial(reply.value);
+ if(action==='tutorialUpdate'||action==='tutorialPresent'||action==='tutorialDismiss'||action==='tutorialSkip')acceptTutorial(reply.value);
  if(action==='plant'&&reply.value&&game.initialPreparation&&!game.pauses.includes('hiring')){
   // Capture the confirmed hiring line before the modal hides the tutorial.
   // Only presentation consumes this copy. No audio acknowledgement is needed.
@@ -195,7 +205,7 @@ async function submit(input){
   reply=await execute({kind:'openInitialHiring'});
   game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  }
- if(tutorialEnabled&&!['start','tutorialUpdate','tutorialPresent','tutorialDismiss'].includes(action)){
+ if(tutorialEnabled&&!['start','tutorialUpdate','tutorialPresent','tutorialDismiss','tutorialSkip','tutorialGuide'].includes(action)){
   const updated=await execute({kind:'tutorialCommand',action:'update',narrating:input.narrating??null});
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
@@ -207,7 +217,7 @@ async function submit(input){
    gesture={kind,at:presentation.elapsed,origin:presentation.origin??null,contact:presentation.contact};
  }
  if(gesture&&game.elapsed-gesture.at>=2.2)gesture=null;
- return view(reply.rejection|| (reply.value===false?'rejected':''),{cues:defenseCues(reply.events,game)});
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{cues:defenseCues(reply.events,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.

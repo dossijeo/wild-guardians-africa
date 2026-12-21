@@ -35,8 +35,8 @@ int main() {
         CHECK(!overlap(rect, W - 56, 8, 48, 48));
         for (int i = 0; i < 4; i++)
             CHECK(!overlap(rect, W - aw - 10, top + i * (ah + 4), aw, ah));
-        CHECK(!overlap(rect, W / 2 - 72, H - 54, 144, 44));
-        CHECK(!overlap(rect, W / 2 - 72, H - 110, 144, 46));
+        CHECK(!overlap(rect, W - 156, H - 54, 144, 44));
+        CHECK(!overlap(rect, W - 263, H - 54, 100, 44));
         std::optional<TutorialDismiss> req;
         SDL_Event d{};
         d.type = SDL_EVENT_MOUSE_BUTTON_DOWN;

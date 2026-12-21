@@ -49,7 +49,7 @@ class LiveWorld {
                 SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Tutorial profile: %s", e.what());
             }
         }
-        if (sent == "tutorialDismiss" && !tutorialFlow.resolve(reading))
+        if ((sent == "tutorialDismiss" || sent == "tutorialSkip") && !tutorialFlow.resolve(reading))
             throw std::runtime_error("Tutorial ticket mismatch");
         const auto &p = j.at("hiring") == true ? tutorial.at("hiringNarration") : tutorial.at("presentation");
         std::optional<TutorialView> next;
@@ -61,6 +61,7 @@ class LiveWorld {
             value.language = english ? "en" : "es";
             value.text = p.at("text").get<std::string>();
             value.reading = p.value("reading", false);
+            value.canSkip = p.value("canSkip",false);
             if (value.id.empty() || value.text.size() > 65536)
                 throw std::runtime_error("Invalid tutorial presentation");
             next = std::move(value);
@@ -459,7 +460,7 @@ class LiveWorld {
                         auto dismiss = *pendingDismiss;
                         pendingDismiss.reset();
                         tutorialFlow.request(reading, dismiss, true, [&](const TutorialDismiss &d) {
-                            send({{"action", "tutorialDismiss"},
+                            send({{"action", d.skip ? "tutorialSkip" : "tutorialDismiss"},
                                   {"messageId", d.id},
                                   {"variant", d.variant},
                                   {"automatic", d.automatic}});

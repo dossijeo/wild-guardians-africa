@@ -145,7 +145,9 @@ ActorOut actorVS(ActorIn v){
  float3 n=mul((float3x3)local,v.n);
  float c=cos(actorTiming.x),s=sin(actorTiming.x);
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);
- ActorOut o;o.world=p+actorPlacement.xyz;o.normal=n;o.uv=v.uv;o.color=v.color;o.p=mul(vp,float4(o.world,1));return o;
+ ActorOut o;o.world=p+actorPlacement.xyz;o.normal=n;o.uv=v.uv;o.color=v.color;o.p=mul(vp,float4(o.world,1));
+ if(actorTiming.w>.5) o.p=float4(p.xy/.56,.5-p.z*.4,1);
+ return o;
 }
 float fogAmount(float3 world){
  float2 edge=min(world.xz-worldBounds.xy,worldBounds.zw-world.xz);
@@ -243,6 +245,17 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  // Misma separación que en webgpu-desert-toon.js y webgpu-beast-toon.js.
  // La luz y la curva fílmica trabajan sobre el albedo lineal del modelo.
  float3 sun=normalize(float3(-.4,.8,.6)),view=normalize(eyeNight.xyz-i.world);
+ // Tutorial portrait: stable warm key and cool fill, independent of world fog.
+ if(actorPbr.w>5.5){
+  float key=saturate(dot(n,normalize(float3(-2,3,4))));
+  float fill=saturate(dot(n,normalize(float3(2,1,2))));
+  float rim=pow(1-saturate(abs(n.z)),3);
+  float3 light=lerp(float3(.16,.12,.10),float3(.70,.62,.48),n.y*.5+.5)+
+               key*float3(.96,.80,.66)+fill*float3(.32,.40,.48);
+  float3 c=tex.rgb*light+float3(.28,.16,.045)*rim;
+  if(actorPbr.z>.5)c=lerp(c*12.92,1.055*pow(max(0,c),1.0/2.4)-.055,step(.0031308,c));
+  return float4(saturate(c),tex.a);
+ }
  // Guardian reveal and breakup from webgpu-guardian-material.js. This actor
  // uses the PBR slots for cast time, origin height and gesture index.
  if(actorPbr.w>1.5){

@@ -504,6 +504,23 @@ int main() {
                         return 1;
                     }
                 }
+                // The HUD is specified in output pixels even when the world supersamples.
+                r.renderer.tutorialPortrait(12, 214, 138, .25f);
+                if (!r.renderer.update({},frame.night) || !capture(r,close,initial)) return 1;
+                r.renderer.tutorialPortrait(12, 214, 138, 1.8f);
+                if (!capture(r,close,animated) || changed(bare,initial)<450 || changed(initial,animated)<60) {
+                    fail("Missing animated tutorial guide", r.renderer.error);
+                    return 1;
+                }
+                for (Uint32 z=0;z<H;z++) for (Uint32 x=0;x<W;x++) {
+                    if (x>=12 && x<150 && z>=214 && z<352) continue;
+                    if (std::memcmp(&initial[(z*W+x)*4], &bare[(z*W+x)*4], 4)) {
+                        fail("Tutorial guide outside HUD", r.renderer.error);
+                        return 1;
+                    }
+                }
+                r.renderer.tutorialPortrait(0,0,0,0);
+                if (!capture(r,close,animated) || changed(bare,animated)!=0) return 1;
                 for (const char *model : {"youngMale", "youngFemale", "olderMale", "olderFemale", "buffalo",
                                           "rhino", "hyena", "lion", "warthog"}) {
                     WorldActor a{"example", model, "walk", close.x, y + .025f, close.z,

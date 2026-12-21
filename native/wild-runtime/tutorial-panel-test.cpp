@@ -78,8 +78,10 @@ int main(int argc, char **argv) {
             std::string collected;
             for (auto &page : panel.pages()) {
                 CHECK(!page.empty());
-                CHECK(panel.firstLine(page.size()) > rect.y + 42);
-                CHECK(panel.firstLine(page.size()) + (page.size() - 1) * 22 + 9 < button.y);
+                CHECK(panel.firstLine(page.size()) >= rect.y + panel.fontSize() * .5f);
+                CHECK(panel.firstLine(page.size()) + (page.size() - 1) * panel.lineHeight() +
+                          panel.fontSize() * .5f <
+                      rect.y + rect.h);
                 for (auto &line : page) {
                     if (!collected.empty())
                         collected += ' ';

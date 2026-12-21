@@ -159,6 +159,11 @@ class WorldControls {
                            world->heightAt(x, z), z});
         return out;
     }
+    float playbackLeft() const {
+        const float side=std::min(100.f,(width-178.f)*.5f);
+        const int extras=int(live.extra)+int(width-56-header().energyX()<180);
+        return width-156.f-extras*(side+7);
+    }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
     // El host confirma el éxito de la contratación adicional; un rechazo deja
     // el modal y la selección intactos para que la persona pueda corregirla.
@@ -644,16 +649,15 @@ class WorldControls {
             add(22, 12, hudHeaderBottom() + 8, std::min(226.f, W - aw - 36), 58);
         auto h = header();
         bool headerEnergy = W - 56 - h.energyX() >= 180;
-        // Keep playback centered as the daily hiring and awakening buttons appear.
-        const float side = std::min(100.f, W / 2 - 89);
-        add(11, W / 2 - 72, H - 54, 56, 44);
-        add(12, W / 2 - 16, H - 54, 88, 44);
-        if (live.extra)
-            add(15, W / 2 + 79, H - 54, side, 44);
-        if (headerEnergy)
-            add(23, h.energyX(), h.cy - 28, 174, 56);
-        else
-            add(23, W / 2 - 79 - side, H - 54, side, 44);
+        // Anchor playback to the right. Optional actions grow inward.
+        const float side=std::min(100.f,(W-178.f)*.5f);
+        const float player=W-156.f;
+        add(11,player,H-54,56,44);
+        add(12,player+56,H-54,88,44);
+        float left=player;
+        if(live.extra) { left-=side+7;add(15,left,H-54,side,44); }
+        if(headerEnergy) add(23,h.energyX(),h.cy-28,174,56);
+        else add(23,left-7-side,H-54,side,44);
         if (tool) {
             float y = hudHeaderBottom() + 8;
             add(19, 12, y, 110, 44);

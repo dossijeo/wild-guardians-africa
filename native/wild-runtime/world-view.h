@@ -101,6 +101,7 @@ class WorldView {
             card.event(ev, w, h);
             return;
         }
+        tutorial.panel().resize(w, h, controls.playbackLeft());
         const bool tutorialVisible = showReading();
         std::optional<TutorialDismiss> request;
         if (tutorial.event(ev, w, h, tutorialVisible, request)) {
@@ -163,6 +164,10 @@ class WorldView {
         auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
         overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
         renderer.effects(overlay);
+        tutorial.panel().resize(w, h, controls.playbackLeft());
+        auto guide = tutorial.panel().guardian();
+        renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
+                                  card.graphics.reduced ? 0.f : elapsed);
         if (!renderer.update(live.actors(), frame->night, itemsChanged ? &frame->items : nullptr))
             return false;
         itemsChanged = false;
@@ -173,7 +178,6 @@ class WorldView {
         else {
             controls.draw(ui, renderer.assetWarning(), showReading());
             if (showReading()) {
-                tutorial.panel().resize(w, h);
                 tutorial.panel().draw(ui);
             }
         }
