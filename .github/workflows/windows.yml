@@ -100,8 +100,9 @@ jobs:
           Get-Content -LiteralPath $report >> $env:GITHUB_STEP_SUMMARY
           if ($process.ExitCode -ne 0 -or -not $result.ok) {
             $loading = $result.checks.loadingAtFinish
-            $errors = $result.errors | Select-Object -First 1 -Last 1 -Unique | ForEach-Object {
-              ([string]$_ -split '[\r\n]')[0] -replace '^(.{300}).+$','$1...'
+            # Three reports the device loss reason and message on subsequent lines.
+            $errors = $result.errors | Select-Object -First 3 -Last 1 -Unique | ForEach-Object {
+              (([string]$_ -replace '[\r\n]+',' ') -replace '^(.{600}).+$','$1...')
             }
             $probe = $result.checks.menuAdapterProbe | ConvertTo-Json -Compress
             $detail = "Exit=$($process.ExitCode) visibility=$($loading.visibility) menu=$($result.checks.menu) worldMs=$($loading.worldWaitMs) ready=$($loading.readyGateReached) origin=$($result.origin) secure=$($result.secureContext) ua=$($result.userAgent) adapterProbe=$probe errors=$($errors -join ' | ')"

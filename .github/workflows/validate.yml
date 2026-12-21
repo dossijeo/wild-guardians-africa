@@ -15,10 +15,13 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  node-tests:
     runs-on: ubuntu-latest
-    # The Node suite alone takes about 50 minutes, before checkout and packaging.
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,19 +32,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npm run verify:assets
-      - run: npm run verify:web-assets
-      - run: npm run verify:audio-runtime
-      - run: npm run verify:plan
-      - run: npm run verify:balance
-      - run: npm run verify:browser-syntax
-      - run: npm run test:playable
-      - name: Run npm test
+      - name: Run Node tests (${{ matrix.shard }}/${{ strategy.job-total }})
         shell: bash
         run: |
           log="$RUNNER_TEMP/npm-test.log"
           set +e
-          npm test 2>&1 | tee "$log"
+          node --test --test-shard="$SHARD" tests 2>&1 | tee "$log"
           result=("${PIPESTATUS[@]}")
           set -e
           if (( result[0] != 0 )); then
@@ -58,9 +54,36 @@ jobs:
           fi
           exit "${result[1]}"
         env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           WILD_ENGINE_NATIVE_ROUTE_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
           WILD_ENGINE_SPATIAL_SERVICES_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
           WILD_ENGINE_TOPOLOGICAL_CUT_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
+
+  validate:
+    needs: node-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require every test shard before packaging
+        if: needs.node-tests.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run verify:assets
+      - run: npm run verify:web-assets
+      - run: npm run verify:audio-runtime
+      - run: npm run verify:plan
+      - run: npm run verify:balance
+      - run: npm run verify:browser-syntax
+      - run: npm run test:playable
       - run: npm run build
       - run: npm run test:web-package
       - run: python tools/package_itch.py
