@@ -91,6 +91,17 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME wild-atmosphere-test COMMAND wild-atmosphere-test)
   set_tests_properties(wild-atmosphere-test PROPERTIES TIMEOUT 30 RESOURCE_LOCK wild-native-gpu)
+  add_executable(wild-frame-trace-test frame-trace-test.cpp)
+  target_compile_features(wild-frame-trace-test PRIVATE cxx_std_17)
+  if(MINGW)
+    target_link_options(wild-frame-trace-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-frame-trace-test COMMAND wild-frame-trace-test
+           "${CMAKE_CURRENT_BINARY_DIR}/trace-test.csv")
+  add_test(NAME wild-trace-summary-test COMMAND "${NODE_EXECUTABLE}" --test
+           "${CMAKE_CURRENT_SOURCE_DIR}/trace-summary.test.cjs")
+  add_test(NAME wild-tutorial-voices-test COMMAND "${NODE_EXECUTABLE}"
+           "${CMAKE_CURRENT_SOURCE_DIR}/tutorial-audio-audit.cjs" "${WILD_ASSET_ROOT}")
   add_executable(wild-journey-test journey-test.cpp)
   target_compile_features(wild-journey-test PRIVATE cxx_std_17)
   if(MINGW)

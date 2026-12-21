@@ -1,5 +1,7 @@
 # Wild Guardians · Wild UI nativa
 
+Consulta el [estado y el plan de migración](docs/STATUS.md) y el [protocolo para medir una partida](docs/PERFORMANCE.md). Para auditar las voces del tutorial ejecuta `node native/wild-runtime/tutorial-audio-audit.cjs <ruta-absoluta-al-repositorio-web>` desde la raíz nativa. El inventario excluye las cinemáticas.
+
 La fase 8 recupera los panoramas de día y noche de la Beta 3 WebGPU. Al girar la cámara cambian las nubes y las estrellas visibles. El agua refleja el entorno, las orillas siguen el relieve y la lava de Volcanes tiene su propia animación. Se mantienen los controles para amurallar el poblado, lanzar magias y defenderlo durante las incursiones.
 
 La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la ventana, el mundo y la interfaz. Ejecuta las reglas de Beta 3 y el motor espacial WebAssembly en un proceso local de Node.js incluido en el paquete. No hace falta navegador, WebView2, servidor ni instalar Node.js.

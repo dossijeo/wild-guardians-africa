@@ -1,0 +1,44 @@
+# Fase 11 · medir una sesión de Windows
+
+## Repetición
+
+Después de compilar, desde PowerShell en la raíz nativa, usar un directorio de prueba nuevo.
+
+```powershell
+$qa = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$exe = (Resolve-Path .cache/native-win/bin/Release/wild-native.exe).Path
+$process = [Diagnostics.ProcessStartInfo]::new($exe)
+$process.UseShellExecute = $false
+$process.EnvironmentVariables['WG_NATIVE_PROFILE'] = $qa.FullName
+$csv = Join-Path $qa.FullName 'sesion.csv'
+$process.EnvironmentVariables['WG_FRAME_TRACE'] = $csv
+$game = [Diagnostics.Process]::Start($process)
+$game.WaitForExit()
+node native/wild-runtime/trace-summary.cjs $csv
+```
+
+Ajustar la ruta del ejecutable a la compilación local. Sin la variable de traza no se reserva el anillo ni se lee el reloj de diagnóstico. Se guardan los últimos 16 384 envíos al salir de forma ordenada. Usar un archivo nuevo, el runtime rechaza sobrescrituras. Un cierre forzado puede dejar la sesión sin CSV.
+
+Recorrido corto: entrar en Sabana y Mapungubwe, atravesar el jardín sin saltarlo, pulsar G, B y N, sembrar, contratar dos personas, centrar la cámara, pasar a 5×, guardar copia, pausar y salir. Verificar el checkpoint y los dos trabajadores en la copia. Repetir con caché fría y caliente por separado. El siguiente recorrido debe incluir primera oleada, poderes y varios regresos al menú.
+
+## Interpretación
+
+- El CSV contiene nanosegundos del reloj monótono de SDL. El resumen devuelve milisegundos. `frame_ns` mide el intervalo entre dos envíos correctos a SDL, incluido trabajo anterior al siguiente bucle. No mide duración de GPU ni tiempo exacto en pantalla. El primer envío y el primero tras ocultar la ventana valen cero.
+- `input` abarca eventos y estado de ventana. `load` agrupa carga, inicio y recogida del mundo. `session` mide el trabajo del cliente al procesar publicaciones y enviar órdenes. `acquire` incluye la espera de la imagen de intercambio. `prepare` comprende preparar y grabar el dibujo. `submit` mide el envío. El trabajo posterior, por ejemplo completar el jardín, se refleja en el siguiente intervalo y no se atribuye a esas etapas.
+- Escenas 0 menú, 1 jardín, 2 mundo, 3 visor. `pending` cuenta actores sin recursos gráficos, no trabajos ni especies. Agrupar por escena y tamaño, separar transiciones y discontinuidades. Los máximos de cada etapa pueden pertenecer a cuadros distintos.
+- Guardar equipo, controlador, resolución, modo de presentación, revisión del código y recursos. Usar la misma secuencia y comparar p95, p99, peor racha y eventos sobre 16,67, 33,33 y 50 ms. El resumen marca filas inválidas con salida 2. Evitar inferir carga GPU de una espera de presentación.
+- Falta instrumentar tiempos GPU por pase, transferencias, recursos vivos y por retirar, memoria gráfica real, latencia de órdenes y deriva del reloj. Las muestras externas de memoria privada de Windows se anotan por proceso.
+
+## Primera muestra local
+
+Windows, D3D12, GTX 1660, 1280 × 720, audio SDL simulado, día 1. Perfil desechable y órdenes enviadas a la ventana. Una sesión, sin prueba de oleada. Se conservaron 1089 filas con dos transiciones, una inicial y cero inválidas.
+
+| Escena | Intervalos | p50 ms | p95 ms | p99 ms | Máx. ms | Más de 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Menú | 72 | 33,35 | 62,96 | 71,10 | 71,10 | 4 |
+| Jardín | 259 | 33,34 | 34,98 | 67,06 | 251,35 | 6 |
+| Mundo | 755 | 33,33 | 33,79 | 41,29 | 43,80 | 0 |
+
+El cuadro de 251,35 ms contiene 250,67 ms en carga. El siguiente tarda 149,52 ms con 148,96 ms en adquisición. Separar lectura de paquetes, preparación CPU y envío a GPU antes de atribuir la causa. La mediana cercana a 33,33 ms requiere comprobar la cadencia de presentación y el monitor.
+
+En el mundo hubo 25 intervalos con actores pendientes. Se confirmó una copia en tiempo de partida 19,392 con dos trabajadores. Memoria privada tras guardar: 679,9 MiB del cliente y 153,1 MiB del proceso de reglas. Son muestras de proceso, no VRAM ni una medición de fugas.

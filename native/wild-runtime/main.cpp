@@ -22,8 +22,33 @@
 #include "labs.h"
 #include "world-view.h"
 #include "loading-screen.h"
+#include "frame-trace.h"
 
 namespace {
+
+// CPU timestamps only. No fence, query or file operation in the frame loop.
+struct SessionTrace {
+    std::string path;
+    std::unique_ptr<FrameTrace> frames;
+    SessionTrace() {
+        const char *target = SDL_getenv("WG_FRAME_TRACE");
+        if (target && *target) {
+            path = target;
+            frames = std::make_unique<FrameTrace>();
+        }
+    }
+    ~SessionTrace() {
+        if (!frames)
+            return;
+        try {
+            if (frames->write(path.c_str(), true))
+                return;
+        } catch (const std::exception &) {
+        }
+        std::fprintf(stderr, "Cannot create new frame trace: %s\n", path.c_str());
+    }
+    Uint64 now() const { return frames ? SDL_GetTicksNS() : 0; }
+};
 
 bool fail(const char *operation) {
     std::fprintf(stderr, "ERROR %s: %s\n", operation, SDL_GetError());
@@ -425,8 +450,10 @@ int main(int argc, char **argv) {
     bool showUI = true;
     bool drewUI = false;
     int inputPhase = 0;
+    SessionTrace trace;
 
     while (running) {
+        const Uint64 loopStart = trace.now();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             int logicalW = 0, logicalH = 0, pixelW = 0, pixelH = 0;
@@ -637,10 +664,13 @@ int main(int argc, char **argv) {
             app.audio();
         }
         if (hidden) {
+            if (trace.frames)
+                trace.frames->resetInterval();
             SDL_Delay(50);
             continue;
         }
 
+        const Uint64 loadStart = trace.now();
         if (app.loading.active) {
             try {
                 if (app.loading.poll() && !smokeGarden)
@@ -651,8 +681,10 @@ int main(int argc, char **argv) {
             }
         }
         // Poll and send campaign commands even if this turn yields no swapchain image.
+        const Uint64 sessionStart = trace.now();
         if (app.world.active)
             app.world.advance(dt);
+        const Uint64 acquireStart = trace.now();
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
         if (!cmd) {
             fail("SDL_AcquireGPUCommandBuffer");
@@ -674,6 +706,7 @@ int main(int argc, char **argv) {
             SDL_Delay(16);
             continue;
         }
+        const Uint64 prepareStart = trace.now();
         if (!initialWidth) {
             initialWidth = width;
             initialHeight = height;
@@ -758,9 +791,18 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "ERROR dibujo del menú: %s\n", original.c_str());
             return 1;
         }
+        const Uint64 submitStart = trace.now();
         if (!SDL_SubmitGPUCommandBuffer(cmd)) {
             fail("SDL_SubmitGPUCommandBuffer");
             return 1;
+        }
+        if (trace.frames) {
+            const Uint64 end = trace.now();
+            const unsigned scene = app.loading.active ? 1u : app.world.active ? 2u : app.viewer() ? 3u : 0u;
+            const auto pending = app.world.active ? unsigned(app.world.renderer.pendingActors()) : 0u;
+            trace.frames->push({end, loadStart - loopStart, sessionStart - loadStart,
+                                acquireStart - sessionStart, prepareStart - acquireStart,
+                                submitStart - prepareStart, end - submitStart, scene, width, height, pending});
         }
         if (app.loading.active) {
             app.loading.submitted();
