@@ -3,6 +3,34 @@ static constexpr const char *worldShaders = R"HLSL(
 cbuffer Camera : register(b0,space1) {float4x4 vp;};
 // Tras worldBounds: hasta 12 entradas {x,y,z,peso}; peso cero desactiva la luz.
 cbuffer Scene : register(b0,space3) {float4 eyeNight;float4 visual;float4 fogColor;float4 worldBounds;float4 entranceLights[12];float4x4 sunVP;float4 footprints[12];};
+struct DefenseIn{float3 p:TEXCOORD0;float4 color:TEXCOORD1;float4 normalTime:TEXCOORD2;};
+struct DefenseOut{float4 p:SV_Position;float4 color:TEXCOORD0;float4 normalTime:TEXCOORD1;float3 world:TEXCOORD2;};
+DefenseOut defenseVS(DefenseIn i){
+    DefenseOut o;
+    o.p=mul(vp,float4(i.p,1));o.color=i.color;o.normalTime=i.normalTime;o.world=i.p;
+    // D3D perspective Z = A - B / depth, B = near*far/(far-near).
+    // Pull guide depth towards the viewer by 0.85 m, preserving screen XY.
+    if(i.normalTime.w<0 && o.p.w>1) o.p.z-=(.1*450/449.9)*.85/(o.p.w-.85);
+    return o;
+}
+// Same spherical hex grid, scan and Fresnel coefficients as webgpu-vfx-geometry.js.
+float4 defensePS(DefenseOut i):SV_Target {
+    if(dot(i.normalTime.xyz,i.normalTime.xyz)<.01)return i.color;
+    float3 n=normalize(i.normalTime.xyz);
+    float rim=pow(saturate(1-abs(dot(n,normalize(eyeNight.xyz-i.world)))),2.3);
+    float scan=pow(max(0,sin(i.world.y*5-i.normalTime.w*2.8)),16);
+    float2 uv=float2(atan2(n.z,n.x),asin(clamp(n.y,-1,1)))*5.2;
+    float q=uv.x*.6666667,r=uv.x*(-.3333333)+uv.y*.5773503;
+    float3 cube=float3(q,-q-r,r),rounded=floor(cube+.5),err=abs(rounded-cube);
+    bool fixX=err.x>err.y&&err.x>err.z;
+    float rx=fixX?-rounded.y-rounded.z:rounded.x;
+    float rz=(fixX||err.y>err.z)?rounded.z:-rounded.x-rounded.y;
+    float2 hp=abs(uv-float2(rx*1.5,(rz+rx*.5)*1.7320508));
+    float edge=abs(max(hp.y,hp.x*.8660254+hp.y*.5)-.8660254);
+    float grid=(1-smoothstep(.018,max(fwidth(edge),.008)+.038,edge))*(1-smoothstep(.9,.995,n.y));
+    return float4(i.color.rgb*(rim*.62+grid*.12+.74),
+                  clamp(i.color.a*(rim*.72+grid*.23+scan*.022+.032),0,.85));
+}
 Texture2D map : register(t0,space2);SamplerState smp : register(s0,space2);
 Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler : register(s1,space2);
 // Los canales son matrices Skeleton.update column-major; los índices son
@@ -177,6 +205,28 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  // Misma separación que en webgpu-desert-toon.js y webgpu-beast-toon.js.
  // La luz y la curva fílmica trabajan sobre el albedo lineal del modelo.
  float3 sun=normalize(float3(-.4,.8,.6)),view=normalize(eyeNight.xyz-i.world);
+ // Guardian reveal and breakup from webgpu-guardian-material.js. This actor
+ // uses the PBR slots for cast time, origin height and gesture index.
+ if(actorPbr.w>1.5){
+  float age=actorPbr.x,h=saturate((i.world.y-actorPbr.y)/2.284+.5);
+  bool attack=actorPbr.w<2.5;
+  float3 tint=attack?float3(1,.624,.191):actorPbr.w<3.5?float3(.258,.807,.839):
+              actorPbr.w<4.5?float3(.392,.847,.258):float3(.784,.456,1);
+  float glowTime=(age-(attack?.24:.48))/.14,glow=.13+.65*exp(-glowTime*glowTime);
+  float reveal=1.12*(attack?smoothstep(.02,.14,age):smoothstep(.16,.56,age));
+  float dissolve=smoothstep(1.5,2.2,age)*1.05;
+  float noise=frac(sin(dot(floor(i.world*55),float3(12.9898,78.233,37.719)))*43758.5453);
+  float boundary=h*.75+noise*.25;
+  clip(boundary+.02-dissolve);
+  float shade=smoothstep(-.15,.75,dot(n,sun)),rim=pow(saturate(1-abs(dot(n,view))),2);
+  float3 light=lerp(lerp(float3(.55,.51,.45),float3(1.3,1.24,1.08),shade),
+                    float3(.3,.4,.48)+saturate(dot(n,sun))*.25,eyeNight.w);
+  float breakup=smoothstep(boundary-.07,boundary,dissolve)*step(.001,dissolve);
+  float3 c=lerp(tint*(rim*.55+shade*.16+.18),tex.rgb*(light+tint*glow),1-smoothstep(reveal-.06,reveal+.06,h));
+  c+=tint*(exp(-abs(h-reveal)*35)*1.5+breakup*1.4);
+  if(actorPbr.z>.5)c=lerp(c*12.92,1.055*pow(max(0,c),1.0/2.4)-.055,step(.0031308,c));
+  return float4(lerp(saturate(c),skyColor(i.p.xy/visual.zw),fogAmount(i.world)),1);
+ }
  float roughness=saturate(actorPbr.y*mr.g),metallic=saturate(actorPbr.x*mr.b),night=eyeNight.w;
  float nv=saturate(dot(n,view)),ns=saturate(dot(n,sun));
  float visibility=night>.999?1:sunVisibility(i.world,ns);

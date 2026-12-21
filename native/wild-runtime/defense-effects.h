@@ -1,0 +1,205 @@
+#pragma once
+#include "world-frame.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+struct DefenseVertex {
+    float x, y, z, r, g, b, a;
+    float nx = 0, ny = 0, nz = 0, age = 0;
+};
+
+// Two crossed ribbons keep the beam visible when viewed along either axis.
+// The endpoints follow the sampled hands, not the character's bounding box.
+inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e, bool right, float x, float y,
+                          float z) {
+    constexpr float pi = 3.14159265f;
+    const bool attack = e.kind == "cast-attack", grow = e.kind == "cast-growth",
+               multi = e.kind == "cast-multiply";
+    if ((attack && (!right || e.age >= .52f)) || (!attack && e.age >= 1.25f))
+        return;
+    const float r = attack  ? 1
+                    : grow  ? .66f
+                    : multi ? .90f
+                            : .55f,
+                g = attack  ? .81f
+                    : grow  ? .93f
+                    : multi ? .71f
+                            : .91f,
+                b = attack  ? .47f
+                    : grow  ? .55f
+                    : multi ? 1
+                            : .93f;
+    auto ray = [&](float ax, float ay, float az, float bx, float by, float bz, float alpha) {
+        float dx = bx - ax, dz = bz - az, len = std::hypot(dx, dz);
+        const float nx = len < .0001f ? 1.f : -dz / len, nz = len < .0001f ? 0.f : dx / len;
+        auto strip = [&](float sx, float sy, float sz, float opacity) {
+            DefenseVertex p{ax + sx, ay + sy, az + sz, r, g, b, opacity},
+                q{ax - sx, ay - sy, az - sz, r, g, b, opacity},
+                u{bx + sx, by + sy, bz + sz, r, g, b, opacity},
+                v{bx - sx, by - sy, bz - sz, r, g, b, opacity};
+            out.insert(out.end(), {p, q, u, u, q, v});
+        };
+        for (float width : {.065f, .022f}) {
+            const float a = width > .04f ? alpha * .19f : alpha;
+            strip(nx * width, 0, nz * width, a);
+            strip(0, width, 0, a);
+        }
+    };
+    if (attack) {
+        const float t = std::clamp((e.age - .14f) / .10f, 0.f, 1.f);
+        const float tail = std::max({0.f, t - .65f, (e.age - .24f) / .28f});
+        const float dx = e.toX - x, dy = e.toY - y, dz = e.toZ - z;
+        ray(x + tail * dx, y + tail * dy, z + tail * dz, x + t * dx, y + t * dy, z + t * dz, 1.f - tail);
+        return;
+    }
+    const float a = .7f * std::sin(pi * e.age / 1.25f);
+    if (!multi) {
+        ray(x, y, z, e.toX, e.toY, e.toZ, a);
+        return;
+    }
+    // Multiplication splits each hand's beam into three spokes as on WebGPU.
+    const float mx = e.toX + .35f * (x - e.toX), my = e.toY + .35f * (y - e.toY) + .25f,
+                mz = e.toZ + .35f * (z - e.toZ);
+    ray(x, y, z, mx, my, mz, a);
+    float t = std::clamp(e.age / .35f, 0.f, 1.f), radius = .65f * t * t * (3 - 2 * t);
+    for (int i = 0; i < 3; i++) {
+        float azimuth = (i + (right ? 3 : 0)) * pi / 3 + e.age * .5f;
+        ray(mx, my, mz, e.toX + radius * std::cos(azimuth), e.toY, e.toZ + radius * std::sin(azimuth), a);
+    }
+}
+struct DefenseTerrain {
+    struct Chunk {
+        int cx, cz;
+        std::vector<float> heights;
+    };
+    std::vector<Chunk> chunks;
+    void set(const WorldFrame &f) {
+        chunks.clear();
+        for (const auto &c : f.chunks)
+            chunks.push_back({c.cx, c.cz, c.heights});
+    }
+    float height(float x, float z, float fallback) const {
+        for (const auto &c : chunks) {
+            float u = x - c.cx * 48 + 24, v = z - c.cz * 48 + 24;
+            if (u < 0 || v < 0 || u > 48 || v > 48 || c.heights.size() != 2401)
+                continue;
+            int i = std::min(47, int(u)), j = std::min(47, int(v));
+            u -= i;
+            v -= j;
+            auto h = [&](int a, int b) { return c.heights[b * 49 + a]; };
+            // Coincide con los triángulos [a,d,b] y [b,d,c] del terreno.
+            return u + v <= 1 ? h(i, j) + (h(i + 1, j) - h(i, j)) * u + (h(i, j + 1) - h(i, j)) * v
+                              : h(i + 1, j + 1) + (h(i, j + 1) - h(i + 1, j + 1)) * (1 - u) +
+                                    (h(i + 1, j) - h(i + 1, j + 1)) * (1 - v);
+        }
+        return fallback;
+    }
+};
+inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect> &effects,
+                                                  const DefenseTerrain &terrain) {
+    std::vector<DefenseVertex> out;
+    constexpr float pi = 3.14159265359f;
+    auto tri = [&](DefenseVertex a, DefenseVertex b, DefenseVertex c) {
+        out.push_back(a);
+        out.push_back(b);
+        out.push_back(c);
+    };
+    for (const auto &e : effects) {
+        if (!(std::isfinite(e.x) && std::isfinite(e.y) && std::isfinite(e.z) && std::isfinite(e.radius) &&
+              std::isfinite(e.age) && std::isfinite(e.duration) && std::isfinite(e.toX) &&
+              std::isfinite(e.toY) && std::isfinite(e.toZ)) ||
+            e.radius <= 0 || e.radius > 100 || e.age < 0 || e.duration <= 0)
+            continue;
+        if ((e.kind == "shield" || e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") &&
+            e.age >= e.duration)
+            continue;
+        const float t = std::clamp(e.age / e.duration, 0.f, 1.f), pulse = .82f + .18f * std::sin(e.age * 3.f);
+        // A negative normalTime.w marks placement guides only. The shader offsets
+        // their depth through short meadow blades without shifting the ground hit.
+        const bool guide = e.kind == "wall" || e.kind == "aim" || e.kind == "invalid";
+        auto vertex = [guide](float x, float y, float z, float r, float g, float b, float a) {
+            return DefenseVertex{x, y, z, r, g, b, guide ? .96f : a, 0, 0, 0, guide ? -1.f : 0.f};
+        };
+        auto ground = [&](float x, float z) { return terrain.height(x, z, e.y) + .07f; };
+        auto ring = [&](float cx, float cz, float rad, float width, float r, float g, float b, float a) {
+            for (int i = 0; i < 64; i++) {
+                float q = 2 * pi * i / 64, q2 = 2 * pi * (i + 1) / 64;
+                float s = std::sin(q), c = std::cos(q), s2 = std::sin(q2), c2 = std::cos(q2);
+                float x0 = cx + s * (rad - width), z0 = cz + c * (rad - width), x1 = cx + s * (rad + width),
+                      z1 = cz + c * (rad + width), x2 = cx + s2 * (rad - width), z2 = cz + c2 * (rad - width),
+                      x3 = cx + s2 * (rad + width), z3 = cz + c2 * (rad + width);
+                auto a0 = vertex(x0, ground(x0, z0), z0, r, g, b, a),
+                     a1 = vertex(x1, ground(x1, z1), z1, r, g, b, a),
+                     a2 = vertex(x2, ground(x2, z2), z2, r, g, b, a),
+                     a3 = vertex(x3, ground(x3, z3), z3, r, g, b, a);
+                tri(a0, a1, a2);
+                tri(a2, a1, a3);
+            }
+        };
+        if (e.kind == "shield") {
+            // Beta 3 shieldDome in vfx-native.js. Build each geodesic sample once.
+            auto smooth = [](float v) {
+                float x = std::clamp(v, 0.f, 1.f);
+                return x * x * (3 - 2 * x);
+            };
+            const float radius = e.radius, scale = radius / 1.65f;
+            const float fade = smooth((e.age - .35f) / .55f) * smooth((e.duration - e.age) / .5f);
+            if (fade < .005f)
+                continue;
+            constexpr int segments = 48, rows = 17;
+            DefenseVertex points[rows + 1][segments];
+            for (int j = 0; j <= rows; j++) {
+                float lat = (pi * .5f) * j / rows, cs = std::cos(lat), sn = std::sin(lat);
+                float inv = 1.f / std::hypot(cs, sn / 1.2f);
+                for (int i = 0; i < segments; i++) {
+                    float angle = 2 * pi * i / segments, nx = cs * std::cos(angle), nz = cs * std::sin(angle);
+                    float x = e.x + radius * nx, z = e.z + radius * nz;
+                    float y = terrain.height(x, z, e.y) + .04f * scale + radius * 1.2f * sn;
+                    points[j][i] = {x,           y,           z,        123.f / 255,     207.f / 255,
+                                    184.f / 255, .65f * fade, nx * inv, sn / 1.2f * inv, nz * inv,
+                                    e.age};
+                }
+            }
+            for (int j = 0; j < rows; j++)
+                for (int i = 0; i < segments; i++) {
+                    const int next = (i + 1) % segments;
+                    tri(points[j][i], points[j][next], points[j + 1][i]);
+                    tri(points[j + 1][i], points[j][next], points[j + 1][next]);
+                }
+            ring(e.x, e.z, radius - .0225f * scale, .0225f * scale, .38f, .84f, .73f, .68f * fade);
+            ring(e.x, e.z, radius + .11f * scale, .01f * scale, .38f, .84f, .73f, .3f * fade);
+        } else if (e.kind == "wall") {
+            float dx = e.toX - e.x, dz = e.toZ - e.z, len = std::hypot(dx, dz);
+            if (len < .001f)
+                continue;
+            float nx = -dz / len * .10f, nz = dx / len * .10f;
+            int count = std::clamp(int(std::ceil(len)), 1, 256);
+            for (int i = 0; i < count; i++) {
+                float u = float(i) / count, v = float(i + 1) / count, x = e.x + dx * u, z = e.z + dz * u,
+                      X = e.x + dx * v, Z = e.z + dz * v;
+                auto a = vertex(x - nx, ground(x - nx, z - nz), z - nz, .55f, .94f, .52f, .60f),
+                     b = vertex(x + nx, ground(x + nx, z + nz), z + nz, .55f, .94f, .52f, .60f),
+                     c = vertex(X - nx, ground(X - nx, Z - nz), Z - nz, .55f, .94f, .52f, .60f),
+                     d = vertex(X + nx, ground(X + nx, Z + nz), Z + nz, .55f, .94f, .52f, .60f);
+                tri(a, b, c);
+                tri(c, b, d);
+            }
+            ring(e.x, e.z, .3f, .06f, .68f, 1.f, .6f, .8f);
+            ring(e.toX, e.toZ, .3f, .06f, .68f, 1.f, .6f, .8f);
+        } else if (e.kind == "aim" || e.kind == "invalid")
+            ring(e.x, e.z, e.radius, .075f, e.kind == "invalid" ? 1.f : .95f,
+                 e.kind == "invalid" ? .20f : .81f, e.kind == "invalid" ? .12f : .32f, .8f * pulse);
+        else if (e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") {
+            const bool attack = e.kind == "attack", grow = e.kind == "growth";
+            float phase = attack ? t : std::fmod(e.age * .35f, 1.f);
+            float fade = attack ? (1 - t) * (1 - t)
+                                : std::min(1.f, (e.duration - e.age) * 3.f) * (1 - phase) * .7f,
+                  rad = e.radius * (.15f + .85f * phase);
+            ring(e.x, e.z, rad, .07f, grow ? .42f : 1.f, grow ? 1.f : .70f, grow ? .56f : .20f, .75f * fade);
+            ring(e.x, e.z, rad * .66f, .035f, grow ? .65f : 1.f, grow ? 1.f : .9f, grow ? .68f : .45f,
+                 .48f * fade);
+        }
+    }
+    return out;
+}

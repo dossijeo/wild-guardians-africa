@@ -63,6 +63,7 @@ struct App {
         media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx,
                        suspended || loading.active || world.active);
         loading.suspend(suspended);
+        world.suspend(suspended);
     }
     void refresh() {
         auto &m = wildMenu;

@@ -1,10 +1,10 @@
 # Wild Guardians · Wild UI nativa
 
-En la fase 6 puedes entrar en un poblado, construir el primer centro, sembrar, contratar y seguir el trabajo del equipo. La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la ventana, el mundo y la interfaz. Ejecuta las reglas de Beta 3 y el motor espacial WebAssembly en un proceso local de Node.js incluido en el paquete. No hace falta navegador, WebView2, servidor ni instalar Node.js.
+En la fase 7 puedes amurallar el poblado, lanzar magias y defenderlo durante las incursiones. La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la ventana, el mundo y la interfaz. Ejecuta las reglas de Beta 3 y el motor espacial WebAssembly en un proceso local de Node.js incluido en el paquete. No hace falta navegador, WebView2, servidor ni instalar Node.js.
 
 ## Abrir el menú
 
-Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `world`, `engine` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `defense`, `world`, `engine` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
 
 - **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Elige **Ver poblado** para una visita con casas o **Terreno al azar** para un paisaje sin asentamiento, con semilla nueva. Intro sobre una cultura abre su poblado. Al terminar el jardín se crea una ranura.
 - **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.
@@ -42,10 +42,18 @@ Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La co
 1. Pulsa **Jugar** o **G**. El modo de exploración sigue disponible para terrenos libres, partidas terminadas y guardados sin los datos necesarios para reanudar.
 2. Pulsa **Construir** o **B** y señala una zona libre. También puedes pulsar **N** para usar el lugar recomendado. La cámara se acercará al centro.
 3. Pulsa **Cultivar** o **C**, elige una semilla y señala dónde quieres plantarla. Con teclado puedes usar **Tab** e **Intro** para elegir, desplazar la cámara con las flechas y pulsar **Intro** sobre el terreno marcado por la cruz. Al plantar por primera vez se abre la contratación. Suma trabajadores con **+** y confirma. Puedes ampliar el equipo con **H** mientras esté disponible.
-4. Usa **P** para pausar o continuar y **X** para alternar velocidades. **R** centra la cámara e **I** abre Información.
+4. En la barra de reproducción inferior, el botón izquierdo pausa o reanuda la partida. El derecho alterna entre 1x, 2x y 5x. También puedes usar **P** y **X**. **R** centra la cámara e **I** abre Información.
 5. Pulsa **S** o elige **Guardar copia** en el menú y espera la confirmación. Cada guardado crea otra ranura en **Continuar**. El cierre de la ventana descarta los cambios que no hayas guardado.
 
-El juego muestra los personajes con los modelos y las animaciones de Beta 3. La presentación de la recuperación parcial, los materiales y las sombras sigue en ajuste. Las reparaciones usan el movimiento de cosecha cuando falta la animación específica. La progresión de los cultivos y los daños usa etapas discretas. Quedan fuera de esta fase las herramientas de murallas y magia durante la campaña, el tutorial del guardián y la reproducción de las cinemáticas durante la partida. No se ha certificado una campaña completa de 100 noches en esta versión.
+## Defender el poblado
+
+- **Construir** o **B** después de colocar el primer centro abre la selección de centro y murallas. Elige un material y marca dos puntos sobre el terreno. El trazo muestra la dirección. El motor calcula los tramos que caben, asigna portones y cobra los tramos aceptados. La tarjeta indica el precio por tramo y el máximo según el saldo. **Esc** cancela antes del segundo punto.
+- **Magia** o **M** abre los cuatro poderes. Usa **Crecimiento** y **Multiplicar** sobre cultivos vivos durante el día. Las áreas mágicas no pueden solaparse. **Escudo** y **Ataque** se desbloquean la primera noche.
+- Pulsa la tarjeta blanca **Incursión** para enfocar una bestia. Pulsa **Ataque** y señala una bestia activa. Si ya está en el suelo debes esperar a que se recupere. El **Escudo** protege la zona elegida durante 20 segundos. Los segundos de la tarjeta indican la recarga de 90 segundos desde el lanzamiento. Si lanzas el Escudo en pausa, reanuda un instante antes de atacar.
+- Cuando **Despertar** llegue a 100, señala una planta o un muro y confirma la bendición. Una planta bendecida favorece los cultivos cercanos y deja de ser cosechable. Un muro bendecido mejora la resistencia de sus vecinos. La confirmación empieza en **Cancelar**.
+- Con teclado, **Tab** recorre las tarjetas e **Intro** selecciona. Usa el centro de pantalla para apuntar. El menú de poderes detiene el reloj. Tras elegir, el tiempo vuelve a correr salvo que hayas pausado con **P**. Si no se admite el guardado durante un impacto, espera a que el animal se recupere y pulsa **S** otra vez.
+
+El juego usa los modelos y las animaciones de Beta 3. La recuperación parcial, los materiales y las sombras siguen en ajuste. Las reparaciones usan el movimiento de cosecha cuando falta la animación específica. Los cultivos y los daños cambian por etapas. Quedan pendientes el tutorial del guardián, las cinemáticas durante la partida y la validación de una campaña completa de 100 noches.
 
 ## Biblioteca
 

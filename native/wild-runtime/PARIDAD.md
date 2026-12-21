@@ -49,10 +49,27 @@ Referencias de cámara y controles en `src/ui/wild-ui/`, especialmente `journey.
 - `wild-world-render-test` compara los píxeles de los cuatro perfiles de trabajador y cinco especies con la cámara fija al cambiar solo el tiempo del clip. Mide visibilidad y movimiento. La orientación de manos, pies, herramientas, el color y las transiciones necesitan comparación visual.
 - Para comparar la sabana usa Mapungubwe y la misma semilla de la plantilla. Contrasta los techos y los caminos, los contornos de las placas, la posición de las herramientas y el contacto con el suelo. Repite al cambiar de día y con una partida importada.
 
+## Defensa del poblado
+
+- `wild-live-test` comprueba dos cultivos con magias distintas, rechazo del solape, coste y rechazo del muro duplicado y recuperación de las defensas al reabrir el guardado.
+- `wild-defense-test` usa el ejecutable de simulación empaquetado y el guardado de Sabana del día 5 en `tests/fixtures`. Comprueba la primera publicación del escudo, el ataque al rinoceronte, las matrices durante la caída, el rechazo al guardar durante la física y el regreso al centro tras la expiración.
+- `wild-world-render-test` exige que el escudo cambie píxeles y que desaparezca sin dejar restos al expirar. Contrasta también las cuatro poses animadas del guardián. El contraste visual con WebGPU requiere la misma cámara, la misma luz y el mismo instante.
+- Para revisar el HUD, prueba en 1280 × 720, 740 × 360 y 390 × 844. Comprueba el precio de los cinco materiales, las magias bloqueadas, la recarga, el botón de incursión y el indicador de Despertar. Confirma que el segundo punto de una muralla exige una nueva pulsación y que cancelar una bendición conserva la carga.
+
+## Ventanas durante la partida
+
+Los avisos se muestran en blanco, con texto oscuro. El de incursión permite enfocar la amenaza. La barra inferior agrupa reproducción, pausa y velocidad y se mantiene centrada aunque cambien las acciones disponibles. Verificar los dos botones en cada orientación, con el reloj en marcha y detenido, y comprobar que el botón de pausa cambia al símbolo de reproducción.
+
+El pergamino y las ocho piezas del marco proceden de `src/ui/native-hud.js`. Las proporciones siguen `drawLoadingFrame` y la cabecera usa la fuente Ga Maamli. Se ha cambiado deliberadamente el interior de las tarjetas. La ilustración queda sobre un fondo de rayos y la base de madera separa el nombre del precio o del estado. El verde indica foco o selección. En contratación, el contador también indica cuántas personas se han elegido. Las ventanas muy pequeñas usan filas compactas.
+
+Al revisar Cultivar, comprobar que el orden por precio conserva la identidad de cada semilla y que al reabrir el panel Tab empieza en Mijo. En contratación, verificar el coste, la visibilidad de los controles y la conservación del equipo tras un rechazo. En Magias, comparar el bloqueo inicial con los segundos de recarga del escudo tras usarlo. El control de geometría cubre 1280 × 720, 740 × 360, 390 × 844, 360 × 640 y 320 × 320. Revisar también las imágenes en el ejecutable.
+
 ## Diferencias que siguen abiertas
 
 - El paisaje cubre 25 sectores fijos. Los objetos usan su albedo original sin el conjunto completo de materiales cercanos. El agua, el cielo y las sombras requieren comparación visual. Faltan la animación de puertas y daños, las transiciones de cultivo del mundo y los restos de centros derribados. Se conservan las huellas parcialmente superpuestas de dos pares de edificios del poblado etíope en cinco biomas.
-- La simulación se activa bajo demanda y admite copias con checkpoint de la autoridad nativa. Faltan la interfaz de magia, las defensas, el tutorial, el flujo completo de eventos y el control de una campaña larga. No se reanuda una caída con física activa.
+- Las murallas usan segmentos rectos definidos por dos puntos. La previsión del trazo no calcula obstáculos ni precio final. El apuntado por proyección no distingue todas las oclusiones. Tras lanzar el escudo, el ataque requiere que avance el reloj para confirmar la nueva ruta.
+- El guardián usa los gestos esqueléticos del GLB, sin mezcla facial, vórtice completo ni ritual de bendición. Sin origen confirmado, el lanzamiento se presenta junto al objetivo. Los pulsos, partículas, sonidos y sombras siguen siendo aproximaciones. El cliente carga las voces de efecto bajo demanda y mezcla hasta cuatro a la vez.
+- Faltan el tutorial, el flujo completo de eventos y el control de una campaña larga. No se reanuda una caída con física activa.
 - El render de personajes adapta las curvas de color y los contornos de WebGPU. Aproxima la reflexión del cielo y el relleno del pelaje oscuro. Los personajes tienen sombra de contacto, con proyección suave sobre el suelo y la vegetación para hasta 12 actores. Las sombras solares de las mallas estáticas se calculan por separado.
 - Cultivos cambia de malla por etapas. Destrucción aproxima el derrumbe por grupos y Bastión cubre una parte de las herramientas del editor. Queda comparar las transiciones, la fragmentación y los portones con los laboratorios web. Los guardados nativos de laboratorio usan su propio formato.
 - Queda contrastar la accesibilidad con lector de pantalla, el escalado de pantalla, el tacto físico y la fidelidad de sonido en el dispositivo final.

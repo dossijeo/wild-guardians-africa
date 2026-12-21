@@ -16,12 +16,25 @@ import {animalPose} from 'game/src/rendering/animal-actions.js';
 import workforce from 'game/public/content/worker-actions.json';
 import {BALANCE as balance} from 'game/src/simulation/balance.js';
 import villages from 'game/public/content/villages.json';
+import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
+import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
+import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
 
 // The simulation may request only its own immutable local physics data.
 const allowed=new Set(['/content/worker-center-templates.json','/content/destruction.json',
  '/content/guardian/recovery/recovery.json','/content/guardian/recovery/recovery.bin',
  '/content/guardian/ragdoll-fallback/falls.json','/content/guardian/ragdoll-fallback/falls.bin']);
+const rigs=new Map(['warthog','lion','rhino','buffalo','hyena'].map(species=>[ANIMAL_ACTIONS.animals[species].url,species]));
+const decoded=new Map();
 globalThis.fetch=async name=>{
+ const species=rigs.get(name);
+ if(species){
+  if(!decoded.has(species)){
+   const bytes=readFileSync(join(__dirname,'content','character-preview',species,'preview.glb'));
+   decoded.set(species,decodeCharacterPreview(bytes));
+  }
+  return new Response(await decoded.get(species));
+ }
  if(!allowed.has(name))throw Error('Missing local simulation resource: '+String(name).slice(0,128));
  return new Response(readFileSync(join(__dirname,name)));
 };
@@ -71,11 +84,18 @@ async function begin(snapshot){
  authority=createSimulationAuthority(wasm,text,chunkKeys,{...options,presentation:'none',nativeWorkerLifecycle:true});
  if(options.nativeBootstrap)authority.verifyNativeBootstrap(options.nativeBootstrap);
  const structureTemplates=await loadAuthoredCenterTemplates(state);
- await authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates});
+ await authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates,shareSpeciesClips:true,shareAdmissionSource:true});
 }
-function execute(command){
- return executeWithDrawClock(authority,{...command,sequence:++sequence});
+async function execute(command){
+ const ordered={...command,sequence:sequence+1};
+ if(command.kind==='castAttack')await authority.prepareBeastAttack(ordered);
+ if(['placeStructure','buildWallChain','castShield','bless'].includes(command.kind))
+  await authority.beginNativeStructureCommand(ordered);
+ const reply=await executeWithDrawClock(authority,ordered);
+ sequence=ordered.sequence;
+ return reply;
 }
+let palettes=[],gesture=null;
 function view(note='',extra={}){
  const s=game,center=s.structures.find(x=>x.kind==='center'&&x.status==='intact');
  const {n,d}=s.ledger.balance;
@@ -87,7 +107,8 @@ function view(note='',extra={}){
   center:!!center,hiring:s.pauses.includes('hiring'),extra:!!center&&s.hiringPaidDay===s.day&&!s.raid&&s.time<300,
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
-  raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:actors(s),result:s.result,placed,note,...extra};
+  raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:actors(s),result:s.result,placed,note,
+  defense:defenseView(s),palettes,gesture,...extra};
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
@@ -110,10 +131,15 @@ async function submit(input){
      centerId:game.structures.find(c=>c.kind==='center'&&c.status==='intact')?.id};
    break;
   }
+  case 'shield':case 'attack':case 'growth':case 'multiply':case 'bless':case 'wall':
+   command=defenseCommand(game,input,id);
+   if(!command)return view('target-unavailable');
+   break;
   case 'save':{
    const result=await execute({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
    const saved=prepareWorkerCheckpoint(result,{slotId:game.slotId,policy:{nativeAuthority:true},savedAt:Date.now()});
-   if(!saved.saved||!saved.state.workerNativeAuthorityCheckpoint)return view('save-unavailable');
+   if(!saved.saved||!saved.state.workerNativeAuthorityCheckpoint||saved.state.workerPhysicsCheckpoint)
+    return view('save-unavailable');
    const text=JSON.stringify({...saved.state,slotId:randomUUID()});
    savedNativeAuthorityOptions(text);
    return view('',{save:text});
@@ -126,7 +152,14 @@ async function submit(input){
   reply=await execute({kind:'openInitialHiring'});
   game=JSON.parse(reply.liveSnapshot??reply.snapshot);
  }
- return view(reply.rejection|| (reply.value===false?'rejected':''));
+ palettes=await confirmedPalettes(reply,game);
+ // Start a gesture only for an accepted command, never when reopening a save.
+ for(const {type,kind,presentation} of reply.events??[]){
+  if(type==='SpellActivated'&&presentation?.contact)
+   gesture={kind,at:presentation.elapsed,origin:presentation.origin??null,contact:presentation.contact};
+ }
+ if(gesture&&game.elapsed-gesture.at>=2.2)gesture=null;
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{cues:defenseCues(reply.events,game)});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.
@@ -156,4 +189,4 @@ async function main(){
 main().catch(error=>{
  publish({error:String(error?.message||error).slice(0,512)});
  process.exitCode=1;
-}).finally(()=>authority?.dispose());\n
+}).finally(()=>authority?.dispose());

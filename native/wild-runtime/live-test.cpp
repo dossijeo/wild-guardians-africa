@@ -81,6 +81,44 @@ static void test() {
           "Checkpoint did not restore");
     auto later = run(host, {{"action", "advance"}, {"seconds", .15}});
     check(later.at("elapsed") > s.at("elapsed"), "Resumed clock did not advance");
+    const auto &defense = later.at("defense");
+    check(defense.at("canWall") && defense.at("enabled") == Json::array({false, true, true, false}),
+          "Daytime defense permissions");
+    auto plant = defense.at("crops").at(0).at(0);
+    auto growth = run(host, {{"action", "growth"}, {"targetId", plant}});
+    check(growth.at("note") == "" && growth.at("defense").at("effects").at(0).at(0) == "growth",
+          "Growth must target a live crop");
+    auto overlap = run(host, {{"action", "multiply"}, {"targetId", plant}});
+    check(overlap.at("note") != "" &&
+              overlap.at("defense").at("effects") == growth.at("defense").at("effects") &&
+              overlap.at("cues").empty(),
+          "Overlap charged or replayed a cue");
+    const auto x = point.at("x").get<double>(), z = point.at("z").get<double>();
+    auto field = run(host, {{"action", "plant"}, {"x", x - 6}, {"z", z - 6}, {"crop", 0}});
+    check(field.at("defense").at("crops").size() == 2, "Second plot unavailable");
+    auto multiply =
+        run(host, {{"action", "multiply"}, {"targetId", field.at("defense").at("crops").back().at(0)}});
+    check(multiply.at("note") == "" && multiply.at("defense").at("effects").size() == 2,
+          "Multiply on separate crop");
+    Json chain = {{"action", "wall"}, {"material", 1}, {"startX", x},
+                  {"startZ", z + 6},  {"x", x + 4.4},  {"z", z + 6}};
+    auto built = run(host, chain);
+    const auto price = defense.at("cost").at(1).get<int>();
+    check(built.at("note") == "" && built.at("placed").at("structures").size() == 4 &&
+              built.at("money") == field.at("money").get<double>() - 3 * price &&
+              built.at("cues") == Json::array({"build_wood"}),
+          "Expected three paid palisade segments");
+    auto duplicate = run(host, chain);
+    check(duplicate.at("note") != "" && duplicate.at("money") == built.at("money") &&
+              duplicate.at("placed") == built.at("placed") && duplicate.at("cues").empty(),
+          "Duplicate wall changed state");
+    run(host, {{"action", "advance"}, {"seconds", .15}});
+    auto defended = run(host, {{"action", "save"}});
+    host.close();
+    host.open();
+    auto restored = run(host, {{"action", "start"}, {"snapshot", defended.at("save")}});
+    check(restored.at("defense") == defended.at("defense") && restored.at("placed") == defended.at("placed"),
+          "Defenses changed after loading");
     host.close();
     profile.erase(second.id);
     profile.erase(fresh.id);
@@ -99,4 +137,4 @@ int main() {
         SDL_Quit();
         return 1;
     }
-}\n
+}

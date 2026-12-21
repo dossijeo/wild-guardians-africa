@@ -264,6 +264,7 @@ int main() {
     check(c.action == "play", "play action");
     c.action.clear();
     c.live.active = true;
+    c.live.canCenter = true;
     c.live.extra = true;
     check(!c.bloqueaReloj(), "clock runs during exploration");
     for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
@@ -271,6 +272,18 @@ int main() {
         viewportH = size.second;
         c.resize(viewportW, viewportH);
         geometry("live geometry");
+        auto controls = c.testControls();
+        auto pause = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 11; });
+        auto speed = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 12; });
+        check(pause != controls.end() && speed != controls.end() &&
+                  (*pause)[1] + (*pause)[3] == (*speed)[1] && (*pause)[1] + 72 == viewportW * .5f,
+              "centered player has adjacent pause and speed controls");
+        touchPress(11);
+        check(c.action == "pause", "touch toggles playback");
+        c.action.clear();
+        touchPress(12);
+        check(c.action == "speed", "touch adjusts playback speed");
+        c.action.clear();
     }
     viewportW = 1280;
     viewportH = 720;
@@ -299,7 +312,21 @@ int main() {
     c.action.clear();
     key(c, SDLK_C);
     check(c.bloqueaReloj(), "crop chooser blocks clock");
-    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+    const int sorted[] = {40, 42, 43, 44, 46, 41, 45, 47};
+    auto choices = c.testControls();
+    check(choices.size() == 9, "all eight crops and close");
+    for (size_t n = 0; n < 8 && n < choices.size(); n++)
+        check(choices[n][0] == sorted[n], "price order preserves crop identities");
+    key(c, SDLK_TAB);
+    key(c, SDLK_TAB);
+    key(c, SDLK_ESCAPE);
+    key(c, SDLK_C);
+    key(c, SDLK_TAB);
+    key(c, SDLK_RETURN);
+    check(!c.bloqueaReloj() && c.crop == 0, "reopening a picker starts at its first card");
+    key(c, SDLK_ESCAPE);
+    key(c, SDLK_C);
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
         viewportW = size.first;
         viewportH = size.second;
         c.resize(viewportW, viewportH);
@@ -319,7 +346,7 @@ int main() {
     c.action.clear();
     key(c, SDLK_H);
     check(c.bloqueaReloj(), "additional hiring blocks clock");
-    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
         viewportW = size.first;
         viewportH = size.second;
         c.resize(viewportW, viewportH);
@@ -367,7 +394,7 @@ int main() {
     c.live.hiring = true;
     c.update(.01f);
     check(c.bloqueaReloj(), "mandatory hiring blocks clock");
-    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
         viewportW = size.first;
         viewportH = size.second;
         c.resize(viewportW, viewportH);
@@ -451,9 +478,48 @@ int main() {
     check(c.back, "explicit confirmation returns");
     c.back = false;
 #ifndef WORLD_UI_TEST_CAPTURE
-    for (const char *id :
-         {"hud-clock", "hud-money", "hud-days", "hud-menu", "hud-home-landscape", "hud-build-landscape",
-          "hud-grow-landscape", "hud-home-portrait", "hud-build-portrait", "hud-grow-portrait"})
+    for (const char *id : {"hud-clock",
+                           "hud-money",
+                           "hud-days",
+                           "hud-menu",
+                           "hud-home-landscape",
+                           "hud-build-landscape",
+                           "hud-grow-landscape",
+                           "hud-home-portrait",
+                           "hud-build-portrait",
+                           "hud-grow-portrait",
+                           "hud-magic-landscape",
+                           "hud-magic-portrait",
+                           "hud-raid",
+                           "notice",
+                           "player",
+                           "play-icon",
+                           "pause-icon",
+                           "forward-icon",
+                           "hud-energy",
+                           "energy-ready",
+                           "sheet-card",
+                           "sheet-chosen",
+                           "sheet-title",
+                           "frame_center",
+                           "frame_tr",
+                           "hud-coin",
+                           "hud-center",
+                           "crew-card",
+                           "crew-chosen",
+                           "sheet-plus",
+                           "sheet-minus",
+                           "energy-base",
+                           "energy-fill",
+                           "spell0",
+                           "spell1",
+                           "spell2",
+                           "spell3",
+                           "defense-wall0",
+                           "defense-wall1",
+                           "defense-wall2",
+                           "defense-wall3",
+                           "defense-wall4"})
         check(ui.entries.count(id) == 1, "HUD atlas sprite exists");
     for (int i = 0; i < 4; i++)
         check(ui.entries.count("hud-portrait" + std::to_string(i)) == 1, "hiring portrait exists");
@@ -464,6 +530,149 @@ int main() {
     check(ui.vertices.size() > 180, "live HUD draws with real WildUI");
 #endif
     check(g.day == 73 && g.money == 626 && g.time == 0, "live HUD does not mutate campaign");
+    c.resize(1280, 720);
+    c.live.center = true;
+    c.live.canCenter = true;
+    c.live.canWall = true;
+    c.live.capacity = {3, 3, 3, 3, 3};
+    c.live.cost = {10, 20, 35, 55, 80};
+    press(13);
+    geometry("build chooser");
+    press(101);
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("wall materials");
+        renderBounds();
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    press(122);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    ground.button.button = SDL_BUTTON_LEFT;
+    ground.button.x = 640;
+    ground.button.y = 360;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action.empty(), "first wall point only");
+    SDL_Event hover{};
+    hover.type = SDL_EVENT_MOUSE_MOTION;
+    hover.motion.x = 730;
+    hover.motion.y = 360;
+    c.event(hover);
+    auto markers = c.preview();
+    check(markers.size() == 2 && markers.back().kind == "wall" && markers.back().toX != markers.back().x,
+          "wall stroke follows pointer");
+    check(c.action.empty(), "hover cannot spend");
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    ground.button.x = 650;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "wall" && c.material == 2, "wall second point action");
+    c.action.clear();
+    c.live.unlocked = {true, true, true, true};
+    c.live.enabled = {true, true, true, true};
+    press(21);
+    for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}, {360, 640}, {320, 320}}) {
+        viewportW = size.first;
+        viewportH = size.second;
+        c.resize(viewportW, viewportH);
+        geometry("magic chooser");
+        renderBounds();
+    }
+    viewportW = 1280;
+    viewportH = 720;
+    c.resize(viewportW, viewportH);
+    c.live.cooldown = 3;
+    press(110);
+    check(c.bloqueaReloj(), "cooldown blocks shield selection");
+    c.live.cooldown = 0;
+    press(110);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    ground.button.x = 640;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "shield", "shield area action");
+    c.action.clear();
+    LiveTarget target;
+    target.id = "plant-1";
+    target.x = c.camera.x;
+    target.y = c.camera.y;
+    target.z = c.camera.z;
+    target.radius = 1;
+    target.eligible = true;
+    c.live.crops = {target};
+    press(21);
+    press(111);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "growth" && c.targetId == "plant-1", "growth targets eligible crop");
+    c.action.clear();
+    press(21);
+    press(112);
+    c.live.enabled[2] = false;
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action.empty(), "disabled spell is rechecked at impact");
+    key(c, SDLK_ESCAPE);
+    c.live.enabled[2] = true;
+    target.id = "beast-1";
+    c.live.beasts = {target};
+    c.live.raid = true;
+    geometry("raid badge");
+    renderBounds();
+    key(c, SDLK_M);
+    geometry("magic");
+    press(113);
+    c.live.beasts.front().eligible = false;
+    check(c.preview().empty(), "no targeting marker for an unavailable beast");
+    c.live.beasts.front().eligible = true;
+    markers = c.preview();
+    check(markers.size() == 1 && markers.front().kind == "aim" && markers.front().x == target.x,
+          "aim follows the beast");
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action == "attack" && c.targetId == "beast-1", "attack targets eligible beast");
+    c.action.clear();
+    target.id = "wall-1";
+    c.live.blessings = {target};
+    c.live.canBless = true;
+    press(23);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    check(c.action.empty() && c.bloqueaReloj(), "blessing requires confirmation");
+    key(c, SDLK_RETURN);
+    check(c.action.empty(), "blessing defaults to cancel");
+    press(23);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    c.live.canBless = false;
+    press(131);
+    check(c.action.empty(), "a charge lost during confirmation is not spent");
+    c.live.canBless = true;
+    press(23);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    c.event(ground);
+    ground.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    c.event(ground);
+    press(131);
+    check(c.action == "bless" && c.targetId == "wall-1", "blessing only after confirmation");
+    c.action.clear();
     WorldFrame village = f;
     village.items.push_back({});
     g.biome = 0;

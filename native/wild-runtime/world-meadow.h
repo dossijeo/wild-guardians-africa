@@ -230,4 +230,4 @@ struct Meadow {
                         beds[k].push_back(std::move(tile[k]));
             }
     }
-};\n
+};

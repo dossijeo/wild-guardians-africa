@@ -110,4 +110,4 @@ class LivePipe {
         }
         return false;
     }
-};\n
+};

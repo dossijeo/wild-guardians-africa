@@ -26,7 +26,7 @@ function sources(root) {
   const match=hud.match(/^const ASSETS=(\{[^\r\n]+\});/m);
   if(!match) throw Error("Missing HUD artwork catalogue");
   const hudAssets=JSON.parse(match[1]);
-  const names=["frame_top","frame_bottom","frame_left","frame_right","frame_tl","frame_tr","frame_bl","frame_br"];
+  const names=["frame_center","frame_top","frame_bottom","frame_left","frame_right","frame_tl","frame_tr","frame_bl","frame_br"];
   const loadingFrames=Object.fromEntries(names.map(name=>{if(!hudAssets[name]?.src)throw Error("Missing frame "+name);return [name,asset(hudAssets[name].src)];}));
   const loadingGarden=asset("/assets/ui/loading-ornament-v2.webp");
   return { acts, library, loadingFrames, loadingGarden, fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [source, hudSource, path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
@@ -92,7 +92,7 @@ async function main() {
   if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
-  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
+  const inputs = [require.resolve('./hud-art.cjs'),...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
   const nativeHud = path.join(root, "src/ui/native-hud.js");
   const thumbnails = path.join(root,"public/content/crop-thumbnails.json");
   const rules = path.join(root,"content/balance/balance_confirmado.json");
@@ -109,6 +109,27 @@ async function main() {
                     "home_portrait","build_portrait","grow_portrait"])
     sprite(id.replace("_","-"), assets[id].src, 384);
   sprite("energy", assets.magic_icon.src, 120);
+  sprite("coin",assets.coin.src,80);
+  sprite("center",assets.build_icon.src,224);
+  // Phase 7: use the same authored UI images and material order as Web.
+  sprite("raid",assets.event2.src,128);
+  for (const id of ["magic_landscape","magic_portrait"])
+    sprite(id.replace("_","-"), assets[id].src, 384);
+  const wallFile = path.join(root,"public/content/walls.json");
+  const wallCatalog = JSON.parse(fs.readFileSync(wallFile,"utf8"));
+  const balance = JSON.parse(fs.readFileSync(rules,"utf8"));
+  const expectedWalls = ["zarzas","empalizada","adobe","reforzado","piedra"];
+  const expectedSpells = ["shield","growth","multiply","attack"];
+  if (balance.walls.map(x=>x.id).join() !== expectedWalls.join() || balance.spells.map(x=>x.id).join() !== expectedSpells.join()) throw Error("Defense order changed");
+  inputs.push(wallFile);
+  const defenseWalls=expectedWalls.map(id=>{
+    const url=wallCatalog.icons?.[id];
+    if(typeof url!=="string"||!/^\/assets\/[a-f0-9]+\.webp$/.test(url))throw Error("Missing wall icon "+id);
+    const file=path.join(root,"public",url.slice(1));inputs.push(file);return file;
+  });
+  const defenseSpells=expectedSpells.map((_,i)=>{
+    const file=path.join(root,"public/content",`spell-${i}.svg`);inputs.push(file);return file;
+  });
   ["young_man","young_woman","older_man","older_woman"].forEach((key,i) =>
     sprite("portrait"+i,assets["npc_"+key].src,240));
   JSON.parse(fs.readFileSync(rules,"utf8")).crops.forEach(({id},i) => sprite("crop"+i,crops[id],224));
@@ -149,15 +170,35 @@ async function main() {
   await raw("panel", panel());
   await raw("help", help());
   await raw("focus", focus());
+  const art=require('./hud-art.cjs');
+  await art.panels(raw);
+  for(const [id,file] of Object.entries(src.loadingFrames))await raw(id,await sharp(file).ensureAlpha().png().toBuffer());
   for (const {id,file,size} of hud) {
-    if (id.startsWith("hud-portrait")) {
-      // Frame the complete square portrait. Keep the hair and chin inside the rim.
-      const clip = svg(240,240,'<rect x="7" y="7" width="226" height="226" rx="50" fill="#fff"/>');
-      const rim = svg(240,240,'<defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#ffe69d"/><stop offset=".48" stop-color="#b7772c"/><stop offset=".8" stop-color="#774520"/><stop offset="1" stop-color="#f2bc64"/></linearGradient></defs><rect x="7" y="7" width="226" height="226" rx="50" stroke="#351c13" stroke-width="13" fill="none"/><rect x="7" y="7" width="226" height="226" rx="50" stroke="url(#metal)" stroke-width="8" fill="none"/>');
-      await raw(id,await sharp(file).resize(240,240,{fit:"contain",background:"#f5eadd"})
-        .ensureAlpha().composite([{input:clip,blend:"dest-in"},{input:rim}]).png().toBuffer());
-    } else await raw(id, await sharp(file).resize(size,size,{fit:"inside",withoutEnlargement:true}).png().toBuffer());
+    if(id.startsWith("hud-portrait"))await raw(id,await art.medal(sharp,file,null,1.12));
+    else if(id==="hud-center"||id.startsWith("hud-crop"))await raw(id,await sharp(file).resize(224,224,{fit:"contain",background:"#00000000"}).png().toBuffer());
+    else await raw(id,await sharp(file).resize(size,size,{fit:"inside",withoutEnlargement:true}).png().toBuffer());
   }
+  // Match the layered plaque and meter in wild-ui/hud-art.js. Keep the
+  // charge separate so it can fill progressively without rebuilding the atlas.
+  for (const ready of [false,true]) {
+    const [top,mid,bottom,edge]=ready?["#71481f","#30203d","#542550","#ffcd54"]:["#664133","#35203a","#2e1927","#d7a460"];
+    await raw(ready?"energy-ready":"energy-base",Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="522" height="168" viewBox="0 0 174 56">
+      <defs>
+        <linearGradient id="frame" x2="0" y2="1"><stop stop-color="#fff5da"/><stop offset=".33" stop-color="${edge}"/><stop offset=".67" stop-color="#98501f"/><stop offset="1" stop-color="${edge}"/></linearGradient>
+        <linearGradient id="body" x2="0" y2="1"><stop stop-color="${top}"/><stop offset=".5" stop-color="${mid}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
+      </defs>
+      <rect width="174" height="56" rx="16" fill="#20141c"/>
+      <rect x="1.3" y="1.3" width="171.4" height="53.4" rx="15" fill="url(#frame)"/>
+      <rect x="2.7" y="2.7" width="168.6" height="50.6" rx="14" fill="url(#body)"/>
+      <rect x="53" y="26" width="110" height="17" rx="8" fill="#1a1025" stroke="${edge}" stroke-width="1"/>
+    </svg>`));
+  }
+  await raw("energy-fill",Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="324" height="45" viewBox="0 0 108 15">
+    <defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cbff"/><stop offset=".45" stop-color="#ba5ad9"/><stop offset="1" stop-color="#7135cc"/></linearGradient></defs>
+    <rect width="108" height="15" rx="7" fill="url(#g)"/></svg>`));
+  for(let i=0;i<defenseWalls.length;i++)await raw("defense-wall"+i,await art.medal(sharp,defenseWalls[i],null,1.12));
+  const runes=[['#599eae','#103e57'],['#77a13a','#234319'],['#9867af','#441f53'],['#e87928','#7a2814']];
+  for(let i=0;i<defenseSpells.length;i++)await raw('spell'+i,await art.medal(sharp,defenseSpells[i],runes[i],.8));
   // Original loading artwork. The screen places the garden at 3:1;
   // the cancel frame is composed once at four times the 150x56 reference.
   await raw("loading-garden", await sharp(src.loadingGarden).resize(960,320,{fit:"fill"}).png().toBuffer());

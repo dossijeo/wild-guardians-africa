@@ -2,6 +2,7 @@
 #include "world-controls.h"
 #include "world-renderer.h"
 #include "live-pipe.h"
+#include "defense-sound.h"
 #include <json.hpp>
 #include <optional>
 
@@ -10,6 +11,8 @@
 class LiveWorld {
     using Json = nlohmann::json;
     LivePipe pipe;
+    DefenseSound sounds;
+    std::vector<WorldEffect> effects;
     Profile profile;
     std::vector<WorldActor> before, after, visible;
     std::string sent;
@@ -25,6 +28,77 @@ class LiveWorld {
     void send(Json request) {
         sent = request.at("action").get<std::string>();
         pipe.send(request.dump());
+    }
+    void defense(LiveHud &h, const WorldFrame &frame, const Json &d) {
+        d.at("unlocked").get_to(h.unlocked);
+        d.at("enabled").get_to(h.enabled);
+        d.at("capacity").get_to(h.capacity);
+        d.at("cost").get_to(h.cost);
+        h.canCenter = d.at("canCenter");
+        h.canWall = d.at("canWall");
+        h.canBless = d.at("canBless");
+        h.cooldown = d.at("cooldown");
+        auto targets = [&](const char *name, std::vector<LiveTarget> &list) {
+            list.clear();
+            for (const auto &row : d.at(name)) {
+                LiveTarget t;
+                t.id = row.at(0);
+                t.x = row.at(1);
+                t.z = row.at(2);
+                t.y = frame.heightAt(t.x, t.z);
+                t.radius = row.at(3);
+                t.eligible = row.at(4);
+                if (std::isfinite(t.y))
+                    list.push_back(std::move(t));
+            }
+        };
+        targets("beasts", h.beasts);
+        targets("crops", h.crops);
+        targets("blessings", h.blessings);
+        effects.clear();
+        for (const auto &v : d.at("effects")) {
+            WorldEffect e;
+            e.kind = v.at(0);
+            e.x = v.at(1);
+            e.z = v.at(2);
+            e.y = frame.heightAt(e.x, e.z);
+            e.radius = v.at(3);
+            e.age = v.at(4);
+            e.duration = v.at(5);
+            if (std::isfinite(e.y))
+                effects.push_back(std::move(e));
+        }
+    }
+    void summon(const Json &gesture, const WorldFrame &frame) {
+        if (gesture.is_null())
+            return;
+        const auto age = float(elapsed - gesture.at("at").get<double>());
+        if (age < 0 || age >= 2.2f)
+            return;
+        const auto &contact = gesture.at("contact");
+        const auto &origin = gesture.at("origin");
+        const auto kind = gesture.at("kind").get<std::string>();
+        WorldActor spirit;
+        spirit.id = "summoned-guardian";
+        spirit.model = "guardian";
+        spirit.clip = kind == "shield"     ? "Spell_Shield"
+                      : kind == "growth"   ? "Spell_Grow"
+                      : kind == "multiply" ? "Spell_Multiply"
+                                           : "Spell_Attack";
+        const float tx = contact.at("x"), tz = contact.at("z"), ty = contact.at("y");
+        // The attack carries its exact origin. A ground cast without a pointer
+        // witness places the presentation beside the confirmed contact.
+        spirit.x = origin.is_null() ? tx - 2.f : origin.at("x").get<float>();
+        spirit.z = origin.is_null() ? tz + 2.f : origin.at("z").get<float>();
+        spirit.y =
+            origin.is_null() ? frame.heightAt(spirit.x, spirit.z) + 2.25f : origin.at("y").get<float>();
+        if (!std::isfinite(spirit.y))
+            return;
+        spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
+        spirit.time = age;
+        spirit.scale = 2.4f;
+        after.push_back(spirit);
+        effects.push_back({"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, age, 2.2f, tx, ty, tz});
     }
     void receive(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j) {
         auto &h = controls.live;
@@ -46,6 +120,10 @@ class LiveWorld {
         h.center = j.at("center");
         h.extra = j.at("extra");
         h.raid = j.at("raid");
+        defense(h, frame, j.at("defense"));
+        if (j.contains("cues"))
+            for (const auto &cue : j.at("cues"))
+                sounds.play(cue.get<std::string>());
         const auto at = j.at("elapsed").get<double>();
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;
@@ -59,11 +137,25 @@ class LiveWorld {
                 message(h, "No se puede guardar en este instante", "Cannot save at this moment");
             else if (sent == "hire" || sent == "extra")
                 message(h, "Revisa el equipo y el presupuesto", "Check your crew and budget");
+            else if (sent == "attack")
+                message(h, "Elige una bestia activa en pie", "Select an active standing beast");
+            else if (note == "target-unavailable")
+                message(h, "Objetivo ya no disponible", "Target no longer available");
+            else if (sent == "shield")
+                message(h, "Elige un área despejada para el escudo", "Choose a clear area for the shield");
+            else if (sent == "growth" || sent == "multiply" || sent == "bless")
+                message(h, note == "rejected" ? "Ese objetivo no admite esta magia" : note.c_str(),
+                        "This target cannot receive that power");
+            else if (sent == "wall")
+                message(h, "Revisa el trazado del muro y el saldo", "Check the wall path and your budget");
             else if (note.find("saldo") != std::string::npos || note.find("dinero") != std::string::npos)
                 message(h, "Saldo insuficiente", "Insufficient funds");
             else
                 message(h, "Ese lugar no está disponible", "That spot is unavailable");
-        }
+        } else if (sent == "wall")
+            message(h, "Muralla construida", "Wall built");
+        else if (sent == "bless")
+            message(h, "Bendición aplicada", "Blessing applied");
         if (j.contains("save")) {
             try {
                 profile.saveCopy(j.at("save").get<std::string>());
@@ -93,9 +185,20 @@ class LiveWorld {
             if (a.size() > 7)
                 actor.recoveryExit = a.at(7);
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
+            for (const auto &pose : j.at("palettes")) {
+                if (pose.at(0) != actor.id)
+                    continue;
+                actor.x = pose.at(1);
+                actor.y = pose.at(2);
+                actor.z = pose.at(3);
+                actor.yaw = 0;
+                pose.at(4).get_to(actor.bones);
+                break;
+            }
             if (std::isfinite(actor.y))
                 after.push_back(actor);
         }
+        summon(j.at("gesture"), frame);
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's
         // structures and living plants change between consecutive commands.
@@ -131,7 +234,8 @@ class LiveWorld {
         for (auto &a : visible) {
             auto prev =
                 std::find_if(before.begin(), before.end(), [&](const auto &b) { return a.id == b.id; });
-            if (prev == before.end() || std::hypot(a.x - prev->x, a.z - prev->z) > 4)
+            if (prev == before.end() || a.model == "guardian" || !a.bones.empty() || !prev->bones.empty() ||
+                std::hypot(a.x - prev->x, a.z - prev->z) > 4)
                 continue;
             const float tail = 1 - blend;
             a.x += (prev->x - a.x) * tail;
@@ -157,7 +261,10 @@ class LiveWorld {
     }
 
   public:
+    void suspend(bool paused) { sounds.suspend(paused); }
     void close() {
+        sounds.close();
+        effects.clear();
         pipe.close();
         before.clear();
         after.clear();
@@ -169,8 +276,9 @@ class LiveWorld {
         stopped = false;
         notice = 0;
     }
-    void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, LiveHud &h) {
+    void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, float gain, LiveHud &h) {
         close();
+        sounds.open(gain);
         english = en;
         profile = std::move(storage);
         units = 0;
@@ -222,9 +330,16 @@ class LiveWorld {
                     return;
                 }
                 h.busy = true;
+                if (action == "wall")
+                    SDL_Log("Wall material=%d from=(%.2f,%.2f) to=(%.2f,%.2f)", controls.material,
+                            controls.startX, controls.startZ, controls.pointX, controls.pointZ);
                 queued = {{"action", action},
                           {"x", controls.pointX},
                           {"z", controls.pointZ},
+                          {"startX", controls.startX},
+                          {"startZ", controls.startZ},
+                          {"material", controls.material},
+                          {"targetId", controls.targetId},
                           {"crop", controls.crop},
                           {"crew", controls.crew}};
             }
@@ -264,6 +379,9 @@ class LiveWorld {
             fail(h, e);
         }
         interpolate(frame, info || h.paused ? 0 : dt);
+        auto overlay = info ? std::vector<WorldEffect>{} : controls.preview();
+        overlay.insert(overlay.end(), effects.begin(), effects.end());
+        renderer.effects(overlay);
         return renderer.update(visible, frame.night, changed ? &frame.items : nullptr);
     }
-};\n
+};

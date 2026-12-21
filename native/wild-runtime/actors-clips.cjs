@@ -86,4 +86,4 @@ function readClip(actor, entry) {
   };
 }
 
-module.exports = {workers, animals, workerDirectories, attacks, clipPaths, readClip};\n
+module.exports = {workers, animals, workerDirectories, attacks, clipPaths, readClip};

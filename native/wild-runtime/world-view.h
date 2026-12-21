@@ -42,10 +42,11 @@ class WorldView {
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
-        live.open(card.game, *frame, profile, settings.english, controls.live);
+        live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live);
         active = true;
         elapsed = 0;
     }
+    void suspend(bool paused) { live.suspend(paused); }
     void close() {
         live.close();
         worker.cancel();

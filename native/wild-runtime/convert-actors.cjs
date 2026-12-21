@@ -1,6 +1,6 @@
 'use strict';
 
-// WGA1 converter, private draft. Requires verification after the LONG run.
+// WGA1 skeletal animation and texture converter.
 // node convert-actors.cjs --inputs <repository-root>
 // node convert-actors.cjs <repository-root> <world/actors-output-directory>
 const fs = require('node:fs');
@@ -43,6 +43,9 @@ function plan(id) {
   return {id, dir, base, pkg, glb, mapping, materialDoc, clips};
 }
 const plans = [...workers, ...animals].map(plan);
+add(require.resolve('./bake-guardian.cjs'));
+plans.push({id:'guardian',glb:add(path.join(publicRoot,'content/guardian/guardian.glb')),
+  hands:add(path.join(root,'src/rendering/guardian-hand-emitters.js'))});
 if (inputsOnly) {
   process.stdout.write(JSON.stringify([...inputs]) + '\n');
 } else {
@@ -62,13 +65,13 @@ async function main() {
 
   for (const p of plans) {
     const bytes = fs.readFileSync(p.glb);
-    if (crypto.createHash('sha256').update(bytes).digest('hex') !== p.pkg.preview.sha256) throw Error('Preview hash mismatch: ' + p.id);
+    if (p.pkg && crypto.createHash('sha256').update(bytes).digest('hex') !== p.pkg.preview.sha256) throw Error('Preview hash mismatch: ' + p.id);
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const array = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    const gltf = await loader.parseAsync(array, '');
+    const {gltf,clips} = p.id==='guardian' ? await require('./bake-guardian.cjs')(p,bytes,loader,await load('three'))
+      : {gltf:await loader.parseAsync(array,''),clips:p.clips.map(c=>readClip(p.id,c))};
     gltf.scene.updateMatrixWorld(true);
-    const clips = p.clips.map(c => readClip(p.id, c));
     const canonical = clips[0];
     const expectedSource = workers.includes(p.id) ? p.pkg.preview.sha256 : p.mapping.sourceSha256;
     if (!expectedSource || clips.some(clip => clip.sourceSha256 !== expectedSource)) throw Error('Clip source hash mismatch: ' + p.id);
@@ -82,7 +85,7 @@ async function main() {
     const channels = new Map(canonical.channels.map(c => [c.name, c]));
     const attachmentNames = new Set(clips.flatMap(c => c.descriptor.attachments.map(a => a.name)));
     const byPrimitive = new Map(p.mapping.primitives.map(a => [a.mesh + ':' + a.primitive, a.material]));
-    const parts = [], descriptors = {id:p.id, kind:workers.includes(p.id) ? 'worker' : 'animal',
+    const parts = [], descriptors = {id:p.id, kind:p.id==='guardian'?'guardian':workers.includes(p.id) ? 'worker' : 'animal',
       aliases:animals.includes(p.id) ? {attack:'Charged_Upward_Slash'} : {}, meshes:[], materials:[], textures:[], clips:[]};
     let length = 0;
     function append(buffer) {
@@ -95,11 +98,11 @@ async function main() {
       if (index == null) return -1;
       const source = p.materialDoc.textures?.[index]?.source;
       const image = p.materialDoc.images?.[source];
-      if (!image?.uri) throw Error('Missing material texture: ' + p.id);
+      if (!image?.uri&&!p.embedded?.[source]) throw Error('Missing material texture: ' + p.id);
       if (textureIds.has(source)) return textureIds.get(source);
-      const file = local(p.base, image.uri);
+      const file = p.embedded?.[source]??local(p.base, image.uri);
       const {data, info} = await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-      if (info.channels !== 4 || data.length !== info.width * info.height * 4) throw Error('Invalid texture: ' + file);
+      if (info.channels !== 4 || data.length !== info.width * info.height * 4) throw Error('Invalid texture: ' + p.id);
       const id = descriptors.textures.length;
       descriptors.textures.push({width:info.width,height:info.height,offset:append(data),length:data.length});
       textureIds.set(source, id); return id;
@@ -159,4 +162,4 @@ async function main() {
     fs.writeFileSync(path.join(output,p.id+'.wga'),Buffer.concat([header,...parts]));
     process.stdout.write(JSON.stringify({id:p.id,meshes:descriptors.meshes.length,clips:clips.length,bytes:start+length})+'\n');
   }
-}\n
+}

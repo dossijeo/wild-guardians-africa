@@ -10,6 +10,8 @@ const files=['src/world/wild-engine/spatial-savanna.wasm','public/content/destru
  'public/content/worker-center-templates.json','public/content/guardian/recovery/recovery.bin',
  'public/content/guardian/recovery/recovery.json','public/content/guardian/ragdoll-fallback/falls.json',
  'public/content/guardian/ragdoll-fallback/falls.bin'];
+for(const id of require('./actors-clips.cjs').animals)
+ files.push('public/content/character-preview/'+id+'/preview.glb');
 const result=esbuild.buildSync({entryPoints:[path.join(__dirname,'live-engine.mjs')],bundle:true,
  alias:{game:root},absWorkingDir:root,metafile:true,platform:'node',target:'node20',format:'cjs',
  define:{'import.meta.env':'{"DEV":false}','import.meta.url':'"file:///campaign.cjs"'},
@@ -21,4 +23,4 @@ for(const f of files){
 }
 const dependencies=[...files,'package-lock.json',...Object.keys(result.metafile.inputs)].map(p=>path.resolve(root,p));
 const escape=p=>p.replaceAll('\\','/').replaceAll(' ','\\ ').replaceAll('#','\\#');
-fs.writeFileSync(code+'.d',escape(code)+': '+[...new Set(dependencies)].map(escape).join(' ')+'\n');\n
+fs.writeFileSync(code+'.d',escape(code)+': '+[...new Set(dependencies)].map(escape).join(' ')+'\n');

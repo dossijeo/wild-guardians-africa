@@ -39,6 +39,7 @@ struct ActorClip {
     bool loop = true;
     std::vector<double> times;
     std::vector<std::string> bones, attachments;
+    std::vector<std::array<float, 6>> emit;
 };
 struct ActorPackage {
     std::vector<uint8_t> vertices, indices;
@@ -190,6 +191,15 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             c.layers = item.at("layers").get<Uint32>();
             c.loop = item.at("playback").get<std::string>() != "once";
             c.times = item.at("sampleTimes").get<std::vector<double>>();
+            if (item.contains("emit")) {
+                item.at("emit").get_to(c.emit);
+                if (c.emit.size() != c.frames)
+                    throw std::runtime_error("Muestras de invocación inválidas");
+                for (const auto &pair : c.emit)
+                    for (float v : pair)
+                        if (!std::isfinite(v))
+                            throw std::runtime_error("Emisor WGA inválido");
+            }
             c.bones = item.at("bones").get<std::vector<std::string>>();
             for (const auto &a : item.at("attachments"))
                 c.attachments.push_back(a.at("name").get<std::string>());
@@ -258,4 +268,4 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         error = e.what();
         return false;
     }
-}\n
+}

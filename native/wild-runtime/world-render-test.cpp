@@ -246,9 +246,37 @@ int main() {
                 std::vector<uint8_t> bare, initial, animated;
                 if (!capture(r, close, bare))
                     return 1;
+                WorldEffect shield{"shield", close.x, y, close.z, 1.95f, 1.f, 20.f};
+                r.renderer.effects({shield});
+                if (!capture(r, close, initial) || changed(bare, initial) < 200) {
+                    fail("Missing shield dome", r.renderer.error);
+                    return 1;
+                }
+                shield.age = shield.duration;
+                r.renderer.effects({shield});
+                if (!capture(r, close, animated) || changed(bare, animated) != 0) {
+                    fail("Expired shield still visible", r.renderer.error);
+                    return 1;
+                }
+                r.renderer.effects({});
+                for (const char *gesture : {"Spell_Grow", "Spell_Multiply", "Spell_Shield", "Spell_Attack"}) {
+                    WorldActor spirit{"spirit", "guardian", gesture, close.x, y + 1.6f, close.z,
+                                      0,        .60f,       2.4f,    0,       {}};
+                    if (!r.renderer.update({spirit}, frame.night) || !capture(r, close, initial)) {
+                        fail(gesture, r.renderer.error);
+                        return 1;
+                    }
+                    spirit.time = 1.07f;
+                    if (!r.renderer.update({spirit}, frame.night) || !capture(r, close, animated) ||
+                        changed(bare, initial) < 100 || changed(initial, animated) < 30) {
+                        fail(gesture, "Missing Guardian gesture");
+                        return 1;
+                    }
+                }
                 for (const char *model : {"youngMale", "youngFemale", "olderMale", "olderFemale", "buffalo",
                                           "rhino", "hyena", "lion", "warthog"}) {
-                    WorldActor a{"example", model, "walk", close.x, y + .025f, close.z, 1.f, 0.f};
+                    WorldActor a{"example", model, "walk", close.x, y + .025f, close.z,
+                                 1.f,       0.f,   1.f,    0.f,     {}};
                     if (!r.renderer.update({a}, frame.night) || !capture(r, close, initial)) {
                         fail(model, r.renderer.error);
                         return 1;
