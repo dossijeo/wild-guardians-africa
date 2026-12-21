@@ -1,0 +1,209 @@
+"use strict";
+const fs = require("node:fs"), path = require("node:path"), { createRequire } = require("node:module");
+const FONT_PATHS = ["assets/2e06c546470eee639d78f49a2192bb167e7efd1a70cf0b1c6c9e1c1bc27c16b9.ttf", "assets/68466b07730b44635898ee56c5bac8d89903b62df2d93ef16e7d4120a00a6638.ttf"];
+function sources(root) {
+  const publicDir = path.join(root, "public");
+  const manifest = (f) => JSON.parse(fs.readFileSync(path.join(publicDir, "content", f), "utf8"));
+  const menu = manifest("menu.json"), selector = manifest("selector.json");
+  const asset = (p) => {
+    const s = String(p).replace(/^\/+/, "");
+    if (!s.startsWith("assets/") || s.split(/[\\/]/).includes("..")) throw Error("Invalid asset " + p);
+    return path.join(publicDir, s);
+  };
+  if (selector.biomes?.length !== 6 || selector.cultures?.length !== 5) throw Error("Unexpected selector counts");
+  return { fonts: FONT_PATHS.map(asset), logo: asset(menu.logo), biomes: selector.biomes.map((x) => asset(x.src)), cultures: selector.cultures.map((x) => asset(x.src)), manifest: [path.join(publicDir, "content/menu.json"), path.join(publicDir, "content/selector.json")] };
+}
+const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+function svg(w, h, inner) {
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`);
+}
+const defs = '<defs><linearGradient id="wood" x2="0" y2="1"><stop stop-color="#79502b"/><stop offset=".48" stop-color="#3f2518"/><stop offset="1" stop-color="#28140e"/></linearGradient><linearGradient id="green" x2="0" y2="1"><stop stop-color="#77933d"/><stop offset=".5" stop-color="#405a22"/><stop offset="1" stop-color="#1c3215"/></linearGradient><linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff1b1"/><stop offset=".48" stop-color="#a66027"/><stop offset="1" stop-color="#f9ce79"/></linearGradient></defs>';
+const icons = { continue: "M2 11L12 3L22 11M4 10V21H10V15H15V21H20V10", new: "M12 21V12M12 15Q1 14 2 5Q12 5 12 15M12 12Q12 2 22 3Q22 12 12 12", options: "M3 6H21M3 12H21M3 18H21M8 4V8M16 10V14M10 16V20", library: "M2 4Q7 2 12 6Q17 2 22 4V20Q17 18 12 22Q7 18 2 20ZM12 6V21", exit: "M11 3H4V21H11M9 12H22M17 7L22 12L17 17" };
+function door(icon) {
+  const isNew = icon === "new";
+  const fill = isNew ? "green" : "wood";
+  const medallion = isNew ? "#29410cbb" : "#2c150bbb";
+  const rim = isNew ? "#c6fb77" : "#ffce68";
+  return svg(648, 160, `${defs}
+  <defs><mask id="cut"><rect width="648" height="160" fill="white"/><circle cx="80" cy="80" r="70" fill="black"/></mask></defs>
+  <g mask="url(#cut)">
+   <rect x="75" y="18" width="560" height="124" rx="18" fill="#211008"/>
+   <rect x="78" y="21" width="554" height="118" rx="15" fill="url(#gold)"/>
+   <rect x="82" y="25" width="546" height="110" rx="12" fill="url(#${fill})"/>
+  </g>
+  <circle cx="80" cy="80" r="70" fill="${medallion}" stroke="#2e1608" stroke-width="6"/>
+  <circle cx="80" cy="80" r="65" fill="none" stroke="${rim}" stroke-width="3"/>
+  <g transform="translate(40 40) scale(3.333)" fill="none" stroke="#fff0bc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[icon]}"/></g>
+  <path d="M596 70l10 10-10 10-10-10z" fill="${rim}"/><path d="M596 75l5 5-5 5-5-5z" fill="#28130e"/>`);
+}
+function button(green = false) {
+  return svg(480, 120, `${defs}<rect x="1" y="1" width="478" height="118" rx="30" fill="#1c0d0a"/><rect x="4" y="4" width="472" height="112" rx="27" fill="url(#gold)"/><rect x="8" y="8" width="464" height="104" rx="23" fill="url(#${green ? "green" : "wood"})"/>`);
+}
+function panel() {
+  const ornament = Array.from({ length: 12 }, (_, i) => {
+    const y = 55 + i * 24;
+    return `<path d="M18 ${y}l7 7-7 7 M542 ${y}l-7 7 7 7"/>`;
+  }).join("");
+  return svg(560, 400, `${defs}
+  <defs><radialGradient id="shade"><stop offset=".22" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#080402" stop-opacity=".55"/></radialGradient></defs>
+  <rect width="560" height="400" rx="24" fill="#160a06"/>
+  <rect x="4" y="4" width="552" height="392" rx="21" fill="url(#gold)"/>
+  <rect x="8" y="8" width="544" height="384" rx="17" fill="url(#wood)"/>
+  <rect x="8" y="8" width="544" height="384" rx="17" fill="url(#shade)"/>
+  <rect x="13" y="13" width="534" height="374" rx="13" fill="none" stroke="#d7ac68" stroke-opacity=".65" stroke-width="1"/>
+  <g fill="none" stroke="#d8a75e" stroke-opacity=".42" stroke-width="1.5">${ornament}</g>
+  <path d="M29 52v296 M531 52v296" fill="none" stroke="#c29151" stroke-opacity=".3" stroke-width="1"/>`);
+}
+function focus() {
+  return svg(480, 120, '<rect x="4" y="4" width="472" height="112" rx="28" fill="none" stroke="#fff8b6" stroke-width="7"/><rect x="11" y="11" width="458" height="98" rx="22" fill="none" stroke="#f1c15f" stroke-width="2"/>');
+}
+function help() {
+  return svg(112, 112, `${defs}<circle cx="56" cy="56" r="53" fill="#24130b"/><circle cx="56" cy="56" r="49" fill="url(#gold)"/><circle cx="56" cy="56" r="44" fill="url(#wood)"/><path d="M40 43c0-19 31-23 34-3 2 12-12 15-17 22v8M57 83v2" fill="none" stroke="#fff1c6" stroke-width="7" stroke-linecap="round"/>`);
+}
+function cardFrame() {
+  return svg(320, 160, `${defs}<rect x="2" y="2" width="316" height="156" rx="14" fill="none" stroke="#25140b" stroke-width="4"/><rect x="6" y="6" width="308" height="148" rx="10" fill="none" stroke="url(#gold)" stroke-width="4"/><path d="M12 122h296v27H12z" fill="#1d0d06" opacity=".55"/>`);
+}
+async function main() {
+  let [arg, outArg] = process.argv.slice(2);
+  const selftest = arg === "--selftest";
+  if (selftest) {
+    if (!process.env.WG_BETA_TMP) throw Error("Use launcher CPU for selftest");
+    arg = outArg;
+    outArg = path.join(process.env.WG_BETA_TMP, "wild-ui.wgu");
+  }
+  if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
+  const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
+  const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
+  const inputs = [...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, ...src.biomes, ...src.cultures];
+  for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
+  if (isInputs) {
+    console.log(JSON.stringify(inputs));
+    return;
+  }
+  if (!outArg) throw Error("Expected output file");
+  const sharp = createRequire(path.join(root, "package.json"))("sharp"), fontkit = require("fontkit");
+  const base = fontkit.openSync(src.fonts[0]), axes = base.variationAxes;
+  if (!axes?.wght || axes.wght.min > 700 || axes.wght.max < 700) throw Error("Banga weight 700 unavailable");
+  const banga = base.getVariation({ wght: 700 }), ga = fontkit.openSync(src.fonts[1]);
+  if (!/Banga/i.test(base.familyName) || !/Ga Maamli/i.test(ga.familyName) || !banga.hasGlyphForCodePoint(65) || !ga.hasGlyphForCodePoint(65)) throw Error("Font unavailable or incorrect");
+  if (base.glyphForCodePoint(65).path.toSVG() === banga.glyphForCodePoint(65).path.toSVG()) throw Error("Banga Bold variation did not change the outline");
+  const chars = [...Array.from({ length: 94 }, (_, i) => String.fromCodePoint(i + 33)), "\xE1", "\xE9", "\xED", "\xF3", "\xFA", "\xC1", "\xC9", "\xCD", "\xD3", "\xDA", "\xFC", "\xDC", "\xF1", "\xD1", "\xBF", "\xA1", "\xB7"];
+  const items = [], fallback = [];
+  async function raw(name, input, metrics = {}) {
+    const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.channels !== 4 || !info.width || !info.height || info.premultiplied || data.length !== info.width * info.height * 4) throw Error("Invalid RGBA " + name);
+    items.push({ name, w: info.width, h: info.height, data, advance: metrics.advance ?? 0, bearingX: metrics.bearingX ?? 0, bearingY: metrics.bearingY ?? 0 });
+  }
+  for (const [prefix, font] of [["b", banga], ["g", ga]]) for (const ch of chars) {
+    const cp = ch.codePointAt(0), chosen = font.hasGlyphForCodePoint(cp) ? font : banga;
+    if (!chosen.hasGlyphForCodePoint(cp)) throw Error("Missing glyph " + prefix + cp);
+    if (chosen !== font) fallback.push(prefix + cp);
+    const glyph = chosen.glyphForCodePoint(cp), scale = 64 / chosen.unitsPerEm, box = glyph.bbox, left = Math.floor(box.minX * scale) - 1, top = Math.floor(-box.maxY * scale) - 1, right = Math.ceil(box.maxX * scale) + 1, bottom = Math.ceil(-box.minY * scale) + 1, w = right - left, h = bottom - top;
+    if (!(w > 0 && h > 0 && Number.isFinite(glyph.advanceWidth))) throw Error("Invalid glyph " + prefix + cp);
+    const image = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${left} ${top} ${w} ${h}"><path d="${xml(glyph.path.toSVG())}" transform="scale(${scale} -${scale})" fill="#fff"/></svg>`);
+    await raw(prefix + cp, image, { advance: glyph.advanceWidth * scale, bearingX: left, bearingY: top });
+  }
+  await raw("white", svg(8, 8, '<rect width="8" height="8" fill="#fff"/>'));
+  const logo = await sharp(src.logo).resize({ width: 600, height: 240, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  await raw("logo", logo);
+  for (const id of Object.keys(icons)) await raw("door-" + id, door(id));
+  await raw("button", button());
+  await raw("primary", button(true));
+  await raw("panel", panel());
+  await raw("help", help());
+  await raw("focus", focus());
+  const cardMask = svg(320, 160, '<rect x="2" y="2" width="316" height="156" rx="14" fill="#fff"/>');
+  for (const [prefix, files] of [["biome", src.biomes], ["culture", src.cultures]]) {
+    for (let i = 0; i < files.length; i++) {
+      const image = await sharp(files[i]).resize(320, 160, { fit: "cover" }).composite([{ input: cardMask, blend: "dest-in" }, { input: cardFrame() }]).png().toBuffer();
+      await raw(prefix + i, image);
+    }
+  }
+  const width = 4096, pad = 2;
+  items.sort((a, b) => b.h - a.h || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  let x = pad, y = pad, row = 0;
+  for (const item of items) {
+    if (item.w + pad * 2 > width || item.h + pad * 2 > 4096) throw Error("Sprite too large " + item.name);
+    if (x + item.w + pad > width) {
+      x = pad;
+      y += row + pad;
+      row = 0;
+    }
+    item.x = x;
+    item.y = y;
+    x += item.w + pad;
+    row = Math.max(row, item.h);
+  }
+  const height = y + row + pad;
+  if (height > 4096) throw Error("Atlas exceeds 4096");
+  const pixels = Buffer.alloc(width * height * 4);
+  for (const item of items) for (let rowIndex = 0; rowIndex < item.h; rowIndex++) item.data.copy(pixels, ((item.y + rowIndex) * width + item.x) * 4, rowIndex * item.w * 4, (rowIndex + 1) * item.w * 4);
+  const header = Buffer.alloc(20 + items.length * 64);
+  header.write("WGUI", 0, "ascii");
+  header.writeUInt32LE(1, 4);
+  header.writeUInt32LE(width, 8);
+  header.writeUInt32LE(height, 12);
+  header.writeUInt32LE(items.length, 16);
+  items.forEach((v, i) => {
+    const at = 20 + i * 64;
+    if (!/^[\x20-\x7e]{1,35}$/.test(v.name)) throw Error("Invalid name");
+    header.write(v.name, at, "ascii");
+    [v.x, v.y, v.w, v.h].forEach((value, k) => header.writeUInt32LE(value, at + 36 + k * 4));
+    [v.advance, v.bearingX, v.bearingY].forEach((value, k) => {
+      if (!Number.isFinite(value)) throw Error("Invalid metrics");
+      header.writeFloatLE(value, at + 52 + k * 4);
+    });
+  });
+  fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true });
+  fs.writeFileSync(outArg, Buffer.concat([header, pixels]));
+  if (selftest) {
+    const byName = new Map(items.map((item) => [item.name, item]));
+    const pixel = (name, x2, y2) => {
+      const item = byName.get(name);
+      return item.data.subarray((y2 * item.w + x2) * 4, (y2 * item.w + x2) * 4 + 4);
+    };
+    const medallion = pixel("door-new", 40, 80);
+    const plate = pixel("door-new", 300, 80);
+    if (!(medallion[3] > 0 && medallion[3] < 255 && plate[1] > plate[0] && plate[3] === 255)) throw Error("New-game door transparency or colour");
+    for (const prefix of ["biome", "culture"]) {
+      const count = prefix === "biome" ? 6 : 5;
+      for (let i = 0; i < count; i++) {
+        if (pixel(prefix + i, 0, 0)[3] !== 0 || pixel(prefix + i, 160, 80)[3] !== 255) throw Error("Card mask " + prefix + i);
+      }
+    }
+    if (pixel("panel", 280, 200)[3] !== 255 || pixel("button", 240, 60)[3] !== 255) throw Error("Panel or button must be solid");
+    for (const prefix of ["b", "g"]) {
+      const capital = byName.get(prefix + "65");
+      const accent2 = byName.get(prefix + "225");
+      const plain2 = byName.get(prefix + "97");
+      if (!(capital.bearingY < 0 && accent2.bearingY < plain2.bearingY)) throw Error("Font baseline or accent " + prefix);
+    }
+    const atlas = fs.readFileSync(outArg);
+    if (atlas.toString("ascii", 0, 4) !== "WGUI" || atlas.length !== 20 + items.length * 64 + width * height * 4) throw Error("Invalid atlas output");
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i], at = 20 + i * 64, name = atlas.subarray(at, at + 36).toString("ascii").split("\0")[0];
+      if (name !== item.name || atlas.readUInt32LE(at + 36) !== item.x || atlas.readUInt32LE(at + 40) !== item.y || atlas.readUInt32LE(at + 44) !== item.w || atlas.readUInt32LE(at + 48) !== item.h || Math.abs(atlas.readFloatLE(at + 52) - item.advance) > 1e-4 || atlas.readFloatLE(at + 56) !== item.bearingX || atlas.readFloatLE(at + 60) !== item.bearingY) throw Error("Table mismatch " + item.name);
+      for (const q of items.slice(i + 1)) {
+        if (item.x < q.x + q.w + pad && item.x + item.w + pad > q.x && item.y < q.y + q.h + pad && item.y + item.h + pad > q.y) throw Error("Sprites lack padding " + item.name + " " + q.name);
+      }
+    }
+    for (const name of ["white", "logo", "door-continue", "door-new", "door-options", "door-library", "door-exit", "button", "primary", "panel", "help", "focus", ...Array.from({ length: 6 }, (_, i) => "biome" + i), ...Array.from({ length: 5 }, (_, i) => "culture" + i)]) if (!byName.has(name)) throw Error("Missing sprite " + name);
+    for (const prefix of ["b", "g"]) for (const ch of chars) if (!byName.has(prefix + ch.codePointAt(0))) throw Error("Missing output glyph");
+    for (const item of items.filter((v) => /^[bg][0-9]+$/.test(v.name))) {
+      let ink = 0;
+      for (let i = 3; i < item.data.length; i += 4) if (item.data[i]) ink++;
+      if (!ink) throw Error("Empty glyph " + item.name);
+    }
+    const A = byName.get("b65"), g = byName.get("b103"), accent = byName.get("b225"), plain = byName.get("b97");
+    if (!(A.bearingY < 0 && g.bearingY + g.h > 0 && accent.bearingY < plain.bearingY)) throw Error("Baseline/accent check failed");
+    for (const item of items) {
+      if (item.x < pad || item.y < pad || item.x + item.w + pad > width || item.y + item.h + pad > height) throw Error("Invalid padding " + item.name);
+    }
+    console.log("SELFTEST_OK", JSON.stringify({ baseline: { A: A.bearingY, gBottom: g.bearingY + g.h, accent: accent.bearingY, plain: plain.bearingY }, fallback }));
+  }
+  console.log(JSON.stringify({ version: 1, width, height, count: items.length, bangaWeight: 700, fallback, output: path.resolve(outArg) }));
+}
+main().catch((e) => {
+  console.error(e.stack || e);
+  process.exitCode = 1;
+});

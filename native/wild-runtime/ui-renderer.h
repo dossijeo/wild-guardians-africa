@@ -1,0 +1,157 @@
+#pragma once
+
+#include <SDL3/SDL.h>
+#include <d3dcompiler.h>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
+// Positions are in swapchain pixels, UVs in atlas coordinates. Negative U
+// draws an untextured rectangle. Straight-alpha RGBA, in painter's order.
+struct UiVertex {
+    float x, y, u, v, r, g, b, a, u0, v0, u1, v1;
+};
+
+class UiRenderer {
+  public:
+    static constexpr Uint32 maxVertices = 6 * 8192;
+
+    bool init(SDL_GPUDevice* device, SDL_GPUTextureFormat format, const uint8_t* pixels, Uint32 width,
+              Uint32 height) {
+        gpu_ = device;
+        atlasWidth_ = width;
+        atlasHeight_ = height;
+        if (!pixels || !width || !height || width > 8192 || height > 8192 ||
+            uint64_t(width) * height * 4 > UINT32_MAX) {
+            SDL_SetError("Atlas de interfaz inválido");
+            return false;
+        }
+        SDL_GPUTextureCreateInfo textureInfo{};
+        textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
+        textureInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        textureInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        textureInfo.width = width;
+        textureInfo.height = height;
+        textureInfo.layer_count_or_depth = 1;
+        textureInfo.num_levels = 1;
+        textureInfo.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        atlas_ = SDL_CreateGPUTexture(gpu_, &textureInfo);
+        if (!atlas_) return false;
+        SDL_GPUBufferCreateInfo bufferInfo{};
+        bufferInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+        bufferInfo.size = maxVertices * sizeof(UiVertex);
+        vertices_ = SDL_CreateGPUBuffer(gpu_, &bufferInfo);
+        SDL_GPUTransferBufferCreateInfo transferInfo{};
+        transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        transferInfo.size = bufferInfo.size;
+        transfer_ = SDL_CreateGPUTransferBuffer(gpu_, &transferInfo);
+        if (!vertices_ || !transfer_) return false;
+        SDL_GPUSamplerCreateInfo samplerInfo{};
+        samplerInfo.min_filter = samplerInfo.mag_filter = SDL_GPU_FILTER_LINEAR;
+        samplerInfo.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+        samplerInfo.address_mode_u = samplerInfo.address_mode_v = samplerInfo.address_mode_w =
+            SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+        sampler_ = SDL_CreateGPUSampler(gpu_, &samplerInfo);
+        if (!sampler_ || !uploadAtlas(pixels, width, height)) return false;
+        return createPipeline(format);
+    }
+
+    // Must be called before beginning the render pass for this command buffer.
+    bool prepare(SDL_GPUCommandBuffer* cmd, const std::vector<UiVertex>& input) {
+        count_ = 0;
+        if (input.size() > maxVertices || input.size() % 3) {
+            SDL_SetError("Demasiados vértices de interfaz o triángulo incompleto");
+            return false;
+        }
+        if (input.empty()) return true;
+        const Uint32 bytes = static_cast<Uint32>(input.size() * sizeof(UiVertex));
+        void* mapped = SDL_MapGPUTransferBuffer(gpu_, transfer_, true);
+        if (!mapped) return false;
+        std::memcpy(mapped, input.data(), bytes);
+        SDL_UnmapGPUTransferBuffer(gpu_, transfer_);
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy) return false;
+        SDL_GPUTransferBufferLocation source{transfer_, 0};
+        SDL_GPUBufferRegion dest{vertices_, 0, bytes};
+        SDL_UploadToGPUBuffer(copy, &source, &dest, true);
+        SDL_EndGPUCopyPass(copy);
+        count_ = static_cast<Uint32>(input.size());
+        return true;
+    }
+
+    void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, Uint32 width, Uint32 height) const {
+        if (!count_) return;
+        const float dimensions[4] = {float(width), float(height), float(atlasWidth_), float(atlasHeight_)};
+        SDL_PushGPUVertexUniformData(cmd, 0, dimensions, sizeof(dimensions));
+        SDL_PushGPUFragmentUniformData(cmd, 0, dimensions, sizeof(dimensions));
+        SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+        const SDL_GPUBufferBinding vertex{vertices_, 0};
+        const SDL_GPUTextureSamplerBinding texture{atlas_, sampler_};
+        SDL_BindGPUVertexBuffers(pass, 0, &vertex, 1);
+        SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
+        SDL_DrawGPUPrimitives(pass, count_, 1, 0, 0);
+    }
+
+    // Device must be idle and still valid when this is called.
+    void release() {
+        if (!gpu_) return;
+        if (pipeline_) SDL_ReleaseGPUGraphicsPipeline(gpu_, pipeline_);
+        if (sampler_) SDL_ReleaseGPUSampler(gpu_, sampler_);
+        if (atlas_) SDL_ReleaseGPUTexture(gpu_, atlas_);
+        if (vertices_) SDL_ReleaseGPUBuffer(gpu_, vertices_);
+        if (transfer_) SDL_ReleaseGPUTransferBuffer(gpu_, transfer_);
+        gpu_ = nullptr;
+    }
+
+  private:
+    SDL_GPUDevice* gpu_ = nullptr;
+    SDL_GPUTexture* atlas_ = nullptr;
+    SDL_GPUSampler* sampler_ = nullptr;
+    SDL_GPUBuffer* vertices_ = nullptr;
+    SDL_GPUTransferBuffer* transfer_ = nullptr;
+    SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
+    Uint32 count_ = 0;
+    Uint32 atlasWidth_ = 0, atlasHeight_ = 0;
+
+    bool uploadAtlas(const uint8_t* pixels, Uint32 width, Uint32 height) {
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        info.size = width * height * 4;
+        SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(gpu_, &info);
+        if (!transfer) return false;
+        void* mapped = SDL_MapGPUTransferBuffer(gpu_, transfer, false);
+        if (!mapped) {
+            SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
+            return false;
+        }
+        std::memcpy(mapped, pixels, info.size);
+        SDL_UnmapGPUTransferBuffer(gpu_, transfer);
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu_);
+        if (!cmd) {
+            SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
+            return false;
+        }
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
+            return false;
+        }
+        SDL_GPUTextureTransferInfo source{};
+        source.transfer_buffer = transfer;
+        source.pixels_per_row = width;
+        source.rows_per_layer = height;
+        SDL_GPUTextureRegion dest{};
+        dest.texture = atlas_;
+        dest.w = width;
+        dest.h = height;
+        dest.d = 1;
+        SDL_UploadToGPUTexture(copy, &source, &dest, false);
+        SDL_EndGPUCopyPass(copy);
+        const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
+        return ok;
+    }
+
+    bool createPipeline(SDL_GPUTextureFormat format);
+};

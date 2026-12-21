@@ -1,29 +1,39 @@
-# Wild Guardians · Tótem nativo
+# Wild Guardians · Wild UI nativa
 
-Fase 2 del prototipo para Windows x64. La escena muestra el santuario del menú sin botones ni rótulos. El programa presenta la geometría 3D del juego mediante SDL3, SDL_GPU y Direct3D 12. El ejecutable funciona sin WebView2, navegador, servidor, Node ni JavaScript.
+La fase 3 presenta el menú del santuario en Windows x64 mediante C++, SDL3, SDL_GPU y Direct3D 12. La ventana y la interfaz usan un mismo dispositivo de gráficos. El ejecutable funciona sin navegador, WebView2, servidor, Node ni JavaScript.
 
-## Abrir la escena
+## Abrir el menú
 
-Descomprime el ZIP en una carpeta y ejecuta `wild-native.exe`. Mantén a su lado `SDL3.dll` y `wild-menu.wgn`. Se requiere un controlador de Windows compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`. La consola indica el adaptador elegido y la geometría cargada.
+Descomprime el ZIP y ejecuta `wild-native.exe`. Conserva `SDL3.dll`, `wild-menu.wgn` y `wild-ui.wgu` junto al ejecutable. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
+
+- **Juego nuevo** permite combinar seis biomas y cinco culturas. El recorrido termina en una vista previa de la selección.
+- **Biblioteca** muestra las imágenes y descripciones de biomas y culturas.
+- **Opciones** ajusta la luz del sol, el brillo de los símbolos, las luciérnagas y el movimiento del santuario durante la sesión.
+- **Continuar** muestra el estado vacío. Esta fase todavía no arranca la simulación, reproduce música ni accede a las partidas del juego web.
+- **Salir** abre una confirmación. El botón de cierre de Windows cierra directamente la aplicación.
 
 | Control | Acción |
 | --- | --- |
-| ← y → | Girar la cámara alrededor del tótem |
-| ↑ y ↓ | Cambiar la inclinación de la cámara |
-| Rueda | Acercar y alejar la cámara |
-| Espacio | Pausar o reanudar la animación |
-| R | Recuperar el encuadre inicial |
-| Esc o cierre de la ventana | Salir |
+| Ratón o toque | Pulsar y soltar en el mismo control. En las tarjetas, elegir y después pulsar el botón de avance |
+| Flechas | Mover el foco. En los ajustes de luz, izquierda y derecha cambian el valor |
+| Tab y Mayús + Tab | Recorrer los controles |
+| Intro o Espacio | Activar el control. En la selección de partida, elegir la tarjeta y avanzar |
+| Esc | Volver o pedir confirmación de salida desde el inicio |
+| F2 | Alternar entre la interfaz y la cámara libre |
 
-El modelo original es estático. La cámara, las luces y las luciérnagas dan movimiento a la escena. Las flechas y la rueda funcionan también con la animación en pausa. El paisaje del valle y el primer plano son las dos ilustraciones del menú. El suelo usa su textura original. Esta fase se limita a la presentación del santuario. No lee partidas, modifica perfiles ni inicia la simulación.
+En cámara libre, las flechas giran e inclinan la vista y la rueda controla el zoom. Espacio pausa la animación, R restablece el encuadre y Esc cierra la ventana.
 
-El renderizador usa un búfer de profundidad, texturas con mipmaps y sombreado propio. Combina el sol de atardecer, luz ambiental, iluminación de las puertas y fuego con 43 luciérnagas. Cuatro de ellas iluminan la superficie a su paso. La sombra de contacto se calcula sobre el suelo. El prototipo aún carece de sombras solares proyectadas y de antialiasing de geometría.
-
-## Generar los recursos
+## Recursos
 
 CMake ejecuta `convert-assets.cjs` en la compilación. Lee `public/content/menu.json` y usa el GLB indicado por `totem`, junto con `public/menu/art/sanctuary-*`. El modelo de referencia tiene 147.931 vértices y 85.356 triángulos. La altura se normaliza a 10 unidades como en `src/ui/wild-ui/totem.js`.
 
 El conversor admite el formato concreto del santuario del juego, una malla GLB 2.0 sin compresión, con una primitiva indexada, posiciones, normales y UV en coma flotante e índices de 32 bits. El paquete WGN2 v1 guarda los vértices intercalados, los índices y seis imágenes en RGBA8. Tres de ellas contienen el color base, las normales y los canales de oclusión, rugosidad y metalicidad. Los archivos generados quedan fuera de Git.
+
+El modelo original es estático. El movimiento procede de la cámara, la iluminación y las 43 luciérnagas. Cuatro de ellas iluminan la superficie a su paso. El suelo tiene sombra de contacto. Esta versión aún carece de sombras solares proyectadas y de antialiasing de geometría.
+
+`convert-ui.cjs` prepara el atlas de la interfaz a partir de los TTF del juego, el logotipo, las imágenes de `selector.json` y los diseños de controles. Fontkit obtiene el contorno y las métricas de Banga en peso 700 y Ga Maamli en peso 400. Sharp rasteriza los glifos y las imágenes durante la compilación. Se incluyen las licencias tipográficas en el paquete.
+
+El atlas WGUI v1 guarda dimensiones, rectángulos y métricas seguidos de una textura RGBA8. Wild UI compone el texto en UTF-8 con los glifos disponibles del atlas latino. Un mismo lote de triángulos dibuja imágenes, fondos y rótulos al final de la escena. El foco, la navegación y la detección de pulsaciones se calculan en C++.
 
 ## Compilar y comprobar
 
@@ -33,6 +43,7 @@ Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en 
 
 ```powershell
 $assets = $PWD.Path
+npm ci --prefix native/wild-runtime --ignore-scripts
 $sdk = 'C:\SDK\SDL3-3.4.22\x86_64-w64-mingw32'
 cmake -S native/wild-runtime -B .cache/native-win -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DWILD_ASSET_ROOT=$assets"
 cmake --build .cache/native-win
@@ -40,4 +51,6 @@ ctest --test-dir .cache/native-win --output-on-failure -V
 .\.cache\native-win\bin\Release\wild-native.exe
 ```
 
-Ejecuta la prueba en una sesión gráfica de Windows. `wild-native.exe --smoke` comprueba la inicialización de Direct3D 12, la creación de los recursos, varios envíos de renderizado y un cambio de tamaño. El proceso termina tras esperar a la GPU. La inspección visual y la comprobación de los controles se realizan por separado.
+Para comprobar solo los controles sin GPU usa `ctest --test-dir .cache/native-win -R wild-menu-test --output-on-failure`. El test envía eventos SDL de teclado, ratón y dedo al menú. La prueba `wild-native-smoke` requiere una sesión gráfica de Windows. Comprueba el backend D3D12, la carga de recursos, la geometría de interfaz, el envío de cuadros y el cambio de tamaño.
+
+La prueba gráfica de entrada con `--smoke-input` introduce eventos sintéticos en la cola de SDL y comprueba las pantallas resultantes en el ejecutable. Para validar una pantalla táctil física hace falta probarla en ese dispositivo.

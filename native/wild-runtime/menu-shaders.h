@@ -81,7 +81,7 @@ GlowOut glowVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
     o.uv=quad[vertex];
     float opacity=instance==1 ? .62+.1*sin(time*2.7) :
         (instance>=6 ? .68+.14*sin(time*2+float(instance)) : .42+.08*sin(time*2+float(instance)));
-    o.color=float4(color,opacity); return o;
+    o.color=float4(color,opacity*cameraParams.y); return o;
 }
 float4 glowPS(GlowOut i):SV_Target {
     float d=dot(i.uv,i.uv);
@@ -108,7 +108,7 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
     float3 albedo=pow(albedoTex.Sample(albedoSampler,i.uv).rgb,2.2);
     float3 orm=ormTex.Sample(ormSampler,i.uv).rgb;
     float hemi=.10+.12*saturate(N.y*.5+.5);
-    float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*2.4;
+    float sun=saturate(dot(N,normalize(float3(9,7.2,-6))))*2.4*viewportTime.w;
     float fill=saturate(dot(N,normalize(float3(-4,6,9))))*.18;
     float3 delta=float3(.14,7.02,3.09)-i.world;
     float pulse=.9+.1*sin(viewportTime.z*2.7);
@@ -124,7 +124,7 @@ float4 meshPS(MeshOut i, bool front : SV_IsFrontFace) : SV_Target {
         float reach=saturate(1-distance/4.2);
         float diffuse=saturate(dot(N,offset/distance));
         float strength=(.25+.75*sceneFireflies[j].w)*reach*reach/(1+distanceSquared*.3);
-        light+=fireflyColor(j)*diffuse*strength*1.7;
+        light+=fireflyColor(j)*diffuse*strength*1.7*eyePosition.w;
     }
     float3 view=normalize(eyePosition.xyz-i.world);
     float3 halfSun=normalize(normalize(float3(9,7.2,-6))+view);

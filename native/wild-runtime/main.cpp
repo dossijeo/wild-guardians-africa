@@ -13,6 +13,8 @@
 #include <algorithm>
 
 #include "menu-renderer.h"
+#include "wild-ui.h"
+#include "wild-menu.h"
 
 namespace {
 
@@ -25,6 +27,9 @@ struct App {
     SDL_Window* window = nullptr;
     SDL_GPUDevice* gpu = nullptr;
     MenuRenderer menu;
+    UiRenderer uiRenderer;
+    WildUI ui;
+    WildMenu wildMenu;
     bool initialized = false;
     bool claimed = false;
     bool idleWaited = false;
@@ -38,6 +43,7 @@ struct App {
     ~App() {
         if (gpu) {
             waitIdle();
+            uiRenderer.release();
             menu.release();
             if (claimed) SDL_ReleaseWindowFromGPUDevice(gpu, window);
             SDL_DestroyGPUDevice(gpu);
@@ -83,20 +89,39 @@ bool initialize(App& app) {
     if (!assets.load()) return false;
     if (!app.menu.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window), assets))
         return fail("carga de recursos o creación del renderer");
+    if (!app.ui.load()) return fail("carga del atlas de interfaz");
+    if (!app.uiRenderer.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window),
+                             app.ui.pixels.data(), app.ui.width, app.ui.height))
+        return fail("creación del renderer de interfaz");
+    std::vector<uint8_t>().swap(app.ui.pixels);
+    int w = 0, h = 0;
+    if (!SDL_GetWindowSizeInPixels(app.window, &w, &h)) return fail("tamaño de ventana");
+    if (w > 0 && h > 0) app.wildMenu.resize(w, h);
     return true;
+}
+
+void drawOverlay(void* context, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, Uint32 w, Uint32 h) {
+    static_cast<UiRenderer*>(context)->draw(cmd, pass, w, h);
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
     bool smoke = false;
+    bool smokeInput = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--smoke") == 0)
             smoke = true;
+        else if (std::strcmp(argv[i], "--smoke-input") == 0)
+            smokeInput = true;
         else {
-            std::fprintf(stderr, "Uso: wild-native [--smoke]\n");
+            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input]\n");
             return 2;
         }
+    }
+    if (smoke && smokeInput) {
+        std::fprintf(stderr, "ERROR: --smoke y --smoke-input son independientes\n");
+        return 2;
     }
 
     App app;
@@ -110,15 +135,67 @@ int main(int argc, char** argv) {
     Uint64 previous = start;
     float time = 0, yaw = 0, pitch = 0, zoom = 1;
     bool paused = false;
+    bool showUI = true;
+    bool drewUI = false;
+    int inputPhase = 0;
 
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
-                (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE))
+            int logicalW = 0, logicalH = 0, pixelW = 0, pixelH = 0;
+            if (!SDL_GetWindowSize(app.window, &logicalW, &logicalH) ||
+                !SDL_GetWindowSizeInPixels(app.window, &pixelW, &pixelH)) {
+                fail("tamaño de ventana");
+                return 1;
+            }
+            if (pixelW > 0 && pixelH > 0) app.wildMenu.resize(pixelW, pixelH);
+            if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 running = false;
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) app.wildMenu.cancelPointer();
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F2 && !event.key.repeat) {
+                showUI = !showUI;
+                app.wildMenu.cancelPointer();
+                if (showUI) {
+                    yaw = 0;
+                    pitch = 0;
+                    zoom = 1;
+                    paused = false;
+                }
+                continue;
+            }
+            if (showUI) {
+                SDL_Event scaled = event;
+                if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                    if (event.motion.which == SDL_TOUCH_MOUSEID) continue;
+                    if (logicalW > 0 && logicalH > 0) {
+                        scaled.motion.x *= float(pixelW) / logicalW;
+                        scaled.motion.y *= float(pixelH) / logicalH;
+                        scaled.motion.xrel *= float(pixelW) / logicalW;
+                        scaled.motion.yrel *= float(pixelH) / logicalH;
+                    }
+                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                           event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                    if (event.button.which == SDL_TOUCH_MOUSEID) continue;
+                    if (logicalW > 0 && logicalH > 0) {
+                        scaled.button.x *= float(pixelW) / logicalW;
+                        scaled.button.y *= float(pixelH) / logicalH;
+                    }
+                } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+                    if (event.wheel.which == SDL_TOUCH_MOUSEID) continue;
+                    if (logicalW > 0 && logicalH > 0) {
+                        scaled.wheel.mouse_x *= float(pixelW) / logicalW;
+                        scaled.wheel.mouse_y *= float(pixelH) / logicalH;
+                    }
+                }
+                app.wildMenu.event(scaled);
+                if (app.wildMenu.quit) running = false;
+                continue;
+            }
             if (event.type == SDL_EVENT_KEY_DOWN) {
                 switch (event.key.key) {
+                case SDLK_ESCAPE:
+                    running = false;
+                    break;
                 case SDLK_R:
                     if (!event.key.repeat) {
                         yaw = 0;
@@ -137,15 +214,30 @@ int main(int argc, char** argv) {
                 zoom = std::clamp(zoom * std::exp(-event.wheel.y * .10f), .55f, 1.8f);
         }
         if (!running) break;
+        if (smokeInput && inputPhase > 0) {
+            const char* expected = inputPhase == 1 ? "biome" : inputPhase == 2 ? "home" : "help";
+            if (!showUI || app.wildMenu.screen != expected) {
+                std::fprintf(stderr, "ERROR smoke-input: fase %d esperaba %s, obtuvo %s\n", inputPhase,
+                             expected, app.wildMenu.screen.c_str());
+                return 1;
+            }
+        }
         const Uint64 now = SDL_GetTicks();
         const float dt = std::min(float(now - previous) * .001f, .1f);
-        const bool* keys = SDL_GetKeyboardState(nullptr);
-        yaw += (float(keys[SDL_SCANCODE_RIGHT]) - float(keys[SDL_SCANCODE_LEFT])) * .8f * dt;
-        pitch = std::clamp(
-            pitch + (float(keys[SDL_SCANCODE_UP]) - float(keys[SDL_SCANCODE_DOWN])) * .25f * dt, -.2f, .4f);
+        if (!showUI) {
+            const bool* keys = SDL_GetKeyboardState(nullptr);
+            yaw += (float(keys[SDL_SCANCODE_RIGHT]) - float(keys[SDL_SCANCODE_LEFT])) * .8f * dt;
+            pitch = std::clamp(pitch + (float(keys[SDL_SCANCODE_UP]) - float(keys[SDL_SCANCODE_DOWN])) *
+                                           .25f * dt,
+                               -.2f, .4f);
+        } else {
+            yaw = 0;
+            pitch = 0;
+            zoom = 1;
+        }
         if (!paused) time += dt;
         previous = now;
-        if (smoke && SDL_GetTicks() - start > 20000) {
+        if ((smoke || smokeInput) && SDL_GetTicks() - start > 20000) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
         }
@@ -185,7 +277,26 @@ int main(int argc, char** argv) {
             std::printf("size_resized=%ux%u\n", width, height);
         }
 
-        if (!app.menu.draw(cmd, target, width, height, time, yaw, pitch, zoom)) {
+        app.ui.begin();
+        if (showUI) {
+            app.wildMenu.resize(int(width), int(height));
+            app.wildMenu.draw(app.ui, time);
+            if ((smoke || smokeInput) && app.ui.vertices.empty()) {
+                SDL_SubmitGPUCommandBuffer(cmd);
+                std::fprintf(stderr, "ERROR smoke: interfaz sin geometría\n");
+                return 1;
+            }
+        }
+        if (!app.uiRenderer.prepare(cmd, app.ui.vertices)) {
+            const std::string original = SDL_GetError();
+            SDL_SubmitGPUCommandBuffer(cmd);
+            std::fprintf(stderr, "ERROR preparación de interfaz: %s\n", original.c_str());
+            return 1;
+        }
+        const float sceneTime = app.wildMenu.reduced ? 0.f : time;
+        if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
+                           app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
+                           showUI ? &app.uiRenderer : nullptr)) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))
@@ -198,6 +309,81 @@ int main(int argc, char** argv) {
             return 1;
         }
         ++submissions;
+        drewUI |= showUI && !app.ui.vertices.empty();
+
+        if (smokeInput) {
+            if (inputPhase == 3) {
+                if (!drewUI || app.ui.vertices.empty()) {
+                    std::fprintf(stderr, "ERROR smoke-input: ayuda sin interfaz\n");
+                    return 1;
+                }
+                if (!app.waitIdle()) return 1;
+                std::printf("smoke-input=ok screen=help submissions=%u ui_vertices=%zu\n", submissions,
+                            app.ui.vertices.size());
+                return 0;
+            }
+            SDL_Event input{};
+            const SDL_WindowID windowId = SDL_GetWindowID(app.window);
+            if (inputPhase == 0) {
+                int logicalW = 0, logicalH = 0;
+                if (!SDL_GetWindowSize(app.window, &logicalW, &logicalH) || logicalW <= 0 || logicalH <= 0) {
+                    fail("smoke-input tamaño lógico");
+                    return 1;
+                }
+                const float logicalX = (.55f * width) * float(logicalW) / width;
+                const float logicalY = (.418f * height) * float(logicalH) / height;
+                input.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                input.button.windowID = windowId;
+                input.button.which = 0;
+                input.button.button = SDL_BUTTON_LEFT;
+                input.button.down = true;
+                input.button.clicks = 1;
+                input.button.x = logicalX;
+                input.button.y = logicalY;
+                if (!SDL_PushEvent(&input)) {
+                    fail("smoke-input ratón abajo");
+                    return 1;
+                }
+                input.type = SDL_EVENT_MOUSE_BUTTON_UP;
+                input.button.down = false;
+                if (!SDL_PushEvent(&input)) {
+                    fail("smoke-input ratón arriba");
+                    return 1;
+                }
+            } else if (inputPhase == 1) {
+                input.type = SDL_EVENT_KEY_DOWN;
+                input.key.windowID = windowId;
+                input.key.key = SDLK_ESCAPE;
+                input.key.scancode = SDL_SCANCODE_ESCAPE;
+                input.key.down = true;
+                if (!SDL_PushEvent(&input)) {
+                    fail("smoke-input Escape");
+                    return 1;
+                }
+            } else {
+                // Help's center is specified in physical pixels; SDL touch uses [0,1].
+                const float side = std::min(44.f, std::min(float(width), float(height)) * .12f);
+                const float helpX = float(width) - 12.f - side * .5f, helpY = 12.f + side * .5f;
+                input.type = SDL_EVENT_FINGER_DOWN;
+                input.tfinger.windowID = windowId;
+                input.tfinger.touchID = 1;
+                input.tfinger.fingerID = 1;
+                input.tfinger.x = helpX / width;
+                input.tfinger.y = helpY / height;
+                input.tfinger.pressure = 1;
+                if (!SDL_PushEvent(&input)) {
+                    fail("smoke-input toque abajo");
+                    return 1;
+                }
+                input.type = SDL_EVENT_FINGER_UP;
+                input.tfinger.pressure = 0;
+                if (!SDL_PushEvent(&input)) {
+                    fail("smoke-input toque arriba");
+                    return 1;
+                }
+            }
+            ++inputPhase;
+        }
 
         if (smoke && submissions == 3) {
             if (!SDL_SetWindowSize(app.window, 1024, 640) || !SDL_SyncWindow(app.window)) {
@@ -206,13 +392,13 @@ int main(int argc, char** argv) {
             }
             resized = true;
         }
-        if (smoke && submissions >= 8 && resizeObserved) {
+        if (smoke && submissions >= 8 && resizeObserved && drewUI) {
             if (!app.waitIdle()) return 1;
-            std::printf("submissions=%u smoke=ok\n", submissions);
+            std::printf("submissions=%u ui_vertices=%zu smoke=ok\n", submissions, app.ui.vertices.size());
             return 0;
         }
     }
-    if (smoke) {
+    if (smoke || smokeInput) {
         std::fprintf(stderr, "ERROR smoke: ventana cerrada antes de completar\n");
         return 1;
     }

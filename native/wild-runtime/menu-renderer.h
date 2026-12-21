@@ -334,8 +334,10 @@ struct MenuRenderer {
         return lights;
     }
 
+    using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
-              float yaw, float pitch, float zoom) {
+              float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
+              Overlay overlay = nullptr, void* overlayContext = nullptr) {
         if (!resizeDepth(width, height)) return false;
         SDL_GPUColorTargetInfo color{};
         color.texture = target;
@@ -361,9 +363,11 @@ struct MenuRenderer {
         uniform.viewport[0] = float(width);
         uniform.viewport[1] = float(height);
         uniform.viewport[2] = time;
+        uniform.viewport[3] = sun;
         uniform.eye[0] = eye.x;
         uniform.eye[1] = eye.y;
         uniform.eye[2] = eye.z;
+        uniform.eye[3] = firefliesEnabled ? 1.f : 0.f;
         auto plate = [&](size_t i, float scale) {
             uniform.image[0] = sizes[i][0];
             uniform.image[1] = sizes[i][1];
@@ -383,6 +387,7 @@ struct MenuRenderer {
         } vertexUniform{};
         vertexUniform.matrix = vp;
         vertexUniform.params[0] = time;
+        vertexUniform.params[1] = glow;
         vertexUniform.params[2] = float(height) / width;
         vertexUniform.params[3] = 1 / std::tan(16.f * 3.14159265f / 180.f);
         std::memcpy(vertexUniform.flies, fireflies.data(), sizeof(vertexUniform.flies));
@@ -401,8 +406,9 @@ struct MenuRenderer {
         SDL_BindGPUFragmentSamplers(pass, 0, material, 3);
         SDL_DrawGPUIndexedPrimitives(pass, indexCount, 1, 0, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, glowPipeline);
-        SDL_DrawGPUPrimitives(pass, 6, 49, 0, 0);
+        SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? 49 : 6, 0, 0);
         plate(5, 1.05f);
+        if (overlay) overlay(overlayContext, cmd, pass, width, height);
         SDL_EndGPURenderPass(pass);
         return true;
     }
