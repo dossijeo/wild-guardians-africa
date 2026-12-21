@@ -47,11 +47,15 @@ async function prepareGround(){
  scene.add(ground);
  await admission.prepareAndPublish(ground,{shadowPass:false},()=>{if(!closed)ground.visible=true;});
 }
-async function initialize(canvas){
+async function initialize(canvas,desktopSmoke){
  renderer=new WebGPURenderer({canvas,antialias:false});
  // Match the display-space blend of the raw WebGL sky and mist with the lit layers.
  renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
- await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{isClosed:()=>closed,onError:error});
+ await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');
+ stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{
+  isClosed:()=>closed,onError:error,
+  diagnostics:desktopSmoke===true?()=>({size:lastSize,visibleReady}):undefined
+ });
  scene=new THREE.Scene();scene.background=new THREE.Color('#b8c4bf');camera=new THREE.PerspectiveCamera(40,1,.1,80);lighting=createWebGpuLoadingLighting({scene,renderer,camera,onError:error});lighting.update(state);
  environmentClock=uniform(0);environment=createWebGpuWaterEnvironment({renderer,clockNode:environmentClock,onError:error});focus=createWebGpuLoadingFocus({camera});contact=createWebGpuLoadingContact();diffuse=createWebGpuLoadingDiffuse({camera,visibility:lighting.visibility});toon=createWebGpuLoadingToon({light:lighting.sun,visibility:lighting.visibility,environment});
  admission=createWebGpuPipelineAdmission({renderer,scene,camera,onFatal:error,includeShadowPass:true});environment.setAdmission(admission);sky=createWebGpuNativeSky({scene,pipelineAdmission:admission,onError:error,onEnvironment:images=>environment.install(images)});
@@ -65,4 +69,4 @@ async function initialize(canvas){
  postMessage({kind:'ready'});
 }
 async function draw(data){if(!renderer||closed||failed)return;const size=data.width+':'+data.height;if(size!==lastSize){renderer.setSize(data.width,data.height,false);lastSize=size;}camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();renderer.render(scene,camera);admission.notifyShadowTargets();if(!visibleReady&&ground?.visible&&sky.status().ready&&backdrop.status().ready&&mist.status().ready&&sparkles.status().ready&&roster.status().plants>=state.plants.length&&state.plants.length>0){visibleReady=true;postMessage({kind:'visible-ready'});}postMessage({kind:'frame'});}
-self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};
+self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas,data.desktopSmoke).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};

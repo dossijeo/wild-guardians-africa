@@ -11,9 +11,25 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 const load=()=>deserialize(gunzipSync(readFileSync(new URL('../docs/qa/campaign-ci/desierto-suajili-failure-37871996318/desierto-suajili-failure-state.json.gz',import.meta.url))).toString());
 const pack=JSON.parse(readFileSync(new URL('../public/content/biome-desert.json',import.meta.url),'utf8'));
 const navigator=s=>{const nav=new Navigation(s.seed,s.biome,pack.profile);nav.setState(s);return nav;};
-for(const dt of [.1,1])test(`legacy Desert/Suajili lion exits its marginal footprint physically at dt=${dt}`,()=>{
- const s=load(),nav=navigator(s),actor=s.raid.animals.find(a=>a.status==='retreating'),hits=actor.hitsRemaining,exit={...actor.exit};
- assert.equal(s.day,9);assert.equal(hits,6);assert.equal(nav.terrainValid(actor.x,actor.z,actor.radius,false),false);
+// The rounded settlement shoulder made the historical origin legal. Exercise
+// the same lion on a nearby marginal slope as a separate, derived scenario.
+function retreat(marginal){
+ const s=load(),actor=s.raid.animals.find(a=>a.status==='retreating');
+ if(marginal)Object.assign(actor,{x:101.37939728642282,z:13.845155092117949,path:null});
+ const nav=navigator(s);
+ assert.equal(nav.terrainValid(actor.x,actor.z,actor.radius,false),!marginal);
+ if(marginal){
+  const r=actor.radius,offsets=[[0,0],[r,0],[-r,0],[0,r],[0,-r]];
+  const peak=Math.max(...offsets.map(([x,z])=>nav.field.slope(actor.x+x,actor.z+z)));
+  assert.ok(peak>.5&&peak<=.51);
+ }
+ return {s,nav,actor};
+}
+for(const marginal of [false,true]){
+const label=marginal?'marginal Desert footprint':'historical Desert/Suajili save';
+for(const dt of [.1,1])test(`${label}: lion exits physically at dt=${dt}`,()=>{
+ const {s,nav,actor}=retreat(marginal),hits=actor.hitsRemaining,exit={...actor.exit};
+ assert.equal(s.day,9);assert.equal(hits,6);
  const origin={x:actor.x,z:actor.z},ended=s.events.filter(e=>e.type==='RaidEnded').length;
  for(let t=0;s.raid&&t<60;t+=dt){
   const before={x:actor.x,z:actor.z};tick(s,dt,nav);
@@ -24,17 +40,18 @@ for(const dt of [.1,1])test(`legacy Desert/Suajili lion exits its marginal footp
  assert.equal(s.raid,null);assert.equal(s.day,10);
  assert.equal(s.events.filter(e=>e.type==='RaidEnded').length,ended+1);
  assert.ok(Math.hypot(actor.x-exit.x,actor.z-exit.z)<1e-8);
- assert.equal(nav.terrainValid(origin.x,origin.z,actor.radius,false),false,'Ordinary slope rule was not changed');
+ assert.ok(Math.hypot(actor.x-origin.x,actor.z-origin.z)>0);
+ assert.equal(nav.terrainValid(origin.x,origin.z,actor.radius,false),!marginal,'Ordinary slope rule was not changed');
  assert.equal(serialize(deserialize(serialize(s))),serialize(s));
 });
-for(const dt of [.1,1])test(`save/load during the tiny marginal exit preserves native continuation at dt=${dt}`,()=>{
- const a=load(),navA=navigator(a);tick(a,.00001,navA);
- const actor=a.raid.animals.find(a=>a.status==='retreating');
- assert.ok(actor.path?.length);assert.equal(navA.terrainValid(actor.x,actor.z,actor.radius,false),false);
+for(const dt of [.1,1])test(`${label}: save/load during retreat preserves native continuation at dt=${dt}`,()=>{
+ const {s:a,nav:navA,actor}=retreat(marginal);tick(a,.00001,navA);
+ assert.ok(actor.path?.length);assert.equal(navA.terrainValid(actor.x,actor.z,actor.radius,false),!marginal);
  const b=deserialize(serialize(a)),navB=navigator(b);
  for(let t=0;a.raid&&t<60;t+=dt){tick(a,dt,navA);tick(b,dt,navB);assert.equal(serialize(a),serialize(b));}
  assert.equal(a.raid,null);assert.equal(b.raid,null);
 });
+}
 function world(slope=x=>x<.01?.505:.49,fluid=()=>false){
  const nav=new Navigation(712,'sabana',{});nav.field={slope,fluidInside:fluid};nav.propsAt=()=>[];nav.version=1;return nav;
 }
@@ -124,7 +141,7 @@ test('failed native tails have a finite candidate budget and do not repeat each 
 });
 
 test('retry after an unused successful recovery is not memoized as a failure',()=>{
- const s=load(),nav=navigator(s),actor=s.raid.animals.find(a=>a.status==='retreating');
+ const {s,nav,actor}=retreat(true);
  const original={x:actor.x,z:actor.z},first=animalSlopeRecoveryPath(nav,actor,actor.exit,actor.radius);assert.ok(first);const good={...first[0]};
  actor.path=first;actor.path[0]={x:actor.x+4,z:actor.z};
  assert.equal(animalSlopeRecoveryClear(actor,nav,actor,actor.path[0],actor.radius),false);

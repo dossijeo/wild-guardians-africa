@@ -13,7 +13,7 @@ export class WorkerLoadingDiorama {
   const fail=error=>{if(this.disposed||this.failure)return;this.failure=error;this.rejectVisible(error);if(typeof this.world.onError==='function')this.world.onError(error);};
   worker.onmessage=({data})=>{if(this.disposed)return;if(data?.kind==='ready'){this.ready=true;this.flush();}else if(data?.kind==='visible-ready')this.resolveVisible();else if(data?.kind==='frame'){this.pending=false;this.flush();}else if(data?.kind==='error')fail(Error(data.message));};
   worker.onerror=event=>fail(Error(event.message||'Loading renderer failed'));
-  const offscreen=canvas.transferControlToOffscreen();worker.postMessage({kind:'initialize',canvas:offscreen},[offscreen]);let down=null;
+  const offscreen=canvas.transferControlToOffscreen();worker.postMessage({kind:'initialize',canvas:offscreen,desktopSmoke:globalThis.__desktopSmokeStarted===true},[offscreen]);let down=null;
   world.canvas.addEventListener('pointerdown',event=>{if(this.interactive&&event.button===0){this.pointerType=event.pointerType==='touch'?'touch':'mouse';down={x:event.clientX,y:event.clientY,id:event.pointerId};this.orbit.beginInteraction();world.canvas.setPointerCapture?.(event.pointerId);event.preventDefault();}},{signal:this.abort.signal});
   world.canvas.addEventListener('pointerup',event=>{if(!down||event.pointerId!==down.id)return;const start=down;down=null;this.orbit.endInteraction();if(this.interactive&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<12)this.plantAt(event.clientX,event.clientY);},{signal:this.abort.signal});
   for(const type of ['pointercancel','lostpointercapture'])world.canvas.addEventListener(type,()=>{down=null;this.orbit.endInteraction();},{signal:this.abort.signal});
