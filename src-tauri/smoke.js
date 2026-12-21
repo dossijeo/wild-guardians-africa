@@ -37,6 +37,33 @@
       clearTimeout(timer);
     }
   }
+  // Inspect what the installed WebView serves after a failure. A successful
+  // window fetch alone cannot prove that a nested Worker can load the script.
+  async function probeSkyAsset(parent) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const result = {parent};
+    try {
+      const read = async name => {
+        const url = new URL('assets/' + name, location.href);
+        const response = await fetch(url, {signal: controller.signal, redirect: 'error'});
+        return {status: response.status, type: response.headers.get('content-type'),
+          coep: response.headers.get('cross-origin-embedder-policy'), text: await response.text()};
+      };
+      const {text, ...metadata} = await read(parent);
+      result.parentResponse = metadata;
+      const child = text.match(/["'](sky-pixels-worker-[\w-]+\.js)["']/)?.[1];
+      if (!child) return {...result, error: 'Sky worker reference not found'};
+      const {text: script, ...response} = await read(child);
+      result.child = child;
+      result.childResponse = {...response, chars: script.length, html: /^\s*</.test(script)};
+    } catch (failure) {
+      result.error = String(failure);
+    } finally {
+      clearTimeout(timer);
+    }
+    return result;
+  }
   async function finish(error) {
     if (finished) return;
     finished = true;
@@ -73,6 +100,8 @@
     if (error && worldStartedAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
       report.checks.menuAdapterProbe = await probeMenuAdapter();
     }
+    const sky = report.errors.join('\n').match(/Sky worker failed \[parent=((?:webgpu-world-worker|worker-loading-diorama-render)-[\w-]+\.js) panorama=/);
+    if (error && sky) report.checks.skyAssetProbe = await probeSkyAsset(sky[1]);
     report.ok = !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});
   }

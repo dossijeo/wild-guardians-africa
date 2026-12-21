@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 export function checkDistribution(inventory,bytes,target='--itch'){
  if(target==='--desktop'){
   const paths=[...inventory];
-  for(const name of ['worker-runtime-host','webgpu-world-worker','webgpu-draw-worker']){
+  for(const name of ['worker-runtime-host','webgpu-world-worker','webgpu-draw-worker','worker-loading-diorama-render','sky-pixels-worker']){
    assert(paths.some(path=>path.startsWith('assets/'+name+'-')&&path.endsWith('.js')),
     'Desktop WebGPU package missing '+name);
   }

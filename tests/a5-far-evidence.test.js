@@ -55,7 +55,13 @@ const negatives={
 for(const [name,mutate]of Object.entries(negatives))test('A5 rejects '+name,()=>{const r=fixture();mutate(r);assert.equal(assessA5(r).accepted,false);});
 test('QA rewrites apply once to real existing modules and reject drift',()=>{
   for(const [kind,p]of [['pair','src/rendering/webgpu-far-pair.js'],['coverage','src/rendering/webgpu-far-coverage.js'],['assets','src/rendering/webgpu-far-assets.js'],['admission','src/rendering/webgpu-pipeline-admission.js'],['fixture','tests/browser/fixtures/native-worker-world-audit-worker.js']]){
-    const original=readFileSync(p,'utf8');assert.match(rewriteA5Module(kind,original),/__a5Audit/);assert.throws(()=>rewriteA5Module(kind,''),/anchor/);
+    const original=readFileSync(p,'utf8'),instrumented=rewriteA5Module(kind,original);
+    assert.match(instrumented,/__a5Audit/);assert.throws(()=>rewriteA5Module(kind,''),/anchor/);
+    if(kind==='pair'){
+      const hook='globalThis.__a5Audit?.pair({source,model,impostor:far.mesh,group});';
+      assert.equal(instrumented.replace(hook,''),original);
+      assert.ok(instrumented.includes('group.add(model,far.mesh,fade,far.fade);'+hook));
+    }
     assert.throws(()=>rewriteA5Module(kind,original+'\n'+original),/ambiguous/);
   }
 });

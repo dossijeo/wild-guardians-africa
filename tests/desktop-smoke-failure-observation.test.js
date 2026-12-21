@@ -49,7 +49,7 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, failure='Original preflight failure'} = {}) {
+async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, readAsset, failure='Original preflight failure'} = {}) {
   let report;
   const context = {
     window: {__desktopSmokeWorldTimeoutMs:worldTimeout,__desktopSmokeVisualCapture:visualRequested,__wildGuardiansLoadingVisualQa:visual,__TAURI_INTERNALS__: {invoke: async (command, args) => {
@@ -61,11 +61,46 @@ async function failedPreflight({query, focused = true, visualRequested=false, vi
     setTimeout: (callback,ms) => ms===3000 ? setImmediate(callback) : null,
     clearTimeout: clearImmediate, performance: {now: () => 1234},
     document: {querySelector: query ?? (() => null), visibilityState: 'visible', hasFocus: () => focused},
-    fetch: async () => {throw Error(failure);}
+    AbortController,
+    fetch: async (url,options) => {
+      if (readAsset && options?.signal) return readAsset(url,options.signal);
+      throw Error(failure);
+    }
   };
   await runInNewContext(source, context);
   return report;
 }
+
+test('packaged sky failure probes only named local scripts and preserves the failure',async()=>{
+ for(const parent of ['webgpu-world-worker-Ab12.js','worker-loading-diorama-render-D_3-.js','../other.js']){
+  const failure='Sky worker failed [parent='+parent+' panorama=0] Event', requests=[];
+  const report=await failedPreflight({failure,readAsset:async url=>{
+   requests.push(url.href);
+   return {status:200,headers:{get:key=>key==='content-type'?'text/html':null},
+    text:async()=>requests.length===1?'new URL("sky-pixels-worker-hash.js",import.meta.url)':'<!doctype html>'};
+  }});
+  assert.equal(report.ok,false);
+  assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+  if(parent.startsWith('..')){
+   assert.equal(requests.length,0);
+   assert.equal(report.checks.skyAssetProbe,undefined);
+  }else{
+   assert.deepEqual(requests,['http://tauri.localhost/assets/'+parent,'http://tauri.localhost/assets/sky-pixels-worker-hash.js']);
+   assert.equal(report.checks.skyAssetProbe.childResponse.html,true);
+   assert.equal(report.checks.skyAssetProbe.childResponse.type,'text/html');
+  }
+ }
+});
+
+test('sky probe abort still reports the original loading failure',async()=>{
+ const failure='Sky worker failed [parent=webgpu-world-worker-xyz.js panorama=1] Event';
+ const report=await failedPreflight({failure,readAsset:(_,signal)=>new Promise((resolve,reject)=>{
+  signal.addEventListener('abort',()=>reject(Error('timeout')));
+ })});
+ assert.equal(report.ok,false);
+ assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+ assert.match(report.checks.skyAssetProbe.error,/timeout/);
+});
 
 test('menu failure probes WebGPU once without masking the original failure or waiting indefinitely', async()=>{
  const failure='Menu timeout home';

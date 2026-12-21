@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareSkyPixelsAsync} from '../src/rendering/prepare-sky-pixels.js';
+
+test('nested sky errors identify the caller and panorama even for a bare error event',async()=>{
+ for(const [event,detail] of [
+  [new Event('error'),'Event'],
+  [{message:'Syntax error',filename:'https://example.test/assets/sky.js?v=1',lineno:2,colno:54},'Syntax error sky.js:2:54'],
+  [{message:'',error:new Error('Load failed')},'Load failed']
+ ]){
+  let worker,terminated=0;
+  const pending=prepareSkyPixelsAsync(new ArrayBuffer(8),1,{workerAvailable:true,createWorker:()=>worker={terminate(){terminated++;},postMessage(){}}});
+  worker.onerror(event);
+  await assert.rejects(pending,{message:'Sky worker failed [parent=prepare-sky-pixels.js panorama=1] '+detail});
+  assert.equal(terminated,1);
+ }
+});
 test('sky decode transfers the input and closes the worker after success',async()=>{
  let worker,terminated=0;const buffer=new ArrayBuffer(8),result={image:{pixels:new Uint8Array(4)},environment:{pixels:new Uint8Array(4)}};
  const pending=prepareSkyPixelsAsync(buffer,1,{workerAvailable:true,createWorker:()=>worker={terminate(){terminated++;},postMessage(message,transfer){assert.equal(message.buffer,buffer);assert.equal(message.index,1);assert.deepEqual(transfer,[buffer]);queueMicrotask(()=>worker.onmessage({data:result}));}}});

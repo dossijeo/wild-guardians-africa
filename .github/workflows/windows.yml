@@ -105,7 +105,9 @@ jobs:
               (([string]$_ -replace '[\r\n]+',' ') -replace '^(.{600}).+$','$1...')
             }
             $probe = $result.checks.menuAdapterProbe | ConvertTo-Json -Compress
+            $sky = $result.checks.skyAssetProbe | ConvertTo-Json -Compress -Depth 4
             $detail = "Exit=$($process.ExitCode) visibility=$($loading.visibility) menu=$($result.checks.menu) worldMs=$($loading.worldWaitMs) ready=$($loading.readyGateReached) origin=$($result.origin) secure=$($result.secureContext) ua=$($result.userAgent) adapterProbe=$probe errors=$($errors -join ' | ')"
+            if ($result.checks.skyAssetProbe) { $detail += " skyAsset=$sky" }
             Write-Host ('::error title=Windows WebView2 smoke::' + ($detail -replace '%','%25' -replace '[\r\n]',' '))
             throw 'WebView2 smoke failed'
           }

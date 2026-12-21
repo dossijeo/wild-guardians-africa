@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {checkDistribution} from '../tools/check-distribution.mjs';
 
-const workers=['worker-runtime-host','webgpu-world-worker','webgpu-draw-worker']
+const workers=['worker-runtime-host','webgpu-world-worker','webgpu-draw-worker','worker-loading-diorama-render','sky-pixels-worker']
  .map(name=>'assets/'+name+'-v1.js');
 const files=count=>new Set([...workers,...Array.from({length:count-workers.length},(_,i)=>'data/'+i)]);
 
@@ -12,7 +12,7 @@ test('Windows uses the WebGPU release build and checks the Tauri frontend direct
  assert.equal(build.frontendDist,'../dist');
  assert.equal(build.beforeBuildCommand,'npm run build:webgpu && node tools/check_web_package.mjs dist --desktop');
 });
-test('desktop accepts a large package only with all three runtime workers',()=>{
+test('desktop requires the loading and sky workers as well as the runtime workers',()=>{
  const inventory=files(1219);
  checkDistribution(inventory,1_005_478_465,'--desktop');
  for(const path of workers){

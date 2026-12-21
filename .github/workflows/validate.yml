@@ -41,10 +41,27 @@ jobs:
           result=("${PIPESTATUS[@]}")
           set -e
           if (( result[0] != 0 )); then
-            # Keep the first failing TAP test visible in the check summary.
+            # Include assertion bodies (Node prints "error: |-" for multiline
+            # failures) and identify other failing files in the same shard.
             detail=$(awk '
-              /^[[:space:]]*not ok / { if (found) exit; found=1; printf "%s", substr($0,1,400) }
-              found && /^[[:space:]]*error:/ { printf " %s", substr($0,1,600); exit }
+              /^[[:space:]]*not ok / {
+                if (!found++) printf "%s", substr($0,1,400)
+                body=0
+              }
+              found && /^[[:space:]]*location:/ {
+                file=$0
+                sub(/^.*\/tests\//, "", file)
+                sub(/:[0-9]+:[0-9]+.*/, "", file)
+                if (!seen[file]++ && count++ < 25) files=files " " substr(file,1,120)
+              }
+              found==1 && /^[[:space:]]*error:/ {
+                printf " %s", substr($0,1,600)
+                body=($0 ~ /[|][+-]?[[:space:]]*$/)
+                next
+              }
+              body && !/^    / { body=0 }
+              body && lines++ < 6 { printf " %s", substr($0,1,160) }
+              END { if (files) printf " Files:%s", files }
             ' "$log") || detail=""
             detail=${detail//%/%25}
             detail=${detail//$'\r'/%0D}
