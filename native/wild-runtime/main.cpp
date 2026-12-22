@@ -758,6 +758,7 @@ int main(int argc, char **argv) {
         }
         // Poll and send campaign commands even if this turn yields no swapchain image.
         const Uint64 sessionStart = trace.now();
+        app.world.collectRetired();
         if (app.world.active)
             app.world.advance(dt);
         const Uint64 acquireStart = trace.now();

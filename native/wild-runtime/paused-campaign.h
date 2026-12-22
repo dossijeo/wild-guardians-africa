@@ -1,0 +1,165 @@
+#pragma once
+#include "campaign-session.h"
+#include "session-delivery.h"
+#include "session-results.h"
+#include "session-sound.h"
+#include "tutorial-profile.h"
+#include "profile.h"
+
+// Opt-in host for exercising the real campaign without advancing the clock.
+// A retired instance keeps its profile but never addresses the current HUD.
+class PausedCampaign {
+    using Thread = SessionThread<LivePipe>;
+    using Json = ResponseEffects::Json;
+    Profile profile_;
+    TutorialFlow flow_;
+    AudioEffectsConsumer audio_;
+    bool retryProfile_ = false, retired_ = false;
+    std::uint64_t next_ = 1;
+    std::optional<Json> queued_;
+    std::string outstanding_;
+    bool savePending_ = false;
+    uint64_t lastUserReply_ = 0;
+    SessionResults results_;
+    bool drainedHeld_ = false;
+    bool persist(const std::vector<std::string> &records) {
+        try {
+            if (!records.empty())
+                TutorialProfileStore(profile_.root).add(records);
+            return true;
+        } catch (const std::exception &e) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Tutorial profile: %s", e.what());
+            return false;
+        }
+    }
+    void complete(const SessionResults::Notice &n) {
+        if (n.requestId == outstanding_) {
+            lastUserReply_ = n.sequence;
+            outstanding_.clear();
+        }
+        if (n.action == "save")
+            savePending_ = false;
+        if (!retired_)
+            notice = n;
+        else if (n.action == "save")
+            SDL_Log("Final campaign save: %s",
+                    n.save == SessionResults::SaveResult::written ? "written" : "not confirmed");
+    }
+    // Final responses are independent of the disposed tutorial panel and SDL resources.
+    void drain(const ResponseEffects::Batch &batch) {
+        bool applied = false;
+        try {
+            std::vector<std::string> records;
+            for (auto &event : batch.events)
+                if (event.at("type") == "profile")
+                    records.push_back(event.at("value").get<std::string>());
+            persist(records);
+            applied = results_.apply(batch);
+        } catch (...) {
+            events.ack(id, batch.sequence);
+            throw;
+        }
+        if (!events.ack(id, batch.sequence) || !applied)
+            throw std::runtime_error("Closing batch rejected");
+    }
+
+  public:
+    const uint64_t id;
+    VisualPublication views;
+    ResponseEffects events;
+    ThreadTutorialController tutorial;
+    std::optional<SessionResults::Notice> notice;
+
+  private:
+    SessionDelivery delivery_;
+    std::unique_ptr<Thread> thread_;
+
+  public:
+    PausedCampaign(uint64_t session, Profile profile, TutorialPresentation &reading, bool en, Json start)
+        : profile_(std::move(profile)), audio_(session), results_(
+                                                             session,
+                                                             [this](const std::string &bytes) {
+                                                                 profile_.saveCopy(bytes);
+                                                                 return SessionResults::SaveResult::written;
+                                                             },
+                                                             [this](const SessionResults::Notice &n) {
+                                                                 complete(n);
+                                                                 return true;
+                                                             }),
+          id(session), tutorial(session, en ? "en" : "es", reading, flow_),
+          delivery_(session, tutorial, audio_) {
+        thread_ = openCampaignSession(views, events, id, std::move(start));
+    }
+    bool waitingView(uint64_t projected) const { return projected < lastUserReply_; }
+    bool busy() const { return queued_ || !outstanding_.empty(); }
+    const SessionResults &results() const { return results_; }
+    void queue(Json input) {
+        if (busy())
+            throw std::logic_error("Campaign command pending");
+        savePending_ = input.at("action") == "save";
+        queued_ = std::move(input);
+    }
+    void dispatch() {
+        if (thread_->status().phase != Thread::Phase::Running || retryProfile_)
+            return;
+        TutorialScheduler::Inputs inputs;
+        inputs.hiring = results_.hiring();
+        using D = ThreadTutorialController::Dispatch;
+        auto d = tutorial.dispatch(*thread_, next_, inputs, queued_);
+        if (d == D::userAdmitted) {
+            outstanding_ = "cmd:" + std::to_string(next_);
+            queued_.reset();
+        }
+        if (d == D::admitted || d == D::userAdmitted)
+            ++next_;
+        if (d == D::invalid || d == D::uncertain || d == D::closed)
+            throw std::runtime_error("Campaign dispatch failed");
+    }
+    void poll(SessionSound &sound, float x, float z) {
+        notice.reset();
+        auto status = thread_->status();
+        if (status.phase == Thread::Phase::Starting)
+            return;
+        if (status.phase != Thread::Phase::Running)
+            throw std::runtime_error(status.error.empty() ? "Session closed" : status.error);
+        using S = SessionDelivery::Status;
+        auto result = delivery_.pump(
+            events, x, z, sound, [&](auto, auto, const auto &records) { return persist(records); }, results_);
+        if (result == S::error || result == S::terminal)
+            throw std::runtime_error("Campaign reply failed");
+        if (result == S::retry && retryProfile_)
+            throw std::runtime_error("Tutorial profile unavailable");
+        retryProfile_ = result == S::retry;
+        delivery_.takeOutcome();
+        if (notice && !notice->error.empty())
+            throw std::runtime_error(notice->error);
+    }
+    void retire() {
+        retired_ = true;
+        if (!savePending_)
+            thread_->requestStop();
+    }
+    bool collect() {
+        try {
+            if (!drainedHeld_) {
+                drainedHeld_ = true;
+                if (auto *held = tutorial.batch())
+                    drain(*held);
+            }
+            if (auto b = events.take(id))
+                drain(*b);
+            if (savePending_ && queued_ && thread_->command(next_, *queued_)) {
+                queued_.reset();
+                ++next_;
+            }
+        } catch (const std::exception &e) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Campaign drain: %s", e.what());
+            savePending_ = false;
+        }
+        if (!savePending_)
+            thread_->requestStop();
+        if (!thread_->joinIfFinished())
+            return false;
+        return events.pending() == 0;
+    }
+};

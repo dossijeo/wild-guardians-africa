@@ -173,7 +173,8 @@ class WorldView {
         if (voice)
             voice->suspend(paused);
     }
-    // Only application shutdown waits for outstanding work. Leaving a world just cancels it.
+    // The menu keeps collecting late save replies without touching the next HUD.
+    void collectRetired() { live.collectRetired(); }
     void shutdown() {
         close();
         live.shutdown();

@@ -151,3 +151,11 @@ LiveWorld puede proyectar la última vista y omitir las intermedias. Cada sesió
 Cada llamada a SessionDelivery::pump trata como máximo un lote. Durante un reintento se mantiene la misma cola, sesión y conjunto de consumidores. El audio es de mejor esfuerzo. El tutorial puede esperar a que se guarde el progreso. SessionResults entrega el guardado por referencia y conserva el resultado de la escritura mientras falte confirmar el aviso. Si la escritura lanza una excepción, se comunica un resultado incierto y se evita repetirla. Los avisos deben tolerar repeticiones de la misma sesión y secuencia. Solo después de aceptarlos se actualizan las transiciones de contratación, pausas y final de partida y se libera el lote. El anfitrión recoge el resultado de la lectura con takeOutcome.
 
 SessionSound reutiliza DefenseSound y WaterSound. La suspensión de la aplicación afecta a ambos. Una pausa de juego silencia los sonidos de campo y conserva los controles de interfaz. Los eventos de parada siguen siendo válidos con volumen cero. Al cerrar se retiran las voces antes de finalizar los recursos SDL.
+
+## Mundo en pausa con hilo de sesión
+
+En Windows, WG_NATIVE_THREAD_PAUSED=1 selecciona el recorrido experimental al pulsar Jugar. WG_NATIVE_TUTORIAL=1 habilita el tutorial. Pausa y velocidad no alteran el reloj en este modo. La simulación se limita a las órdenes confirmadas. La guía y los avisos se entregan por la cola de efectos. La proyección toma la última vista y mantiene ocupada la interfaz hasta alcanzar la secuencia de la orden.
+
+Al salir, LiveWorld separa la sesión de la interfaz y conserva su perfil. El bucle principal llama a collectRetired incluso en el menú, sin esperar al proceso ni enviar voces a otra sesión. Si queda un guardado, termina de tramitarlo antes de solicitar la parada. Tras salir, el resultado del guardado se registra en el log. La escritura de la copia en disco sigue siendo síncrona. El siguiente inicio de simulación espera a que la sesión anterior se retire. Solo el apagado de la aplicación espera de forma bloqueante.
+
+El control live-thread-control recorre LiveWorld con el proceso real y perfiles temporales. No abre ventana. El control hiring-voice-effects comprueba por separado la sustitución automática de voz y la cancelación manual seguida de un rechazo y una aceptación de contratación.

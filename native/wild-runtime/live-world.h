@@ -4,6 +4,7 @@
 #include "live-pipe.h"
 #include "async-start.h"
 #include "session-sound.h"
+#include "paused-campaign.h"
 #include "field-audio-dispatch.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
@@ -39,6 +40,16 @@ class LiveWorld {
     }
     std::vector<WorldEffect> effects;
     Profile profile;
+    uint64_t sessionSerial = 0;
+    std::unique_ptr<PausedCampaign> testing, retiring;
+    bool pendingFocus = false;
+    void detach() {
+        if (!testing)
+            return;
+        testing->retire();
+        retiring = std::move(testing);
+        pendingFocus = false;
+    }
     std::vector<WorldActor> before, after, visible;
     std::string sent;
     Json queued;
@@ -183,6 +194,22 @@ class LiveWorld {
         auto &h = controls.live;
         if (sent != "advance" && (!tutorialEnabled || queued.is_null()))
             h.busy = false;
+        feedback(controls, sent, note);
+        if (j.contains("save")) {
+            try {
+                profile.saveCopy(j.at("save").get<std::string>());
+                message(h, "Copia guardada en Continuar", "Copy saved in Continue");
+                h.saveConfirmation = true;
+                SDL_Log("Campaign saved to a new slot");
+            } catch (const std::exception &error) {
+                SDL_Log("Save: %s", error.what());
+                message(h, "No se pudo guardar la copia", "Could not save this copy");
+            }
+        }
+        finishReply(h, j.at("pauses"), j.at("result"));
+    }
+    void feedback(WorldControls &controls, const std::string &sent, const std::string &note) {
+        auto &h = controls.live;
         if (sent == "extra" && note.empty())
             controls.extraAccepted();
         if (!note.empty()) {
@@ -209,24 +236,15 @@ class LiveWorld {
             message(h, "Muralla construida", "Wall built");
         else if (sent == "bless")
             message(h, "Bendición aplicada", "Blessing applied");
-        if (j.contains("save")) {
-            try {
-                profile.saveCopy(j.at("save").get<std::string>());
-                message(h, "Copia guardada en Continuar", "Copy saved in Continue");
-                h.saveConfirmation = true;
-                SDL_Log("Campaign saved to a new slot");
-            } catch (const std::exception &error) {
-                SDL_Log("Save: %s", error.what());
-                message(h, "No se pudo guardar la copia", "Could not save this copy");
-            }
-        }
+    }
+    void finishReply(LiveHud &h, const Json &pauseList, const Json &result) {
         if (tutorialEnabled) {
             const auto pauses =
-                tutorialPauseState(j.at("pauses").get<std::vector<std::string>>(), !j.at("result").is_null());
+                tutorialPauseState(pauseList.get<std::vector<std::string>>(), !result.is_null());
             authorityPaused = pauses.blocksAdvance();
             guidePaused = pauses.guide;
         }
-        if (!j.at("result").is_null() || (!tutorialEnabled && !j.at("pauses").empty() && !h.hiring)) {
+        if (!result.is_null() || (!tutorialEnabled && !pauseList.empty() && !h.hiring)) {
             stopped = true;
             h.paused = true;
             message(h, "Campaña detenida. Consulta Información", "Campaign stopped. Open Information", 60);
@@ -351,7 +369,52 @@ class LiveWorld {
                 a.y = y + .025f;
         }
     }
+    bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, float dt) {
+        auto &h = controls.live;
+        auto &s = *testing;
+        s.poll(sound, controls.camera.x, controls.camera.z);
+        bool changed = projectPublished(game, frame, controls, s.views, s.views.read(s.id), s.id);
+        h.paused = true;
+        if (s.notice) {
+            const auto &n = *s.notice;
+            if (n.action == "save") {
+                using R = SessionResults::SaveResult;
+                if (n.save == R::written) {
+                    message(h, "Copia guardada en Continuar", "Copy saved in Continue");
+                    h.saveConfirmation = true;
+                } else if (n.save == R::rejected)
+                    message(h, "No se puede guardar en este instante", "Cannot save at this moment");
+                else
+                    message(h, "No se pudo confirmar la copia", "Could not confirm the copy");
+            } else if (n.action.rfind("tutorial", 0) != 0)
+                feedback(controls, n.action, n.note);
+            if ((n.action == "center" || n.action == "recommended") && n.note.empty())
+                pendingFocus = true;
+        }
+        if (pendingFocus && h.center) {
+            for (auto &item : frame.items)
+                if (item.mesh.rfind("house:", 0) == 0) {
+                    controls.focusCenter(item.x, item.z);
+                    break;
+                }
+            pendingFocus = false;
+        }
+        if (h.active) {
+            h.busy = s.busy() || s.waitingView(projectedSequence);
+            h.hiring = s.results().hiring();
+            finishReply(h, s.results().pauses(), s.results().result());
+            const auto tool = controls.guideTool();
+            const bool eligible = tutorialEnabled && !h.hiring && !h.raid && game.day == 1 &&
+                                  (tool == "center" ? !h.center : h.center);
+            s.tutorial.tool(eligible ? tool : "");
+            if (!stopped)
+                s.dispatch();
+        }
+        interpolatePublished(frame, dt);
+        return changed;
+    }
     void fail(LiveHud &h, const std::exception &e) {
+        detach();
         SDL_Log("Campaign stopped: %s", e.what());
         starter.cancel();
         startingPipe = false;
@@ -398,11 +461,15 @@ class LiveWorld {
         return true;
     }
     void interpolatePublished(const WorldFrame &frame, float dt) { interpolate(frame, dt); }
-    std::optional<GuideTarget> guideTarget() const { return guide.target(); }
+    std::optional<GuideTarget> guideTarget() const {
+        return testing ? testing->tutorial.guideTarget() : guide.target();
+    }
     bool sessionStopped() const { return stopped; }
     bool sessionPaused() const { return authorityPaused; }
     bool tutorialGuidePaused() const { return guidePaused; }
     bool requestTutorial(const TutorialDismiss &d) {
+        if (testing)
+            return testing->tutorial.queueDismiss(d);
         if (pendingDismiss)
             return false;
         if (!tutorialEnabled || stopped || !pipe->running()) {
@@ -417,13 +484,22 @@ class LiveWorld {
     void suspend(bool paused) { sound.suspend(paused); }
     WaterSound::Stats waterStats() const { return water ? water->stats() : WaterSound::Stats{}; }
     void pumpSounds() { sound.pump(); }
+    bool collectRetired() {
+        if (retiring && retiring->collect())
+            retiring.reset();
+        return !retiring;
+    }
     void shutdown() {
+        detach();
+        while (!collectRetired())
+            SDL_Delay(1);
         starter.shutdown();
         sound.close();
         sounds.shutdown();
         water.reset();
     }
     void close() {
+        detach();
         starter.cancel();
         startingPipe = false;
         startRequest = nullptr;
@@ -493,7 +569,12 @@ class LiveWorld {
         if (action.empty() || h.busy || stopped)
             return;
         try {
-            if (action == "play" && h.available && !pipe->running()) {
+            if (action == "play" && h.available && !testing && !pipe->running()) {
+                if (!collectRetired()) {
+                    message(h, "El inicio anterior aún se está cerrando. Reinténtalo",
+                            "Previous start is still closing. Please retry");
+                    return;
+                }
                 h.busy = true;
                 const auto started = SDL_GetTicksNS();
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
@@ -507,6 +588,13 @@ class LiveWorld {
                     }
                     request["tutorial"] = {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
+                }
+                const auto *flag = std::getenv("WG_NATIVE_THREAD_PAUSED");
+                if (flag && std::string(flag) == "1") {
+                    testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
+                                                               std::move(request));
+                    h.paused = true;
+                    return;
                 }
                 const auto dispatch = SDL_GetTicksNS();
                 requestNs = dispatch - started;
@@ -524,6 +612,8 @@ class LiveWorld {
                 startingPipe = true;
                 dispatchNs = SDL_GetTicksNS() - dispatch;
             } else if (h.active) {
+                if (testing && (action == "pause" || action == "speed"))
+                    return;
                 if (action == "pause") {
                     h.paused = !h.paused;
                     accumulated = 0;
@@ -543,6 +633,11 @@ class LiveWorld {
                 auto prepared = SessionCommandAdapter::controlPayload(action, controls);
                 if (prepared.error != SessionCommandAdapter::Error::none) {
                     message(h, "Revisa la acción e inténtalo de nuevo", "Check the action and try again");
+                    return;
+                }
+                if (testing) {
+                    testing->queue(std::move(prepared.value));
+                    h.busy = true;
                     return;
                 }
                 queued = std::move(prepared.value);
@@ -572,6 +667,8 @@ class LiveWorld {
         }
         try {
 
+            if (testing)
+                return pollPaused(game, frame, controls, dt);
             // No process handle is visible here until the worker publishes it.
             auto opened = starter.poll();
             if (startingPipe && opened.state == AsyncStart<LivePipe>::State::ready) {

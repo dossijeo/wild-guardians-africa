@@ -236,3 +236,14 @@ Con la variante privada y el objetivo aislado se repitió el recorrido anterior.
 ### Contactos de cosecha en SDL
 
 Con SDL_AUDIO_DRIVER=dummy y la campaña real desde sabana714-d3-before-paid-harvest, el trabajador contratado cosechó y entregó la caja. Se inició una voz farm_harvest_pick y ninguna de recogida de caja suelta. Al restaurar sabana714-mid-harvest se verificó la actividad sin repetir el marcador ya pasado. La prueba del receptor cubre los siete WAV, la atenuación, la cancelación, la pausa y el máximo de 8 MiB de PCM residente con datos de control. El máximo no incluye la lectura temporal ni los buffers del dispositivo. No se midió una reducción de memoria total ni la cadencia del juego en este control.
+
+## Proyección de estructuras y cultivos · 22 de diciembre
+
+Mediana por actualización en un Xeon E3-1270 v2, clang 23.1.8, Release con optimización O3. Se alternaron 21 bloques de cada variante, con 200 actualizaciones por bloque pequeño y 20 por bloque denso. La versión anterior copiaba, serializaba y volvía a analizar los datos de colocación. La directa usa el documento ya analizado. Se verificó la igualdad de los elementos visibles con seis piezas de poblado, altura determinista y capacidad de vector reservada.
+
+| Estructuras y plantas | Visibles | Anterior | Directa | Bytes solicitados antes | Bytes solicitados ahora |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 y 24 | 39 | 191,83 µs | 18,53 µs | 57 455 | 288 |
+| 500 y 1 500 | 1 859 | 9 345,19 µs | 990,98 µs | 2 647 407 | 12 384 |
+
+El recuento separado de solicitudes ordinarias de new y new[] excluye malloc directo, asignaciones con alineación especial y sobrecarga del asignador. En la escena densa bajó de 35 430 a 508 llamadas. Son datos sintéticos de esta operación. La memoria residente, el tiempo de GPU y la cadencia del juego completo requieren mediciones propias.
