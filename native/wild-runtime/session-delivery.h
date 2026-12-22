@@ -20,13 +20,16 @@ class SessionDelivery {
     }
     // A slow frame can catch up on ordinary advances. Stop immediately after
     // any batch that may need the host to react, without skipping its outcome.
-    static constexpr unsigned frameLimit = 4;
+    // At 5x, a 100 ms frame can accumulate ceil(.5 / .032) advances.
+    // Bound work by both this ceiling and what was already waiting on entry.
+    static constexpr unsigned frameLimit = 16;
     template <class AudioSink, class Results>
     Status pumpFrame(ResponseEffects &queue, double listenerX, double listenerZ, AudioSink &sound,
                      const TutorialEffectsConsumer::Persist &persist, Results &results) {
+        const auto waiting = queue.pending();
         for (unsigned n = 1;; ++n) {
             const auto status = pump(queue, listenerX, listenerZ, sound, persist, results);
-            if (status != Status::ready || !canContinue_ || n == frameLimit || !queue.pending())
+            if (status != Status::ready || !canContinue_ || n == frameLimit || n >= waiting)
                 return status;
         }
     }

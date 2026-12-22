@@ -1,5 +1,6 @@
 #pragma once
 #include <json.hpp>
+#include "effects-trace.h"
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -35,12 +36,30 @@ class ResponseEffects {
     unsigned shutdownSlots_ = 0;
     bool shutdownReserved_ = false;
     Json previous_ = Json::object();
+    std::unique_ptr<EffectsTrace> trace_;
+    bool traceFull_ = false;
+    void trace(const char* what, std::uint64_t seq) noexcept {
+        if (trace_) trace_->note(what, seq, queue_.size() + (inFlightSeq_ ? 1u : 0u), bytes_, maxBatches_, maxBytes_);
+    }
+    void traceAccepted(std::uint64_t seq) noexcept {
+        if (traceFull_) { trace("resumed", seq); traceFull_ = false; }
+    }
 
   public:
     explicit ResponseEffects(std::size_t maxBatches = 64, std::size_t maxBytes = 4u * 1024u * 1024u)
         : maxBatches_(maxBatches), maxBytes_(maxBytes) {
         if (!maxBatches || !maxBytes)
             throw std::invalid_argument("invalid capacity");
+    }
+    // Install once before starting the producer; write only after it joins.
+    void enableTrace(std::string path, uint64_t (*clock)()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!clock || trace_ || !closed_) throw std::invalid_argument("invalid effects trace");
+        trace_ = std::make_unique<EffectsTrace>(std::move(path), clock);
+    }
+    bool writeTrace() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return !trace_ || trace_->write();
     }
     // Session replacement is forbidden until all mandatory batches have been acknowledged.
     bool begin(std::uint64_t id) {
@@ -193,6 +212,7 @@ class ResponseEffects {
             if (events.empty()) {
                 last_ = seq;
                 previous_ = std::move(next);
+                traceAccepted(seq);
                 return Status::accepted;
             }
             const std::size_t cost =
@@ -200,14 +220,17 @@ class ResponseEffects {
             if (cost > maxBytes_)
                 return Status::oversize;
             if (queue_.size() + (inFlightSeq_ ? 1u : 0u) >= maxBatches_ || bytes_ > maxBytes_ - cost) {
-                if (!shutdownSlots_)
+                if (!shutdownSlots_) {
+                    if (trace_ && !traceFull_) { trace("full", seq); traceFull_ = true; }
                     return Status::full;
+                }
                 --shutdownSlots_;
             }
             queue_.push_back(Batch{session, requestId, action, seq, std::move(events), cost});
             bytes_ += cost;
             last_ = seq;
             previous_ = std::move(next);
+            traceAccepted(seq);
             return Status::accepted;
         } catch (const Json::exception &) {
             return Status::invalid;
@@ -231,6 +254,7 @@ class ResponseEffects {
         queue_.pop_front();
         inFlightSeq_ = b.sequence;
         inFlightBytes_ = b.bytes;
+        trace("take", b.sequence);
         return b;
     }
     // Ack only after durable side effects succeed; on failure the consumer retains the batch.
@@ -241,6 +265,7 @@ class ResponseEffects {
         bytes_ -= inFlightBytes_;
         inFlightBytes_ = 0;
         inFlightSeq_ = 0;
+        trace("ack", seq);
         return true;
     }
     std::size_t pending() const {

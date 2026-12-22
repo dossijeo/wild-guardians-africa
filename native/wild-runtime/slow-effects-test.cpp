@@ -57,7 +57,7 @@ struct InstrumentedResults {
         return true;
     }
 };
-static void run(const std::string &snapshot, int fps) {
+static void run(const std::string &snapshot, int fps, int speed) {
     VisualPublication views;
     ResponseEffects events;
     TutorialPresentation reading;
@@ -86,6 +86,7 @@ static void run(const std::string &snapshot, int fps) {
     auto first = views.read(1);
     check(first && first->latest, "missing initial view");
     const double initial = J::parse(first->latest->payload).at("elapsed").get<double>();
+    check(thread->speed(speed), "speed not admitted");
     check(thread->pause(false), "unpause not admitted");
     size_t maxPending = 0, frames = 0, retainedSamples = 0;
     double maxBacklog = 0;
@@ -126,7 +127,7 @@ static void run(const std::string &snapshot, int fps) {
     check(last && last->latest, "missing final view");
     const double elapsed = J::parse(last->latest->payload).at("elapsed").get<double>() - initial;
     check(results.advances > 0 && results.confirmed > 0 && elapsed > 0, "no confirmed progress");
-    std::cout << "fps=" << fps << " frames=" << frames << " consumed_before_drain=" << atStop
+    std::cout << "fps=" << fps << " speed=" << speed << " frames=" << frames << " consumed_before_drain=" << atStop
               << " advances_total=" << results.advances << " batches=" << results.batches
               << " pending_at_stop=" << pendingAtStop << " max_pending=" << maxPending
               << " retained_samples=" << retainedSamples << " max_backlog=" << maxBacklog
@@ -144,8 +145,10 @@ int main() {
         check(source.at("pauses").empty() && source.at("raid").is_null() &&
                   source.at("workers").size() >= 2 && !source.at("plants").empty(),
               "fixture unsuitable");
-        run(snapshot, 10);
-        run(snapshot, 15);
+        for (const int speed : {1, 5}) {
+            run(snapshot, 10, speed);
+            run(snapshot, 15, speed);
+        }
         SDL_Quit();
         return 0;
     } catch (const std::exception &e) {

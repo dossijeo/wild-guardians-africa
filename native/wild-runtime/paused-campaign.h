@@ -92,13 +92,23 @@ class PausedCampaign {
           id(session), tutorial(session, en ? "en" : "es", reading, flow_),
           delivery_(session, tutorial, audio_) {
         clockEnabled_ = clockEnabled;
+        if (const char* framePath = SDL_getenv("WG_FRAME_TRACE"); framePath && *framePath)
+            events.enableTrace(std::string(framePath) + ".effects." + std::to_string(id) + ".csv", SDL_GetTicksNS);
         thread_ = openCampaignSession(views, events, id, std::move(start));
+    }
+    ~PausedCampaign() {
+        thread_.reset();
+        try { if (!events.writeTrace()) SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot write effects trace"); }
+        catch (...) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot write effects trace"); }
     }
     void requestPause() {
         if (clockEnabled_ && !pauseSent_ && thread_->pause(true))
             pauseSent_ = true;
     }
     bool clockEnabled() const { return clockEnabled_; }
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+    Thread::Status validationStatus() const { return thread_->status(); }
+#endif
     // Inputs describe confirmed authority/UI state only; no render delta grants time.
     void syncClock(bool blocked, int speed) {
         if (!clockEnabled_ || retired_)

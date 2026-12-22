@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip hiring-clock live-thread-raid-lesson presentation-independence slow-effects)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -107,9 +107,22 @@ if(BUILD_TESTING)
     endif()
   endforeach()
   if(WILD_LIVE_VALIDATION_SOURCE_ROOT)
-    add_custom_target(wild-live-clock-validation
+    add_custom_target(wild-live-clock-resources
       COMMAND ${CMAKE_COMMAND} -E copy_directory "${validationHost}" "${clockDir}/$<CONFIG>/engine"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "${clockDir}/$<CONFIG>"
+      DEPENDS wild-live-validation SDL3::SDL3-shared VERBATIM)
+    add_custom_target(wild-live-menu-save-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "$<TARGET_FILE:wild-live-thread-menu-save-test>"
+      DEPENDS wild-live-clock-resources wild-live-thread-menu-save-test VERBATIM)
+    add_custom_target(wild-live-learning-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-two-fixtures.cjs"
+        "$<TARGET_FILE:wild-live-thread-tutorial-two-sessions-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-enclosure-before-home.json.gz"
+        "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-enclosure-day2.json.gz"
+      DEPENDS wild-live-clock-resources wild-live-thread-tutorial-two-sessions-test VERBATIM)
+    add_custom_target(wild-live-clock-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=0
         "$<TARGET_FILE:wild-live-thread-clock-test>"
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
@@ -129,7 +142,7 @@ if(BUILD_TESTING)
         "$<TARGET_FILE:wild-presentation-independence-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-slow-effects-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
-      DEPENDS wild-live-validation wild-slow-effects-test wild-presentation-independence-test wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
+      DEPENDS wild-live-clock-resources wild-slow-effects-test wild-presentation-independence-test wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
               wild-hiring-clock-test wild-live-thread-raid-lesson-test
               wild-live-thread-tutorial-skip-test VERBATIM)
   endif()
@@ -194,7 +207,8 @@ if(BUILD_TESTING AND WIN32)
   add_executable(wild-wrap-blend-test EXCLUDE_FROM_ALL wrap-blend-test.cpp)
   target_compile_features(wild-wrap-blend-test PRIVATE cxx_std_17)
   target_include_directories(wild-wrap-blend-test PRIVATE "${WILD_JSON_DIR}")
-  target_link_libraries(wild-wrap-blend-test PRIVATE Threads::Threads SDL3::SDL3-shared)
+  target_link_libraries(wild-wrap-blend-test PRIVATE Threads::Threads SDL3::SDL3-shared
+    mfreadwrite mfplat mfuuid shlwapi ole32)
   set_target_properties(wild-wrap-blend-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
   add_dependencies(wild-wrap-blend-test wild-sdl)
   if(MINGW)

@@ -21,6 +21,9 @@ template <class Transport> class SessionOwner {
              unknown = false;
         double backlog = 0, reservedAdvance = 0;
         int speed = 1;
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+        bool saveQueuedDuringAdvance = false;
+#endif
     };
     SessionOwner(Transport &t, VisualPublication &v, ResponseEffects &e, uint64_t session)
         : transport_(t), visual_(v), effects_(e), session_(session), owner_(std::this_thread::get_id()) {
@@ -89,7 +92,11 @@ template <class Transport> class SessionOwner {
                 clock_.faulted() || state_ == State::Unknown,
                 clock_.backlog(),
                 clock_.pending() && action_ == "advance" ? sentSeconds_ : 0,
-                clock_.speed()};
+                clock_.speed()
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+                , saveQueuedDuringAdvance_
+#endif
+        };
     }
     void resumeBoundary() {
         checkThread();
@@ -134,6 +141,11 @@ template <class Transport> class SessionOwner {
         if (!clock_.queueCommand())
             return false;
         pausedResidue_ = false;
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+        // Read-only witness: observed on the owner thread, not a sampled guess.
+        if (input.at("action") == "save" && clock_.pending() && action_ == "advance" && !local_)
+            saveQueuedDuringAdvance_ = true;
+#endif
         queuedCommand_ = input;
         queuedIdentity_ = "cmd:" + std::to_string(id);
         lastCommandId_ = id;
@@ -551,6 +563,9 @@ template <class Transport> class SessionOwner {
     std::string action_, raw_, queuedIdentity_, effectIdentity_;
     std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+    bool saveQueuedDuringAdvance_ = false;
+#endif
     uint64_t lastCommandId_ = 0;
     std::optional<int64_t> hiringBoundaryDay_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;

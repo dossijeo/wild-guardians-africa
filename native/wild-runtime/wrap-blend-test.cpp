@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "wrap-blend-job.h"
+#include "gameplay-mix-queue.h"
 #include <SDL3/SDL.h>
 #include <json.hpp>
 #include <chrono>
@@ -29,6 +30,8 @@ int main(int argc, char **argv) {
         {
             std::ifstream in(std::filesystem::u8path(argv[1]) / "index.json");
             auto index = nlohmann::json::parse(in);
+            GameplayMixQueue queue(std::filesystem::u8path(argv[1]));
+            uint64_t session = 0;
             for (auto id : {"a", "b"}) {
                 const auto &pack = index.at("packs").at(id);
                 std::vector<gameplay_wrap::Range> ranges;
@@ -39,6 +42,42 @@ int main(int argc, char **argv) {
                 check(plan.fadeFrames == 192000 && plan.fadeStart + plan.fadeFrames == plan.duration,
                       "web wrap rule");
                 check(plan.tail.size() == 1 && plan.head.size() == 1, "real window coverage");
+                check(queue.begin(++session), "mix queue start");
+                auto mix = [&](size_t window, bool wrap) {
+                    const GameplayMixQueue::Key key{session, id, "day", window, wrap};
+                    const auto ticket = queue.request(key);
+                    check(ticket != 0, "queue rejected request");
+                    const auto deadline = SDL_GetTicks() + 30000;
+                    while (SDL_GetTicks() < deadline) {
+                        if (auto result = queue.take()) {
+                            check(result->ticket == ticket && result->key == key, "wrong window delivered");
+                            if (!result->window)
+                                throw std::runtime_error(result->error);
+                            return std::move(*result->window);
+                        }
+                        SDL_Delay(5);
+                    }
+                    throw std::runtime_error("real mix timeout");
+                };
+                const auto started = SDL_GetTicks();
+                const auto fade = mix(ranges.size() - 1, true);
+                check(fade.startFrame == plan.fadeStart && fade.endFrame == plan.duration &&
+                          fade.pcm.size() == plan.fadeFrames * 2 && fade.decodedTracks == 8 &&
+                          fade.mutedTracks == 2,
+                      "wrong wrap extent or layers");
+                std::cout << id << " wrap_ms=" << SDL_GetTicks() - started
+                          << " scratch_pcm_bytes=" << fade.scratchPeakBytes << std::endl;
+                const auto tail = mix(ranges.size() - 1, false);
+                const auto head = mix(0, false);
+                check(tail.pcm.size() >= fade.pcm.size() && head.pcm.size() >= fade.pcm.size(),
+                      "short mix source");
+                for (size_t i = 0; i < fade.pcm.size(); ++i) {
+                    const auto a = tail.pcm[tail.pcm.size() - fade.pcm.size() + i];
+                    const auto b = head.pcm[i];
+                    const double f = double(i / 2) / double(plan.fadeFrames);
+                    check(std::abs(fade.pcm[i] - (a + (b - a) * f)) <= .500001, "wrong wrap sample");
+                }
+                queue.retire(session);
             }
             const std::vector<gameplay_wrap::Range> shortLayout{{0, 9600}, {9600, 14400}};
             auto plan = gameplay_wrap::plan(shortLayout, 0, .3);

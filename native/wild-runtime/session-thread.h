@@ -196,7 +196,11 @@ template <class Transport> class SessionThread {
                                      next.boundaryBlocked != lastClock.boundaryBlocked ||
                                      next.transportPending != lastClock.transportPending ||
                                      next.replyRetained != lastClock.replyRetained ||
-                                     next.unknown != lastClock.unknown || next.speed != lastClock.speed;
+                                     next.unknown != lastClock.unknown || next.speed != lastClock.speed
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+                                     || next.saveQueuedDuringAdvance != lastClock.saveQueuedDuringAdvance
+#endif
+                                     ;
                 if (force || changed || now >= nextClockSample) {
                     {
                         std::lock_guard<std::mutex> l(mu_);

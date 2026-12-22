@@ -470,6 +470,11 @@ class LiveWorld {
         return testing ? testing->tutorial.guideTarget() : guide.target();
     }
     bool sessionStopped() const { return stopped; }
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+    std::optional<SessionThread<LivePipe>::Status> validationStatus() const {
+        return testing ? std::optional<SessionThread<LivePipe>::Status>(testing->validationStatus()) : std::nullopt;
+    }
+#endif
     bool sessionPaused() const { return authorityPaused; }
     bool tutorialGuidePaused() const { return guidePaused; }
     bool requestTutorial(const TutorialDismiss &d) {

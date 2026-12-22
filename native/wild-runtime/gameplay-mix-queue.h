@@ -1,5 +1,6 @@
 #pragma once
 #include "gameplay-mix-window.h"
+#include "gameplay-wrap-mixer.h"
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -18,8 +19,9 @@ class GameplayMixQueue {
         uint64_t session;
         std::string pack, scene;
         size_t window;
+        bool wrap = false;
         bool operator==(const Key &k) const {
-            return session == k.session && pack == k.pack && scene == k.scene && window == k.window;
+            return session == k.session && pack == k.pack && scene == k.scene && window == k.window && wrap == k.wrap;
         }
     };
     struct Result {
@@ -38,7 +40,8 @@ class GameplayMixQueue {
     }
     explicit GameplayMixQueue(std::filesystem::path directory, Wake wake = {})
         : GameplayMixQueue([dir = std::move(directory)](
-                               const Key &k) { return mixGameplayWindow(dir, k.pack, k.scene, k.window); },
+                               const Key &k) { return k.wrap ? mixGameplayWrapWindow(dir, k.pack, k.scene, k.window)
+                                             : mixGameplayWindow(dir, k.pack, k.scene, k.window); },
                            std::move(wake)) {}
     GameplayMixQueue(const GameplayMixQueue &) = delete;
     GameplayMixQueue &operator=(const GameplayMixQueue &) = delete;

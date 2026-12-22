@@ -1,5 +1,5 @@
 if(BUILD_TESTING)
-  foreach(name IN ITEMS scene-transition drain-stop gameplay-music-player gameplay-mix-queue hiring-boundary gameplay-music-intent session-delivery session-results session-sound world-items-json campaign-start audio-effects-consumer thread-tutorial-controller visual-publication response-effects water-effects session-owner session-thread session-command-adapter guide-session guide-effects-consumer guide-tutorial-effects tutorial-scheduler tutorial-effects-consumer tutorial-profile-effects)
+  foreach(name IN ITEMS scene-transition drain-stop gameplay-music-player gameplay-mix-queue hiring-boundary gameplay-music-intent session-delivery session-results session-sound world-items-json campaign-start audio-effects-consumer thread-tutorial-controller visual-publication response-effects effects-trace water-effects session-owner session-thread session-command-adapter guide-session guide-effects-consumer guide-tutorial-effects tutorial-scheduler tutorial-effects-consumer tutorial-profile-effects)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
