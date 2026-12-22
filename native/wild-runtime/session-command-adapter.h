@@ -1,5 +1,6 @@
 #pragma once
 #include "tutorial-scheduler.h"
+#include "guide-query.h"
 #include <json.hpp>
 #include <array>
 #include <cmath>
@@ -17,6 +18,7 @@ class SessionCommandAdapter {
         std::uint64_t session = 0, id = 0;
         Json payload;
         std::optional<TutorialDismiss> ticket;
+        std::optional<GuideRequest> guide;
     };
     struct Result {
         Error error = Error::none;
@@ -34,7 +36,7 @@ class SessionCommandAdapter {
     static Result failure(Error e) { return {e, std::nullopt}; }
     static Result success(std::uint64_t session, std::uint64_t id, Json payload,
                           std::optional<TutorialDismiss> ticket = {}) {
-        return {Error::none, Command{session, id, std::move(payload), std::move(ticket)}};
+        return {Error::none, Command{session, id, std::move(payload), std::move(ticket), std::nullopt}};
     }
 
   public:
@@ -98,6 +100,16 @@ class SessionCommandAdapter {
         if (prepared.error != Error::none)
             return failure(prepared.error);
         return success(session, id, std::move(prepared.value));
+    }
+    // Keep the GuideQuery epoch outside the wire payload, indexed by command id.
+    static Result guide(std::uint64_t session, std::uint64_t id, const GuideRequest &request) {
+        if (!session || !id || !request.epoch)
+            return failure(Error::invalidIdentity);
+        if (request.tool != "center" && request.tool != "plant")
+            return failure(Error::invalidData);
+        auto result = success(session, id, Json{{"action", "tutorialGuide"}, {"toolKind", request.tool}});
+        result.command->guide = request;
+        return result;
     }
     static Result tutorial(std::uint64_t session, std::uint64_t id,
                            const TutorialScheduler::Decision &decision, const TutorialPresentation &reading) {

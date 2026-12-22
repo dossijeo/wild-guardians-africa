@@ -195,7 +195,22 @@ template <class Transport> class SessionOwner {
                 return;
             }
             // The replaceable view cannot carry save data, cues or command results.
-            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *local_);
+            // Guide is an observation: do not replay unrelated snapshot effects.
+            Json observation;
+            const Json *effectReply = &*local_;
+            if (action_ == "tutorialGuide") {
+                observation = Json::object();
+                if (local_->contains("error"))
+                    observation["error"] = local_->at("error");
+                else if (local_->contains("guide"))
+                    observation["guide"] = local_->at("guide");
+                else {
+                    unknown();
+                    return;
+                }
+                effectReply = &observation;
+            }
+            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *effectReply);
             if (status == ResponseEffects::Status::full)
                 return;
             if (status != ResponseEffects::Status::accepted) {
@@ -208,9 +223,11 @@ template <class Transport> class SessionOwner {
             Json view = std::move(*local_);
             local_.reset();
             raw_.clear();
-            if (!bad) {
-                for (auto field :
-                     {"save", "cues", "waterAudio", "note", "tutorial", "guide", "advanceAck", "advanceUnconfirmed"})
+            if (!bad && action_ == "tutorialGuide") {
+                clock_.completeCommand();
+            } else if (!bad) {
+                for (auto field : {"save", "cues", "waterAudio", "note", "tutorial", "guide", "advanceAck",
+                                   "advanceUnconfirmed"})
                     view.erase(field);
                 if (!visual_.publish(session_, sequence_, view.dump())) {
                     unknown();
@@ -286,7 +303,10 @@ template <class Transport> class SessionOwner {
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
             a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
             a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&
-            a != "multiply" && a != "bless")
+            a != "multiply" && a != "bless" && a != "tutorialGuide")
+            return false;
+        if (a == "tutorialGuide" && (!j.contains("toolKind") || !j.at("toolKind").is_string() ||
+                                     (j.at("toolKind") != "center" && j.at("toolKind") != "plant")))
             return false;
         // Reject malformed envelopes before the host dereferences crop and crew.
         // Price, availability and legality remain authority decisions.
@@ -323,6 +343,8 @@ template <class Transport> class SessionOwner {
         for (auto it = j.begin(); it != j.end(); ++it) {
             auto k = it.key();
             if (k == "action")
+                continue;
+            if (a == "tutorialGuide" && k == "toolKind")
                 continue;
             if (a == "plant" && (k == "x" || k == "z" || k == "crop"))
                 continue;

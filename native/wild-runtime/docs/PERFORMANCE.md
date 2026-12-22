@@ -212,3 +212,11 @@ La espera de la orden 294 correspondía a la llegada a casa de worker-8. La vari
 ## Audio de riego
 
 La prueba de Manglares usa el guardado manglares712-mid-water, un perfil temporal, LiveWorld, el proceso de campaña y el controlador de audio simulado de SDL. En 35 avances de 0,1 s se abrieron las dos voces. Al pausar se detuvieron, el reloj no avanzó y al continuar se volvió a iniciar solo la regadera. Al terminar el vertido quedaron cero voces. Los dos originales suman 1 234 800 bytes de PCM estéreo de 16 bits a 44,1 kHz en caché, sin incluir las colas de SDL. Al cerrar el mundo la caché dejó de retener los clips. El control no mide la latencia acústica, el pico de memoria del proceso ni la calidad de la mezcla en altavoces.
+
+En la salida simulada, las ganancias de cada voz conservaron el factor 1, 0,5 y 0,2 a distancias de 0, 24 y 48 unidades. En la sesión restaurada de Manglares se desplazó solo el punto de escucha a 24 unidades. SDL informó 0,175 para la regadera y 0,08 para el suelo, con volumen de efectos al máximo. La regadera conservó su ganancia al reanudar.
+
+## Avance independiente hasta la primera incursión
+
+Desde el guardado de Sabana del día 1, segundo 248, el propietario con LivePipe y el objetivo separado wild-live-validation confirmó 864 avances de 0,15 s de presupuesto hasta el comienzo de la incursión. El acumulado confirmado fue 129,59999999997487 s y el saldo pendiente 2,718 × 10⁻¹¹ s. La operación 865 guardó la partida. La copia reabrió en el segundo 377,6 con dos empleados. Coincidieron los registros de envíos, respuestas y tiempo por paso con el control previo de la variante privada. Se rechazaron una raíz idéntica, un lock distinto y otra instalación de Three en el árbol de validación.
+
+Se usó la variante de autoridad con recibos de llegada a casa, aún externa a la rama nativa. El host normal indicó consumo desconocido en el primer avance con identidad. No se jugó la incursión ni se midió el rendimiento gráfico en esta prueba de CPU.

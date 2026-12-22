@@ -173,7 +173,7 @@ class ResponseEffects {
                 events.push_back({{"type", "guide"}, {"value", reply.at("guide")}});
             if (reply.contains("note") && !reply.at("note").is_string())
                 return Status::invalid;
-            if ((action != "advance" && action != "sessionClose") ||
+            if ((action != "advance" && action != "sessionClose" && action != "tutorialGuide") ||
                 (reply.contains("note") && !reply.at("note").get_ref<const std::string &>().empty())) {
                 Json result = {{"type", "commandResult"},
                                {"action", action},

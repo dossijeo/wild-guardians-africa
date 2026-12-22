@@ -369,6 +369,21 @@ static void test() {
         auto dismissed = execute({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
         check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
               "Owner intro dismissal");
+        // Use the real process with no reader of the replaceable visual state.
+        GuideQuery targets;
+        auto observe = [&](const char *tool) {
+            targets.setTool(tool);
+            auto request = targets.begin();
+            check(bool(request), "Guide request missing");
+            auto mapped = SessionCommandAdapter::guide(8, id + 1, *request);
+            check(mapped.command && mapped.command->guide, "Guide identity lost");
+            auto response = execute(mapped.command->payload);
+            check(response.size() == 1 && response.at(0).at("type") == "guide", "Unexpected guide effects");
+            check(targets.complete(*mapped.command->guide, response.at(0).at("value")) &&
+                      targets.target().has_value(),
+                  "Missing guide target");
+        };
+        observe("center");
         WorldControls controls;
         auto act = [&](const char *action) {
             controls.action = action;
@@ -378,6 +393,7 @@ static void test() {
             return execute(next.command->payload);
         };
         check(has(act("recommended"), "transition", true, "center"), "Owner center");
+        observe("plant");
         const auto planted = Json::parse(saved.at("save").get<std::string>()).at("plants").at(0);
         controls.pointX = planted.at("x");
         controls.pointZ = planted.at("z");

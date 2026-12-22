@@ -33,7 +33,7 @@ class LiveWorld {
         if (waterReady)
             water->suspend(value);
     }
-    void applyWater(const Json &events) {
+    void applyWater(const Json &events, const WorldCamera &camera) {
         if (waterGain <= 0 || !events.is_array())
             return;
         try {
@@ -48,7 +48,18 @@ class LiveWorld {
                     water->suspend(waterPaused);
                     waterReady = true;
                 }
-                water->play(kind, event.at("workerId"), event.at("taskId"), event.at("targetId"));
+                float factor = 1.f;
+                if (kind != "can-stop") {
+                    if (!event.contains("x") || !event.contains("z") || !event.at("x").is_number() ||
+                        !event.at("z").is_number())
+                        continue;
+                    const double x = event.at("x").get<double>(), z = event.at("z").get<double>();
+                    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(camera.x) ||
+                        !std::isfinite(camera.z))
+                        continue;
+                    factor = WaterSound::attenuation(x, z, camera.x, camera.z);
+                }
+                water->play(kind, event.at("workerId"), event.at("taskId"), event.at("targetId"), factor);
             }
         } catch (const std::exception &error) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Water audio: %s", error.what());
@@ -218,7 +229,7 @@ class LiveWorld {
             for (const auto &cue : j.at("cues"))
                 sounds.play(cue.get<std::string>());
         if (j.contains("waterAudio"))
-            applyWater(j.at("waterAudio"));
+            applyWater(j.at("waterAudio"), controls.camera);
         const auto at = j.at("elapsed").get<double>();
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;

@@ -3,8 +3,8 @@ import {farmActivity} from 'game/src/audio/farm-contact-audio.js';
 import {wateringActivity} from 'game/src/audio/work-audio.js';
 
 function event(kind, entry) {
-  const {workerId, taskId, targetId} = entry;
-  return {kind, workerId, taskId, targetId};
+  const {workerId, taskId, targetId, x, z} = entry;
+  return {kind, workerId, taskId, targetId, ...(Number.isFinite(x) && Number.isFinite(z) ? {x, z} : {})};
 }
 
 export class WaterAudioProjection {
@@ -48,7 +48,7 @@ export class WaterAudioProjection {
       const same = prior && prior.taskId === task.id && prior.targetId === task.targetId &&
         plan.progress >= prior.progress;
       const entry = {workerId: worker.id, taskId: task.id, targetId: task.targetId,
-        progress: plan.progress, can: wateringActivity(worker, task)};
+        progress: plan.progress, can: wateringActivity(worker, task), x: worker.x, z: worker.z};
       if (prior?.can && (!same || !entry.can)) out.push(event('can-stop', prior));
       if (entry.can && (!same || !prior.can)) out.push(event('can-start', entry));
       if (entry.can && same && continuous) {

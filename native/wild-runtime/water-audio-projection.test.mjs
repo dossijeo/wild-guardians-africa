@@ -67,7 +67,7 @@ test('one soil contact per crossing, no late contact after a discontinuity', () 
   assert.deepEqual(sample(1,-.1), []);
   const start = sample(1.1,.1);
   assert.deepEqual(kinds(start), ['can-start','soil']);
-  assert.deepEqual(start[1], {kind:'soil', workerId:worker.id, taskId:task.id, targetId:target.id});
+  assert.deepEqual(start[1], {kind:'soil', workerId:worker.id, taskId:task.id, targetId:target.id, x:worker.x, z:worker.z});
   assert.deepEqual(sample(1.1,.1), []);
   worker.incapacitated = true;
   assert.deepEqual(kinds(sample(1.2,.2)), ['can-stop']);
@@ -77,4 +77,16 @@ test('one soil contact per crossing, no late contact after a discontinuity', () 
   assert.deepEqual(kinds(sample(3,.1)), ['can-start']);
   assert.deepEqual(kinds(p.reset()), ['can-stop']);
   assert.deepEqual(p.reset(), []);
+});
+
+test('event coordinates use confirmed worker position', () => {
+  const state = JSON.parse(saved), worker = state.workers[0];
+  worker.actionRemaining = 2.4 / PROFILES.find(p => p.id === worker.profile).speed;
+  const events = new WaterAudioProjection().update(state);
+  assert.ok(events.length);
+  for (const event of events) {
+    assert.equal(event.x, worker.x);
+    assert.equal(event.z, worker.z);
+    assert.ok(Number.isFinite(event.x) && Number.isFinite(event.z));
+  }
 });

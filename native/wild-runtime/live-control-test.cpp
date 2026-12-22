@@ -105,11 +105,19 @@ static void watering(const std::filesystem::path &path) {
     };
     step(0);
     check(h.active, "Restored campaign did not start");
+    // Only the presentation listener moves. The worker stays on the restored watering task.
+    const auto worker = nlohmann::json::parse(snapshot).at("workers").at(0);
+    controls.camera.x = worker.at("x").get<float>() + 24.f;
+    controls.camera.z = worker.at("z").get<float>();
     bool paused = false;
     for (int i = 0; i < 35; ++i) {
         step(.1f);
         if (!paused && world.waterStats().active) {
             voices(2);
+            const auto heard = world.waterStats();
+            check(std::abs(heard.lastCanGain - .175f) < .0001f &&
+                      std::abs(heard.lastSoilGain - .08f) < .0001f,
+                  "Listener distance was not applied exactly once");
             const auto time = game.time;
             controls.action = "pause";
             world.command(controls, game);
@@ -120,6 +128,7 @@ static void watering(const std::filesystem::path &path) {
             world.command(controls, game);
             world.advance(game, frame, controls, false, 0);
             voices(1);
+            check(std::abs(world.waterStats().lastCanGain - .175f) < .0001f, "Resume lost attenuation");
             paused = true;
         }
     }

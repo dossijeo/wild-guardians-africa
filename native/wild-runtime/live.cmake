@@ -10,11 +10,30 @@ set(liveFiles campaign.cjs spatial-savanna.wasm content/destruction.json content
 foreach(species warthog lion buffalo rhino hyena)
   list(APPEND liveFiles "content/character-preview/${species}/preview.glb")
 endforeach()
+set(liveRelativeFiles ${liveFiles})
 list(TRANSFORM liveFiles PREPEND "${host}/")
+set(liveSourceDeps convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs)
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
-  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs
+  DEPENDS ${liveSourceDeps}
   DEPFILE "${host}/campaign.cjs.d" VERBATIM)
+set(WILD_LIVE_VALIDATION_SOURCE_ROOT "" CACHE PATH "Optional complete game source root for a separate, non-distributed receipt validation host")
+if(WILD_LIVE_VALIDATION_SOURCE_ROOT)
+  set(validationHost "${CMAKE_CURRENT_BINARY_DIR}/validation-engine")
+  set(validationFiles ${liveRelativeFiles})
+  list(TRANSFORM validationFiles PREPEND "${validationHost}/")
+  list(APPEND validationFiles "${validationHost}/campaign.provenance.json")
+  add_custom_command(OUTPUT ${validationFiles}
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${validationHost}"
+            --source-root "${WILD_LIVE_VALIDATION_SOURCE_ROOT}"
+    DEPENDS ${liveSourceDeps} "${WILD_LIVE_VALIDATION_SOURCE_ROOT}/package-lock.json"
+    DEPFILE "${validationHost}/campaign.cjs.d" VERBATIM)
+  add_custom_command(OUTPUT "${validationHost}/node.exe"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${validationHost}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${WILD_NODE_RUNTIME}" "${validationHost}/node.exe"
+    DEPENDS "${WILD_NODE_RUNTIME}" VERBATIM)
+  add_custom_target(wild-live-validation DEPENDS ${validationFiles} "${validationHost}/node.exe")
+endif()
 set(notices "${WILD_RUNTIME_DIR}/licenses")
 set(threeLicense "${WILD_ASSET_ROOT}/node_modules/three/LICENSE")
 set(rapierLicense "${WILD_ASSET_ROOT}/node_modules/@dimforge/rapier3d-compat/LICENSE")
@@ -41,8 +60,8 @@ if(BUILD_TESTING)
   foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
     add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")
   endforeach()
-  foreach(name IN ITEMS farm-sound defense-sound defense-priority water-sound)
-    if(name STREQUAL "water-sound")
+  foreach(name IN ITEMS farm-sound defense-sound defense-priority water-sound attenuation)
+    if(name STREQUAL "water-sound" OR name STREQUAL "attenuation")
       add_executable(wild-${name}-test ${name}-test.cpp water-sound.cpp)
     else()
       add_executable(wild-${name}-test ${name}-test.cpp defense-sound.cpp)

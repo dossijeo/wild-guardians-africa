@@ -33,10 +33,12 @@ struct Entry {
     uint64_t gen;
     bool canRequested = false, soilPending = false, soilSent = false;
     Uint64 soilDeadline = 0;
+    float canAttenuation = 1, soilAttenuation = 1;
 };
 struct Voice {
     uint64_t gen = 0;
     SDL_AudioStream *can = nullptr, *soil = nullptr;
+    float canAttenuation = 1, soilAttenuation = 1;
 };
 void destroy(Voice &v) {
     if (v.can)
@@ -59,6 +61,7 @@ struct WaterSound::Impl {
     float gain = 1;
     uint64_t generation = 0, epoch = 0, revision = 0;
     size_t canStarted = 0, soilStarted = 0, discarded = 0, voiceCount = 0;
+    float lastCanGain = -1, lastSoilGain = -1;
     explicit Impl(Loader l) : loader(l ? std::move(l) : loadWav) {}
     void readLoop() {
         for (;;) {
@@ -120,7 +123,7 @@ struct WaterSound::Impl {
             uint64_t gen;
             int kind;
             std::shared_ptr<Clip> clip;
-            float gain;
+            float attenuation;
         };
         for (;;) {
             std::vector<Job> jobs;
@@ -139,7 +142,7 @@ struct WaterSound::Impl {
                         live[p.first] = e.gen;
                         if (!e.canRequested && clips[0]) {
                             e.canRequested = true;
-                            jobs.push_back({p.first, e.gen, 0, clips[0], gain * .35f});
+                            jobs.push_back({p.first, e.gen, 0, clips[0], e.canAttenuation});
                         }
                         if (e.soilPending && SDL_GetTicks() >= e.soilDeadline) {
                             e.soilPending = false;
@@ -147,7 +150,7 @@ struct WaterSound::Impl {
                         }
                         if (e.soilPending && clips[1]) {
                             e.soilPending = false;
-                            jobs.push_back({p.first, e.gen, 1, clips[1], gain * .16f});
+                            jobs.push_back({p.first, e.gen, 1, clips[1], e.soilAttenuation});
                         }
                     }
             }
@@ -162,9 +165,9 @@ struct WaterSound::Impl {
             if (priorGain != nextGain) {
                 for (auto &p : voices) {
                     if (p.second.can)
-                        SDL_SetAudioStreamGain(p.second.can, nextGain * .35f);
+                        SDL_SetAudioStreamGain(p.second.can, nextGain * .35f * p.second.canAttenuation);
                     if (p.second.soil)
-                        SDL_SetAudioStreamGain(p.second.soil, nextGain * .16f);
+                        SDL_SetAudioStreamGain(p.second.soil, nextGain * .16f * p.second.soilAttenuation);
                 }
                 priorGain = nextGain;
             }
@@ -180,7 +183,8 @@ struct WaterSound::Impl {
                                                          nullptr, nullptr);
                 if (!stream)
                     continue;
-                SDL_SetAudioStreamGain(stream, job.gain);
+                const float voiceGain = nextGain * (job.kind == 0 ? .35f : .16f) * job.attenuation;
+                SDL_SetAudioStreamGain(stream, voiceGain);
                 bool ok = SDL_PutAudioStreamData(stream, job.clip->data.data(), int(job.clip->data.size()));
                 {
                     std::lock_guard<std::mutex> l(mu);
@@ -204,12 +208,19 @@ struct WaterSound::Impl {
                 if (slot)
                     SDL_DestroyAudioStream(slot);
                 slot = stream;
+                if (job.kind == 0)
+                    v.canAttenuation = job.attenuation;
+                else
+                    v.soilAttenuation = job.attenuation;
                 {
                     std::lock_guard<std::mutex> l(mu);
-                    if (job.kind == 0)
+                    if (job.kind == 0) {
                         ++canStarted;
-                    else
+                        lastCanGain = SDL_GetAudioStreamGain(stream);
+                    } else {
                         ++soilStarted;
+                        lastSoilGain = SDL_GetAudioStreamGain(stream);
+                    }
                 }
             }
             {
@@ -268,8 +279,10 @@ void WaterSound::open(float gain) {
     p.cv.notify_all();
 }
 bool WaterSound::play(const std::string &kind, const std::string &worker, const std::string &task,
-                      const std::string &target) {
+                      const std::string &target, float attenuation) {
     auto &p = *impl;
+    if (!std::isfinite(attenuation) || attenuation < 0.f || attenuation > 1.f)
+        return false;
     if (worker.empty() || task.empty() || target.empty() || worker.size() > 128 || task.size() > 128 ||
         target.size() > 128)
         return false;
@@ -291,6 +304,7 @@ bool WaterSound::play(const std::string &kind, const std::string &worker, const 
         if (it == p.desired.end() && p.desired.size() >= maxWorkers)
             return false;
         p.desired[worker] = Entry{task, target, ++p.generation};
+        p.desired[worker].canAttenuation = attenuation;
         p.wanted[0] = !p.paused;
         ++p.revision;
         p.cv.notify_all();
@@ -298,6 +312,7 @@ bool WaterSound::play(const std::string &kind, const std::string &worker, const 
     }
     if (kind == "soil" && !p.paused && it != p.desired.end() && it->second.task == task &&
         it->second.target == target && !it->second.soilSent) {
+        it->second.soilAttenuation = attenuation;
         it->second.soilSent = true;
         it->second.soilPending = true;
         it->second.soilDeadline = SDL_GetTicks() + 250;
@@ -352,5 +367,6 @@ WaterSound::Stats WaterSound::stats() const {
     for (auto &c : p.clips)
         if (c)
             bytes += c->data.size();
-    return {p.desired.size(), p.canStarted, p.soilStarted, p.discarded, bytes, p.voiceCount};
+    return {p.desired.size(), p.canStarted,  p.soilStarted, p.discarded, bytes,
+            p.voiceCount,     p.lastCanGain, p.lastSoilGain};
 }
