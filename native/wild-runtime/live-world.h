@@ -411,9 +411,9 @@ class LiveWorld {
             if (!stopped)
                 s.dispatch();
         }
-        const bool readingBlocks = reading.view() && reading.view()->reading;
+        // Narration can continue over gameplay. Only actual pause reasons block the clock.
         s.syncClock(applicationSuspended || !h.active || stopped || h.paused || info || h.hiring ||
-                        authorityPaused || controls.bloqueaReloj() || readingBlocks,
+                        authorityPaused || controls.bloqueaReloj(),
                     h.speed);
         interpolatePublished(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;

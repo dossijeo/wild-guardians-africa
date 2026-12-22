@@ -94,23 +94,27 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  add_executable(wild-live-thread-clock-test EXCLUDE_FROM_ALL live-thread-clock-test.cpp defense-sound.cpp water-sound.cpp)
-  target_include_directories(wild-live-thread-clock-test PRIVATE "${WILD_JSON_DIR}")
-  target_compile_definitions(wild-live-thread-clock-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
-  target_link_libraries(wild-live-thread-clock-test PRIVATE wild-profile wild-terrain SDL3::SDL3-shared Threads::Threads)
-  set_target_properties(wild-live-thread-clock-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${clockDir}/$<CONFIG>")
-  if(MSVC)
-    target_compile_options(wild-live-thread-clock-test PRIVATE /utf-8)
-  elseif(MINGW)
-    target_link_options(wild-live-thread-clock-test PRIVATE -static-libgcc -static-libstdc++)
-  endif()
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock)
+    add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
+    target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
+    target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
+    target_link_libraries(wild-${name}-test PRIVATE wild-profile wild-terrain SDL3::SDL3-shared Threads::Threads)
+    set_target_properties(wild-${name}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${clockDir}/$<CONFIG>")
+    if(MSVC)
+      target_compile_options(wild-${name}-test PRIVATE /utf-8)
+    elseif(MINGW)
+      target_link_options(wild-${name}-test PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+  endforeach()
   if(WILD_LIVE_VALIDATION_SOURCE_ROOT)
     add_custom_target(wild-live-clock-validation
       COMMAND ${CMAKE_COMMAND} -E copy_directory "${validationHost}" "${clockDir}/$<CONFIG>/engine"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "${clockDir}/$<CONFIG>"
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=0
         "$<TARGET_FILE:wild-live-thread-clock-test>"
-      DEPENDS wild-live-validation wild-live-thread-clock-test VERBATIM)
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "$<TARGET_FILE:wild-live-thread-tutorial-clock-test>"
+      DEPENDS wild-live-validation wild-live-thread-clock-test wild-live-thread-tutorial-clock-test VERBATIM)
   endif()
   target_sources(wild-visual-view-test PRIVATE defense-sound.cpp water-sound.cpp)
   target_link_libraries(wild-visual-view-test PRIVATE wild-terrain)
@@ -149,4 +153,14 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/defense-test.cjs" "${host}"
     "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d5-center-moving-approach.json.gz")
   set_tests_properties(wild-defense-test PROPERTIES TIMEOUT 75)
+endif()
+
+# Prepare compressed stems separately until the streaming player is connected.
+add_custom_target(wild-gameplay-music
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-gameplay-music.cjs"
+          "${WILD_ASSET_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+  VERBATIM)
+if(BUILD_TESTING)
+  add_test(NAME wild-gameplay-music-package-test
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/gameplay-music-package-test.cjs" "${WILD_ASSET_ROOT}")
 endif()

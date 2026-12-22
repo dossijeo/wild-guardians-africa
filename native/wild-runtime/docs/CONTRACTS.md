@@ -162,8 +162,14 @@ El control live-thread-control recorre LiveWorld con el proceso real y perfiles 
 
 ## Reloj en el ejecutable de pruebas
 
-Con BUILD_TESTING y WILD_LIVE_VALIDATION_SOURCE_ROOT apuntando a una copia completa de las reglas que certifica el tiempo consumido, construir el objetivo wild-live-clock-validation. CMake genera el motor y el ejecutable fuera del directorio distribuible. Solo este ejecutable admite WG_NATIVE_THREAD_CLOCK=1 junto a WG_NATIVE_THREAD_PAUSED=1. Se prueba el día inicial sin tutorial y con salida de audio simulada.
+Con BUILD_TESTING y WILD_LIVE_VALIDATION_SOURCE_ROOT apuntando a una copia completa de las reglas que certifica el tiempo consumido, construir el objetivo wild-live-clock-validation. CMake genera el motor y el ejecutable fuera del directorio distribuible. Solo los dos ejecutables de este control admiten WG_NATIVE_THREAD_CLOCK=1 junto a WG_NATIVE_THREAD_PAUSED=1. Se prueba el día inicial con y sin tutorial, con salida de audio simulada. La narración por sí sola permite jugar. Al contratar, el modal consume la tecla P. El control ES/EN solicita reanudar por la API pública y verifica que la contratación mantiene la pausa hasta confirmarse.
 
 El hilo mide el intervalo con su propio reloj. Cuando observa un control, contabiliza el intervalo anterior y puede recibir el resultado en curso o entregar una orden pendiente. En ese turno no reserva un avance nuevo. Una pausa puede coincidir con una solicitud ya enviada. El tiempo confirmado se estabiliza después de recibirla. Las consultas de la vista no aportan tiempo. Los controles de usuario, suspensión de la aplicación y pausas de las reglas se comunican explícitamente.
 
 El ensayo comprueba cambios de velocidad, progreso sin consultar la vista, pausa y lectura del guardado. No valida ratios de rendimiento. Un resultado de consumo desconocido detiene la prueba. Los cortes parciales siguen bloqueados hasta poder demostrar la causa y la condición de reanudación, salvo el resto positivo ya certificado del bucle.
+
+## Música por tramos
+
+El objetivo opcional wild-gameplay-music escribe gameplay-music/index.json y los MP3 originales en el árbol de compilación. Queda fuera del ejecutable distribuido hasta integrar el reproductor. El índice separa los paquetes a y b. Cada paquete conserva el manifiesto source, la política de mezcla policy, los niveles de resultado eventLevels y los parámetros temporales timing. La duración válida de cada pista en frames sigue la línea temporal del juego a 48 kHz.
+
+Cada entrada de tracks indica file relativo al paquete de música, longitud en bytes, SHA-256 y ventanas. Los intervalos de bytes y de muestras excluyen el extremo final. Se decodifica desde startByte, se descartan startSample menos firstSample muestras iniciales y se usan endSample menos startSample muestras por canal. Las ventanas incluyen datos antes y después del tramo audible. La validación del índice comprueba la cobertura y los originales. Queda por contrastar la alineación con el decodificador elegido.
