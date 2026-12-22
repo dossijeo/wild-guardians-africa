@@ -158,3 +158,16 @@ add_custom_command(OUTPUT ${WILD_REPAIR_OUTPUTS}
     "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
   VERBATIM)
 add_custom_target(wild-repair-packs DEPENDS ${WILD_REPAIR_OUTPUTS})
+
+# Platform-independent native motion. No SDL, renderer or scripting dependency.
+add_library(wild-animation STATIC animation/wild-animation.cpp)
+target_compile_features(wild-animation PUBLIC cxx_std_17)
+if(BUILD_TESTING)
+  add_executable(wild-animation-test animation/tests/animation-test.cpp)
+  target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-animation-test PRIVATE wild-animation)
+  if(MINGW)
+    target_link_options(wild-animation-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-animation-test COMMAND wild-animation-test)
+endif()

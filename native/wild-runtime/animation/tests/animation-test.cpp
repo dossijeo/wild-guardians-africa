@@ -1,0 +1,142 @@
+#include "../wild-animation.h"
+#include "../../physics/fixed-step.h"
+#include <json.hpp>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <new>
+#include <stdexcept>
+
+using namespace wild::animation;
+using wild::motion::Transform;
+using wild::physics::FixedStep;
+using Json = nlohmann::json;
+
+static std::size_t allocations = 0;
+void* operator new(std::size_t size) {
+    ++allocations;
+    if (void* p = std::malloc(size ? size : 1)) return p;
+    throw std::bad_alloc();
+}
+void* operator new[](std::size_t size) { return ::operator new(size); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+
+static void require(bool ok, const char* message) {
+    if (!ok) throw std::runtime_error(message);
+}
+
+static void testClock() {
+    using namespace std::chrono;
+    for (int frames : {1, 24, 60, 144}) {
+        FixedStep clock;
+        int position = 0;
+        auto move = [&](std::uint64_t tick, double dt) {
+            require(tick == std::uint64_t(position) && dt == 1.0 / 60, "Clock drift");
+            ++position;
+            return true;
+        };
+        for (int i = 0; i < frames; ++i) {
+            require(clock.add(nanoseconds(1000000000LL*(i+1)/frames - 1000000000LL*i/frames)), "Clock");
+            require(clock.run(8, move) <= 8, "Work limit");
+        }
+        if (frames == 1) require(clock.pending() == 52, "Lost backlog");
+        while (clock.pending()) clock.run(8, move);
+        require(position == 60 && clock.ticks() == 60, "Frame dependence");
+    }
+    FixedStep clock;
+    require(!clock.add(nanoseconds(-1)) && !clock.add(nanoseconds::max()), "Invalid time");
+    require(clock.add(seconds(1)) && !clock.run(1, [](auto, double){ return false; }) &&
+            clock.pending() == 60 && !clock.ticks(), "Failed step consumed");
+}
+
+static void testLayout() {
+    bool rejected = false;
+    try { Rig bad({{0,true,{}}}, {{0,{}}}); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "Self parent");
+    Matrix rest;
+    rest.v[13] = 4;
+    Rig rig({{-1,false,rest},{0,true,{}},{1,true,{}}}, {{2,{}},{1,{}}});
+    Transform input[2];
+    input[1].v[0] = 7;
+    PoseView pose{{},{},input,2};
+    pose.root.v[0] = 9;
+    pose.model.v[1] = 2;
+    Matrix scratch[3];
+    JointMatrix output[2];
+    require(rig.evaluate(pose,scratch,3,output,2) && output[0].v[12] == 7 &&
+            output[1].v[12] == 0 && output[0].v[13] == 6, "Joint order or root offset");
+    require(!rig.evaluate(pose,scratch,2,output,2) && !rig.evaluate(pose,scratch,3,output,1), "Capacity");
+    pose.count = 1;
+    require(!rig.evaluate(pose,scratch,3,output,2), "Missing bone");
+    pose.count = 2;
+    input[1].v[2] = std::numeric_limits<double>::quiet_NaN();
+    require(!rig.evaluate(pose,scratch,3,output,2), "NaN");
+    input[1].v[2] = std::numeric_limits<double>::max();
+    require(!rig.evaluate(pose,scratch,3,output,2), "Float overflow");
+}
+
+static void compare(const Json& asset) {
+    std::vector<Node> nodes;
+    std::vector<Joint> joints;
+    for (const auto& n : asset.at("nodes"))
+        nodes.push_back({n.at("parent").get<int>(), n.at("bone").get<bool>(),
+                         {n.at("local").get<std::array<double,16>>()}});
+    for (const auto& j : asset.at("joints"))
+        joints.push_back({j.at("node").get<std::size_t>(), {j.at("inverse").get<std::array<double,16>>()}});
+    const Rig rig(std::move(nodes), std::move(joints));
+    const auto& samples = asset.at("samples");
+    require(samples.size() == 3, "Missing reference pose");
+    std::vector<Matrix> scratch(rig.nodeCount());
+    std::vector<JointMatrix> output(rig.jointCount() * samples.size());
+    std::vector<Transform> bones(rig.boneCount() * samples.size());
+    std::vector<PoseView> inputs;
+    for (const auto& s : samples) {
+        auto* begin = bones.data() + rig.boneCount() * inputs.size();
+        require(s.at("bones").size() == rig.boneCount(), "Bone count");
+        for (std::size_t i = 0; i < rig.boneCount(); ++i) s.at("bones").at(i).get_to(begin[i].v);
+        PoseView pose{{},{},begin,rig.boneCount()};
+        s.at("root").get_to(pose.root.v);
+        s.at("model").get_to(pose.model.v);
+        inputs.push_back(pose);
+    }
+    const auto start = allocations;
+    for (int round = 0; round < 1000; ++round)
+        for (std::size_t i = 0; i < inputs.size(); ++i)
+            require(rig.evaluate(inputs[i], scratch.data(), scratch.size(),
+                                 output.data() + i*rig.jointCount(), rig.jointCount()), "Pose rejection");
+    require(allocations == start, "Allocation during evaluation");
+    double worst = 0;
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto& expected = samples.at(i).at("expected");
+        require(expected.size() == rig.jointCount()*16, "Palette size");
+        for (std::size_t k = 0; k < expected.size(); ++k) {
+            double x = output[i*rig.jointCount()+k/16].v[k%16];
+            worst = std::max(worst, std::abs(x - expected.at(k).get<double>()));
+        }
+    }
+    std::cout << asset.at("species") << " joints=" << rig.jointCount()
+              << " maxError=" << worst << " newCalls=0 evaluations=3000\n";
+    require(worst < 2e-5, "Palette differs from reference");
+}
+
+int main(int argc, char** argv) try {
+    testClock();
+    testLayout();
+    if (argc == 2) {
+        std::ifstream file(argv[1]);
+        const auto assets = Json::parse(file);
+        require(assets.is_array() && assets.size() == 5, "Expected five species");
+        for (const auto& asset : assets) compare(asset);
+    }
+    return 0;
+} catch (const std::exception& e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}

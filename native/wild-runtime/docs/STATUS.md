@@ -132,6 +132,8 @@ La lista de vecinos físicos se actualiza antes de cada paso del reloj compartid
 
 La prueba con dos animales próximos detectó solapamientos en la hiena y el búfalo al bajar al suelo. Con la altura de apoyo prevista, los cinco escenarios completaron ambos ciclos y resolvieron 368 solapamientos de las cajas de contacto en los fotogramas observados. Falta medir pendientes con vecinos en movimiento y revisar visualmente los desplazamientos grandes.
 
-**Siguiente lote.** Publicar las poses físicas confirmadas desde el componente independiente y comprobar el recorrido hasta la paleta de dibujo. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**73 · Movimiento C++17.** Se compararon 15 poses de cinco especies con la referencia, sin diferencias en los valores float de las paletas. Cero llamadas a new y new[] durante 15.000 evaluaciones con los buffers ya preparados. El reloj conservó 60 pasos al distribuir un segundo en 1, 24, 60 y 144 entregas, incluido el drenaje de la deuda. Es un control de CPU independiente de la partida.
+
+**Siguiente lote.** Preparar la memoria compartida y la publicación nativa de poses. Sustituir el transporte de matrices del juego solo tras contrastar el conjunto. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

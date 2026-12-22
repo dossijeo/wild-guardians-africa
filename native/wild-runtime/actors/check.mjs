@@ -2,9 +2,9 @@ import {checkView} from './view-check.mjs';
 import {checkResidency} from './residency-check.mjs';
 import {createActorView} from './actor-view.mjs';
 // Single integration run. The old application is only a development oracle.
-// node check.mjs <web source root> <directory containing the WGA files>
+// node check.mjs <web source root> <directory containing the WGA files> [native reference JSON]
 import assert from 'node:assert/strict';
-import {readFileSync, realpathSync} from 'node:fs';
+import {readFileSync, realpathSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
@@ -12,6 +12,7 @@ import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
+import {openPhysicsAsset, createPhysicsPlayer} from './index.mjs';
 import {checkBanks} from './actor-bank-check.mjs';
 import {checkPoses} from './actor-poses-check.mjs';
 
@@ -143,6 +144,54 @@ function compareRows() {
   assert.deepEqual(project(structuredClone(state)), project(state));
 }
 
+// Optional offline comparison for wild-animation-test. Nothing is sent to the game.
+const references = [];
+async function exportRig(species, bytes, parent, base, skin, pose, names) {
+  const asset = await openPhysicsAsset(bytes, MeshoptDecoder);
+  const {order, nodes, skins} = asset.skeleton;
+  const joints = new Set(skins.flatMap((s) => s.joints));
+  const bones = order.filter((id) => joints.has(id));
+  assert.deepEqual(skins[0].joints.map((id) => nodes[id].name), names);
+  assert.deepEqual(pose.bones.slice(0, bones.length).map((b) => b.name), bones.map((id) => nodes[id].name));
+  const samples = [];
+  function record(input) {
+    ref.applyConfirmedAnimalPose(parent, base, {...input, root: [0, 0, 0, ...input.root.slice(3)]});
+    skin.update();
+    samples.push({
+      root: input.root, model: input.model,
+      bones: input.bones.slice(0, bones.length).map((b) => b.transform),
+      expected: Array.from(skin.boneMatrices),
+    });
+  }
+  record(pose);
+  const player = createPhysicsPlayer(asset);
+  const clip = asset.clips.find((c) => c.name === 'Running');
+  for (const [phase, yaw] of [[0.21, 0.73], [0.58, -0.48]]) {
+    player.sample(clip, phase * clip.duration);
+    const group = new ref.Group();
+    record({
+      ...pose,
+      root: [3, 4, -5, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), 1, 1, 1],
+      model: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      bones: bones.map((id) => {
+        group.matrix.fromArray(player.local[id]).decompose(group.position, group.quaternion, group.scale);
+        const transform = [...group.position.toArray(), ...group.quaternion.toArray(), ...group.scale.toArray()];
+        return {name: nodes[id].name, transform};
+      }),
+    });
+  }
+  references.push({
+    species, samples,
+    nodes: order.map((id) => ({
+      parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),
+    })),
+    joints: skins[0].joints.map((id, i) => ({
+      node: order.indexOf(id),
+      inverse: Array.from(skins[0].inverseBindMatrices.subarray(i * 16, (i + 1) * 16)),
+    })),
+  });
+}
+
 async function compareRig(species) {
   const bytes = readFileSync(join(root, 'public/content/character-preview', species, 'preview.glb'));
   const rig = await openPhysicalRig(bytes, MeshoptDecoder);
@@ -191,6 +240,7 @@ async function compareRig(species) {
     if (!rig.names.includes(name)) bones.push({name, transform: [...identity]});
   }
   const second = compare();
+  if (process.argv[4]) await exportRig(species, bytes, parent, base, skeleton, pose, rig.names);
   const physical = createPhysicsProjection();
   const b = {...pose, actorId: 'b', root: identity};
   const reply = {physicsPoses: [pose, b]};
@@ -276,3 +326,4 @@ await check('late resources', () => checkResidency(dir, config));
 await check('guardian', () => checkGuardian(dir));
 await checkAdditions({root, dir, ref, config, MeshoptDecoder, check});
 assert.deepEqual(errors, []);
+if (process.argv[4]) writeFileSync(process.argv[4], JSON.stringify(references));

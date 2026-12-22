@@ -19,11 +19,22 @@ Objetivo de Windows: mantener la iluminación actual, completar las funciones de
 
 La referencia de edición es `native/wild-runtime` en la rama nativa. Los recursos y el motor de campaña se toman de `WILD_ASSET_ROOT`. Registrar ambas revisiones al comparar ejecutables.
 
+## Contrato de ejecución nativa
+
+La campaña puede conservar guiones JavaScript. Wild Engine y Wild Runtime deben mantener en C++ los datos de física y animación por actor. En Windows se compilan de forma nativa. Para web, el objetivo es compilar el mismo núcleo a WASM y compartir su memoria dentro del módulo. La frontera de scripting admite órdenes y resultados de juego. El objetivo es retirar de esa frontera la serialización de huesos, las llamadas por articulación y los viajes de ida y vuelta por actualización.
+
+- Wild Physics posee el paso de simulación y los estados válidos. El reloj recibe tiempo de simulación, ya ajustado a velocidad y pausa. Una sesión sin renderer debe llegar al mismo estado. El paso de 60 Hz se aplica a la física de actores. Se mantiene el integrador de campaña.
+- Wild Animation transforma poses en matrices de dibujo. Cada tarea tiene memoria temporal exclusiva. El productor conserva la entrada durante la lectura y publica una vista completa solo tras el éxito. Un fallo gráfico nunca invalida la simulación.
+- Wild Runtime gestiona presupuestos, memoria alineada, tareas y vida útil de las vistas. Wild Renderer y Wild UI consumen publicaciones completadas. Hay que separar el acuse de lectura en CPU de la retirada de un recurso aún en uso por la GPU.
+- Preparar bytecode de shaders durante la construcción y programar la creación de pipelines antes del primer uso. Medir por separado compilación, creación de pipeline y espera de GPU. La alineación permite ensayar SIMD tras medir el camino escalar.
+
+La transición es aditiva. El proceso de campaña vigente mantiene su implementación mientras se verifican los reemplazos. Las siguientes entregas de ejecución de animación y física serán C++17. Los controles de referencia y herramientas de construcción pueden usar JavaScript.
+
 ## Construcción en paralelo
 
-Wild Actors se construye en `actors/` como componente independiente. La aplicación vigente se mantiene como referencia funcional. Se incorporan familias completas de modelos, acciones, respuesta física y accesorios. Se ensambla cada conjunto antes de contrastarlo en una sola prueba integrada. Reservar la prueba completa del juego para la integración de la ruta candidata. El cambio de ruta es una decisión posterior a la comparación de funcionalidad, memoria y cadencia.
+El prototipo `actors/` queda como referencia de comportamiento para Wild Animation y Wild Physics. La aplicación vigente se mantiene como referencia funcional. Se incorporan familias completas de modelos, acciones, respuesta física y accesorios. Se ensambla cada conjunto antes de contrastarlo en una sola prueba integrada. Reservar la prueba completa del juego para la integración de la ruta candidata. El cambio de ruta es una decisión posterior a la comparación de funcionalidad, memoria y cadencia.
 
-La entrada pública es `actors/index.mjs`. Los módulos de uso en partida son portables entre Node y navegador. El control de desarrollo usa el motor anterior como referencia. Las reglas reciben y publican datos sin esperar al dibujo. La selección de pose funciona aunque todavía no se haya solicitado el modelo. El visor conserva sus propios recursos, por lo que la simulación no tiene que abrir un WGA completo por cada especie.
+La entrada del prototipo es `actors/index.mjs`. Sus módulos son portables entre Node y navegador. El control de desarrollo usa el motor anterior como referencia. Las reglas reciben y publican datos sin esperar al dibujo. La selección de pose funciona aunque todavía no se haya solicitado el modelo. El visor conserva sus propios recursos, por lo que la simulación no tiene que abrir un WGA completo por cada especie.
 
 - `createActorProjection(config)` transforma un estado confirmado en las filas del protocolo actual. El consumidor suministra trabajadores, especies, recuperaciones, velocidades y tiempo de salida. `createPoseResolver` expone las mismas acciones con sus nombres originales.
 - `openActorModel(bytes)` conserva vistas del paquete WGA1. `samplePalette` combina tiempos y capas de recuperación. `skinPoint` devuelve una posición local a partir de la paleta. El consumidor es dueño de las matrices de salida. Los accesorios rígidos se evalúan solo si la animación los incluye.
@@ -238,6 +249,14 @@ El propietario registra los cuerpos con `bind` y los retira con `remove`. En el 
 Durante la incorporación, un cuerpo puede quedar por encima del vecino antes de ajustarse al suelo y penetrar en él tras el ajuste. Cuando hay vecinos, el reproductor estima la altura de apoyo y usa esa altura para resolver las cajas. Si se desplaza en horizontal, vuelve a medir el suelo bajo la postura corregida. Sin vecinos conserva la secuencia previa.
 
 La prueba utiliza dos animales de la misma especie en Rapier, con raíces separadas al inicio 1,5 o 2,5 m en los casos aceptados. Observa los 243 fotogramas de cada incorporación con animación. Compara los límites del animal que cede el paso con la caja del vecino usada al inicio del paso. Exige solapamiento previo y separación posterior, sin corrección recíproca. Es una medida de las envolventes de contacto sobre terreno plano. No acredita ausencia de intersección de las mallas entre instantes ni la calidad visual de los desplazamientos, que alcanzaron 1,94 m en el rinoceronte.
+
+### Primer núcleo C++ de movimiento
+
+`motion/pose.h` define TRS de 80 bytes y matrices de 128 y 64 bytes con alineación de 16 bytes. `animation/wild-animation.h` recibe un esqueleto ya ordenado y lo comparte entre actores. `Rig::evaluate` recorre los huesos en orden de escena y emite matrices float en orden de articulaciones. La traslación de raíz se aplica una sola vez en la instancia. El llamante proporciona espacio temporal y destino independientes.
+
+`physics/fixed-step.h` acumula nanosegundos multiplicados por 60. Cada paso consume mil millones de unidades tras la confirmación del propietario. El límite de pasos por llamada permite conservar trabajo pendiente. La integración física y la publicación concurrente aún están pendientes.
+
+Compilar `wild-animation-test` con CMake y ejecutar CTest para el reloj y los controles sintéticos. Para comparar con los datos originales, ejecutar `node actors/check.mjs <raíz web> <carpeta WGA> <salida.json>` y después `wild-animation-test <salida.json>`. El archivo temporal contiene una pose transformada y dos fases de carrera por especie. El contador de new y new[] solo cubre la evaluación en CPU tras preparar la memoria. El juego aún usa la ruta anterior.
 
 ## Salida de Three.js en Windows y web
 
