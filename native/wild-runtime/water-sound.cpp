@@ -8,7 +8,9 @@
 #include <thread>
 
 namespace {
-constexpr size_t maxClip = 4u * 1024 * 1024, maxWorkers = 32;
+constexpr size_t maxClip = 4u * 1024 * 1024, maxCache = 8u * 1024 * 1024, maxWorkers = 32;
+constexpr std::array<const char *, 4> names = {
+    {"farm_watering_can.wav", "farm_water_soil.wav", "farm_sow.wav", "farm_seeds_drop.wav"}};
 struct Clip {
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
@@ -34,18 +36,28 @@ struct Entry {
     bool canRequested = false, soilPending = false, soilSent = false;
     Uint64 soilDeadline = 0;
     float canAttenuation = 1, soilAttenuation = 1;
+    bool plant = false, sowPending = false, sowSent = false, seedsPending = false, seedsSent = false;
+    Uint64 sowDeadline = 0, seedsDeadline = 0;
+    float sowAttenuation = 1, seedsAttenuation = 1;
 };
 struct Voice {
     uint64_t gen = 0;
     SDL_AudioStream *can = nullptr, *soil = nullptr;
     float canAttenuation = 1, soilAttenuation = 1;
+    SDL_AudioStream *sow = nullptr, *seeds = nullptr;
+    float sowAttenuation = 1, seedsAttenuation = 1;
 };
 void destroy(Voice &v) {
     if (v.can)
         SDL_DestroyAudioStream(v.can);
     if (v.soil)
         SDL_DestroyAudioStream(v.soil);
+    if (v.sow)
+        SDL_DestroyAudioStream(v.sow);
+    if (v.seeds)
+        SDL_DestroyAudioStream(v.seeds);
     v.can = v.soil = nullptr;
+    v.sow = v.seeds = nullptr;
 }
 } // namespace
 struct WaterSound::Impl {
@@ -54,14 +66,16 @@ struct WaterSound::Impl {
     mutable std::mutex mu;
     std::condition_variable cv;
     std::map<std::string, Entry> desired;
-    std::array<std::shared_ptr<Clip>, 2> clips{};
-    std::array<bool, 2> wanted{}, loading{}, failed{};
+    std::array<std::shared_ptr<Clip>, 4> clips{};
+    std::array<bool, 4> wanted{}, loading{}, failed{};
     std::thread reader, audio;
     bool active = false, paused = false, stop = false;
     float gain = 1;
     uint64_t generation = 0, epoch = 0, revision = 0;
     size_t canStarted = 0, soilStarted = 0, discarded = 0, voiceCount = 0;
+    size_t sowStarted = 0, seedsStarted = 0;
     float lastCanGain = -1, lastSoilGain = -1;
+    float lastSowGain = -1, lastSeedsGain = -1;
     explicit Impl(Loader l) : loader(l ? std::move(l) : loadWav) {}
     void readLoop() {
         for (;;) {
@@ -71,12 +85,16 @@ struct WaterSound::Impl {
             {
                 std::unique_lock<std::mutex> l(mu);
                 cv.wait(l, [&] {
-                    return stop || (wanted[0] && !loading[0] && !clips[0] && !failed[0]) ||
-                           (wanted[1] && !loading[1] && !clips[1] && !failed[1]);
+                    if (stop)
+                        return true;
+                    for (size_t i = 0; i < clips.size(); ++i)
+                        if (wanted[i] && !loading[i] && !clips[i] && !failed[i])
+                            return true;
+                    return false;
                 });
                 if (stop)
                     return;
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < 4; i++)
                     if (wanted[i] && !loading[i] && !clips[i] && !failed[i]) {
                         which = i;
                         loading[i] = true;
@@ -88,9 +106,7 @@ struct WaterSound::Impl {
             auto clip = std::make_shared<Clip>();
             bool ok = false;
             try {
-                ok = loader(folder / "defense" /
-                                (which == 0 ? "farm_watering_can.wav" : "farm_water_soil.wav"),
-                            clip->spec, clip->data) &&
+                ok = loader(folder / "defense" / names[which], clip->spec, clip->data) &&
                      !clip->data.empty() && clip->data.size() <= maxClip;
             } catch (...) {
                 ok = false;
@@ -99,7 +115,11 @@ struct WaterSound::Impl {
                 std::lock_guard<std::mutex> l(mu);
                 loading[which] = false;
                 if (!stop && token == epoch) {
-                    if (ok)
+                    size_t resident = 0;
+                    for (auto &c : clips)
+                        if (c)
+                            resident += c->data.size();
+                    if (ok && clip->data.size() <= maxCache - resident)
                         clips[which] = std::move(clip);
                     else
                         failed[which] = true;
@@ -140,7 +160,7 @@ struct WaterSound::Impl {
                     for (auto &p : desired) {
                         auto &e = p.second;
                         live[p.first] = e.gen;
-                        if (!e.canRequested && clips[0]) {
+                        if (!e.plant && !e.canRequested && clips[0]) {
                             e.canRequested = true;
                             jobs.push_back({p.first, e.gen, 0, clips[0], e.canAttenuation});
                         }
@@ -151,6 +171,22 @@ struct WaterSound::Impl {
                         if (e.soilPending && clips[1]) {
                             e.soilPending = false;
                             jobs.push_back({p.first, e.gen, 1, clips[1], e.soilAttenuation});
+                        }
+                        if (e.sowPending && SDL_GetTicks() >= e.sowDeadline) {
+                            e.sowPending = false;
+                            ++discarded;
+                        }
+                        if (e.seedsPending && SDL_GetTicks() >= e.seedsDeadline) {
+                            e.seedsPending = false;
+                            ++discarded;
+                        }
+                        if (e.sowPending && clips[2]) {
+                            e.sowPending = false;
+                            jobs.push_back({p.first, e.gen, 2, clips[2], e.sowAttenuation});
+                        }
+                        if (e.seedsPending && clips[3]) {
+                            e.seedsPending = false;
+                            jobs.push_back({p.first, e.gen, 3, clips[3], e.seedsAttenuation});
                         }
                     }
             }
@@ -168,6 +204,10 @@ struct WaterSound::Impl {
                         SDL_SetAudioStreamGain(p.second.can, nextGain * .35f * p.second.canAttenuation);
                     if (p.second.soil)
                         SDL_SetAudioStreamGain(p.second.soil, nextGain * .16f * p.second.soilAttenuation);
+                    if (p.second.sow)
+                        SDL_SetAudioStreamGain(p.second.sow, nextGain * .35f * p.second.sowAttenuation);
+                    if (p.second.seeds)
+                        SDL_SetAudioStreamGain(p.second.seeds, nextGain * .12f * p.second.seedsAttenuation);
                 }
                 priorGain = nextGain;
             }
@@ -183,7 +223,8 @@ struct WaterSound::Impl {
                                                          nullptr, nullptr);
                 if (!stream)
                     continue;
-                const float voiceGain = nextGain * (job.kind == 0 ? .35f : .16f) * job.attenuation;
+                const float factors[] = {.35f, .16f, .35f, .12f};
+                const float voiceGain = nextGain * factors[job.kind] * job.attenuation;
                 SDL_SetAudioStreamGain(stream, voiceGain);
                 bool ok = SDL_PutAudioStreamData(stream, job.clip->data.data(), int(job.clip->data.size()));
                 {
@@ -204,22 +245,35 @@ struct WaterSound::Impl {
                 }
                 auto &v = voices[job.worker];
                 v.gen = job.gen;
-                auto *&slot = job.kind == 0 ? v.can : v.soil;
+                auto *&slot = job.kind == 0   ? v.can
+                              : job.kind == 1 ? v.soil
+                              : job.kind == 2 ? v.sow
+                                              : v.seeds;
                 if (slot)
                     SDL_DestroyAudioStream(slot);
                 slot = stream;
                 if (job.kind == 0)
                     v.canAttenuation = job.attenuation;
-                else
+                else if (job.kind == 1)
                     v.soilAttenuation = job.attenuation;
+                else if (job.kind == 2)
+                    v.sowAttenuation = job.attenuation;
+                else
+                    v.seedsAttenuation = job.attenuation;
                 {
                     std::lock_guard<std::mutex> l(mu);
                     if (job.kind == 0) {
                         ++canStarted;
                         lastCanGain = SDL_GetAudioStreamGain(stream);
-                    } else {
+                    } else if (job.kind == 1) {
                         ++soilStarted;
                         lastSoilGain = SDL_GetAudioStreamGain(stream);
+                    } else if (job.kind == 2) {
+                        ++sowStarted;
+                        lastSowGain = SDL_GetAudioStreamGain(stream);
+                    } else {
+                        ++seedsStarted;
+                        lastSeedsGain = SDL_GetAudioStreamGain(stream);
                     }
                 }
             }
@@ -227,7 +281,8 @@ struct WaterSound::Impl {
                 std::lock_guard<std::mutex> l(mu);
                 voiceCount = 0;
                 for (auto &p : voices)
-                    voiceCount += (p.second.can ? 1 : 0) + (p.second.soil ? 1 : 0);
+                    voiceCount += (p.second.can ? 1 : 0) + (p.second.soil ? 1 : 0) + (p.second.sow ? 1 : 0) +
+                                  (p.second.seeds ? 1 : 0);
             }
         }
         for (auto &p : voices)
@@ -289,8 +344,14 @@ bool WaterSound::play(const std::string &kind, const std::string &worker, const 
     std::lock_guard<std::mutex> l(p.mu);
     if (!p.active)
         return false;
-    auto it = p.desired.find(worker);
-    if (kind == "can-stop") {
+    const bool planting =
+        kind == "plant-start" || kind == "plant-stop" || kind == "farm_sow" || kind == "farm_seeds_drop";
+    const bool watering = kind == "can-start" || kind == "can-stop" || kind == "soil";
+    if (!planting && !watering)
+        return false;
+    const std::string key = std::string(1, planting ? 'p' : 'w') + worker;
+    auto it = p.desired.find(key);
+    if (kind == "can-stop" || kind == "plant-stop") {
         if (it == p.desired.end() || it->second.task != task || it->second.target != target)
             return false;
         p.desired.erase(it);
@@ -298,14 +359,16 @@ bool WaterSound::play(const std::string &kind, const std::string &worker, const 
         p.cv.notify_all();
         return true;
     }
-    if (kind == "can-start") {
+    if (kind == "can-start" || kind == "plant-start") {
         if (it != p.desired.end() && it->second.task == task && it->second.target == target)
             return false;
         if (it == p.desired.end() && p.desired.size() >= maxWorkers)
             return false;
-        p.desired[worker] = Entry{task, target, ++p.generation};
-        p.desired[worker].canAttenuation = attenuation;
-        p.wanted[0] = !p.paused;
+        p.desired[key] = Entry{task, target, ++p.generation};
+        p.desired[key].plant = planting;
+        p.desired[key].canAttenuation = attenuation;
+        if (watering)
+            p.wanted[0] = !p.paused;
         ++p.revision;
         p.cv.notify_all();
         return true;
@@ -320,6 +383,30 @@ bool WaterSound::play(const std::string &kind, const std::string &worker, const 
         ++p.revision;
         p.cv.notify_all();
         return true;
+    }
+    if (planting && !p.paused && it != p.desired.end() && it->second.task == task &&
+        it->second.target == target) {
+        auto &e = it->second;
+        if (kind == "farm_sow" && !e.sowSent) {
+            e.sowSent = true;
+            e.sowPending = true;
+            e.sowDeadline = SDL_GetTicks() + 250;
+            e.sowAttenuation = attenuation;
+            p.wanted[2] = true;
+            ++p.revision;
+            p.cv.notify_all();
+            return true;
+        }
+        if (kind == "farm_seeds_drop" && !e.seedsSent) {
+            e.seedsSent = true;
+            e.seedsPending = true;
+            e.seedsDeadline = SDL_GetTicks() + 250;
+            e.seedsAttenuation = attenuation;
+            p.wanted[3] = true;
+            ++p.revision;
+            p.cv.notify_all();
+            return true;
+        }
     }
     return false;
 }
@@ -339,9 +426,17 @@ void WaterSound::suspend(bool paused) {
             e.canRequested = false;
             e.soilPending = false;
             e.soilSent = true;
+            e.sowPending = false;
+            e.seedsPending = false;
         }
-    } else
-        p.wanted[0] = !p.desired.empty();
+    } else {
+        p.wanted[0] = false;
+        for (const auto &item : p.desired)
+            if (!item.second.plant) {
+                p.wanted[0] = true;
+                break;
+            }
+    }
     ++p.revision;
     p.cv.notify_all();
 }
@@ -367,6 +462,6 @@ WaterSound::Stats WaterSound::stats() const {
     for (auto &c : p.clips)
         if (c)
             bytes += c->data.size();
-    return {p.desired.size(), p.canStarted,  p.soilStarted, p.discarded, bytes,
-            p.voiceCount,     p.lastCanGain, p.lastSoilGain};
+    return {p.desired.size(), p.canStarted,   p.soilStarted, p.discarded,    bytes,         p.voiceCount,
+            p.lastCanGain,    p.lastSoilGain, p.sowStarted,  p.seedsStarted, p.lastSowGain, p.lastSeedsGain};
 }

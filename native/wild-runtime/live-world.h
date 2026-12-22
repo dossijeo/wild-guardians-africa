@@ -4,6 +4,7 @@
 #include "async-start.h"
 #include "defense-sound.h"
 #include "water-sound.h"
+#include "field-audio-dispatch.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
 #include "tutorial-pause.h"
@@ -37,32 +38,23 @@ class LiveWorld {
         if (waterGain <= 0 || !events.is_array())
             return;
         try {
-            for (const auto &event : events) {
-                const auto kind = event.at("kind").get<std::string>();
-                if (!waterReady) {
-                    if (kind != "can-start")
-                        continue;
-                    if (!water)
-                        water.emplace();
-                    water->open(waterGain);
-                    water->suspend(waterPaused);
-                    waterReady = true;
-                }
-                float factor = 1.f;
-                if (kind != "can-stop") {
-                    if (!event.contains("x") || !event.contains("z") || !event.at("x").is_number() ||
-                        !event.at("z").is_number())
-                        continue;
-                    const double x = event.at("x").get<double>(), z = event.at("z").get<double>();
-                    if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(camera.x) ||
-                        !std::isfinite(camera.z))
-                        continue;
-                    factor = WaterSound::attenuation(x, z, camera.x, camera.z);
-                }
-                water->play(kind, event.at("workerId"), event.at("taskId"), event.at("targetId"), factor);
-            }
+            dispatchFieldAudio(events, camera.x, camera.z,
+                               [&](const auto &kind, const auto &worker, const auto &task, const auto &target,
+                                   float factor) {
+                                   if (!waterReady) {
+                                       if (kind != "can-start" && kind != "plant-start")
+                                           return;
+                                       if (!water)
+                                           water.emplace();
+                                       water->open(waterGain);
+                                       water->suspend(waterPaused);
+                                       waterReady = true;
+                                   }
+                                   // The receiver owns authored gains; pass only spatial attenuation once.
+                                   water->play(kind, worker, task, target, factor);
+                               });
         } catch (const std::exception &error) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Water audio: %s", error.what());
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Field audio: %s", error.what());
             if (water)
                 water->shutdown();
             waterReady = false;
@@ -222,14 +214,16 @@ class LiveWorld {
         h.raid = j.at("raid");
         defense(h, frame, j.at("defense"));
         if (previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
-            SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu",
-                    int(h.raid), game.day, game.time, h.beasts.size(), h.speed,
+            SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
+                    game.day, game.time, h.beasts.size(), h.speed,
                     static_cast<unsigned long long>(SDL_GetTicksNS()));
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues"))
                 sounds.play(cue.get<std::string>());
         if (j.contains("waterAudio"))
             applyWater(j.at("waterAudio"), controls.camera);
+        if (j.contains("sowAudio"))
+            applyWater(j.at("sowAudio"), controls.camera);
         const auto at = j.at("elapsed").get<double>();
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;
@@ -536,15 +530,15 @@ class LiveWorld {
                     return;
                 }
                 if (!queued.is_null()) {
-                    message(h,"Ya hay una orden pendiente","Another command is pending");
+                    message(h, "Ya hay una orden pendiente", "Another command is pending");
                     return;
                 }
-                auto prepared=SessionCommandAdapter::controlPayload(action,controls);
-                if (prepared.error!=SessionCommandAdapter::Error::none) {
-                    message(h,"Revisa la acción e inténtalo de nuevo","Check the action and try again");
+                auto prepared = SessionCommandAdapter::controlPayload(action, controls);
+                if (prepared.error != SessionCommandAdapter::Error::none) {
+                    message(h, "Revisa la acción e inténtalo de nuevo", "Check the action and try again");
                     return;
                 }
-                queued=std::move(prepared.value);
+                queued = std::move(prepared.value);
                 h.busy = true;
                 if (tutorialEnabled && action != "save")
                     guide.invalidate();

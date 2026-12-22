@@ -8,6 +8,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <thread>
+#include <atomic>
 static void check(bool b, const char *why) {
     if (!b)
         throw std::runtime_error(why);
@@ -25,6 +26,36 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
+        {
+            WaterSound a;
+            a.open(1);
+            check(a.play("can-start", "same", "water-task", "plot", 1), "water start");
+            check(wait([&] { return a.stats().canStarted == 1; }), "water before plant");
+            check(a.play("plant-start", "same", "plant-task", "plot", 1), "plant start");
+            check(a.play("farm_sow", "same", "plant-task", "plot", .5f), "sow marker");
+            check(!a.play("farm_sow", "same", "plant-task", "plot", .5f), "sow duplicate");
+            check(wait([&] { return a.stats().sowStarted == 1; }), "sow audio");
+            check(std::abs(a.stats().lastSowGain - .175f) < .001f, "sow gain");
+            check(a.play("farm_seeds_drop", "same", "plant-task", "plot", .5f), "seed marker");
+            check(wait([&] { return a.stats().seedsStarted == 1; }), "seed audio");
+            check(std::abs(a.stats().lastSeedsGain - .06f) < .001f, "seed gain");
+            check(a.play("plant-stop", "same", "plant-task", "plot"), "plant stop");
+            check(wait([&] { return a.stats().active == 1 && a.stats().voices == 1; }),
+                  "plant stop cancelled water");
+            check(a.play("plant-start", "same", "next-task", "plot"), "next plant");
+            check(a.play("farm_sow", "same", "next-task", "plot"), "next sow");
+            check(wait([&] { return a.stats().sowStarted == 2; }), "next sow audio");
+            a.suspend(true);
+            check(wait([&] { return a.stats().voices == 0; }), "pause voices");
+            a.suspend(false);
+            check(!a.play("farm_sow", "same", "next-task", "plot"), "pause replayed sow");
+            check(a.play("farm_seeds_drop", "same", "next-task", "plot"), "later seed after pause");
+            check(wait([&] { return a.stats().seedsStarted == 2; }), "later seed playback");
+            check(!a.play("plant-stop", "same", "plant-task", "plot"), "old plant stop");
+            check(a.play("plant-stop", "same", "next-task", "plot"), "new plant stop");
+            check(a.play("can-stop", "same", "water-task", "plot"), "independent water stop");
+            a.shutdown();
+        }
         {
             WaterSound a;
             a.open(1);
@@ -94,8 +125,57 @@ int main() {
             check(wait([&] { return a.stats().canStarted == 1; }), "reopen playback");
             a.shutdown();
         }
+        {
+            std::mutex mu;
+            std::condition_variable cv;
+            bool entered = false, release = false;
+            WaterSound a([&](const auto &, SDL_AudioSpec &s, std::vector<Uint8> &out) {
+                std::unique_lock<std::mutex> l(mu);
+                entered = true;
+                cv.notify_all();
+                cv.wait_for(l, std::chrono::seconds(3), [&] { return release; });
+                s = {SDL_AUDIO_S16, 1, 44100};
+                out.assign(8820, 0);
+                return true;
+            });
+            a.open(1);
+            check(a.play("plant-start", "w", "t", "p") && a.play("farm_sow", "w", "t", "p"),
+                  "late plant start");
+            {
+                std::unique_lock<std::mutex> l(mu);
+                check(cv.wait_for(l, std::chrono::seconds(2), [&] { return entered; }), "plant load entered");
+            }
+            check(a.play("plant-stop", "w", "t", "p"), "plant stop while loading");
+            {
+                std::lock_guard<std::mutex> l(mu);
+                release = true;
+            }
+            cv.notify_all();
+            SDL_Delay(80);
+            check(a.stats().sowStarted == 0 && a.stats().voices == 0, "stale plant playback");
+            a.shutdown();
+        }
+        {
+            std::atomic<int> loads{0};
+            WaterSound a([&](const auto &, SDL_AudioSpec &s, std::vector<Uint8> &out) {
+                s = {SDL_AUDIO_S16, 1, 44100};
+                out.assign(3u * 1024 * 1024, 0);
+                ++loads;
+                return true;
+            });
+            a.open(1);
+            check(a.play("can-start", "w", "water", "p"), "cache water");
+            check(a.play("plant-start", "w", "plant", "p"), "cache plant");
+            check(a.play("farm_sow", "w", "plant", "p") && a.play("farm_seeds_drop", "w", "plant", "p"),
+                  "cache markers");
+            check(wait([&] { return loads >= 3; }), "cache loads");
+            SDL_Delay(50);
+            check(a.stats().cacheBytes <= 8u * 1024 * 1024 && a.stats().cacheBytes == 6u * 1024 * 1024,
+                  "resident cache limit");
+            a.shutdown();
+        }
         SDL_Quit();
-        std::cout << "PASS: original WAV with dummy device, identities, stop, pause, late load\n";
+        std::cout << "PASS: water and plant, pause, stale load, cache limit\n";
         return 0;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';

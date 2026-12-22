@@ -6,7 +6,8 @@
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
 #include "session-thread.h"
-#include "guide-effects-consumer.h"
+#include "guide-tutorial-effects-consumer.h"
+#include "field-audio-dispatch.h"
 #include "session-command-adapter.h"
 #include "world-controls.h"
 #include "tutorial-effects-consumer.h"
@@ -348,7 +349,15 @@ static void test() {
         uint64_t id = 0;
         const auto opened = session.status();
         check(opened.clockAvailable && opened.clock.paused && opened.clockRevision, "Missing initial clock");
-        GuideEffectsConsumer guideResults(8);
+        TutorialPresentation reading;
+        TutorialFlow flow;
+        GuideTutorialEffectsConsumer combined(8, "es", reading, flow);
+        auto &guideResults = combined.guide();
+        TutorialProfileStore records(path);
+        auto persist = [&](uint64_t, uint64_t, const auto &seen) {
+            records.add(seen);
+            return true;
+        };
         auto receiveBatch = [&](const std::string &action) {
             waitUntil([&] { return events.pending() || session.status().phase != Thread::Phase::Running; });
             auto batch = events.take();
@@ -358,9 +367,11 @@ static void test() {
             for (const auto &item : batch->events)
                 check(item.at("type") != "error" && item.value("note", std::string{}).empty(),
                       "Unexpected command failure");
-            check(guideResults.apply(*batch) == GuideEffectsConsumer::Apply::applied,
-                  "Guide effects delivery");
-            check(events.ack(8, id), "Owner effect acknowledgement");
+            const auto delivery = combined.apply(*batch, persist);
+            check(delivery.status == GuideTutorialEffectsConsumer::Status::ready &&
+                      delivery.guide == GuideEffectsConsumer::Apply::applied,
+                  "Combined effects delivery");
+            check(events.ack(8, id) && combined.released(8, id), "Owner effect acknowledgement");
             return batch->events;
         };
         auto execute = [&](const Json &request) {
@@ -375,7 +386,12 @@ static void test() {
         };
         execute({{"action", "tutorialPresent"}});
         execute({{"action", "tutorialUpdate"}});
+        auto ticket = reading.dismiss(false);
+        check(ticket && combined.tutorial().trackSent("cmd:" + std::to_string(id + 1), *ticket),
+              "Track live intro");
         auto dismissed = execute({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+        auto outcome = combined.tutorial().takeOutcome();
+        check(outcome && outcome->accepted.value_or(false), "Intro outcome");
         check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
               "Owner intro dismissal");
         // Use the real process with no reader of the replaceable visual state.
@@ -406,7 +422,9 @@ static void test() {
         auto purchase = act("plant");
         check(has(purchase, "cue", "ui_buy") && has(purchase, "transition", true, "hiring"), "Owner plant");
         controls.crew = {1, 0, 0, 1};
+        check(reading.view() && reading.view()->id == "basic.hiring", "Thread hiring narration");
         check(has(act("hire"), "transition", false, "hiring"), "Owner hire");
+        check(reading.view() && reading.view()->id == "basic.work", "Thread work narration");
         session.requestStop();
         waitUntil([&] { return session.joinIfFinished(); });
         check(session.status().phase == Thread::Phase::Closed, "Owner thread failed to close");
@@ -414,24 +432,51 @@ static void test() {
         check(session.status().clockRevision > opened.clockRevision &&
                   !session.status().clock.transportPending,
               "Final clock");
-        check(end && guideResults.apply(*end) == GuideEffectsConsumer::Apply::applied &&
-                  guideResults.closed() && has(end->events, "sessionClosed", "normal") &&
-                  events.ack(8, end->sequence),
+        check(end && combined.apply(*end, persist).status == GuideTutorialEffectsConsumer::Status::ready &&
+                  combined.tutorial().closed() && guideResults.closed() &&
+                  has(end->events, "sessionClosed", "normal") && events.ack(8, end->sequence) &&
+                  combined.released(8, end->sequence),
               "Owner shutdown");
     }
     // Follow the original single planting job from its actual checkpoint.
     host.open();
     run(host, {{"action", "start"}, {"snapshot", profile.load(second.id).snapshot}});
+    WaterSound sound;
+    sound.open(1.f);
     std::vector<std::string> contacts;
     for (int i = 0; i < 200 && (contacts.empty() || contacts.back() != "plant-stop"); ++i) {
         auto step = run(host, {{"action", "advance"}, {"seconds", .15}});
-        if (step.contains("sowAudio"))
-            for (const auto &event : step.at("sowAudio"))
-                contacts.push_back(event.at("kind").get<std::string>());
+        if (!step.contains("sowAudio"))
+            continue;
+        for (const auto &event : step.at("sowAudio")) {
+            auto kind = event.at("kind").get<std::string>();
+            const double x = event.at("x").get<double>(), z = event.at("z").get<double>();
+            dispatchFieldAudio(
+                Json::array({event}), x + 24, z,
+                [&](const auto &k, const auto &w, const auto &t, const auto &p, float attenuation) {
+                    check(sound.play(k, w, t, p, attenuation), "SDL contact rejected");
+                    contacts.push_back(k);
+                });
+            // Wait only in this test so the accelerated simulation cannot cancel a queued voice.
+            if (kind == "farm_sow" || kind == "farm_seeds_drop") {
+                const auto deadline = SDL_GetTicks() + 2000;
+                while (SDL_GetTicks() < deadline) {
+                    const auto stats = sound.stats();
+                    if (kind == "farm_sow" ? stats.sowStarted : stats.seedsStarted)
+                        break;
+                    SDL_Delay(1);
+                }
+            }
+        }
     }
     host.close();
     check(contacts == std::vector<std::string>{"plant-start", "farm_sow", "farm_seeds_drop", "plant-stop"},
           "Sowing contact sequence");
+    const auto stats = sound.stats();
+    check(!stats.active && stats.sowStarted == 1 && stats.seedsStarted == 1 &&
+              std::abs(stats.lastSowGain - .175f) < .0001f && std::abs(stats.lastSeedsGain - .06f) < .0001f,
+          "Sowing SDL gain");
+    sound.shutdown();
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "tutorial-profile.json");
@@ -441,7 +486,8 @@ static void test() {
 int main() {
     SDL_SetMainReady();
     try {
-        check(SDL_Init(0), SDL_GetError());
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+        check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
         test();
         SDL_Quit();
         return 0;

@@ -13,6 +13,8 @@ class WaterSound {
     struct Stats {
         size_t active = 0, canStarted = 0, soilStarted = 0, discarded = 0, cacheBytes = 0, voices = 0;
         float lastCanGain = -1, lastSoilGain = -1;
+        size_t sowStarted = 0, seedsStarted = 0;
+        float lastSowGain = -1, lastSeedsGain = -1;
     };
     explicit WaterSound(Loader loader = {});
     ~WaterSound();

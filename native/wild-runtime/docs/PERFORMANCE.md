@@ -224,3 +224,7 @@ Se usó la variante de autoridad con recibos de llegada a casa, aún externa a l
 ### Continuación de la primera incursión
 
 Se repitieron los 864 envíos y coincidieron respuestas y saldos de reloj con la prueba anterior. Al reabrir la partida con wild-live-validation se transfirieron los 2,718 × 10⁻¹¹ s pendientes. La primera respuesta sin incursión activa fue la 274. Se confirmaron 600 avances adicionales (90 s) sin repeticiones ni consumo incierto. El control terminó por su límite, con dos empleados en el segundo 467,6 del día 1. Se usó el mismo WASM en la compilación aislada y en la prueba. La variante de autoridad sigue siendo privada. Este control de CPU no mide tirones ni memoria.
+
+### Contratación del día 2
+
+La repetición con wild-live-validation confirmó los mismos 600 avances tras la reapertura y otros 883 hasta la pausa de contratación. La solicitud 1 483 consumió 0,1 de 0,15 s. Quedaron 0,05000000002718025 s pendientes en el propietario. La solicitud 1 484 fue un guardado. La copia reabrió en el día 2, segundo 0, con 480 monedas, cero trabajadores y la contratación pendiente. La prueba terminó antes de contratar. Este saldo del reloj no está en la partida. Los registros de envíos, respuestas, saldos y eventos coincidieron con el ensayo instrumentado de la variante privada.
