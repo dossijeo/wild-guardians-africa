@@ -1,3 +1,4 @@
+import {checkGroundedRecovery} from './physics-recovery-ground-check.mjs';
 import assert from 'node:assert/strict';
 import {
   decodeAnimalRecoveries,
@@ -10,6 +11,7 @@ import {createRecoveryOracle} from './physics-recovery-oracle.mjs';
 
 // Called after solver stepping; snapshots and modelRoot belong to the caller.
 export function checkRecovery({
+  prepared,
   asset,
   base,
   original,
@@ -138,5 +140,21 @@ export function checkRecovery({
   }
   assert.equal(JSON.stringify(manifest), manifestBefore, 'manifest changed');
   assert.deepEqual(new Uint8Array(bytes), bytesBefore, 'bank bytes changed');
+  stats.ground = checkGroundedRecovery({
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    manifest,
+    bytes,
+    snapshot,
+    time,
+    modelRoot,
+    standing,
+    fallen,
+    clip,
+    prepared,
+  });
   return stats;
 }

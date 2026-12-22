@@ -106,6 +106,8 @@
 
 **Incorporación tras la caída.** Las cinco especies pasaron 1.235 comparaciones de matrices y paletas con la animación original, partiendo de una caída de Rapier. La diferencia máxima por componente fue inferior a 0,00000226. Se verificó que las pistas comparten el búfer del banco original. El ensayo del reproductor aislado aún excluye los ajustes por terreno y contacto con obstáculos.
 
-**Siguiente lote.** Adaptar la incorporación a las pendientes y al contacto de la ropa con el suelo. Siguen el contacto con obstáculos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Incorporación sobre el terreno.** Pasaron 90 comparaciones con la referencia entre las cinco especies sobre un plano y una pendiente sintética. La diferencia máxima de altura fue inferior a 0,00000021 unidades. Quedan por validar el contacto entre animales y los obstáculos del mundo.
+
+**Siguiente lote.** Reconstruir los cuerpos durante la incorporación y comprobar la orientación de giro y el seguimiento cinemático con Rapier. Siguen los contactos sólidos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -161,6 +161,12 @@ El ensayo inyecta `BeastRagdollSolver` con Rapier, un suelo plano y una postura 
 
 El reproductor toma el tiempo absoluto desde la caída. Mezcla la postura física durante 0,65 s, reproduce el clip durante 3,1 s y vuelve a la postura animada en 0,3 s. El control compara esos 4,05 s a 60 muestras por segundo con `AuthoredBeastRecovery`, incluyendo el final, una muestra posterior y dos saltos atrás. Se comprueban las cinco especies y la conservación del banco y las poses de entrada. La referencia de este ensayo omite superficie y obstáculos.
 
+### Apoyo durante la incorporación
+
+`createGroundedRecovery` recibe la preparación del animal, el clip, las poses locales de pie y caída y una función de altura del terreno. Conserva la raíz de la primera muestra y mide la separación inicial respecto al suelo. El reproductor adapta la inclinación de la cadera mientras el animal está tumbado, aplica el ajuste articulado de los huesos de tela cuando corresponde y corrige la altura. Reutiliza el conjunto de puntos de apoyo y las matrices del reproductor. El resultado `lift` representa la corrección vertical final.
+
+El ensayo inyecta las mismas superficies en la referencia y el componente independiente. Evalúa nueve instantes por superficie y especie, incluyendo la entrada, el final y un salto atrás. Las dos superficies son analíticas. El ensayo excluye colisiones con otras entidades y obstáculos sólidos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

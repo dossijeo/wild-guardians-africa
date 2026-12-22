@@ -10,6 +10,7 @@ export function createRecoveryOracle({
   manifest,
   bytes,
   snapshot,
+  surface,
 }) {
   if (
     !base ||
@@ -78,7 +79,7 @@ export function createRecoveryOracle({
   root.matrixWorldNeedsUpdate = true;
   root.updateMatrixWorld(true);
   binding.capture();
-  const recovery = new ref.AuthoredBeastRecovery(binding, snapshot, {clip});
+  const recovery = new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface});
   const palettes = asset.skeleton.skins.map((s) => new Float64Array(s.joints.length * 16));
   let closed = false;
   function sample(age) {
@@ -106,7 +107,7 @@ export function createRecoveryOracle({
               a[12 + r] * inv[offset + c + 3];
       }
     }
-    return {world, palettes};
+    return {world, palettes, lift: recovery.lift};
   }
   function close() {
     if (closed) return;
