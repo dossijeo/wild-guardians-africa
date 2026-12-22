@@ -120,6 +120,8 @@ La salida de la recuperación hacia la carrera pasa 135 comparaciones en cinco e
 
 El reloj compartido pasa la recuperación simultánea de dos animales en las cinco especies. Con cadencia constante y variable se obtienen 600 pasos en diez segundos, dos finalizaciones únicas y las mismas poses físicas finales. Falta medir el coste durante la partida. El coordinador ya puede recoger los informes sin mensajes entre hilos.
 
-**Siguiente lote.** Contactos con obstáculos y otros animales durante la recuperación. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+El cálculo de contactos pasa las cinco especies. El desplazamiento ante una caja y los límites físicos de dos animales en dos instantes coinciden con la referencia. La envolvente de carrera se comprueba por finitud y orden de sus extremos. Falta aplicar la corrección al modelo durante la recuperación.
+
+**Siguiente lote.** Unir los límites de la malla y las muestras de apoyo, corregir la cadera y verificar el resultado con obstáculos. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

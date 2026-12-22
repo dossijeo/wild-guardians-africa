@@ -203,6 +203,12 @@ El control conjunto compara cada matriz mundial y de deformación con `BeastReco
 
 `createFixedStep` procesa hasta ocho pasos por llamada y conserva el tiempo pendiente. Se puede recuperar el retraso con `advance(0, tick)`. El control con Rapier compara dos animales de la misma especie separados 12 m, uno con animación y otro con recuperación procedural, sobre suelo plano. Quedan por validar el contacto entre ambos y el coste real en pantalla.
 
+### Contactos durante la recuperación
+
+`createContactEnvelope` recorre los puntos de contacto preparados y devuelve una caja mundial reutilizable sin margen. `createPeerBounds` calcula la caja de las piezas físicas de un vecino y añade 8 cm. Conserva la forma local con claves débiles y lee la transformación actual en cada muestra. `priorityPeers` selecciona solo a los vecinos anteriores por orden de admisión.
+
+`createContactResolver` conserva la posición de referencia de la cadera. Añade 15 mm a la caja del animal, respeta la cara inicial de cada sólido y conserva el desplazamiento entre muestras con vecinos. Si persiste un solapamiento, `clearContactOffset` busca una salida horizontal sin cruzar barreras previamente despejadas. El cálculo devuelve el desplazamiento y el número de contactos pendientes. Todavía no modifica la animación ni la simulación.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

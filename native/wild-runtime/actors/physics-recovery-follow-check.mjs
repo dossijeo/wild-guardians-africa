@@ -1,3 +1,4 @@
+import {checkContacts} from './physics-contact-pair-check.mjs';
 import {checkCycleWorld} from './physics-cycle-world-check.mjs';
 import {checkCycle} from './physics-cycle-check.mjs';
 import {checkDynamicRoll} from './physics-roll-check.mjs';
@@ -131,6 +132,7 @@ export function checkFollow({
       species,
       ref,
     });
+    stats.contacts = checkContacts({prepared, clip, ref});
     stats.pair = checkCycleWorld({prepared, clip, ref});
     stats.cycle = checkCycle(
       {
