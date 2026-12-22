@@ -191,6 +191,12 @@ El control usa la postura obtenida al expirar el giro corto de Rapier y el `Beas
 
 El anfitrión llama a `beforeStep` para preparar la meta, avanza una única vez el simulador compartido y llama a `afterStep` para obtener la pose. El tiempo de incorporación se calcula con el número de pasos. Los ensayos comprueban la identidad del actor, rechazan llamadas fuera de orden y contrastan tres muestras por ciclo con un reproductor reconstruido a partir de la postura de entrada. Esta comparación verifica la coordinación interna de los componentes ya contrastados con el original. La prueba cubre un animal por mundo y un paso fijo de 1/60 s.
 
+### De la recuperación a la carrera
+
+`createRecoveryExit(asset, finalFrame, at, duration)` conserva la posición y rotación finales de los huesos. La cadera se interpola en coordenadas mundiales para que un cambio inmediato de rumbo no gire de golpe el cuerpo. Los demás huesos mezclan sus transformaciones locales durante 0,3 s por defecto. El llamante proporciona a `sample(now, nativeFrame, root)` la pose de locomoción y su raíz del mismo instante. Los resultados se reutilizan hasta la siguiente muestra. Al recibir `done` se puede retirar la transición. La navegación sigue controlando el rumbo y la posición.
+
+El control conjunto compara cada matriz mundial y de deformación con `BeastRecoveryExit` de la web. Cubre cinco especies, tres vías de recuperación y nueve muestras por vía, incluidos giros de −2,8 y 3,05 radianes. Invalida los datos temporales tras capturar la postura y comprueba la integridad de las entradas en cada muestra. Three.js sigue en la referencia de prueba y en la autoridad actual. La biblioteca aislada todavía no sustituye a esa autoridad.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

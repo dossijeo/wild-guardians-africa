@@ -132,6 +132,7 @@ export function checkFollow({
     });
     stats.cycle = checkCycle(
       {
+        base,
         solver,
         id,
         actor,

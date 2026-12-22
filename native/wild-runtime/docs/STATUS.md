@@ -116,6 +116,8 @@
 
 **Ciclo de recuperación.** Quince recorridos con Rapier en terreno plano, tres por especie. El giro normal dio paso a la animación original durante 243 pasos. Con el plazo agotado o sin clip, la alternativa completó 114 pasos. Los ensayos sobrescribieron los búferes de entrada tras iniciar el ciclo para comprobar su independencia. Falta integrar la salida al movimiento normal.
 
-**Siguiente lote.** Transición de vuelta al desplazamiento incluso cuando cambia el rumbo. Siguen el reloj compartido, los contactos sólidos, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+La salida de la recuperación hacia la carrera pasa 135 comparaciones en cinco especies. Se verifican el cambio de rumbo, el desplazamiento de la raíz y la reutilización de los datos de entrada. La mayor diferencia en las matrices de deformación es inferior a 3,31 × 10⁻⁷. Prueba aislada del componente, sin medir todavía la fluidez del juego.
+
+**Siguiente lote.** Reloj común de recuperación para varios animales en un mismo mundo físico. Siguen los contactos sólidos, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

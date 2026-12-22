@@ -1,3 +1,4 @@
+import {checkExit} from './physics-exit-check.mjs';
 import assert from 'node:assert/strict';
 import {beginRecoveryCycle} from './index.mjs';
 import {checkContinuity} from './physics-cycle-continuity.mjs';
@@ -117,9 +118,18 @@ export function checkCycle(options, ref) {
         age,
       });
       assert.equal(copy.actors.get(id), cloneActor, `${name}: cycle must not remove actor`);
+      const exit = checkExit({
+        asset: options.prepared.asset,
+        base: options.base,
+        ref,
+        species: options.prepared.species,
+        finalFrame: frame,
+        initialRoot: cycle.root,
+        mode,
+      });
       copy.remove(id);
       assert.throws(() => cycle.status(), /actor changed/);
-      stats.runs.push({name, mode, steps, seconds: steps * copy.stepSize, recoveryFrames, continuity});
+      stats.runs.push({name, mode, steps, seconds: steps * copy.stepSize, recoveryFrames, continuity, exit});
     } finally {
       copy.dispose();
     }
