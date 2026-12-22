@@ -5,6 +5,7 @@
 #include "async-start.h"
 #include "session-sound.h"
 #include "paused-campaign.h"
+#include "session-clock-selection.h"
 #include "field-audio-dispatch.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
@@ -605,20 +606,21 @@ class LiveWorld {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
                 }
 #ifdef WILD_VALIDATION_PROFILE_ONLY
-                const char *flag = "1";
+                constexpr bool privateProfile = true;
 #else
-                const auto *flag = std::getenv("WG_NATIVE_THREAD_PAUSED");
+                constexpr bool privateProfile = false;
 #endif
-                if (flag && std::string(flag) == "1") {
-                    bool timed = false;
-#ifdef WILD_VALIDATION_PROFILE_ONLY
-                    timed = true;
-#elif defined(WILD_VALIDATE_THREAD_CLOCK)
-                    const char *clockFlag = std::getenv("WG_NATIVE_THREAD_CLOCK");
-                    timed = clockFlag && std::string(clockFlag) == "1";
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+                constexpr bool clockTest = true;
+#else
+                constexpr bool clockTest = false;
 #endif
+                const auto selection = selectValidationClock(privateProfile, clockTest,
+                    privateProfile ? nullptr : std::getenv("WG_NATIVE_THREAD_PAUSED"),
+                    (!privateProfile && clockTest) ? std::getenv("WG_NATIVE_THREAD_CLOCK") : nullptr);
+                if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
-                                                               std::move(request), timed);
+                                                               std::move(request), selection.timed);
                     h.paused = true;
                     return;
                 }

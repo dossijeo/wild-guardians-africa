@@ -430,6 +430,32 @@ bool initialize(App &app) {
     }
     app.claimed = true;
 
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    // Validation-only diagnostic. The unset/default case makes no SDL call.
+    const char *flightOption = SDL_getenv("WG_GPU_FRAMES_IN_FLIGHT");
+    if (!flightOption || std::strcmp(flightOption, "default") == 0) {
+        std::printf("gpu_frames_in_flight=default (SDL documents default 2; no getter)\n");
+    } else {
+        Uint32 requested = 0;
+        if (std::strcmp(flightOption, "1") == 0)
+            requested = 1;
+        else if (std::strcmp(flightOption, "2") == 0)
+            requested = 2;
+        else {
+            std::fprintf(stderr, "ERROR WG_GPU_FRAMES_IN_FLIGHT: use default, 1 or 2\n");
+            return false;
+        }
+        SDL_ClearError();
+        if (!SDL_SetGPUAllowedFramesInFlight(app.gpu, requested)) {
+            const char *detail = SDL_GetError();
+            std::fprintf(stderr, "ERROR SDL_SetGPUAllowedFramesInFlight(%u): %s\n", requested,
+                         detail && *detail ? detail : "SDL returned no details");
+            return false;
+        }
+        std::printf("gpu_frames_in_flight=%u (SDL accepted; no getter)\n", requested);
+    }
+#endif
+
     WildAssets assets;
     if (!assets.load())
         return false;

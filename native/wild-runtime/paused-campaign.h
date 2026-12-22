@@ -90,7 +90,7 @@ class PausedCampaign {
                                                                  return true;
                                                              }),
           id(session),
-#ifdef WILD_VALIDATE_THREAD_CLOCK
+#if defined(WILD_VALIDATE_THREAD_CLOCK) || defined(WILD_SESSION_THREAD_CLOCK)
           // The timed host uses owner totals. It never counts individual advances via presentation.
           events(64, 4u * 1024u * 1024u, clockEnabled),
 #endif

@@ -276,3 +276,20 @@ Solo el ejecutable de validación consulta WG_MENU_NO_3D. Con valor 1 omite suel
 Cada cierre abandonó tres observaciones de fence. Sin omisiones por capacidad, sobrescritura ni errores de reloj. Omitir esas llamadas no eliminó los picos. No se midió el tiempo de GPU de cada pasada.
 
 En una partida aparte con sonido simulado, al redimensionar la ventana de contratación se registraron cinco cuadros superiores a 50 ms de 17 en cada tamaño temporal (740 × 360 y 390 × 844). Las capturas y cambios de tamaño impiden usar ese tramo como medida de juego estable.
+
+### Límite de cuadros en vuelo
+
+Con el menú completo en reposo a 1280 × 720, se compararon seis aperturas del mismo ejecutable de validación. Al omitir WG_GPU_FRAMES_IN_FLIGHT o darle el valor default se conserva el comportamiento de SDL. Con 1 o 2, el ejecutable solicita el límite una vez después de asociar la ventana. Se comprobó el rechazo de una opción inválida. El registro confirma que SDL aceptó la solicitud. No hay lectura independiente de la configuración efectiva del controlador.
+
+| Límite solicitado | Mediana (ms) | p95 (ms) | Máximo (ms) |
+| --- | ---: | ---: | ---: |
+| Predeterminado | 33,33 | 35,26 | 67,72 |
+| 1 | 33,34 | 36,79 | 69,34 |
+| 2 | 33,34 | 34,84 | 76,61 |
+| 2 | 33,35 | 36,13 | 68,41 |
+| 1 | 33,33 | 38,60 | 66,95 |
+| Predeterminado | 33,35 | 36,22 | 100,01 |
+
+En los primeros 120 intervalos válidos de cada apertura, solo los intervalos 6 a 9 superaron los 50 ms. En los 24 casos, la espera de imagen duró entre 61,68 y 99,36 ms y quedaban dos envíos por observar al iniciarse. En cada cierre se abandonaron tres observaciones, sin omisiones por capacidad, sobrescritura ni errores de reloj. Se descartó un intento anterior por exceder el plazo de cierre del control de ventana. La nueva serie volvió a obtener la ventana activa al cerrar.
+
+Cambiar el límite no evitó los picos en esta máquina. Se conserva el ajuste predeterminado. En dos trazas anteriores sin observación de fences se encontraron los mismos cuatro índices lentos. Se propone contrastar modos de presentación en validación aislada.
