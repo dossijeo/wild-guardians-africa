@@ -143,6 +143,12 @@ El tiempo de efecto se mide desde `impactAt` cuando está presente y desde `at` 
 
 El primer ajuste ordinario guarda los índices extremos por modelo preparado. Otras instancias del mismo modelo reutilizan esa selección. Con `{refit: true}` se examina la postura completa sin leer ni sustituir la selección de pie. Los duplicados mantienen su peso estadístico y se reutiliza el primer punto deformado de cada grupo de vértices equivalentes. Las pruebas comparan también el orden de las coordenadas y los recuentos de muestras.
 
+### Transferencia entre el cuerpo físico y la animación
+
+`createBodySnapshot(asset, links, restWorld)` devuelve una función que escribe en un Float64Array de 98 valores el centro y la orientación de cada segmento. Usa las longitudes y las orientaciones relativas de la captura inicial para conservar el giro en torno al eje de cada segmento.
+
+`createBodyBinding(asset, links, restWorld)` proporciona `bind(local, captured)` y `apply(local, modelRoot, snapshot, weight)`. El primero conserva los datos de la captura y la postura de los huesos sin cuerpo físico. El segundo admite instantáneas de 32 o 64 bits y mezcla ambas posturas en un recorrido de padres a hijos. Solo la pelvis recibe la traslación física. Las matrices locales y mundiales devueltas pertenecen a la instancia y se reutilizan. La animación de entrada permanece intacta.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

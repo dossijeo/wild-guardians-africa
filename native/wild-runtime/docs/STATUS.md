@@ -100,6 +100,8 @@
 
 **Cuerpos de colisión.** Las cinco especies pasaron cuatro ajustes cada una, con 280 cuerpos y 80.640 coordenadas de sus envolventes contrastadas en CPU. El ensayo cubre reposo, recálculo completo en carrera y reutilización de la selección inicial en dos instancias. La mayor diferencia numérica fue inferior a 0,00000019. Queda medir el impacto en memoria y cadencia en partida.
 
-**Siguiente lote.** Transferir posiciones y giros entre el esqueleto y los cuerpos de la caída. Siguen la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Transferencia de poses físicas.** Cinco especies, diez capturas y treinta pruebas de mezcla entre animación y postura física. Se verificaron los formatos de 32 y 64 bits, la conservación de los datos de entrada y la restauración de la animación original. La desviación máxima por componente de matriz fue inferior a 0,00000093. El ensayo usa desplazamientos y giros controlados.
+
+**Siguiente lote.** Ejercitar las caídas con el simulador Rapier original. Siguen la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

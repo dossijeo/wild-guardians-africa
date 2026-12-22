@@ -1,3 +1,5 @@
+import {createBodySnapshot, createBodyBinding} from './index.mjs';
+import {checkBody} from './physics-body-check.mjs';
 import {createColliderFit} from './index.mjs';
 import {checkColliders} from './physics-collider-check.mjs';
 import {createRagdollCapture} from './index.mjs';
@@ -304,6 +306,17 @@ export function checkPhysicsMotion({
     createPhysicsPalette,
     prepareAnimalBase,
     createColliderFit,
+  });
+  result.body = checkBody({
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    createPhysicsPlayer,
+    createRagdollCapture,
+    createBodySnapshot,
+    createBodyBinding,
   });
   return result;
 }

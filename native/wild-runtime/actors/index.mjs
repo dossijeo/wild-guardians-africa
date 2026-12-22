@@ -113,3 +113,5 @@ export {prepareAnimalBase} from './physics-base-source.mjs';
 export {createAnimalBase} from './physics-base-player.mjs';
 export {createRagdollCapture} from './physics-ragdoll-capture.mjs';
 export {createColliderFit} from './physics-collider-fit.mjs';
+export {createBodySnapshot} from './physics-body-snapshot.mjs';
+export {createBodyBinding} from './physics-body-binding.mjs';
