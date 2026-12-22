@@ -69,7 +69,7 @@ const oracle = await build({
   export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
   export {loadWorkerPhysicsClips} from './src/simulation/worker-physics-clips.js';
   export {poseSkinSampler} from './src/rendering/pose-skin-sampler.js';
-  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete,Vector3,Box3,Quaternion} from 'three';
+  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete,Vector3,Box3,Quaternion,Matrix4} from 'three';
   export {ACTOR_CONTACT_MASKS} from './src/rendering/actor-contact-masks.js';
   export {isTailContactVertex} from './src/rendering/beast-ground-contact.js';
   export {skinContactIndices,skinContactRepresentatives} from './src/rendering/skin-contact-indices.js';

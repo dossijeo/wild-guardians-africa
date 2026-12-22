@@ -173,6 +173,12 @@ El ensayo inyecta las mismas superficies en la referencia y el componente indepe
 
 `recoveryRollTarget` obtiene la orientación objetivo y el cambio de rumbo que mantiene el sentido del cuerpo caído. Se contrasta el cálculo con el original para las cinco especies y cinco configuraciones adicionales por especie, con casos a ambos lados del umbral de 0,25. El control de seguimiento compara ocho instantes por especie y verifica los pesos 0, 0,4 y 1 con pasos explícitos de Rapier en terreno plano. La ejecución dinámica del giro se comprueba por separado.
 
+### Giro dinámico y plazo de recuperación
+
+`beginAnimalRoll` toma la postura a los 0,65 s, mantiene la posición de la raíz y aplica el cambio de rumbo mundial. Solicita un giro dinámico al simulador existente. El dueño del mundo avanza el reloj y consulta `status()` para distinguir un giro en curso, la llegada y el agotamiento del plazo. La sesión rechaza un segundo inicio y deja de ser válida si cambia el actor o su giro.
+
+Por cada especie se restauraron copias del mismo estado de Rapier tras 150 pasos de caída. Se ejecutaron el plazo ordinario y uno de 0,01 s sujeto a las prórrogas del simulador. Los diez resultados coincidieron con la referencia. Con orientaciones calculadas por separado, la mayor diferencia por componente de orientación fue inferior a 0,000000018. El jabalí completó su giro ordinario en 122 pasos frente a 165 a 60 Hz. Al repetir con el mismo objetivo exacto coincidieron tanto el número de pasos como la pose física final en los diez casos. La equivalencia temporal con la animación original sigue pendiente de evaluación en partida.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
