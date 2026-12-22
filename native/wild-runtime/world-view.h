@@ -2,6 +2,7 @@
 #include "campaign-loader.h"
 #include "campaign-view.h"
 #include "world-controls.h"
+#include "world-reveal.h"
 #include "world-ambient.h"
 #include "world-renderer.h"
 #include "live-world.h"
@@ -56,8 +57,9 @@ class WorldView {
     }
 #endif
     bool showReading() const {
-        return live.reading.view().has_value() && !card.active && !controls.bloqueaReloj();
+        return !reveal.moving() && live.reading.view().has_value() && !card.active && !controls.bloqueaReloj();
     }
+    WorldReveal reveal;
     float elapsed = 0;
     bool itemsChanged = false;
     uint64_t guideSequence = 0;
@@ -208,6 +210,7 @@ class WorldView {
         active = true;
         itemsChanged = false;
         elapsed = 0;
+        reveal.start(settings.reduced);
         guideSequence = 0;
     }
     void suspend(bool paused) {
@@ -265,9 +268,16 @@ class WorldView {
         frame.reset();
         card = CampaignView{};
         active = false;
+        reveal.finish();
     }
     void event(const SDL_Event &ev, int w, int h) {
         controls.resize(w, h);
+        if (reveal.moving()) {
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
+                (ev.key.key == SDLK_ESCAPE || ev.key.key == SDLK_RETURN || ev.key.key == SDLK_SPACE))
+                reveal.finish();
+            return;
+        }
         if (card.active) {
             tutorial.cancel();
             card.event(ev, w, h);
@@ -322,7 +332,7 @@ class WorldView {
             ambient->suspend(suspended);
         }
         const auto &reading = live.reading.view();
-        if (!narrator && reading && card.graphics.sfx > 0) {
+        if (!reveal.moving() && !narrator && reading && card.graphics.sfx > 0) {
             if (const auto *base = SDL_GetBasePath()) {
                 voice = std::make_unique<TutorialVoice>(std::filesystem::u8path(base) / "tutorial");
                 narrator = std::make_unique<TutorialNarrator>(*voice);
@@ -345,6 +355,8 @@ class WorldView {
     }
     bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
         controls.resize(w, h);
+        if (!suspended)
+            reveal.tick(dt);
         static const std::string noInstruction;
         const auto &hiringReading = live.reading.view();
         controls.setHiringInstruction(!card.active && controls.live.hiring && hiringReading &&
@@ -353,7 +365,7 @@ class WorldView {
         auto goal = live.guideTarget();
         if (!goal)
             guideSequence = 0;
-        if (card.active || controls.bloqueaReloj() || controls.guideTool().empty())
+        if (reveal.moving() || card.active || controls.bloqueaReloj() || controls.guideTool().empty())
             goal.reset();
         if (goal && goal->sequence != guideSequence) {
             flightAge = 0;
@@ -362,15 +374,10 @@ class WorldView {
             if (SDL_getenv("WG_FRAME_TRACE"))
                 SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
         }
-        if (!card.active)
+        if (!reveal.moving() && !card.active)
             controls.update(dt);
         elapsed += dt;
-        auto camera = controls.camera;
-        if (!card.graphics.reduced && elapsed < 1.6f) {
-            float t = 1 - elapsed / 1.6f;
-            camera.pitch = std::min(1.5f, camera.pitch + .36f * t * t);
-            camera.distance = std::min(65.f, camera.distance + 13 * t * t);
-        }
+        const auto camera = worldRevealCamera(controls.camera, reveal.progress());
         auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
         overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
         if (goal && controls.guideProjection(float(goal->x), float(goal->z), camera))
@@ -398,6 +405,13 @@ class WorldView {
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed))
             return false;
+        if (reveal.moving()) {
+            // Garden ends on black. Fade up the sky, never a frame of the destination HUD.
+            const float black = 1.f - std::min(reveal.age / .18f, 1.f);
+            if (!card.graphics.reduced && black > 0.f)
+                ui.sprite("white", 0, 0, float(w), float(h), uint32_t(black * 224.f));
+            return true;
+        }
         if (card.active)
             card.draw(ui, menu, w, h);
         else {

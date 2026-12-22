@@ -308,3 +308,11 @@ Serie consecutiva en GeForce GTX 1660 a 1280×720 con tótem, sin dispositivo de
 | Predeterminado | 33,34 | 35,34 | 71,97 | 6–9 |
 
 La espera de imagen en los dieciséis picos fue de 62,45 a 71,75 ms. Al cerrar quedaron tres observaciones pendientes por apertura, sin pérdidas de capacidad ni errores del reloj. MAILBOX desplazó la racha sin eliminarla. Conservamos la configuración habitual. La espera en CPU comprende posibles retrasos del controlador, la GPU y el compositor. Estas cifras por sí solas no permiten repartir el tiempo entre ellos.
+
+### Entrada desde el jardín y espera de imagen
+
+En una sesión de validación D3D12 en Sabana a 1280×720 con GTX 1660, audio SDL simulado y capturas de ventana, se registraron 42 intervalos desde el primer cuadro del mundo hasta 1,4 s después, incluido el cambio de escena. Mediana 33,45 ms, p95 38,46 ms, máximo 40,14 ms. La preparación del mundo en el jardín ocupó 2,20 s y su consulta más larga duró 10,69 ms. La sesión continuó hasta contratar a dos trabajadores y guardar. Entre los 874 intervalos interiores del mundo el máximo fue 49,83 ms. Esta muestra corta no acredita fluidez en una campaña larga.
+
+En el menú de ese mismo arranque hubo cuatro esperas de 60,31 a 66,32 ms. En las cuatro se observaron dos envíos pendientes antes de adquirir la imagen y uno después. No hubo desbordamientos ni errores del reloj. Se abandonaron cinco observaciones en cambios de escena y cierre. Que un envío pasase a figurar como completado entre las consultas no establece cuándo acabó la GPU ni identifica por sí mismo el cuello de botella.
+
+El ejecutable aislado acepta WG_GPU_WAIT_FENCE_TRACE con una ruta de CSV nueva y distinta de WG_FRAME_TRACE, WG_ACQUIRE_TRACE y WG_GPU_FENCE_TRACE. Requiere esos tres registros y WG_GPU_FENCE_MENU_TRACE=1. Las consultas adicionales son no bloqueantes y añaden coste al tramo de adquisición. Para delimitar la llamada se resta wait_begin_ns de wait_end_ns. Los registros se escriben al cerrar.

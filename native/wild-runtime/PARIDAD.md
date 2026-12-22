@@ -50,6 +50,13 @@ Referencias de cámara y controles en `src/ui/wild-ui/`, especialmente `journey.
 | Cinemáticas | Acceso según progreso, escenas, fundidos, sonido, subtítulos, movimiento reducido, avance y salida en ambos idiomas | `wild-media-input-test` y `wild-library-test`. Este último usa una salida de audio simulada y verifica cambios en los datos de interfaz |
 | Créditos | Licencias completas, páginas, flechas, rueda, volver al control anterior | Revisión visual en los tres tamaños, con teclado y ratón |
 
+## Del jardín al poblado
+
+Al acabar la subida del jardín, el primer encuadre del mundo mira al cielo. Se mantiene la posición del ojo y el rumbo. La mirada desciende hacia el objetivo del jugador con la curva de `src/app/worker-loading-reveal.js` durante 1,4 s, o 120 ms con movimiento reducido. La interfaz y las órdenes del mundo esperan al final del movimiento. Escape, Intro o Espacio lo terminan sin ejecutar una acción de juego. El reloj de la partida no recibe órdenes de pausa por la animación.
+
+- Comprobar el primer cuadro del mundo, la bajada y el regreso al encuadre de juego. En Sabana diurna a 1280×720 se revisó el paso desde el jardín hasta la vista de exploración, seguido de una partida con tutorial y guardado. La prueba se hizo con el ejecutable de validación.
+- `wild-world-reveal-test` comprueba tiempos, salto, ojo y destino. `wild-world-render-test --reveal` compara en D3D12 a 640×360 el principio, la mitad y el final con el cielo y la cámara de destino. Con WG_REVEAL_CAPTURE_DIR en un directorio vacío escribe seis PNG sin sustituir las 36 referencias del mundo. En Sabana tanto de día como de noche el inicio coincidió con la vista sin geometría a la precisión del control y el final fue idéntico píxel por píxel. La variante nocturna usa el mismo poblado con iluminación nocturna. Queda verificar la secuencia completa al continuar una partida nocturna desde el menú.
+
 ## Jardín y transición de los laboratorios
 
 - Contrasta el jardín con `worker-loading-diorama.js`, `loading-plants.js`, `loading-orbit.js` y la franja de carga de Wild UI. Verifica cuatro plantas iniciales, separación, siembra cerca de otra planta, gesto arrastrado, última siembra, frenado, ambiente de día y noche, cancelación y movimiento reducido.

@@ -65,6 +65,15 @@ if(WILD_LIVE_SOURCE_ROOT)
     VERBATIM)
 endif()
 
+option(WILD_SESSION_THREAD_CLOCK "Enable optional session thread clock in the normal executable" OFF)
+if(WILD_SESSION_THREAD_CLOCK)
+  if(NOT WILD_LIVE_SOURCE_ROOT OR NOT TARGET wild-live-receipt-check)
+    message(FATAL_ERROR "WILD_SESSION_THREAD_CLOCK requires WILD_LIVE_SOURCE_ROOT and wild-live-receipt-check")
+  endif()
+  target_compile_definitions(wild-native PRIVATE WILD_SESSION_THREAD_CLOCK=1)
+  add_dependencies(wild-native wild-live-receipt-check)
+endif()
+
 add_dependencies(wild-native wild-live)
 target_sources(wild-native PRIVATE defense-sound.cpp water-sound.cpp)
 wild_scene_resources(defense convert-defense
@@ -77,6 +86,28 @@ wild_scene_resources(defense convert-defense
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
 if(BUILD_TESTING)
+  if(WILD_SESSION_THREAD_CLOCK)
+    add_executable(wild-production-clock-test EXCLUDE_FROM_ALL session-production-clock-test.cpp defense-sound.cpp water-sound.cpp)
+    target_include_directories(wild-production-clock-test PRIVATE "${WILD_JSON_DIR}")
+    target_compile_definitions(wild-production-clock-test PRIVATE WILD_SESSION_THREAD_CLOCK=1)
+    target_link_libraries(wild-production-clock-test PRIVATE wild-profile wild-terrain SDL3::SDL3-shared Threads::Threads)
+    set_target_properties(wild-production-clock-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+    if(MSVC)
+      target_compile_options(wild-production-clock-test PRIVATE /utf-8)
+    elseif(MINGW)
+      target_link_options(wild-production-clock-test PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    add_custom_target(wild-production-clock-check
+      COMMAND ${CMAKE_COMMAND} -E env --unset=WG_NATIVE_THREAD_PAUSED --unset=WG_NATIVE_THREAD_CLOCK --unset=WG_NATIVE_TUTORIAL --unset=WG_SESSION_THREAD_CLOCK SDL_AUDIO_DRIVER=dummy
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-production-clock-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz" --default
+      COMMAND ${CMAKE_COMMAND} -E env --unset=WG_NATIVE_THREAD_PAUSED --unset=WG_NATIVE_THREAD_CLOCK --unset=WG_NATIVE_TUTORIAL WG_SESSION_THREAD_CLOCK=1 SDL_AUDIO_DRIVER=dummy
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-production-clock-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz" --timed
+      DEPENDS wild-production-clock-test wild-live-receipt-check wild-sdl VERBATIM)
+  endif()
   add_dependencies(wild-world-render-test convert-actors)
   foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
     add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")

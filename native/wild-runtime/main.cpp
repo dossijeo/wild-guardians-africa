@@ -24,6 +24,9 @@
 #include "loading-screen.h"
 #include "frame-trace.h"
 #include "acquire-trace.h"
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+#include "wait-fence-trace.h"
+#endif
 #include "fence-observation.h"
 
 namespace {
@@ -77,6 +80,10 @@ struct GpuFenceSession {
     SDL_GPUDevice *device = nullptr;
     std::unique_ptr<FenceObservation<SDL_GPUFence *>> observations;
     bool menu = false;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    std::string boundaryPath;
+    std::unique_ptr<WaitFenceTrace> boundaries;
+#endif
     explicit GpuFenceSession(SDL_GPUDevice *gpu) : device(gpu) {
         const char *target = SDL_getenv("WG_GPU_FENCE_TRACE");
         if (target && *target) {
@@ -85,6 +92,20 @@ struct GpuFenceSession {
             const char *menuFlag = SDL_getenv("WG_GPU_FENCE_MENU_TRACE");
             menu = menuFlag && std::strcmp(menuFlag, "1") == 0;
         }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        const char *boundary = SDL_getenv("WG_GPU_WAIT_FENCE_TRACE");
+        if (boundary && *boundary) {
+            const char *frame = SDL_getenv("WG_FRAME_TRACE");
+            const char *acquire = SDL_getenv("WG_ACQUIRE_TRACE");
+            if (observations && menu && frame && *frame && acquire && *acquire &&
+                path != boundary && std::strcmp(frame, boundary) != 0 && std::strcmp(acquire, boundary) != 0) {
+                boundaryPath = boundary;
+                boundaries = std::make_unique<WaitFenceTrace>();
+            } else {
+                std::fprintf(stderr, "WG_GPU_WAIT_FENCE_TRACE requires distinct frame/acquire/fence paths and menu tracing\n");
+            }
+        }
+#endif
     }
     void poll() {
         if (!observations)
@@ -100,6 +121,16 @@ struct GpuFenceSession {
     ~GpuFenceSession() {
         if (!observations)
             return;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (boundaries) {
+            try {
+                if (!boundaries->write(boundaryPath.c_str()))
+                    std::fprintf(stderr, "Cannot create wait-fence trace: %s\n", boundaryPath.c_str());
+            } catch (const std::exception &) {
+                std::fprintf(stderr, "Cannot create wait-fence trace: %s\n", boundaryPath.c_str());
+            }
+        }
+#endif
         abandon();
         std::fprintf(stderr,
                      "WG_FENCE_OBSERVATION skipped=%llu abandoned=%llu overwritten=%llu invalid_clock=%llu\n",
@@ -161,7 +192,6 @@ struct App {
     Preferences saved;
     LoadingScreen loading;
     WorldView world;
-    float reveal = 0.f;
     LicenseView license;
 
     void toggleFullscreen() {
@@ -358,7 +388,6 @@ struct App {
         }
         m.cancelPointer();
         world.open(std::move(state), Preferences::from(m), fresh,profile);
-        reveal = m.reduced ? .12f : .45f;
         audio();
     }
     bool initialized = false;
@@ -883,12 +912,31 @@ int main(int argc, char **argv) {
         const Uint64 commandEnd = trace.acquire ? trace.now() : 0;
         SDL_GPUTexture *target = nullptr;
         Uint32 width = 0, height = 0;
-        if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, app.window, &target, &width, &height)) {
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        const bool boundarySample = gpuTrace.boundaries && gpuTrace.menu && !app.world.active &&
+                                    !app.loading.active && !app.viewer();
+        size_t pendingBefore = 0, pendingAfter = 0;
+        Uint64 waitBegin = 0, waitFinish = 0;
+        if (boundarySample) {
+            gpuTrace.poll();
+            pendingBefore = gpuTrace.observations->pending();
+            waitBegin = SDL_GetTicksNS();
+        }
+#endif
+        const bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(cmd, app.window, &target, &width, &height);
+        if (!acquired) {
             const std::string original = SDL_GetError();
             SDL_CancelGPUCommandBuffer(cmd);
             std::fprintf(stderr, "ERROR SDL_WaitAndAcquireGPUSwapchainTexture: %s\n", original.c_str());
             return 1;
         }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (boundarySample) {
+            waitFinish = SDL_GetTicksNS();
+            gpuTrace.poll();
+            pendingAfter = gpuTrace.observations->pending();
+        }
+#endif
         if (!target) {
             if (!SDL_CancelGPUCommandBuffer(cmd)) {
                 fail("SDL_CancelGPUCommandBuffer");
@@ -959,11 +1007,6 @@ int main(int argc, char **argv) {
                 return 1;
             }
         }
-        if (app.reveal > 0) {
-            app.ui.sprite("white", 0, 0, float(width), float(height),
-                          uint32_t(255.f * app.reveal / (app.wildMenu.reduced ? .12f : .45f)));
-            app.reveal = std::max(0.f, app.reveal - dt);
-        }
         if (!app.uiRenderer.prepare(cmd, app.ui.vertices)) {
             const std::string original = SDL_GetError();
             SDL_SubmitGPUCommandBuffer(cmd);
@@ -1018,6 +1061,10 @@ int main(int argc, char **argv) {
             if (trace.acquire)
                 trace.acquire->push(end, acquireStart, commandEnd, prepareStart, scene, trip.moving,
                                     trip.departing);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+            if (boundarySample)
+                gpuTrace.boundaries->push(end, waitBegin, waitFinish, pendingBefore, pendingAfter);
+#endif
         }
         if (app.loading.active) {
             app.loading.submitted();

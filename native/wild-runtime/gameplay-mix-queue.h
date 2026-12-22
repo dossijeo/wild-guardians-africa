@@ -1,9 +1,11 @@
 #pragma once
 #include "gameplay-mix-window.h"
 #include "gameplay-wrap-mixer.h"
+#include "gameplay-ramp-mix-window.h"
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <sstream>
@@ -20,8 +22,11 @@ class GameplayMixQueue {
         std::string pack, scene;
         size_t window;
         bool wrap = false;
+        uint64_t clock = 0;
+        std::optional<gameplay_scene::RampPlan> ramp{};
         bool operator==(const Key &k) const {
-            return session == k.session && pack == k.pack && scene == k.scene && window == k.window && wrap == k.wrap;
+            return session == k.session && pack == k.pack && scene == k.scene && window == k.window &&
+                   wrap == k.wrap;
         }
     };
     struct Result {
@@ -29,27 +34,49 @@ class GameplayMixQueue {
         Key key;
         std::optional<GameplayMixWindow> window;
         std::string error;
+        std::optional<gameplay_scene::RampPlan> ramp{};
     };
     using Mixer = std::function<GameplayMixWindow(const Key &)>;
     using Wake = std::function<void()>;
-    explicit GameplayMixQueue(Mixer mixer, Wake wake = {})
-        : mixer_(std::move(mixer)), wake_(std::move(wake)) {
+    using RampMixer = std::function<GameplayRampWindow(const Key &)>;
+    explicit GameplayMixQueue(Mixer mixer, Wake wake = {}, RampMixer rampMixer = {})
+        : mixer_(std::move(mixer)), wake_(std::move(wake)), rampMixer_(std::move(rampMixer)) {
         if (!mixer_)
             throw std::invalid_argument("missing mixer");
         worker_ = std::thread([this] { run(); });
     }
+
+  private:
+    // The single mixer thread owns the cache across both request types.
+    struct Bank {
+        std::filesystem::path dir;
+        uint64_t session = 0;
+        nlohmann::json index;
+        explicit Bank(std::filesystem::path directory) : dir(std::move(directory)) {}
+        const nlohmann::json &forSession(uint64_t id) {
+            if (session != id) {
+                index = loadGameplayMusicIndex(dir);
+                session = id;
+            }
+            return index;
+        }
+    };
+    GameplayMixQueue(std::shared_ptr<Bank> bank, Wake wake)
+        : GameplayMixQueue(
+              [bank](const Key &k) {
+                  const auto &index = bank->forSession(k.session);
+                  return k.wrap ? mixGameplayWrapWindow(bank->dir, k.pack, k.scene, k.window, index)
+                                : mixGameplayWindow(bank->dir, k.pack, k.scene, k.window, index);
+              },
+              std::move(wake),
+              [bank](const Key &k) {
+                  return mixGameplayRampWindow(bank->dir, k.pack, k.window, bank->forSession(k.session),
+                                               *k.ramp, k.clock);
+              }) {}
+
+  public:
     explicit GameplayMixQueue(std::filesystem::path directory, Wake wake = {})
-        : GameplayMixQueue([dir = std::move(directory), cachedSession = uint64_t{0}, index = nlohmann::json{}](
-                               const Key &k) mutable {
-              if (cachedSession != k.session) {
-                  auto fresh = loadGameplayMusicIndex(dir);
-                  index = std::move(fresh);
-                  cachedSession = k.session;
-              }
-              return k.wrap ? mixGameplayWrapWindow(dir, k.pack, k.scene, k.window, index)
-                            : mixGameplayWindow(dir, k.pack, k.scene, k.window, index);
-          },
-                           std::move(wake)) {}
+        : GameplayMixQueue(std::make_shared<Bank>(std::move(directory)), std::move(wake)) {}
     GameplayMixQueue(const GameplayMixQueue &) = delete;
     GameplayMixQueue &operator=(const GameplayMixQueue &) = delete;
     ~GameplayMixQueue() { shutdown(); }
@@ -63,13 +90,15 @@ class GameplayMixQueue {
         invalidate();
         return true;
     }
-    // Returns 0 on invalid or retired input. Identical outstanding requests share a ticket.
+    // Returns 0 on invalid or retired input. Identical outstanding static requests share a ticket.
     uint64_t request(const Key &key) {
         std::lock_guard<std::mutex> l(mu_);
         if (stopping_ || !session_ || key.session != session_ || (key.pack != "a" && key.pack != "b") ||
             (key.scene != "day" && key.scene != "night" && key.scene != "attack") || key.window > 65535)
             return 0;
-        if (latest_ && latest_->key == key)
+        if (key.ramp && (key.wrap || !rampMixer_))
+            return 0;
+        if (!key.ramp && latest_ && !latest_->key.ramp && latest_->key == key)
             return latest_->ticket;
         Request r{++ticket_, key, ++epoch_};
         latest_ = r;
@@ -146,15 +175,23 @@ class GameplayMixQueue {
             try {
                 if (!initError.empty())
                     throw std::runtime_error(initError);
-                auto mixed = mixer_(r.key);
+                GameplayMixWindow mixed;
+                if (r.key.ramp) {
+                    auto ramped = rampMixer_(r.key);
+                    mixed = std::move(ramped.audio);
+                    value.ramp = std::move(ramped.plan);
+                } else
+                    mixed = mixer_(r.key);
                 const auto frames = mixed.endFrame - mixed.startFrame;
                 if (mixed.endFrame <= mixed.startFrame || frames > 48000u * 7 || mixed.decodedTracks > 10 ||
                     mixed.mutedTracks != 10 - mixed.decodedTracks || mixed.pcm.size() != frames * 2)
                     throw std::runtime_error("incomplete mixed window");
                 value.window = std::move(mixed);
             } catch (const std::exception &e) {
+                value.ramp.reset();
                 value.error = std::string(e.what()).substr(0, 512);
             } catch (...) {
+                value.ramp.reset();
                 value.error = "unknown mixer error";
             }
             bool publish = false;
@@ -179,6 +216,7 @@ class GameplayMixQueue {
     }
     Mixer mixer_;
     Wake wake_;
+    RampMixer rampMixer_;
     std::mutex mu_;
     std::condition_variable cv_;
     std::thread worker_;

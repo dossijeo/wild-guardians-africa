@@ -6,6 +6,8 @@
 #include <SDL3/SDL_main.h>
 #include "profile.h"
 #include "world-frame.h"
+#include "world-controls.h"
+#include "world-reveal.h"
 #include "world-renderer.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -452,8 +454,54 @@ bool checkWater(Resources &r, const WorldFrame &frame, const char *directory) {
     return saveParityPng(folder, stem + "-fluid.png", first) &&
            saveParityPng(folder, stem + "-fluid3.png", later);
 }
+bool sameCamera(const WorldCamera &a, const WorldCamera &b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.yaw == b.yaw && a.pitch == b.pitch &&
+           a.distance == b.distance;
+}
+bool checkWorldReveal(Resources &r, const WorldFrame &frame, const Campaign &game) {
+    WorldControls controls;
+    controls.open(frame, game, Preferences{});
+    controls.resize(W, H);
+    const WorldCamera final = controls.camera;
+    if (!sameCamera(final, worldRevealCamera(final, 1.f)))
+        return fail("final camera differs");
+    const char *output = SDL_getenv("WG_REVEAL_CAPTURE_DIR");
+    if (output && *output && !fs::is_directory(fs::u8path(output)))
+        return fail("capture directory missing");
+    bool passed = true;
+    for (int night = 0; night < 2; ++night) {
+        if (!r.renderer.update({}, float(night)))
+            return fail("update", r.renderer.error);
+        std::vector<uint8_t> reference, zero, mid, end, sky;
+        auto firstCamera = worldRevealCamera(final, 0.f);
+        auto skyCamera = firstCamera;
+        skyCamera.y += 1000.f; // Same orientation; scene geometry is beyond the far plane.
+        if (!capture(r, final, reference) || !capture(r, worldRevealCamera(final, 0.f), zero) ||
+            !capture(r, worldRevealCamera(final, .5f), mid) ||
+            !capture(r, worldRevealCamera(final, 1.f), end) || !capture(r, skyCamera, sky))
+            return false;
+        const auto first = changed(zero, mid), second = changed(mid, end);
+        const auto skyDiff = changed(zero, sky);
+        std::printf("REVEAL %s 0_to_mid=%zu mid_to_final=%zu sky_diff=%zu final_equal=%s\n",
+                    night ? "night" : "day", first, second, skyDiff, end == reference ? "yes" : "no");
+        if (output && *output) {
+            auto dir = fs::u8path(output);
+            const std::string prefix = night ? "reveal-night-" : "reveal-day-";
+            if (!saveParityPng(dir, prefix + "0.png", zero) || !saveParityPng(dir, prefix + "05.png", mid) ||
+                !saveParityPng(dir, prefix + "1.png", end))
+                return false;
+        }
+        if (end != reference)
+            passed = fail("final pixels differ from original camera");
+        if (!first || !second)
+            passed = fail("no observable camera transition");
+        if (skyDiff > W * H / 20)
+            passed = fail("initial frame differs from sky reference");
+    }
+    return passed;
+}
 } // namespace
-int main() {
+int main(int argc, char **argv) {
     SDL_SetMainReady();
     Resources r;
     try {
@@ -517,6 +565,11 @@ int main() {
             if (!r.renderer.load(frame)) {
                 fail("load mundo", r.renderer.error);
                 return 1;
+            }
+            if (argc == 2 && std::strcmp(argv[1], "--reveal") == 0) {
+                const bool ok = checkWorldReveal(r, frame, game);
+                r.renderer.close();
+                return ok ? 0 : 1;
             }
             WorldCamera camera;
             camera.x = frame.x;

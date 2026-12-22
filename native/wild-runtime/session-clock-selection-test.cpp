@@ -1,22 +1,21 @@
 #include "session-clock-selection.h"
-#include <iostream>
+
 #include <initializer_list>
 int main() {
     const char *values[] = {nullptr, "", "0", "1", "true"};
-    for (bool privateProfile : {false, true})
-        for (bool test : {false, true})
-            for (auto paused : values)
-                for (auto clock : values) {
-                    const bool p = paused && std::string_view(paused) == "1";
-                    const bool c = clock && std::string_view(clock) == "1";
-                    const auto got = selectValidationClock(privateProfile, test, paused, clock);
-                    if (!(got.threaded == (privateProfile || p))) {
-                        std::cerr << "invalid clock selection\n";
-                        return 1;
-                    }
-                    if (!(got.timed == (privateProfile || (p && test && c)))) {
-                        std::cerr << "invalid clock selection\n";
-                        return 1;
-                    }
-                }
+    for (bool profile : {false, true})
+        for (bool diagnostic : {false, true})
+            for (bool production : {false, true})
+                for (auto paused : values)
+                    for (auto clock : values)
+                        for (auto request : values) {
+                            const auto one = [](const char *v) { return v && std::string_view(v) == "1"; };
+                            const auto s = selectValidationClock(profile, diagnostic, paused, clock,
+                                                                 production, request);
+                            if (!(s.threaded == (profile || (production && one(request)) || one(paused))))
+                                return 1;
+                            if (!(s.timed == (profile || (production && one(request)) ||
+                                              (one(paused) && diagnostic && one(clock)))))
+                                return 1;
+                        }
 }

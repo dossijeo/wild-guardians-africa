@@ -615,9 +615,15 @@ class LiveWorld {
 #else
                 constexpr bool clockTest = false;
 #endif
+#ifdef WILD_SESSION_THREAD_CLOCK
+                constexpr bool productionClock = true;
+#else
+                constexpr bool productionClock = false;
+#endif
                 const auto selection = selectValidationClock(privateProfile, clockTest,
                     privateProfile ? nullptr : std::getenv("WG_NATIVE_THREAD_PAUSED"),
-                    (!privateProfile && clockTest) ? std::getenv("WG_NATIVE_THREAD_CLOCK") : nullptr);
+                    (!privateProfile && clockTest) ? std::getenv("WG_NATIVE_THREAD_CLOCK") : nullptr,
+                    productionClock, productionClock ? std::getenv("WG_SESSION_THREAD_CLOCK") : nullptr);
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);

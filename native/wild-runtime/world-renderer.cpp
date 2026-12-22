@@ -124,7 +124,8 @@ Matrix multiply(const Matrix &a, const Matrix &b) {
 }
 constexpr float worldHalfFov = 20.f * 3.14159265f / 180.f;
 Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
-    float pitch = std::clamp(c.pitch, .08f, 1.48f), distance = std::clamp(c.distance, 2.f, 300.f);
+    // The reveal looks up. Gameplay input retains its own orbit limits.
+    float pitch = std::clamp(c.pitch, -1.50f, 1.48f), distance = std::clamp(c.distance, 2.f, 300.f);
     V3 target{c.x, c.y, c.z};
     eye = {c.x + distance * std::sin(c.yaw) * std::cos(pitch), c.y + distance * std::sin(pitch),
            c.z + distance * std::cos(c.yaw) * std::cos(pitch)};
