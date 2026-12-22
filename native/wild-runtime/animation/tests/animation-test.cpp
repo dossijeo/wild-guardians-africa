@@ -1,4 +1,5 @@
 #include "../wild-animation.h"
+#include "clip-reference.h"
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
 #include "../../motion/pose-arena.h"
@@ -93,6 +94,12 @@ static void compare(const Json& asset) {
     for (const auto& j : asset.at("joints"))
         joints.push_back({j.at("node").get<std::size_t>(), {j.at("inverse").get<std::array<double,16>>()}});
     const Rig rig(std::move(nodes), std::move(joints));
+    const auto& clips = asset.at("clips");
+    require(clips.size() == (asset.at("species") == "warthog" ? 7u : 6u), "Missing animal clips");
+    for (const auto& clip : clips) {
+        require(clip.at("samples").size() == 5 && clip.at("rest").size() == rig.boneCount(), "Clip coverage");
+        checkClipReference(clip);
+    }
     const auto& samples = asset.at("samples");
     require(samples.size() == 3, "Missing reference pose");
     wild::motion::PoseArena arena(samples.size(), rig.boneCount() * samples.size());
@@ -124,7 +131,7 @@ static void compare(const Json& asset) {
             worst = std::max(worst, std::abs(x - expected.at(k).get<double>()));
         }
     }
-    std::cout << asset.at("species") << " joints=" << rig.jointCount()
+    std::cout << asset.at("species") << " clips=" << clips.size() << " joints=" << rig.jointCount()
               << " maxError=" << worst << " newCalls=0 evaluations=3000\n";
     require(worst < 2e-5, "Palette differs from reference");
 }

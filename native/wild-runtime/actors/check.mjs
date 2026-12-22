@@ -12,7 +12,8 @@ import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
-import {openPhysicsAsset, createPhysicsPlayer} from './index.mjs';
+import {compose} from './actor-rig.mjs';
+import {openPhysicsAsset, createPhysicsPlayer, samplePhysicsTrack} from './index.mjs';
 import {checkBanks} from './actor-bank-check.mjs';
 import {checkPoses} from './actor-poses-check.mjs';
 
@@ -144,6 +145,38 @@ function compareRows() {
   assert.deepEqual(project(structuredClone(state)), project(state));
 }
 
+// All glTF channels must have a destination. Keep the TRS signs when a
+// quaternion and its negation describe the same rotation.
+function clipReferences(asset, bones, player) {
+  const rest = bones.map((node) => Array.from(asset.skeleton.nodes[node].rest));
+  const index = new Map(bones.map((node, i) => [node, i]));
+  const matrix = new Float64Array(16);
+  const values = new Float32Array(4);
+  return asset.clips.map((clip) => {
+    const tracks = clip.tracks.map(({node, path, step, times, values}) => {
+      assert(index.has(node), clip.name + ' targets a non-bone node ' + node);
+      return {bone: index.get(node), path, step, times: Array.from(times), values: Array.from(values)};
+    });
+    const samples = [0, 0.21, 0.58, 1, 1.1].map((phase) => {
+      const time = phase * clip.duration;
+      const pose = rest.map((t) => t.slice());
+      player.sample(clip, time);
+      for (const track of clip.tracks) {
+        samplePhysicsTrack(track, Math.min(time, clip.duration), values);
+        const dst = pose[index.get(track.node)];
+        const offset = {translation: 0, rotation: 3, scale: 7}[track.path];
+        for (let k = 0; k < (offset === 3 ? 4 : 3); ++k) dst[offset + k] = values[k];
+      }
+      for (const [i, node] of bones.entries()) {
+        compose(matrix, pose[i]);
+        assert.deepEqual(matrix, player.local[node]);
+      }
+      return {time, bones: pose};
+    });
+    return {name: clip.name, rest, tracks, samples};
+  });
+}
+
 // Optional offline comparison for wild-animation-test. Nothing is sent to the game.
 const references = [];
 async function exportRig(species, bytes, parent, base, skin, pose, names) {
@@ -181,7 +214,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     });
   }
   references.push({
-    species, samples,
+    species, samples, clips: clipReferences(asset, bones, player),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),
     })),

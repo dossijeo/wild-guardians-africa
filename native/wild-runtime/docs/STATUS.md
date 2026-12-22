@@ -136,6 +136,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **74 · Publicación nativa.** Tres controles CTest cubren las matrices, el reloj, las capacidades y el intercambio. Dos hilos procesaron una secuencia de 50.000 publicaciones sintéticas con dos actores. El lector comprobó 45.629 y recibió la última sin observar mezclas entre poses. La cantidad consumida varía con la planificación del equipo. Las pruebas aún no incluyen la GPU.
 
-**Siguiente lote.** Muestrear las animaciones en C++ directamente sobre memoria nativa y comparar con los clips originales. Después integrar la física y el renderer. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**75 · Reproducción de clips en C++17.** Pasaron los cuatro controles CTest y la comparación de 31 clips originales de las cinco especies. Se comprobaron 155 muestras de traslación, rotación y escala con tolerancia de 0,00002. Todas las pistas encontraron su hueso. La prueba independiente de las 15 paletas mantuvo diferencia cero y cero llamadas a new y new[] durante las 15.000 evaluaciones. El contador cubre la evaluación de paletas.
+
+**Siguiente lote.** Preparar los recursos de esqueleto y clips durante la construcción y abrirlos desde C++ sin JavaScript. Después conectar la física y el renderer. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

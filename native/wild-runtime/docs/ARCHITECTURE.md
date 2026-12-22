@@ -264,6 +264,12 @@ Compilar `wild-animation-test` con CMake y ejecutar CTest para el reloj y los co
 
 `FrameExchange` coordina tres bloques entre un productor y un consumidor. Un intercambio atómico entrega la propiedad de la última publicación. El productor puede recuperar una publicación sin leer. El bloque que está leyendo el consumidor queda protegido hasta su liberación. Este mecanismo sirve para imágenes reemplazables. Las órdenes y los eventos de juego requieren su propia cola fiable. El lector debe completar la lectura en CPU antes de liberar su bloque. Una transferencia que retenga punteros necesitaría alargar esa vida útil. La retirada de recursos GPU sigue requiriendo sincronización independiente.
 
+### Reproducción de clips
+
+`animation/clip.h` conserva las pistas validadas por hueso y canal. Las claves de tiempo están ordenadas y los canales de una pista tienen tamaño fijo. Se usa búsqueda binaria, selección discreta STEP, interpolación lineal para posición y escala y SLERP por el arco corto para rotaciones. El muestreo escribe sobre una zona separada de la pose de reposo y restaura los canales ausentes antes de aplicar el clip. El propietario decide si repite la animación. Las pistas mantienen el último valor al superar su duración.
+
+En el control de desarrollo, `actors/check.mjs` emite con la opción de referencia los canales originales preparados y cinco muestras por clip. El generador contrasta las matrices locales con el reproductor de referencia y exige que cada pista corresponda a un hueso. `wild-animation-test` contrasta los diez valores TRS por hueso en el inicio, dos instantes intermedios, el final y un instante posterior. El JSON es exclusivo de pruebas. Todavía no se ha cambiado la ruta jugable.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
