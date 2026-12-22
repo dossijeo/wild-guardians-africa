@@ -74,7 +74,7 @@ static void exercise(const std::filesystem::path &path) {
     world.close();
     world.shutdown();
 }
-static void watering(const std::filesystem::path &path) {
+static void fieldAudio(const std::filesystem::path &path, const std::string &mode) {
     Profile profile{path};
     const std::string snapshot{std::istreambuf_iterator<char>(std::cin), {}};
     Campaign game = profile.saveCopy(snapshot);
@@ -105,6 +105,46 @@ static void watering(const std::filesystem::path &path) {
     };
     step(0);
     check(h.active, "Restored campaign did not start");
+    if (mode == "--harvest" || mode == "--late-harvest") {
+        const bool late = mode == "--late-harvest";
+        if (!late) {
+            check(h.hiring, "Day 3 must start at hiring");
+            controls.crew = {1, 0, 0, 0};
+            controls.action = "hire";
+            world.command(controls, game);
+            step(0);
+            check(!h.hiring && game.workers == 1, "Harvest worker not hired");
+        }
+        // A new harvest creates an already carried crate. Picking up a loose crate is a separate task.
+        const auto balance = game.money;
+        bool active = false, carried = false;
+        for (int i = 0; i < (late ? 35 : 450); ++i) {
+            step(.1f);
+            const auto stats = world.waterStats();
+            active |= stats.active > 0;
+            if (late && active && !stats.active)
+                break;
+            for (const auto &actor : world.actors())
+                carried |= actor.clip == "carry";
+            if (!late && carried && game.money > balance)
+                break;
+        }
+        const auto stats = world.waterStats();
+        std::cout << "field audio active=" << active << " harvest=" << stats.harvestStarted
+                  << " pull=" << stats.pullStarted << " pickup=" << stats.pickupStarted
+                  << " cache=" << stats.cacheBytes << " time=" << game.time << "\n";
+        if (late)
+            check(active && !stats.active && !stats.harvestStarted && !stats.pullStarted,
+                  "Late harvest replayed");
+        else
+            check(carried && game.money > balance && stats.harvestStarted == 1 && !stats.pullStarted &&
+                      !stats.pickupStarted,
+                  "Expected a single harvest contact followed by direct delivery and sale");
+        world.close();
+        check(world.waterStats().cacheBytes == 0, "Harvest cache retained");
+        world.shutdown();
+        return;
+    }
     // Only the presentation listener moves. The worker stays on the restored watering task.
     const auto worker = nlohmann::json::parse(snapshot).at("workers").at(0);
     controls.camera.x = worker.at("x").get<float>() + 24.f;
@@ -151,8 +191,8 @@ int main(int argc, char **argv) {
                           ("wild-controls-" + std::to_string(std::random_device{}()));
         check(std::filesystem::create_directory(path), "Temporary profile creation");
         try {
-            if (argc == 2 && std::string(argv[1]) == "--water")
-                watering(path);
+            if (argc == 2)
+                fieldAudio(path, argv[1]);
             else
                 exercise(path);
         } catch (...) {

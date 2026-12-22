@@ -232,3 +232,7 @@ La repetición con wild-live-validation confirmó los mismos 600 avances tras la
 ### Transferencia del saldo al contratar
 
 Con la variante privada y el objetivo aislado se repitió el recorrido anterior. Los registros de envíos, respuestas, saldos y eventos coincidieron hasta el guardado del día 2. Tras abrir la copia, el propietario nuevo aceptó 0,05000000002718025 s pendientes en pausa y rechazó un segundo intento. Transferir el saldo no envió órdenes. La única contratación dejó dos empleados y 410 monedas. Tras liberar la pausa y la frontera, un avance sin tiempo nuevo consumió exactamente el saldo. Quedaron cero segundos pendientes. La prueba trasladó el dato en memoria sin modificar el guardado. No acredita restauración automática al reiniciar el ejecutable.
+
+### Contactos de cosecha en SDL
+
+Con SDL_AUDIO_DRIVER=dummy y la campaña real desde sabana714-d3-before-paid-harvest, el trabajador contratado cosechó y entregó la caja. Se inició una voz farm_harvest_pick y ninguna de recogida de caja suelta. Al restaurar sabana714-mid-harvest se verificó la actividad sin repetir el marcador ya pasado. La prueba del receptor cubre los siete WAV, la atenuación, la cancelación, la pausa y el máximo de 8 MiB de PCM residente con datos de control. El máximo no incluye la lectura temporal ni los buffers del dispositivo. No se midió una reducción de memoria total ni la cadencia del juego en este control.

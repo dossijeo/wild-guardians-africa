@@ -103,6 +103,14 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
     "${WILD_ASSET_ROOT}/tests/fixtures/manglares712-mid-water.json.gz")
   set_tests_properties(wild-live-water-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT 60)
+  add_test(NAME wild-live-harvest-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
+    "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d3-before-paid-harvest.json.gz" --harvest)
+  add_test(NAME wild-live-late-harvest-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
+    "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-mid-harvest.json.gz" --late-harvest)
+  set_tests_properties(wild-live-harvest-test wild-live-late-harvest-test PROPERTIES
+    ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT 75)
   add_test(NAME wild-water-audio-projection-test COMMAND "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}")
   add_test(NAME wild-sow-audio-projection-test COMMAND "${NODE_EXECUTABLE}"

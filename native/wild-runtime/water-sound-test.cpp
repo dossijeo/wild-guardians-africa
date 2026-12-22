@@ -27,6 +27,78 @@ int main() {
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
         {
+            for (int mode = 0; mode < 2; mode++) {
+                std::mutex mu;
+                std::condition_variable cv;
+                bool entered = false, release = false;
+                WaterSound a([&](const auto &, SDL_AudioSpec &s, std::vector<Uint8> &out) {
+                    std::unique_lock<std::mutex> l(mu);
+                    entered = true;
+                    cv.notify_all();
+                    cv.wait_for(l, std::chrono::seconds(3), [&] { return release; });
+                    s = {SDL_AUDIO_S16, 1, 44100};
+                    out.assign(8820, 0);
+                    return true;
+                });
+                a.open(1);
+                check(a.play("contact-start", "w", "c", "crop") &&
+                          a.play("farm_harvest_pick", "w", "c", "crop"),
+                      "delayed contact");
+                {
+                    std::unique_lock<std::mutex> l(mu);
+                    check(cv.wait_for(l, std::chrono::seconds(2), [&] { return entered; }),
+                          "contact loader entered");
+                }
+                if (mode == 0)
+                    SDL_Delay(300);
+                else
+                    check(a.play("contact-stop", "w", "c", "crop"), "stop loading contact");
+                {
+                    std::lock_guard<std::mutex> l(mu);
+                    release = true;
+                }
+                cv.notify_all();
+                if (mode == 0)
+                    check(wait([&] { return a.stats().discarded > 0; }), "contact deadline");
+                else
+                    SDL_Delay(50);
+                check(a.stats().harvestStarted == 0 && a.stats().voices == 0, "stale contact playback");
+                a.shutdown();
+            }
+        }
+        {
+            WaterSound a;
+            a.open(.5f);
+            check(!a.play("farm_harvest_pick", "w", "c", "crop"), "orphan harvest");
+            check(a.play("can-start", "w", "water", "crop"), "water start");
+            check(a.play("plant-start", "w", "plant", "crop"), "plant start");
+            check(a.play("contact-start", "w", "c", "crop"), "contact start");
+            check(!a.play("contact-start", "w", "c", "crop"), "duplicate start");
+            check(a.play("farm_harvest_pick", "w", "c", "crop", .5f) &&
+                      !a.play("farm_harvest_pick", "w", "c", "crop", .5f),
+                  "harvest dedup");
+            check(wait([&] { return a.stats().harvestStarted == 1; }), "harvest playback");
+            check(std::abs(a.stats().lastHarvestGain - .0875f) < .001f, "harvest gain");
+            a.suspend(true);
+            check(wait([&] { return a.stats().voices == 0; }), "contact pause");
+            a.suspend(false);
+            check(!a.play("farm_harvest_pick", "w", "c", "crop"), "harvest replay after pause");
+            check(a.play("farm_plant_pull", "w", "c", "crop", .5f), "pull marker");
+            check(wait([&] { return a.stats().pullStarted == 1; }), "pull playback");
+            check(std::abs(a.stats().lastPullGain - .0875f) < .001f, "pull gain");
+            check(a.play("eco_item_pickup", "w", "c", "crop", .5f), "pickup marker");
+            check(wait([&] { return a.stats().pickupStarted == 1; }), "pickup playback");
+            check(std::abs(a.stats().lastPickupGain - .0625f) < .001f, "pickup gain");
+            check(!a.play("contact-stop", "w", "old", "crop"), "old contact stop");
+            check(a.play("contact-stop", "w", "c", "crop"), "contact stop");
+            check(wait([&] { return a.stats().active == 2 && a.stats().voices == 1; }),
+                  "contact stop cancelled another family");
+            check(a.play("plant-stop", "w", "plant", "crop") && a.play("can-stop", "w", "water", "crop"),
+                  "independent stops");
+            check(wait([&] { return a.stats().active == 0 && a.stats().voices == 0; }), "all stops");
+            a.shutdown();
+        }
+        {
             WaterSound a;
             a.open(1);
             check(a.play("can-start", "same", "water-task", "plot", 1), "water start");
@@ -175,7 +247,7 @@ int main() {
             a.shutdown();
         }
         SDL_Quit();
-        std::cout << "PASS: water and plant, pause, stale load, cache limit\n";
+        std::cout << "PASS: water, plant, contacts, pause, stale load, cache limit\n";
         return 0;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';

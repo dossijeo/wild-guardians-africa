@@ -1,5 +1,6 @@
 #pragma once
 #include "tutorial-flow.h"
+#include "tutorial-effects-consumer.h"
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -27,6 +28,7 @@ class TutorialScheduler {
     std::optional<Decision> selected_;
     TutorialPresentation &reading_;
     TutorialFlow &flow_;
+    TutorialEffectsConsumer *effects_ = nullptr;
     std::optional<TutorialDismiss> queued_;
     std::string queuedLanguage_;
     Kind inFlight_ = Kind::None;
@@ -63,6 +65,15 @@ class TutorialScheduler {
         : session_(session), reading_(reading), flow_(flow) {
         if (!session)
             throw std::invalid_argument("invalid session");
+    }
+    // In a threaded session the consumer owns request, sent, resolve and projection.
+    // The scheduler owns selection, admission and the one outstanding command ID.
+    TutorialScheduler(std::uint64_t session, TutorialPresentation &reading, TutorialFlow &flow,
+                      TutorialEffectsConsumer &effects)
+        : TutorialScheduler(session, reading, flow) {
+        if (!effects.uses(session, reading, flow))
+            throw std::invalid_argument("mismatched tutorial consumer");
+        effects_ = &effects;
     }
     // Ordered authority publication; an unsent old ticket is invalidated even
     // if the old identity happens to return in a later publication.
@@ -106,7 +117,8 @@ class TutorialScheduler {
             d.language = queuedLanguage_;
             return *(selected_ = d);
         }
-        auto next = flow_.next(in.command, in.advance && !in.userPaused && !in.authorityPaused && !in.hiring);
+        auto next = flow_.next(in.command, !effects_ && in.advance && !in.userPaused && !in.authorityPaused &&
+                                               !in.hiring);
         switch (next) {
         case TutorialFlow::Next::Command:
             d.kind = Kind::Command;
@@ -138,10 +150,13 @@ class TutorialScheduler {
             requestId <= lastAdmitted_)
             return Admission::stale;
         if (d.kind == Kind::Dismiss &&
-            (!queued_ || !d.ticket || !reading_.pendingMatches(*d.ticket) ||
-             queued_->ticket != d.ticket->ticket || queuedLanguage_ != d.language || !reading_.view() ||
+            (!queued_ || !d.ticket || !reading_.view() || !reading_.pendingMatches(*d.ticket) ||
+             queued_->ticket != d.ticket->ticket || reading_.view()->id != d.ticket->id ||
+             reading_.view()->variant != d.ticket->variant || queuedLanguage_ != d.language ||
              reading_.view()->language != d.language || (d.ticket->skip && !reading_.view()->canSkip)))
             return Admission::stale;
+        if (effects_ && (effects_->closed() || (d.ticket && !effects_->canTrack(*d.ticket))))
+            return Admission::busy;
         try {
             if (!send(d, requestId))
                 return Admission::notAccepted;
@@ -154,13 +169,21 @@ class TutorialScheduler {
         if (d.kind == Kind::Dismiss) {
             // Owner already accepted the request. This callback only marks the
             // TutorialFlow ticket; it must never submit the command again.
-            if (!flow_.request(reading_, *d.ticket, true, [](const TutorialDismiss &) {})) {
+            bool tracked = false;
+            try {
+                tracked = effects_ ? effects_->trackSent("cmd:" + std::to_string(requestId), *d.ticket)
+                                   : flow_.request(reading_, *d.ticket, true, [](const TutorialDismiss &) {});
+            } catch (...) {
+                unknown_ = true;
+                return Admission::unknown;
+            }
+            if (!tracked) {
                 unknown_ = true;
                 return Admission::unknown;
             }
             queued_.reset();
             queuedLanguage_.clear();
-        } else
+        } else if (!effects_)
             flow_.sent(flowKind(d.kind));
         inFlight_ = d.kind;
         inFlightId_ = requestId;
@@ -173,7 +196,15 @@ class TutorialScheduler {
         if (unknown_ || session != session_ || !requestId || requestId != inFlightId_ ||
             inFlight_ == Kind::None)
             return false;
-        if (inFlight_ == Kind::Dismiss && !flow_.resolve(reading_)) {
+        // Profile retries and unrelated observations cannot complete a command.
+        if (effects_ && (hasProjection || !effects_->appliedCommand(requestId)))
+            return false;
+        if (queued_ &&
+            (!reading_.view() || queued_->id != reading_.view()->id ||
+             queued_->variant != reading_.view()->variant || queuedLanguage_ != reading_.view()->language ||
+             (queued_->skip && !reading_.view()->canSkip)))
+            cancelUnsent();
+        if (!effects_ && inFlight_ == Kind::Dismiss && !flow_.resolve(reading_)) {
             unknown_ = true;
             return false;
         }

@@ -393,9 +393,21 @@ static void test() {
         execute({{"action", "tutorialPresent"}});
         execute({{"action", "tutorialUpdate"}});
         auto ticket = reading.dismiss(false);
-        check(ticket && combined.tutorial().trackSent("cmd:" + std::to_string(id + 1), *ticket),
-              "Track live intro");
-        auto dismissed = execute({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+        TutorialScheduler scheduler(8, reading, flow, combined.tutorial());
+        check(ticket && scheduler.queue(*ticket), "Queue live intro");
+        const auto choice = scheduler.choose({});
+        auto send = [&](const auto &decision, uint64_t next) {
+            auto mapped = SessionCommandAdapter::tutorial(8, next, decision, reading);
+            return mapped.command && session.command(next, mapped.command->payload);
+        };
+        check(scheduler.admit(choice, ++id, send) == TutorialScheduler::Admission::accepted &&
+                  reading.waiting(),
+              "Admit live intro once");
+        check(!scheduler.complete(8, id, false, {}) && reading.waiting(), "Premature completion");
+        auto dismissed = receiveBatch("tutorialDismiss");
+        check(scheduler.complete(8, id, false, {}) && !reading.waiting() && !scheduler.uncertain(),
+              "Resolve live intro");
+        check(!scheduler.complete(8, id, false, {}), "Repeated completion");
         auto outcome = combined.tutorial().takeOutcome();
         check(outcome && outcome->accepted.value_or(false), "Intro outcome");
         check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
@@ -485,6 +497,27 @@ static void test() {
               std::abs(stats.lastSowGain - .175f) < .0001f && std::abs(stats.lastSeedsGain - .06f) < .0001f,
           "Sowing SDL gain");
     sound.shutdown();
+    // Sale and crate creation keep their own event channel. A pickup is a separate task.
+    Json samples = Json::array();
+    for (const char *k : {"contact-start", "farm_harvest_pick", "farm_plant_pull", "eco_item_pickup",
+                          "contact-stop", "farm_crop_to_crate", "eco_crop_sold"})
+        samples.push_back({{"kind", k},
+                           {"workerId", "w"},
+                           {"taskId", "t"},
+                           {"targetId", "p"},
+                           {"x", 24},
+                           {"z", 0},
+                           {"gain", .35}});
+    std::vector<std::string> dispatched;
+    dispatchFieldAudio(
+        samples, 0, 0, [&](const auto &k, const auto &w, const auto &t, const auto &target, float factor) {
+            check(w == "w" && t == "t" && target == "p", "Contact identity");
+            check(std::abs(factor - (k == "contact-stop" ? 1.f : .5f)) < .0001f, "Contact factor");
+            dispatched.push_back(k);
+        });
+    check(dispatched == std::vector<std::string>({"contact-start", "farm_harvest_pick", "farm_plant_pull",
+                                                  "eco_item_pickup", "contact-stop"}),
+          "Contact filtering");
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "tutorial-profile.json");

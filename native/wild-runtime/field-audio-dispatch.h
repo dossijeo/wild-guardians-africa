@@ -10,9 +10,10 @@ void dispatchFieldAudio(const nlohmann::json &events, double listenerX, double l
         return;
     for (const auto &e : events) {
         const auto kind = e.at("kind").get<std::string>();
-        const bool stop = kind == "can-stop" || kind == "plant-stop";
+        const bool stop = kind == "can-stop" || kind == "plant-stop" || kind == "contact-stop";
         if (!stop && kind != "can-start" && kind != "soil" && kind != "plant-start" && kind != "farm_sow" &&
-            kind != "farm_seeds_drop")
+            kind != "farm_seeds_drop" && kind != "contact-start" && kind != "farm_harvest_pick" &&
+            kind != "farm_plant_pull" && kind != "eco_item_pickup")
             continue;
         float factor = 1.f;
         if (!stop) {

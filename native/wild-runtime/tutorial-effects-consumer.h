@@ -37,7 +37,7 @@ class TutorialEffectsConsumer {
     TutorialFlow &flow_;
     Json normal_ = nullptr, hiringNarration_ = nullptr;
     bool hiring_ = false, closed_ = false;
-    std::string closeReason_, sentRequest_;
+    std::string closeReason_, sentRequest_, lastRequest_;
     std::optional<TutorialDismiss> sent_;
     std::optional<Outcome> outcome_;
     static std::optional<TutorialView> decode(const Json &p, const std::string &lang) {
@@ -65,12 +65,21 @@ class TutorialEffectsConsumer {
         if (!session_ || (language_ != "es" && language_ != "en"))
             throw std::invalid_argument("session or language");
     }
+    bool uses(std::uint64_t session, const TutorialPresentation &reading,
+              const TutorialFlow &flow) const noexcept {
+        return session == session_ && &reading == &reading_ && &flow == &flow_;
+    }
+    bool appliedCommand(std::uint64_t id) const {
+        return !closed_ && !sent_ && last_ && lastRequest_ == "cmd:" + std::to_string(id);
+    }
+    bool canTrack(const TutorialDismiss &ticket) const {
+        return !closed_ && !sent_ && !outcome_ && reading_.pendingMatches(ticket) && reading_.view() &&
+               reading_.view()->id == ticket.id && reading_.view()->variant == ticket.variant;
+    }
     // Call once after the session owner has accepted this request for sending.
     // This marks correlation only: the callback performs no action or transport.
     bool trackSent(const std::string &requestId, const TutorialDismiss &ticket) {
-        if (closed_ || requestId.empty() || sent_ || outcome_ || !reading_.pendingMatches(ticket) ||
-            !reading_.view() || reading_.view()->id != ticket.id ||
-            reading_.view()->variant != ticket.variant)
+        if (requestId.empty() || !canTrack(ticket))
             return false;
         if (!flow_.request(reading_, ticket, true, [](const TutorialDismiss &) {}))
             return false;
@@ -181,6 +190,7 @@ class TutorialEffectsConsumer {
             normal_ = std::move(nextNormal);
             hiringNarration_ = std::move(nextHiring);
             hiring_ = nextHiringState;
+            lastRequest_ = b.requestId;
             last_ = b.sequence;
             if (outcome)
                 outcome_ = std::move(outcome);

@@ -42,7 +42,8 @@ class LiveWorld {
                                [&](const auto &kind, const auto &worker, const auto &task, const auto &target,
                                    float factor) {
                                    if (!waterReady) {
-                                       if (kind != "can-start" && kind != "plant-start")
+                                       if (kind != "can-start" && kind != "plant-start" &&
+                                           kind != "contact-start")
                                            return;
                                        if (!water)
                                            water.emplace();
@@ -224,6 +225,8 @@ class LiveWorld {
             applyWater(j.at("waterAudio"), controls.camera);
         if (j.contains("sowAudio"))
             applyWater(j.at("sowAudio"), controls.camera);
+        if (j.contains("harvestAudio"))
+            applyWater(j.at("harvestAudio"), controls.camera);
         const auto at = j.at("elapsed").get<double>();
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;

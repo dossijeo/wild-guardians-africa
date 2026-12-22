@@ -15,6 +15,8 @@ class WaterSound {
         float lastCanGain = -1, lastSoilGain = -1;
         size_t sowStarted = 0, seedsStarted = 0;
         float lastSowGain = -1, lastSeedsGain = -1;
+        size_t harvestStarted = 0, pullStarted = 0, pickupStarted = 0;
+        float lastHarvestGain = -1, lastPullGain = -1, lastPickupGain = -1;
     };
     explicit WaterSound(Loader loader = {});
     ~WaterSound();

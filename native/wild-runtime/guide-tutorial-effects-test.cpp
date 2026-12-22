@@ -114,11 +114,54 @@ void largeSave() {
     check(!c.released(9, 2) && c.batch(), "no premature release");
     check(queue.ack(9, 1) && c.released(9, 1) && !c.batch(), "large release");
 }
+static void scheduledSkip(const std::string &lang) {
+    using S = TutorialScheduler;
+    TutorialPresentation reading;
+    TutorialFlow flow;
+    C c(7, lang, reading, flow);
+    S scheduler(7, reading, flow, c.tutorial());
+    scheduler.confirmed(TutorialView{"basic.introduction", "", lang, "Intro", true, true});
+    auto ticket = reading.dismiss(false, true);
+    check(ticket && scheduler.queue(*ticket), "prepare skip");
+    auto decision = scheduler.choose({});
+    check(decision.kind == S::Kind::Dismiss, "select skip");
+    int sent = 0;
+    check(scheduler.admit(decision, 1, [](const auto &, auto) { return false; }) ==
+                  S::Admission::notAccepted &&
+              reading.waiting(),
+          "unsent skip retained");
+    check(scheduler.admit(decision, 1,
+                          [&](const auto &, auto) {
+                              ++sent;
+                              return true;
+                          }) == S::Admission::accepted &&
+              sent == 1 && reading.waiting(),
+          "skip admitted once");
+    check(!c.tutorial().trackSent("cmd:1", *ticket) && reading.waiting(),
+          "duplicate tracking must preserve ticket");
+    check(!scheduler.complete(7, 1, false, {}), "unconfirmed skip");
+    Q q;
+    check(q.begin(7) &&
+              q.submit(7, 1, "cmd:1", "tutorialSkip",
+                       J{{"tutorial", {{"value", true}, {"presentation", nullptr}}}}) == Q::Status::accepted,
+          "skip reply");
+    auto b = q.take();
+    check(b && c.adopt(std::move(*b)) && c.apply({}).status == C::Status::ready, "deliver skip");
+    check(!scheduler.complete(7, 2, false, {}) && scheduler.complete(7, 1, false, {}) &&
+              !scheduler.complete(7, 1, false, {}),
+          "skip completion identity");
+    auto result = c.tutorial().takeOutcome();
+    check(result && result->accepted.value_or(false) && !reading.waiting() && !reading.view() && sent == 1,
+          "resolved skip once");
+    check(q.ack(7, 1) && c.released(7, 1), "skip ack");
+}
 int main() {
     try {
         scenario("es");
         scenario("en");
         largeSave();
+        scheduledSkip("es");
+        scheduledSkip("en");
         std::cout << "combined guide/tutorial retry ES EN hiring and close PASS\n";
         return 0;
     } catch (const std::exception &e) {
