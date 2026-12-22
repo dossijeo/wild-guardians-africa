@@ -290,6 +290,12 @@ Construir `wild-motion-packs` y `wild-world-render-test`. Ejecutar `wild-world-r
 
 La prueba mantiene fijos el escenario, la cámara y la iluminación. Muestra las fases 0,15 y 0,57 de carrera y repite la primera. La vuelta exige igualdad de todos los bytes. El adaptador de prueba copia la paleta al vector de `WorldActor` y deja la traslación en la instancia. Esta prueba evalúa imágenes estáticas y compatibilidad del formato. No mide cadencia, asignaciones del renderer, contacto con el suelo o la sesión jugable.
 
+### Estado ordinario de animales
+
+`motion/animal-playback.h` selecciona la pista y el instante de reproducción con los tiempos lógicos del catálogo de campaña. Estos tiempos pueden diferir de la última clave float del archivo. Para los ataques conserva el identificador de golpe como clave de reproducción. La espera distingue la ausencia de ruta de una ruta vacía. Las vistas de texto del estado y del resultado requieren que las cadenas de origen sigan vivas.
+
+`motion/animal-root.h` usa el rumbo confirmado o el primer punto de ruta y la altura facilitada por el motor. Puede conservar una orientación de caída, aunque el selector ordinario rechaza animales caídos. La prueba de desarrollo contrasta nombre, clave, bucle, tiempo y matriz de raíz con la referencia. Los controles de caída, impacto y recuperación requieren su propia ruta.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -144,6 +144,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **78 · Primer dibujo de movimiento nativo.** El control SDL_GPU D3D12 de Sabana dibujó al búfalo, rinoceronte, hiena, león y jabalí con las matrices de Running calculadas en C++ desde WGM2. Las cinco especies mostraron cambios entre las dos fases y al repetir la primera se recuperó la imagen exacta. Revisadas las diez capturas de 640 × 360. Pasaron también los ocho controles CTest seleccionados y las comparaciones de CPU. La partida conserva todavía su ruta anterior.
 
-**Siguiente lote.** Seleccionar el movimiento de animales y orientar la raíz en C++ según el estado de campaña. Siguen el apoyo en terreno, la física, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**79 · Selección y orientación de animales en C++17.** Pasaron nueve controles CTest y 120 comparaciones de estado con las cinco especies. Se comprobaron cuatro ataques por especie, esperas, entrada, retirada y tiempos alrededor del reinicio de la marcha. El ensayo usa las duraciones lógicas del catálogo. La conexión con la partida sigue pendiente.
+
+**Siguiente lote.** Recuperar las correcciones de marcha y el apoyo en el terreno. Siguen la física, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

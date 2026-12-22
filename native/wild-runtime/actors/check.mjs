@@ -12,6 +12,7 @@ import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
+import {createAnimalRoot} from './physics-base-root.mjs';
 import {compose} from './actor-rig.mjs';
 import {openPhysicsAsset, createPhysicsPlayer, samplePhysicsTrack} from './index.mjs';
 import {checkBanks} from './actor-bank-check.mjs';
@@ -145,6 +146,47 @@ function compareRows() {
   assert.deepEqual(project(structuredClone(state)), project(state));
 }
 
+// The campaign uses logical durations, which can differ from float clip keys.
+function actionReferences(asset, species) {
+  const clips = config.animals[species].clips;
+  const durations = asset.clips.map(({name}) => clips[name].duration);
+  const waypoint = [{x: -3, z: 7}];
+  const states = [
+    {status: 'waiting'},
+    {status: 'waiting', path: [], motionPhase: 0.6},
+    {status: 'waiting', path: waypoint},
+    {status: 'entering', path: waypoint},
+    {status: 'retreating', motionPhase: 0.2},
+    {status: 'walking', motionPhase: clips.Walking.duration - 1e-10},
+    {status: 'walking', motionPhase: clips.Walking.duration},
+    {status: 'walking', motionPhase: clips.Walking.duration + 1e-10},
+  ];
+  const attacks = Object.keys(clips).filter((name) => !['Running', 'Walking', 'restpose'].includes(name));
+  assert.equal(attacks.length, 4);
+  for (const animation of attacks) {
+    const {duration} = clips[animation];
+    const hit = {status: 'attacking', animation, attackId: species + '/' + animation};
+    states.push(
+      {...hit, attackRemaining: duration + 0.1},
+      {...hit, attackRemaining: duration / 2},
+      {...hit, attackRemaining: 0},
+      {...hit, attackDuration: duration + 0.5, attackRemaining: 0.1},
+    );
+  }
+  const parent = createAnimalRoot();
+  const cases = states.map((state, index) => {
+    const animal = {species, x: 2, z: -1, heading: -0.37, ...state};
+    const elapsed = 3.75 + index / 60;
+    const y = 0.25 + 0.05 * index;
+    return {
+      animal, elapsed, y,
+      expected: ref.animalPose(animal, elapsed),
+      matrix: Array.from(parent.update(animal, () => y)),
+    };
+  });
+  return {durations, cases};
+}
+
 // All glTF channels must have a destination. Keep the TRS signs when a
 // quaternion and its negation describe the same rotation.
 function clipReferences(asset, bones, player, renderPose) {
@@ -228,6 +270,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
   });
   references.push({
     species, samples, clips,
+    actions: actionReferences(asset, species),
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),
