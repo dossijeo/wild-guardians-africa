@@ -57,7 +57,7 @@ import {serializeConfirmedState,serializeConfirmedPresentationState,prepareConfi
 import {encodePhysicsCheckpoint} from './physics-checkpoint-codec.js';
 import {pausedAuthorityQuiescent} from './paused-authority-quiescence.js';
 import {sameConfirmedRecoveryState} from './authority-recovery-publication.js';
-import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
+import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,canCertifyLoopResidue,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
@@ -165,6 +165,34 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
 
+// Only rounding excess within a conservative floating-point bound can be normalized.
+export function boundedAdvanceInput(consumed,requested){
+ if(!Number.isFinite(consumed)||!Number.isFinite(requested)||consumed<0||requested<=0)return null;
+ if(consumed<=requested)return consumed;
+ const tolerance=64*Number.EPSILON*requested;
+ return consumed-requested<=tolerance?requested:null;
+}
+function committedInputReceipt(command,receipt,game){
+ if(!receipt?.known||!receipt.visited||(command.steps??1)!==1)return {};
+ const consumed=boundedAdvanceInput(receipt.seconds,command.seconds);
+ if(consumed===null||(!receipt.complete&&consumed>=command.seconds))return {};
+ const result={inputSecondsConsumed:receipt.complete?command.seconds:consumed};
+ const remainder=command.seconds-consumed;
+ const residue=(receipt.loopResidue??0)+(receipt.civilPartialCertified?receipt.innerResidue:0);
+ if(consumed>0&&!receipt.complete&&residue>0&&residue<=1e-9&&
+    remainder>0&&remainder<=1e-9&&
+    Math.abs(remainder-residue)<=64*Number.EPSILON*command.seconds&&
+    canCertifyLoopResidue(game))result.inputStopReason='loop-residue';
+ return result;
+}
+// Only the one real no-draw Home retirement followed by a fully synchronous continuation.
+export function canCertifyCivilHomeAdvance(receipt,stopped,game){
+ if(!receipt||receipt.known!==false||receipt.preAdvanceWait===true||!receipt.civilHomeComplete||
+    receipt.advanceEntries!==2||stopped||game.pauses.length||game.result||game.raid)return false;
+ if(receipt.complete===true)return true;
+ return receipt.finalTickComplete===true&&receipt.residueSafe===true&&
+   receipt.innerResidue>0&&receipt.innerResidue<=1e-9&&canCertifyLoopResidue(game);
+}
 export function createSimulationAuthority(module,snapshot,chunkKeys,{presentation='draw',nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,runningAuthorityRecovery=false,beforeNativeProductionDispatch=null,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null,advanceDrawClock=null}={}){
   if(presentation!=='draw'&&(presentation!=='none'||nativeWorkerLifecycle!==true))throw TypeError('Expected a native authority for simulation without presentation');
   if(onNativeIntentControlError!==null&&typeof onNativeIntentControlError!=='function')throw TypeError('Invalid native intent control error handler');
@@ -5584,6 +5612,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     let motionDemand=null;
     const previousPausedRecovery=pausedRecovery;pausedRecovery=null;
     const checkpointPause=command.kind==='pause'&&command.reason==='menu'&&command.nativeAuthorityCheckpoint===true&&!game.pauses.includes('menu');
+    const inputReceipt=command.kind==='advance'&&command.captureInputConsumption===true?{known:true,visited:false,seconds:0,complete:false,allTicksComplete:true,finalTickComplete:false,innerResidue:0,residueSafe:true,finalSettlement:false}:null;
     let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,villagePlacementRegions=null,villageTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
     // trackIncome([]) can repair a stale day even when the game is paused.
     // A native owner may commit Game changes asynchronously, including while
@@ -5598,10 +5627,36 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
       return publishResult();
      }
      const start=trackedActor&&!nativeBoundaryPending?{at:game.elapsed,x:trackedActor.x,z:trackedActor.z}:null;if(start){motionSegments=[];motionTopologyBefore=nav.version;}const peerCapture=start&&trackMotionPeers?captureMotionPeers(game,trackedActor):null,worldCapture=trackWorldMotion&&!nativeBoundaryPending?captureWorldMotion(game,()=>({topology:nav.version,chunks:session.core.chunkRevision(),terrain:session.horizonSource.revision(),payloads:terrainGeneration}),()=>workerPhysicsActivity(physics),{...(command.captureClockSegments===true?{spatialNavigation:nav,...(physics?{readPhysicsPoses:()=>physics.postStepPoses()}:{})}:{}),includeHyenaSamples:captureHyenaDiagnostics}):null;
-     const steps=command.steps??1,options={nightFastForward:command.nightFastForward,...(clockCapture?{onClockSegment:segment=>{if(!clockCapture.complete)return;const previous=clockCapture.segments.at(-1);if(previous&&previous.rate===segment.rate&&previous.end===segment.start){previous.end=segment.end;previous.realDuration+=segment.realDuration;}else if(clockCapture.segments.length<256)clockCapture.segments.push(segment);else{clockCapture.complete=false;clockCapture.segments=[];}}}:{}),...(worldCapture||eventBoundaries?{onTick:()=>{if(worldCapture)try{worldCapture.sampleTick();}catch{worldCapture.invalidateSamples();}if(eventBoundaries)try{eventBoundaries.sample(game,events);}catch{eventBoundaries.invalidate();}}}:{})};
+     const steps=command.steps??1,options={
+      nightFastForward:command.nightFastForward,
+      ...(inputReceipt?{
+       onInputCommitted:amount=>{inputReceipt.seconds+=amount;},
+       onInputComplete:()=>{
+        inputReceipt.finalTickComplete=true;
+        if(inputReceipt.allTicksComplete)inputReceipt.complete=true;
+       },
+       onInputIncomplete:(remainder,safe)=>{
+        inputReceipt.allTicksComplete=false;
+        inputReceipt.complete=false;
+        inputReceipt.innerResidue+=remainder;
+        inputReceipt.residueSafe&&=safe===true&&Number.isFinite(remainder)&&remainder>0&&remainder<=1e-9;
+       },
+       onInputUntracked:()=>{
+        inputReceipt.known=false;
+        inputReceipt.allTicksComplete=false;
+        inputReceipt.residueSafe=false;
+        inputReceipt.complete=false;
+       },
+       onInputLoopResidue:left=>{inputReceipt.loopResidue=left;},
+       onInputAdvanceEnter:()=>{
+        inputReceipt.advanceEntries=(inputReceipt.advanceEntries??0)+1;
+        inputReceipt.finalTickComplete=false;
+       }
+      }:{}),...(clockCapture?{onClockSegment:segment=>{if(!clockCapture.complete)return;const previous=clockCapture.segments.at(-1);if(previous&&previous.rate===segment.rate&&previous.end===segment.start){previous.end=segment.end;previous.realDuration+=segment.realDuration;}else if(clockCapture.segments.length<256)clockCapture.segments.push(segment);else{clockCapture.complete=false;clockCapture.segments=[];}}}:{}),...(worldCapture||eventBoundaries?{onTick:()=>{if(worldCapture)try{worldCapture.sampleTick();}catch{worldCapture.invalidateSamples();}if(eventBoundaries)try{eventBoundaries.sample(game,events);}catch{eventBoundaries.invalidate();}}}:{})};
      let advanceResult;
      if(nativeWorkerLifecycle&&nativeBodies&&presentation==='none'){
        options.nightHomeEndpoint=worker=>worker;
+       if(inputReceipt)options.onInputCivilHomeComplete=detail=>{inputReceipt.civilHomeComplete=detail;};
        options.retireCivilHome=async worker=>{
          await nativeProduction.settleStep();
          if(worker.status!=='home'||!planner.nativeWorkerHomeInactive(worker.id))
@@ -5689,6 +5744,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        const more=completeStep(i);
        if(presentation==='none'){
          const settled=nativeProduction?.settleStep();
+         if(inputReceipt&&settled&&!more&&steps===1&&inputReceipt.known&&inputReceipt.visited)inputReceipt.finalSettlement=true;
          return settled?settled.then(()=>more?runSteps(i+1):undefined):more;
        }
        if(!more)return false;
@@ -5785,8 +5841,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
          return Promise.resolve();
        }
        for(let i=first;i<steps;i++){
+         if(inputReceipt)inputReceipt.visited=true;
          const boundary=advanceReal(game,command.seconds,nav,options);
-         if(boundary)return boundary.then(stopped=>{
+         if(boundary){if(inputReceipt)inputReceipt.known=false;return boundary.then(stopped=>{
+           if(canCertifyCivilHomeAdvance(inputReceipt,stopped,game)){
+             inputReceipt.known=true;
+             inputReceipt.civilPartialCertified=!inputReceipt.complete;
+           }
            if(stopped?.nightHome){
              const {nightHome:home}=stopped,remainingSeconds=stopped.remainingSeconds>1e-9?stopped.remainingSeconds:0;
              if(remainingSeconds)stepsExecuted=i;
@@ -5826,7 +5887,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
            }
            const continuation=continueBatch(i);
            return continuation===true?runSteps(i+1):continuation||undefined;
-         });
+         });}
          const continuation=continueBatch(i);
          if(continuation!==true)return continuation||undefined;
        }
@@ -5988,6 +6049,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        });
      }
      if(pending){
+       if(inputReceipt&&!inputReceipt.visited)inputReceipt.preAdvanceWait=true;
+       if(inputReceipt&&!inputReceipt.finalSettlement)inputReceipt.known=false;
        const gateOwner=gateMotionAdvance;
        const done=advanceResult=pending.finally(finishCapture).then(()=>{
          // Motion acquired during the cut is outside the sampled tick tape.
@@ -6416,7 +6479,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      // Preserve the physics driver's normal publication-side work even for an
      // empty registry; a nonempty result fails closed to the full snapshot.
      pausedPoses=physics?.poses({activeOnly:compactPhysicsPoses})??null;
-     if(!pausedPoses?.length)return {sequence,value,...(tutorial?{tutorialUpdate:tutorial.updateStatus(JSON.stringify(game))}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),unchanged:true,pausedAdvance:true,...(pausedQuiescent?{pausedQuiescent:true}:{}),slotId:game.slotId,stateSequence:game.sequence,elapsed:game.elapsed,pauses:[...game.pauses],events:[],residency:resident,saveAvailable:saveAvailable(),terrainChanged:takeTerrainChanged(),...(command.steps!==undefined?{stepsExecuted}:{})};
+     if(!pausedPoses?.length)return {sequence,value,...(committedInputReceipt(command,inputReceipt,game)),...(tutorial?{tutorialUpdate:tutorial.updateStatus(JSON.stringify(game))}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),unchanged:true,pausedAdvance:true,...(pausedQuiescent?{pausedQuiescent:true}:{}),slotId:game.slotId,stateSequence:game.sequence,elapsed:game.elapsed,pauses:[...game.pauses],events:[],residency:resident,saveAvailable:saveAvailable(),terrainChanged:takeTerrainChanged(),...(command.steps!==undefined?{stepsExecuted}:{})};
     }
     if(compactViewAcks&&matchesPublishedGame&&!nativeBoundaryPending&&!pendingNativeWorldResources.length&&command.kind==='setNavigationView'&&command.visualTerrain!==true&&!emitted.length&&!emittedSettlements.length&&!lifecycle.length&&!presentationWorkerHeadings?.length)return {sequence,value,...(tutorial?{tutorialUpdate:tutorial.updateStatus(JSON.stringify(game))}:{}),...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),unchanged:true,slotId:game.slotId,stateSequence:game.sequence,elapsed:game.elapsed,pauses:[...game.pauses],events:[],residency:resident,saveAvailable:saveAvailable(),terrainChanged:takeTerrainChanged()};
     let terrainCheckpoint;
@@ -6581,7 +6644,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
          activeNightClosing&&!nativeAuthorityCheckpoint?.nightGateClosing);
     }
     const projectedPaths=compactPresentationPaths&&!captureHistoricalEvents&&command.kind==='advance'&&!terrainCheckpoint&&!motionTrace&&!motionInvalidation&&(game.workers.some(actor=>Array.isArray(actor.path)&&actor.path.length>1)||(game.raid?.animals??[]).some(actor=>Array.isArray(actor.path)&&actor.path.length>1));
-    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:!saveFall?null:command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||checkpoint.captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:canSave(checkpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
+    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(committedInputReceipt(command,inputReceipt,game)),...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:!saveFall?null:command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||checkpoint.captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:canSave(checkpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
     // The corridor in a disk checkpoint is needed for cold restoration. The
     // live actor still belongs to the current admission and keeps its pose.
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);

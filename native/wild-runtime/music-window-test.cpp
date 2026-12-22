@@ -1,7 +1,8 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include "mf-window.h"
+#include "gameplay-mix-window.h"
+#include <chrono>
 #include <json.hpp>
 #include <iostream>
 #include <cstdio>
@@ -56,13 +57,55 @@ void compareTrack(const char *pack, int i) {
     std::cout << file.string() << " windows=" << windows.size() << " frames=" << next << " peak=" << peak
               << '\n';
 }
+void compareMix(const std::string &pack, const std::string &scene, size_t window) {
+    size_t clipped = 0;
+    if (gameplayMixQuantize(50000, clipped) != 32767 || gameplayMixQuantize(-50000, clipped) != -32768 ||
+        gameplayMixQuantize(123.4f, clipped) != 123 || clipped != 2)
+        throw std::runtime_error("PCM saturation");
+    const auto start = std::chrono::steady_clock::now();
+    const auto mix = mixGameplayWindow(".", pack, scene, window);
+    const auto ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    const auto index = nlohmann::json::parse(std::ifstream("index.json"));
+    const auto &bank = index.at("packs").at(pack);
+    const auto &levels = bank.at("policy").at("levels").at(scene);
+    double sum = 0;
+    size_t audible = 0;
+    for (double value : levels) {
+        sum += value;
+        if (value > 0)
+            ++audible;
+    }
+    const auto &range = bank.at("tracks").at(0).at("windows").at(window);
+    if (mix.startFrame != range.at("startSample") || mix.endFrame != range.at("endSample") ||
+        mix.pcm.size() != 2 * (mix.endFrame - mix.startFrame) || mix.decodedTracks != audible)
+        throw std::runtime_error("mix extent or silent track count");
+    // Up to one PCM16 unit of error per stem, scaled before quantization.
+    const auto limit = std::ceil(
+        sum * index.at("masterScale").get<double>() * bank.at("source").at("safetyGain").get<double>() + .01);
+    std::vector<int16_t> ref(mix.pcm.size());
+    if (!std::cin.read(reinterpret_cast<char *>(ref.data()), ref.size() * sizeof(int16_t)) ||
+        std::cin.peek() != EOF)
+        throw std::runtime_error("mix reference length");
+    int peak = 0;
+    for (size_t i = 0; i < ref.size(); ++i)
+        peak = std::max(peak, std::abs(int(mix.pcm[i]) - int(ref[i])));
+    if (peak > limit)
+        throw std::runtime_error("mix mismatch " + std::to_string(peak));
+    std::cout << "MIX " << pack << ' ' << scene << " window=" << window << " tracks=" << mix.decodedTracks
+              << " peakError=" << peak << " clipped=" << mix.clippedSamples
+              << " buffers=" << mix.scratchPeakBytes << " ms=" << ms << '\n';
+}
 } // namespace
 int main(int argc, char **argv) {
     try {
-        if (argc != 3 || _setmode(_fileno(stdin), _O_BINARY) == -1)
+        if ((argc != 3 && argc != 4) || _setmode(_fileno(stdin), _O_BINARY) == -1)
             throw std::runtime_error("expected pack, track and PCM stdin");
         MediaRuntime mf;
-        compareTrack(argv[1], std::stoi(argv[2]));
+        if (argc == 3)
+            compareTrack(argv[1], std::stoi(argv[2]));
+        else
+            compareMix(argv[1], argv[2], std::stoul(argv[3]));
         return 0;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
