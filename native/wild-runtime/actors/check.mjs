@@ -18,7 +18,7 @@ import {checkPoses} from './actor-poses-check.mjs';
 const root = realpathSync(process.argv[2]),
   dir = realpathSync(process.argv[3]);
 const tooling = createRequire(join(root, 'package.json'));
-const {buildSync} = tooling('esbuild');
+const {build, buildSync} = tooling('esbuild');
 const MeshoptDecoder = tooling('meshoptimizer/decoder.cjs');
 const entry = fileURLToPath(new URL('./index.mjs', import.meta.url));
 for (const platform of ['browser', 'node']) {
@@ -36,12 +36,22 @@ for (const platform of ['browser', 'node']) {
   }
   console.log(platform, 'standalone bytes', bundle.outputFiles[0].contents.length);
 }
-const oracle = buildSync({
+const oracle = await build({
+  // Expose the private grounding routine only in the in-memory reference bundle.
+  plugins: [{
+    name: 'ground-reference',
+    setup(builder) {
+      builder.onLoad({filter: /animal-actions[.]js$/}, ({path}) => {
+        if (realpathSync(path) !== realpathSync(join(root, 'src/rendering/animal-actions.js'))) return;
+        return {contents: readFileSync(path, 'utf8') + '\nexport {groundAnimal};'};
+      });
+    },
+  }],
   stdin: {
     resolveDir: root,
     contents: `
   export {workerPose} from './src/rendering/worker-actions.js';
-  export {animalPose} from './src/rendering/animal-actions.js';
+  export {animalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
   export {applyConfirmedAnimalPose} from './src/rendering/confirmed-animal-pose.js';
   export {loadWorkerPhysicsRig} from './src/simulation/worker-physics-rig.js';
   export {decodeCharacterPreview} from './src/rendering/decode-character-preview.js';

@@ -1,3 +1,5 @@
+import {buildGroundSamples, createGrounding} from './index.mjs';
+import {prepareGroundCheck} from './physics-ground-check.mjs';
 import {buildSupportSamples, buildFootSamples, createTerrainSupport} from './index.mjs';
 import {prepareSupportCheck} from './physics-support-check.mjs';
 import {buildContactMask, buildContactIndices, createContactBounds} from './index.mjs';
@@ -82,6 +84,15 @@ export function checkPhysicsMotion({
     buildFootSamples,
     createTerrainSupport,
   });
+  const {checkGround, counts: ground} = prepareGroundCheck({
+    asset,
+    base,
+    ref,
+    species,
+    mapping,
+    buildGroundSamples,
+    createGrounding,
+  });
   const root = new ref.Group();
   const player = createPhysicsPlayer(asset),
     otherPlayer = createPhysicsPlayer(asset);
@@ -135,6 +146,8 @@ export function checkPhysicsMotion({
     maxScan: 0,
     maxBounds: 0,
     maxLift: 0,
+    maxGround: 0,
+    ground,
     support,
     counts,
     tolerance,
@@ -162,6 +175,7 @@ export function checkPhysicsMotion({
       const palettes = palette.update(world);
       result.maxBounds = Math.max(result.maxBounds, checkContacts(palettes, label));
       result.maxLift = Math.max(result.maxLift, checkSupport(palettes, label));
+      result.maxGround = Math.max(result.maxGround, checkGround(palettes, label));
       const other = otherPalette.update(independent);
       for (let i = 0; i < world.length; i++) assert.equal(world[i].buffer, matrixBuffers[i]);
       for (let i = 0; i < palettes.length; i++) assert.equal(palettes[i].buffer, paletteBuffers[i]);

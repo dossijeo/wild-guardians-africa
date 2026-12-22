@@ -105,6 +105,12 @@ Al abrir cada modelo inmutable, `buildContactMask(asset, mesh, masks)` combina l
 
 Cada instancia de `createTerrainSupport(asset, feet)` reutiliza su memoria de trabajo. `lift(palettes, surface)` calcula la elevación vertical adicional en espacio de mundo, con 0,01 unidades de holgura y un mínimo de cero. Recibe una función de altura del terreno y las matrices de la pose ya situada. El llamador aplica el desplazamiento. No requiere acceso al dibujo ni a recursos de GPU. La referencia de prueba restaura las matrices inversas de las mallas entre las dos superficies planas, la pendiente y el terreno ondulado.
 
+### Altura inicial de una pose
+
+`buildGroundSamples(asset)` selecciona vértices pares por debajo de 0,45 en reposo y excluye las influencias flexibles de cola y tela trasera según los pesos originales. Esta selección es independiente de los extremos de las patas. `createGrounding(asset, samples)` prepara una instancia por actor. Su método `lift(palettes, parentInverse, scaleY)` recibe la pose a altura local cero y devuelve cuánto elevarla respecto al padre para dejar 0,022 unidades multiplicadas por la escala vertical. Nunca la baja.
+
+`createGroundRows(asset)` proyecta las matrices de los huesos sobre el eje Y del padre. Reutiliza cuatro valores por hueso y aplica la traslación inversa del padre una sola vez por punto. El anfitrión debe actualizar las matrices de la pose elevada antes de medir la holgura adicional sobre el terreno. El comprobador expone la rutina original privada únicamente dentro de la compilación en memoria de las pruebas.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

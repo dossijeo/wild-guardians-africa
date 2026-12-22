@@ -88,6 +88,8 @@
 
 **Apoyo en el terreno.** En las cinco especies coinciden los 7.492 índices de contacto corporal seleccionados y los 83 de las patas, en el mismo orden por malla. Se compararon 134 poses sobre cuatro superficies de prueba, con diferencia máxima de elevación inferior a 0,00000041 unidades del mundo. El ensayo usa modelos reales en CPU. No mide memoria o tiempo por cuadro en campaña.
 
-**Siguiente lote.** Calcular la altura inicial de la pose respecto al plano de su raíz, antes de adaptar las patas al relieve. Siguen en cola los ajustes de marcha y recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Altura inicial de los animales.** Los 10.011 índices de apoyo inicial coinciden con la referencia en las cinco especies. En 134 poses se comparó la elevación con las dos rutas originales de cálculo, con y sin caché. La diferencia máxima fue inferior a 0,00000041 unidades del mundo. Un caso adicional verifica que no se baja un cuerpo ya separado del suelo.
+
+**Siguiente lote.** Integrar y contrastar las correcciones de marcha del león y el jabalí en el componente paralelo. Después quedan la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
