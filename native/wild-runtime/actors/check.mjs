@@ -54,6 +54,8 @@ const oracle = buildSync({
   export {ACTOR_CONTACT_MASKS} from './src/rendering/actor-contact-masks.js';
   export {isTailContactVertex} from './src/rendering/beast-ground-contact.js';
   export {skinContactIndices,skinContactRepresentatives} from './src/rendering/skin-contact-indices.js';
+  export {BeastRecovery} from './src/rendering/beast-recovery.js';
+  export {animalFootSamples,supportAnimalOnTerrain} from './src/rendering/animal-terrain-support.js';
   export {SkinContactBounds} from './src/rendering/skin-contact-bounds.js';
   export {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 `,

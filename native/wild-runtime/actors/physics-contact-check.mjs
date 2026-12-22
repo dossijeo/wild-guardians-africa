@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 // comparison; call the returned function after updating its matrixWorld.
 export function prepareContactCheck({
   asset,
+  mapping,
   base,
   ref,
   species,
@@ -23,24 +24,12 @@ export function prepareContactCheck({
   assert.ok(ref.ACTOR_CONTACT_MASKS, 'authored masks required');
   for (const fn of [buildContactMask, buildContactIndices, createContactBounds])
     assert.equal(typeof fn, 'function');
-  const nodes = [];
-  base.traverse((n) => {
-    if (n !== base && !n.isSkinnedMesh) nodes.push(n);
-  });
-  assert.equal(nodes.length, asset.skeleton.order.length, `${species}: scene node count`);
-  const byIndex = new Map(nodes.map((n, i) => [asset.skeleton.order[i], n]));
-  const parts = new Map(),
-    contacts = [];
+  const contacts = [];
   let excluded = 0,
     vertices = 0,
     representatives = 0;
-  for (const mesh of asset.meshes) {
-    const parent = byIndex.get(mesh.node),
-      part = parts.get(mesh.node) ?? 0;
-    assert.ok(parent, `${species}: missing mesh node ${mesh.node}`);
-    parts.set(mesh.node, part + 1);
-    const source = parent.children.filter((n) => n.isSkinnedMesh)[part];
-    assert.ok(source, `${species}: missing mesh primitive ${mesh.node}/${part}`);
+  for (const [part, mesh] of asset.meshes.entries()) {
+    const source = mapping[part];
     const count = source.geometry.attributes.position.count;
     assert.equal(mesh.positions.length, count * 3, `${species}: vertex count`);
     const mask = buildContactMask(asset, mesh, ref.ACTOR_CONTACT_MASKS);
@@ -126,6 +115,7 @@ export function prepareContactCheck({
   };
   return {
     checkContacts,
+    contacts,
     counts: {vertices, excluded, representatives, seams: vertices - excluded - representatives},
   };
 }

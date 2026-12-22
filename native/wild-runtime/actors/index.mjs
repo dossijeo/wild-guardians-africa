@@ -102,3 +102,6 @@ export {samplePhysicsPoint, scanPhysicsPoints} from './physics-points.mjs';
 export {buildContactMask} from './physics-contact-mask.mjs';
 export {buildContactIndices} from './physics-contact-indices.mjs';
 export {createContactBounds} from './physics-contact-bounds.mjs';
+export {buildSupportSamples} from './physics-support-samples.mjs';
+export {buildFootSamples} from './physics-support-feet.mjs';
+export {createTerrainSupport} from './physics-support-lift.mjs';

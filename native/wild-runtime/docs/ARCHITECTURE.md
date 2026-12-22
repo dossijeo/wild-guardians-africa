@@ -99,6 +99,12 @@ Al abrir cada modelo inmutable, `buildContactMask(asset, mesh, masks)` combina l
 
 `createContactBounds(asset, contacts)` recibe un resultado por malla en el orden de `asset.meshes`. Su método `expand(palettes, bounds)` amplía un Float64Array de seis posiciones, primero mínimos XYZ y luego máximos XYZ, a partir de las matrices afines en espacio de mundo. Para empezar sin límites previos usar tres infinitos positivos y tres negativos. Reutiliza el destino sin materializar todos los vértices animados. La prueba conjunta compara cada máscara, índice y representante con la referencia, y ejercita tanto la caja vacía como la unión con una existente.
 
+### Apoyo de las patas sobre terreno
+
+`buildSupportSamples(asset, contacts)` selecciona extremos por hueso y conserva muestras espaciadas a lo largo de cada malla. La cabeza y la mandíbula usan 96 direcciones adicionales. El muestreo regular respeta el índice original incluso si coincide con otro vértice. `buildFootSamples(asset, samples)` extrae los extremos inferiores de los candidatos con más de la mitad del peso en huesos Foot o ToeBase. Ambas listas pueden compartirse entre instancias de un mismo modelo.
+
+Cada instancia de `createTerrainSupport(asset, feet)` reutiliza su memoria de trabajo. `lift(palettes, surface)` calcula la elevación vertical adicional en espacio de mundo, con 0,01 unidades de holgura y un mínimo de cero. Recibe una función de altura del terreno y las matrices de la pose ya situada. El llamador aplica el desplazamiento. No requiere acceso al dibujo ni a recursos de GPU. La referencia de prueba restaura las matrices inversas de las mallas entre las dos superficies planas, la pendiente y el terreno ondulado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

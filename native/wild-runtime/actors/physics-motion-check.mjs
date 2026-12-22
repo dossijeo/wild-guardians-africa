@@ -1,3 +1,5 @@
+import {buildSupportSamples, buildFootSamples, createTerrainSupport} from './index.mjs';
+import {prepareSupportCheck} from './physics-support-check.mjs';
 import {buildContactMask, buildContactIndices, createContactBounds} from './index.mjs';
 import {prepareContactCheck} from './physics-contact-check.mjs';
 import assert from 'node:assert/strict';
@@ -59,7 +61,8 @@ export function checkPhysicsMotion({
       s.node.updateMatrix();
     }
   };
-  const {checkContacts, counts} = prepareContactCheck({
+  const {checkContacts, counts, contacts} = prepareContactCheck({
+    mapping,
     asset,
     base,
     ref,
@@ -67,6 +70,17 @@ export function checkPhysicsMotion({
     buildContactMask,
     buildContactIndices,
     createContactBounds,
+  });
+  const {checkSupport, counts: support} = prepareSupportCheck({
+    asset,
+    base,
+    ref,
+    species,
+    contacts,
+    mapping,
+    buildSupportSamples,
+    buildFootSamples,
+    createTerrainSupport,
   });
   const root = new ref.Group();
   const player = createPhysicsPlayer(asset),
@@ -120,6 +134,8 @@ export function checkPhysicsMotion({
     maxVertex: 0,
     maxScan: 0,
     maxBounds: 0,
+    maxLift: 0,
+    support,
     counts,
     tolerance,
   };
@@ -145,6 +161,7 @@ export function checkPhysicsMotion({
       assert.notEqual(world, independent, 'player world buffers must be independent');
       const palettes = palette.update(world);
       result.maxBounds = Math.max(result.maxBounds, checkContacts(palettes, label));
+      result.maxLift = Math.max(result.maxLift, checkSupport(palettes, label));
       const other = otherPalette.update(independent);
       for (let i = 0; i < world.length; i++) assert.equal(world[i].buffer, matrixBuffers[i]);
       for (let i = 0; i < palettes.length; i++) assert.equal(palettes[i].buffer, paletteBuffers[i]);
