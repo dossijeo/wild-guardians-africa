@@ -1,5 +1,4 @@
-#include "world-frame.h"
-#include <json.hpp>
+#include "world-items-json.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -25,9 +24,7 @@ int stage(float growth) {
         ++i;
     return i + 1;
 }
-} // namespace
-void populateWorld(WorldFrame &frame, const Campaign &game) {
-    const auto state = Json::parse(game.snapshot);
+void populateParsed(WorldFrame &frame, const Json &state, bool includeVillages) {
     auto place = [&](const Json &at, std::string mesh, float radius, float scale = 1.f, float scaleX = 1.f) {
         const float x = at.at("x").get<float>(), z = at.at("z").get<float>();
         const float yaw = at.value("yaw", 0.f);
@@ -43,10 +40,11 @@ void populateWorld(WorldFrame &frame, const Campaign &game) {
             throw std::runtime_error("Too many visible items");
         frame.items.push_back({std::move(mesh), x, ground + .012f, z, scale, yaw, radius, scaleX});
     };
-    for (const auto &village : state.at("villages"))
-        for (const auto &unit : village.at("buildings"))
-            place(unit, "unit:" + unit.at("key").get<std::string>(),
-                  std::clamp(unit.value("radius", 2.f), .1f, 12.f));
+    if (includeVillages)
+        for (const auto &village : state.at("villages"))
+            for (const auto &unit : village.at("buildings"))
+                place(unit, "unit:" + unit.at("key").get<std::string>(),
+                      std::clamp(unit.value("radius", 2.f), .1f, 12.f));
     for (const auto &s : state.at("structures")) {
         const auto kind = s.at("kind").get<std::string>();
         const bool ruined = s.at("status") == "ruined";
@@ -74,4 +72,12 @@ void populateWorld(WorldFrame &frame, const Campaign &game) {
         place(p, "crop:" + species + ":" + std::to_string(stage(fraction)), .52f,
               std::clamp(fraction / .065f, .2f, 1.f));
     }
+}
+} // namespace
+void populateWorld(WorldFrame &frame, const Campaign &game) {
+    const auto state = Json::parse(game.snapshot);
+    populateParsed(frame, state, true);
+}
+void populatePlacedWorld(WorldFrame &frame, const nlohmann::json &placed) {
+    populateParsed(frame, placed, false);
 }

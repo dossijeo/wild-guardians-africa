@@ -7,7 +7,9 @@
 #include "live-pipe.h"
 #include "campaign-session.h"
 #include "audio-effects-consumer.h"
-#include "thread-tutorial-controller.h"
+#include "session-delivery.h"
+#include "session-results.h"
+#include "session-sound.h"
 #include "guide-tutorial-effects-consumer.h"
 #include "field-audio-dispatch.h"
 #include "session-command-adapter.h"
@@ -345,24 +347,57 @@ static void test() {
         TutorialFlow flow;
         using Controller = ThreadTutorialController;
         Controller controller(9, "en", reading, flow);
-        int writes = 0;
-        auto receive = [&](uint64_t seq, const char *action, bool retry = false) {
+        int writes = 0, saveWrites = 0, notifications = 0;
+        std::string slot;
+        DefenseSound effects;
+        std::optional<WaterSound> water;
+        SessionSound sound(effects, water);
+        sound.open(.5f);
+        AudioEffectsConsumer audio(9);
+        SessionDelivery delivery(9, controller, audio);
+        using Delivery = SessionDelivery::Status;
+        SessionResults::Notice last;
+        SessionResults results(
+            9,
+            [&](const std::string &save) {
+                ++saveWrites;
+                slot = profile.saveCopy(save).id;
+                return SessionResults::SaveResult::written;
+            },
+            [&](const SessionResults::Notice &notice) {
+                last = notice;
+                if (notice.action == "save" && ++notifications == 1)
+                    return false;
+                return true;
+            });
+        auto pump = [&](bool denyProfile = false) {
+            return delivery.pump(
+                events, 0, 0, sound,
+                [&](auto, auto, const auto &) {
+                    if (denyProfile)
+                        return false;
+                    ++writes;
+                    return true;
+                },
+                results);
+        };
+        auto receive = [&](uint64_t seq, const std::string &action, bool retry = false) {
             waitUntil([&] { return events.pending() || engine->status().phase != T::Phase::Running; });
-            auto b = events.take();
-            check(b && b->sequence == seq && b->action == action && controller.adopt(std::move(*b)),
-                  "English batch identity");
             if (retry) {
-                check(controller.apply([](auto, auto, const auto &) { return false; }) ==
-                              Controller::Delivery::retryProfile &&
-                          reading.waiting() && !controller.takeOutcome(),
+                check(pump(true) == Delivery::retry && reading.waiting() && !delivery.takeOutcome() &&
+                          events.pending() == 1,
                       "Premature tutorial completion");
             }
-            check(controller.apply([&](auto, auto, const auto &) {
-                ++writes;
-                return true;
-            }) == Controller::Delivery::ready,
-                  "English tutorial delivery");
-            check(events.ack(9, seq) && controller.released(9, seq), "English release");
+            if (action == "save") {
+                check(pump() == Delivery::retry && saveWrites == 1 && notifications == 1 &&
+                          events.pending() == 1,
+                      "Save must wait for notification");
+            }
+            check(pump() == Delivery::ready && last.sequence == seq && last.action == action &&
+                      last.error.empty() && last.note.empty(),
+                  "English command delivery");
+            check(!events.pending() && !controller.batch(), "English release");
+            sound.pump();
         };
         receive(1, "start");
         check(reading.view() && reading.view()->language == "en" &&
@@ -374,23 +409,46 @@ static void test() {
                   controller.dispatch(*engine, 1, {}, user) == Controller::Dispatch::admitted,
               "Prioritize dismissal");
         receive(2, "tutorialDismiss", true);
-        auto result = controller.takeOutcome();
+        auto result = delivery.takeOutcome();
         check(result && result->accepted.value_or(false) && writes == 1 && !reading.waiting(),
               "Retry lost tutorial result");
-        bool sent = false;
-        for (uint64_t id = 2; id <= 4 && !sent; ++id) {
-            auto d = controller.dispatch(*engine, id, {}, user);
-            sent = d == Controller::Dispatch::userAdmitted;
-            check(sent || d == Controller::Dispatch::admitted, "User command dropped");
-            receive(id + 1, sent ? "recommended" : id == 2 ? "tutorialPresent" : "tutorialUpdate");
-        }
-        check(sent, "Deferred command starvation");
+        uint64_t id = 1;
+        auto execute = [&](const Json &payload) {
+            for (int attempt = 0; attempt < 3; attempt++) {
+                TutorialScheduler::Inputs inputs;
+                inputs.hiring = results.hiring();
+                auto d = controller.dispatch(*engine, ++id, inputs, payload);
+                if (d == Controller::Dispatch::userAdmitted) {
+                    receive(id + 1, payload.at("action").get_ref<const std::string &>());
+                    return;
+                }
+                check(d == Controller::Dispatch::admitted, "User command dropped");
+                receive(id + 1, attempt == 0 ? "tutorialPresent" : "tutorialUpdate");
+            }
+            throw std::runtime_error("Deferred command starvation");
+        };
+        execute(user);
         auto view = views.read(9);
         check(view && Json::parse(view->latest->payload).at("center") == true,
               "Latest view lost confirmed center");
+        const auto planted = Json::parse(saved.at("save").get_ref<const std::string &>()).at("plants").at(0);
+        execute({{"action", "plant"}, {"x", planted.at("x")}, {"z", planted.at("z")}, {"crop", 0}});
+        check(results.hiring() && reading.view() && reading.view()->id == "basic.hiring",
+              "Missed hiring transition");
+        execute({{"action", "hire"}, {"crew", {1, 0, 0, 1}}});
+        check(!results.hiring() && reading.view() && reading.view()->id == "basic.work",
+              "Missed work transition");
+        execute({{"action", "save"}});
+        check(saveWrites == 1 && notifications == 2 && last.save == SessionResults::SaveResult::written &&
+                  slot != fresh.id && slot != second.id && profile.load(slot).workers == 2 &&
+                  profile.load(fresh.id).snapshot == fresh.snapshot,
+              "Save notification repeated write or changed source");
+        profile.erase(slot);
         engine->requestStop();
         waitUntil([&] { return engine->joinIfFinished(); });
-        check(engine->status().phase == T::Phase::Closed, "English shutdown");
+        check(engine->status().phase == T::Phase::Closed && pump() == Delivery::terminal && audio.closed() &&
+                  results.closed() && !events.pending(),
+              "English shutdown");
     }
     // Open and operate the real host only on its session thread. The clock stays
     // paused so this also tests operation without a single visual snapshot read.

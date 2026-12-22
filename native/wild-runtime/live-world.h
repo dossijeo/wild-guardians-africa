@@ -1,9 +1,9 @@
 #pragma once
 #include "world-controls.h"
+#include "world-items-json.h"
 #include "live-pipe.h"
 #include "async-start.h"
-#include "defense-sound.h"
-#include "water-sound.h"
+#include "session-sound.h"
 #include "field-audio-dispatch.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
@@ -26,40 +26,15 @@ class LiveWorld {
     Uint64 requestNs = 0, dispatchNs = 0;
     DefenseSound sounds;
     std::optional<WaterSound> water;
-    float waterGain = 0;
-    bool waterReady = false, suspended = false, waterPaused = false;
-    void waterPause(bool value) {
-        if (waterPaused == value)
-            return;
-        waterPaused = value;
-        if (waterReady)
-            water->suspend(value);
-    }
+    SessionSound sound{sounds, water};
     void applyWater(const Json &events, const WorldCamera &camera) {
-        if (waterGain <= 0 || !events.is_array())
-            return;
         try {
             dispatchFieldAudio(events, camera.x, camera.z,
                                [&](const auto &kind, const auto &worker, const auto &task, const auto &target,
-                                   float factor) {
-                                   if (!waterReady) {
-                                       if (kind != "can-start" && kind != "plant-start" &&
-                                           kind != "contact-start")
-                                           return;
-                                       if (!water)
-                                           water.emplace();
-                                       water->open(waterGain);
-                                       water->suspend(waterPaused);
-                                       waterReady = true;
-                                   }
-                                   // The receiver owns authored gains; pass only spatial attenuation once.
-                                   water->play(kind, worker, task, target, factor);
-                               });
+                                   float factor) { sound.field(kind, worker, task, target, factor); });
         } catch (const std::exception &error) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Field audio: %s", error.what());
-            if (water)
-                water->shutdown();
-            waterReady = false;
+            sound.closeField();
         }
     }
     std::vector<WorldEffect> effects;
@@ -196,7 +171,7 @@ class LiveWorld {
     void applyAudioEffects(const Json &j, const WorldCamera &camera) {
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues"))
-                sounds.play(cue.get<std::string>());
+                sound.cue(cue.get_ref<const std::string &>());
         if (j.contains("waterAudio"))
             applyWater(j.at("waterAudio"), camera);
         if (j.contains("sowAudio"))
@@ -325,7 +300,7 @@ class LiveWorld {
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's
         // structures and living plants change between consecutive commands.
-        auto placed = j.at("placed");
+        const auto &placed = j.at("placed");
         if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
             for (const auto &s : placed.at("structures"))
                 if (s.at("kind") == "center" && s.at("status") == "intact") {
@@ -335,11 +310,8 @@ class LiveWorld {
         }
         game.buildings = int(placed.at("structures").size());
         game.plants = int(placed.at("plants").size());
-        placed["villages"] = Json::array();
-        Campaign changes;
-        changes.snapshot = placed.dump();
         frame.items.resize(units);
-        populateWorld(frame, changes);
+        populatePlacedWorld(frame, placed);
         const double t = game.time;
         frame.night = t >= 300       ? float(1 - std::exp(-(t - 300) * 2.4))
                       : game.day > 1 ? float(std::exp(-t * 2.4))
@@ -442,19 +414,14 @@ class LiveWorld {
         guide.invalidate();
         return true;
     }
-    void suspend(bool paused) {
-        suspended = paused;
-        sounds.suspend(paused);
-        if (paused)
-            waterPause(true);
-    }
+    void suspend(bool paused) { sound.suspend(paused); }
     WaterSound::Stats waterStats() const { return water ? water->stats() : WaterSound::Stats{}; }
-    void pumpSounds() { sounds.pump(); }
+    void pumpSounds() { sound.pump(); }
     void shutdown() {
         starter.shutdown();
+        sound.close();
         sounds.shutdown();
         water.reset();
-        waterReady = false;
     }
     void close() {
         starter.cancel();
@@ -466,11 +433,7 @@ class LiveWorld {
                 SDL_Log("WG_EFFECTS played=%zu expired=%zu cached=%zu last=%s", stats.played, stats.expired,
                         stats.cacheBytes, stats.recent.empty() ? "-" : stats.recent.back().c_str());
         }
-        sounds.close();
-        if (water)
-            water->shutdown();
-        waterReady = false;
-        waterPaused = suspended;
+        sound.close();
         effects.clear();
         pipe->close();
         before.clear();
@@ -493,8 +456,7 @@ class LiveWorld {
     }
     void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, float gain, LiveHud &h) {
         close();
-        sounds.open(gain);
-        waterGain = gain;
+        sound.open(gain);
         english = en;
         profile = std::move(storage);
         const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
@@ -603,7 +565,7 @@ class LiveWorld {
     bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         bool changed = false;
-        waterPause(suspended || info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
+        sound.fieldPause(info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
         if (notice > 0 && (notice -= dt) <= 0) {
             h.message.clear();
             h.saveConfirmation = false;
@@ -705,10 +667,8 @@ class LiveWorld {
         } catch (const std::exception &e) {
             fail(h, e);
         }
-        if (stopped && waterReady) {
-            water->shutdown();
-            waterReady = false;
-        }
+        if (stopped)
+            sound.closeField();
         interpolate(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;
     }

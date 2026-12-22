@@ -221,8 +221,10 @@ class ResponseEffects {
             close();
         return result;
     }
-    std::optional<Batch> take() {
+    std::optional<Batch> take(std::uint64_t expectedSession = 0) {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (expectedSession && session_ && session_ != expectedSession)
+            throw std::invalid_argument("wrong effects queue");
         if (inFlightSeq_ || queue_.empty())
             return std::nullopt;
         Batch b = std::move(queue_.front());

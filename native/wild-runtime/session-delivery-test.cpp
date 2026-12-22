@@ -1,0 +1,147 @@
+#include "session-delivery.h"
+#include <iostream>
+using J = nlohmann::json;
+using Q = ResponseEffects;
+using D = SessionDelivery;
+void check(bool v, const char *s) {
+    if (!v)
+        throw std::runtime_error(s);
+}
+struct Sound {
+    int cues = 0, fields = 0, closes = 0;
+    void cue(const std::string &) { ++cues; }
+    void field(const std::string &, const std::string &, const std::string &, const std::string &, float) {
+        ++fields;
+    }
+    void close() { ++closes; }
+};
+struct Results {
+    int attempts = 0, commits = 0;
+    bool reject = true;
+    const char *savePtr = nullptr;
+    bool apply(const Q::Batch &b) {
+        ++attempts;
+        for (const auto &e : b.events)
+            if (e.at("type") == "save") {
+                auto p = e.at("value").get_ref<const std::string &>().data();
+                if (savePtr)
+                    check(savePtr == p, "save copied across retry");
+                savePtr = p;
+            }
+        if (reject)
+            return false;
+        ++commits;
+        return true;
+    }
+};
+struct FakeThread {
+    J sent;
+    bool command(std::uint64_t, const J &v) {
+        sent = v;
+        return true;
+    }
+};
+int main() {
+    try {
+        for (const auto *lang : {"es", "en"}) {
+            Q q(4, 4 * 1024 * 1024);
+            check(q.begin(7), "begin");
+            TutorialPresentation reading;
+            TutorialFlow flow;
+            ThreadTutorialController t(7, lang, reading, flow);
+            AudioEffectsConsumer a(7);
+            D delivery(7, t, a);
+            Sound sound;
+            Results results;
+            bool profileFail = true;
+            int profiles = 0;
+            auto persist = [&](auto, auto, const auto &) {
+                if (profileFail)
+                    return false;
+                ++profiles;
+                return true;
+            };
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::empty, "empty");
+            J intro = {
+                {"hiring", false},
+                {"cues", J::array({"hello"})},
+                {"save", std::string(1024 * 1024, 'x')},
+                {"tutorial",
+                 {{"presentation",
+                   {{"id", "basic.introduction"}, {"text", "hello"}, {"reading", true}, {"canSkip", true}}},
+                  {"profileRecords", J::array({"intro"})}}}};
+            check(q.submit(7, 1, "cmd:1", "save", intro) == Q::Status::accepted, "submit");
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && sound.cues == 1 &&
+                      profiles == 0 && results.attempts == 0,
+                  "profile retry");
+            profileFail = false;
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && profiles == 1 &&
+                      results.attempts == 1,
+                  "result retry");
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && profiles == 1 &&
+                      sound.cues == 1 && results.attempts == 2,
+                  "no repeated effects");
+            results.reject = false;
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::ready && q.pending() == 0 &&
+                      results.commits == 1 && reading.view(),
+                  "commit");
+            auto skip = reading.dismiss(false, true);
+            check(skip && t.queueDismiss(*skip), "skip");
+            FakeThread thread;
+            check(t.dispatch(thread, 2, {}) == ThreadTutorialController::Dispatch::admitted, "skip dispatch");
+            check(q.submit(7, 2, "cmd:2", "tutorialSkip", J{{"tutorial", {{"value", true}}}}) ==
+                      Q::Status::accepted,
+                  "skip reply");
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::ready, "skip delivery");
+            auto outcome = delivery.takeOutcome();
+            check(outcome && outcome->accepted && *outcome->accepted && !delivery.takeOutcome(),
+                  "outcome once");
+            check(q.finish(7, 3, "close", "normal") == Q::Status::accepted, "finish");
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::terminal &&
+                      sound.closes == 1 && q.pending() == 0,
+                  "terminal");
+            check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::terminal && sound.closes == 1,
+                  "terminal stable");
+        }
+        {
+            Q q;
+            check(q.begin(4), "wrong queue");
+            check(q.submit(4, 1, "start", "start", J{{"money", 1}}) == Q::Status::accepted, "wrong submit");
+            TutorialPresentation p;
+            TutorialFlow f;
+            ThreadTutorialController t(5, "en", p, f);
+            AudioEffectsConsumer a(5);
+            D d(5, t, a);
+            Sound s;
+            Results r;
+            check(d.pump(q, 0, 0, s, {}, r) == D::Status::error &&
+                      d.pump(q, 0, 0, s, {}, r) == D::Status::error,
+                  "wrong session");
+            check(q.take().has_value(), "foreign consumer stole batch");
+        }
+        {
+            Q first, other;
+            TutorialPresentation reading;
+            TutorialFlow flow;
+            ThreadTutorialController controller(6, "es", reading, flow);
+            AudioEffectsConsumer audio(6);
+            D delivery(6, controller, audio);
+            Sound sound;
+            Results results;
+            for (auto *q : {&first, &other})
+                check(q->begin(6) &&
+                          q->submit(6, 1, "start", "start", J{{"money", 42}}) == Q::Status::accepted,
+                      "queue setup");
+            check(delivery.pump(first, 0, 0, sound, {}, results) == D::Status::retry, "retain batch");
+            results.reject = false;
+            check(delivery.pump(other, 0, 0, sound, {}, results) == D::Status::error &&
+                      results.commits == 0 && other.take().has_value(),
+                  "retained batch switched queues");
+        }
+        std::cout << "PASS empty retry no duplicates large-save ES EN outcome terminal error\n";
+        return 0;
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}
