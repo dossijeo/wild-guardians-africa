@@ -1,3 +1,5 @@
+import {createRagdollCapture} from './index.mjs';
+import {checkRagdoll} from './physics-ragdoll-check.mjs';
 import {checkImpact} from './physics-impact-check.mjs';
 import {prepareAnimalBase, createAnimalBase} from './index.mjs';
 import {checkBase} from './physics-base-check.mjs';
@@ -281,5 +283,14 @@ export function checkPhysicsMotion({
   result.walk = checkWalk({asset, base, original, ref, species, mapping, createWalkPlayer});
   result.base = checkBase({asset, base, original, ref, species, prepareAnimalBase, createAnimalBase});
   result.impact = checkImpact({asset, base, original, ref, species, prepareAnimalBase, createAnimalBase});
+  result.ragdoll = checkRagdoll({
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    createPhysicsPlayer,
+    createRagdollCapture,
+  });
   return result;
 }

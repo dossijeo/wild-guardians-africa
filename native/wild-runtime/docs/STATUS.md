@@ -96,6 +96,8 @@
 
 **Impactos sin caída.** Las cinco especies pasaron dos impactos consecutivos por animal en pendiente. Se compararon 50 muestras de movimiento y no quedó ninguna desviación respecto a la pose limpia en los dos controles posteriores por especie. Las paletas difirieron en menos de 0,000001 unidades por componente frente al original. Pendientes las mediciones de memoria y cadencia en partida.
 
-**Siguiente lote.** Preparar la captura de la postura articulada para las caídas. Siguen el ajuste de cuerpos de colisión, la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Captura de la postura de caída.** Pasaron 70 capturas de las cinco especies en reposo y carrera. Se contrastaron 980 segmentos físicos con la referencia, incluidos sus padres reales y los extremos virtuales de los pies. La diferencia máxima de posición fue inferior a 0,00000034 unidades del mundo. Esta prueba de CPU aún no ejecuta la caída ni mide su coste en partida.
+
+**Siguiente lote.** Ajustar los cuerpos de colisión a la postura capturada. Siguen la aplicación de la caída, la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

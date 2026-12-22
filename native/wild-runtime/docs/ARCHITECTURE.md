@@ -131,6 +131,12 @@ La instancia reutiliza la salida hasta la siguiente muestra. Si el consumidor ne
 
 El tiempo de efecto se mide desde `impactAt` cuando está presente y desde `at` en caso contrario. El identificador temporal del golpe permite distinguir un segundo impacto sobre el mismo animal. El ajuste termina tras 1,1 segundos. Sin perfiles la instancia omite las matrices auxiliares de impacto y rechaza golpes. La caída y la recuperación requieren otra ruta.
 
+### Captura para la caída
+
+`createRagdollCapture(asset, links, restWorld)` prepara los 14 segmentos a partir del esqueleto y las definiciones de la simulación. Se inicializa una vez con las matrices mundiales en reposo bajo una raíz identidad. Resuelve la jerarquía física por ascendencia real. Para modelos sin marcador de dedo calcula un extremo virtual local al pie, sin añadir huesos a la malla animada.
+
+`capture(world)` calcula las posiciones mundiales, los índices de los padres físicos, las longitudes y las orientaciones relativas de los huesos respecto a cada segmento. Las orientaciones se almacenan en cuaterniones XYZW. Cada instancia reutiliza su resultado hasta la próxima captura. Los datos se contrastan con un clon del esqueleto original para aislar los marcadores auxiliares creados en la prueba.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
