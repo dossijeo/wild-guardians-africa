@@ -2,20 +2,24 @@
 #include "gameplay-mix-window.h"
 #include "gameplay-scene-ramp.h"
 #include <array>
+#include <bitset>
 #include <functional>
 #include <limits>
+#include <optional>
 // Worker only. Clock is presentation frames, not the position in the file;
 // pass the returned plan into the next contiguous window. No existing APIs change.
 struct GameplayRampWindow {
     GameplayMixWindow audio;
     gameplay_scene::RampPlan plan;
+    std::bitset<gameplay_scene::tracks> decoded{};
 };
 using GameplayStemDecoder =
     std::function<std::vector<int16_t>(const std::filesystem::path &, const music_window::Range &)>;
 inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir, const std::string &pack,
                                                 size_t window, const nlohmann::json &index,
                                                 gameplay_scene::RampPlan plan, uint64_t clockStart,
-                                                const GameplayStemDecoder &decode) {
+                                                const GameplayStemDecoder &decode, uint64_t offset = 0,
+                                                std::optional<uint64_t> count = {}) {
     if ((pack != "a" && pack != "b") || !decode)
         throw std::invalid_argument("invalid ramp selection");
     if (index.at("version") != 1 || index.at("codec") != "mp3")
@@ -49,11 +53,18 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
         } else if (ranges[i].startSample != start || ranges[i].endSample != end)
             throw std::runtime_error("misaligned stems");
     }
-    const auto frames = end - start;
+    // Decode whole MP3 windows for preroll, but advance only the samples heard.
+    const auto decodedFrames = end - start;
+    if (offset >= decodedFrames || (count && (!*count || *count > decodedFrames - offset)))
+        throw std::invalid_argument("invalid ramp slice");
+    const auto frames = count.value_or(decodedFrames - offset);
+    start += offset;
+    end = start + frames;
     if (clockStart > std::numeric_limits<uint64_t>::max() - frames)
         throw std::overflow_error("music clock overflow");
     std::vector<float> accum(size_t(frames) * 2, 0.f);
     GameplayMixWindow out;
+    std::bitset<gameplay_scene::tracks> decoded;
     out.startFrame = start;
     out.endFrame = end;
     for (size_t i = 0; i < gameplay_scene::tracks; ++i) {
@@ -74,8 +85,9 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
             continue;
         }
         auto pcm = decode(dir / std::filesystem::u8path(pack + "/s" + std::to_string(i) + ".mp3"), ranges[i]);
+        decoded.set(i);
         ++out.decodedTracks;
-        if (pcm.size() != accum.size())
+        if (pcm.size() != decodedFrames * 2)
             throw std::runtime_error("wrong decoded frames");
         out.scratchPeakBytes = std::max(out.scratchPeakBytes,
                                         accum.capacity() * sizeof(float) + pcm.capacity() * sizeof(int16_t));
@@ -84,8 +96,8 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
             const double t = double(clockStart + f) / 48000.;
             curve.advance(t);
             const float gain = float(master * safety * curve.value(i, t));
-            accum[size_t(f) * 2] += float(pcm[size_t(f) * 2]) * gain;
-            accum[size_t(f) * 2 + 1] += float(pcm[size_t(f) * 2 + 1]) * gain;
+            accum[size_t(f) * 2] += float(pcm[size_t(offset + f) * 2]) * gain;
+            accum[size_t(f) * 2 + 1] += float(pcm[size_t(offset + f) * 2 + 1]) * gain;
         }
         // Keep the sample-accurate schedule even for transitions inside this window.
         if (i + 1 == gameplay_scene::tracks)
@@ -99,7 +111,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
         out.pcm[i] = gameplayMixQuantize(accum[i], out.clippedSamples);
     }
 
-    return {std::move(out), std::move(plan)};
+    return {std::move(out), std::move(plan), decoded};
 }
 inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir, const std::string &pack,
                                                 size_t window, const nlohmann::json &index,

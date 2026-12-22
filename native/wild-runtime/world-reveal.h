@@ -44,5 +44,11 @@ struct WorldReveal {
             age = std::min(duration, age + std::max(dt, 0.f));
         started = true;
     }
+    float gardenOpacity() const {
+        if (!moving())
+            return 0.f;
+        const float t = std::clamp(age / std::min(.18f, duration * .5f), 0.f, 1.f);
+        return 1.f - t * t * (3.f - 2.f * t);
+    }
     float progress() const { return moving() ? age / duration : 1.f; }
 };

@@ -122,8 +122,8 @@ class LoadingScreen {
                 ui.fade(1 - transition / .35f);
         }
     }
-    void draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int w, int h) {
-        renderer.draw(cmd, pass, w, h);
+    void draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int w, int h, float opacity = 1.f) {
+        renderer.draw(cmd, pass, w, h, opacity);
     }
     bool complete() const { return active && transition >= 1.f; }
     Campaign finish() {

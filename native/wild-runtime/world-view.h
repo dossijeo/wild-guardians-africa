@@ -102,6 +102,7 @@ class WorldView {
   public:
     WorldRenderer renderer;
     bool active = false;
+    float gardenOpacity() const { return reveal.gardenOpacity(); }
     bool fresh() const { return card.fresh; }
     bool ready() const { return bool(frame); }
 #ifdef WILD_VALIDATION_PROFILE_ONLY
@@ -405,13 +406,8 @@ class WorldView {
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed))
             return false;
-        if (reveal.moving()) {
-            // Garden ends on black. Fade up the sky, never a frame of the destination HUD.
-            const float black = 1.f - std::min(reveal.age / .18f, 1.f);
-            if (!card.graphics.reduced && black > 0.f)
-                ui.sprite("white", 0, 0, float(w), float(h), uint32_t(black * 224.f));
+        if (reveal.moving())
             return true;
-        }
         if (card.active)
             card.draw(ui, menu, w, h);
         else {

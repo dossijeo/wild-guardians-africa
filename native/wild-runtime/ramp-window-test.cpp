@@ -1,10 +1,57 @@
-#include "gameplay-ramp-mix-window.h"
+#include "gameplay-wrap-mixer.h"
 #include <iostream>
 using namespace gameplay_scene;
 using J = nlohmann::json;
 void check(bool v, const char *m) {
     if (!v)
         throw std::runtime_error(m);
+}
+void checkRampSeam(J idx) {
+    auto &bank = idx["packs"]["a"];
+    bank["source"]["navigation"]["sections"] = J::array({{{"start", 0.1}, {"end", 0.5}}});
+    for (auto &track : bank["tracks"]) {
+        auto w = track["windows"][0];
+        track["windows"] = J::array();
+        for (int i = 0; i < 3; i++) {
+            w["startSample"] = i * 8000;
+            w["endSample"] = (i + 1) * 8000;
+            track["windows"].push_back(w);
+        }
+    }
+    // Both 12,000-frame decks straddle source boundaries at different instants.
+    auto decode = [](const auto &path, const music_window::Range &r) {
+        check(path.stem() == "s0", "unexpected audible stem");
+        std::vector<int16_t> pcm(16000);
+        for (int i = 0; i < 8000; ++i)
+            pcm[i * 2] = pcm[i * 2 + 1] = int16_t(i + r.startSample);
+        return pcm;
+    };
+    Levels initial{}, target{};
+    target[0] = 1;
+    RampPlan plan({240, .21, 1, .08, {}}, initial, 0);
+    plan.transition(target, 3);
+    const auto mix = mixGameplayRampWrap({}, "a", 2, idx, plan, 144000, decode);
+    check(mix.audio.startFrame == 12000 && mix.audio.endFrame == 24000 && mix.audio.pcm.size() == 24000,
+          "seam size");
+    check(mix.audio.decodedTracks == 1 && mix.audio.mutedTracks == 9, "distinct track count");
+    for (int i = 0; i < 12000; ++i) {
+        double t = double(144000 + i) / 48000.;
+        plan.advance(t);
+        const float gain = float(plan.value(0, t));
+        const double a = double(i) / 12000.;
+        const auto expected =
+            std::lround((1 - a) * std::lround((12000 + i) * gain) + a * std::lround(i * gain));
+        check(mix.audio.pcm[i * 2] == expected && mix.audio.pcm[i * 2 + 1] == expected,
+              "seam phase or source offset");
+    }
+    check(std::abs(mix.plan.value(0, 3.25) - .5) < 1e-6 && mix.plan.pending().empty(), "post-seam envelope");
+    bool rejected = false;
+    try {
+        mixGameplayRampWrap({}, "a", 2, idx, plan, UINT64_MAX - 11999, decode);
+    } catch (const std::overflow_error &) {
+        rejected = true;
+    }
+    check(rejected, "seam clock overflow");
 }
 struct MediaRuntime {
     MediaRuntime() {
@@ -51,6 +98,7 @@ int main(int argc, char **argv) {
             bank["tracks"].push_back({{"id", id}, {"file", "a/" + id + ".mp3"}, {"windows", ws}});
         }
         idx["packs"]["a"] = bank;
+        checkRampSeam(idx);
         std::array<int, 10> count{};
         auto decode = [&](const std::filesystem::path &path, const music_window::Range &range) {
             auto s = path.stem().string();

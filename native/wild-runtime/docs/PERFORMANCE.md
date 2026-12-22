@@ -330,3 +330,17 @@ Ejecutable de validación aislado con reglas de 655c3164f, D3D12 a 1280×720 y p
 Se toman los intervalos terminados en los primeros 1,4 s o 120 ms desde el primer cuadro de mundo, sin contar el de entrada. En el de 67,92 ms hubo 33,31 ms en adquisición y 34,45 ms en envío. Una pasada por variante no permite atribuir la diferencia a PrintWindow. Los recorridos usaron las mismas sondas de espera y memoria. No miden una jornada hasta la primera incursión.
 
 En Windows se puede ejecutar `pwsh -File tools/memory-sampler.ps1 -TargetPid 1234 -CsvPath muestra.csv -Seconds 60` con el PID real y un CSV nuevo. El muestreo cada 500 ms más la consulta sigue al juego y al hijo directo node.exe que ejecuta campaign.cjs. Se valida la hora de creación para distinguir PID reutilizados. La tabla muestra máximos observados por columna, que pueden ocurrir en momentos distintos. No sumarlos como pico simultáneo. No incluyen una medición de VRAM ni demuestran ausencia de fugas. Al terminar la observación del padre, un hijo que ya no se puede seguir se marca unobserved.
+
+### Traspaso directo entre cielos · 22 de diciembre
+
+Se repitió el recorrido nocturno con el ejecutable aislado, reglas de d5ea6e25a y el último cuadro del jardín superpuesto al cielo, sin cambiar el tiempo del descenso. En todas las filas son 41 intervalos de mundo dentro de 1,4 s. Las dos últimas columnas se refieren al intervalo más largo y miden llamadas desde la CPU.
+
+| Recorrido | p95 (ms) | Máximo (ms) | Espera de imagen (ms) | Envío con fence (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Desierto con fundido negro y capturas | 37,48 | 67,92 | 33,31 | 34,45 |
+| Desierto con fundido negro sin capturas | 35,05 | 41,42 | 33,04 | 8,22 |
+| Desierto con mezcla de cielos y capturas | 37,47 | 72,00 | 35,46 | 36,34 |
+| Desierto con mezcla de cielos sin capturas | 34,42 | 50,65 | 33,91 | 16,55 |
+| Sabana nueva de día con mezcla y capturas | 34,92 | 35,60 | 32,77 | 1,01 |
+
+En los cuatro máximos del Desierto quedaba un actor pendiente y en el cuadro siguiente ya no quedaba ninguno. En la Sabana no había actores pendientes durante el máximo del descenso. Más tarde hubo un intervalo de 81,90 ms con dos pendientes, 32,14 ms en adquisición y 47,80 ms en envío. Faltan marcas en el hilo que sube los modelos para relacionar los envíos con cada cuadro. Un recorrido por condición no permite separar el coste de captura, el efecto de la composición o la carga de modelos. Se conserva la sincronización de los recursos.

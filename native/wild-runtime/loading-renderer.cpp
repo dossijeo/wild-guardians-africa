@@ -141,8 +141,6 @@ struct LoadingRenderer::Impl {
     SDL_GPUGraphicsPipeline *sky = nullptr, *ground = nullptr, *plants = nullptr, *bridgePipeline = nullptr,
                             *sparkles = nullptr, *screen = nullptr;
     bool loaded = false, prepared = false;
-    float transition = 0;
-    bool reduced = false;
     bool load();
     bool loadMorph();
     bool pipelines();
@@ -502,7 +500,15 @@ bool LoadingRenderer::Impl::pipelines() {
         out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
         out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
         sparkles = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        // Keep the final garden image as an overlay while the first sky comes into view.
         out.blend_state = {};
+        out.blend_state.enable_blend = true;
+        out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+        out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+        out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+        out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+        out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
         p.vertex_shader = screenVS;
         p.fragment_shader = screenPS;
         p.depth_stencil_state = {};
@@ -732,20 +738,17 @@ bool LoadingRenderer::prepare(SDL_GPUCommandBuffer *cmd, const GardenFrame &fram
     SDL_BindGPUGraphicsPipeline(pass, p.sparkles);
     SDL_DrawGPUPrimitives(pass, 6, 24, 0, 0);
     SDL_EndGPURenderPass(pass);
-    p.transition = frame.transition;
-    p.reduced = frame.reduced;
     p.prepared = true;
     error.clear();
     return true;
 }
-void LoadingRenderer::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int, int) {
+void LoadingRenderer::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int, int, float opacity) {
     if (!impl || !impl->prepared || !cmd || !pass)
         return;
     struct Scene {
         float scene[4], exit[4], shadows[18][4], count[4];
     } scene{};
-    scene.exit[0] = impl->transition;
-    scene.exit[1] = impl->reduced ? 1.f : 0.f;
+    scene.exit[3] = opacity;
     SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
     SDL_BindGPUGraphicsPipeline(pass, impl->screen);
     SDL_GPUTextureSamplerBinding image{impl->color, impl->sampler};

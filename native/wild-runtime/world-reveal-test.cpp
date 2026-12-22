@@ -16,8 +16,18 @@ int main() {
         if (reveal.moving() || reveal.progress() != 1)
             return 7;
         reveal.start(reduced);
+        reveal.tick(.1f);
+        if (reveal.gardenOpacity() != 1.f)
+            return 9;
+        reveal.tick(reduced ? .03f : .09f);
+        if (std::abs(reveal.gardenOpacity() - .5f) > .0001f)
+            return 10;
+        reveal.tick(reduced ? .03f : .09f);
+        if (reveal.gardenOpacity() != 0.f || !reveal.moving())
+            return 11;
+        reveal.start(reduced);
         reveal.finish();
-        if (reveal.moving())
+        if (reveal.moving() || reveal.gardenOpacity() != 0.f)
             return 8;
     }
     WorldCamera f{3, 5, -4, .8f, .68f, 22};

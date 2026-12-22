@@ -19,7 +19,7 @@ void real(const std::filesystem::path &dir) {
         gameplay_scene::Policy cfg{
             policy.at("bpm"), policy.at("gridOffset"), policy.at("quantize"), policy.at("fade"), {}};
         for (auto &anchor : policy.at("anchors"))
-            cfg.anchor.at(std::stoul(anchor.get<std::string>().substr(1)) - 1) = true;
+            cfg.anchor.at(std::stoul(anchor.get<std::string>().substr(1))) = true;
         gameplay_scene::RampPlan plan(cfg, levels.at("day").get<gameplay_scene::Levels>(), 0);
         std::vector<GameplayMusicPlayer::Range> layout;
         for (auto &w : bank.at("tracks").at(0).at("windows"))

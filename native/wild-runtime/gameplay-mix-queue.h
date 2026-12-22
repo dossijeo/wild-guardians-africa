@@ -70,6 +70,11 @@ class GameplayMixQueue {
               },
               std::move(wake),
               [bank](const Key &k) {
+                  if (k.wrap)
+                      return mixGameplayRampWrap(bank->dir, k.pack, k.window, bank->forSession(k.session),
+                                                 *k.ramp, k.clock, [](const auto &path, const auto &range) {
+                                                     return music_window::decode(path, range);
+                                                 });
                   return mixGameplayRampWindow(bank->dir, k.pack, k.window, bank->forSession(k.session),
                                                *k.ramp, k.clock);
               }) {}
@@ -96,7 +101,7 @@ class GameplayMixQueue {
         if (stopping_ || !session_ || key.session != session_ || (key.pack != "a" && key.pack != "b") ||
             (key.scene != "day" && key.scene != "night" && key.scene != "attack") || key.window > 65535)
             return 0;
-        if (key.ramp && (key.wrap || !rampMixer_))
+        if (key.ramp && !rampMixer_)
             return 0;
         if (!key.ramp && latest_ && !latest_->key.ramp && latest_->key == key)
             return latest_->ticket;

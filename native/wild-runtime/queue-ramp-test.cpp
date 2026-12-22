@@ -52,6 +52,16 @@ int main(int argc, char **argv) {
                 check(second.ramp && second.window->startFrame == clock &&
                           second.window->pcm != day.window->pcm,
                       "real transition");
+                const auto last = index.at("packs").at(pack).at("tracks").at(0).at("windows").size() - 1;
+                auto fixedWrap = fetch({session, pack, "day", last, true});
+                auto rampWrap = fetch({session, pack, "day", last, true, clock, plan});
+                check(rampWrap.ramp && rampWrap.window->pcm == fixedWrap.window->pcm &&
+                          rampWrap.window->startFrame == fixedWrap.window->startFrame &&
+                          rampWrap.window->endFrame == fixedWrap.window->endFrame &&
+                          rampWrap.window->scratchPeakBytes <= fixedWrap.window->scratchPeakBytes,
+                      "constant wrap parity/budget");
+                auto attackWrap = fetch({session, pack, "attack", last, true, clock, first.ramp});
+                check(attackWrap.ramp && attackWrap.window->pcm != fixedWrap.window->pcm, "seam transition");
                 std::cout << "PASS real ramp queue " << pack << " at " << clock << std::endl;
             }
         }

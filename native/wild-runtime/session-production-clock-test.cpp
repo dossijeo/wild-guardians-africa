@@ -163,12 +163,61 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
         check(profile.load(id).snapshot == savedSnapshot && profile.load(originalId).snapshot == originalSnapshot,
               "saved or original slot modified after resume");
         reopened.close();
+        // Close while the first session is running. The public API does not
+        // reveal whether an advance request is in flight at this instant.
         const auto retire2 = SDL_GetTicks() + 15000;
         while (!reopened.collectRetired()) {
             check(SDL_GetTicks() < retire2, "reopen retire timeout");
             SDL_Delay(2);
         }
+        // Reuse the same LiveWorld after retirement, with the original slot as
+        // a distinct session at the earlier clock. No synthetic game state.
+        Campaign other = profile.load(originalId);
+        const auto expected = other;
+        check(other.id != id && other.time + 1e-5 < restored.time, "sessions not distinguishable");
+        WorldFrame frame3 = generateWorld(other);
+        populateWorld(frame3, other);
+        WorldControls c3;
+        c3.open(frame3, other, Preferences{});
+        c3.resize(1280, 720);
+        reopened.open(other, frame3, profile, false, 0, c3.live);
+        check(c3.live.available && !c3.live.active && !c3.live.saveConfirmation, "new session initial HUD");
+        c3.action = "play";
+        reopened.command(c3, other);
+        const auto deadline3 = SDL_GetTicks() + 30000;
+        while (!c3.live.active) {
+            reopened.advance(other, frame3, c3, false, 0);
+            check(!reopened.sessionStopped() && SDL_GetTicks() < deadline3, "new session failed to open");
+            SDL_Delay(2);
+        }
+        const auto checkOther = [&] {
+            check(c3.live.paused && other.id == originalId && other.day == expected.day &&
+                      std::abs(other.time - expected.time) < 1e-6 && other.money == expected.money &&
+                      other.workers == expected.workers && !c3.live.saveConfirmation && !c3.live.hiring &&
+                      c3.live.message.empty() && reopened.worldEffects().empty(),
+                  "old session leaked into paused new session");
+        };
+        checkOther();
+        const auto quietUntil = SDL_GetTicks() + 1000;
+        while (SDL_GetTicks() < quietUntil) {
+            reopened.advance(other, frame3, c3, false, 0);
+            check(!reopened.sessionStopped(), "new session stopped during quiet check");
+            checkOther();
+            SDL_Delay(2);
+        }
+        const auto newSlots = profile.list(damaged);
+        check(!damaged && newSlots.size() == saved.size(), "old session created extra slot");
+        check(profile.load(id).snapshot == savedSnapshot && profile.load(originalId).snapshot == originalSnapshot,
+              "old session changed slots after replacement");
+        reopened.close();
+        const auto retire3 = SDL_GetTicks() + 15000;
+        while (!reopened.collectRetired()) {
+            check(SDL_GetTicks() < retire3, "new session retire timeout");
+            SDL_Delay(2);
+        }
         reopened.shutdown();
+        std::cout << "PASS replacement original=" << other.id << " paused=" << other.time << " prior="
+                  << restored.time << " slots=" << newSlots.size() << "\n";
         std::cout << "PASS timed initial=" << initial << " saved=" << stable << " resumed=" << restored.time
                   << "\n";
         return;

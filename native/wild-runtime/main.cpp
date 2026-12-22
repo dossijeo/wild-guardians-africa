@@ -573,8 +573,11 @@ std::string journeyDoor(const std::string &screen) {
 }
 void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
     auto &app = *static_cast<App *>(context);
-    if (app.world.active)
+    if (app.world.active) {
         app.world.renderer.draw(cmd, pass, int(w), int(h));
+        if (const float opacity = app.world.gardenOpacity(); opacity > 0.f)
+            app.loading.draw(cmd, pass, int(w), int(h), opacity);
+    }
     if (app.loading.active)
         app.loading.draw(cmd, pass, int(w), int(h));
     if (app.labs.active)

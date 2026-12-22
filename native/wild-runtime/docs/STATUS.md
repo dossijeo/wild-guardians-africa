@@ -58,6 +58,9 @@
 - Se probó Continuar de noche en el Desierto con movimiento normal y reducido. Se mantuvieron idénticas las seis tomas adicionales de transición. El máximo inicial normal fue 67,92 ms con capturas y 41,42 ms sin ellas. [Tiempos y memoria por proceso](PERFORMANCE.md).
 - El reloj opcional avanzó de 248,033 a 249,275 en la primera lectura tras 1,2 s sin presentación. Después se comprobó pausa, copia única, reanudación e integridad. El reproductor opcional ensayó rampas de día a ataque con los dos bancos musicales y salida simulada. Ambos cambios siguen desactivados en el juego habitual.
 
-**Siguiente lote.** Contrastar las esperas del descenso y el fundido entre cielos, probar el cambio de sesión en marcha y continuar las rampas musicales al repetir el tema. Sigue pendiente medir desde el arranque de una jornada hasta la primera incursión.
+- Se eliminó el paso por negro sin añadir otra textura. Revisión en Sabana de día y Desierto de noche, con ambas duraciones. La cámara del jardín permanece quieta en movimiento reducido. El máximo nocturno sin capturas alcanzó 50,65 ms y coincidió con el último actor pendiente. El recorrido diurno guardó y reabrió dos trabajadores con el aviso de trabajo.
+- Tras cerrar una sesión en marcha a 249,306, la ranura anterior permaneció en pausa en 248 durante un segundo, sin cambios de saldo, trabajadores ni ranuras. No se conoce si había un avance en vuelo. La cola musical ya mezcla rampas a través del cruce de bucle con ambos bancos. El reproductor continuo sigue usando la mezcla anterior.
+
+**Siguiente lote.** Medir la subida de cada actor y su coincidencia con los picos, conectar el cruce al reproductor opcional y contrastar la cadencia de la sesión y el aviso nocturno en ambos idiomas. Sigue pendiente medir desde el arranque de una jornada hasta la primera incursión.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

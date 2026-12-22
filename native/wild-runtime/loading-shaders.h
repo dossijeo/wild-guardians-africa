@@ -163,6 +163,6 @@ P sparkleVS(uint v:SV_VertexID,uint id:SV_InstanceID){static const float2 q[6]={
  o.uv=q[v];o.opacity=(.35+.65*pow(.5+.5*sin(phase*1.7),2))*.72;return o;}
 float4 sparklePS(P i):SV_Target{float r=dot(i.uv,i.uv);float alpha=(exp(-12*r)+pow(max(0,1-r),3)*.13)*i.opacity;
  return float4(lerp(float3(1,.83,.38),float3(.57,.78,1),scene.w),alpha);}
-float4 screenPS(Q i):SV_Target{float4 c=map.Sample(smp,i.uv);float t=saturate(exitInfo.x);
- float fade=exitInfo.y>.5?smoothstep(0,1,t):smoothstep(.72,1,t);return float4(c.rgb*(1-fade),1);}
+float4 screenPS(Q i):SV_Target{float4 c=map.Sample(smp,i.uv);
+ return float4(c.rgb,saturate(exitInfo.w));}
 )HLSL";
