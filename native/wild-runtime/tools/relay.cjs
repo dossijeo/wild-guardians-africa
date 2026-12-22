@@ -9,7 +9,7 @@ function put(file,data){
  fs.writeFileSync(tmp,JSON.stringify(data)+'\n',{flag:'wx'});
  try{fs.linkSync(tmp,file);}finally{fs.unlinkSync(tmp);}
 }
-function run(dir,[cmd='status',id,who,...more],now=Date.now()){
+function run(dir,[cmd='status',id,who,...more],now=Date.now(),allowWake=true){
  const base=path.join(dir,'current.json');
  const previous=fs.existsSync(base)?read(base):null;
  const project=path.resolve(dir,'..'), team=read(path.join(project,'beta3','TEAM.json'));
@@ -66,7 +66,7 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now()){
    who='luna';
  }
  if(!['finish','claim','watch'].includes(cmd))throw Error('unknown action');
- if(cmd==='finish'&&(missing.length||b.state!=='working'))return 'RECORDED';
+ if(cmd==='finish'&&(!allowWake||missing.length||b.state!=='working'))return 'RECORDED';
  if(cmd==='claim'&&who!=='luna')throw Error('monitor only');
  if(locks.length||(cmd!=='watch'&&cooldown))return 'WAIT';
  // Numbered exclusive files protect simultaneous completions. A lost message

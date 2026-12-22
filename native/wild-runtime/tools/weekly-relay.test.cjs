@@ -1,0 +1,41 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {remaining,guarded}=require('./weekly-relay.cjs');
+const sandbox=fs.mkdtempDisposableSync(path.join(process.env.WG_BETA_TMP||require('node:os').tmpdir(),'wild-quota-'));
+const dir=path.join(sandbox.path,'native');
+const bucket=(used,minutes=10080)=>({windowDurationMins:minutes,usedPercent:used,resetsAt:Math.floor(Date.now()/1000)+3600});
+const limits=used=>({rateLimitsByLimitId:{codex:{limitId:'codex',primary:bucket(100,300),secondary:bucket(used)}}});
+async function check(){
+  const now=Date.now();
+  assert.equal(remaining(limits(84),now),16);
+  assert.equal(remaining({rateLimits:{limitId:'codex',primary:bucket(98)}},now),2);
+  assert.equal(remaining(limits(null),now),null);
+  assert.equal(remaining(limits(0),now+7200000),null);
+  assert.equal(remaining({rateLimits:{limitId:'other',primary:bucket(0)}},now),null);
+  assert.equal(remaining({rateLimits:{limitId:'codex',primary:bucket(1,300)}},now),null);
+  fs.mkdirSync(dir);
+  fs.mkdirSync(path.join(sandbox.path,'beta3'));
+  fs.writeFileSync(path.join(sandbox.path,'beta3','TEAM.json'),JSON.stringify({astra:'A',team:[{role:'ux',threadId:'B'}]}));
+  const call=(cmd,used)=>guarded(dir,cmd.split(' '),async()=>limits(used));
+  for(const used of [98,99,100])assert.equal(await call('start ab1 ux',used),'QUOTA_STOP');
+  assert.equal(await call('start ab1 ux',null),'QUOTA_UNKNOWN');
+  assert.equal(await call('start ab1 ux',97),'STARTED ab1');
+  const plan=JSON.parse(await call('watch',97));
+  const report=path.join(sandbox.path,'work','ux','beta3','ab1');
+  fs.mkdirSync(report,{recursive:true});
+  fs.writeFileSync(path.join(report,'REPORT.md'),'completed');
+  for(const cmd of ['finish ab1 ux','status','ack ab1','claim ab1 luna','watch','watch ab1 '+plan.revision+' A=idle B=idle','budget'])
+    assert.equal(await call(cmd,98),'QUOTA_STOP');
+  assert.deepEqual(fs.readdirSync(path.join(dir,'ab1')),['ux.done']);
+  const state=JSON.parse(await call('status',0));
+  assert.deepEqual(state.missing,[]);
+  assert.equal(state.state,'working');
+  assert.equal(await call('ack ab1',0),'integrating');
+  assert.equal(await call('start ab2 ux',98),'QUOTA_STOP');
+  assert.equal(await call('pause ab1',98),'paused');
+  assert.equal(await call('resume ab1',98),'QUOTA_STOP');
+  assert.equal(await call('status',0),'PAUSED');
+  console.log('PASS weekly reserve, new window, missing data, reporting, manual pause and blocked wakes');
+}
+check().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>sandbox.remove());

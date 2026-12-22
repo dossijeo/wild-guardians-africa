@@ -11,6 +11,12 @@ Astra integra y publica. Los Terra trabajan en carpetas privadas por lote. Luna 
 5. Cada commit nativo revisado se publica en `origin/codex/wild-native` y se contrasta el SHA en GitHub. Ante divergencia, conservar ambas historias y revisar el rango. Sin forzar, sin cambios ajenos, sin publicar pruebas privadas. La rama WebGPU conserva su propio flujo. Main, releases y despliegues requieren autorización independiente.
 6. Si quedan hitos, iniciar otro lote en el mismo turno. Solo cambiar de fase al satisfacer sus criterios. En pausa se conserva el lote. Al completar, publicar el balance final y apagar el monitor.
 
+## Reserva semanal
+
+El punto de entrada local usa `guarded` de `tools/weekly-relay.cjs`. Consulta la cuota de Codex en la sesión local mediante `account/rateLimits/read` antes de emitir un aviso, iniciar un lote o admitir una integración. La orden `budget` permite comprobarla también antes de encargar trabajo, probar o publicar. Se utiliza la ventana de 10.080 minutos independientemente de su posición. La consulta no abre conversaciones, usa modelos ni almacena credenciales.
+
+Con un 2 % restante o menos, `QUOTA_STOP` impide nuevos relevos. Los cierres con informe aún se registran. Luna se pausa al detectar el umbral y requiere reactivación. Si falta una lectura vigente, `QUOTA_UNKNOWN` impide avanzar hasta obtenerla. La protección opera entre acciones. Una petición en curso y otras sesiones de la cuenta pueden consumir parte del remanente. Los límites de la cuenta no se modifican.
+
 ## Soporte local
 
 El script `tools/relay.cjs` usa Node y el sistema de archivos local. No invoca modelos, red, Git ni el juego. La programación y el envío de avisos los gestiona la aplicación Codex local. Hace falta que el equipo esté disponible. La prueba `node tools/relay.test.cjs` usa Node 24, un directorio temporal independiente y dos procesos competidores.
