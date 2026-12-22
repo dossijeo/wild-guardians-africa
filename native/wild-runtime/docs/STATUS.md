@@ -66,6 +66,8 @@
 - La segunda incursión admite guardar durante el ataque, reabrir en pausa y reanudar hasta el final. Magias y Powers coinciden con el tutorial. La música de ataque con transición pasó con salida simulada y dos ventanas ya en cola. Solo se habilita en validación. Las seis vistas de entrada al mundo se conservaron.
 - En cuatro aperturas del Desierto, dos envíos por actor retrasaron ambas publicaciones respecto a un envío y el pico de cuadro varió en sentidos distintos. Se mantiene el envío único. Véase [rendimiento](PERFORMANCE.md).
 
-**Siguiente lote.** Aislar el coste de los pipelines de actores y las dependencias CPU de Three, probar el enlace web de SDL3 y avanzar en la sesión hasta la primera incursión.
+**Wild Actors · componente paralelo.** Entrada independiente para navegador y Node sin Three. El conjunto de CPU verificó 651 selecciones de pose, 10 modelos, 75 clips, 728 muestras de animación y 9 648 posiciones de vértice, entre ellas 1 440 de accesorios. Las matrices de las cinco especies coincidieron con la referencia en reposo y en una pose transformada por especie. Las pruebas usan modelos reales y estados construidos. El guardián se cubre en los clips del WGA. El rostro y los gestos dirigidos quedan pendientes. Dig se selecciona pero el banco actual carece del clip. La ruta de partida vigente y los conversores se conservan.
+
+**Siguiente lote.** Ampliar el componente en paralelo con reparación, reproducción de poses físicas y acciones del guardián. Reunir los controles al final del conjunto. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

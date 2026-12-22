@@ -1,0 +1,176 @@
+// Single integration run. The old application is only a development oracle.
+// node check.mjs <web source root> <directory containing the WGA files>
+import assert from 'node:assert/strict';
+import {readFileSync, realpathSync} from 'node:fs';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
+import {checkBanks} from './actor-bank-check.mjs';
+import {checkPoses} from './actor-poses-check.mjs';
+
+const root = realpathSync(process.argv[2]),
+  dir = realpathSync(process.argv[3]);
+const tooling = createRequire(join(root, 'package.json'));
+const {buildSync} = tooling('esbuild');
+const MeshoptDecoder = tooling('meshoptimizer/decoder.cjs');
+const entry = fileURLToPath(new URL('./index.mjs', import.meta.url));
+for (const platform of ['browser', 'node']) {
+  const bundle = buildSync({
+    entryPoints: [entry],
+    platform,
+    bundle: true,
+    format: 'esm',
+    write: false,
+    metafile: true,
+  });
+  for (const [file, info] of Object.entries(bundle.metafile.inputs)) {
+    assert(!file.includes('node_modules'), file);
+    assert(!info.imports.some((i) => i.external), file);
+  }
+  console.log(platform, 'standalone bytes', bundle.outputFiles[0].contents.length);
+}
+const oracle = buildSync({
+  stdin: {
+    resolveDir: root,
+    contents: `
+  export {workerPose} from './src/rendering/worker-actions.js';
+  export {animalPose} from './src/rendering/animal-actions.js';
+  export {applyConfirmedAnimalPose} from './src/rendering/confirmed-animal-pose.js';
+  export {loadWorkerPhysicsRig} from './src/simulation/worker-physics-rig.js';
+  export {decodeCharacterPreview} from './src/rendering/decode-character-preview.js';
+  export {PROFILES} from './src/simulation/workforce.js';
+  export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
+  export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
+  export {Group} from 'three';
+`,
+  },
+  platform: 'node',
+  format: 'cjs',
+  write: false,
+  bundle: true,
+  define: {'import.meta.env': '{}', 'import.meta.url': '"file:///oracle.cjs"'},
+});
+const lib = {};
+new Function('module', 'exports', 'require', oracle.outputFiles[0].text)(lib, {}, tooling);
+const ref = lib.exports;
+const config = {
+  workers: JSON.parse(readFileSync(join(root, 'public/content/worker-actions.json'), 'utf8')),
+  animals: ref.ANIMAL_ACTIONS.animals,
+  recoveries: ref.WORKER_RECOVERY,
+  speeds: Object.fromEntries(ref.PROFILES.map((p) => [p.id, p.speed])),
+  exitSeconds: ref.RECOVERY_EXIT_SECONDS,
+};
+
+function compareRows() {
+  const project = createActorProjection(config);
+  const state = {
+    elapsed: 4,
+    tasks: [{id: 'p', kind: 'initial'}],
+    workers: [
+      {id: 'w', profile: 'olderMale', status: 'acting', taskId: 'p', x: 1, z: 2, actionRemaining: 7},
+      {id: 'h', status: 'home'},
+      {id: 'left', status: 'gone'},
+    ],
+    raid: {
+      animals: [
+        {id: 'a', species: 'lion', status: 'waiting', x: 3, z: 4},
+        {id: 'gone', status: 'gone'},
+      ],
+    },
+  };
+  const expected = [
+    [
+      'w',
+      'olderMale',
+      'plant',
+      1,
+      2,
+      0,
+      ref.workerPose(state.workers[0], state.tasks[0], state.elapsed, config.workers.olderMale).time,
+      0,
+    ],
+    ['a', 'lion', 'walk', 3, 4, 0, 0],
+  ];
+  assert.deepEqual(project(state), expected);
+  const w = state.workers[0];
+  Object.assign(w, {fallRemaining: 1, heading: 1, downHeading: 0});
+  assert.deepEqual(project(state)[0].slice(2, 6), ['fall', 1, 2, 0]);
+  assert.deepEqual(project(structuredClone(state)), project(state));
+}
+
+async function compareRig(species) {
+  const bytes = readFileSync(join(root, 'public/content/character-preview', species, 'preview.glb'));
+  const rig = await openPhysicalRig(bytes, MeshoptDecoder);
+  const model = openActorModel(readFileSync(join(dir, species + '.wga')));
+  const glb = await ref.decodeCharacterPreview(bytes);
+  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+  const size = view.getUint32(12, true);
+  const document = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + size)));
+  const base = await ref.loadWorkerPhysicsRig(species, {view, document, binOffset: 28 + size});
+  const parent = new ref.Group();
+  parent.add(base);
+  const bones = [];
+  let skeleton;
+  base.traverse((node) => {
+    if (node.isSkinnedMesh) skeleton ??= node.skeleton;
+    if (node.isBone)
+      bones.push({
+        name: node.name,
+        transform: [...node.position.toArray(), ...node.quaternion.toArray(), ...node.scale.toArray()],
+      });
+  });
+  assert.deepEqual(
+    rig.names,
+    skeleton.bones.map((b) => b.name),
+  );
+  for (const clip of model.clips.values()) assert.deepEqual(rig.names, clip.bones);
+  const identity = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1];
+  const pose = {actorId: 'a', active: true, root: [...identity], model: [...identity], bones};
+  let worst = 0;
+  function compare() {
+    const out = new Float32Array(skeleton.boneMatrices.length).fill(NaN);
+    ref.applyConfirmedAnimalPose(parent, base, {...pose, root: [0, 0, 0, ...pose.root.slice(3)]});
+    skeleton.update();
+    rig.write(pose, out);
+    for (let i = 0; i < out.length; i++) worst = Math.max(worst, Math.abs(out[i] - skeleton.boneMatrices[i]));
+    assert(worst < 2e-5, species + ' deviation ' + worst);
+    return out;
+  }
+  const first = compare(),
+    original = first.slice();
+  pose.root = [3, 4, 5, 0, Math.sin(0.36), 0, Math.cos(0.36), 1, 1, 1];
+  pose.model = [0.12, 0.33, -0.1, 0, 0, 0, 1, 0.95, 1.1, 0.98];
+  bones[2].transform.splice(3, 4, Math.sin(0.25), 0, 0, Math.cos(0.25));
+  for (const name of ['LeftToeBase', 'RightToeBase']) {
+    if (!rig.names.includes(name)) bones.push({name, transform: [...identity]});
+  }
+  const second = compare();
+  assert.notDeepEqual(first, second);
+  assert.deepEqual(first, original);
+  const bad = structuredClone(pose);
+  bad.bones[0].name = 'other';
+  assert.throws(() => rig.write(bad, second));
+  bad.bones[0].name = bones[0].name;
+  bad.bones[0].transform[0] = NaN;
+  assert.throws(() => rig.write(bad, second));
+  assert.throws(() => rig.write(pose, second.subarray(1)));
+  assert.deepEqual(first, original);
+  console.log(species, 'bones', rig.names.length, 'max deviation', worst);
+}
+
+const errors = [];
+async function check(name, run) {
+  try {
+    const result = await run();
+    console.log('PASS', name, result ?? '');
+  } catch (error) {
+    console.error(name, error);
+    errors.push(name);
+  }
+}
+await check('projection', compareRows);
+await check('poses', () => checkPoses(config, ref));
+await check('WGA', () => checkBanks(dir));
+for (const id of Object.keys(config.animals)) await check(id, () => compareRig(id));
+assert.deepEqual(errors, []);

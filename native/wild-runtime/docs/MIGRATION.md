@@ -13,7 +13,7 @@ La migración incluye el juego completo. El tutorial y el sonido forman parte de
 | 15 · Visibilidad | Terra 3 | Sectores, niveles de detalle, descarte, resolución independiente y HUD legible. |
 | 16 · Efectos | Terra 2 y 3 | Portones, daños, ruinas, cultivos, gestos y recuperación, efectos del guardián, materiales y laboratorios. Conservar lo que funciona visualmente. |
 | 17 · Campaña | Terra 1 y 4 | Eventos, final de partida, guardado y recuperación, accesibilidad y recorrido integral con tutorial y sonido. |
-| 18 · Dependencias | Astra | Decidir con mediciones qué portar de JS, WASM y Three en CPU. Evaluar requisitos de Android por separado. |
+| 18 · Dependencias | Astra | Construir Wild Actors sin Three en paralelo y comparar el conjunto al final. Evaluar requisitos de Android por separado. |
 | 19 · Validación | Equipo | Comparación de memoria y cadencia, ciclos de entrada y salida y campaña continua de 100 noches con una candidata estable. |
 
 ## Trabajo con cuota limitada
