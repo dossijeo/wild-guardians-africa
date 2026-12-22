@@ -495,6 +495,11 @@ void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pa
 } // namespace
 
 int main(int argc, char **argv) {
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    const char *menuDiagnostic = SDL_getenv("WG_MENU_NO_3D");
+    const bool omitMenu3d = menuDiagnostic && std::strcmp(menuDiagnostic, "1") == 0;
+    std::fprintf(stderr, "WG_MENU_NO_3D=%d (diagnostic build)\n", int(omitMenu3d));
+#endif
     bool smoke = false;
     bool smokeInput = false, smokeGarden = false;
     for (int i = 1; i < argc; ++i) {
@@ -906,7 +911,11 @@ int main(int argc, char **argv) {
         if (!app.menu.draw(cmd, target, width, height, sceneTime, yaw, pitch, zoom, app.wildMenu.sun,
                            app.wildMenu.glow, app.wildMenu.fireflies, showUI ? drawOverlay : nullptr,
                            showUI ? &app : nullptr, trip, app.wildMenu.firePower, app.wildMenu.menuQuality,
-                           app.loading.active || app.world.active)) {
+                           app.loading.active || app.world.active
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+                           , omitMenu3d && showUI && !app.loading.active && !app.world.active && !app.viewer()
+#endif
+                           )) {
             const std::string original = SDL_GetError();
             // The swapchain texture is already acquired: SDL requires submission.
             if (!SDL_SubmitGPUCommandBuffer(cmd))

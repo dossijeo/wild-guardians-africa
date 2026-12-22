@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,9 @@ class WorldControls {
     bool livePointer = false, liveTouch = false, liveDragged = false;
     bool wasHiring = false;
     std::string feedback;
+    std::string hiringInstruction_;
+    std::vector<std::string> hiringLines_;
+    std::size_t hiringPage_ = 0;
     const WorldFrame *world = nullptr;
     const Campaign *game = nullptr;
     static constexpr float pi = 3.14159265358979323846f;
@@ -197,6 +201,11 @@ class WorldControls {
         return width-156.f-extras*(side+7);
     }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
+    // Presentation only; changing a page never consumes the tutorial ticket.
+    void setHiringInstruction(const std::string &text) {
+        if (hiringInstruction_ == text) return;
+        hiringInstruction_ = text; hiringPage_ = 0; reflowHiringInstruction();
+    }
     // El host confirma el éxito de la contratación adicional; un rechazo deja
     // el modal y la selección intactos para que la persona pueda corregirla.
     void extraAccepted() {
@@ -208,6 +217,20 @@ class WorldControls {
     }
 #ifdef WILD_HUD_TEST
     int testHireCost() const { return hireCost(); }
+    int testLiveFocus() const { return showFocus ? liveFocus : -1; }
+    float testHiringFooter() const { return cards(true).footer(); }
+    std::size_t testHiringPages() const { return hiringPageCount(); }
+    std::size_t testHiringPage() const { return hiringPage_; }
+    const std::vector<std::string> &testHiringLines() const { return hiringLines_; }
+    std::array<float, 4> testHiringInstructionRect() const {
+        auto grid = cards(true);
+        auto r = grid.tile(3);
+        return {grid.x + grid.pad, r.y + r.h + 3, grid.w - 2 * grid.pad, instructionHeight() + 2};
+    }
+    std::array<float, 4> testHiringTile(int i) const {
+        auto r = cards(true).tile(i);
+        return {r.x, r.y, r.w, r.h};
+    }
     std::vector<std::array<float, 5>> testControls() const {
         std::vector<std::array<float, 5>> result;
         for (const auto &item : liveItems())
@@ -236,6 +259,7 @@ class WorldControls {
             homeX = (minX + maxX) * .5f;
             homeZ = (minZ + maxZ) * .5f;
         }
+        setHiringInstruction({});
         info = back = false;
         wallStarted = false;
         pointerAim = false;
@@ -256,8 +280,10 @@ class WorldControls {
     float portraitScale() const { return std::clamp(float(height) / width, 1.f, 1.55f); }
     void resize(int w, int h) {
         const float previous = portraitScale();
+        const bool changed = width != std::max(1,w) || height != std::max(1,h);
         width = std::max(1, w);
         height = std::max(1, h);
+        if (changed && !hiringInstruction_.empty()) reflowHiringInstruction();
         if (world && previous != portraitScale()) {
             camera.distance = std::clamp(camera.distance * portraitScale() / previous, 4.f, 65.f);
             correctHeight();
@@ -558,9 +584,57 @@ class WorldControls {
                              : (tiny          ? 68.f
                                 : shortScreen ? 78.f
                                               : 95.f);
+        if (staff && live.hiring && !hiringInstruction_.empty())
+            bottom += instructionHeight();
         float gap = shortScreen ? 4.f : 10.f;
         float h = std::min(H - 16, top + bottom + (rows - 1) * gap + rows * (staff ? 240.f : 190.f));
         return {(W - w) / 2, (H - h) / 2, w, h, top, pad, gap, bottom, count, cols};
+    }
+    static std::size_t utf8Count(const std::string &text) {
+        std::size_t n = 0;
+        for (unsigned char c : text)
+            if ((c & 0xc0) != 0x80)
+                ++n;
+        return n;
+    }
+    // Prefer the entire narration. Reserve paging controls only when the
+    // extra lines would take space needed by the hiring cards.
+    bool pageHiring() const {
+        const int rows = width < 600 ? 2 : 1;
+        const float spare = height - 16.f - 74.f - 148.f - (rows - 1) * 10.f - rows * 170.f;
+        return hiringLines_.size() > 4 && hiringLines_.size() * 17.f + 8.f > spare;
+    }
+    float instructionHeight() const {
+        return pageHiring() ? 76.f : std::max(76.f, float(hiringLines_.size()) * 17.f + 8.f);
+    }
+    std::size_t hiringPageCount() const {
+        return pageHiring() ? (hiringLines_.size() + 1) / 2 : (hiringLines_.empty() ? 0 : 1);
+    }
+    void reflowHiringInstruction() {
+        hiringLines_.clear();
+        if (hiringInstruction_.empty())
+            return;
+        auto grid = cards(true);
+        const float font = height < 450 ? 13.f : 14.f;
+        const auto limit =
+            std::max<std::size_t>(8, static_cast<std::size_t>((grid.w - 2 * grid.pad - 12) / (font * .68f)));
+        std::istringstream input(hiringInstruction_);
+        std::string word, line;
+        while (input >> word) {
+            if (!line.empty() && utf8Count(line) + 1 + utf8Count(word) > limit) {
+                hiringLines_.push_back(std::move(line));
+                line.clear();
+            }
+            if (!line.empty())
+                line += ' ';
+            line += word;
+        }
+        if (!line.empty())
+            hiringLines_.push_back(std::move(line));
+        if (hiringPageCount())
+            hiringPage_ = std::min(hiringPage_, hiringPageCount() - 1);
+        else
+            hiringPage_ = 0;
     }
     // Same corner sizes and tile positions as drawLoadingFrame and paper in Wild UI.
     void paper(WildUI &ui, float x, float y, float w, float h, float top, const std::string &title) const {
@@ -631,6 +705,12 @@ class WorldControls {
                 float y = t.y + t.h - (t.h < 150 ? 49 : 54);
                 add(60 + i, t.x + 6, y, 44, 44);
                 add(70 + i, t.x + t.w - 50, y, 44, 44);
+            }
+            if (live.hiring && hiringPageCount() > 1) {
+                const auto t = grid.tile(3);
+                const float y = t.y + t.h + 35;
+                add(160, W / 2 - 92, y, 44, 44);
+                add(161, W / 2 + 48, y, 44, 44);
             }
             float cy = grid.footer();
             bool canLeave = live.hiring || live.extra;
@@ -709,8 +789,16 @@ class WorldControls {
     }
     void choose(int id) {
         hoverCard = -1;
-        if (live.busy && id != 19 && id != 81 && id != 82)
+        if (live.busy && id != 19 && id != 81 && id != 82 && id != 160 && id != 161)
             return;
+        if (live.hiring && id == 160 && hiringPage_ > 0) {
+            --hiringPage_;
+            return;
+        }
+        if (live.hiring && id == 161 && hiringPage_ + 1 < hiringPageCount()) {
+            ++hiringPage_;
+            return;
+        }
         // Opening a different sheet invalidates the keyboard target underneath it.
         if (id == 10 || id == 13 || id == 14 || id == 15 || id == 21 || id == 101) {
             liveFocus = 0;
@@ -1407,9 +1495,9 @@ class WorldControls {
                         mid += d * .5f;
                     } else
                         d = 0;
-                    text(english ? en[i] : es[i], mid, t.y + (t.h - 52) * .3f, 14, t.w - d - 15);
+                    text(english ? en[i] : es[i], mid, t.y + (t.h - 52) * .37f, 14, t.w - d - 28);
                     text(std::to_string(wage[i]) + (english ? " / day" : " / día"), mid,
-                         t.y + (t.h - 52) * .73f, 12, t.w - d - 15, 0xffd675ff);
+                         t.y + (t.h - 52) * .76f, 12, t.w - d - 28, 0xffd675ff);
                     text(std::to_string(crew[i]), t.x + t.w / 2, t.y + t.h - 27, 16, t.w - 100);
                     continue;
                 }
@@ -1421,6 +1509,26 @@ class WorldControls {
                 text(std::to_string(wage[i]) + (english ? " / day" : " / día"), mid, base - 15, 15, t.w - 12,
                      0xffd675ff);
                 text(std::to_string(crew[i]), mid, base + 22, 19, std::max(1.f, t.w - 100));
+            }
+            if (live.hiring && !hiringLines_.empty()) {
+                const auto last = grid.tile(3);
+                const float y = last.y + last.h + 3;
+                const float f = H < 450 ? 13.f : 14.f;
+                const auto line = hiringPage_ * 2;
+                const auto count = pageHiring() ? std::size_t{2} : hiringLines_.size();
+                const float start = pageHiring() ? y + 9 : y + 12;
+                const float step = pageHiring() ? 16.f : 17.f;
+                for (std::size_t n = 0; n < count && line + n < hiringLines_.size(); ++n)
+                    text(hiringLines_[line + n], W / 2, start + float(n) * step, f,
+                         grid.w - 2 * grid.pad - 12, 0x451e0fff);
+                if (hiringPageCount() > 1) {
+                    text(std::to_string(hiringPage_ + 1) + " / " + std::to_string(hiringPageCount()), W / 2,
+                         y + 53, 13, 70, 0x451e0fff);
+                    for (const auto &i : items)
+                        if (i.id == 160 || i.id == 161)
+                            button(i, i.id == 160 ? "<" : ">", false,
+                                   i.id == 160 ? hiringPage_ > 0 : hiringPage_ + 1 < hiringPageCount());
+                }
             }
             float footer = grid.footer();
             text((english ? "Cost " : "Coste ") + std::to_string(hireCost()) + "  ·  " +

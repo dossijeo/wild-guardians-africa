@@ -24,17 +24,22 @@ struct GameplayMixWindow {
     size_t decodedTracks = 0, mutedTracks = 0, scratchPeakBytes = 0, clippedSamples = 0;
     double peakBeforeClip = 0;
 };
-inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &directory, const std::string &pack,
-                                           const std::string &scene, size_t window) {
-    if ((pack != "a" && pack != "b") || (scene != "day" && scene != "night" && scene != "attack"))
-        throw std::invalid_argument("invalid music selection");
+inline nlohmann::json loadGameplayMusicIndex(const std::filesystem::path &directory) {
     const auto indexPath = directory / "index.json";
     if (std::filesystem::file_size(indexPath) > 4u * 1024 * 1024)
         throw std::runtime_error("index too large");
     std::ifstream input(indexPath);
-    if (!input)
-        throw std::runtime_error("index unavailable");
-    const auto index = nlohmann::json::parse(input);
+    if (!input) throw std::runtime_error("index unavailable");
+    auto index = nlohmann::json::parse(input);
+    if (index.at("version") != 1 || index.at("codec") != "mp3")
+        throw std::runtime_error("invalid index");
+    return index;
+}
+inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &directory, const std::string &pack,
+                                           const std::string &scene, size_t window,
+                                           const nlohmann::json &index) {
+    if ((pack != "a" && pack != "b") || (scene != "day" && scene != "night" && scene != "attack"))
+        throw std::invalid_argument("invalid music selection");
     if (index.at("version") != 1 || index.at("codec") != "mp3")
         throw std::runtime_error("invalid index");
     const auto &bank = index.at("packs").at(pack);
@@ -93,4 +98,10 @@ inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &director
         out.pcm[i] = gameplayMixQuantize(accum[i], out.clippedSamples);
     }
     return out;
+}
+
+// Compatibility entry point: independent tools still load and validate on each call.
+inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &dir, const std::string &pack, const std::string &scene, size_t window) {
+    const auto index = loadGameplayMusicIndex(dir);
+    return mixGameplayWindow(dir, pack, scene, window, index);
 }

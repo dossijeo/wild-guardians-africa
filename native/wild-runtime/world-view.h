@@ -345,6 +345,11 @@ class WorldView {
     }
     bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
         controls.resize(w, h);
+        static const std::string noInstruction;
+        const auto &hiringReading = live.reading.view();
+        controls.setHiringInstruction(!card.active && controls.live.hiring && hiringReading &&
+                                              hiringReading->id == "basic.hiring"
+                                          ? hiringReading->text : noInstruction);
         auto goal = live.guideTarget();
         if (!goal)
             guideSequence = 0;

@@ -39,9 +39,16 @@ class GameplayMixQueue {
         worker_ = std::thread([this] { run(); });
     }
     explicit GameplayMixQueue(std::filesystem::path directory, Wake wake = {})
-        : GameplayMixQueue([dir = std::move(directory)](
-                               const Key &k) { return k.wrap ? mixGameplayWrapWindow(dir, k.pack, k.scene, k.window)
-                                             : mixGameplayWindow(dir, k.pack, k.scene, k.window); },
+        : GameplayMixQueue([dir = std::move(directory), cachedSession = uint64_t{0}, index = nlohmann::json{}](
+                               const Key &k) mutable {
+              if (cachedSession != k.session) {
+                  auto fresh = loadGameplayMusicIndex(dir);
+                  index = std::move(fresh);
+                  cachedSession = k.session;
+              }
+              return k.wrap ? mixGameplayWrapWindow(dir, k.pack, k.scene, k.window, index)
+                            : mixGameplayWindow(dir, k.pack, k.scene, k.window, index);
+          },
                            std::move(wake)) {}
     GameplayMixQueue(const GameplayMixQueue &) = delete;
     GameplayMixQueue &operator=(const GameplayMixQueue &) = delete;

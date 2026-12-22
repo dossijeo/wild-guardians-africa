@@ -5,15 +5,10 @@
 #include <fstream>
 // Execute only on the existing mix worker; no device/audio callback.
 inline GameplayMixWindow mixGameplayWrapWindow(const std::filesystem::path &dir, const std::string &pack,
-                                               const std::string &scene, size_t lastIndex) {
-    if (pack != "a" && pack != "b")
-        throw std::invalid_argument("invalid wrap pack");
-    if (std::filesystem::file_size(dir / "index.json") > 4u * 1024 * 1024)
-        throw std::runtime_error("wrap index too large");
-    std::ifstream input(dir / "index.json");
-    if (!input)
-        throw std::runtime_error("wrap index unavailable");
-    const auto index = nlohmann::json::parse(input);
+                                               const std::string &scene, size_t lastIndex,
+                                               const nlohmann::json &index) {
+    if (pack != "a" && pack != "b") throw std::invalid_argument("invalid wrap pack");
+    if (index.at("version") != 1 || index.at("codec") != "mp3") throw std::runtime_error("invalid index");
     const auto &bank = index.at("packs").at(pack);
     const auto &windows = bank.at("tracks").at(0).at("windows");
     if (!windows.is_array() || windows.empty() || lastIndex != windows.size() - 1)
@@ -37,7 +32,7 @@ inline GameplayMixWindow mixGameplayWrapWindow(const std::filesystem::path &dir,
     bool first = true;
     auto gather = [&](const std::vector<gameplay_wrap::Slice> &spans, std::vector<int16_t> &target) {
         for (const auto &span : spans) {
-            auto w = mixGameplayWindow(dir, pack, scene, span.window);
+            auto w = mixGameplayWindow(dir, pack, scene, span.window, index);
             const auto range = ranges.at(span.window);
             if (w.startFrame != range.start || w.endFrame != range.end ||
                 w.pcm.size() != (range.end - range.start) * 2)
@@ -61,4 +56,9 @@ inline GameplayMixWindow mixGameplayWrapWindow(const std::filesystem::path &dir,
     result.scratchPeakBytes =
         std::max(result.scratchPeakBytes, retained + result.pcm.capacity() * sizeof(int16_t));
     return result;
+}
+
+inline GameplayMixWindow mixGameplayWrapWindow(const std::filesystem::path &dir, const std::string &pack, const std::string &scene, size_t lastIndex) {
+    const auto index = loadGameplayMusicIndex(dir);
+    return mixGameplayWrapWindow(dir, pack, scene, lastIndex, index);
 }

@@ -379,7 +379,11 @@ struct MenuRenderer {
     using Overlay = void (*)(void*, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, Uint32, Uint32);
     bool draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, Uint32 width, Uint32 height, float time,
               float yaw, float pitch, float zoom, float sun, float glow, bool firefliesEnabled,
-              Overlay overlay, void* overlayContext, const WildTrip& trip, float firePower, int quality, bool overlayOnly = false) {
+              Overlay overlay, void* overlayContext, const WildTrip& trip, float firePower, int quality, bool overlayOnly = false
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+              , bool omitMenu3d = false
+#endif
+              ) {
         if (!resizeDepth(width, height)) return false;
         SDL_GPUColorTargetInfo color{};
         color.texture = target;
@@ -426,6 +430,9 @@ struct MenuRenderer {
 
         plate(cmd, pass, uniform, 4, 1.035f + .14f * trip.progress,
               std::sin(time * .08f) * .012f + trip.sway * .018f, -trip.progress * .045f);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (!omitMenu3d) {
+#endif
         struct VertexUniform {
             Matrix matrix;
             float params[4];
@@ -455,6 +462,9 @@ struct MenuRenderer {
         SDL_DrawGPUIndexedPrimitives(pass, indexCount, 1, 0, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, glowPipeline);
         SDL_DrawGPUPrimitives(pass, 6, firefliesEnabled ? (quality==0 ? 25 : quality==2 ? 65 : 49) : 6, 0, 0);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        }
+#endif
         plate(cmd, pass, uniform, 5, 1.05f + 3.5f * trip.progress,
               std::sin(time * .11f + .8f) * .018f - trip.sway * .32f,
               std::sin(time * .09f) * .008f - trip.progress * .55f);

@@ -12,10 +12,20 @@ foreach(species warthog lion buffalo rhino hyena)
 endforeach()
 set(liveRelativeFiles ${liveFiles})
 list(TRANSFORM liveFiles PREPEND "${host}/")
+set(WILD_LIVE_SOURCE_ROOT "" CACHE PATH "Optional complete, coherent source snapshot for the distributed live engine")
+set(liveSourceArgs)
+set(liveExtraDeps)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/live-source-selection.txt" CONTENT "${WILD_LIVE_SOURCE_ROOT}\n" @ONLY)
+list(APPEND liveExtraDeps "${CMAKE_CURRENT_BINARY_DIR}/live-source-selection.txt")
+if(WILD_LIVE_SOURCE_ROOT)
+  list(APPEND liveSourceArgs --source-root "${WILD_LIVE_SOURCE_ROOT}")
+  list(APPEND liveExtraDeps "${WILD_LIVE_SOURCE_ROOT}/package-lock.json")
+  list(APPEND liveFiles "${host}/campaign.provenance.json")
+endif()
 set(liveSourceDeps convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
 add_custom_command(OUTPUT ${liveFiles}
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
-  DEPENDS ${liveSourceDeps}
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}" ${liveSourceArgs}
+  DEPENDS ${liveSourceDeps} ${liveExtraDeps}
   DEPFILE "${host}/campaign.cjs.d" VERBATIM)
 set(WILD_LIVE_VALIDATION_SOURCE_ROOT "" CACHE PATH "Optional complete game source root for a separate, non-distributed receipt validation host")
 if(WILD_LIVE_VALIDATION_SOURCE_ROOT)

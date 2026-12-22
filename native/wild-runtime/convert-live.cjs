@@ -27,30 +27,41 @@ const result=esbuild.buildSync({entryPoints:[path.join(__dirname,'live-engine.mj
  ...(alternative?{nodePaths:[path.join(root,'node_modules')],write:false}:{})});
 if(alternative){
  const allowed=fs.realpathSync(path.join(root,'node_modules'))+path.sep;
+ const sourcePrefix=sourceRoot+path.sep, runtimePrefix=fs.realpathSync(__dirname)+path.sep;
+ const sourceFile=p=>{
+  const file=fs.realpathSync(path.join(sourceRoot,p));
+  if(!file.startsWith(sourcePrefix))throw Error('Source file escapes selected root: '+p);
+  return file;
+ };
  const productionSources=['src','public','content'].map(p=>fs.realpathSync(path.join(root,p))+path.sep);
  const seen=new Set();
  for(const name of Object.keys(result.metafile.inputs)) {
   if(name.startsWith('<'))continue; // esbuild virtual define, not a file.
   const file=path.resolve(root,name);
   const real=fs.realpathSync(file);
+  if(file.startsWith(sourcePrefix) && !real.startsWith(sourcePrefix))
+   throw Error('Source module escapes selected root: '+file);
   if(file.split(path.sep).includes('node_modules') && !real.startsWith(allowed))
    throw Error('Foreign node_modules in validation host: '+file);
   if(productionSources.some(prefix=>real.startsWith(prefix)))
    throw Error('Production game module mixed into validation host: '+file);
+  if(!real.startsWith(sourcePrefix) && !real.startsWith(allowed) && !real.startsWith(runtimePrefix))
+   throw Error('Foreign module mixed into selected live host: '+file);
   seen.add(real);
  }
  for(const f of ['src/simulation/game.js','src/simulation/simulation-authority.js'])
-  if(!seen.has(fs.realpathSync(path.join(sourceRoot,f))))throw Error('Missing validation input: '+f);
+  if(!seen.has(sourceFile(f)))throw Error('Missing validation input: '+f);
  const hash=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
  const manifest={sourceRoot,toolRoot:root,wasmSha256:hash(path.join(sourceRoot,files[0])),
   gameSha256:hash(path.join(sourceRoot,'src/simulation/game.js')),
   authoritySha256:hash(path.join(sourceRoot,'src/simulation/simulation-authority.js')),
   lockSha256:hash(path.join(sourceRoot,'package-lock.json')),
   bundleSha256:crypto.createHash('sha256').update(result.outputFiles[0].contents).digest('hex')};
- for(const f of files)fs.accessSync(path.join(sourceRoot,f),fs.constants.R_OK);
+ for(const f of [...files,'package-lock.json'])fs.accessSync(sourceFile(f),fs.constants.R_OK);
  fs.mkdirSync(out,{recursive:true});fs.writeFileSync(code,result.outputFiles[0].contents);
  fs.writeFileSync(path.join(out,'campaign.provenance.json'),JSON.stringify(manifest,null,2)+'\n');
 }
+else fs.rmSync(path.join(out,'campaign.provenance.json'),{force:true});
 for(const f of files){
  const dest=path.join(out,f.startsWith('public/')?f.slice(7):path.basename(f));
  fs.mkdirSync(path.dirname(dest),{recursive:true});

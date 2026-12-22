@@ -261,3 +261,18 @@ Activar también WG_GPU_FENCE_MENU_TRACE=1 y ejecutar `node menu-fence-correlate
 En dos recorridos de 1280 × 720 con audio deshabilitado mediante controlador inexistente, los 1259 y 1397 cuadros coincidieron con sus tiempos de adquisición. En ambos hubo cuatro cuadros lentos de menú con dos envíos anteriores todavía sin observar. Se abandonaron seis observaciones por recorrido, sin omisiones por capacidad, sobrescrituras ni errores de reloj. En el primero, tres de los picos coincidieron con el acercamiento al tótem. Al retrasar la entrada hasta los ocho segundos, los cuatro ocurrieron en reposo entre 3,54 y 3,74 s del reloj SDL. La espera de imagen fue de 56,19 a 66,12 ms. Esto permite reproducirlos sin iniciar el viaje. No permite atribuirlos a la ejecución en GPU.
 
 En el segundo recorrido, el mundo tuvo 912 cuadros con p95 de 33,98 ms y máximo de 74,59 ms. Hubo tres esperas de imagen de más de 50 ms en el mundo. La instrumentación y la duración del menú variaron respecto a los recorridos previos. No cabe inferir un efecto del audio sobre la cadencia.
+
+### Aislamiento del dibujo del tótem
+
+Solo el ejecutable de validación consulta WG_MENU_NO_3D. Con valor 1 omite suelo, tótem, halos y luciérnagas durante el menú con interfaz visible. Se conservan las dos placas del paisaje, la preparación de CPU, UI, render pass y sincronización. En el mismo ejecutable con las tres trazas, menú quieto a 1280 × 720 y sin dispositivo de audio, se compararon los primeros 120 intervalos válidos de cuatro arranques.
+
+| Dibujo | Mediana (ms) | p95 (ms) | Máximo (ms) | Más de 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Completo | 33,36 | 35,22 | 68,03 | 4 |
+| Sin elementos 3D | 33,33 | 34,22 | 66,75 | 4 |
+| Sin elementos 3D | 33,34 | 34,14 | 70,27 | 4 |
+| Completo | 33,33 | 36,05 | 66,97 | 4 |
+
+Cada cierre abandonó tres observaciones de fence. Sin omisiones por capacidad, sobrescritura ni errores de reloj. Omitir esas llamadas no eliminó los picos. No se midió el tiempo de GPU de cada pasada.
+
+En una partida aparte con sonido simulado, al redimensionar la ventana de contratación se registraron cinco cuadros superiores a 50 ms de 17 en cada tamaño temporal (740 × 360 y 390 × 844). Las capturas y cambios de tamaño impiden usar ese tramo como medida de juego estable.
