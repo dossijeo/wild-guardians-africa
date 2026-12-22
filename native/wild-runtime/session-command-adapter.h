@@ -77,7 +77,7 @@ class SessionCommandAdapter {
                                       {"z", c.pointZ},
                                       {"material", c.material}}};
         }
-        if (action == "attack" || action == "growth" || action == "multiply" || action == "bless") {
+        if (action == "attack" || action == "growth" || action == "multiply" || action == "bless" || action == "repair") {
             if (c.targetId.empty())
                 return {Error::invalidData, {}};
             Json payload = {{"action", action}, {"targetId", c.targetId}};

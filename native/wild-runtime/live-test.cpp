@@ -179,6 +179,44 @@ static void test() {
     check(restored.at("defense") == defended.at("defense") && restored.at("placed") == defended.at("placed"),
           "Defenses changed after loading");
     host.close();
+    // Damage only a temporary copy of the real checkpoint. Keep the centre
+    // operational, with its geometry, worker assignments and ledger unchanged.
+    {
+        // Preserve key order in the serialized spatial checkpoint.
+        auto damaged = nlohmann::ordered_json::parse(saved.at("save").get<std::string>());
+        auto &center = damaged.at("structures").at(0);
+        check(center.at("kind") == "center" && center.at("status") == "intact", "Repair fixture");
+        const int maxHp = center.at("maxHp");
+        center["hp"] = maxHp / 2;
+        host.open();
+        auto state = run(host, {{"action", "start"}, {"snapshot", damaged.dump()}});
+        const auto cashBefore = state.at("money");
+        const auto &targets = state.at("defense").at("repairs");
+        check(state.at("defense").at("canRepair") && targets.size() == 1 &&
+                  targets.at(0).at(0) == center.at("id").get<std::string>() && targets.at(0).at(4).get<bool>(),
+              "Damaged centre missing from repair targets");
+        defenseControls.targetId = center.at("id").get<std::string>();
+        const auto order = defensePayload("repair");
+        state = run(host, order);
+        check(state.at("note") == "" && state.at("money") == cashBefore, "Repair request charged or rejected");
+        const int expectedPrice = (center.at("cost").get<int>() * (maxHp - maxHp / 2) + maxHp - 1) / maxHp;
+        bool digging = false;
+        for (int i = 0; i < 300 && state.at("placed").at("structures").at(0).at("hp") != maxHp; ++i) {
+            check(state.at("defense").at("repairs").empty(), "Pending repair offered twice");
+            check(state.at("money") == cashBefore, "Repair charged before completion");
+            state = run(host, {{"action", "advance"}, {"seconds", .15}});
+            for (const auto &actor : state.at("actors"))
+                digging |= actor.at(2) == "Dig";
+        }
+        check(digging, "Repair did not publish Dig");
+        check(state.at("placed").at("structures").at(0).at("hp") == maxHp &&
+                  state.at("defense").at("repairs").empty() && state.at("money") == cashBefore.get<int>() - expectedPrice,
+              "Repair did not finish and settle");
+        const auto rejected = run(host, order);
+        check(rejected.at("note") != "" && rejected.at("money") == state.at("money") &&
+                  rejected.at("placed") == state.at("placed"), "Stale repair accepted or charged");
+        host.close();
+    }
     std::string firstLanguage;
     for (const char *language : {"es", "en"}) {
         host.open();

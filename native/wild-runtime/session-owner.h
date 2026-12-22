@@ -454,7 +454,7 @@ template <class Transport> class SessionOwner {
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
             a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
             a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&
-            a != "multiply" && a != "bless" && a != "tutorialGuide")
+            a != "multiply" && a != "bless" && a != "repair" && a != "tutorialGuide")
             return false;
         if (a == "tutorialGuide" && (!j.contains("toolKind") || !j.at("toolKind").is_string() ||
                                      (j.at("toolKind") != "center" && j.at("toolKind") != "plant")))
@@ -484,7 +484,7 @@ template <class Transport> class SessionOwner {
                 j.at("material") >= 5)
                 return false;
         }
-        if (a == "attack" || a == "growth" || a == "multiply" || a == "bless") {
+        if (a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair") {
             if (!j.contains("targetId") || !j.at("targetId").is_string() ||
                 j.at("targetId").get_ref<const std::string &>().empty())
                 return false;
@@ -505,7 +505,7 @@ template <class Transport> class SessionOwner {
                 continue;
             if (a == "wall" && (k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
                 continue;
-            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless") && k == "targetId")
+            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair") && k == "targetId")
                 continue;
             if ((a == "tutorialDismiss" || a == "tutorialSkip") &&
                 (k == "messageId" || k == "variant" || k == "automatic" || k == "narrating"))

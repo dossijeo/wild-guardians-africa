@@ -137,3 +137,24 @@ include(session-tests.cmake)
 include(guardian-face.cmake)
 include(tutorial.cmake)
 include(validation-stage.cmake)
+
+# Opt-in validation-only repair packages. Never installed into the normal game.
+file(GLOB WILD_REPAIR_ACTOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/*.mjs")
+set(WILD_REPAIR_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/repair-packs/$<CONFIG>")
+set(WILD_REPAIR_OUTPUTS)
+set(WILD_REPAIR_INPUTS "${WILD_ASSET_ROOT}/public/content/worker-actions.json")
+foreach(profile youngMale youngFemale olderMale olderFemale)
+  list(APPEND WILD_REPAIR_OUTPUTS "${WILD_REPAIR_OUTPUT_DIR}/${profile}.wga")
+  list(APPEND WILD_REPAIR_INPUTS
+    "${WILD_ASSET_ROOT}/public/content/character-preview/${profile}/preview.glb"
+    "${WILD_ASSET_ROOT}/public/content/character-preview/${profile}/package.json"
+    "${WILD_RUNTIME_DIR}/world/actors/${profile}.wga")
+endforeach()
+add_custom_command(OUTPUT ${WILD_REPAIR_OUTPUTS}
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/actors/build-repair.mjs" "${WILD_ASSET_ROOT}"
+    "${WILD_RUNTIME_DIR}/world/actors" "${WILD_REPAIR_OUTPUT_DIR}"
+  DEPENDS convert-actors ${WILD_REPAIR_INPUTS} ${WILD_REPAIR_ACTOR_SOURCES}
+    "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
+  VERBATIM)
+add_custom_target(wild-repair-packs DEPENDS ${WILD_REPAIR_OUTPUTS})

@@ -95,7 +95,7 @@ int main() {
         A::controls(session, id++, c),
         (J{{"action", "wall"}, {"startX", -2}, {"startZ", 4}, {"x", 1.25}, {"z", -3.5}, {"material", 4}})));
     c.targetId = "target-19";
-    for (const char *x : {"attack", "growth", "multiply", "bless"}) {
+    for (const char *x : {"attack", "growth", "multiply", "bless", "repair"}) {
         c.action = x;
         CHECK(submit(A::controls(session, id++, c), (J{{"action", x}, {"targetId", "target-19"}})));
     }
@@ -135,6 +135,8 @@ int main() {
         id, J{{"action", "wall"}, {"startX", 0}, {"startZ", 0}, {"x", 1}, {"z", 2}, {"material", 5}}));
     CHECK(!owner.command(id, J{{"action", "wall"}, {"startX", 0}, {"startZ", 0}, {"x", 1}, {"z", 2}}));
     CHECK(!owner.command(id, J{{"action", "growth"}, {"targetId", ""}}));
+    CHECK(!owner.command(id, J{{"action", "repair"}, {"targetId", ""}}));
+    CHECK(!owner.command(id, J{{"action", "repair"}, {"targetId", "ok"}, {"x", 1}}));
     CHECK(!owner.command(id, J{{"action", "attack"}, {"targetId", "ok"}, {"x", 1}}));
     CHECK(!owner.command(id, J{{"action", "extra"}, {"crew", J::array({0, 0, -1, 0})}}));
     CHECK(!owner.command(id, J{{"action", "center"}, {"x", nullptr}, {"z", 1}}));

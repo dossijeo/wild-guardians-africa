@@ -74,6 +74,8 @@
 
 **Wild Actors · ensayo D3D12.** El generador paralelo añade Dig y las cuatro piezas de la azada a copias de los cuatro WGA de trabajadores. Las 70 muestras por perfil coinciden con la lectura directa de las animaciones originales. Se revisaron 12 capturas de SDL_GPU y pasó el control habitual del mundo con los paquetes de referencia. El ensayo usa poses dirigidas y no mide el rendimiento de una jornada.
 
-**Siguiente lote.** Conectar la selección de estructuras dañadas con la orden de reparación de la simulación y preparar el uso de los paquetes ampliados en una partida de prueba. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Reparación en partida.** Construir ofrece Reparar cuando hay permiso y objetivos dañados sin tarea pendiente. La vista envía la identidad a la simulación, que valida y liquida el coste al terminar. El control de sesión usa una copia temporal de un guardado con la salud del centro reducida a la mitad. Comprueba Dig, cobro exacto, restauración y rechazo posterior sin nuevo débito. El control de entrada prueba la selección por separado. Pasaron siete controles de Windows. Los cuatro paquetes del objetivo opcional `wild-repair-packs` coinciden con los del ensayo D3D12. El ejecutable con los recursos de base aún representa Dig con Harvest.
+
+**Siguiente lote.** Preparar una variante jugable aislada con los cuatro paquetes ampliados y la proyección de Wild Actors. Comparar poses y respuestas con la referencia, incluida la reparación. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

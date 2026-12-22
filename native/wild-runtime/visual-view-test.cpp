@@ -69,9 +69,16 @@ int main() {
         LiveWorld world;
         VisualPublication pub;
         check(pub.begin(1), "begin");
-        check(pub.publish(1, 1, snapshot(1).dump()), "publish first");
+        auto repairView = snapshot(1);
+        repairView["defense"]["canRepair"] = true;
+        repairView["defense"]["repairs"] = J::array({J::array({"wall-1", 4, 5, 1.5, true})});
+        check(pub.publish(1, 1, repairView.dump()), "publish first");
         auto first = pub.read(1);
         check(world.projectPublished(game, frame, controls, pub, first, 1), "project first");
+        check(hud.canRepair && hud.repairs.size() == 1 && hud.repairs[0].id == "wall-1" &&
+                  hud.repairs[0].x == 4 && hud.repairs[0].z == 5 && hud.repairs[0].y == 2 &&
+                  hud.repairs[0].radius == 1.5f && hud.repairs[0].eligible,
+              "repair projection");
         world.interpolatePublished(frame, 1);
         check(game.day == 1 && game.money == 101 && world.actors().size() == 1 && world.actors()[0].x == 1,
               "first visual");
@@ -79,6 +86,7 @@ int main() {
               "publish skipped");
         auto latest = pub.read(1);
         check(world.projectPublished(game, frame, controls, pub, latest, 1), "project latest");
+        check(!hud.canRepair && hud.repairs.empty(), "old view clears repair permission and targets");
         world.interpolatePublished(frame, 1);
         check(game.day == 3 && game.money == 103 && game.workers == 1 && game.plants == 1 &&
                   game.buildings == 1,
@@ -94,6 +102,14 @@ int main() {
         check(hud.message == "keep" && hud.busy && hud.saveConfirmation && !hud.paused &&
                   !world.sessionStopped() && world.waterStats().active == 0 && !world.reading.view(),
               "visual replay caused effects");
+        check(pub.publish(1, 4, repairView.dump()) &&
+                  world.projectPublished(game, frame, controls, pub, pub.read(1), 1) && hud.canRepair,
+              "restore repair view");
+        auto partial = snapshot(5);
+        partial["defense"]["canRepair"] = true;
+        check(pub.publish(1, 5, partial.dump()) &&
+                  world.projectPublished(game, frame, controls, pub, pub.read(1), 1) &&
+                  !hud.canRepair && hud.repairs.empty(), "partial repair view clears previous state");
         check(pub.close(1) && pub.begin(2) && pub.publish(2, 1, snapshot(4).dump()), "new session");
         check(!world.projectPublished(game, frame, controls, pub, latest, 1),
               "retired publication before new view");

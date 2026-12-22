@@ -135,6 +135,13 @@ class LiveWorld {
         targets("beasts", h.beasts);
         targets("crops", h.crops);
         targets("blessings", h.blessings);
+        // Older producers lack both fields; never retain a prior repair target.
+        h.canRepair = false;
+        h.repairs.clear();
+        if (d.contains("canRepair") && d.contains("repairs")) {
+            h.canRepair = d.at("canRepair");
+            targets("repairs", h.repairs);
+        }
         effects.clear();
         for (const auto &v : d.at("effects")) {
             WorldEffect e;
@@ -224,7 +231,18 @@ class LiveWorld {
                 message(h, "Objetivo ya no disponible", "Target no longer available");
             else if (sent == "shield")
                 message(h, "Elige un área despejada para el escudo", "Choose a clear area for the shield");
-            else if (sent == "growth" || sent == "multiply" || sent == "bless")
+            else if (sent == "repair") {
+                const char *reason = "This target cannot be repaired";
+                if (note == "No necesita reparación")
+                    reason = "No repair needed";
+                else if (note == "Fondos insuficientes")
+                    reason = "Insufficient funds";
+                else if (note == "Esta acción no está disponible ahora")
+                    reason = "Repair is unavailable right now";
+                else if (note.rfind("Mañana necesita manos", 0) == 0)
+                    reason = "Keep the last 30 coins for hiring tomorrow";
+                message(h, note == "rejected" ? "No se puede reparar este objetivo" : note.c_str(), reason);
+            } else if (sent == "growth" || sent == "multiply" || sent == "bless")
                 message(h, note == "rejected" ? "Ese objetivo no admite esta magia" : note.c_str(),
                         "This target cannot receive that power");
             else if (sent == "wall")
@@ -237,6 +255,8 @@ class LiveWorld {
             message(h, "Muralla construida", "Wall built");
         else if (sent == "bless")
             message(h, "Bendición aplicada", "Blessing applied");
+        else if (sent == "repair")
+            message(h, "Reparación solicitada", "Repair requested");
     }
     void finishReply(LiveHud &h, const Json &pauseList, const Json &result) {
         if (tutorialEnabled) {

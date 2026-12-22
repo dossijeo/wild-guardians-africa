@@ -203,7 +203,7 @@ async function submit(input){
      centerId:game.structures.find(c=>c.kind==='center'&&c.status==='intact')?.id};
    break;
   }
-  case 'shield':case 'attack':case 'growth':case 'multiply':case 'bless':case 'wall':
+  case 'shield':case 'attack':case 'growth':case 'multiply':case 'bless':case 'wall':case 'repair':
    command=defenseCommand(game,input,id);
    if(!command)return view('target-unavailable');
    break;

@@ -24,12 +24,12 @@ struct LiveHud {
     int speed = 1;
     int youngWage = 40, olderWage = 30;
     std::vector<LiveTarget> beasts, crops;
-    std::vector<LiveTarget> blessings;
+    std::vector<LiveTarget> blessings, repairs;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
     float cooldown = 0;
-    bool canWall = false, canCenter = false, canBless = false;
+    bool canWall = false, canCenter = false, canBless = false, canRepair = false;
     std::string message;
     bool saveConfirmation = false;
 };
@@ -180,7 +180,7 @@ class WorldControls {
         if (pointerAim && itemAt(u, v) >= 0)
             return {};
         if (tool >= 5) {
-            const auto &list = tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
+            const auto &list = tool == 9 ? live.repairs : tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
             const auto *selected = targetAt(u, v, list);
             if (!selected)
                 return {};
@@ -582,10 +582,14 @@ class WorldControls {
     bool compactHiring() const {
         return width < 600 && height < 400 && live.hiring && !hiringInstruction_.empty();
     }
+    bool repairAvailable() const {
+        return live.canRepair && std::any_of(live.repairs.begin(), live.repairs.end(),
+            [](const LiveTarget &t) { return t.eligible && !t.id.empty(); });
+    }
     Sheet cards(bool staff = false) const {
         float W = float(width), H = float(height);
         bool narrow = W < 600, shortScreen = H < 450, tiny = narrow && H < 400;
-        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? 2 : page == 7 ? 4 : 5;
+        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? (repairAvailable() ? 3 : 2) : page == 7 ? 4 : 5;
         int cols = std::min(count, narrow ? 2 : page == 8 ? (W >= 720 ? 5 : 3) : 4);
         int rows = (count + cols - 1) / cols;
         float w = std::min(W - 16, cols * 175.f + 74), pad = narrow ? 28.f : shortScreen ? 29.f : 40.f;
@@ -973,6 +977,16 @@ class WorldControls {
                 page = 8;
             return;
         }
+        if (id == 102) {
+            if (repairAvailable()) {
+                page = 0;
+                tool = 9;
+                pointerAim = false;
+                showFocus = false;
+                feedback.clear();
+            }
+            return;
+        }
         if (id >= 110 && id < 114) {
             int n = id - 110;
             if (live.unlocked[n] && live.enabled[n] && (n != 0 || live.cooldown <= 0)) {
@@ -1137,6 +1151,13 @@ class WorldControls {
         return true;
     }
     bool performPick(float x, float y) {
+        if (tool == 9) {
+            if (!live.canRepair || !pickTarget(x, y, live.repairs)) return false;
+            action = "repair";
+            tool = 0;
+            pointerAim = false;
+            return true;
+        }
         if (tool == 8) {
             if (!live.canBless || !pickTarget(x, y, live.blessings))
                 return false;
@@ -1467,6 +1488,11 @@ class WorldControls {
                     icon = "defense-wall0";
                     label = english ? "Walls" : "Murallas";
                     enabled = live.canWall;
+                } else if (id == 102) {
+                    icon = "hud-center";
+                    label = english ? "Repair" : "Reparar";
+                    detail = english ? "Choose damaged structure" : "Elige estructura dañada";
+                    enabled = repairAvailable();
                 } else if (id >= 110 && id < 114) {
                     int n = id - 110;
                     icon = "spell" + std::to_string(n);
@@ -1724,6 +1750,7 @@ class WorldControls {
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 9 ? (english ? "Choose a damaged structure" : "Elige una estructura dañada")
                                   : (english ? "Choose a crop" : "Elige un cultivo");
         bool raidButton = !tool && live.raid && !live.beasts.empty();
         if (message.empty() && !tool && live.raid && !raidButton)

@@ -38,7 +38,17 @@ export function defenseView(s){
   if(v.blessing&&(v.alive||v.status==='intact'))effects.push(['multiply',v.x,v.z,.75,s.elapsed%3,3]);
   if(canBless&&eligibleBlessingTarget(v))blessings.push(target(v,true,v.species ? .55 : 1));
  }
- return {unlocked,enabled,cooldown,effects,canBless,blessings,
+ const canRepair=permission(s,'repair');
+ const repairs=[];
+ if(canRepair){
+  let pending;
+  for(const v of s.structures){
+   if(!(v.hp<v.maxHp))continue;
+   pending??=new Set(s.tasks.filter(t=>t.kind==='repair').map(t=>t.targetId));
+   if(!pending.has(v.id))repairs.push(target(v,true,v.kind==='wall'?1.2:1));
+  }
+ }
+ return {unlocked,enabled,cooldown,effects,canBless,blessings,canRepair,repairs,
   canCenter:permission(s,'center'),canWall:permission(s,'wall'),
   capacity:BALANCE.walls.map(v=>wallCapacity(s,v.id)),cost:BALANCE.walls.map(v=>v.cost),
   beasts:beasts.map(a=>target(a,attackTargetAvailable(s,a),a.radius)),
@@ -55,6 +65,7 @@ export function defenseCommand(s,input,id){
   return {kind:'buildWallChain',id,material,capacityLimit:true,points:[[input.startX,input.startZ],[x,z]]};
  }
  if(action==='bless')return typeof targetId==='string'&&targetId?{kind:'bless',id,targetId}:null;
+ if(action==='repair')return typeof targetId==='string'&&targetId?{kind:'requestRepair',id,targetId}:null;
  if(action==='shield')return finite(x,z)?{kind:'castShield',x,z,id}:null;
  if(action==='attack'){
   const a=s.raid?.animals.find(v=>v.id===targetId);
