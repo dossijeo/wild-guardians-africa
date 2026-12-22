@@ -344,3 +344,17 @@ Se repitió el recorrido nocturno con el ejecutable aislado, reglas de d5ea6e25a
 | Sabana nueva de día con mezcla y capturas | 34,92 | 35,60 | 32,77 | 1,01 |
 
 En los cuatro máximos del Desierto quedaba un actor pendiente y en el cuadro siguiente ya no quedaba ninguno. En la Sabana no había actores pendientes durante el máximo del descenso. Más tarde hubo un intervalo de 81,90 ms con dos pendientes, 32,14 ms en adquisición y 47,80 ms en envío. Faltan marcas en el hilo que sube los modelos para relacionar los envíos con cada cuadro. Un recorrido por condición no permite separar el coste de captura, el efecto de la composición o la carga de modelos. Se conserva la sincronización de los recursos.
+
+### Primer jabalí al continuar en el Desierto
+
+Para rastrear la carga de actores, el ejecutable aislado compila su propia unidad world-renderer.cpp con WILD_VALIDATION_PROFILE_ONLY. Con WG_ACTOR_TRACE=1 y WG_FRAME_TRACE activo se emite una línea al recoger el resultado de cada tarea. Los tiempos se expresan en nanosegundos de SDL_GetTicksNS como end_ns. Un campo cero indica una etapa no alcanzada. Si se destruye la escena antes de recoger el resultado puede faltar la línea. La compilación normal no registra estos datos.
+
+Se repitió la entrada nocturna a 1280×720. En las dos pasadas instrumentadas se capturó el tutorial después del descenso. Las tres usaron el mismo ejecutable con reglas de 24432cb87. Se muestran milisegundos. La creación inicial de los pipelines, lectura y espera de la señal de fin del envío ocurren en el hilo de carga. El máximo corresponde a los 41 intervalos iniciales de la vista del mundo.
+
+| Pasada | Preparar pipelines | Leer y validar modelo | Enviar modelo | Esperar señal | Máximo de cuadro | Adquirir imagen | Enviar cuadro |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sin traza de actores | — | — | — | — | 42,80 | 33,01 | 9,59 |
+| Español | 689,12 | 14,72 | 3,52 | 49,70 | 52,00 | 33,58 | 18,28 |
+| Inglés | 732,48 | 13,56 | 29,43 | 77,39 | 80,43 | 41,57 | 38,70 |
+
+En las dos trazas, el envío del jabalí terminó antes del intervalo más largo. La espera del hilo de carga empezó dentro de ese intervalo y terminó 0,48 y 0,57 ms antes de su fin. El hilo principal recogió el modelo en el cuadro siguiente. El guardián se solicitó después. Estas medidas de CPU no aíslan el tiempo de ejecución de GPU ni prueban por sí solas que el volumen de la subida provoque el retraso. El siguiente contraste consiste en repartir ese mismo trabajo sin bloquear la presentación ni publicar el actor a medio preparar.

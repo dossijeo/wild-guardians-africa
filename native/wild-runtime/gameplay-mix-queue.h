@@ -24,6 +24,8 @@ class GameplayMixQueue {
         bool wrap = false;
         uint64_t clock = 0;
         std::optional<gameplay_scene::RampPlan> ramp{};
+        uint64_t offset = 0;
+        std::optional<uint64_t> count{};
         bool operator==(const Key &k) const {
             return session == k.session && pack == k.pack && scene == k.scene && window == k.window &&
                    wrap == k.wrap;
@@ -75,8 +77,10 @@ class GameplayMixQueue {
                                                  *k.ramp, k.clock, [](const auto &path, const auto &range) {
                                                      return music_window::decode(path, range);
                                                  });
-                  return mixGameplayRampWindow(bank->dir, k.pack, k.window, bank->forSession(k.session),
-                                               *k.ramp, k.clock);
+                  return mixGameplayRampWindow(
+                      bank->dir, k.pack, k.window, bank->forSession(k.session), *k.ramp, k.clock,
+                      [](const auto &path, const auto &range) { return music_window::decode(path, range); },
+                      k.offset, k.count);
               }) {}
 
   public:
@@ -100,6 +104,8 @@ class GameplayMixQueue {
         std::lock_guard<std::mutex> l(mu_);
         if (stopping_ || !session_ || key.session != session_ || (key.pack != "a" && key.pack != "b") ||
             (key.scene != "day" && key.scene != "night" && key.scene != "attack") || key.window > 65535)
+            return 0;
+        if ((key.offset || key.count) && (!key.ramp || key.wrap || (key.count && !*key.count)))
             return 0;
         if (key.ramp && !rampMixer_)
             return 0;

@@ -82,7 +82,7 @@ int main(int argc, char **argv) {
         gameplay_scene::Policy policy{110, 1.437, 1, 2, {}};
         gameplay_scene::RampPlan plan(policy, l, 0);
         std::vector<GameplayMusicPlayer::Range> ranges{{0, 24000}, {24000, 48000}, {48000, 72000}};
-        check(!p.open(1, "a", "day", ranges, .3f, 100, 0, plan), "wrap admitted");
+        check(!p.open(1, "a", "day", ranges, .3f, 100, 1, plan), "nonzero ramp origin admitted");
         check(p.open(2, "a", "day", ranges, .3f, 0, 0, plan), "open");
         check(!p.scene("attack"), "plain scene on ramp");
         p.pause(true);

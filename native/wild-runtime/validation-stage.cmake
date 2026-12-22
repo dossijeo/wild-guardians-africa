@@ -20,7 +20,8 @@ if(WILD_CLOCK_STAGE_DIR)
     message(FATAL_ERROR "Clock validation requires a separate build directory")
   endif()
   get_target_property(_validation_sources wild-native SOURCES)
-  add_executable(wild-sdl-clock-bin EXCLUDE_FROM_ALL ${_validation_sources})
+  # The instrumented renderer belongs only to the validation executable.
+  add_executable(wild-sdl-clock-bin EXCLUDE_FROM_ALL ${_validation_sources} world-renderer.cpp)
   set_target_properties(wild-sdl-clock-bin PROPERTIES
     OUTPUT_NAME wild-clock-validation
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/clock-bin/$<CONFIG>")

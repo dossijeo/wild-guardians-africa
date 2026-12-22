@@ -107,6 +107,22 @@ if(BUILD_TESTING)
         "$<TARGET_FILE:wild-production-clock-test>"
         "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz" --timed
       DEPENDS wild-production-clock-test wild-live-receipt-check wild-sdl VERBATIM)
+    add_executable(wild-raid-cadence-test EXCLUDE_FROM_ALL raid-cadence-test.cpp defense-sound.cpp water-sound.cpp)
+    target_include_directories(wild-raid-cadence-test PRIVATE "${WILD_JSON_DIR}")
+    target_compile_definitions(wild-raid-cadence-test PRIVATE WILD_SESSION_THREAD_CLOCK=1)
+    target_link_libraries(wild-raid-cadence-test PRIVATE wild-profile wild-terrain SDL3::SDL3-shared Threads::Threads)
+    set_target_properties(wild-raid-cadence-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+    if(MSVC)
+      target_compile_options(wild-raid-cadence-test PRIVATE /utf-8)
+    elseif(MINGW)
+      target_link_options(wild-raid-cadence-test PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    add_custom_target(wild-raid-cadence-check
+      COMMAND ${CMAKE_COMMAND} -E env --unset=WG_NATIVE_THREAD_PAUSED --unset=WG_NATIVE_THREAD_CLOCK --unset=WG_NATIVE_TUTORIAL WG_SESSION_THREAD_CLOCK=1 SDL_AUDIO_DRIVER=dummy
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-raid-cadence-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-palisade-before-second-night.json.gz"
+      DEPENDS wild-raid-cadence-test wild-live-receipt-check wild-sdl VERBATIM)
   endif()
   add_dependencies(wild-world-render-test convert-actors)
   foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
@@ -145,7 +161,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus raid-presentation-checkpoint live-thread-hiring-voice live-thread-two-raids-reminder)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus raid-presentation-checkpoint live-thread-hiring-voice live-thread-two-raids-reminder live-thread-night-shield-voice)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -179,6 +195,13 @@ if(BUILD_TESTING)
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-raid-presentation-checkpoint-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-palisade-before-second-night.json.gz"
       DEPENDS wild-live-clock-resources wild-raid-presentation-checkpoint-test VERBATIM)
+    target_link_libraries(wild-live-thread-night-shield-voice-test PRIVATE wild-narration)
+    add_custom_target(wild-live-night-shield-voice-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-live-thread-night-shield-voice-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-d1-guardian-crop-acquired-strike.json.gz" "${WILD_RUNTIME_DIR}/tutorial"
+      DEPENDS wild-live-clock-resources wild-live-thread-night-shield-voice-test wild-tutorial-assets VERBATIM)
     target_link_libraries(wild-live-thread-hiring-voice-test PRIVATE wild-narration)
     add_custom_target(wild-live-hiring-voice-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1

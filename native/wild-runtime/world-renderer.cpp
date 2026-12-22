@@ -773,6 +773,15 @@ struct WorldRenderer::Impl {
     bool ensureInstanceCapacity(Uint32);
     bool updateSun(SDL_GPUCommandBuffer *);
     std::future<void> loading;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    // One worker at a time; the main thread reads only after future::get().
+    struct ActorTrace {
+        bool enabled = false;
+        Uint64 begin = 0, pipelineEnd = 0, readBegin = 0, readEnd = 0;
+        Uint64 extraBegin = 0, extraEnd = 0, submitBegin = 0, submitEnd = 0;
+        Uint64 waitBegin = 0, waitEnd = 0, workerEnd = 0;
+    } actorTrace;
+#endif
     std::atomic<bool> cancelled{false};
     std::unique_ptr<ActorGpu> staged;
     std::string loadingModel, loadError;
@@ -1938,6 +1947,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         message = SDL_GetError();
         return false;
     }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.pipelineEnd = SDL_GetTicksNS();
+#endif
     const char *base = SDL_GetBasePath();
     if (!base) {
         message = SDL_GetError();
@@ -1945,12 +1957,22 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     }
     auto asset = std::make_unique<ActorGpu>(gpu);
     ActorUpload source;
-    if (!readActorPackage(std::filesystem::u8path(base) / "world" / "actors" / (model + ".wga"), asset->data,
-                          source, message))
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.readBegin = SDL_GetTicksNS();
+#endif
+    const bool readOk = readActorPackage(std::filesystem::u8path(base) / "world" / "actors" / (model + ".wga"), asset->data,
+                                         source, message);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.readEnd = SDL_GetTicksNS();
+#endif
+    if (!readOk)
         return false;
     if (cancelled)
         return false;
     auto &data = asset->data;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.extraBegin = SDL_GetTicksNS();
+#endif
 #ifdef WILD_GUARDIAN_FACE_BANK
     if (model == "guardian" && speaking[0] && speaking[1]) {
         auto face = std::make_unique<GuardianFaceBank>();
@@ -1971,6 +1993,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Guardian voice poses unavailable: %s", e.what());
         }
     }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.extraEnd = SDL_GetTicksNS();
+#endif
     // Missing albedo/normal has a defined identity texture, not an arbitrary
     // mesh material. Texture copies retain their sRGB/linear interpretation.
     static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
@@ -2125,12 +2150,24 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
             if (img.linear)
                 SDL_GenerateMipmapsForGPUTexture(cmd, img.linear);
         }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.submitBegin = SDL_GetTicksNS();
+#endif
     auto *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.submitEnd = SDL_GetTicksNS();
+#endif
     SDL_ReleaseGPUTransferBuffer(gpu, transfer);
     if (!fence)
         return fail();
     source.file.reset();
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.waitBegin = SDL_GetTicksNS();
+#endif
     const bool ready = SDL_WaitForGPUFences(gpu, true, &fence, 1);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (actorTrace.enabled) actorTrace.waitEnd = SDL_GetTicksNS();
+#endif
     SDL_ReleaseGPUFence(gpu, fence);
     if (!ready)
         return fail();
@@ -2152,12 +2189,37 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         const bool wanted =
             ((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
             std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; });
-        if (staged && wanted)
-            actorAssets.emplace(loadingModel, std::move(staged));
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        bool published = false;
+#endif
+        if (staged && wanted) {
+            const auto inserted = actorAssets.emplace(loadingModel, std::move(staged));
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+            published = inserted.second;
+#else
+            (void)inserted;
+#endif
+        }
         else if (wanted) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor %s: %s", loadingModel.c_str(), loadError.c_str());
             retryAt[loadingModel] = now + 5000;
         }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (actorTrace.enabled) {
+            const Uint64 collected = SDL_GetTicksNS();
+            std::fprintf(stderr,
+                "WG_ACTOR_TRACE model=%s begin_ns=%llu pipeline_end_ns=%llu read_begin_ns=%llu read_end_ns=%llu "
+                "extra_begin_ns=%llu extra_end_ns=%llu submit_begin_ns=%llu submit_end_ns=%llu "
+                "wait_begin_ns=%llu wait_end_ns=%llu worker_end_ns=%llu collected_ns=%llu wanted=%d published=%d\n",
+                loadingModel.c_str(), static_cast<unsigned long long>(actorTrace.begin),
+                static_cast<unsigned long long>(actorTrace.pipelineEnd), static_cast<unsigned long long>(actorTrace.readBegin),
+                static_cast<unsigned long long>(actorTrace.readEnd), static_cast<unsigned long long>(actorTrace.extraBegin),
+                static_cast<unsigned long long>(actorTrace.extraEnd), static_cast<unsigned long long>(actorTrace.submitBegin),
+                static_cast<unsigned long long>(actorTrace.submitEnd), static_cast<unsigned long long>(actorTrace.waitBegin),
+                static_cast<unsigned long long>(actorTrace.waitEnd), static_cast<unsigned long long>(actorTrace.workerEnd),
+                static_cast<unsigned long long>(collected), int(wanted), int(published));
+        }
+#endif
         staged.reset();
         loadingModel.clear();
     }
@@ -2202,8 +2264,21 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         loadingModel = next;
         loadError.clear();
         cancelled = false;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        actorTrace = {};
+        const char *actorTraceFlag = SDL_getenv("WG_ACTOR_TRACE");
+        const char *frameTraceFlag = SDL_getenv("WG_FRAME_TRACE");
+        actorTrace.enabled = actorTraceFlag && std::strcmp(actorTraceFlag, "1") == 0 && frameTraceFlag && *frameTraceFlag;
+#endif
         try {
             loading = std::async(std::launch::async, [this] {
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+                struct FinishActorTrace {
+                    ActorTrace &trace;
+                    ~FinishActorTrace() { if (trace.enabled) trace.workerEnd = SDL_GetTicksNS(); }
+                } finishTrace{actorTrace};
+                if (actorTrace.enabled) actorTrace.begin = SDL_GetTicksNS();
+#endif
                 if (!loadActor(loadingModel, loadError) || cancelled)
                     staged.reset();
             });

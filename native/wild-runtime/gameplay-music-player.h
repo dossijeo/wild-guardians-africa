@@ -30,7 +30,7 @@ class GameplayMusicPlayer {
               const std::vector<Range> &layout, float gain, uint64_t fadeFrames = 0, uint64_t startFrame = 0,
               std::optional<gameplay_scene::RampPlan> ramp = std::nullopt) {
         close();
-        if (ramp && (fadeFrames || startFrame))
+        if (ramp && startFrame)
             return false;
         if (!valid(pack, scene, layout) || !std::isfinite(gain) || gain < 0 || gain > 1 ||
             startFrame >= layout.back().end || fadeFrames > gameplay_wrap::maxFade ||
@@ -158,7 +158,11 @@ class GameplayMusicPlayer {
                     pendingScene_.clear(); // Keep playing and resume ordinary prefetch.
                 } else {
                     auto &w = *result->window;
-                    const auto expected = inflight_.source;
+                    const auto expected = ramp_ && !inflight_.wrap
+                                              ? Range{inflight_.source.start + inflight_.offset,
+                                                      inflight_.source.start + inflight_.offset +
+                                                          (inflight_.end - inflight_.start)}
+                                              : inflight_.source;
                     if (w.startFrame != expected.start || w.endFrame != expected.end ||
                         w.pcm.size() != (expected.end - expected.start) * 2) {
                         if (!changing) {
@@ -280,7 +284,7 @@ class GameplayMusicPlayer {
             fail("invalid playback interval");
             return false;
         }
-        const auto skip = inflight_.offset + (begin - inflight_.start);
+        const auto skip = (ramp_ && !inflight_.wrap ? 0 : inflight_.offset) + (begin - inflight_.start);
         const size_t frames = size_t(inflight_.end - begin);
         if (skip + frames > w.pcm.size() / 2) {
             fail("invalid offset");
@@ -313,12 +317,12 @@ class GameplayMusicPlayer {
         if (!slice)
             return true;
         inflight_ = *slice;
-        if (ramp_ && slice->wrap) {
-            fail("ramp wrap unsupported");
-            return false;
-        }
+
         ticket_ = queue_.request(
-            {session_, pack_, scene_, slice->window, slice->wrap, slice->start - slice->offset, ramp_});
+            {session_, pack_, scene_, slice->window, slice->wrap,
+             ramp_ ? slice->start : slice->start - slice->offset, ramp_,
+             ramp_ && !slice->wrap ? slice->offset : 0,
+             ramp_ && !slice->wrap ? std::optional<uint64_t>(slice->end - slice->start) : std::nullopt});
         if (!ticket_) {
             fail("request rejected");
             return false;

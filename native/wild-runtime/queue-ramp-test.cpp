@@ -60,6 +60,18 @@ int main(int argc, char **argv) {
                           rampWrap.window->endFrame == fixedWrap.window->endFrame &&
                           rampWrap.window->scratchPeakBytes <= fixedWrap.window->scratchPeakBytes,
                       "constant wrap parity/budget");
+                const auto fade = fixedWrap.window->endFrame - fixedWrap.window->startFrame;
+                check(fade < direct.window->endFrame, "expected a partial first window");
+                auto partial = fetch({session, pack, "day", 0, false, fixedWrap.window->endFrame,
+                                      rampWrap.ramp, fade, direct.window->endFrame - fade});
+                check(partial.window->startFrame == fade &&
+                          partial.window->endFrame == direct.window->endFrame &&
+                          std::equal(partial.window->pcm.begin(), partial.window->pcm.end(),
+                                     direct.window->pcm.begin() + 2 * fade, direct.window->pcm.end()),
+                      "repeated or dropped samples after fade");
+                check(!q.request({session, pack, "day", last, true, clock, plan, 1, 1}), "partial wrap");
+                check(!q.request({session, pack, "day", 0, false, clock, {}, 1, 1}), "static slice");
+                check(!q.request({session, pack, "day", 0, false, clock, plan, 0, 0}), "empty slice");
                 auto attackWrap = fetch({session, pack, "attack", last, true, clock, first.ramp});
                 check(attackWrap.ramp && attackWrap.window->pcm != fixedWrap.window->pcm, "seam transition");
                 std::cout << "PASS real ramp queue " << pack << " at " << clock << std::endl;
