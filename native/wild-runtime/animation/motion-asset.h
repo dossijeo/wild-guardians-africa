@@ -12,6 +12,7 @@ struct MotionAsset {
     std::vector<std::string> boneNames, clipNames;
     std::vector<motion::Transform> rest;
     std::vector<Clip> clips;
+    std::vector<std::string> jointNames;
 };
 MotionAsset readMotionAsset(const std::uint8_t *bytes, std::size_t size);
 } // namespace wild::animation

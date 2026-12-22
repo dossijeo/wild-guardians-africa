@@ -284,6 +284,12 @@ Para comprobar los paquetes, añadir a `wild-animation-test <salida.json>` un se
 
 `motion/palette-upload.h` valida capacidades y solapes y copia el bloque de matrices en una sola operación. Los desplazamientos de actor se expresan en unidades de cuatro floats, como en el shader del mundo. El control de desarrollo compara los valores copiados con Three para cinco tiempos simultáneos de cada clip. La instrumentación de new y new[] cubre por separado el recorrido desde el muestreo hasta la copia en RAM. La preparación de recursos, el controlador gráfico y la entrega al dispositivo quedan fuera de esa medición.
 
+### Control de movimiento en D3D12
+
+Construir `wild-motion-packs` y `wild-world-render-test`. Ejecutar `wild-world-render-test --motion <carpeta WGM2>` con los recursos de mundo y WGA junto al ejecutable. La variable opcional `WG_MOTION_CAPTURE_DIR` apunta a una carpeta existente y vacía para conservar las imágenes. El ensayo usa el renderer de mundo y un destino de lectura sin ventana. Comprueba el orden de articulaciones de todas las animaciones WGA antes de dibujar cada especie. Se distingue el orden de recorrido de huesos del orden de matrices que consume la piel.
+
+La prueba mantiene fijos el escenario, la cámara y la iluminación. Muestra las fases 0,15 y 0,57 de carrera y repite la primera. La vuelta exige igualdad de todos los bytes. El adaptador de prueba copia la paleta al vector de `WorldActor` y deja la traslación en la instancia. Esta prueba evalúa imágenes estáticas y compatibilidad del formato. No mide cadencia, asignaciones del renderer, contacto con el suelo o la sesión jugable.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

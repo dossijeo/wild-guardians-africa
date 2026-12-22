@@ -10,6 +10,9 @@
 #include "world-reveal.h"
 #include "world-renderer.h"
 #include "actor-assets.h"
+#include "animation/tests/motion-file.h"
+#include "animation/tests/motion-skin.h"
+#include "animation/tests/motion-actor.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -575,6 +578,50 @@ bool checkDigCapture(Resources &r, const fs::path &directory) {
     r.renderer.close();
     return true;
 }
+bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesystem::path& packs) {
+    try {
+        const char* base = SDL_GetBasePath();
+        if (!base) return fail("motion SDL_GetBasePath");
+        const char* output = SDL_getenv("WG_MOTION_CAPTURE_DIR");
+        const auto folder = output ? std::filesystem::u8path(output) : std::filesystem::path{};
+        if (output && !std::filesystem::is_directory(folder))
+            return fail("motion capture directory missing", folder.u8string());
+        WorldCamera close;
+        close.x = frame.x + 23.f;
+        close.z = frame.z;
+        close.yaw = .5f;
+        close.distance = 8.5f;
+        close.pitch = .43f;
+        const float y = frame.heightAt(close.x, close.z);
+        close.y = y + 1.25f;
+        if (!r.renderer.update({}, frame.night)) return fail("motion bare update", r.renderer.error);
+        std::vector<uint8_t> bare, first, second, repeat;
+        if (!capture(r, close, bare)) return false;
+        for (const char* id : {"buffalo", "rhino", "hyena", "lion", "warthog"}) {
+            const auto asset = wild::animation::loadMotionFile(packs / (std::string(id) + ".wgm2"));
+            if (asset.species != id) return fail("motion species mismatch", id);
+            wild::animation::checkSkinOrder(asset, std::filesystem::u8path(base) / "world" / "actors" /
+                                                     (std::string(id) + ".wga"));
+            const auto a = wild::animation::makeMotionActor(asset, .15, close.x, y + .025f, close.z, 1.f);
+            const auto b = wild::animation::makeMotionActor(asset, .57, close.x, y + .025f, close.z, 1.f);
+            if (!reveal(r, close, a, frame.night, bare, first, true)) return false;
+            if (!r.renderer.update({b}, frame.night) || !capture(r, close, second))
+                return fail("motion second phase", r.renderer.error);
+            if (!r.renderer.update({a}, frame.night) || !capture(r, close, repeat))
+                return fail("motion repeated phase", r.renderer.error);
+            if (changed(bare, first) < 100) return fail("motion actor not visible", id);
+            if (changed(first, second) < 30) return fail("motion phases indistinguishable", id);
+            if (first != repeat) return fail("motion first phase not deterministic", id);
+            std::printf("MOTION %s joints=%zu visible=%zu movement=%zu repeat=identical\n", id,
+                        asset.jointNames.size(), changed(bare, first), changed(first, second));
+            if (output && (!saveParityPng(folder, std::string(id) + "-15.png", first) ||
+                           !saveParityPng(folder, std::string(id) + "-57.png", second))) return false;
+        }
+        return true;
+    } catch (const std::exception& e) {
+        return fail("motion render", e.what());
+    }
+}
 } // namespace
 int main(int argc, char **argv) {
     SDL_SetMainReady();
@@ -645,6 +692,11 @@ int main(int argc, char **argv) {
             if (!r.renderer.load(frame)) {
                 fail("load mundo", r.renderer.error);
                 return 1;
+            }
+            if (argc >= 2 && std::strcmp(argv[1], "--motion") == 0) {
+                const bool ok = argc == 3 && checkMotionRender(r, frame, fs::u8path(argv[2]));
+                r.renderer.close();
+                return ok ? 0 : 1;
             }
             if (argc == 2 && std::strcmp(argv[1], "--reveal") == 0) {
                 const bool ok = checkWorldReveal(r, frame, game);

@@ -100,9 +100,11 @@ MotionAsset readMotionAsset(const std::uint8_t *bytes, std::size_t size) {
         throw std::runtime_error("Truncated nodes");
     std::vector<Node> nodes;
     std::vector<std::string> names;
+    std::vector<std::string> nodeNames;
     std::vector<motion::Transform> rest;
     nodes.reserve(n);
     names.reserve(n);
+    nodeNames.reserve(n);
     rest.reserve(n);
     std::unordered_set<std::string> unique;
     for (std::uint32_t i = 0; i < n; i++) {
@@ -119,6 +121,7 @@ MotionAsset readMotionAsset(const std::uint8_t *bytes, std::size_t size) {
         if (bone > 1)
             throw std::runtime_error("Invalid bone flag");
         auto name = r.str();
+        nodeNames.push_back(name);
         if (bone && (name.empty() || !unique.insert(name).second))
             throw std::runtime_error("Duplicate bone");
         Node node{parent, bone != 0, {}};
@@ -136,11 +139,14 @@ MotionAsset readMotionAsset(const std::uint8_t *bytes, std::size_t size) {
     if (j > r.left / 132)
         throw std::runtime_error("Truncated joints");
     std::vector<Joint> joints;
+    std::vector<std::string> jointNames;
     joints.reserve(j);
+    jointNames.reserve(j);
     for (std::uint32_t i = 0; i < j; i++) {
         auto id = r.u32();
         if (id >= nodes.size() || !nodes[id].bone)
             throw std::runtime_error("Invalid joint");
+        jointNames.push_back(nodeNames[id]);
         Joint v{id, {}};
         for (auto &x : v.inverseBind.v)
             x = r.f64();
@@ -183,8 +189,9 @@ MotionAsset readMotionAsset(const std::uint8_t *bytes, std::size_t size) {
     }
     if (r.left)
         throw std::runtime_error("Extra WGM2 bytes");
-    return {std::move(species), Rig(std::move(nodes), std::move(joints)),
-            std::move(names),   std::move(clipNames),
-            std::move(rest),    std::move(clips)};
+    return {std::move(species),   Rig(std::move(nodes), std::move(joints)),
+            std::move(names),     std::move(clipNames),
+            std::move(rest),      std::move(clips),
+            std::move(jointNames)};
 }
 } // namespace wild::animation
