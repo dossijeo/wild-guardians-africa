@@ -159,3 +159,11 @@ En Windows, WG_NATIVE_THREAD_PAUSED=1 selecciona el recorrido experimental al pu
 Al salir, LiveWorld separa la sesión de la interfaz y conserva su perfil. El bucle principal llama a collectRetired incluso en el menú, sin esperar al proceso ni enviar voces a otra sesión. Si queda un guardado, termina de tramitarlo antes de solicitar la parada. Tras salir, el resultado del guardado se registra en el log. La escritura de la copia en disco sigue siendo síncrona. El siguiente inicio de simulación espera a que la sesión anterior se retire. Solo el apagado de la aplicación espera de forma bloqueante.
 
 El control live-thread-control recorre LiveWorld con el proceso real y perfiles temporales. No abre ventana. El control hiring-voice-effects comprueba por separado la sustitución automática de voz y la cancelación manual seguida de un rechazo y una aceptación de contratación.
+
+## Reloj en el ejecutable de pruebas
+
+Con BUILD_TESTING y WILD_LIVE_VALIDATION_SOURCE_ROOT apuntando a una copia completa de las reglas que certifica el tiempo consumido, construir el objetivo wild-live-clock-validation. CMake genera el motor y el ejecutable fuera del directorio distribuible. Solo este ejecutable admite WG_NATIVE_THREAD_CLOCK=1 junto a WG_NATIVE_THREAD_PAUSED=1. Se prueba el día inicial sin tutorial y con salida de audio simulada.
+
+El hilo mide el intervalo con su propio reloj. Cuando observa un control, contabiliza el intervalo anterior y puede recibir el resultado en curso o entregar una orden pendiente. En ese turno no reserva un avance nuevo. Una pausa puede coincidir con una solicitud ya enviada. El tiempo confirmado se estabiliza después de recibirla. Las consultas de la vista no aportan tiempo. Los controles de usuario, suspensión de la aplicación y pausas de las reglas se comunican explícitamente.
+
+El ensayo comprueba cambios de velocidad, progreso sin consultar la vista, pausa y lectura del guardado. No valida ratios de rendimiento. Un resultado de consumo desconocido detiene la prueba. Los cortes parciales siguen bloqueados hasta poder demostrar la causa y la condición de reanudación, salvo el resto positivo ya certificado del bucle.

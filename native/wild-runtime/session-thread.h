@@ -247,7 +247,7 @@ template <class Transport> class SessionThread {
                 if (stop && !closing)
                     close();
                 if (!closing) {
-                    owner.step(dt);
+                    owner.step(dt, !has);
                     if (owner.state() == SessionOwner<Transport>::State::Unknown)
                         close();
                     else {

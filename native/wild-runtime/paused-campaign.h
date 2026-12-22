@@ -19,6 +19,8 @@ class PausedCampaign {
     std::optional<Json> queued_;
     std::string outstanding_;
     bool savePending_ = false;
+    bool clockEnabled_ = false, pauseSent_ = true;
+    int speedSent_ = 1;
     uint64_t lastUserReply_ = 0;
     SessionResults results_;
     bool drainedHeld_ = false;
@@ -75,7 +77,8 @@ class PausedCampaign {
     std::unique_ptr<Thread> thread_;
 
   public:
-    PausedCampaign(uint64_t session, Profile profile, TutorialPresentation &reading, bool en, Json start)
+    PausedCampaign(uint64_t session, Profile profile, TutorialPresentation &reading, bool en, Json start,
+                   bool clockEnabled = false)
         : profile_(std::move(profile)), audio_(session), results_(
                                                              session,
                                                              [this](const std::string &bytes) {
@@ -88,7 +91,32 @@ class PausedCampaign {
                                                              }),
           id(session), tutorial(session, en ? "en" : "es", reading, flow_),
           delivery_(session, tutorial, audio_) {
+        clockEnabled_ = clockEnabled;
         thread_ = openCampaignSession(views, events, id, std::move(start));
+    }
+    void requestPause() {
+        if (clockEnabled_ && !pauseSent_ && thread_->pause(true))
+            pauseSent_ = true;
+    }
+    bool clockEnabled() const { return clockEnabled_; }
+    // Inputs describe confirmed authority/UI state only; no render delta grants time.
+    void syncClock(bool blocked, int speed) {
+        if (!clockEnabled_ || retired_)
+            return;
+        auto state = thread_->status();
+        if (state.phase == Thread::Phase::Error || (state.clockAvailable && state.clock.unknown))
+            throw std::runtime_error("Session clock outcome unknown");
+        if (state.phase != Thread::Phase::Running || !state.clockAvailable)
+            return;
+        if (speed != 1 && speed != 2 && speed != 5)
+            throw std::invalid_argument("clock speed");
+        if (blocked)
+            requestPause();
+        if (speed != speedSent_ && thread_->speed(speed))
+            speedSent_ = speed;
+        if (!blocked && pauseSent_ && speed == speedSent_ && thread_->pause(false))
+            pauseSent_ = false;
+        // Unknown partial-boundary provenance stays blocked: no speculative resume.
     }
     bool waitingView(uint64_t projected) const { return projected < lastUserReply_; }
     bool busy() const { return queued_ || !outstanding_.empty(); }
@@ -135,6 +163,7 @@ class PausedCampaign {
             throw std::runtime_error(notice->error);
     }
     void retire() {
+        requestPause();
         retired_ = true;
         if (!savePending_)
             thread_->requestStop();

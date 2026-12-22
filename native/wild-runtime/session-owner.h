@@ -167,7 +167,9 @@ template <class Transport> class SessionOwner {
         queuedIdentity_.clear();
         return true;
     }
-    void step(double dt) {
+    // A control observed at the beginning of a turn applies after accounting
+    // for the elapsed interval. Drain the pipe but reserve no new advance in that turn.
+    void step(double dt, bool allowAdvance = true) {
         checkThread();
         touched_ = true;
         if (state_ != State::Running)
@@ -189,6 +191,8 @@ template <class Transport> class SessionOwner {
                 if (local_ || state_ != State::Running)
                     return;
             }
+            if (!allowAdvance && !clock_.commandQueued())
+                return;
             auto next = clock_.take();
             if (next.kind == SessionClock::Kind::None)
                 return;

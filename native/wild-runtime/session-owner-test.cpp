@@ -58,6 +58,29 @@ static void drain(ResponseEffects &q) {
 int main() {
     try {
         {
+            Fake transport;
+            VisualPublication visual;
+            ResponseEffects events;
+            SessionOwner<Fake> owner(transport, visual, events, 1);
+            owner.step(.08);
+            check(transport.sends == 1, "first advance");
+            owner.step(.07, false);
+            owner.paused(true);
+            owner.step(1);
+            check(transport.sends == 1 && !owner.pending() &&
+                      std::abs(owner.clockStatus().backlog - .07) < 1e-12,
+                  "pause turn sent a second advance or lost accrued time");
+            owner.step(1, false);
+            owner.paused(false);
+            owner.step(0);
+            check(transport.sends == 2 &&
+                      std::abs(transport.command.at("seconds").get<double>() - .07) < 1e-12,
+                  "resume changed accrued time");
+            owner.step(0);
+            owner.close();
+        }
+
+        {
             Fake t;
             VisualPublication v;
             ResponseEffects q;

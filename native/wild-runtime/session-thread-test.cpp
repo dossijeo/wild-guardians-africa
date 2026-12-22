@@ -78,6 +78,31 @@ int main() {
     try {
         {
             Counters c;
+            c.hold = true;
+            VisualPublication views;
+            ResponseEffects queue;
+            SessionThread<Fake> thread([&] { return std::make_unique<Fake>(c, false); }, views, queue, 44);
+            for (int i = 0; i < 1000 && c.sends == 0; ++i)
+                nap(1);
+            check(c.sends == 1 && thread.speed(2) && thread.pause(true), "queue pause in flight");
+            for (int i = 0; i < 1000 && !thread.status().clock.paused; ++i)
+                nap(1);
+            auto state = thread.status().clock;
+            check(state.paused && state.speed == 2 && state.transportPending, "pause acknowledgement");
+            c.hold = false;
+            for (int i = 0; i < 1000 && thread.status().clock.transportPending; ++i)
+                nap(1);
+            nap(55);
+            check(c.sends == 1 && c.replies == 1 && thread.status().clock.paused,
+                  "advance after pause acknowledgement");
+            check(thread.pause(false), "resume accepted");
+            for (int i = 0; i < 1000 && c.sends < 2; ++i)
+                nap(1);
+            check(c.sends >= 2, "resume stalled");
+        }
+
+        {
+            Counters c;
             VisualPublication v;
             ResponseEffects q(8, 8192);
             using T = SessionThread<Fake>;

@@ -92,6 +92,26 @@ if(BUILD_TESTING)
     add_test(NAME wild-${name}-test COMMAND wild-${name}-test)
     set_tests_properties(wild-${name}-test PROPERTIES TIMEOUT 90)
   endforeach()
+  # Clock experiments stay outside the redistributable runtime directory.
+  set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
+  add_executable(wild-live-thread-clock-test EXCLUDE_FROM_ALL live-thread-clock-test.cpp defense-sound.cpp water-sound.cpp)
+  target_include_directories(wild-live-thread-clock-test PRIVATE "${WILD_JSON_DIR}")
+  target_compile_definitions(wild-live-thread-clock-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
+  target_link_libraries(wild-live-thread-clock-test PRIVATE wild-profile wild-terrain SDL3::SDL3-shared Threads::Threads)
+  set_target_properties(wild-live-thread-clock-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${clockDir}/$<CONFIG>")
+  if(MSVC)
+    target_compile_options(wild-live-thread-clock-test PRIVATE /utf-8)
+  elseif(MINGW)
+    target_link_options(wild-live-thread-clock-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  if(WILD_LIVE_VALIDATION_SOURCE_ROOT)
+    add_custom_target(wild-live-clock-validation
+      COMMAND ${CMAKE_COMMAND} -E copy_directory "${validationHost}" "${clockDir}/$<CONFIG>/engine"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "${clockDir}/$<CONFIG>"
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=0
+        "$<TARGET_FILE:wild-live-thread-clock-test>"
+      DEPENDS wild-live-validation wild-live-thread-clock-test VERBATIM)
+  endif()
   target_sources(wild-visual-view-test PRIVATE defense-sound.cpp water-sound.cpp)
   target_link_libraries(wild-visual-view-test PRIVATE wild-terrain)
   target_sources(wild-live-test PRIVATE defense-sound.cpp water-sound.cpp)

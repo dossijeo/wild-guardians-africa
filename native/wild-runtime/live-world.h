@@ -22,7 +22,7 @@ class LiveWorld {
     using Json = nlohmann::json;
     std::unique_ptr<LivePipe> pipe = std::make_unique<LivePipe>();
     AsyncStart<LivePipe> starter;
-    bool startingPipe = false;
+    bool startingPipe = false, applicationSuspended = false;
     Json startRequest;
     Uint64 requestNs = 0, dispatchNs = 0;
     DefenseSound sounds;
@@ -369,12 +369,13 @@ class LiveWorld {
                 a.y = y + .025f;
         }
     }
-    bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, float dt) {
+    bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         auto &s = *testing;
         s.poll(sound, controls.camera.x, controls.camera.z);
         bool changed = projectPublished(game, frame, controls, s.views, s.views.read(s.id), s.id);
-        h.paused = true;
+        if (!s.clockEnabled())
+            h.paused = true;
         if (s.notice) {
             const auto &n = *s.notice;
             if (n.action == "save") {
@@ -410,7 +411,11 @@ class LiveWorld {
             if (!stopped)
                 s.dispatch();
         }
-        interpolatePublished(frame, dt);
+        const bool readingBlocks = reading.view() && reading.view()->reading;
+        s.syncClock(applicationSuspended || !h.active || stopped || h.paused || info || h.hiring ||
+                        authorityPaused || controls.bloqueaReloj() || readingBlocks,
+                    h.speed);
+        interpolatePublished(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;
     }
     void fail(LiveHud &h, const std::exception &e) {
@@ -481,7 +486,12 @@ class LiveWorld {
         guide.invalidate();
         return true;
     }
-    void suspend(bool paused) { sound.suspend(paused); }
+    void suspend(bool paused) {
+        applicationSuspended = paused;
+        sound.suspend(paused);
+        if (paused && testing)
+            testing->requestPause();
+    }
     WaterSound::Stats waterStats() const { return water ? water->stats() : WaterSound::Stats{}; }
     void pumpSounds() { sound.pump(); }
     bool collectRetired() {
@@ -591,8 +601,13 @@ class LiveWorld {
                 }
                 const auto *flag = std::getenv("WG_NATIVE_THREAD_PAUSED");
                 if (flag && std::string(flag) == "1") {
+                    bool timed = false;
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+                    const char *clockFlag = std::getenv("WG_NATIVE_THREAD_CLOCK");
+                    timed = clockFlag && std::string(clockFlag) == "1";
+#endif
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
-                                                               std::move(request));
+                                                               std::move(request), timed);
                     h.paused = true;
                     return;
                 }
@@ -612,10 +627,12 @@ class LiveWorld {
                 startingPipe = true;
                 dispatchNs = SDL_GetTicksNS() - dispatch;
             } else if (h.active) {
-                if (testing && (action == "pause" || action == "speed"))
+                if (testing && !testing->clockEnabled() && (action == "pause" || action == "speed"))
                     return;
                 if (action == "pause") {
                     h.paused = !h.paused;
+                    if (h.paused && testing)
+                        testing->requestPause();
                     accumulated = 0;
                     return;
                 }
@@ -668,7 +685,7 @@ class LiveWorld {
         try {
 
             if (testing)
-                return pollPaused(game, frame, controls, dt);
+                return pollPaused(game, frame, controls, info, dt);
             // No process handle is visible here until the worker publishes it.
             auto opened = starter.poll();
             if (startingPipe && opened.state == AsyncStart<LivePipe>::State::ready) {
