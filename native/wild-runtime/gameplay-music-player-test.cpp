@@ -44,7 +44,7 @@ static void checkPackage(const std::filesystem::path &directory) {
         player.pause(true);
         const auto cursor = player.stats().cursor;
         check(player.scene("attack"), "change music");
-        auto attack = waitFor([](auto &s) { return s.queuedWindows == 2; });
+        auto attack = waitFor([](auto &s) { return s.scene == "attack" && s.queuedWindows == 2; });
         check(attack.cursor == cursor && attack.submittedWindows == 4, "scene cursor mismatch");
         player.pause(false);
         waitFor([&](auto &s) { return s.cursor > cursor; });

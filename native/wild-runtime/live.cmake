@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip hiring-clock live-thread-raid-lesson)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip hiring-clock live-thread-raid-lesson presentation-independence)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -125,7 +125,9 @@ if(BUILD_TESTING)
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-live-thread-raid-lesson-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana-d51-worker-contact.json.gz" --shield
-      DEPENDS wild-live-validation wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
+      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-presentation-independence-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
+      DEPENDS wild-live-validation wild-presentation-independence-test wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
               wild-hiring-clock-test wild-live-thread-raid-lesson-test
               wild-live-thread-tutorial-skip-test VERBATIM)
   endif()
