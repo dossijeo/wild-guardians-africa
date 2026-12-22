@@ -1,5 +1,5 @@
 // All matrices are column-major. The output must be distinct from both inputs.
-function multiply(out, a, b, offset = 0) {
+export function multiply(out, a, b, offset = 0) {
   for (let c = 0; c < 16; c += 4) {
     for (let r = 0; r < 4; ++r) {
       out[offset + c + r] = a[r] * b[c] + a[4 + r] * b[c + 1] + a[8 + r] * b[c + 2] + a[12 + r] * b[c + 3];
@@ -7,7 +7,7 @@ function multiply(out, a, b, offset = 0) {
   }
 }
 
-function compose(out, t, omitTranslation = false) {
+export function compose(out, t, omitTranslation = false) {
   const x = t[3],
     y = t[4],
     z = t[5],
@@ -40,7 +40,7 @@ function valid(t) {
 }
 
 const matrix = () => new Float64Array(16);
-function localMatrix(n) {
+export function localMatrix(n) {
   if (n.matrix) {
     if (n.matrix.length !== 16 || !n.matrix.every(Number.isFinite)) throw Error('Invalid node matrix');
     return Float64Array.from(n.matrix);

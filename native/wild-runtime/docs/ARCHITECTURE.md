@@ -31,6 +31,13 @@ La entrada pública es `actors/index.mjs`. Los módulos de uso en partida son po
 
 Desde este directorio, con Node 20, arte ya preparado y dependencias de desarrollo instaladas en la raíz web, ejecutar el conjunto final de actores con `node actors/check.mjs <raíz-web> <directorio-world/actors>`. El oráculo y los módulos de prueba quedan fuera de la entrada de distribución. El control compara estados, bancos de animación, puntos de malla y poses físicas. No mide tiempo de cuadro ni memoria.
 
+### Reparación, impactos y guía
+
+- `openRepair(bytes, decoder, bones)` toma la preview comprimida de un trabajador, el decodificador Meshopt y los nombres de Walk_Skip. `sample(time,loop,out,tool)` escribe la paleta de Dig y opcionalmente la matriz de Prop_Hoe. La azada está en las previews y falta su geometría en los WGA actuales.
+- `createPhysicsProjection()` recibe esqueletos mediante register/release. Cada llamada a `project(reply,state)` devuelve filas independientes y una lista de identidades pendientes. Al recibir un esqueleto, proyectar únicamente el estado vigente. Una petición de recurso nunca bloquea la simulación.
+- `createGuardianPlayer({model, face, tracks, gestures})` consume el WGA, el banco WGF abierto con el SHA-256 verificado del WGA y los documentos guardian-tracks y gestures de tutorial. `sample(params)` elige la pose de base, aplica el gesto de la voz vigente y da al brazo prioridad al señalar. La paleta y los pesos se reutilizan hasta la siguiente muestra. El consumidor debe terminar su lectura o copiar antes de ese momento. `interrupt()` cancela el viaje y el anfitrión debe retirar también la generación de voz.
+- El control conjunto usa el árbol de compilación con banco facial habilitado. Busca guardian-reference.json y guardian-face-reference.json cuatro directorios por encima de world/actors y los documentos de voz en la carpeta tutorial del ejecutable. La referencia de desarrollo usa Three y queda fuera del componente. El micrófono, la salida de sonido y el dibujo quedan fuera de este control CPU.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

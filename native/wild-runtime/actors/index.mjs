@@ -60,3 +60,9 @@ export async function openPhysicalRig(previewBytes, decoder) {
   const data = await readAnimalRigData(previewBytes, decoder);
   return createAnimalRig(data);
 }
+
+export {createPhysicsProjection} from './actor-physics.mjs';
+export {openRepair} from './actor-repair.mjs';
+export {openGuardianFace} from './actor-face.mjs';
+export {createGuardianPlayer} from './guardian-player.mjs';
+export {guardianHand} from './actor-point.mjs';

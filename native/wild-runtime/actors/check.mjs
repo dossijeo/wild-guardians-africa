@@ -5,7 +5,9 @@ import {readFileSync, realpathSync} from 'node:fs';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
+import {checkGuardian} from './guardian-check.mjs';
+import {checkAdditions} from './motion-check.mjs';
+import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
 import {checkBanks} from './actor-bank-check.mjs';
 import {checkPoses} from './actor-poses-check.mjs';
 
@@ -42,7 +44,8 @@ const oracle = buildSync({
   export {PROFILES} from './src/simulation/workforce.js';
   export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
   export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
-  export {Group} from 'three';
+  export {Group,AnimationMixer,LoopOnce} from 'three';
+  export {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 `,
   },
   platform: 'node',
@@ -146,6 +149,40 @@ async function compareRig(species) {
     if (!rig.names.includes(name)) bones.push({name, transform: [...identity]});
   }
   const second = compare();
+  const physical = createPhysicsProjection();
+  const b = {...pose, actorId: 'b', root: identity};
+  const reply = {physicsPoses: [pose, b]};
+  const state = {
+    raid: {
+      animals: [
+        {id: 'a', species},
+        {id: 'b', species},
+      ],
+    },
+  };
+  assert.deepEqual(physical.project(reply, state), {
+    rows: [],
+    pending: [
+      {actorId: 'a', species},
+      {actorId: 'b', species},
+    ],
+  });
+  physical.register(species, rig);
+  const {rows, pending} = physical.project(reply, state);
+  assert.deepEqual(pending, []);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0], ['a', 3, 4, 5, Array.from(second)]);
+  assert.deepEqual(rows[1].slice(0, 4), ['b', 0, 0, 0]);
+  assert.notDeepEqual(rows[0][4], rows[1][4]);
+  assert.throws(() => physical.project({physicsPoses: [pose, pose]}, state));
+  state.raid.animals[1].status = 'gone';
+  assert.deepEqual(physical.project(reply, state).rows, [rows[0]]);
+  physical.release(species);
+  assert.deepEqual(physical.project({physicsPose: pose}, state), {
+    rows: [],
+    pending: [{actorId: 'a', species}],
+  });
+
   assert.notDeepEqual(first, second);
   assert.deepEqual(first, original);
   const bad = structuredClone(pose);
@@ -173,4 +210,6 @@ await check('projection', compareRows);
 await check('poses', () => checkPoses(config, ref));
 await check('WGA', () => checkBanks(dir));
 for (const id of Object.keys(config.animals)) await check(id, () => compareRig(id));
+await check('guardian', () => checkGuardian(dir));
+await checkAdditions({root, dir, ref, config, MeshoptDecoder, check});
 assert.deepEqual(errors, []);
