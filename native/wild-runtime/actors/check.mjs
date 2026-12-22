@@ -52,6 +52,8 @@ const oracle = await build({
     contents: `
   export {prepareWarthogHooves, plantWarthogHooves} from './src/rendering/warthog-hooves.js';
   export {balanceLionWalk} from './src/rendering/lion-walk-posture.js';
+  export {ATTACK} from './src/simulation/guardian-combat.js';
+  export {captureAnimalImpact, restoreAnimalImpact, applyAnimalImpact, impactResponse} from './src/rendering/animal-impact.js';
   export {workerPose} from './src/rendering/worker-actions.js';
   export {animalPose, applyAnimalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
   export {applyConfirmedAnimalPose} from './src/rendering/confirmed-animal-pose.js';

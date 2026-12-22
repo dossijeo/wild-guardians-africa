@@ -94,6 +94,8 @@
 
 **Poses ordinarias en conjunto.** Pasaron 123 casos de cinco especies con espera, marcha, entrada, retirada y ataques sobre tres superficies de prueba. Se verificaron la independencia de dos animales que comparten modelo y la reutilización de las matrices y el objeto de pose. La diferencia máxima por componente de las paletas fue inferior a 0,0000018. La partida sigue usando su motor original y falta medir memoria y cadencia.
 
-**Siguiente lote.** Reacciones a impactos del guardián. Quedan la caída, recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Impactos sin caída.** Las cinco especies pasaron dos impactos consecutivos por animal en pendiente. Se compararon 50 muestras de movimiento y no quedó ninguna desviación respecto a la pose limpia en los dos controles posteriores por especie. Las paletas difirieron en menos de 0,000001 unidades por componente frente al original. Pendientes las mediciones de memoria y cadencia en partida.
+
+**Siguiente lote.** Preparar la captura de la postura articulada para las caídas. Siguen el ajuste de cuerpos de colisión, la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

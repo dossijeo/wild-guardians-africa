@@ -123,7 +123,13 @@ El cargador físico original deja las mallas sin nombre y el ajuste visual del j
 
 `sample(animal, elapsed, surface)` elige la pose, calcula la orientación y la altura del padre, anima los huesos y aplica las dos elevaciones en orden. `surface(x, z)` proporciona una altura mundial. La salida contiene la pose, la raíz del padre, las matrices locales y mundiales, las paletas y ambas elevaciones. La raíz se conserva a la altura de la superficie. La traslación se aplica solo a las matrices mundiales y a las paletas.
 
-La instancia reutiliza la salida hasta la siguiente muestra. Si el consumidor necesita un histórico debe copiar los datos que conserve. La prueba compara el conjunto en un plano, una rampa y una superficie ondulada, con las mallas reales. Esta ruta cubre animación ordinaria y rechaza los estados físicos pendientes de integración.
+La instancia reutiliza la salida hasta la siguiente muestra. Si el consumidor necesita un histórico debe copiar los datos que conserve. La prueba compara el conjunto en un plano, una rampa y una superficie ondulada, con las mallas reales. La animación ordinaria se puede usar sin perfiles de ataque.
+
+### Impactos del guardián
+
+`createAnimalBase(prepared, {profiles})` acepta los perfiles originales de ataque. Para un golpe activo captura la última pose sin reacción antes de avanzar la animación. Mezcla esa orientación con la del nuevo instante durante 0,16 segundos y aplica el movimiento amortiguado del tronco y la cabeza. Calcula la holgura sobre el terreno después de recomponer el modelo. Conserva las matrices locales originales para que los golpes sucesivos no acumulen giros.
+
+El tiempo de efecto se mide desde `impactAt` cuando está presente y desde `at` en caso contrario. El identificador temporal del golpe permite distinguir un segundo impacto sobre el mismo animal. El ajuste termina tras 1,1 segundos. Sin perfiles la instancia omite las matrices auxiliares de impacto y rechaza golpes. La caída y la recuperación requieren otra ruta.
 
 ## Salida de Three.js en Windows y web
 
