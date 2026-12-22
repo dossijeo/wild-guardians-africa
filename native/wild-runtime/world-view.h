@@ -7,6 +7,9 @@
 #include "live-world.h"
 #include "tutorial-routing.h"
 #include "tutorial-narrator.h"
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+#include "gameplay-music-presentation.h"
+#endif
 #include <stdexcept>
 
 class WorldView {
@@ -28,6 +31,30 @@ class WorldView {
     std::unique_ptr<TutorialVoice> voice;
     std::unique_ptr<TutorialNarrator> narrator;
     bool suspended = false;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    // Keep the worker alive across world changes. Joining may wait for a decoder.
+    std::unique_ptr<GameplayMixQueue> musicQueue;
+    std::unique_ptr<GameplayMusicPresentation> music;
+    bool musicFailed = false;
+    void updateMusic() {
+        if (!music || musicFailed || !active)
+            return;
+        try {
+            const auto &h = controls.live;
+            const auto &settings = card.graphics;
+            const bool paused = suspended || h.paused || h.hiring || live.sessionPaused() ||
+                                controls.bloqueaReloj() || card.active;
+            if (music->update({h.active && !live.sessionStopped(), settings.musicOn, paused,
+                               card.game.day, card.game.time, h.raid, settings.music}))
+                return;
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", music->error().c_str());
+        } catch (const std::exception &e) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", e.what());
+        }
+        musicFailed = true;
+        music->leave();
+    }
+#endif
     bool showReading() const {
         return live.reading.view().has_value() && !card.active && !controls.bloqueaReloj();
     }
@@ -75,6 +102,23 @@ class WorldView {
     bool active = false;
     bool fresh() const { return card.fresh; }
     bool ready() const { return bool(frame); }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    void prepareMusic() {
+        try {
+            const auto *base = SDL_GetBasePath();
+            if (!base)
+                throw std::runtime_error("Missing runtime directory");
+            const auto dir = std::filesystem::u8path(base) / "gameplay-music";
+            musicQueue = std::make_unique<GameplayMixQueue>(dir);
+            music = std::make_unique<GameplayMusicPresentation>(*musicQueue);
+            music->prepare(dir);
+        } catch (const std::exception &e) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music disabled: %s", e.what());
+            music.reset();
+            musicQueue.reset();
+        }
+    }
+#endif
     void begin(const Campaign &snapshot, float night) {
         if (loadCancelled)
             loadCancelled->store(true, std::memory_order_relaxed);
@@ -169,6 +213,10 @@ class WorldView {
     void suspend(bool paused) {
         suspended = paused;
         live.suspend(paused);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (paused)
+            updateMusic(); // Hidden windows skip the regular update.
+#endif
         if (ambient) ambient->suspend(paused);
         if (voice)
             voice->suspend(paused);
@@ -178,10 +226,25 @@ class WorldView {
     void shutdown() {
         close();
         live.shutdown();
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        music.reset();
+        musicQueue.reset();
+#endif
         worker.shutdown();
         soundReader.shutdown();
     }
     void close() {
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        if (music) {
+            if (active && SDL_getenv("WG_FRAME_TRACE")) {
+                const auto stats = music->stats();
+                SDL_Log("WG_MUSIC scene=%s frames=%llu windows=%zu", stats.scene.c_str(),
+                        static_cast<unsigned long long>(stats.cursor), stats.submittedWindows);
+            }
+            music->leave();
+        }
+        musicFailed = false;
+#endif
         tutorial.cancel();
         narrator.reset();
         voice.reset();
@@ -238,6 +301,9 @@ class WorldView {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
         live.pumpSounds();
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+        updateMusic();
+#endif
         if (!ambient) {
             try {
                 ambient = soundReader.poll();

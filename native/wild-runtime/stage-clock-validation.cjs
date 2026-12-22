@@ -3,13 +3,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const [exe, runtime, engine, output, source, revision] = process.argv.slice(2);
-if (![exe,runtime,engine,output,source].every(p => p && path.isAbsolute(p)) ||
+const [exe, runtime, engine, output, source, revision, music] = process.argv.slice(2);
+if (![exe,runtime,engine,output,source,music].every(p => p && path.isAbsolute(p)) ||
     !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision || ''))
   throw Error('Expected absolute build paths and a full native revision');
 const canonical = fs.realpathSync;
 const stage = path.join(canonical(path.dirname(output)),path.basename(output));
-for (const root of [runtime,engine,source]) {
+for (const root of [runtime,engine,source,music]) {
   const relative = path.relative(canonical(root),stage);
   if (!relative || !(relative.startsWith('..'+path.sep) || path.isAbsolute(relative)))
     throw Error('Stage overlaps existing inputs');
@@ -41,6 +41,7 @@ fs.mkdirSync(path.join(stage,'private-profile'));
 for (const name of ['ambient','defense','licenses','loading','media','tutorial','world',
                     'wild-labs.wgl','wild-menu.wgn','wild-ui.wgu'])
   linkAsset(path.join(runtime,name),path.join(stage,name));
+linkAsset(music,path.join(stage,'gameplay-music'));
 fs.copyFileSync(path.join(runtime,'SDL3.dll'),path.join(stage,'SDL3.dll'));
 fs.copyFileSync(exe,path.join(stage,'wild-clock-validation.exe'));
 fs.cpSync(engine,path.join(stage,'engine'),{recursive:true});

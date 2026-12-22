@@ -23,6 +23,7 @@
 #include "world-view.h"
 #include "loading-screen.h"
 #include "frame-trace.h"
+#include "acquire-trace.h"
 #include "fence-observation.h"
 
 namespace {
@@ -31,16 +32,35 @@ namespace {
 struct SessionTrace {
     std::string path;
     std::unique_ptr<FrameTrace> frames;
+    std::string acquirePath;
+    std::unique_ptr<AcquireTrace> acquire;
     SessionTrace() {
         const char *target = SDL_getenv("WG_FRAME_TRACE");
         if (target && *target) {
             path = target;
             frames = std::make_unique<FrameTrace>();
         }
+        const char *split = SDL_getenv("WG_ACQUIRE_TRACE");
+        if (split && *split) {
+            if (frames && path != split) {
+                acquirePath = split;
+                acquire = std::make_unique<AcquireTrace>();
+            } else {
+                std::fprintf(stderr, "WG_ACQUIRE_TRACE requires a distinct WG_FRAME_TRACE path\n");
+            }
+        }
     }
     ~SessionTrace() {
         if (!frames)
             return;
+        if (acquire) {
+            try {
+                if (!acquire->write(acquirePath.c_str()))
+                    std::fprintf(stderr, "Cannot create acquisition trace: %s\n", acquirePath.c_str());
+            } catch (const std::exception &) {
+                std::fprintf(stderr, "Cannot create acquisition trace: %s\n", acquirePath.c_str());
+            }
+        }
         try {
             if (frames->write(path.c_str(), true))
                 return;
@@ -429,6 +449,9 @@ bool initialize(App &app) {
         return false;
     }
     app.configure();
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    app.world.prepareMusic();
+#endif
     SDL_SetWindowMinimumSize(app.window, 320, 320);
     int w = 0, h = 0;
     if (!SDL_GetWindowSizeInPixels(app.window, &w, &h))
@@ -783,6 +806,7 @@ int main(int argc, char **argv) {
             fail("SDL_AcquireGPUCommandBuffer");
             return 1;
         }
+        const Uint64 commandEnd = trace.acquire ? trace.now() : 0;
         SDL_GPUTexture *target = nullptr;
         Uint32 width = 0, height = 0;
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, app.window, &target, &width, &height)) {
@@ -913,6 +937,9 @@ int main(int argc, char **argv) {
             trace.frames->push({end, loadStart - loopStart, sessionStart - loadStart,
                                 acquireStart - sessionStart, prepareStart - acquireStart,
                                 submitStart - prepareStart, end - submitStart, scene, width, height, pending});
+            if (trace.acquire)
+                trace.acquire->push(end, acquireStart, commandEnd, prepareStart, scene, trip.moving,
+                                    trip.departing);
         }
         if (app.loading.active) {
             app.loading.submitted();

@@ -195,6 +195,7 @@ class GameplayMusicPlayer {
             started_)
             status_ = Status::ended;
     }
+    bool failed() const noexcept { return status_ == Status::failed; }
     Stats stats() {
         uint64_t cursor = stream_ ? position() : 0;
         return {status_,     segments_.size(), submittedWindows_,

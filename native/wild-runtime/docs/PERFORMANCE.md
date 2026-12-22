@@ -247,3 +247,9 @@ Mediana por actualización en un Xeon E3-1270 v2, clang 23.1.8, Release con opti
 | 500 y 1 500 | 1 859 | 9 345,19 µs | 990,98 µs | 2 647 407 | 12 384 |
 
 El recuento separado de solicitudes ordinarias de new y new[] excluye malloc directo, asignaciones con alineación especial y sobrecarga del asignador. En la escena densa bajó de 35 430 a 508 llamadas. Son datos sintéticos de esta operación. La memoria residente, el tiempo de GPU y la cadencia del juego completo requieren mediciones propias.
+
+### Espera de imagen en SDL
+
+Usar WG_FRAME_TRACE y WG_ACQUIRE_TRACE con dos rutas de CSV diferentes. El segundo anillo guarda hasta 16 384 cuadros y se escribe al salir. Unir por end_ns. command_ns mide la obtención del búfer de comandos y swapchain_wait_ns comprende la espera de la imagen y las comprobaciones contiguas. Su suma corresponde a acquire_ns. Son tiempos del hilo de presentación. journey_moving y journey_departing indican si había un viaje de cámara.
+
+En dos recorridos de 1280 × 720 coincidieron los 1256 y 1255 registros respectivamente. En cada uno hubo cuatro cuadros de menú superiores a 50 ms, uno en reposo y tres de ida. La espera ocupó entre 65 y 75 ms frente a menos de 0,002 ms para obtener el búfer. El segundo recorrido, con música en salida simulada, registró además un cuadro de carga de 55,30 ms y uno de mundo de 55,51 ms. El envío ocupó 19,83 y 21,75 ms respectivamente. Estas mediciones no aíslan el coste de la GPU ni el de la música.
