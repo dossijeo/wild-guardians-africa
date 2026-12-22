@@ -80,6 +80,7 @@ export function createRecoveryOracle({
   root.updateMatrixWorld(true);
   binding.capture();
   const recovery = new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface});
+  const pose = new Float32Array(98);
   const palettes = asset.skeleton.skins.map((s) => new Float64Array(s.joints.length * 16));
   let closed = false;
   function sample(age) {
@@ -107,7 +108,7 @@ export function createRecoveryOracle({
               a[12 + r] * inv[offset + c + 3];
       }
     }
-    return {world, palettes, lift: recovery.lift};
+    return {world, palettes, lift: recovery.lift, pose: binding.physicalSnapshot(pose)};
   }
   function close() {
     if (closed) return;

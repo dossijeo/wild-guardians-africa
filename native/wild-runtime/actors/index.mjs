@@ -119,3 +119,5 @@ export {createAnimalFall} from './physics-fall-player.mjs';
 export {decodeAnimalRecoveries} from './physics-recovery-bank.mjs';
 export {createAnimalRecovery} from './physics-recovery-player.mjs';
 export {createGroundedRecovery} from './physics-recovery-ground.mjs';
+export {recoveryRollTarget} from './physics-recovery-roll.mjs';
+export {createRecoveryFollow} from './physics-recovery-follow.mjs';

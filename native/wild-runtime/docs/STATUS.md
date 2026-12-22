@@ -108,6 +108,8 @@
 
 **Incorporación sobre el terreno.** Pasaron 90 comparaciones con la referencia entre las cinco especies sobre un plano y una pendiente sintética. La diferencia máxima de altura fue inferior a 0,00000021 unidades. Quedan por validar el contacto entre animales y los obstáculos del mundo.
 
-**Siguiente lote.** Reconstruir los cuerpos durante la incorporación y comprobar la orientación de giro y el seguimiento cinemático con Rapier. Siguen los contactos sólidos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Seguimiento de la incorporación.** Las cinco especies pasaron 40 comparaciones de postura para 14 cuerpos por animal, 15 pasos cinemáticos de Rapier y 30 cálculos de orientación de giro. La desviación máxima de posición frente al enlace original fue inferior a 0,00000048 unidades. El ensayo cubre el cálculo del objetivo de giro.
+
+**Siguiente lote.** Ejecutar el giro dinámico con Rapier y distinguir el éxito del agotamiento del tiempo. Siguen los contactos sólidos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -138,6 +138,9 @@ export function checkFall({
     assert.deepEqual(palettes, paletteBefore);
     assert.ok(stats.groundContact, 'expected a physical impulse against the ground');
     stats.recovery = checkRecovery({
+      solver,
+      actor,
+      id: 'qa-fall',
       prepared,
       asset,
       base,

@@ -1,3 +1,4 @@
+import {checkFollow} from './physics-recovery-follow-check.mjs';
 import {checkGroundedRecovery} from './physics-recovery-ground-check.mjs';
 import assert from 'node:assert/strict';
 import {
@@ -11,6 +12,9 @@ import {createRecoveryOracle} from './physics-recovery-oracle.mjs';
 
 // Called after solver stepping; snapshots and modelRoot belong to the caller.
 export function checkRecovery({
+  solver,
+  actor,
+  id,
   prepared,
   asset,
   base,
@@ -155,6 +159,27 @@ export function checkRecovery({
     fallen,
     clip,
     prepared,
+  });
+  stats.follow = checkFollow({
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    manifest,
+    bytes,
+    snapshot,
+    time,
+    modelRoot,
+    standing,
+    fallen,
+    clip,
+    prepared,
+    restWorld,
+    captured: frame,
+    solver,
+    actor,
+    id,
   });
   return stats;
 }

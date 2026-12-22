@@ -167,6 +167,12 @@ El reproductor toma el tiempo absoluto desde la caída. Mezcla la postura físic
 
 El ensayo inyecta las mismas superficies en la referencia y el componente independiente. Evalúa nueve instantes por superficie y especie, incluyendo la entrada, el final y un salto atrás. Las dos superficies son analíticas. El ensayo excluye colisiones con otras entidades y obstáculos sólidos.
 
+### Seguimiento cinemático de los cuerpos
+
+`createRecoveryFollow` copia la raíz, las longitudes y las orientaciones capturadas al iniciar la caída. `sample` convierte las matrices de la recuperación a 14 posiciones y orientaciones de cuerpo en una vista reutilizable de 98 valores de 32 bits. `follow` entrega una meta cinemática al simulador. La pose inicial debe estar en otro búfer. El propietario conserva el control del paso común de Rapier y de la vida del actor.
+
+`recoveryRollTarget` obtiene la orientación objetivo y el cambio de rumbo que mantiene el sentido del cuerpo caído. Se contrasta el cálculo con el original para las cinco especies y cinco configuraciones adicionales por especie, con casos a ambos lados del umbral de 0,25. El control de seguimiento compara ocho instantes por especie y verifica los pesos 0, 0,4 y 1 con pasos explícitos de Rapier en terreno plano. La ejecución dinámica del giro se comprueba por separado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
