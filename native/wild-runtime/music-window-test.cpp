@@ -1,7 +1,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include "gameplay-mix-window.h"
+#include "gameplay-mix-queue.h"
 #include <chrono>
 #include <json.hpp>
 #include <iostream>
@@ -63,7 +63,22 @@ void compareMix(const std::string &pack, const std::string &scene, size_t window
         gameplayMixQuantize(123.4f, clipped) != 123 || clipped != 2)
         throw std::runtime_error("PCM saturation");
     const auto start = std::chrono::steady_clock::now();
-    const auto mix = mixGameplayWindow(".", pack, scene, window);
+    GameplayMixQueue queue(std::filesystem::path("."));
+    const GameplayMixQueue::Key key{1, pack, scene, window};
+    if (!queue.begin(1))
+        throw std::runtime_error("mix session");
+    const auto ticket = queue.request(key);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    auto result = queue.take();
+    while (ticket && !result && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        result = queue.take();
+    }
+    if (!ticket || !result || result->ticket != ticket || !(result->key == key))
+        throw std::runtime_error("missing or stale mix");
+    if (!result->window)
+        throw std::runtime_error("mix worker: " + result->error);
+    const auto &mix = *result->window;
     const auto ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     const auto index = nlohmann::json::parse(std::ifstream("index.json"));
@@ -101,10 +116,10 @@ int main(int argc, char **argv) {
     try {
         if ((argc != 3 && argc != 4) || _setmode(_fileno(stdin), _O_BINARY) == -1)
             throw std::runtime_error("expected pack, track and PCM stdin");
-        MediaRuntime mf;
-        if (argc == 3)
+        if (argc == 3) {
+            MediaRuntime mf;
             compareTrack(argv[1], std::stoi(argv[2]));
-        else
+        } else
             compareMix(argv[1], argv[2], std::stoul(argv[3]));
         return 0;
     } catch (const std::exception &e) {

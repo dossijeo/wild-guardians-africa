@@ -21,7 +21,7 @@ inline int16_t gameplayMixQuantize(float v, size_t &clipped) {
 struct GameplayMixWindow {
     std::vector<int16_t> pcm;
     uint64_t startFrame = 0, endFrame = 0;
-    size_t decodedTracks = 0, scratchPeakBytes = 0, clippedSamples = 0;
+    size_t decodedTracks = 0, mutedTracks = 0, scratchPeakBytes = 0, clippedSamples = 0;
     double peakBeforeClip = 0;
 };
 inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &directory, const std::string &pack,
@@ -70,8 +70,10 @@ inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &director
             accum.assign(size_t(out.endFrame - out.startFrame) * 2, 0.f);
         } else if (range.startSample != out.startFrame || range.endSample != out.endFrame)
             throw std::runtime_error("misaligned stems");
-        if (level == 0)
+        if (level == 0) {
+            ++out.mutedTracks;
             continue;
+        }
         ++out.decodedTracks;
         auto pcm = music_window::decode(directory / std::filesystem::u8path(expected), range);
         if (pcm.size() != accum.size())

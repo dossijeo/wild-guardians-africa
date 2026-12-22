@@ -95,6 +95,7 @@ template <class Transport> class SessionOwner {
         checkThread();
         touched_ = true;
         pausedResidue_ = false;
+        hiringBoundaryDay_.reset();
         clock_.resumeBoundary();
     }
     void speed(int n) {
@@ -229,7 +230,7 @@ template <class Transport> class SessionOwner {
         }
         try {
             bool bad = local_->contains("error");
-            bool resumeResidue = false;
+            bool resumeResidue = false, resumeHiring = false;
             double applied = 0;
             if (action_ == "advance" && !bad) {
                 if (local_->contains("advanceUnconfirmed") || !local_->contains("advanceAck"))
@@ -288,6 +289,20 @@ template <class Transport> class SessionOwner {
                 return;
             }
             ++sequence_;
+            if (!bad && action_ == "advance") {
+                // A partial reply at the exact hiring-only pause proves this boundary.
+                hiringBoundaryDay_ =
+                    applied > 0 && applied < sentSeconds_ ? hiringDay(*local_) : std::nullopt;
+            } else if (!bad && hiringBoundaryDay_) {
+                const auto day = *hiringBoundaryDay_;
+                if (action_ == "hire" && hiringAccepted(*local_, day)) {
+                    resumeHiring = true;
+                    hiringBoundaryDay_.reset();
+                } else if (hiringDay(*local_) != hiringBoundaryDay_) {
+                    // A change of day, another pause, or missing fields loses the witness.
+                    hiringBoundaryDay_.reset();
+                }
+            }
             if (action_ != "advance")
                 commandInFlight_ = false;
             Json view = std::move(*local_);
@@ -310,8 +325,13 @@ template <class Transport> class SessionOwner {
                         else
                             clock_.resumeBoundary();
                     }
-                } else
+                } else {
                     clock_.completeCommand();
+                    // Release only the hiring gate. SessionClock still honors manual
+                    // pause and gives queued commands priority over the remaining debt.
+                    if (resumeHiring && state_ == State::Running && clock_.boundaryBlocked())
+                        clock_.resumeBoundary();
+                }
             } else
                 unknown();
             if (state_ == State::Closing)
@@ -363,6 +383,23 @@ template <class Transport> class SessionOwner {
     }
 
   private:
+    static std::optional<int64_t> hiringDay(const Json &reply) {
+        if (!reply.contains("day") || !reply.at("day").is_number_integer() || !reply.contains("hiring") ||
+            reply.at("hiring") != true || !reply.contains("pauses") || !reply.at("pauses").is_array() ||
+            reply.at("pauses").size() != 1 || reply.at("pauses").at(0) != "hiring" ||
+            !reply.contains("result") || !reply.at("result").is_null() || !reply.contains("raid") ||
+            reply.at("raid") != false)
+            return std::nullopt;
+        const auto day = reply.at("day").get<int64_t>();
+        return day > 0 ? std::optional<int64_t>(day) : std::nullopt;
+    }
+    static bool hiringAccepted(const Json &reply, int64_t day) {
+        return reply.contains("day") && reply.at("day").is_number_integer() && reply.at("day") == day &&
+               reply.contains("note") && reply.at("note").is_string() && reply.at("note") == "" &&
+               reply.contains("hiring") && reply.at("hiring") == false && reply.contains("pauses") &&
+               reply.at("pauses").is_array() && reply.at("pauses").empty() && reply.contains("result") &&
+               reply.at("result").is_null() && reply.contains("raid") && reply.at("raid") == false;
+    }
     bool publishView(Json &view) {
         for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
@@ -480,6 +517,7 @@ template <class Transport> class SessionOwner {
     }
     void unknown() {
         pausedResidue_ = false;
+        hiringBoundaryDay_.reset();
         failed_ = true;
         if (clock_.pending() && !clock_.faulted())
             clock_.markUnknown();
@@ -499,5 +537,6 @@ template <class Transport> class SessionOwner {
     std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
     uint64_t lastCommandId_ = 0;
+    std::optional<int64_t> hiringBoundaryDay_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };
