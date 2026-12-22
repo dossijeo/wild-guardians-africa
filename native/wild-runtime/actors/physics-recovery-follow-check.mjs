@@ -1,3 +1,4 @@
+import {checkCycleObstacle} from './physics-cycle-obstacle-check.mjs';
 import {checkRecoveryObstacle} from './physics-recovery-obstacle-check.mjs';
 import {checkSolidRecovery} from './physics-contact-driver-check.mjs';
 import {checkContacts} from './physics-contact-pair-check.mjs';
@@ -150,6 +151,7 @@ export function checkFollow({
       fallen,
       clip,
     });
+    stats.cycleObstacle = checkCycleObstacle({prepared, clip, ref});
     stats.solid = checkSolidRecovery({prepared, ref});
     stats.contacts = checkContacts({prepared, clip, ref});
     stats.pair = checkCycleWorld({prepared, clip, ref});

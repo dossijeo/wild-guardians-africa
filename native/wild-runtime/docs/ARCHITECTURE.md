@@ -221,6 +221,12 @@ El control usa la animación de carrera con una raíz trasladada y girada. Compr
 
 El control usa un obstáculo lateral calculado para cada especie y compara la misma secuencia en plano y pendiente con la incorporación y los contactos de la versión web. Contrasta las matrices mundiales, paletas, elevación y desplazamiento hasta los 4,05 s. No demuestra continuidad entre muestras ni equivale a una medición de rendimiento.
 
+### Contactos en el ciclo compartido
+
+El ciclo acepta `contacts` al dar de alta al animal. El giro elige la orientación de salida antes de aplicar la corrección lateral. La incorporación con animación usa los obstáculos y vecinos actuales. La recuperación de emergencia conserva su recorrido previo. Para iniciar la transición, `createCycleExit` toma la postura final ya corregida y devuelve una copia de la raíz de locomoción desplazada una vez en X y Z. Rechaza contactos sin resolver. El propietario decide cómo incorporar esa propuesta a la navegación.
+
+El escenario de prueba sitúa la pared según la orientación de salida elegida por el giro y el lado inicial de la cadera antes de iniciar los pasos compartidos. Comprueba que el cuerpo sin corregir intersectaría la pared y que el corregido mantiene 15 mm de separación. El segundo animal se incorpora sin animación y sin desplazamiento lateral. Los dos continúan hacia la carrera con un cambio de rumbo. Esta prueba del componente no mide tiempos de renderizado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

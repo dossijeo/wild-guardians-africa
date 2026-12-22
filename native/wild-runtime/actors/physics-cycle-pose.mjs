@@ -5,7 +5,17 @@ import {createRecoveryFollow} from './physics-recovery-follow.mjs';
 
 // Snapshot the current physical pose before constructing either recovery path.
 export function buildRecoveryFollower(options, root, mode) {
-  const {actor, prepared, links, restWorld, captured, standing, surface, clip} = options ?? {};
+  const {
+    actor,
+    prepared,
+    links,
+    restWorld,
+    captured,
+    standing,
+    surface,
+    clip,
+    contacts = null,
+  } = options ?? {};
   const asset = prepared?.asset;
   if (
     !asset ||
@@ -27,7 +37,7 @@ export function buildRecoveryFollower(options, root, mode) {
   const fallen = binding.apply(standing, root, actor.pose).local;
   const recovery =
     mode === 'authored'
-      ? createGroundedRecovery(prepared, clip, standing, fallen, surface)
+      ? createGroundedRecovery(prepared, clip, standing, fallen, surface, contacts)
       : createAnimalRescue({
           prepared,
           links,

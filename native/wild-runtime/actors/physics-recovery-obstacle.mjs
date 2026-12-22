@@ -3,7 +3,7 @@ import {createPhysicsPalette} from './physics-palette.mjs';
 import {createSolidEnvelope} from './physics-solid-envelope.mjs';
 
 // Deterministic lateral obstacle for recovery comparisons only.
-export function createRecoveryObstacle({asset, prepared, standing, modelRoot}) {
+export function createRecoveryObstacle({asset, prepared, standing, modelRoot, entryHip}) {
   const sk = asset?.skeleton,
     nodes = sk?.nodes;
   if (
@@ -35,7 +35,7 @@ export function createRecoveryObstacle({asset, prepared, standing, modelRoot}) {
     frame = {world, local: standing, palettes: palette.update(world)};
   const box = createSolidEnvelope(prepared).sample(frame, true),
     h = world[hip];
-  const reference = {x: h[12], y: h[13], z: h[14]};
+  const reference = entryHip ?? {x: h[12], y: h[13], z: h[14]};
   const right = box.max.x - reference.x >= reference.x - box.min.x;
   // Stay outside the reference even if the body is narrower than 30 cm.
   const far = right ? box.max.x : box.min.x;

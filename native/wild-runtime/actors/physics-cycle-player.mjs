@@ -25,6 +25,7 @@ export function beginRecoveryCycle(options) {
     prepared: options.prepared,
     links: options.links,
     surface: options.surface,
+    contacts: options.contacts ?? null,
     standing: options.standing.map((m) => m.slice()),
     restWorld: options.restWorld.map((m) => m.slice()),
     captured: {lengths: options.captured.lengths.slice(), offsets: options.captured.offsets.slice()},
@@ -53,7 +54,7 @@ export function beginRecoveryCycle(options) {
     phase = mode;
   }
   if (clip) {
-    const preview = buildRecoveryFollower(inputs, root, 'authored');
+    const preview = buildRecoveryFollower({...inputs, contacts: null}, root, 'authored');
     roll = beginAnimalRoll({solver, id, actor, preview, modelRoot: root, options: options.rollOptions});
     root = roll.root;
     yaw = roll.yaw;

@@ -126,6 +126,8 @@ La corrección de cadera ante un obstáculo lateral mantiene 15 mm de separació
 
 La incorporación con un obstáculo lateral pasó 60 comparaciones frente a la referencia en terreno plano y en pendiente. Se verificaron cinco especies y seis instantes por superficie. No quedaron solapamientos en esos instantes. La mayor diferencia en las paletas fue de 1,12 × 10⁻⁶ o menos. El control es del componente aislado.
 
-**Siguiente lote.** Propagar la corrección por el ciclo de recuperación compartido y probar su salida a la marcha. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+El ciclo compartido completa la incorporación junto a una pared y la vuelta a la marcha en cinco especies. En cada pareja se observaron dos finalizaciones únicas en 600 pasos. La salida conservó la postura inicial con diferencias inferiores a 10⁻⁸ y aplicó la corrección una sola vez. Pendiente comprobar dos vecinos físicos próximos entre sí.
+
+**Siguiente lote.** Actualizar los límites de los vecinos durante los pasos de recuperación y comprobar la prioridad y la retirada del vecino. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
