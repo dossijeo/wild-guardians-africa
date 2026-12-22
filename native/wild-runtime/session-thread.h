@@ -30,10 +30,14 @@ template <class Transport> class SessionThread {
     using Factory = std::function<std::unique_ptr<Transport>()>;
     SessionThread(Factory factory, VisualPublication &visual, ResponseEffects &effects, uint64_t session,
                   int initialSpeed = 1, bool initialPaused = false,
-                  std::optional<double> initialBoundaryDebt = std::nullopt)
+                  std::optional<double> initialBoundaryDebt = std::nullopt,
+                  std::optional<ResponseEffects::Json> campaignStart = std::nullopt)
         : visual_(visual), effects_(effects), session_(session), speed_(validSpeed(initialSpeed)),
-          paused_(initialPaused), initialBoundaryDebt_(initialBoundaryDebt),
-          worker_([this, factory = std::move(factory)]() mutable { run(std::move(factory)); }) {}
+          paused_(campaignStart || initialPaused), initialBoundaryDebt_(initialBoundaryDebt),
+          campaign_(campaignStart.has_value()),
+          worker_([this, factory = std::move(factory), start = std::move(campaignStart)]() mutable {
+              run(std::move(factory), std::move(start));
+          }) {}
     SessionThread(const SessionThread &) = delete;
     SessionThread &operator=(const SessionThread &) = delete;
     ~SessionThread() {
@@ -106,8 +110,8 @@ template <class Transport> class SessionThread {
     };
     bool enqueue(Control c) {
         std::lock_guard<std::mutex> l(mu_);
-        if (stop_ || finished_ || phase_ == Phase::Closing || phase_ == Phase::Error ||
-            phase_ == Phase::Closed || queue_.size() >= 16)
+        if ((campaign_ && phase_ == Phase::Starting) || stop_ || finished_ || phase_ == Phase::Closing ||
+            phase_ == Phase::Error || phase_ == Phase::Closed || queue_.size() >= 16)
             return false;
         if (c.kind == Kind::Save) {
             if (commandSlot_)
@@ -123,7 +127,7 @@ template <class Transport> class SessionThread {
         std::lock_guard<std::mutex> l(mu_);
         phase_ = p;
     }
-    void run(Factory factory) noexcept {
+    void run(Factory factory, std::optional<ResponseEffects::Json> start) noexcept {
         try {
             auto transport = factory();
             if (!transport)
@@ -134,6 +138,44 @@ template <class Transport> class SessionThread {
             if (initialBoundaryDebt_ && !owner.restorePausedBoundary(*initialBoundaryDebt_)) {
                 owner.close();
                 throw std::invalid_argument("invalid paused boundary transfer");
+            }
+            if (start) {
+                // No controls are admitted while opening. Only the initial reply
+                // and the terminal can be outstanding, even without a reader.
+                auto cancelStart = [&] {
+                    owner.close();
+                    if (owner.state() == SessionOwner<Transport>::State::Closing) {
+                        effects_.reserveShutdownTail(session_);
+                        owner.flush();
+                        if (owner.state() != SessionOwner<Transport>::State::Closed)
+                            throw std::runtime_error("campaign startup close failed");
+                    }
+                };
+                try {
+                    for (;;) {
+                        {
+                            std::lock_guard<std::mutex> l(mu_);
+                            if (stop_)
+                                break;
+                        }
+                        if (owner.startCampaign(*start)) {
+                            start.reset();
+                            break;
+                        }
+                        std::unique_lock<std::mutex> l(mu_);
+                        cv_.wait_for(l, std::chrono::milliseconds(2), [&] { return stop_; });
+                    }
+                } catch (...) {
+                    cancelStart();
+                    throw;
+                }
+                if (start) {
+                    cancelStart();
+                    std::lock_guard<std::mutex> l(mu_);
+                    phase_ = Phase::Closed;
+                    finished_ = true;
+                    return;
+                }
             }
             ClockStatus lastClock{};
             bool haveClock = false;
@@ -282,6 +324,7 @@ template <class Transport> class SessionThread {
     int speed_;
     bool paused_;
     std::optional<double> initialBoundaryDebt_;
+    const bool campaign_;
     mutable std::mutex mu_;
     std::condition_variable cv_;
     std::deque<Control> queue_;

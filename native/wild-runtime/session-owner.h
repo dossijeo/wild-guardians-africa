@@ -33,6 +33,41 @@ template <class Transport> class SessionOwner {
     }
     SessionOwner(const SessionOwner &) = delete;
     SessionOwner &operator=(const SessionOwner &) = delete;
+    // Before any normal command, on the transport owner thread only.
+    bool startCampaign(const Json &request) {
+        checkThread();
+        if (startupDone_)
+            return true;
+        if (!startupSent_) {
+            if (touched_ || !request.is_object() || request.value("action", "") != "start")
+                throw std::invalid_argument("invalid campaign start");
+            touched_ = true;
+            transport_.send(request.dump());
+            startupSent_ = true;
+        }
+        if (!startupReply_) {
+            std::string raw;
+            if (!transport_.poll(raw))
+                return false;
+            startupReply_ = Json::parse(raw);
+        }
+        if (!startupReply_->is_object())
+            throw std::runtime_error("invalid start response");
+        auto status = effects_.submit(session_, sequence_ + 1, "start", "start", *startupReply_);
+        if (status == ResponseEffects::Status::full)
+            return false;
+        if (status != ResponseEffects::Status::accepted)
+            throw std::runtime_error("start effects rejected");
+        ++sequence_;
+        if (startupReply_->contains("error"))
+            throw std::runtime_error(startupReply_->at("error").get<std::string>());
+        Json view = std::move(*startupReply_);
+        if (!publishView(view))
+            throw std::runtime_error("start visual rejected");
+        startupReply_.reset();
+        startupDone_ = true;
+        return true;
+    }
     bool boundaryBlocked() const {
         checkThread();
         return clock_.boundaryBlocked();
@@ -257,10 +292,7 @@ template <class Transport> class SessionOwner {
             if (!bad && action_ == "tutorialGuide") {
                 clock_.completeCommand();
             } else if (!bad) {
-                for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note",
-                                   "tutorial", "guide", "advanceAck", "advanceUnconfirmed"})
-                    view.erase(field);
-                if (!visual_.publish(session_, sequence_, view.dump())) {
+                if (!publishView(view)) {
                     unknown();
                     return;
                 }
@@ -327,6 +359,12 @@ template <class Transport> class SessionOwner {
     }
 
   private:
+    bool publishView(Json &view) {
+        for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
+                           "guide", "advanceAck", "advanceUnconfirmed"})
+            view.erase(field);
+        return visual_.publish(session_, sequence_, view.dump());
+    }
     static bool validCommand(const Json &j) {
         if (!j.is_object() || !j.contains("action") || !j.at("action").is_string() || j.dump().size() > 8192)
             return false;
@@ -447,6 +485,8 @@ template <class Transport> class SessionOwner {
     Transport &transport_;
     VisualPublication &visual_;
     ResponseEffects &effects_;
+    bool startupSent_ = false, startupDone_ = false;
+    std::optional<Json> startupReply_;
     uint64_t session_, sequence_ = 0, requestId_ = 0;
     std::thread::id owner_;
     SessionClock clock_;

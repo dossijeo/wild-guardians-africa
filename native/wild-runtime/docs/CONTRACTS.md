@@ -137,3 +137,11 @@ Los proyectores de riego, siembra y cosecha comparten los índices de tareas y o
 ## Planificación del tutorial en el hilo de sesión
 
 Al construir TutorialScheduler con el consumidor de efectos, ambos comparten sesión, lectura y flujo. El planificador selecciona y admite una orden. El consumidor registra una vez la solicitud aceptada y resuelve el ticket al aplicar el lote. El anfitrión llama a complete con la identidad de la orden aplicada, sin aportar otra proyección. Un resultado sin confirmar, una consulta ajena o un intento fallido de guardar el perfil no autorizan la finalización. Los avances temporales pertenecen al propietario de sesión. El modo independiente conserva la planificación anterior.
+
+## Arranque y entrega en pruebas
+
+openCampaignSession abre LivePipe en el hilo de sesión. El dueño envía start una sola vez. Las órdenes y los cambios de reloj se admiten a partir de Running, con el reloj inicialmente en pausa. La primera respuesta tiene secuencia 1 e identidad start. Los identificadores cmd:N son independientes de la secuencia de efectos. Una respuesta de rechazo queda en el canal de efectos y el hilo informa del error sin publicar una vista inicial.
+
+La presentación conserva un único lote hasta que los consumidores hayan terminado. ThreadTutorialController recibe el lote por movimiento, presta su contenido a AudioEffectsConsumer y gestiona la entrega de tutorial y guía. Si falla el guardado del progreso, conservar el lote y reintentar. El audio marca cada secuencia antes de emitirla para evitar repeticiones. Solo tras completar la entrega se confirma la cola con ack y se libera el lote con released. La orden del jugador se retira de la cola local únicamente con userAdmitted. El resultado admitted indica que se ha enviado una acción interna de guía o tutorial.
+
+LiveWorld puede proyectar la última vista y omitir las intermedias. Cada sesión recibe el terreno y el poblado correspondientes. La primera pose de una partida prescinde de las posiciones anteriores. Los efectos de audio, perfil, guardado y avisos viajan por separado. Estas rutas siguen en pruebas con el proceso real y con dobles de transporte y audio.

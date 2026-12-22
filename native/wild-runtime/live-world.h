@@ -10,6 +10,7 @@
 #include "tutorial-pause.h"
 #include "guide-query.h"
 #include "session-command-adapter.h"
+#include "visual-publication.h"
 #include <cstdlib>
 #include <json.hpp>
 #include <optional>
@@ -77,6 +78,7 @@ class LiveWorld {
     std::optional<TutorialDismiss> pendingDismiss;
     bool profileAvailable = true;
     size_t units = 0;
+    uint64_t projectedSession = 0, projectedSequence = 0;
     void message(LiveHud &h, const char *es, const char *en, float duration = 3) {
         h.message = english ? en : es;
         h.saveConfirmation = false;
@@ -191,46 +193,19 @@ class LiveWorld {
         after.push_back(spirit);
         effects.push_back({"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, age, 2.2f, tx, ty, tz});
     }
-    void receive(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j) {
-        auto &h = controls.live;
-        if (j.contains("error"))
-            throw std::runtime_error(j.at("error").get<std::string>());
-        applyTutorial(j);
-        const auto note = j.value("note", "");
-        if (sent != "advance" || !note.empty())
-            SDL_Log("Campaign %s day=%d time=%.2f actors=%zu note=%s", sent.c_str(), j.at("day").get<int>(),
-                    j.at("time").get<double>(), j.at("actors").size(), note.c_str());
-        game.day = j.at("day");
-        game.time = j.at("time");
-        game.nights = j.at("nights");
-        game.money = int(j.at("money").get<double>());
-        h.energy = j.at("energy");
-        game.workers = j.at("workers");
-        h.youngWage = j.at("wages").at(0);
-        h.olderWage = j.at("wages").at(1);
-        h.hiring = j.at("hiring");
-        h.center = j.at("center");
-        h.extra = j.at("extra");
-        const bool previousRaid = h.raid;
-        h.raid = j.at("raid");
-        defense(h, frame, j.at("defense"));
-        if (previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
-            SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
-                    game.day, game.time, h.beasts.size(), h.speed,
-                    static_cast<unsigned long long>(SDL_GetTicksNS()));
+    void applyAudioEffects(const Json &j, const WorldCamera &camera) {
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues"))
                 sounds.play(cue.get<std::string>());
         if (j.contains("waterAudio"))
-            applyWater(j.at("waterAudio"), controls.camera);
+            applyWater(j.at("waterAudio"), camera);
         if (j.contains("sowAudio"))
-            applyWater(j.at("sowAudio"), controls.camera);
+            applyWater(j.at("sowAudio"), camera);
         if (j.contains("harvestAudio"))
-            applyWater(j.at("harvestAudio"), controls.camera);
-        const auto at = j.at("elapsed").get<double>();
-        period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
-        elapsed = at;
-        h.active = true;
+            applyWater(j.at("harvestAudio"), camera);
+    }
+    void applyResultEffects(WorldControls &controls, const Json &j, const std::string &note) {
+        auto &h = controls.live;
         if (sent != "advance" && (!tutorialEnabled || queued.is_null()))
             h.busy = false;
         if (sent == "extra" && note.empty())
@@ -281,6 +256,44 @@ class LiveWorld {
             h.paused = true;
             message(h, "Campaña detenida. Consulta Información", "Campaign stopped. Open Information", 60);
         }
+    }
+    void receiveImpl(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j,
+                     bool visualOnly) {
+        auto &h = controls.live;
+        if (!visualOnly && j.contains("error"))
+            throw std::runtime_error(j.at("error").get<std::string>());
+        if (!visualOnly)
+            applyTutorial(j);
+        const auto note = visualOnly ? std::string{} : j.value("note", "");
+        if (!visualOnly && (sent != "advance" || !note.empty()))
+            SDL_Log("Campaign %s day=%d time=%.2f actors=%zu note=%s", sent.c_str(), j.at("day").get<int>(),
+                    j.at("time").get<double>(), j.at("actors").size(), note.c_str());
+        game.day = j.at("day");
+        game.time = j.at("time");
+        game.nights = j.at("nights");
+        game.money = int(j.at("money").get<double>());
+        h.energy = j.at("energy");
+        game.workers = j.at("workers");
+        h.youngWage = j.at("wages").at(0);
+        h.olderWage = j.at("wages").at(1);
+        h.hiring = j.at("hiring");
+        h.center = j.at("center");
+        h.extra = j.at("extra");
+        const bool previousRaid = h.raid;
+        h.raid = j.at("raid");
+        defense(h, frame, j.at("defense"));
+        if (!visualOnly && previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
+            SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
+                    game.day, game.time, h.beasts.size(), h.speed,
+                    static_cast<unsigned long long>(SDL_GetTicksNS()));
+        if (!visualOnly)
+            applyAudioEffects(j, controls.camera);
+        const auto at = j.at("elapsed").get<double>();
+        period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
+        elapsed = at;
+        h.active = true;
+        if (!visualOnly)
+            applyResultEffects(controls, j, note);
         before = visible;
         after.clear();
         for (const auto &a : j.at("actors")) {
@@ -306,14 +319,14 @@ class LiveWorld {
                 break;
             }
             if (std::isfinite(actor.y))
-                after.push_back(actor);
+                after.push_back(std::move(actor));
         }
         summon(j.at("gesture"), frame);
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's
         // structures and living plants change between consecutive commands.
         auto placed = j.at("placed");
-        if ((sent == "recommended" || sent == "center") && note.empty()) {
+        if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
             for (const auto &s : placed.at("structures"))
                 if (s.at("kind") == "center" && s.at("status") == "intact") {
                     controls.focusCenter(s.at("x").get<float>(), s.at("z").get<float>());
@@ -335,6 +348,14 @@ class LiveWorld {
             frame.night = 0;
         if (frame.night > .9999f)
             frame.night = 1;
+    }
+    void receive(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j) {
+        receiveImpl(game, frame, controls, j, false);
+    }
+    void countVillageUnits(const WorldFrame &frame) {
+        units = 0;
+        while (units < frame.items.size() && frame.items[units].mesh.rfind("unit:", 0) == 0)
+            ++units;
     }
     void interpolate(const WorldFrame &frame, float dt) {
         blend = std::min(1.f, blend + dt / period);
@@ -382,6 +403,29 @@ class LiveWorld {
 
   public:
     TutorialPresentation reading;
+    // View identity must come from the same publication/session selected by the
+    // caller. This consumes no ordered effects and ignores duplicate/older views.
+    bool projectPublished(Campaign &game, WorldFrame &frame, WorldControls &controls,
+                          const VisualPublication &source, const VisualPublication::View &view,
+                          uint64_t session) {
+        if (!view || !view->latest || !session || view->session != session ||
+            view->latest->session != session || !source.isCurrent(view) || !view->latest->sequence ||
+            session < projectedSession ||
+            (session == projectedSession && view->latest->sequence <= projectedSequence))
+            return false;
+        const auto json = Json::parse(view->latest->payload);
+        if (session != projectedSession) {
+            // Actor ids restart with each campaign. Never interpolate from an old world.
+            visible.clear();
+            elapsed = 0;
+            countVillageUnits(frame);
+        }
+        receiveImpl(game, frame, controls, json, true);
+        projectedSession = session;
+        projectedSequence = view->latest->sequence;
+        return true;
+    }
+    void interpolatePublished(const WorldFrame &frame, float dt) { interpolate(frame, dt); }
     std::optional<GuideTarget> guideTarget() const { return guide.target(); }
     bool sessionStopped() const { return stopped; }
     bool sessionPaused() const { return authorityPaused; }
@@ -455,9 +499,7 @@ class LiveWorld {
         profile = std::move(storage);
         const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
         tutorialEnabled = tutorialFlag && std::string(tutorialFlag) == "1";
-        units = 0;
-        while (units < frame.items.size() && frame.items[units].mesh.rfind("unit:", 0) == 0)
-            ++units;
+        countVillageUnits(frame);
         auto s = Json::parse(game.snapshot);
         h = {};
         h.available = units > 0 && s.at("result").is_null() && s["workerPhysicsCheckpoint"].is_null() &&

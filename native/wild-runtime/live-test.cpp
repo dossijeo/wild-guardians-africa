@@ -5,7 +5,9 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
-#include "session-thread.h"
+#include "campaign-session.h"
+#include "audio-effects-consumer.h"
+#include "thread-tutorial-controller.h"
 #include "guide-tutorial-effects-consumer.h"
 #include "field-audio-dispatch.h"
 #include "session-command-adapter.h"
@@ -321,29 +323,98 @@ static void test() {
     auto skippedGuide = run(host, {{"action", "tutorialGuide"}, {"toolKind", "center"}});
     check(skippedGuide.at("guide").at("target").is_null(), "Skipped tutorial fabricated guide");
     host.close();
+    auto waitUntil = [](auto ready) {
+        const auto deadline = SDL_GetTicks() + 15000;
+        while (!ready()) {
+            check(SDL_GetTicks() < deadline, "Thread response timeout");
+            SDL_Delay(1);
+        }
+    };
+    {
+        ResponseEffects events(1);
+        VisualPublication views;
+        auto engine = openCampaignSession(
+            views, events, 9,
+            {{"action", "start"},
+             {"snapshot", fresh.snapshot},
+             {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "en"}}}});
+        using T = SessionThread<LivePipe>;
+        waitUntil([&] { return engine->status().phase != T::Phase::Starting; });
+        check(engine->status().phase == T::Phase::Running, "English startup failed");
+        TutorialPresentation reading;
+        TutorialFlow flow;
+        using Controller = ThreadTutorialController;
+        Controller controller(9, "en", reading, flow);
+        int writes = 0;
+        auto receive = [&](uint64_t seq, const char *action, bool retry = false) {
+            waitUntil([&] { return events.pending() || engine->status().phase != T::Phase::Running; });
+            auto b = events.take();
+            check(b && b->sequence == seq && b->action == action && controller.adopt(std::move(*b)),
+                  "English batch identity");
+            if (retry) {
+                check(controller.apply([](auto, auto, const auto &) { return false; }) ==
+                              Controller::Delivery::retryProfile &&
+                          reading.waiting() && !controller.takeOutcome(),
+                      "Premature tutorial completion");
+            }
+            check(controller.apply([&](auto, auto, const auto &) {
+                ++writes;
+                return true;
+            }) == Controller::Delivery::ready,
+                  "English tutorial delivery");
+            check(events.ack(9, seq) && controller.released(9, seq), "English release");
+        };
+        receive(1, "start");
+        check(reading.view() && reading.view()->language == "en" &&
+                  reading.view()->id == "basic.introduction",
+              "English introduction");
+        auto ticket = reading.dismiss(false);
+        const Json user = {{"action", "recommended"}};
+        check(ticket && controller.queueDismiss(*ticket) &&
+                  controller.dispatch(*engine, 1, {}, user) == Controller::Dispatch::admitted,
+              "Prioritize dismissal");
+        receive(2, "tutorialDismiss", true);
+        auto result = controller.takeOutcome();
+        check(result && result->accepted.value_or(false) && writes == 1 && !reading.waiting(),
+              "Retry lost tutorial result");
+        bool sent = false;
+        for (uint64_t id = 2; id <= 4 && !sent; ++id) {
+            auto d = controller.dispatch(*engine, id, {}, user);
+            sent = d == Controller::Dispatch::userAdmitted;
+            check(sent || d == Controller::Dispatch::admitted, "User command dropped");
+            receive(id + 1, sent ? "recommended" : id == 2 ? "tutorialPresent" : "tutorialUpdate");
+        }
+        check(sent, "Deferred command starvation");
+        auto view = views.read(9);
+        check(view && Json::parse(view->latest->payload).at("center") == true,
+              "Latest view lost confirmed center");
+        engine->requestStop();
+        waitUntil([&] { return engine->joinIfFinished(); });
+        check(engine->status().phase == T::Phase::Closed, "English shutdown");
+    }
     // Open and operate the real host only on its session thread. The clock stays
     // paused so this also tests operation without a single visual snapshot read.
     {
         ResponseEffects events(1);
         VisualPublication views;
         using Thread = SessionThread<LivePipe>;
-        Thread session(
-            [&] {
-                auto pipe = std::make_unique<LivePipe>();
-                pipe->open();
-                run(*pipe, {{"action", "start"},
-                            {"snapshot", fresh.snapshot},
-                            {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
-                return pipe;
-            },
-            views, events, 8, 1, true);
-        auto waitUntil = [](auto ready) {
-            const auto deadline = SDL_GetTicks() + 15000;
-            while (!ready()) {
-                check(SDL_GetTicks() < deadline, "Thread response timeout");
-                SDL_Delay(1);
+        auto engine = openCampaignSession(
+            views, events, 8,
+            {{"action", "start"},
+             {"snapshot", fresh.snapshot},
+             {"tutorial", {{"enabled", true}, {"seen", Json::array()}, {"language", "es"}}}});
+        auto &session = *engine;
+        struct Listener {
+            int purchases = 0, stops = 0;
+            void cue(const std::string &name) {
+                if (name == "ui_buy")
+                    ++purchases;
             }
-        };
+            void field(const std::string &, const std::string &, const std::string &, const std::string &,
+                       float) {}
+            void close() { ++stops; }
+        } listener;
+        AudioEffectsConsumer audio(8);
         waitUntil([&] { return session.status().phase != Thread::Phase::Starting; });
         check(session.status().phase == Thread::Phase::Running, "Session failed to open");
         uint64_t id = 0;
@@ -361,13 +432,18 @@ static void test() {
         auto receiveBatch = [&](const std::string &action) {
             waitUntil([&] { return events.pending() || session.status().phase != Thread::Phase::Running; });
             auto batch = events.take();
-            check(batch && batch->requestId == "cmd:" + std::to_string(id) && batch->action == action &&
-                      batch->sequence == id,
+            check(batch && batch->requestId == (id ? "cmd:" + std::to_string(id) : "start") &&
+                      batch->action == action && batch->sequence == id + 1,
                   "Owner command result identity");
             for (const auto &item : batch->events)
                 check(item.at("type") != "error" && item.value("note", std::string{}).empty(),
                       "Unexpected command failure");
             check(combined.adopt(std::move(*batch)), "Adopt live batch");
+            check(audio.apply(*combined.batch(), 0, 0, listener).status ==
+                          AudioEffectsConsumer::Status::applied &&
+                      audio.apply(*combined.batch(), 0, 0, listener).status ==
+                          AudioEffectsConsumer::Status::duplicate,
+                  "Audio delivered twice");
             const auto delivery = combined.apply(persist);
             check(delivery.status == GuideTutorialEffectsConsumer::Status::ready &&
                       delivery.guide == GuideEffectsConsumer::Apply::applied,
@@ -377,7 +453,14 @@ static void test() {
             for (const auto &event : combined.batch()->events)
                 if (event.at("type") != "save")
                     observed.push_back(event);
-            check(events.ack(8, id) && combined.released(8, id), "Owner effect acknowledgement");
+                else {
+                    check(action == "save" && Json::parse(event.at("value").get_ref<const std::string &>())
+                                                      .at("workers")
+                                                      .size() == 2,
+                          "Invalid threaded save");
+                    observed.push_back({{"type", "save"}, {"value", true}});
+                }
+            check(events.ack(8, id + 1) && combined.released(8, id + 1), "Owner effect acknowledgement");
             return observed;
         };
         auto execute = [&](const Json &request) {
@@ -390,6 +473,10 @@ static void test() {
                        item.value("field", std::string{}) == field;
             });
         };
+        receiveBatch("start");
+        check(reading.view() && reading.view()->id == "basic.introduction" &&
+                  reading.view()->language == "es",
+              "Lost initial tutorial");
         execute({{"action", "tutorialPresent"}});
         execute({{"action", "tutorialUpdate"}});
         auto ticket = reading.dismiss(false);
@@ -437,12 +524,16 @@ static void test() {
         controls.pointX = planted.at("x");
         controls.pointZ = planted.at("z");
         controls.crop = 0;
+        const auto beforeBuy = listener.purchases;
         auto purchase = act("plant");
+        check(listener.purchases == beforeBuy + 1, "Duplicate or missing purchase");
         check(has(purchase, "cue", "ui_buy") && has(purchase, "transition", true, "hiring"), "Owner plant");
         controls.crew = {1, 0, 0, 1};
         check(reading.view() && reading.view()->id == "basic.hiring", "Thread hiring narration");
         check(has(act("hire"), "transition", false, "hiring"), "Owner hire");
         check(reading.view() && reading.view()->id == "basic.work", "Thread work narration");
+        const auto savedEvents = act("save");
+        check(has(savedEvents, "save", true), "Save rejected");
         session.requestStop();
         waitUntil([&] { return session.joinIfFinished(); });
         check(session.status().phase == Thread::Phase::Closed, "Owner thread failed to close");
@@ -452,6 +543,10 @@ static void test() {
               "Final clock");
         check(end && combined.adopt(std::move(*end)), "Adopt terminal");
         const auto terminalId = combined.batch()->sequence;
+        check(audio.apply(*combined.batch(), 0, 0, listener).status ==
+                      AudioEffectsConsumer::Status::applied &&
+                  listener.stops == 1,
+              "Audio teardown");
         check(combined.apply(persist).status == GuideTutorialEffectsConsumer::Status::ready &&
                   combined.tutorial().closed() && guideResults.closed() &&
                   has(combined.batch()->events, "sessionClosed", "normal") && events.ack(8, terminalId) &&
