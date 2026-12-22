@@ -55,7 +55,7 @@ const oracle = await build({
   export {ATTACK} from './src/simulation/guardian-combat.js';
   export {captureAnimalImpact, restoreAnimalImpact, applyAnimalImpact, impactResponse} from './src/rendering/animal-impact.js';
   export {BeastRagdollBinding} from './src/rendering/beast-ragdoll-binding.js';
-  export {RAGDOLL_LINKS} from './src/simulation/beast-ragdoll.js';
+  export {RAGDOLL_LINKS, BeastRagdollSolver} from './src/simulation/beast-ragdoll.js';
   export {clone} from 'three/addons/utils/SkeletonUtils.js';
   export {workerPose} from './src/rendering/worker-actions.js';
   export {animalPose, applyAnimalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
@@ -85,7 +85,9 @@ const oracle = await build({
 });
 const lib = {};
 new Function('module', 'exports', 'require', oracle.outputFiles[0].text)(lib, {}, tooling);
-const ref = lib.exports;
+const R = tooling('@dimforge/rapier3d-compat');
+await R.init();
+const ref = {...lib.exports, R};
 const config = {
   workers: JSON.parse(readFileSync(join(root, 'public/content/worker-actions.json'), 'utf8')),
   animals: ref.ANIMAL_ACTIONS.animals,

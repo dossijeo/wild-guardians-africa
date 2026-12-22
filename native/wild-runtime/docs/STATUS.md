@@ -102,6 +102,8 @@
 
 **Transferencia de poses físicas.** Cinco especies, diez capturas y treinta pruebas de mezcla entre animación y postura física. Se verificaron los formatos de 32 y 64 bits, la conservación de los datos de entrada y la restauración de la animación original. La desviación máxima por componente de matriz fue inferior a 0,00000093. El ensayo usa desplazamientos y giros controlados.
 
-**Siguiente lote.** Ejercitar las caídas con el simulador Rapier original. Siguen la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Caídas con Rapier.** Las cinco especies completaron 150 pasos por caída con impulso de contacto contra el suelo. En 60 comparaciones de pose, la diferencia máxima por componente frente al enlace original quedó por debajo de 0,00000067. Se verificaron también el límite de capacidad y la reutilización segura de identificadores. Estos controles usan el componente aislado.
+
+**Siguiente lote.** Recuperar los clips originales de incorporación y su mezcla con la caída. Siguen el apoyo en terreno, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -149,6 +149,12 @@ El primer ajuste ordinario guarda los índices extremos por modelo preparado. Ot
 
 `createBodyBinding(asset, links, restWorld)` proporciona `bind(local, captured)` y `apply(local, modelRoot, snapshot, weight)`. El primero conserva los datos de la captura y la postura de los huesos sin cuerpo físico. El segundo admite instantáneas de 32 o 64 bits y mezcla ambas posturas en un recorrido de padres a hijos. Solo la pelvis recibe la traslación física. Las matrices locales y mundiales devueltas pertenecen a la instancia y se reutilizan. La animación de entrada permanece intacta.
 
+### Caídas con el simulador compartido
+
+`createAnimalFall(prepared, links, restWorld)` captura la pose animada, ajusta los colisionadores y registra al animal en el simulador que recibe en `begin`. El propietario del mundo conserva el reloj, avanza todos los cuerpos y libera el simulador. `sample` reutiliza las matrices de salida y solo lee la pose física del actor registrado. `release` comprueba la identidad del actor antes de retirarlo, incluso cuando el identificador ya se ha reasignado. El componente funciona sin Three.js y sin acceso al dispositivo gráfico.
+
+El ensayo inyecta `BeastRagdollSolver` con Rapier, un suelo plano y una postura de carrera desplazada y girada. Exige impulso de contacto positivo y compara matrices mundiales y paletas con el enlace original a los pasos 0, 30, 90 y 150, con influencia física del 0 %, 40 % y 100 %. Ambos enlaces reciben la misma trayectoria. La prueba cubre la transferencia de la simulación al esqueleto. Quedan por medir el coste y el comportamiento en partida.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

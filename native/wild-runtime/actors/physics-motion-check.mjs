@@ -1,3 +1,5 @@
+import {checkFall} from './physics-fall-check.mjs';
+import {createFallOracle} from './physics-fall-oracle.mjs';
 import {createBodySnapshot, createBodyBinding} from './index.mjs';
 import {checkBody} from './physics-body-check.mjs';
 import {createColliderFit} from './index.mjs';
@@ -5,7 +7,7 @@ import {checkColliders} from './physics-collider-check.mjs';
 import {createRagdollCapture} from './index.mjs';
 import {checkRagdoll} from './physics-ragdoll-check.mjs';
 import {checkImpact} from './physics-impact-check.mjs';
-import {prepareAnimalBase, createAnimalBase} from './index.mjs';
+import {createAnimalFall, prepareAnimalBase, createAnimalBase} from './index.mjs';
 import {checkBase} from './physics-base-check.mjs';
 import {createWalkPlayer} from './index.mjs';
 import {checkWalk} from './physics-walk-check.mjs';
@@ -317,6 +319,18 @@ export function checkPhysicsMotion({
     createRagdollCapture,
     createBodySnapshot,
     createBodyBinding,
+  });
+  result.fall = checkFall({
+    prepared: prepareAnimalBase(asset, species, ref.ANIMAL_ACTIONS.animals, ref.ACTOR_CONTACT_MASKS),
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    createPhysicsPlayer,
+    createPhysicsPalette,
+    createAnimalFall,
+    createFallOracle,
   });
   return result;
 }
