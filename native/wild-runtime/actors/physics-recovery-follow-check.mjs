@@ -1,3 +1,4 @@
+import {checkCycleWorld} from './physics-cycle-world-check.mjs';
 import {checkCycle} from './physics-cycle-check.mjs';
 import {checkDynamicRoll} from './physics-roll-check.mjs';
 import assert from 'node:assert/strict';
@@ -130,6 +131,7 @@ export function checkFollow({
       species,
       ref,
     });
+    stats.pair = checkCycleWorld({prepared, clip, ref});
     stats.cycle = checkCycle(
       {
         base,

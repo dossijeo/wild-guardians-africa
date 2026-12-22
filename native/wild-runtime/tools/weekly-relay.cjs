@@ -47,6 +47,24 @@ function remaining(data,now){
   return 100-Math.max(...windows.map(w=>w.usedPercent));
 }
 
+// Astra waits in the requesting turn. Never treat a file as a delivered message.
+// Check local state only while waiting, then recheck the weekly limit on return.
+async function join(dir,id,timeoutMs){
+  if(!id||!Number.isSafeInteger(timeoutMs)||timeoutMs<0||timeoutMs>120000)throw Error('Invalid join');
+  const end=performance.now()+timeoutMs;
+  for(;;){
+    const value=run(dir,['status']);
+    if(!value.startsWith('{'))return value;
+    const b=JSON.parse(value);
+    if(b.batch!==id)throw Error('stale batch');
+    if(b.state!=='working')return b.state;
+    const remaining=end-performance.now();
+    const ready=!b.missing.length&&!b.locks.length;
+    if(ready||remaining<=0)return JSON.stringify({...b,action:ready?'READY':'CHECK'});
+    await new Promise(resolve=>setTimeout(resolve,Math.min(1000,remaining)));
+  }
+}
+
 // Opt in at the local entry point. Keep the synchronous relay usable in tests.
 async function guarded(dir,args,query=readLimits){
   const [cmd='status']=args;
@@ -60,7 +78,12 @@ async function guarded(dir,args,query=readLimits){
     return left===null?'QUOTA_UNKNOWN':'QUOTA_STOP';
   }
   if(cmd==='budget')return JSON.stringify({weeklyRemaining:left,reserve:2});
-  return run(dir,args);
+  if(cmd==='join'){
+    const result=await join(dir,args[1],Number(args[2]??90000));
+    const budget=await guarded(dir,['budget'],query);
+    return budget.startsWith('{')?result:budget;
+  }
+  return run(dir,args,Date.now(),cmd!=='finish');
 }
 
 module.exports={guarded,remaining,readLimits};

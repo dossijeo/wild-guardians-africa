@@ -118,6 +118,8 @@
 
 La salida de la recuperación hacia la carrera pasa 135 comparaciones en cinco especies. Se verifican el cambio de rumbo, el desplazamiento de la raíz y la reutilización de los datos de entrada. La mayor diferencia en las matrices de deformación es inferior a 3,31 × 10⁻⁷. Prueba aislada del componente, sin medir todavía la fluidez del juego.
 
-**Siguiente lote.** Reloj común de recuperación para varios animales en un mismo mundo físico. Siguen los contactos sólidos, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+El reloj compartido pasa la recuperación simultánea de dos animales en las cinco especies. Con cadencia constante y variable se obtienen 600 pasos en diez segundos, dos finalizaciones únicas y las mismas poses físicas finales. Falta medir el coste durante la partida. El coordinador ya puede recoger los informes sin mensajes entre hilos.
+
+**Siguiente lote.** Contactos con obstáculos y otros animales durante la recuperación. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

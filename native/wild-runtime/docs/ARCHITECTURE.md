@@ -197,6 +197,12 @@ El anfitrión llama a `beforeStep` para preparar la meta, avanza una única vez 
 
 El control conjunto compara cada matriz mundial y de deformación con `BeastRecoveryExit` de la web. Cubre cinco especies, tres vías de recuperación y nueve muestras por vía, incluidos giros de −2,8 y 3,05 radianes. Invalida los datos temporales tras capturar la postura y comprueba la integridad de las entradas en cada muestra. Three.js sigue en la referencia de prueba y en la autoridad actual. La biblioteca aislada todavía no sustituye a esa autoridad.
 
+### Reloj común de recuperación
+
+`createCycleWorld(solver)` prepara todos los ciclos activos antes del único paso físico compartido y recoge sus poses al terminarlo. El propietario conserva los cuerpos y decide cuándo retirarlos. Cada ciclo entrega su última pose y raíz una sola vez. Un paso externo detectado o un error durante el avance invalida la instancia para evitar ejecutar dos veces una actualización parcial.
+
+`createFixedStep` procesa hasta ocho pasos por llamada y conserva el tiempo pendiente. Se puede recuperar el retraso con `advance(0, tick)`. El control con Rapier compara dos animales de la misma especie separados 12 m, uno con animación y otro con recuperación procedural, sobre suelo plano. Quedan por validar el contacto entre ambos y el coste real en pantalla.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
