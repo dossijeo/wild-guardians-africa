@@ -13,6 +13,7 @@ export function createRecoveryOracle({
   surface,
   rescue = false,
   capturedRoot = modelRoot,
+  contacts = null,
 }) {
   if (
     !base ||
@@ -84,9 +85,47 @@ export function createRecoveryOracle({
   root.matrix.fromArray(modelRoot);
   root.matrixWorldNeedsUpdate = true;
   root.updateMatrixWorld(true);
+  let solidContacts = null;
+  if (contacts !== null) {
+    if (
+      rescue ||
+      typeof ref.BakedSolidContacts !== 'function' ||
+      !contacts.reference ||
+      !Array.isArray(contacts.solids)
+    )
+      throw TypeError('Invalid solid contacts');
+    const reference = contacts.reference;
+    if (!Number.isFinite(reference.x) || !Number.isFinite(reference.y) || !Number.isFinite(reference.z))
+      throw TypeError('Invalid contact reference');
+    for (const box of contacts.solids) {
+      if (
+        !box?.min ||
+        !box?.max ||
+        !Number.isFinite(box.min.x) ||
+        !Number.isFinite(box.min.y) ||
+        !Number.isFinite(box.min.z) ||
+        !Number.isFinite(box.max.x) ||
+        !Number.isFinite(box.max.y) ||
+        !Number.isFinite(box.max.z) ||
+        box.min.x > box.max.x ||
+        box.min.y > box.max.y ||
+        box.min.z > box.max.z ||
+        (box.active !== undefined && typeof box.active !== 'function')
+      )
+        throw TypeError('Invalid contact box');
+    }
+    solidContacts = new ref.BakedSolidContacts(binding, contacts.solids);
+    const actual = solidContacts.reference;
+    if (
+      Math.abs(actual.x - reference.x) > 1e-5 ||
+      Math.abs(actual.y - reference.y) > 1e-5 ||
+      Math.abs(actual.z - reference.z) > 1e-5
+    )
+      throw Error('Contact standing reference mismatch');
+  }
   const recovery = rescue
     ? new ref.BeastRecovery(binding, snapshot, {surface})
-    : new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface});
+    : new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface, solidContacts});
   const pose = new Float32Array(98);
   const palettes = asset.skeleton.skins.map((s) => new Float64Array(s.joints.length * 16));
   let closed = false;
@@ -95,6 +134,7 @@ export function createRecoveryOracle({
     if (!Number.isFinite(age) || age < 0) throw TypeError('Invalid recovery age');
     recovery.restore();
     recovery.age = 0;
+    if (solidContacts) solidContacts.unresolved = 0;
     root.updateMatrixWorld(true);
     recovery.apply(age);
     root.updateMatrixWorld(true);
@@ -115,7 +155,15 @@ export function createRecoveryOracle({
               a[12 + r] * inv[offset + c + 3];
       }
     }
-    return {world, palettes, lift: recovery.lift, pose: binding.physicalSnapshot(pose)};
+    const correction = recovery.horizontalCorrection;
+    return {
+      world,
+      palettes,
+      lift: recovery.lift,
+      pose: binding.physicalSnapshot(pose),
+      horizontalCorrection: {x: correction?.x ?? 0, y: correction?.y ?? 0, z: correction?.z ?? 0},
+      unresolved: solidContacts?.unresolved ?? 0,
+    };
   }
   function close() {
     if (closed) return;

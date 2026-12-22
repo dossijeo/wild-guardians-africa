@@ -124,6 +124,8 @@ El cálculo de contactos pasa las cinco especies. El desplazamiento ante una caj
 
 La corrección de cadera ante un obstáculo lateral mantiene 15 mm de separación en las cinco especies. Se comprobaron también los vecinos, los obstáculos inactivos y la integridad de las entradas con una pose de carrera. Aún falta comprobar la secuencia completa de incorporación sobre pendientes.
 
-**Siguiente lote.** Aplicar la corrección durante la incorporación y contrastar la secuencia con el modelo web. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+La incorporación con un obstáculo lateral pasó 60 comparaciones frente a la referencia en terreno plano y en pendiente. Se verificaron cinco especies y seis instantes por superficie. No quedaron solapamientos en esos instantes. La mayor diferencia en las paletas fue de 1,12 × 10⁻⁶ o menos. El control es del componente aislado.
+
+**Siguiente lote.** Propagar la corrección por el ciclo de recuperación compartido y probar su salida a la marcha. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

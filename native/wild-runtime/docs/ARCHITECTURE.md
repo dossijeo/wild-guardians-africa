@@ -215,6 +215,12 @@ El control conjunto compara cada matriz mundial y de deformación con `BeastReco
 
 El control usa la animación de carrera con una raíz trasladada y girada. Comprueba el lado de salida, la separación lateral, la reconstrucción de paletas y la conservación de la entrada. La simulación sigue siendo la propietaria del movimiento.
 
+### Incorporación junto a un obstáculo
+
+`createGroundedRecovery` acepta como sexto parámetro opcional un objeto con la posición de referencia, los sólidos y, si procede, las cajas de vecinos. La pose inicial se mantiene intacta. A partir de ahí el reproductor resuelve primero los apoyos y la ropa, corrige el desplazamiento horizontal y vuelve a medir el suelo bajo la postura corregida. Los campos `horizontalCorrection` y `unresolved` permiten al propietario observar el resultado sin cambiar rutas ni posiciones de juego.
+
+El control usa un obstáculo lateral calculado para cada especie y compara la misma secuencia en plano y pendiente con la incorporación y los contactos de la versión web. Contrasta las matrices mundiales, paletas, elevación y desplazamiento hasta los 4,05 s. No demuestra continuidad entre muestras ni equivale a una medición de rendimiento.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

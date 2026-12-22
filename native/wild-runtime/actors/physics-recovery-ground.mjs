@@ -1,12 +1,13 @@
 import {createAnimalRecovery} from './physics-recovery-player.mjs';
 import {createRecoverySurface} from './physics-recovery-surface.mjs';
 import {createRecoveryCloth} from './physics-recovery-cloth.mjs';
+import {createSolidRecovery} from './physics-contact-driver.mjs';
 
 const smooth = (t) => {
   t = Math.max(0, Math.min(1, t));
   return t * t * (3 - 2 * t);
 };
-export function createGroundedRecovery(prepared, clip, standing, fallen, surface) {
+export function createGroundedRecovery(prepared, clip, standing, fallen, surface, contacts = null) {
   if (typeof surface !== 'function') throw TypeError('Recovery requires terrain');
   const player = createAnimalRecovery(prepared.asset, clip, standing, fallen),
     ctx = createRecoverySurface(prepared, surface),
@@ -16,7 +17,22 @@ export function createGroundedRecovery(prepared, clip, standing, fallen, surface
     normal = new Float64Array(3);
   let bound = false,
     entryClearance = Infinity;
-  const result = {world: null, local: null, palettes: null, lift: 0};
+  if (
+    contacts &&
+    (!contacts.reference ||
+      !Array.isArray(contacts.solids) ||
+      (contacts.peers !== undefined && !Array.isArray(contacts.peers)))
+  )
+    throw TypeError('Invalid recovery contacts');
+  const solid = contacts ? createSolidRecovery(prepared, contacts.reference) : null;
+  const result = {
+    world: null,
+    local: null,
+    palettes: null,
+    lift: 0,
+    horizontalCorrection: {x: 0, y: 0, z: 0},
+    unresolved: 0,
+  };
   return {
     duration: player.duration,
     sample(age, modelRoot) {
@@ -29,7 +45,7 @@ export function createGroundedRecovery(prepared, clip, standing, fallen, surface
         bound = true;
       } else
         for (let i = 0; i < 16; i++) if (rootCopy[i] !== modelRoot[i]) throw Error('Recovery root changed');
-      const frame = player.sample(age, modelRoot);
+      let frame = player.sample(age, modelRoot);
       ctx.bind(frame, modelRoot);
       const t = Math.min(age, player.duration),
         entry = smooth(t / 0.65),
@@ -51,11 +67,22 @@ export function createGroundedRecovery(prepared, clip, standing, fallen, surface
         ctx.rotate(ctx.hip, up, normal, slopeWeight, 0.35);
       }
       let correction = 0;
+      result.horizontalCorrection.x = result.horizontalCorrection.y = result.horizontalCorrection.z = 0;
+      result.unresolved = 0;
       if (t > 0) {
         if (cloth.count) {
           const body = ctx.clearance(cloth.excluded);
           if (Number.isFinite(body)) ctx.lift((0.01 - body) * entry * (1 - exit));
           cloth.resolve(entry * (1 - exit));
+        }
+        if (solid) {
+          const resolved = solid.apply(frame, modelRoot, contacts.solids, contacts.peers ?? null);
+          frame = resolved.frame;
+          result.horizontalCorrection.x = resolved.shift.x;
+          result.horizontalCorrection.y = resolved.shift.y;
+          result.horizontalCorrection.z = resolved.shift.z;
+          result.unresolved = resolved.unresolved;
+          ctx.bind(frame, modelRoot);
         }
         const clearance = ctx.clearance(),
           supportBlend = entryClearance < 0 ? smooth(t / Math.min(0.15, 0.65)) : entry;
