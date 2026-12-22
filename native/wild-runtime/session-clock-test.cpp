@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 using K = SessionClock::Kind;
 static bool near(double a, double b) { return std::abs(a-b) < 1e-10; }
@@ -20,6 +21,44 @@ static double drain(SessionClock& c, int& packets) {
     return sent;
 }
 int main() {
+    {
+        SessionClock r;
+        assert(!r.restorePausedBoundary(.05));
+        r.setPaused(true);
+        assert(!r.restorePausedBoundary(-.1));
+        assert(!r.restorePausedBoundary(std::numeric_limits<double>::quiet_NaN()));
+        assert(!r.restorePausedBoundary(std::numeric_limits<double>::infinity()));
+        assert(r.restorePausedBoundary(.05) && !r.restorePausedBoundary(.05));
+        r.setSpeed(5);
+        r.frame(0);
+        assert(r.paused() && r.boundaryBlocked() && near(r.backlog(), .05));
+        assert(r.take().kind == K::None);
+        r.setPaused(false);
+        r.frame(0);
+        assert(r.take().kind == K::None && near(r.backlog(), .05));
+        r.resumeBoundary();
+        auto x = r.take();
+        assert(x.kind == K::Advance && near(x.seconds, .05));
+        r.completeAdvance(x.seconds);
+        assert(r.backlog() == 0 && !r.pending());
+    }
+    {
+        SessionClock r;
+        r.setPaused(true);
+        r.frame(0);
+        assert(!r.restorePausedBoundary(.05));
+    }
+    {
+        SessionClock r;
+        r.setPaused(true);
+        assert(r.queueCommand());
+        assert(!r.restorePausedBoundary(.05));
+    }
+    {
+        SessionClock r;
+        r.setPaused(true);
+        assert(r.restorePausedBoundary(0) && r.boundaryBlocked());
+    }
     for (int speed : {1,2,5}) for(double delta : {.25,1.0}) {
         SessionClock c;c.setSpeed(speed);c.frame(delta);
         assert(near(c.backlog(),delta*speed));int n=0;double sent=drain(c,n);

@@ -22,7 +22,7 @@ export class WaterAudioProjection {
     return out;
   }
 
-  update(state) {
+  update(state, {resolveTask, resolveTarget} = {}) {
     if (!Number.isFinite(state?.elapsed) || !Array.isArray(state.workers) ||
         !Array.isArray(state.tasks) || !Array.isArray(state.plants))
       throw new TypeError('Invalid confirmed watering state');
@@ -38,10 +38,10 @@ export class WaterAudioProjection {
     const next = new Map();
     for (const worker of state.workers) {
       if (!worker.taskId || worker.status !== 'acting') continue;
-      const task = state.tasks.find(t => t.id === worker.taskId);
+      const task = resolveTask ? resolveTask(worker.taskId) : state.tasks.find(t => t.id === worker.taskId);
       if (task?.kind !== 'water' && task?.kind !== 'initial') continue;
-      plants ??= new Map(state.plants.map(plant => [plant.id, plant]));
-      const target = plants.get(task.targetId);
+      if (!resolveTarget) plants ??= new Map(state.plants.map(p => [p.id, p]));
+      const target = resolveTarget ? resolveTarget(task.kind, task.targetId) : plants.get(task.targetId);
       const plan = target && farmActivity(worker, task, target);
       if (plan?.phase !== 'water') continue;
       const prior = this.entries.get(worker.id);

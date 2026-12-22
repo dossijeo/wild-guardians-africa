@@ -228,3 +228,7 @@ Se repitieron los 864 envíos y coincidieron respuestas y saldos de reloj con la
 ### Contratación del día 2
 
 La repetición con wild-live-validation confirmó los mismos 600 avances tras la reapertura y otros 883 hasta la pausa de contratación. La solicitud 1 483 consumió 0,1 de 0,15 s. Quedaron 0,05000000002718025 s pendientes en el propietario. La solicitud 1 484 fue un guardado. La copia reabrió en el día 2, segundo 0, con 480 monedas, cero trabajadores y la contratación pendiente. La prueba terminó antes de contratar. Este saldo del reloj no está en la partida. Los registros de envíos, respuestas, saldos y eventos coincidieron con el ensayo instrumentado de la variante privada.
+
+### Transferencia del saldo al contratar
+
+Con la variante privada y el objetivo aislado se repitió el recorrido anterior. Los registros de envíos, respuestas, saldos y eventos coincidieron hasta el guardado del día 2. Tras abrir la copia, el propietario nuevo aceptó 0,05000000002718025 s pendientes en pausa y rechazó un segundo intento. Transferir el saldo no envió órdenes. La única contratación dejó dos empleados y 410 monedas. Tras liberar la pausa y la frontera, un avance sin tiempo nuevo consumió exactamente el saldo. Quedaron cero segundos pendientes. La prueba trasladó el dato en memoria sin modificar el guardado. No acredita restauración automática al reiniciar el ejecutable.

@@ -10,7 +10,7 @@
 // the batch only after all other consumers have also finished successfully.
 class GuideTutorialEffectsConsumer {
   public:
-    enum class Status { ready, retryProfile, outcomePending, guideError, tutorialError, differentBatch };
+    enum class Status { ready, retryProfile, outcomePending, guideError, tutorialError };
     struct Result {
         Status status;
         GuideEffectsConsumer::Apply guide;
@@ -27,23 +27,28 @@ class GuideTutorialEffectsConsumer {
     GuideEffectsConsumer guide_;
     TutorialEffectsConsumer tutorial_;
     std::optional<Work> work_;
-    static bool same(const ResponseEffects::Batch &a, const ResponseEffects::Batch &b) {
-        return a.session == b.session && a.sequence == b.sequence && a.requestId == b.requestId &&
-               a.action == b.action && a.events == b.events;
-    }
 
   public:
     GuideTutorialEffectsConsumer(std::uint64_t session, std::string language, TutorialPresentation &reading,
                                  TutorialFlow &flow)
         : guide_(session), tutorial_(session, std::move(language), reading, flow) {}
+    GuideTutorialEffectsConsumer(const GuideTutorialEffectsConsumer &) = delete;
+    GuideTutorialEffectsConsumer &operator=(const GuideTutorialEffectsConsumer &) = delete;
     GuideEffectsConsumer &guide() { return guide_; }
     TutorialEffectsConsumer &tutorial() { return tutorial_; }
-    Result apply(const ResponseEffects::Batch &batch, const TutorialEffectsConsumer::Persist &persist) {
-        if (work_ && !same(work_->batch, batch))
-            return {Status::differentBatch, work_->guide, work_->tutorial};
+    // On failure the argument is untouched; on success this object owns the batch.
+    bool adopt(ResponseEffects::Batch &&batch) {
+        if (work_)
+            return false;
+        work_.emplace(Work{std::move(batch)});
+        return true;
+    }
+    const ResponseEffects::Batch *batch() const noexcept { return work_ ? &work_->batch : nullptr; }
+    Result apply(const TutorialEffectsConsumer::Persist &persist) {
         if (!work_)
-            work_ = Work{batch};
+            throw std::logic_error("no owned effects batch");
         auto &w = *work_;
+        const auto &batch = w.batch;
         if (!w.guideDone) {
             w.guide = guide_.apply(batch);
             using G = GuideEffectsConsumer::Apply;

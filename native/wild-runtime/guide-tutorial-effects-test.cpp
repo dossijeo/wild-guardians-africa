@@ -39,21 +39,21 @@ void scenario(const std::string &lang) {
     check(queue.submit(7, 1, "cmd:1", "plant", intro) == Q::Status::accepted, "submit");
     auto b = queue.take();
     check(bool(b), "take");
-    check(c.apply(*b, persist).status == C::Status::retryProfile, "profile failed");
+    check(c.adopt(std::move(*b)), "adopt");
+    check(c.apply(persist).status == C::Status::retryProfile, "profile failed");
     check(!reading.view() && writes == 0, "failure preserved");
     check(queue.submit(7, 2, "cmd:2", "tutorialGuide", J{{"guide", J::object()}}) == Q::Status::full,
           "backpressure");
-    auto impostor = *b;
-    impostor.events.push_back({{"type", "cue"}, {"value", "extra"}});
-    check(c.apply(impostor, persist).status == C::Status::differentBatch, "stable batch");
+    Q::Batch impostor{7, "other", "save", 2, J::array(), 0};
+    check(!c.adopt(std::move(impostor)) && impostor.requestId == "other",
+          "replacement rejected without move");
     fail = false;
-    check(c.apply(*b, persist).status == C::Status::ready, "retry works");
+    check(c.apply(persist).status == C::Status::ready, "retry works");
     check(reading.view() && reading.view()->id == "basic.hiring" &&
               reading.view()->text == (lang == "es" ? "Contrata" : "Hire"),
           "hiring narrative");
     check(writes == 1 && attempts == 2, "profile once");
-    check(c.apply(*b, persist).status == C::Status::ready && writes == 1 && attempts == 2,
-          "repeat no effects");
+    check(c.apply(persist).status == C::Status::ready && writes == 1 && attempts == 2, "repeat no effects");
     check(!c.released(7, 99), "incorrect release");
     check(queue.ack(7, 1) && c.released(7, 1), "host ack");
     FakeThread thread;
@@ -64,7 +64,8 @@ void scenario(const std::string &lang) {
     check(queue.submit(7, 2, "cmd:2", "tutorialGuide", J{{"guide", guide}}) == Q::Status::accepted,
           "guide submit");
     b = queue.take();
-    auto result = c.apply(*b, persist);
+    check(b && c.adopt(std::move(*b)), "adopt guide");
+    auto result = c.apply(persist);
     check(result.status == C::Status::ready && result.guide == GuideEffectsConsumer::Apply::stale &&
               !c.guide().target(),
           "stale guide");
@@ -72,15 +73,52 @@ void scenario(const std::string &lang) {
     check(queue.ack(7, 2) && c.released(7, 2), "guide ack");
     check(queue.finish(7, 3, "close", "normal") == Q::Status::accepted, "finish");
     b = queue.take();
-    check(c.apply(*b, persist).status == C::Status::ready && c.guide().closed() && c.tutorial().closed() &&
+    check(b && c.adopt(std::move(*b)), "adopt close");
+    check(c.apply(persist).status == C::Status::ready && c.guide().closed() && c.tutorial().closed() &&
               !reading.view(),
           "close");
     check(queue.ack(7, 3) && c.released(7, 3), "close ack");
+}
+void largeSave() {
+    Q queue(1, 8u * 1024u * 1024u);
+    check(queue.begin(9), "large begin");
+    std::string save(3u * 1024u * 1024u, 'x');
+    check(queue.submit(9, 1, "cmd:1", "save", J{{"save", save}}) == Q::Status::accepted, "large submit");
+    auto item = queue.take();
+    check(bool(item), "large take");
+    const std::string *stored = nullptr;
+    for (const auto &event : item->events)
+        if (event.at("type") == "save")
+            stored = &event.at("value").get_ref<const std::string &>();
+    check(stored && stored->size() == save.size(), "save present");
+    const char *address = stored->data();
+    TutorialPresentation reading;
+    TutorialFlow flow;
+    C c(9, "es", reading, flow);
+    check(c.adopt(std::move(*item)), "large adopt");
+    auto findSave = [&]() -> const std::string * {
+        const auto *owned = c.batch();
+        if (!owned)
+            return nullptr;
+        for (const auto &event : owned->events)
+            if (event.at("type") == "save")
+                return &event.at("value").get_ref<const std::string &>();
+        return nullptr;
+    };
+    check(findSave() && findSave()->data() == address, "save moved, not copied");
+    auto persist = [](std::uint64_t, std::uint64_t, const auto &) { return true; };
+    check(c.apply(persist).status == C::Status::ready && findSave()->data() == address,
+          "apply retains storage");
+    check(c.apply(persist).status == C::Status::ready && findSave()->data() == address,
+          "retry retains storage");
+    check(!c.released(9, 2) && c.batch(), "no premature release");
+    check(queue.ack(9, 1) && c.released(9, 1) && !c.batch(), "large release");
 }
 int main() {
     try {
         scenario("es");
         scenario("en");
+        largeSave();
         std::cout << "combined guide/tutorial retry ES EN hiring and close PASS\n";
         return 0;
     } catch (const std::exception &e) {

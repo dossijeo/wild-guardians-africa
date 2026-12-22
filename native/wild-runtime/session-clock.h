@@ -12,10 +12,22 @@ public:
     static constexpr double kMinAdvance = .032;
     static constexpr double kMaxAdvance = .15;
 
+    // Transfer already measured simulation seconds exactly once, without
+    // applying speed or unblocking the boundary.
+    bool restorePausedBoundary(double debt) {
+        if (used_ || restored_ || !paused_ || !std::isfinite(debt) || debt < 0)
+            return false;
+        backlog_ = debt;
+        boundaryBlocked_ = true;
+        restored_ = true;
+        return true;
+    }
+
     // Account for the interval that just ended before changing speed or pause.
     void frame(double wallSeconds) {
         if (!std::isfinite(wallSeconds) || wallSeconds < 0)
             throw std::invalid_argument("Invalid frame duration");
+        used_ = true;
         const double added = paused_ ? 0 : wallSeconds * speed_;
         if (!std::isfinite(added) || !std::isfinite(backlog_ + added))
             throw std::overflow_error("Session clock overflow");
@@ -29,6 +41,7 @@ public:
     }
     void setPaused(bool value) { paused_ = value; }
     bool queueCommand() {
+        used_ = true;
         if (queued_ || fault_) return false;
         queued_ = true;
         return true;
@@ -92,4 +105,5 @@ private:
     int speed_ = 1;
     bool paused_ = false, queued_ = false, frameAvailable_ = false, fault_ = false, boundaryBlocked_ = false;
     Kind pending_ = Kind::None;
+    bool used_ = false, restored_ = false;
 };

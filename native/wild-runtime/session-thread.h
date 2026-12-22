@@ -29,9 +29,10 @@ template <class Transport> class SessionThread {
     };
     using Factory = std::function<std::unique_ptr<Transport>()>;
     SessionThread(Factory factory, VisualPublication &visual, ResponseEffects &effects, uint64_t session,
-                  int initialSpeed = 1, bool initialPaused = false)
+                  int initialSpeed = 1, bool initialPaused = false,
+                  std::optional<double> initialBoundaryDebt = std::nullopt)
         : visual_(visual), effects_(effects), session_(session), speed_(validSpeed(initialSpeed)),
-          paused_(initialPaused),
+          paused_(initialPaused), initialBoundaryDebt_(initialBoundaryDebt),
           worker_([this, factory = std::move(factory)]() mutable { run(std::move(factory)); }) {}
     SessionThread(const SessionThread &) = delete;
     SessionThread &operator=(const SessionThread &) = delete;
@@ -130,6 +131,10 @@ template <class Transport> class SessionThread {
             SessionOwner<Transport> owner(*transport, visual_, effects_, session_);
             owner.speed(speed_);
             owner.paused(paused_);
+            if (initialBoundaryDebt_ && !owner.restorePausedBoundary(*initialBoundaryDebt_)) {
+                owner.close();
+                throw std::invalid_argument("invalid paused boundary transfer");
+            }
             ClockStatus lastClock{};
             bool haveClock = false;
             auto nextClockSample = std::chrono::steady_clock::time_point{};
@@ -276,6 +281,7 @@ template <class Transport> class SessionThread {
     uint64_t session_;
     int speed_;
     bool paused_;
+    std::optional<double> initialBoundaryDebt_;
     mutable std::mutex mu_;
     std::condition_variable cv_;
     std::deque<Control> queue_;

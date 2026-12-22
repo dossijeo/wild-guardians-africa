@@ -37,6 +37,13 @@ template <class Transport> class SessionOwner {
         checkThread();
         return clock_.boundaryBlocked();
     }
+    // Call once on a new owner after pausing and before any step or command.
+    bool restorePausedBoundary(double debt) {
+        checkThread();
+        if (state_ != State::Running || touched_)
+            return false;
+        return clock_.restorePausedBoundary(debt);
+    }
     // Called only by the owner thread; values are copied, not shared references.
     ClockStatus clockStatus() const {
         checkThread();
@@ -51,6 +58,7 @@ template <class Transport> class SessionOwner {
     }
     void resumeBoundary() {
         checkThread();
+        touched_ = true;
         pausedResidue_ = false;
         clock_.resumeBoundary();
     }
@@ -70,6 +78,7 @@ template <class Transport> class SessionOwner {
     }
     bool save() {
         checkThread();
+        touched_ = true;
         if (state_ != State::Running || queuedCommand_)
             return false;
         if (!clock_.queueCommand())
@@ -83,6 +92,7 @@ template <class Transport> class SessionOwner {
     // caller input can never set a transport requestId or an acknowledgement.
     bool command(uint64_t id, const Json &input) {
         checkThread();
+        touched_ = true;
         if (state_ != State::Running || queuedCommand_ || !id || id <= lastCommandId_ || !validCommand(input))
             return false;
         if (!clock_.queueCommand())
@@ -102,6 +112,7 @@ template <class Transport> class SessionOwner {
     // current transport outcome has just become unknown. Never sends it.
     bool cancelReserved(uint64_t id, const Json &input) {
         checkThread();
+        touched_ = true;
         if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_ || !id ||
             id <= lastCommandId_ || !validCommand(input))
             return false;
@@ -113,6 +124,7 @@ template <class Transport> class SessionOwner {
     }
     bool cancelLegacyReserved() {
         checkThread();
+        touched_ = true;
         if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_)
             return false;
         pausedResidue_ = false;
@@ -122,6 +134,7 @@ template <class Transport> class SessionOwner {
     }
     void step(double dt) {
         checkThread();
+        touched_ = true;
         if (state_ != State::Running)
             return;
         try {
@@ -244,8 +257,8 @@ template <class Transport> class SessionOwner {
             if (!bad && action_ == "tutorialGuide") {
                 clock_.completeCommand();
             } else if (!bad) {
-                for (auto field : {"save", "cues", "waterAudio", "sowAudio", "note", "tutorial", "guide",
-                                   "advanceAck", "advanceUnconfirmed"})
+                for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note",
+                                   "tutorial", "guide", "advanceAck", "advanceUnconfirmed"})
                     view.erase(field);
                 if (!visual_.publish(session_, sequence_, view.dump())) {
                     unknown();
@@ -442,5 +455,5 @@ template <class Transport> class SessionOwner {
     std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
     uint64_t lastCommandId_ = 0;
-    bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false;
+    bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };

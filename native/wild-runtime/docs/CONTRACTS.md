@@ -124,4 +124,12 @@ SessionThread devuelve una copia del reloj en status(). El propietario la actual
 
 GuideEffectsConsumer recibe cada lote de su sesión antes del acuse compartido. Correlaciona la consulta con cmd:id y la herramienta vigente. Una respuesta obsoleta libera la consulta sin colocar al guardián. Una solicitud no admitida puede volver a ofrecerse. El cambio de sesión requiere otra instancia.
 
-GuideTutorialEffectsConsumer coordina las dos entregas de la sesión en pruebas. Cada lote se aplica a la guía y después al tutorial. Si falla la escritura del perfil se conserva el lote para reintentar sin repetir la guía. Cuando devuelve ready, el anfitrión debe entregar los demás efectos, confirmar la cola y llamar a released con la misma sesión y secuencia. Solo entonces acepta el lote siguiente.
+GuideTutorialEffectsConsumer coordina las dos entregas de la sesión en pruebas. El anfitrión mueve el lote de take() a adopt() una vez y obtiene los demás efectos mediante batch(). El consumidor rechaza otra entrega mientras exista una pendiente. Cada lote se aplica a la guía y después al tutorial. Si falla la escritura del perfil se conserva el lote para reintentar sin repetir la guía. Cuando devuelve ready, el anfitrión debe entregar los demás efectos, confirmar la cola y llamar a released con la misma sesión y secuencia. Las referencias a batch() caducan al liberarlo. Solo entonces acepta el lote siguiente.
+
+## Reapertura local en pausa
+
+restorePausedBoundary recibe segundos de simulación confirmados como pendientes por el propietario anterior. El nuevo propietario debe estar pausado y aún sin uso. Se admite una sola transferencia de un valor finito no negativo. SessionThread ofrece el mismo parámetro al arrancar. Se conservan por separado la pausa local y el bloqueo de la frontera. El anfitrión verifica la identidad del guardado y la resolución de la causa antes de llamar a resumeBoundary. El saldo no se multiplica por la velocidad. No se deduce del reloj visual ni se guarda automáticamente en la partida.
+
+## Cosecha y recogida
+
+Los proyectores de riego, siembra y cosecha comparten los índices de tareas y objetivos, creados a demanda para cada estado confirmado. harvestAudio publica la ventana contact-start a contact-stop y las marcas originales de recolección, arranque o recogida de caja. La recogida puede continuar durante el transporte. Los eventos de creación, caída y venta de caja mantienen sus propios sonidos. ResponseEffects conserva los contactos de cosecha, SessionOwner los excluye de las vistas visuales. Los tres WAV se convierten al compilar y falta la conexión del grupo a SDL.

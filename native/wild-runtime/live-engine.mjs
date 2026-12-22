@@ -21,6 +21,7 @@ import {decodeCharacterPreview} from 'game/src/rendering/decode-character-previe
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
+import {HarvestAudioProjection} from './harvest-audio-projection.mjs';
 import {SowAudioProjection} from './sow-audio-projection.mjs';
 import {WaterAudioProjection} from './water-audio-projection.mjs';
 import {TUTORIAL_IDS} from 'game/src/tutorial/messages.js';
@@ -101,6 +102,20 @@ async function execute(command){
  sequence=ordered.sequence;
  return reply;
 }
+const harvestProjection=new HarvestAudioProjection();
+// One lazy target index per confirmed observation, shared across farm sounds.
+function farmLookup(state){
+ let tasks,plants,crates;
+ function index(values){
+  const result=new Map();
+  for(const item of values)result.set(item.id,item);
+  return result;
+ }
+ return {
+  resolveTask:id=>(tasks??=index(state.tasks)).get(id),
+  resolveTarget:(kind,id)=>kind==='crate'?(crates??=index(state.crates)).get(id):(plants??=index(state.plants)).get(id)
+ };
+}
 const sowProjection=new SowAudioProjection();
 const waterProjection=new WaterAudioProjection();
 let palettes=[],gesture=null;
@@ -140,6 +155,7 @@ async function submit(input){
   await begin(input.snapshot);
   waterProjection.reset();
   sowProjection.reset();
+  harvestProjection.reset();
   if(input.tutorial?.enabled===true){
    tutorialEnabled=true;tutorialLanguage=input.tutorial.language;
    // Ignore retired profile keys without changing the saved campaign or writing the profile.
@@ -242,21 +258,27 @@ async function submit(input){
     ...(receipt.inputStopReason && !game.pauses.length && !game.result && !game.raid
       ? {inputStopReason:receipt.inputStopReason} : {})}}
   :{advanceUnconfirmed:{requestId:input.requestId}};
- let waterAudio=[],sowAudio=[];
+ let waterAudio=[],sowAudio=[],harvestAudio=[];
  if(action!=='tutorialGuide'){
-  try {waterAudio=waterProjection.update(game);}
+  const lookup=farmLookup(game);
+  try {waterAudio=waterProjection.update(game,lookup);}
   catch(error){
    // A presentation error cannot turn a committed command into a failed reply.
    waterAudio=waterProjection.reset();
    console.warn('Water audio projection',error.message);
   }
-  try {sowAudio=sowProjection.update(game);}
+  try {sowAudio=sowProjection.update(game,lookup);}
   catch(error){
    sowAudio=sowProjection.reset();
    console.warn('Sow audio projection',error.message);
   }
+  try {harvestAudio=harvestProjection.update(game,lookup);}
+  catch(error){
+   harvestAudio=harvestProjection.reset();
+   console.warn('Harvest audio projection',error.message);
+  }
  }
- return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.

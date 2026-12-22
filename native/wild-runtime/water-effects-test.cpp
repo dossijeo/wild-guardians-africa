@@ -25,6 +25,7 @@ struct Fake {
             return false;
         busy = false;
         out = J{{"money", sends},
+                {"harvestAudio", J::array({water("contact-start"), water("farm_harvest_pick")})},
                 {"sowAudio", J::array({water("plant-start"), water("farm_sow")})},
                 {"waterAudio", J::array({water(sends == 1 ? "can-start" : "soil"), water("can-stop")})}}
                   .dump();
@@ -81,7 +82,9 @@ int main() {
             auto view = v.read(9);
             check(view && view->latest, "view");
             auto snapshot = J::parse(view->latest->payload);
-            check(!snapshot.contains("waterAudio") && !snapshot.contains("sowAudio"), "audio leaked into view");
+            check(!snapshot.contains("waterAudio") && !snapshot.contains("sowAudio") &&
+                      !snapshot.contains("harvestAudio"),
+                  "audio leaked into view");
             check(owner.save(), "save two");
             owner.step(0);
             owner.step(0);
@@ -97,7 +100,8 @@ int main() {
             check(b && b->sequence == 2, "second batch");
             check(b->events[0]["type"] == "transition" && b->events[1]["value"]["kind"] == "soil" &&
                       b->events[2]["value"]["kind"] == "can-stop" && b->events[3]["type"] == "sowAudio" &&
-                      b->events[4]["value"]["kind"] == "farm_sow",
+                      b->events[4]["value"]["kind"] == "farm_sow" && b->events[5]["type"] == "harvestAudio" &&
+                      b->events[6]["value"]["kind"] == "farm_harvest_pick",
                   "ordered second");
             check(q.ack(9, 2), "second ack");
             owner.flush();

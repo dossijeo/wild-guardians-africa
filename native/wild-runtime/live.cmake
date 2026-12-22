@@ -12,7 +12,7 @@ foreach(species warthog lion buffalo rhino hyena)
 endforeach()
 set(liveRelativeFiles ${liveFiles})
 list(TRANSFORM liveFiles PREPEND "${host}/")
-set(liveSourceDeps convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs)
+set(liveSourceDeps convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
   DEPENDS ${liveSourceDeps}
@@ -52,7 +52,8 @@ wild_scene_resources(defense convert-defense
     build_place.wav build_wood.wav build_stone.wav build_adobe.wav build_repair.wav
     wall_hit_thorns.wav wall_hit_wood.wav wall_hit_stone.wav wall_hit_adobe.wav
     wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav beast_hit_character.wav game_farmer_hurt.wav
-    ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav farm_watering_can.wav farm_water_soil.wav farm_sow.wav farm_seeds_drop.wav)
+    ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav farm_watering_can.wav farm_water_soil.wav farm_sow.wav farm_seeds_drop.wav
+    farm_harvest_pick.wav farm_plant_pull.wav eco_item_pickup.wav)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
 if(BUILD_TESTING)
@@ -106,7 +107,10 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}")
   add_test(NAME wild-sow-audio-projection-test COMMAND "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}" sow)
-  set_tests_properties(wild-water-audio-projection-test wild-sow-audio-projection-test PROPERTIES TIMEOUT 60)
+  add_test(NAME wild-harvest-audio-projection-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}" harvest)
+  set_tests_properties(wild-water-audio-projection-test wild-sow-audio-projection-test
+    wild-harvest-audio-projection-test PROPERTIES TIMEOUT 60)
   add_test(NAME wild-defense-test COMMAND "${host}/node.exe"
     "${CMAKE_CURRENT_SOURCE_DIR}/defense-test.cjs" "${host}"
     "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d5-center-moving-approach.json.gz")

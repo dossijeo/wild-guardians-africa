@@ -2,6 +2,7 @@
 #include <atomic>
 #include <chrono>
 #include <iostream>
+#include <cmath>
 #include <thread>
 #include <vector>
 using J = ResponseEffects::Json;
@@ -75,6 +76,61 @@ static void drain(ResponseEffects &q, int &batches, bool &terminal) {
 }
 int main() {
     try {
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(8, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 94, 5, true, .05);
+            for (int i = 0; i < 500 && t.status().phase == T::Phase::Starting; i++)
+                nap(1);
+            auto s = t.status();
+            check(s.phase == T::Phase::Running && s.clock.paused && s.clock.boundaryBlocked &&
+                      std::abs(s.clock.backlog - .05) < 1e-14 && c.sends == 0,
+                  "thread restored paused debt");
+            check(t.pause(false), "unpause transfer");
+            for (int i = 0; i < 500 && t.status().clock.paused; i++)
+                nap(1);
+            nap(60);
+            s = t.status();
+            check(!s.clock.paused && s.clock.boundaryBlocked && std::abs(s.clock.backlog - .05) < 1e-14 &&
+                      c.sends == 0,
+                  "thread boundary remains");
+            check(t.resumeBoundary(), "boundary resume");
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 500 && c.sends == 0; i++) {
+                drain(q, batches, terminal);
+                nap(1);
+            }
+            check(c.sends > 0, "thread restored advance");
+            t.requestStop();
+            for (int i = 0; i < 500 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(1);
+            }
+            check(t.joinIfFinished(), "thread restore close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal, "thread restore terminal");
+        }
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q;
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 95, 1, false, .05);
+            for (int i = 0; i < 500 && !t.joinIfFinished(); i++)
+                nap(1);
+            check(t.joinIfFinished() && t.status().phase == T::Phase::Error && c.sends == 0,
+                  "invalid startup rejected");
+            int batches = 0;
+            bool terminal = false;
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal, "invalid startup terminal");
+        }
         {
             Counters c;
             VisualPublication v;

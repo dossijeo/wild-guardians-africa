@@ -132,7 +132,7 @@ class ResponseEffects {
                 }
             }
             // Farm contacts are edges, never deduplicate them as state.
-            for (const auto *field : {"waterAudio", "sowAudio"}) {
+            for (const auto *field : {"waterAudio", "sowAudio", "harvestAudio"}) {
                 if (!reply.contains(field))
                     continue;
                 const auto &contacts = reply.at(field);

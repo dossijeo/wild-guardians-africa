@@ -2,6 +2,7 @@
 #include <atomic>
 #include <chrono>
 #include <iostream>
+#include <limits>
 #include <thread>
 using J = ResponseEffects::Json;
 static void check(bool b, const char *s) {
@@ -56,6 +57,52 @@ static void drain(ResponseEffects &q) {
 }
 int main() {
     try {
+        {
+            Fake t;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 91);
+            check(!o.restorePausedBoundary(.05), "restore without pause");
+            o.paused(true);
+            check(!o.restorePausedBoundary(-.05) &&
+                      !o.restorePausedBoundary(std::numeric_limits<double>::infinity()) &&
+                      !o.restorePausedBoundary(std::numeric_limits<double>::quiet_NaN()),
+                  "invalid debt");
+            check(o.restorePausedBoundary(.05) && !o.restorePausedBoundary(.05), "single transfer");
+            o.speed(5);
+            o.step(0);
+            check(t.sends == 0 && o.boundaryBlocked() && std::abs(o.backlog() - .05) < 1e-14,
+                  "paused transfer");
+            o.paused(false);
+            o.step(0);
+            check(t.sends == 0 && o.boundaryBlocked(), "boundary requires explicit resume");
+            o.resumeBoundary();
+            o.step(0);
+            check(t.sends == 1 && t.command.at("action") == "advance" &&
+                      std::abs(t.command.at("seconds").get<double>() - .05) < 1e-14,
+                  "unscaled debt transfer");
+            o.close();
+        }
+        {
+            Fake t;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 92);
+            o.paused(true);
+            o.step(0);
+            check(!o.restorePausedBoundary(.05), "transfer after step");
+            o.close();
+        }
+        {
+            Fake t;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 93);
+            o.paused(true);
+            check(!o.command(0, {{"action", "save"}}) && !o.restorePausedBoundary(.05),
+                  "transfer after command attempt");
+            o.close();
+        }
         {
             Fake t;
             t.custom = true;

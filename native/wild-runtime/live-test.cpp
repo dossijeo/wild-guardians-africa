@@ -367,12 +367,18 @@ static void test() {
             for (const auto &item : batch->events)
                 check(item.at("type") != "error" && item.value("note", std::string{}).empty(),
                       "Unexpected command failure");
-            const auto delivery = combined.apply(*batch, persist);
+            check(combined.adopt(std::move(*batch)), "Adopt live batch");
+            const auto delivery = combined.apply(persist);
             check(delivery.status == GuideTutorialEffectsConsumer::Status::ready &&
                       delivery.guide == GuideEffectsConsumer::Apply::applied,
                   "Combined effects delivery");
+            // Retain just the small assertions for this command before releasing the batch.
+            Json observed = Json::array();
+            for (const auto &event : combined.batch()->events)
+                if (event.at("type") != "save")
+                    observed.push_back(event);
             check(events.ack(8, id) && combined.released(8, id), "Owner effect acknowledgement");
-            return batch->events;
+            return observed;
         };
         auto execute = [&](const Json &request) {
             check(session.command(++id, request), "Owner rejected valid command");
@@ -432,10 +438,12 @@ static void test() {
         check(session.status().clockRevision > opened.clockRevision &&
                   !session.status().clock.transportPending,
               "Final clock");
-        check(end && combined.apply(*end, persist).status == GuideTutorialEffectsConsumer::Status::ready &&
+        check(end && combined.adopt(std::move(*end)), "Adopt terminal");
+        const auto terminalId = combined.batch()->sequence;
+        check(combined.apply(persist).status == GuideTutorialEffectsConsumer::Status::ready &&
                   combined.tutorial().closed() && guideResults.closed() &&
-                  has(end->events, "sessionClosed", "normal") && events.ack(8, end->sequence) &&
-                  combined.released(8, end->sequence),
+                  has(combined.batch()->events, "sessionClosed", "normal") && events.ack(8, terminalId) &&
+                  combined.released(8, terminalId),
               "Owner shutdown");
     }
     // Follow the original single planting job from its actual checkpoint.
