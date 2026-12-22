@@ -64,6 +64,151 @@ int main() {
             t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
             VisualPublication v;
             ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 61);
+            o.step(.15);
+            o.paused(true);
+            o.step(0);
+            double rest = .15 - t.consumed;
+            check(o.boundaryBlocked() && t.sends == 1 && std::abs(o.backlog() - rest) < 1e-14,
+                  "paused certified debt");
+            o.step(1);
+            check(t.sends == 1 && o.boundaryBlocked(), "advanced during local pause");
+            o.speed(2);
+            o.paused(false);
+            check(!o.boundaryBlocked(), "explicit local resume lost certified residue");
+            o.paused(false);
+            o.step(.016);
+            check(t.sends == 2 && std::abs(t.command.at("seconds").get<double>() - (.032 + rest)) < 1e-14,
+                  "resume doubled or lost debt after speed change");
+            o.close();
+        }
+        {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 62);
+            o.step(.15);
+            o.step(0);
+            check(!o.boundaryBlocked(), "normal certified continuation");
+            o.paused(true);
+            o.step(.5);
+            check(t.sends == 1, "pause after receipt");
+            o.paused(false);
+            o.step(.032);
+            check(t.sends == 2, "resume after receipt");
+            o.close();
+        }
+        {
+            Fake t;
+            t.custom = t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 69);
+            o.step(.15);
+            check(o.save(), "save during unpaused advance");
+            o.step(0);
+            check(!o.boundaryBlocked() && t.sends == 2 && t.command.at("action") == "save",
+                  "queued save stranded unpaused clock");
+            o.step(.05);
+            check(t.sends == 3 && t.command.at("action") == "advance" &&
+                      t.command.at("seconds") == .05 + (.15 - t.consumed),
+                  "lost credit after unpaused save");
+            o.close();
+        }
+        for (int mode = 0; mode < 5; mode++) {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            if (mode == 0)
+                t.marked = false;
+            if (mode == 1)
+                t.consumed = .10;
+            if (mode == 2)
+                t.extra["pauses"] = J::array({"hiring"});
+            if (mode == 3)
+                t.extra["raid"] = true;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 70 + mode);
+            o.step(.15);
+            o.paused(true);
+            if (mode == 4)
+                check(o.save(), "queued mutation before receipt");
+            o.step(0);
+            check(o.boundaryBlocked(), "invalid or changed-state certificate unblocked");
+            o.paused(false);
+            check(o.boundaryBlocked(), "uncertified debt resumed on local unpause");
+            o.close();
+        }
+        {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 80);
+            o.step(.15);
+            o.paused(true);
+            o.step(0);
+            check(o.boundaryBlocked(), "certificate pending");
+            check(o.save(), "queue intervening command");
+            o.paused(false);
+            check(o.boundaryBlocked(), "intervening command failed to invalidate certificate");
+            o.step(0);
+            check(t.sends == 2 && t.command.at("action") == "save", "queued command priority");
+            o.step(0);
+            check(o.boundaryBlocked(), "command reply released boundary");
+            o.close();
+        }
+        {
+            Fake t;
+            t.unconfirmed = true;
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 81);
+            o.step(.15);
+            o.paused(true);
+            o.step(0);
+            o.paused(false);
+            check(o.faulted() && o.state() == SessionOwner<Fake>::State::Unknown && t.sends == 1,
+                  "unknown resumed");
+            o.close();
+        }
+        {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t, v, q, 82);
+            o.step(.15);
+            o.paused(true);
+            o.step(0);
+            o.close();
+            o.paused(false);
+            o.step(1);
+            check(o.boundaryBlocked() && t.sends == 1, "closed certificate resumed");
+        }
+        {
+            Fake t;
+            t.custom = true;
+            t.marked = true;
+            t.consumed = .14999999997281974;
+            t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", false}, {"result", nullptr}};
+            VisualPublication v;
+            ResponseEffects q;
             SessionOwner<Fake> o(t, v, q, 30);
             o.step(.15);
             check(t.sends == 1, "residue first request");

@@ -38,55 +38,66 @@ class SessionCommandAdapter {
     }
 
   public:
+    struct Payload {
+        Error error;
+        Json value;
+    };
+    // LiveWorld consumes its action once per input event. No transport identity
+    // is required to validate and freeze the payload for its existing pipe.
+    template <class Controls> static Payload controlPayload(const std::string &action, const Controls &c) {
+        if (action == "recommended" || action == "save")
+            return {Error::none, Json{{"action", action}}};
+        if (action == "plant") {
+            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ) || c.crop < 0 || c.crop >= 8)
+                return {Error::invalidData, {}};
+            return {Error::none,
+                    Json{{"action", "plant"}, {"x", c.pointX}, {"z", c.pointZ}, {"crop", c.crop}}};
+        }
+        if (action == "hire" || action == "extra") {
+            for (const auto n : c.crew)
+                if (n < 0)
+                    return {Error::invalidData, {}};
+            return {Error::none, Json{{"action", action}, {"crew", c.crew}}};
+        }
+        if (action == "center" || action == "shield") {
+            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ))
+                return {Error::invalidData, {}};
+            return {Error::none, Json{{"action", action}, {"x", c.pointX}, {"z", c.pointZ}}};
+        }
+        if (action == "wall") {
+            if (!std::isfinite(c.startX) || !std::isfinite(c.startZ) || !std::isfinite(c.pointX) ||
+                !std::isfinite(c.pointZ) || c.material < 0 || c.material >= 5)
+                return {Error::invalidData, {}};
+            return {Error::none, Json{{"action", "wall"},
+                                      {"startX", c.startX},
+                                      {"startZ", c.startZ},
+                                      {"x", c.pointX},
+                                      {"z", c.pointZ},
+                                      {"material", c.material}}};
+        }
+        if (action == "attack" || action == "growth" || action == "multiply" || action == "bless") {
+            if (c.targetId.empty())
+                return {Error::invalidData, {}};
+            Json payload = {{"action", action}, {"targetId", c.targetId}};
+            try {
+                if (payload.dump().size() > 8192)
+                    return {Error::invalidData, {}};
+            } catch (const Json::exception &) {
+                return {Error::invalidData, {}};
+            }
+            return {Error::none, std::move(payload)};
+        }
+        return {Error::unsupported, {}};
+    }
     // Reads only the WorldControls fields required by the selected action.
     template <class Controls>
     static Result controls(std::uint64_t session, std::uint64_t id, const Controls &c) {
         if (!session || !id)
             return failure(Error::invalidIdentity);
-        if (c.action == "recommended" || c.action == "save")
-            return success(session, id, Json{{"action", c.action}});
-        if (c.action == "plant") {
-            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ) || c.crop < 0 || c.crop >= 8)
-                return failure(Error::invalidData);
-            return success(session, id,
-                           Json{{"action", "plant"}, {"x", c.pointX}, {"z", c.pointZ}, {"crop", c.crop}});
-        }
-        if (c.action == "hire" || c.action == "extra") {
-            for (const auto n : c.crew)
-                if (n < 0)
-                    return failure(Error::invalidData);
-            return success(session, id, Json{{"action", c.action}, {"crew", c.crew}});
-        }
-        if (c.action == "center" || c.action == "shield") {
-            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ))
-                return failure(Error::invalidData);
-            return success(session, id, Json{{"action", c.action}, {"x", c.pointX}, {"z", c.pointZ}});
-        }
-        if (c.action == "wall") {
-            if (!std::isfinite(c.startX) || !std::isfinite(c.startZ) || !std::isfinite(c.pointX) ||
-                !std::isfinite(c.pointZ) || c.material < 0 || c.material >= 5)
-                return failure(Error::invalidData);
-            return success(session, id,
-                           Json{{"action", "wall"},
-                                {"startX", c.startX},
-                                {"startZ", c.startZ},
-                                {"x", c.pointX},
-                                {"z", c.pointZ},
-                                {"material", c.material}});
-        }
-        if (c.action == "attack" || c.action == "growth" || c.action == "multiply" || c.action == "bless") {
-            if (c.targetId.empty())
-                return failure(Error::invalidData);
-            Json payload = {{"action", c.action}, {"targetId", c.targetId}};
-            try {
-                if (payload.dump().size() > 8192)
-                    return failure(Error::invalidData);
-            } catch (const Json::exception &) {
-                return failure(Error::invalidData);
-            }
-            return success(session, id, std::move(payload));
-        }
-        return failure(Error::unsupported);
+        auto prepared = controlPayload(c.action, c);
+        if (prepared.error != Error::none)
+            return failure(prepared.error);
+        return success(session, id, std::move(prepared.value));
     }
     static Result tutorial(std::uint64_t session, std::uint64_t id,
                            const TutorialScheduler::Decision &decision, const TutorialPresentation &reading) {

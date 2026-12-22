@@ -7,6 +7,7 @@
 #include "tutorial-profile.h"
 #include "tutorial-pause.h"
 #include "guide-query.h"
+#include "session-command-adapter.h"
 #include <cstdlib>
 #include <json.hpp>
 #include <optional>
@@ -473,21 +474,22 @@ class LiveWorld {
                                 static_cast<unsigned long long>(SDL_GetTicksNS()), game.day, game.time);
                     return;
                 }
+                if (!queued.is_null()) {
+                    message(h,"Ya hay una orden pendiente","Another command is pending");
+                    return;
+                }
+                auto prepared=SessionCommandAdapter::controlPayload(action,controls);
+                if (prepared.error!=SessionCommandAdapter::Error::none) {
+                    message(h,"Revisa la acción e inténtalo de nuevo","Check the action and try again");
+                    return;
+                }
+                queued=std::move(prepared.value);
                 h.busy = true;
                 if (tutorialEnabled && action != "save")
                     guide.invalidate();
                 if (action == "wall")
                     SDL_Log("Wall material=%d from=(%.2f,%.2f) to=(%.2f,%.2f)", controls.material,
                             controls.startX, controls.startZ, controls.pointX, controls.pointZ);
-                queued = {{"action", action},
-                          {"x", controls.pointX},
-                          {"z", controls.pointZ},
-                          {"startX", controls.startX},
-                          {"startZ", controls.startZ},
-                          {"material", controls.material},
-                          {"targetId", controls.targetId},
-                          {"crop", controls.crop},
-                          {"crew", controls.crew}};
             }
         } catch (const std::exception &e) {
             fail(h, e);

@@ -33,6 +33,7 @@ template <class Transport> class SessionOwner {
     }
     void resumeBoundary() {
         checkThread();
+        pausedResidue_ = false;
         clock_.resumeBoundary();
     }
     void speed(int n) {
@@ -41,7 +42,13 @@ template <class Transport> class SessionOwner {
     }
     void paused(bool p) {
         checkThread();
+        const bool wasPaused = clock_.paused();
         clock_.setPaused(p);
+        if (wasPaused && !p && pausedResidue_ && state_ == State::Running && !clock_.pending() &&
+            !queuedCommand_ && clock_.boundaryBlocked()) {
+            pausedResidue_ = false;
+            clock_.resumeBoundary();
+        }
     }
     bool save() {
         checkThread();
@@ -49,6 +56,7 @@ template <class Transport> class SessionOwner {
             return false;
         if (!clock_.queueCommand())
             return false;
+        pausedResidue_ = false;
         queuedCommand_ = Json{{"action", "save"}};
         queuedIdentity_.clear(); // Preserve the existing automatic ID for save().
         return true;
@@ -61,6 +69,7 @@ template <class Transport> class SessionOwner {
             return false;
         if (!clock_.queueCommand())
             return false;
+        pausedResidue_ = false;
         queuedCommand_ = input;
         queuedIdentity_ = "cmd:" + std::to_string(id);
         lastCommandId_ = id;
@@ -78,6 +87,7 @@ template <class Transport> class SessionOwner {
         if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_ || !id ||
             id <= lastCommandId_ || !validCommand(input))
             return false;
+        pausedResidue_ = false;
         queuedCommand_ = input;
         queuedIdentity_ = "cmd:" + std::to_string(id);
         lastCommandId_ = id;
@@ -87,6 +97,7 @@ template <class Transport> class SessionOwner {
         checkThread();
         if ((state_ != State::Running && state_ != State::Unknown) || queuedCommand_)
             return false;
+        pausedResidue_ = false;
         queuedCommand_ = Json{{"action", "save"}};
         queuedIdentity_.clear();
         return true;
@@ -166,7 +177,7 @@ template <class Transport> class SessionOwner {
                             ack.at("inputStopReason").is_string() &&
                             ack.at("inputStopReason") == "loop-residue") {
                             const double rest = sentSeconds_ - applied;
-                            resumeResidue = applied > 0 && rest > 0 && rest <= 1e-9 && !clock_.paused() &&
+                            resumeResidue = applied > 0 && rest > 0 && rest <= 1e-9 &&
                                             local_->contains("pauses") && local_->at("pauses").is_array() &&
                                             local_->at("pauses").empty() && local_->contains("hiring") &&
                                             local_->at("hiring").is_boolean() &&
@@ -207,8 +218,14 @@ template <class Transport> class SessionOwner {
                 }
                 if (action_ == "advance") {
                     clock_.completeAdvance(applied);
-                    if (resumeResidue)
-                        clock_.resumeBoundary();
+                    if (resumeResidue && state_ == State::Running) {
+                        // Only a deferred resume can outlive an intervening command.
+                        // Otherwise release now and keep queued input ahead of advances.
+                        if (clock_.paused())
+                            pausedResidue_ = !queuedCommand_;
+                        else
+                            clock_.resumeBoundary();
+                    }
                 } else
                     clock_.completeCommand();
             } else
@@ -223,6 +240,7 @@ template <class Transport> class SessionOwner {
     // reply blocked by effects remains available for a later flush on this thread.
     void close() {
         checkThread();
+        pausedResidue_ = false;
         if (state_ == State::Closed || state_ == State::Closing)
             return;
         if (clock_.pending() && !local_)
@@ -366,6 +384,7 @@ template <class Transport> class SessionOwner {
         state_ = State::Closed;
     }
     void unknown() {
+        pausedResidue_ = false;
         failed_ = true;
         if (clock_.pending() && !clock_.faulted())
             clock_.markUnknown();
@@ -383,5 +402,5 @@ template <class Transport> class SessionOwner {
     std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
     uint64_t lastCommandId_ = 0;
-    bool commandInFlight_ = false, failed_ = false;
+    bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false;
 };

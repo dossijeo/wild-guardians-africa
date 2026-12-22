@@ -1,0 +1,97 @@
+#define SDL_MAIN_HANDLED
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include "live-world.h"
+#include <cstdio>
+#include <random>
+#include <stdexcept>
+
+static void check(bool valid, const char *why) {
+    if (!valid)
+        throw std::runtime_error(why);
+}
+static void exercise(const std::filesystem::path &path) {
+    Profile profile{path};
+    Campaign game = profile.prepareStart(0, 0, true)->finish();
+    const auto center = nlohmann::json::parse(game.snapshot).at("villages").at(0).at("center");
+    WorldFrame frame = generateWorld(game);
+    populateWorld(frame, game);
+    WorldControls controls;
+    controls.open(frame, game, Preferences{});
+    auto &h = controls.live;
+    LiveWorld world;
+    world.open(game, frame, profile, false, 0, h);
+    check(h.available, "No starting village");
+    auto submit = [&](const char *action) {
+        controls.action = action;
+        world.command(controls, game);
+        check(controls.action.empty(), "Stale control");
+    };
+    auto settle = [&] {
+        check(h.busy, "Command not accepted");
+        auto limit = SDL_GetTicks() + 15000;
+        while (h.busy) {
+            world.advance(game, frame, controls, false, 0);
+            check(SDL_GetTicks() < limit, "Control timeout");
+            SDL_Delay(1);
+        }
+        check(h.active, "Inactive session after command");
+    };
+    submit("play");
+    settle();
+    controls.crop = 8;
+    submit("plant");
+    check(!h.busy && !h.message.empty(), "Invalid crop accepted");
+    controls.crop = 0;
+    submit("recommended");
+    // A second event cannot overwrite the admitted action or be dispatched later.
+    submit("save");
+    settle();
+    check(h.center && !h.saveConfirmation, "Queued command overwritten");
+    const auto initialCash = game.money;
+    controls.pointX = center.at("x").get<float>() - 6;
+    controls.pointZ = center.at("z").get<float>() - 6;
+    submit("plant");
+    controls.pointX = center.at("x").get<float>();
+    controls.pointZ = center.at("z").get<float>();
+    settle();
+    check(h.hiring && game.money < initialCash, "Plant coordinates not retained");
+    controls.crew = {1, 0, 0, 1};
+    submit("hire");
+    settle();
+    check(!h.hiring && game.workers == 2, "Hiring did not complete");
+    submit("pause");
+    submit("speed");
+    check(h.paused && h.speed == 2 && !h.busy, "Local clock control");
+    submit("save");
+    settle();
+    check(h.saveConfirmation, "No saved copy");
+    world.close();
+    world.shutdown();
+}
+int main() {
+    SDL_SetMainReady();
+    if (!SDL_Init(SDL_INIT_AUDIO))
+        return 1;
+    int result = 0;
+    try {
+        const auto path = std::filesystem::temp_directory_path() /
+                          ("wild-controls-" + std::to_string(std::random_device{}()));
+        check(std::filesystem::create_directory(path), "Temporary profile creation");
+        try {
+            exercise(path);
+        } catch (...) {
+            std::filesystem::remove_all(path);
+            throw;
+        }
+        std::filesystem::remove_all(path);
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "%s\n", e.what());
+        result = 1;
+    }
+    SDL_Quit();
+    return result;
+}
