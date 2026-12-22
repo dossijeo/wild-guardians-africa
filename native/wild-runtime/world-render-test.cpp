@@ -9,6 +9,7 @@
 #include "world-controls.h"
 #include "world-reveal.h"
 #include "world-renderer.h"
+#include "actor-assets.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -27,6 +28,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <set>
 #include <windows.h>
 #include <psapi.h>
 
@@ -500,6 +502,79 @@ bool checkWorldReveal(Resources &r, const WorldFrame &frame, const Campaign &gam
     }
     return passed;
 }
+// Isolated opt-in diagnostic. Asset metadata is checked before invoking the
+// renderer so its Dig->Harvest fallback cannot make this test pass.
+bool checkDigCapture(Resources &r, const fs::path &directory) {
+    if (!fs::is_directory(directory) || !fs::is_empty(directory))
+        return fail("WG_DIG_CAPTURE_DIR must be an existing empty directory");
+    TempProfile temp;
+    Profile profile{temp.root};
+    auto pending = profile.prepareStart(0, 0, true);
+    const Campaign game = pending->preview();
+    WorldFrame frame = generateWorld(game);
+    populateWorld(frame, game);
+    if (frame.chunks.empty() || !r.renderer.load(frame))
+        return fail("Dig world", r.renderer.error);
+    WorldCamera camera;
+    camera.x = frame.x + 23.f;
+    camera.z = frame.z - 5.f;
+    const float ground = frame.heightAt(camera.x, camera.z);
+    camera.y = ground + 0.9f;
+    camera.yaw = .5f;
+    camera.pitch = .30f;
+    camera.distance = 3.5f;
+    const char *basePath = SDL_GetBasePath();
+    if (!basePath) return fail("SDL_GetBasePath");
+    const auto assets = fs::u8path(basePath) / "world" / "actors";
+    for (const char *id : {"youngMale", "youngFemale", "olderMale", "olderFemale"}) {
+        double duration = 0;
+        {
+            ActorPackage package;
+            ActorUpload upload;
+            std::string error;
+            if (!readActorPackage(assets / (std::string(id) + ".wga"), package, upload, error))
+                return fail("Dig package", error);
+            const auto clip = std::find_if(package.clips.begin(), package.clips.end(),
+                                           [](const ActorClip &c) { return c.name == "Dig"; });
+            const auto idle = std::find_if(package.clips.begin(), package.clips.end(),
+                                           [](const ActorClip &c) { return c.name == "Idle"; });
+            if (clip == package.clips.end() || idle == package.clips.end() || clip->attachments.size() != 4)
+                return fail("Dig and four attachments required", id);
+            std::set<std::string> seen;
+            for (const auto &mesh : package.meshes)
+                if (!mesh.rigged && std::find(clip->attachments.begin(), clip->attachments.end(),
+                                              mesh.attachment) != clip->attachments.end())
+                    seen.insert(mesh.attachment);
+            if (seen.size() != 4)
+                return fail("Dig attachment meshes missing", id);
+            duration = clip->duration;
+        }
+        WorldActor actor{"dig-example", id, "Dig", camera.x, ground, camera.z, 1.9f, 0.f, 1.f, 0.f, {}};
+        const auto start = Clock::now();
+        std::vector<uint8_t> first, later, idle;
+        do {
+            if (!r.renderer.update({actor}, 0.f) || r.renderer.assetWarning() || !capture(r, camera, first))
+                return fail("Dig preparation", r.renderer.error);
+            if (!r.renderer.pendingActors()) break;
+            if (elapsedMs(start) > 15000) return fail("Dig model timeout", id);
+        } while (true);
+        actor.time = float(duration * .5);
+        if (!r.renderer.update({actor}, 0.f) || !capture(r, camera, later))
+            return fail("Dig second pose", r.renderer.error);
+        actor.clip = "Idle";
+        actor.time = .25f;
+        if (!r.renderer.update({actor}, 0.f) || !capture(r, camera, idle))
+            return fail("Dig return to idle", r.renderer.error);
+        const size_t motion = changed(first, later), back = changed(later, idle);
+        std::printf("DIG %s duration=%.3f changed=%zu idle_change=%zu attachments=4\n", id, duration, motion, back);
+        if (!saveParityPng(directory, std::string(id) + "-dig-0.png", first) ||
+            !saveParityPng(directory, std::string(id) + "-dig-mid.png", later) ||
+            !saveParityPng(directory, std::string(id) + "-idle.png", idle)) return false;
+        if (!motion || !back) return fail("Dig movement or idle not visible", id);
+    }
+    r.renderer.close();
+    return true;
+}
 } // namespace
 int main(int argc, char **argv) {
     SDL_SetMainReady();
@@ -545,6 +620,11 @@ int main(int argc, char **argv) {
         if (!r.readback) {
             fail("readback");
             return 1;
+        }
+        if (const char *digDir = SDL_getenv("WG_DIG_CAPTURE_DIR")) {
+            if (!*digDir || !checkDigCapture(r, fs::u8path(digDir))) return 1;
+            std::puts("PASS Dig offscreen capture");
+            return 0;
         }
         std::vector<uint8_t> previous;
         for (int biome = 0; biome < 6; ++biome) {

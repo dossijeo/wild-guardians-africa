@@ -72,6 +72,8 @@
 
 **Wild Actors · preparación de cuadros.** Los cuatro perfiles recuperan las cuatro piezas de la azada con sus materiales originales. El control de desarrollo cotejó posiciones, índices, normales, coordenadas de textura cuando existen y transformaciones en cinco instantes. Se contrastaron 169 muestras de vértice facial en cada idioma. Se ejercitaron dos impactos de la misma especie con paletas separadas y una carga con fallo, reintento, retirada y llegada tras el cierre. Los controles son de CPU con estados construidos. Aún no miden fluidez del dispositivo ni memoria en partida.
 
-**Siguiente lote.** Generar en paralelo paquetes WGA con Dig y su herramienta para verificar en SDL_GPU el primer resultado visible. Conservar el WGA anterior como referencia. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Wild Actors · ensayo D3D12.** El generador paralelo añade Dig y las cuatro piezas de la azada a copias de los cuatro WGA de trabajadores. Las 70 muestras por perfil coinciden con la lectura directa de las animaciones originales. Se revisaron 12 capturas de SDL_GPU y pasó el control habitual del mundo con los paquetes de referencia. El ensayo usa poses dirigidas y no mide el rendimiento de una jornada.
+
+**Siguiente lote.** Conectar la selección de estructuras dañadas con la orden de reparación de la simulación y preparar el uso de los paquetes ampliados en una partida de prueba. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
