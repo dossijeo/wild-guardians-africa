@@ -16,6 +16,12 @@ template <class Transport> class SessionOwner {
   public:
     using Json = ResponseEffects::Json;
     enum class State { Running, Unknown, Closing, Closed };
+    struct ClockStatus {
+        bool paused = false, boundaryBlocked = false, transportPending = false, replyRetained = false,
+             unknown = false;
+        double backlog = 0, reservedAdvance = 0;
+        int speed = 1;
+    };
     SessionOwner(Transport &t, VisualPublication &v, ResponseEffects &e, uint64_t session)
         : transport_(t), visual_(v), effects_(e), session_(session), owner_(std::this_thread::get_id()) {
         if (!visual_.begin(session_))
@@ -30,6 +36,18 @@ template <class Transport> class SessionOwner {
     bool boundaryBlocked() const {
         checkThread();
         return clock_.boundaryBlocked();
+    }
+    // Called only by the owner thread; values are copied, not shared references.
+    ClockStatus clockStatus() const {
+        checkThread();
+        return {clock_.paused(),
+                clock_.boundaryBlocked(),
+                state_ == State::Running && clock_.pending() && !local_,
+                local_.has_value(),
+                clock_.faulted() || state_ == State::Unknown,
+                clock_.backlog(),
+                clock_.pending() && action_ == "advance" ? sentSeconds_ : 0,
+                clock_.speed()};
     }
     void resumeBoundary() {
         checkThread();
@@ -226,8 +244,8 @@ template <class Transport> class SessionOwner {
             if (!bad && action_ == "tutorialGuide") {
                 clock_.completeCommand();
             } else if (!bad) {
-                for (auto field : {"save", "cues", "waterAudio", "note", "tutorial", "guide", "advanceAck",
-                                   "advanceUnconfirmed"})
+                for (auto field : {"save", "cues", "waterAudio", "sowAudio", "note", "tutorial", "guide",
+                                   "advanceAck", "advanceUnconfirmed"})
                     view.erase(field);
                 if (!visual_.publish(session_, sequence_, view.dump())) {
                     unknown();

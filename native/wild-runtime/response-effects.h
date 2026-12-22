@@ -131,15 +131,17 @@ class ResponseEffects {
                     events.push_back({{"type", "cue"}, {"value", item}});
                 }
             }
-            // Water events are edge-triggered and cannot be deduplicated as state.
-            if (reply.contains("waterAudio")) {
-                const auto &water = reply.at("waterAudio");
-                if (!water.is_array())
+            // Farm contacts are edges, never deduplicate them as state.
+            for (const auto *field : {"waterAudio", "sowAudio"}) {
+                if (!reply.contains(field))
+                    continue;
+                const auto &contacts = reply.at(field);
+                if (!contacts.is_array())
                     return Status::invalid;
-                for (const auto &item : water) {
+                for (const auto &item : contacts) {
                     if (!item.is_object())
                         return Status::invalid;
-                    events.push_back({{"type", "waterAudio"}, {"value", item}});
+                    events.push_back({{"type", field}, {"value", item}});
                 }
             }
             if (reply.contains("error")) {

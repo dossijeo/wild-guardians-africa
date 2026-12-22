@@ -67,6 +67,15 @@ class GuideQuery {
         pending_ = GuideRequest{tool_, epoch_};
         return pending_;
     }
+    // Undo an unsent or cancelled observation without changing the tool epoch.
+    bool cancel(const GuideRequest &request) {
+        if (!pending_ || pending_->epoch != request.epoch || pending_->tool != request.tool)
+            return false;
+        pending_.reset();
+        if (request.epoch == epoch_ && request.tool == tool_ && !tool_.empty())
+            dirty_ = true;
+        return true;
+    }
     bool complete(const GuideRequest &request, const nlohmann::json &value) {
         if (!pending_ || pending_->epoch != request.epoch || pending_->tool != request.tool)
             return false;

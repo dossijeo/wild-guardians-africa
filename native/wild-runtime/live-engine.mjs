@@ -21,6 +21,7 @@ import {decodeCharacterPreview} from 'game/src/rendering/decode-character-previe
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
+import {SowAudioProjection} from './sow-audio-projection.mjs';
 import {WaterAudioProjection} from './water-audio-projection.mjs';
 import {TUTORIAL_IDS} from 'game/src/tutorial/messages.js';
 import {translate as translateTutorial} from 'game/public/i18n/catalog.js';
@@ -100,6 +101,7 @@ async function execute(command){
  sequence=ordered.sequence;
  return reply;
 }
+const sowProjection=new SowAudioProjection();
 const waterProjection=new WaterAudioProjection();
 let palettes=[],gesture=null;
 let hiringNarration=null;
@@ -137,6 +139,7 @@ async function submit(input){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
   waterProjection.reset();
+  sowProjection.reset();
   if(input.tutorial?.enabled===true){
    tutorialEnabled=true;tutorialLanguage=input.tutorial.language;
    // Ignore retired profile keys without changing the saved campaign or writing the profile.
@@ -239,7 +242,7 @@ async function submit(input){
     ...(receipt.inputStopReason && !game.pauses.length && !game.result && !game.raid
       ? {inputStopReason:receipt.inputStopReason} : {})}}
   :{advanceUnconfirmed:{requestId:input.requestId}};
- let waterAudio=[];
+ let waterAudio=[],sowAudio=[];
  if(action!=='tutorialGuide'){
   try {waterAudio=waterProjection.update(game);}
   catch(error){
@@ -247,8 +250,13 @@ async function submit(input){
    waterAudio=waterProjection.reset();
    console.warn('Water audio projection',error.message);
   }
+  try {sowAudio=sowProjection.update(game);}
+  catch(error){
+   sowAudio=sowProjection.reset();
+   console.warn('Sow audio projection',error.message);
+  }
  }
- return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.

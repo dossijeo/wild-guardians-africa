@@ -113,3 +113,13 @@ WaterAudioProjection consume estados confirmados de una sesión y utiliza farmAc
 El host entrega waterAudio cuando detecta transiciones, salvo en consultas de guía. LiveWorld lo procesa al recibir la respuesta confirmada. En la vía en pruebas, ResponseEffects conserva cada transición en orden y SessionOwner la excluye de las vistas reemplazables. Una presentación lenta no debe decidir qué acciones de juego se ejecutan.
 
 WaterSound lee dos WAV bajo demanda. Un hilo lee los archivos y otro gestiona las voces. Se despiertan al cambiar las solicitudes o al terminar una lectura. El límite es de 32 trabajadores y dos sonidos por trabajador. Cada parada requiere los identificadores de trabajador, tarea y planta. Una pausa local retiene la identidad, cancela el contacto y permite reiniciar solo la regadera al volver. El contacto pendiente caduca a los 250 ms. Cerrar el mundo invalida la sesión sin esperar la lectura. Al salir de la aplicación se unen los hilos antes de cerrar SDL. Cada voz aplica el volumen de efectos y su ganancia base (0,35 para regadera y 0,16 para suelo). Se multiplica una sola vez por 1 / (1 + (distancia / 24)²). La distancia horizontal se toma entre el trabajador confirmado y el punto al que mira la cámara al recibir el evento. Al reanudar localmente se conserva el factor original de la regadera. El motor desconoce la cámara.
+
+## Siembra
+
+La proyección usa farmActivity sobre el estado confirmado y emite sowAudio con la identidad del trabajador, la tarea y la planta. Las marcas farm_sow y farm_seeds_drop solo se emiten al cruzar el instante correspondiente durante una observación continua de la misma siembra. Al pausar, retroceder o saltar más de 250 ms se corta la continuidad. Las consultas de guía carecen de efectos de audio. Los contactos de siembra y riego pasan por ResponseEffects y se excluyen de la vista reemplazable. Queda pendiente reproducir la siembra con SDL.
+
+## Consulta del reloj y guía
+
+SessionThread devuelve una copia del reloj en status(). El propietario la actualiza al cambiar de estado, al cerrar y aproximadamente cada 50 ms mientras itera. Comprobar clockAvailable, la fase y sampledAt. backlog excluye el avance reservado. La muestra sirve para observar la sesión y nunca autoriza reenvíos ni confirma consumo.
+
+GuideEffectsConsumer recibe cada lote de su sesión antes del acuse compartido. Correlaciona la consulta con cmd:id y la herramienta vigente. Una respuesta obsoleta libera la consulta sin colocar al guardián. Una solicitud no admitida puede volver a ofrecerse. El cambio de sesión requiere otra instancia.

@@ -6,6 +6,7 @@
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
 #include "session-thread.h"
+#include "guide-effects-consumer.h"
 #include "session-command-adapter.h"
 #include "world-controls.h"
 #include "tutorial-effects-consumer.h"
@@ -345,18 +346,26 @@ static void test() {
         waitUntil([&] { return session.status().phase != Thread::Phase::Starting; });
         check(session.status().phase == Thread::Phase::Running, "Session failed to open");
         uint64_t id = 0;
-        auto execute = [&](const Json &request) {
-            check(session.command(++id, request), "Owner rejected valid command");
+        const auto opened = session.status();
+        check(opened.clockAvailable && opened.clock.paused && opened.clockRevision, "Missing initial clock");
+        GuideEffectsConsumer guideResults(8);
+        auto receiveBatch = [&](const std::string &action) {
             waitUntil([&] { return events.pending() || session.status().phase != Thread::Phase::Running; });
             auto batch = events.take();
-            check(batch && batch->requestId == "cmd:" + std::to_string(id) &&
-                      batch->action == request.at("action") && batch->sequence == id,
+            check(batch && batch->requestId == "cmd:" + std::to_string(id) && batch->action == action &&
+                      batch->sequence == id,
                   "Owner command result identity");
             for (const auto &item : batch->events)
                 check(item.at("type") != "error" && item.value("note", std::string{}).empty(),
                       "Unexpected command failure");
+            check(guideResults.apply(*batch) == GuideEffectsConsumer::Apply::applied,
+                  "Guide effects delivery");
             check(events.ack(8, id), "Owner effect acknowledgement");
             return batch->events;
+        };
+        auto execute = [&](const Json &request) {
+            check(session.command(++id, request), "Owner rejected valid command");
+            return receiveBatch(request.at("action").get<std::string>());
         };
         auto has = [](const Json &events, const char *type, const Json &value, const char *field = "") {
             return std::any_of(events.begin(), events.end(), [&](const Json &item) {
@@ -370,17 +379,13 @@ static void test() {
         check(has(dismissed, "tutorialResult", true) && has(dismissed, "profile", "basic.introduction"),
               "Owner intro dismissal");
         // Use the real process with no reader of the replaceable visual state.
-        GuideQuery targets;
         auto observe = [&](const char *tool) {
-            targets.setTool(tool);
-            auto request = targets.begin();
-            check(bool(request), "Guide request missing");
-            auto mapped = SessionCommandAdapter::guide(8, id + 1, *request);
-            check(mapped.command && mapped.command->guide, "Guide identity lost");
-            auto response = execute(mapped.command->payload);
-            check(response.size() == 1 && response.at(0).at("type") == "guide", "Unexpected guide effects");
-            check(targets.complete(*mapped.command->guide, response.at(0).at("value")) &&
-                      targets.target().has_value(),
+            guideResults.setTool(tool);
+            check(guideResults.offer(session, ++id) == GuideEffectsConsumer::Offer::admitted,
+                  "Guide admission");
+            auto response = receiveBatch("tutorialGuide");
+            check(response.size() == 1 && response.at(0).at("type") == "guide" && guideResults.target() &&
+                      !guideResults.pending(),
                   "Missing guide target");
         };
         observe("center");
@@ -406,9 +411,27 @@ static void test() {
         waitUntil([&] { return session.joinIfFinished(); });
         check(session.status().phase == Thread::Phase::Closed, "Owner thread failed to close");
         auto end = events.take();
-        check(end && has(end->events, "sessionClosed", "normal") && events.ack(8, end->sequence),
+        check(session.status().clockRevision > opened.clockRevision &&
+                  !session.status().clock.transportPending,
+              "Final clock");
+        check(end && guideResults.apply(*end) == GuideEffectsConsumer::Apply::applied &&
+                  guideResults.closed() && has(end->events, "sessionClosed", "normal") &&
+                  events.ack(8, end->sequence),
               "Owner shutdown");
     }
+    // Follow the original single planting job from its actual checkpoint.
+    host.open();
+    run(host, {{"action", "start"}, {"snapshot", profile.load(second.id).snapshot}});
+    std::vector<std::string> contacts;
+    for (int i = 0; i < 200 && (contacts.empty() || contacts.back() != "plant-stop"); ++i) {
+        auto step = run(host, {{"action", "advance"}, {"seconds", .15}});
+        if (step.contains("sowAudio"))
+            for (const auto &event : step.at("sowAudio"))
+                contacts.push_back(event.at("kind").get<std::string>());
+    }
+    host.close();
+    check(contacts == std::vector<std::string>{"plant-start", "farm_sow", "farm_seeds_drop", "plant-stop"},
+          "Sowing contact sequence");
     profile.erase(second.id);
     profile.erase(fresh.id);
     std::filesystem::remove(path / "tutorial-profile.json");

@@ -12,6 +12,7 @@ static void check(bool b, const char *s) {
 struct Counters {
     std::atomic<int> sends{0}, closes{0}, wrongThread{0}, saves{0}, replies{0};
     std::atomic<bool> hold{false};
+    std::atomic<bool> partial{false};
 };
 struct Fake {
     Counters &c;
@@ -45,7 +46,8 @@ struct Fake {
             if (uncertain)
                 j["advanceUnconfirmed"] = {{"requestId", n}};
             else
-                j["advanceAck"] = {{"requestId", n}, {"inputSecondsConsumed", cmd.at("seconds")}};
+                j["advanceAck"] = {{"requestId", n},
+                                   {"inputSecondsConsumed", c.partial ? J(.001) : cmd.at("seconds")}};
         } else {
             c.saves++;
             j["save"] = "snapshot";
@@ -73,6 +75,93 @@ static void drain(ResponseEffects &q, int &batches, bool &terminal) {
 }
 int main() {
     try {
+        {
+            Counters c;
+            VisualPublication v;
+            ResponseEffects q(1, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 42, 5, false);
+            for (int i = 0; i < 500 && !t.status().clock.replyRetained; i++)
+                nap(1);
+            auto s = t.status();
+            check(s.clockAvailable && s.clock.replyRetained && !s.clock.transportPending &&
+                      s.clock.reservedAdvance > 0,
+                  "retained reply distinct from transport");
+            t.requestStop();
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "retained close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            check(terminal && !t.status().clock.replyRetained, "retained final status");
+        }
+        {
+            Counters c;
+            c.partial = true;
+            VisualPublication v;
+            ResponseEffects q(8, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 40, 5, false);
+            // No visual or status reader while the owner reaches a real partial boundary.
+            nap(160);
+            auto s = t.status();
+            check(s.clockAvailable && s.clock.boundaryBlocked && !s.clock.unknown &&
+                      !s.clock.transportPending && s.clock.backlog > 0 && s.clock.speed == 5 &&
+                      s.clockRevision > 0 && s.sampledAt != std::chrono::steady_clock::time_point{},
+                  "unobserved boundary status");
+            t.requestStop();
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "boundary close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            s = t.status();
+            check(s.phase == T::Phase::Closed && s.clock.boundaryBlocked && terminal,
+                  "final boundary status");
+        }
+        {
+            Counters c;
+            c.hold = true;
+            VisualPublication v;
+            ResponseEffects q(8, 8192);
+            using T = SessionThread<Fake>;
+            T t([&] { return std::make_unique<Fake>(c, false); }, v, q, 41, 5, true);
+            for (int i = 0; i < 500 && t.status().phase != T::Phase::Running; i++)
+                nap(1);
+            auto s = t.status();
+            check(s.clockAvailable && s.clock.paused && !s.clock.transportPending, "initial paused clock");
+            check(t.pause(false), "local unpause");
+            for (int i = 0; i < 500 && !t.status().clock.transportPending; i++)
+                nap(1);
+            s = t.status();
+            check(!s.clock.paused && s.clock.transportPending && s.clock.reservedAdvance > 0,
+                  "pending transport clock");
+            t.requestStop();
+            int batches = 0;
+            bool terminal = false;
+            for (int i = 0; i < 200 && !t.joinIfFinished(); i++) {
+                drain(q, batches, terminal);
+                t.wake();
+                nap(2);
+            }
+            check(t.joinIfFinished(), "unknown close");
+            while (q.pending())
+                drain(q, batches, terminal);
+            s = t.status();
+            check(s.phase == T::Phase::Error && s.clock.unknown && !s.clock.transportPending &&
+                      s.clock.reservedAdvance > 0 && terminal,
+                  "unknown final status");
+        }
         {
             Counters c;
             VisualPublication v;

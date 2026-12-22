@@ -220,3 +220,7 @@ En la salida simulada, las ganancias de cada voz conservaron el factor 1, 0,5 y 
 Desde el guardado de Sabana del día 1, segundo 248, el propietario con LivePipe y el objetivo separado wild-live-validation confirmó 864 avances de 0,15 s de presupuesto hasta el comienzo de la incursión. El acumulado confirmado fue 129,59999999997487 s y el saldo pendiente 2,718 × 10⁻¹¹ s. La operación 865 guardó la partida. La copia reabrió en el segundo 377,6 con dos empleados. Coincidieron los registros de envíos, respuestas y tiempo por paso con el control previo de la variante privada. Se rechazaron una raíz idéntica, un lock distinto y otra instalación de Three en el árbol de validación.
 
 Se usó la variante de autoridad con recibos de llegada a casa, aún externa a la rama nativa. El host normal indicó consumo desconocido en el primer avance con identidad. No se jugó la incursión ni se midió el rendimiento gráfico en esta prueba de CPU.
+
+### Continuación de la primera incursión
+
+Se repitieron los 864 envíos y coincidieron respuestas y saldos de reloj con la prueba anterior. Al reabrir la partida con wild-live-validation se transfirieron los 2,718 × 10⁻¹¹ s pendientes. La primera respuesta sin incursión activa fue la 274. Se confirmaron 600 avances adicionales (90 s) sin repeticiones ni consumo incierto. El control terminó por su límite, con dos empleados en el segundo 467,6 del día 1. Se usó el mismo WASM en la compilación aislada y en la prueba. La variante de autoridad sigue siendo privada. Este control de CPU no mide tirones ni memoria.

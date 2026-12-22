@@ -17,10 +17,15 @@
 template <class Transport> class SessionThread {
   public:
     enum class Phase { Starting, Running, Closing, Closed, Error };
+    using ClockStatus = typename SessionOwner<Transport>::ClockStatus;
     struct Status {
         Phase phase;
         std::string error;
         size_t cancelledControls;
+        bool clockAvailable;
+        ClockStatus clock;
+        std::chrono::steady_clock::time_point sampledAt;
+        uint64_t clockRevision;
     };
     using Factory = std::function<std::unique_ptr<Transport>()>;
     SessionThread(Factory factory, VisualPublication &visual, ResponseEffects &effects, uint64_t session,
@@ -70,7 +75,7 @@ template <class Transport> class SessionThread {
     void wake() { cv_.notify_one(); }
     Status status() const {
         std::lock_guard<std::mutex> l(mu_);
-        return {phase_, error_, cancelled_};
+        return {phase_, error_, cancelled_, clockAvailable_, clock_, sampledAt_, clockRevision_};
     }
     bool joinIfFinished() {
         {
@@ -125,6 +130,31 @@ template <class Transport> class SessionThread {
             SessionOwner<Transport> owner(*transport, visual_, effects_, session_);
             owner.speed(speed_);
             owner.paused(paused_);
+            ClockStatus lastClock{};
+            bool haveClock = false;
+            auto nextClockSample = std::chrono::steady_clock::time_point{};
+            auto observe = [&](bool force = false) {
+                const auto now = std::chrono::steady_clock::now();
+                const auto next = owner.clockStatus();
+                const bool changed = !haveClock || next.paused != lastClock.paused ||
+                                     next.boundaryBlocked != lastClock.boundaryBlocked ||
+                                     next.transportPending != lastClock.transportPending ||
+                                     next.replyRetained != lastClock.replyRetained ||
+                                     next.unknown != lastClock.unknown || next.speed != lastClock.speed;
+                if (force || changed || now >= nextClockSample) {
+                    {
+                        std::lock_guard<std::mutex> l(mu_);
+                        clock_ = next;
+                        clockAvailable_ = true;
+                        sampledAt_ = now;
+                        ++clockRevision_;
+                    }
+                    lastClock = next;
+                    haveClock = true;
+                    nextClockSample = now + std::chrono::milliseconds(50);
+                }
+            };
+            observe(true);
             phase(Phase::Running);
             auto previous = std::chrono::steady_clock::now();
             bool closing = false, tail = false;
@@ -208,6 +238,7 @@ template <class Transport> class SessionThread {
                 }
                 if (closing) {
                     owner.flush();
+                    observe(owner.state() == SessionOwner<Transport>::State::Closed);
                     if (owner.state() == SessionOwner<Transport>::State::Closed) {
                         if (owner.faulted()) {
                             std::lock_guard<std::mutex> l(mu_);
@@ -218,6 +249,8 @@ template <class Transport> class SessionThread {
                         break;
                     }
                 }
+                if (!closing)
+                    observe();
                 std::unique_lock<std::mutex> l(mu_);
                 cv_.wait_for(l, std::chrono::milliseconds(2));
             }
@@ -253,5 +286,9 @@ template <class Transport> class SessionThread {
     bool stop_ = false, finished_ = false, joining_ = false;
     bool commandSlot_ = false, legacyReserved_ = false;
     uint64_t lastCommandId_ = 0;
+    bool clockAvailable_ = false;
+    ClockStatus clock_{};
+    std::chrono::steady_clock::time_point sampledAt_{};
+    uint64_t clockRevision_ = 0;
     std::thread worker_;
 };

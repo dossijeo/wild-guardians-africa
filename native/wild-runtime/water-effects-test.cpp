@@ -25,6 +25,7 @@ struct Fake {
             return false;
         busy = false;
         out = J{{"money", sends},
+                {"sowAudio", J::array({water("plant-start"), water("farm_sow")})},
                 {"waterAudio", J::array({water(sends == 1 ? "can-start" : "soil"), water("can-stop")})}}
                   .dump();
         return true;
@@ -39,11 +40,14 @@ int main() {
         {
             Q q(1, 8192);
             check(q.begin(1), "begin");
-            J a = {{"waterAudio", J::array({water("can-start"), water("soil"), water("can-stop")})}};
+            J a = {{"sowAudio", J::array({water("plant-start")})},
+                   {"waterAudio", J::array({water("can-start"), water("soil"), water("can-stop")})}};
             check(q.submit(1, 1, "1", "advance", a) == Q::Status::accepted, "first");
             check(q.submit(1, 2, "2", "advance", a) == Q::Status::full, "full");
             auto first = q.take();
-            check(first && first->events.size() == 3, "events");
+            check(first && first->events.size() == 4 && first->events[3]["type"] == "sowAudio" &&
+                      first->events[3]["value"]["kind"] == "plant-start",
+                  "events");
             check(first->events[0]["value"]["kind"] == "can-start" &&
                       first->events[1]["value"]["kind"] == "soil" &&
                       first->events[2]["value"]["kind"] == "can-stop",
@@ -77,7 +81,7 @@ int main() {
             auto view = v.read(9);
             check(view && view->latest, "view");
             auto snapshot = J::parse(view->latest->payload);
-            check(!snapshot.contains("waterAudio"), "no water in view");
+            check(!snapshot.contains("waterAudio") && !snapshot.contains("sowAudio"), "audio leaked into view");
             check(owner.save(), "save two");
             owner.step(0);
             owner.step(0);
@@ -92,7 +96,8 @@ int main() {
             auto b = q.take();
             check(b && b->sequence == 2, "second batch");
             check(b->events[0]["type"] == "transition" && b->events[1]["value"]["kind"] == "soil" &&
-                      b->events[2]["value"]["kind"] == "can-stop",
+                      b->events[2]["value"]["kind"] == "can-stop" && b->events[3]["type"] == "sowAudio" &&
+                      b->events[4]["value"]["kind"] == "farm_sow",
                   "ordered second");
             check(q.ack(9, 2), "second ack");
             owner.flush();
