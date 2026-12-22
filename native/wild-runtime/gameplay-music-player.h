@@ -41,6 +41,7 @@ class GameplayMusicPlayer {
         SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
         stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
         if (!stream_) {
+            error_ = std::string("audio device: ") + SDL_GetError();
             queue_.retire(session_);
             session_ = 0;
             return false;

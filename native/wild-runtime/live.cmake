@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus raid-presentation-checkpoint live-thread-hiring-voice)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -124,6 +124,15 @@ if(BUILD_TESTING)
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-compact-hiring-real-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-before-growth.json.gz"
       DEPENDS wild-live-clock-resources wild-compact-hiring-real-test VERBATIM)
+    add_custom_target(wild-live-raid-checkpoint-validation
+      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-raid-presentation-checkpoint-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-palisade-before-second-night.json.gz"
+      DEPENDS wild-live-clock-resources wild-raid-presentation-checkpoint-test VERBATIM)
+    target_link_libraries(wild-live-thread-hiring-voice-test PRIVATE wild-narration)
+    add_custom_target(wild-live-hiring-voice-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "$<TARGET_FILE:wild-live-thread-hiring-voice-test>" "${WILD_RUNTIME_DIR}/tutorial"
+      DEPENDS wild-live-clock-resources wild-live-thread-hiring-voice-test wild-tutorial-assets VERBATIM)
     add_custom_target(wild-live-focus-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "$<TARGET_FILE:wild-live-thread-tutorial-focus-test>"

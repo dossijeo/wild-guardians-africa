@@ -89,7 +89,8 @@ class GameplayMusicPresentation {
                 if (!player_.open(++session_, std::string(1, i.pack), scene, bank.ranges, i.gain,
                                   bank.fade)) {
                     failed_ = true;
-                    error_ = "could not open gameplay music";
+                    const auto reason = player_.stats().error;
+                    error_ = reason.empty() ? "could not open gameplay music" : reason;
                     return false;
                 }
                 open_ = true;

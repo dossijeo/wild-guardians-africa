@@ -139,7 +139,7 @@ Ningún intervalo de mundo superó 50 ms en esta sesión. El máximo de todo el 
 
 Pasaron 193,59 s entre elegir 5× y recibir la incursión. Incluso suponiendo que el reloj de juego partiera de cero al elegir la velocidad, el ritmo medio no habría superado 2,29×. El tiempo de partida al elegir 5× no se registró. LivePipe encola en send y comienza a escribir en poll. Falta aislar la espera hasta el siguiente ciclo, el coste del motor y posibles pausas.
 
-Para observar la cola, asignar a WG_GPU_FENCE_TRACE una ruta de CSV nueva distinta de la de WG_FRAME_TRACE. Solo se pide fence en envíos de mundo. Se consulta sin esperar y el fichero se escribe al salir. El intervalo desde la devolución del envío hasta la primera consulta positiva incluye el tiempo hasta esa consulta y posible trabajo en cola. No mide la duración de GPU ni la latencia hasta la pantalla.
+Para observar la cola, asignar a WG_GPU_FENCE_TRACE una ruta de CSV nueva distinta de la de WG_FRAME_TRACE. Por defecto solo se pide fence en envíos de mundo. Se consulta sin esperar y el fichero se escribe al salir. El intervalo desde la devolución del envío hasta la primera consulta positiva incluye el tiempo hasta esa consulta y posible trabajo en cola. No mide la duración de GPU ni la latencia hasta la pantalla.
 
 Se recogieron 6 895 observaciones únicas con mediana 66,67 ms. Quedaron tres sin observar al salir, sin omisiones por capacidad, sobrescrituras ni relojes inválidos. En los primeros 20 s tras elegir 5× el p95 de cuadro fue 33,78 ms con observación y 33,83 ms en otro recorrido corto sin ella. Un par de sesiones no establece el coste exacto de la instrumentación.
 
@@ -253,3 +253,11 @@ El recuento separado de solicitudes ordinarias de new y new[] excluye malloc dir
 Usar WG_FRAME_TRACE y WG_ACQUIRE_TRACE con dos rutas de CSV diferentes. El segundo anillo guarda hasta 16 384 cuadros y se escribe al salir. Unir por end_ns. command_ns mide la obtención del búfer de comandos y swapchain_wait_ns comprende la espera de la imagen y las comprobaciones contiguas. Su suma corresponde a acquire_ns. Son tiempos del hilo de presentación. journey_moving y journey_departing indican si había un viaje de cámara.
 
 En dos recorridos de 1280 × 720 coincidieron los 1256 y 1255 registros respectivamente. En cada uno hubo cuatro cuadros de menú superiores a 50 ms, uno en reposo y tres de ida. La espera ocupó entre 65 y 75 ms frente a menos de 0,002 ms para obtener el búfer. El segundo recorrido, con música en salida simulada, registró además un cuadro de carga de 55,30 ms y uno de mundo de 55,51 ms. El envío ocupó 19,83 y 21,75 ms respectivamente. Estas mediciones no aíslan el coste de la GPU ni el de la música.
+
+### Menú y cola de GPU
+
+Activar también WG_GPU_FENCE_MENU_TRACE=1 y ejecutar `node menu-fence-correlate.cjs cuadros.csv adquisicion.csv fences.csv` con los tres CSV de la misma sesión. El análisis cruza end_ns y reconstruye el intervalo de espera. Revisar WG_FENCE_OBSERVATION al cerrar. Los envíos abandonados o sin observación positiva quedan fuera del CSV. Solo se sondea entre cuadros, por lo que un fence puede haberse completado sin que el hilo lo haya detectado.
+
+En dos recorridos de 1280 × 720 con audio deshabilitado mediante controlador inexistente, los 1259 y 1397 cuadros coincidieron con sus tiempos de adquisición. En ambos hubo cuatro cuadros lentos de menú con dos envíos anteriores todavía sin observar. Se abandonaron seis observaciones por recorrido, sin omisiones por capacidad, sobrescrituras ni errores de reloj. En el primero, tres de los picos coincidieron con el acercamiento al tótem. Al retrasar la entrada hasta los ocho segundos, los cuatro ocurrieron en reposo entre 3,54 y 3,74 s del reloj SDL. La espera de imagen fue de 56,19 a 66,12 ms. Esto permite reproducirlos sin iniciar el viaje. No permite atribuirlos a la ejecución en GPU.
+
+En el segundo recorrido, el mundo tuvo 912 cuadros con p95 de 33,98 ms y máximo de 74,59 ms. Hubo tres esperas de imagen de más de 50 ms en el mundo. La instrumentación y la duración del menú variaron respecto a los recorridos previos. No cabe inferir un efecto del audio sobre la cadencia.

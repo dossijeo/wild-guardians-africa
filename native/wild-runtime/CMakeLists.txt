@@ -98,6 +98,8 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME wild-frame-trace-test COMMAND wild-frame-trace-test
            "${CMAKE_CURRENT_BINARY_DIR}/trace-test.csv")
+  add_test(NAME wild-menu-fence-correlation-test COMMAND "${NODE_EXECUTABLE}" --test
+           "${CMAKE_CURRENT_SOURCE_DIR}/menu-fence-correlate.test.cjs")
   add_test(NAME wild-trace-summary-test COMMAND "${NODE_EXECUTABLE}" --test
            "${CMAKE_CURRENT_SOURCE_DIR}/trace-summary.test.cjs")
   add_test(NAME wild-tutorial-voices-test COMMAND "${NODE_EXECUTABLE}"

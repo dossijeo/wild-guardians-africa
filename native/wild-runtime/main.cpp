@@ -76,11 +76,14 @@ struct GpuFenceSession {
     std::string path;
     SDL_GPUDevice *device = nullptr;
     std::unique_ptr<FenceObservation<SDL_GPUFence *>> observations;
+    bool menu = false;
     explicit GpuFenceSession(SDL_GPUDevice *gpu) : device(gpu) {
         const char *target = SDL_getenv("WG_GPU_FENCE_TRACE");
         if (target && *target) {
             path = target;
             observations = std::make_unique<FenceObservation<SDL_GPUFence *>>();
+            const char *menuFlag = SDL_getenv("WG_GPU_FENCE_MENU_TRACE");
+            menu = menuFlag && std::strcmp(menuFlag, "1") == 0;
         }
     }
     void poll() {
@@ -770,7 +773,10 @@ int main(int argc, char **argv) {
             app.suspended = hidden;
             app.audio();
         }
-        if (hidden || !app.world.active)
+        const auto fenceScene = [&] {
+            return app.world.active || (gpuTrace.menu && !app.loading.active && !app.viewer());
+        };
+        if (hidden || !fenceScene())
             gpuTrace.abandon();
         else
             gpuTrace.poll();
@@ -909,7 +915,7 @@ int main(int argc, char **argv) {
             return 1;
         }
         const Uint64 submitStart = trace.now();
-        if (gpuTrace.observations && app.world.active && gpuTrace.observations->available()) {
+        if (gpuTrace.observations && fenceScene() && gpuTrace.observations->available()) {
             const Uint64 begin = SDL_GetTicksNS();
             SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
             const Uint64 returned = SDL_GetTicksNS();
@@ -923,7 +929,7 @@ int main(int argc, char **argv) {
                 gpuTrace.observations->skipped();
             }
         } else {
-            if (gpuTrace.observations && app.world.active)
+            if (gpuTrace.observations && fenceScene())
                 gpuTrace.observations->skipped();
             if (!SDL_SubmitGPUCommandBuffer(cmd)) {
                 fail("SDL_SubmitGPUCommandBuffer");

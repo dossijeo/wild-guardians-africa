@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include "gameplay-music-presentation.h"
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
 #include <atomic>
 #include <mutex>
 #include <condition_variable>
@@ -12,7 +13,49 @@ void check(bool v, const char *s) {
     if (!v)
         throw std::runtime_error(s);
 }
-int main() {
+static void checkMissingDevice(const std::filesystem::path &dir) {
+    SDL_SetMainReady();
+    check(SDL_Init(0), "SDL init");
+    check(!SDL_InitSubSystem(SDL_INIT_AUDIO), "expected missing driver");
+    const std::string initError = SDL_GetError();
+    check(!initError.empty(), "missing SDL diagnostic");
+    std::atomic<int> calls{0};
+    GameplayMixQueue q([&](const auto &) {
+        ++calls;
+        GameplayMixWindow w;
+        w.startFrame = 0;
+        w.endFrame = 24000;
+        w.mutedTracks = 10;
+        w.pcm.assign(48000, 0);
+        return w;
+    });
+    GameplayMusicPresentation p(q);
+    p.prepare(dir);
+    GameplayMusicPresentation::Confirmed c{true, true, false, 1, 100, false, .4f};
+    check(!p.update(c), "expected open failure");
+    auto err = p.error();
+    check(err.find("audio device:") != std::string::npos, "lost device cause");
+    for (int i = 0; i < 100; i++)
+        check(!p.update(c), "missing failure latch");
+    check(calls == 0, "unexpected decode");
+    p.leave();
+    check(p.stats().status == GameplayMusicPlayer::Status::idle, "not idle");
+    check(!p.update(c), "reentry should fail quietly");
+    p.leave();
+    bool missing = false;
+    try {
+        p.prepare(dir / "absent");
+    } catch (const std::exception &e) {
+        missing = true;
+        std::cout << "asset error=" << e.what() << "\n";
+    }
+    check(missing, "missing asset accepted");
+    q.shutdown();
+    SDL_Quit();
+    std::cout << "no audio driver init=" << initError << " open=" << err
+              << "; 100 frames no retry; exit and reentry OK\n";
+}
+int main(int argc, char **argv) {
     try {
         const auto dir = std::filesystem::temp_directory_path() /
                          ("wild-music-" + std::to_string(std::random_device{}()));
@@ -26,6 +69,12 @@ int main() {
         bank["source"]["navigation"]["sections"] = J::array({J{{"start", 1.5}, {"end", 2}}});
         const J index = {{"version", 1}, {"codec", "mp3"}, {"packs", {{"a", bank}, {"b", bank}}}};
         std::ofstream(dir / "index.json") << index;
+        if (argc == 2 && std::string(argv[1]) == "--no-device") {
+            checkMissingDevice(dir);
+            std::filesystem::remove(dir / "index.json");
+            std::filesystem::remove(dir);
+            return 0;
+        }
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
         std::atomic<int> calls{0};
