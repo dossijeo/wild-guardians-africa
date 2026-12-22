@@ -1,7 +1,8 @@
 import {beginRecoveryCycle} from './physics-cycle-player.mjs';
 import {createFixedStep} from './physics-fixed-step.mjs';
 
-export function createCycleWorld(solver) {
+export function createCycleWorld(solver, livePeers = null) {
+  if (livePeers !== null && typeof livePeers?.refresh !== 'function') throw TypeError('Invalid live peers');
   if (
     !solver ||
     !(solver.actors instanceof Map) ||
@@ -55,6 +56,7 @@ export function createCycleWorld(solver) {
       try {
         const steps = clock.advance(dt, () => {
           check();
+          if (livePeers) livePeers.refresh();
           for (const [id, e] of cycles) {
             if (solver.actors.get(id) !== e.actor) throw Error('Cycle actor changed');
             e.cycle.beforeStep();

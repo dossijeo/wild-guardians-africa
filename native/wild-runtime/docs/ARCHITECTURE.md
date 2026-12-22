@@ -227,6 +227,12 @@ El ciclo acepta `contacts` al dar de alta al animal. El giro elige la orientaci�
 
 El escenario de prueba sitúa la pared según la orientación de salida elegida por el giro y el lado inicial de la cadera antes de iniciar los pasos compartidos. Comprueba que el cuerpo sin corregir intersectaría la pared y que el corregido mantiene 15 mm de separación. El segundo animal se incorpora sin animación y sin desplazamiento lateral. Los dos continúan hacia la carrera con un cambio de rumbo. Esta prueba del componente no mide tiempos de renderizado.
 
+### Vecinos en el reloj compartido
+
+`createLivePeers(solver)` vincula cada identidad física a su propia lista de vecinos. `createCycleWorld(solver, livePeers)` actualiza esas listas antes de preparar las poses de cada paso. El orden de alta en el solver determina la prioridad. Cada actor tiene en cuenta solo a los anteriores. Los límites de un vecino se calculan una sola vez por paso y se reutilizan entre los actores que los necesitan.
+
+El propietario registra los cuerpos con `bind` y los retira con `remove`. En el siguiente paso se descartan las referencias a cuerpos ausentes o reemplazados aunque se repita su identificador. Retirar el vínculo conserva el cuerpo y su ciclo. La prueba comprueba los límites en el mismo instante anterior al avance físico, incluso en ráfagas de tres pasos. La separación inicial de 12 m permite observar la prioridad sin provocar un choque.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

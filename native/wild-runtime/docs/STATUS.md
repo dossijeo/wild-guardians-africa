@@ -128,6 +128,8 @@ La incorporación con un obstáculo lateral pasó 60 comparaciones frente a la r
 
 El ciclo compartido completa la incorporación junto a una pared y la vuelta a la marcha en cinco especies. En cada pareja se observaron dos finalizaciones únicas en 600 pasos. La salida conservó la postura inicial con diferencias inferiores a 10⁻⁸ y aplicó la corrección una sola vez. Pendiente comprobar dos vecinos físicos próximos entre sí.
 
-**Siguiente lote.** Actualizar los límites de los vecinos durante los pasos de recuperación y comprobar la prioridad y la retirada del vecino. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+La lista de vecinos físicos se actualiza antes de cada paso del reloj compartido. En las cinco especies se verificaron la prioridad de las altas, la retirada de un vecino y dos recuperaciones completas en 600 pasos. Las cajas de los tres primeros pasos coincidieron con el cálculo directo. Los animales estaban separados 12 m.
+
+**Siguiente lote.** Ensayar dos recuperaciones próximas, comprobar el desplazamiento del animal que cede el paso y medir la separación con el vecino. Siguen las poses confirmadas, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
