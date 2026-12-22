@@ -73,6 +73,14 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
         command("pause", [&] { return !h.paused; });
         until([&] { return game.day != day || game.time > initial + 1e-5; }, "timed advance missing");
         check(game.day == day, "unexpected day boundary");
+        // No presentation calls: the owner keeps receiving and validating its
+        // own acknowledgements. Compare publications, not wall-clock seconds.
+        const double beforeGap = game.time;
+        SDL_Delay(1200);
+        pump(); // Require progress on the very first read, without any further polling.
+        check(game.time > beforeGap + 1e-5, "no confirmed progress on first read after gap");
+        check(game.day == day, "day changed during presentation gap");
+        std::cout << "PASS presentation gap from=" << beforeGap << " to=" << game.time << "\n";
         command("pause", [&] { return h.paused; });
         double stable = game.time;
         auto since = SDL_GetTicks();
@@ -108,6 +116,14 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
         check(restored.id == id && restored.day == day && std::abs(restored.time - stable) < 1e-6 &&
                   restored.money == game.money && restored.workers == game.workers,
               "restored state mismatch");
+        const auto initialJson = nlohmann::json::parse(originalSnapshot);
+        const auto savedJson = nlohmann::json::parse(restored.snapshot);
+        check(savedJson.at("slotId") == id && initialJson.at("slotId") == originalId,
+              "snapshot identity mismatch");
+        check(std::abs(savedJson.at("elapsed").get<double>() - initialJson.at("elapsed").get<double>() -
+                       (stable - initial)) < 1e-6,
+              "saved elapsed differs from confirmed day clock");
+        const auto savedSnapshot = restored.snapshot;
         check(profile.load(originalId).snapshot == originalSnapshot, "original modified");
         world.close();
         const auto retire = SDL_GetTicks() + 15000;
@@ -142,6 +158,10 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
             check(!reopened.sessionStopped() && SDL_GetTicks() < deadline2, "reopened advance missing");
             SDL_Delay(2);
         }
+        const auto afterResume = profile.list(damaged);
+        check(!damaged && afterResume.size() == saved.size(), "save order duplicated after resume");
+        check(profile.load(id).snapshot == savedSnapshot && profile.load(originalId).snapshot == originalSnapshot,
+              "saved or original slot modified after resume");
         reopened.close();
         const auto retire2 = SDL_GetTicks() + 15000;
         while (!reopened.collectRetired()) {

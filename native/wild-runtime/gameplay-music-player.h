@@ -27,8 +27,11 @@ class GameplayMusicPlayer {
     GameplayMusicPlayer &operator=(const GameplayMusicPlayer &) = delete;
     ~GameplayMusicPlayer() { close(); }
     bool open(uint64_t session, const std::string &pack, const std::string &scene,
-              const std::vector<Range> &layout, float gain, uint64_t fadeFrames = 0, uint64_t startFrame = 0) {
+              const std::vector<Range> &layout, float gain, uint64_t fadeFrames = 0, uint64_t startFrame = 0,
+              std::optional<gameplay_scene::RampPlan> ramp = std::nullopt) {
         close();
+        if (ramp && (fadeFrames || startFrame))
+            return false;
         if (!valid(pack, scene, layout) || !std::isfinite(gain) || gain < 0 || gain > 1 ||
             startFrame >= layout.back().end || fadeFrames > gameplay_wrap::maxFade ||
             fadeFrames > layout.back().end / 2 || !queue_.begin(session))
@@ -53,6 +56,7 @@ class GameplayMusicPlayer {
         status_ = Status::buffering;
         origin_ = startFrame;
         fade_ = fadeFrames;
+        ramp_ = std::move(ramp);
         submittedFrames_ = 0;
         submittedWindows_ = 0;
         lastWindow_ = 0;
@@ -72,10 +76,13 @@ class GameplayMusicPlayer {
         submittedFrames_ = 0;
         started_ = paused_ = false;
         pendingScene_.clear();
+        ramp_.reset();
     }
     bool scene(const std::string &value) {
         if (!session_ || !validScene(value) || status_ == Status::failed || status_ == Status::ended)
             return false;
+        if (ramp_)
+            return false; // Use sceneRamp with explicit target levels.
         if (value == pendingScene_)
             return true;
         if (pendingScene_.empty() && value == scene_)
@@ -88,6 +95,22 @@ class GameplayMusicPlayer {
         pendingScene_ = value;
         error_.clear();
         return requestTransition(position());
+    }
+    bool sceneRamp(const std::string &value, const gameplay_scene::Levels &levels) {
+        if (!ramp_ || !session_ || !validScene(value) || status_ == Status::failed ||
+            status_ == Status::ended)
+            return false;
+        // Each pack assigns one fixed set of levels per scene. Repeated HUD updates must not
+        // supersede a mix already in flight.
+        if (value == scene_)
+            return true;
+        auto next = *ramp_;
+        next.transition(levels, double(origin_ + submittedFrames_) / 48000.);
+        ramp_ = std::move(next);
+        scene_ = value;
+        pendingScene_.clear();
+        ticket_ = 0;
+        return segments_.size() < 2 ? requestNext() : true;
     }
     void volume(float gain) {
         if (!std::isfinite(gain) || gain < 0 || gain > 1 || !stream_)
@@ -178,6 +201,12 @@ class GameplayMusicPlayer {
                                 return;
                         }
                     } else {
+                        if (ramp_ && !result->ramp) {
+                            fail("missing ramp result");
+                            return;
+                        }
+                        if (ramp_)
+                            ramp_ = std::move(*result->ramp);
                         if (segments_.size() >= 2) {
                             fail("too many windows");
                             return;
@@ -192,8 +221,7 @@ class GameplayMusicPlayer {
             if (!requestNext())
                 return;
         }
-        if (!ticket_ && pendingScene_.empty() && !fade_ && segments_.empty() &&
-            started_)
+        if (!ticket_ && pendingScene_.empty() && !fade_ && segments_.empty() && started_)
             status_ = Status::ended;
     }
     bool failed() const noexcept { return status_ == Status::failed; }
@@ -285,7 +313,12 @@ class GameplayMusicPlayer {
         if (!slice)
             return true;
         inflight_ = *slice;
-        ticket_ = queue_.request({session_, pack_, scene_, slice->window, slice->wrap});
+        if (ramp_ && slice->wrap) {
+            fail("ramp wrap unsupported");
+            return false;
+        }
+        ticket_ = queue_.request(
+            {session_, pack_, scene_, slice->window, slice->wrap, slice->start - slice->offset, ramp_});
         if (!ticket_) {
             fail("request rejected");
             return false;
@@ -304,6 +337,7 @@ class GameplayMusicPlayer {
         session_ = ticket_ = 0;
         segments_.clear();
     }
+    std::optional<gameplay_scene::RampPlan> ramp_;
     GameplayMixQueue &queue_;
     SDL_AudioStream *stream_ = nullptr;
     uint64_t session_ = 0, ticket_ = 0, origin_ = 0, submittedFrames_ = 0;

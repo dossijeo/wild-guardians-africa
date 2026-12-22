@@ -316,3 +316,17 @@ En una sesión de validación D3D12 en Sabana a 1280×720 con GTX 1660, audio SD
 En el menú de ese mismo arranque hubo cuatro esperas de 60,31 a 66,32 ms. En las cuatro se observaron dos envíos pendientes antes de adquirir la imagen y uno después. No hubo desbordamientos ni errores del reloj. Se abandonaron cinco observaciones en cambios de escena y cierre. Que un envío pasase a figurar como completado entre las consultas no establece cuándo acabó la GPU ni identifica por sí mismo el cuello de botella.
 
 El ejecutable aislado acepta WG_GPU_WAIT_FENCE_TRACE con una ruta de CSV nueva y distinta de WG_FRAME_TRACE, WG_ACQUIRE_TRACE y WG_GPU_FENCE_TRACE. Requiere esos tres registros y WG_GPU_FENCE_MENU_TRACE=1. Las consultas adicionales son no bloqueantes y añaden coste al tramo de adquisición. Para delimitar la llamada se resta wait_begin_ns de wait_end_ns. Los registros se escriben al cerrar.
+
+### Continuar de noche · Desierto, día 1
+
+Ejecutable de validación aislado con reglas de 655c3164f, D3D12 a 1280×720 y perfil temporal. Se abrió la misma ranura en plena incursión desde el menú. El jardín terminó con cuatro plantas, el mundo abrió 25 sectores y 14 objetos de noche, y al jugar se registraron el aviso del escudo y la escena de ataque.
+
+| Modo | Mundo listo (s) | Intervalos iniciales | Máximo (ms) | Juego, privada / residente (MiB) | Campaña, privada / residente (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Normal con capturas | 2,00 | 41 | 67,92 | 686,7 / 410,8 | 130,7 / 118,3 |
+| Normal sin capturas | 2,04 | 41 | 41,42 | 677,0 / 407,3 | 130,4 / 117,8 |
+| Reducido con capturas | 2,04 | 3 | 33,17 | 678,3 / 410,1 | 130,3 / 117,6 |
+
+Se toman los intervalos terminados en los primeros 1,4 s o 120 ms desde el primer cuadro de mundo, sin contar el de entrada. En el de 67,92 ms hubo 33,31 ms en adquisición y 34,45 ms en envío. Una pasada por variante no permite atribuir la diferencia a PrintWindow. Los recorridos usaron las mismas sondas de espera y memoria. No miden una jornada hasta la primera incursión.
+
+En Windows se puede ejecutar `pwsh -File tools/memory-sampler.ps1 -TargetPid 1234 -CsvPath muestra.csv -Seconds 60` con el PID real y un CSV nuevo. El muestreo cada 500 ms más la consulta sigue al juego y al hijo directo node.exe que ejecuta campaign.cjs. Se valida la hora de creación para distinguir PID reutilizados. La tabla muestra máximos observados por columna, que pueden ocurrir en momentos distintos. No sumarlos como pico simultáneo. No incluyen una medición de VRAM ni demuestran ausencia de fugas. Al terminar la observación del padre, un hijo que ya no se puede seguir se marca unobserved.

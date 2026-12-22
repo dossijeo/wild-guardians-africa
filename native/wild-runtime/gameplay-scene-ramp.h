@@ -6,7 +6,7 @@
 #include <limits>
 #include <stdexcept>
 #include <vector>
-// Worker-side building blocks, not yet connected to SDL or GameplayMixQueue.
+// A plan is copied into each mix request. Only an accepted result advances playback state.
 namespace gameplay_scene {
 constexpr size_t tracks = 10;
 using Levels = std::array<double, tracks>;
