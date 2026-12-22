@@ -1,10 +1,12 @@
 import {createPhysicsPlayer, createPhysicsPalette, createRagdollCapture, createAnimalFall} from './index.mjs';
 
 // Owns one isolated Rapier solver; caller must close it after the paired test.
-export function createPairFixture({prepared, clip, ref}) {
+export function createPairFixture({prepared, clip, ref, separation = 12}) {
   const asset = prepared?.asset,
     links = ref?.RAGDOLL_LINKS;
   if (
+    !Number.isFinite(separation) ||
+    separation <= 0 ||
     !asset ||
     !Array.isArray(asset.clips) ||
     !Array.isArray(links) ||
@@ -31,7 +33,7 @@ export function createPairFixture({prepared, clip, ref}) {
       s = Math.sin(heading),
       options = [];
     for (let i = 0; i < 2; i++) {
-      const x = 3.25 - 12 * i,
+      const x = 3.25 - separation * i,
         modelRoot = new Float64Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, 1.4, -2.75, 1]);
       const player = createPhysicsPlayer(asset),
         restWorld = player.sample(null, 0).map((m) => m.slice());

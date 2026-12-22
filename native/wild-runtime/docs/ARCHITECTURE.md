@@ -233,6 +233,12 @@ El escenario de prueba sitúa la pared según la orientación de salida elegida 
 
 El propietario registra los cuerpos con `bind` y los retira con `remove`. En el siguiente paso se descartan las referencias a cuerpos ausentes o reemplazados aunque se repita su identificador. Retirar el vínculo conserva el cuerpo y su ciclo. La prueba comprueba los límites en el mismo instante anterior al avance físico, incluso en ráfagas de tres pasos. La separación inicial de 12 m permite observar la prioridad sin provocar un choque.
 
+### Altura de los contactos entre animales
+
+Durante la incorporación, un cuerpo puede quedar por encima del vecino antes de ajustarse al suelo y penetrar en él tras el ajuste. Cuando hay vecinos, el reproductor estima la altura de apoyo y usa esa altura para resolver las cajas. Si se desplaza en horizontal, vuelve a medir el suelo bajo la postura corregida. Sin vecinos conserva la secuencia previa.
+
+La prueba utiliza dos animales de la misma especie en Rapier, con raíces separadas al inicio 1,5 o 2,5 m en los casos aceptados. Observa los 243 fotogramas de cada incorporación con animación. Compara los límites del animal que cede el paso con la caja del vecino usada al inicio del paso. Exige solapamiento previo y separación posterior, sin corrección recíproca. Es una medida de las envolventes de contacto sobre terreno plano. No acredita ausencia de intersección de las mallas entre instantes ni la calidad visual de los desplazamientos, que alcanzaron 1,94 m en el rinoceronte.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

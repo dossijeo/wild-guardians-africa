@@ -75,8 +75,21 @@ export function createGroundedRecovery(prepared, clip, standing, fallen, surface
           if (Number.isFinite(body)) ctx.lift((0.01 - body) * entry * (1 - exit));
           cloth.resolve(entry * (1 - exit));
         }
+        const supportBlend = entryClearance < 0 ? smooth(t / Math.min(0.15, 0.65)) : entry;
+        const target = Number.isFinite(entryClearance)
+          ? entryClearance * (1 - supportBlend) + 0.01 * supportBlend
+          : 0.01;
+        // A pose above the other animal can overlap it after settling.
+        // On slopes, measure again under the corrected horizontal position.
+        const predicted = contacts?.peers?.length ? ctx.clearance() : NaN;
         if (solid) {
-          const resolved = solid.apply(frame, modelRoot, contacts.solids, contacts.peers ?? null);
+          const resolved = solid.apply(
+            frame,
+            modelRoot,
+            contacts.solids,
+            contacts.peers ?? null,
+            Number.isFinite(predicted) ? target - predicted : 0,
+          );
           frame = resolved.frame;
           result.horizontalCorrection.x = resolved.shift.x;
           result.horizontalCorrection.y = resolved.shift.y;
@@ -84,11 +97,10 @@ export function createGroundedRecovery(prepared, clip, standing, fallen, surface
           result.unresolved = resolved.unresolved;
           ctx.bind(frame, modelRoot);
         }
-        const clearance = ctx.clearance(),
-          supportBlend = entryClearance < 0 ? smooth(t / Math.min(0.15, 0.65)) : entry;
-        const target = Number.isFinite(entryClearance)
-          ? entryClearance * (1 - supportBlend) + 0.01 * supportBlend
-          : 0.01;
+        const clearance =
+          Number.isFinite(predicted) && !result.horizontalCorrection.x && !result.horizontalCorrection.z
+            ? predicted
+            : ctx.clearance();
         if (Number.isFinite(clearance)) correction = target - clearance;
       }
       ctx.lift(correction);

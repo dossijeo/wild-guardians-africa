@@ -2,9 +2,9 @@ import {createPairFixture} from './physics-pair-fixture.mjs';
 import {multiply} from './actor-rig.mjs';
 
 // Test-only adapter; the pair fixture owns the isolated solver.
-export function createNeighborFixture({prepared, clip, ref}) {
+export function createNeighborFixture({prepared, clip, ref, separation = 12}) {
   if (!prepared?.asset || !clip || !ref) throw TypeError('Invalid neighbor fixture input');
-  const pair = createPairFixture({prepared, clip, ref});
+  const pair = createPairFixture({prepared, clip, ref, separation});
   try {
     const sk = prepared.asset.skeleton,
       nodes = sk?.nodes,

@@ -130,6 +130,8 @@ El ciclo compartido completa la incorporación junto a una pared y la vuelta a l
 
 La lista de vecinos físicos se actualiza antes de cada paso del reloj compartido. En las cinco especies se verificaron la prioridad de las altas, la retirada de un vecino y dos recuperaciones completas en 600 pasos. Las cajas de los tres primeros pasos coincidieron con el cálculo directo. Los animales estaban separados 12 m.
 
-**Siguiente lote.** Ensayar dos recuperaciones próximas, comprobar el desplazamiento del animal que cede el paso y medir la separación con el vecino. Siguen las poses confirmadas, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+La prueba con dos animales próximos detectó solapamientos en la hiena y el búfalo al bajar al suelo. Con la altura de apoyo prevista, los cinco escenarios completaron ambos ciclos y resolvieron 368 solapamientos de las cajas de contacto en los fotogramas observados. Falta medir pendientes con vecinos en movimiento y revisar visualmente los desplazamientos grandes.
+
+**Siguiente lote.** Publicar las poses físicas confirmadas desde el componente independiente y comprobar el recorrido hasta la paleta de dibujo. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
