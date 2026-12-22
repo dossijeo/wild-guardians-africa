@@ -1,3 +1,5 @@
+import {createColliderFit} from './index.mjs';
+import {checkColliders} from './physics-collider-check.mjs';
 import {createRagdollCapture} from './index.mjs';
 import {checkRagdoll} from './physics-ragdoll-check.mjs';
 import {checkImpact} from './physics-impact-check.mjs';
@@ -291,6 +293,17 @@ export function checkPhysicsMotion({
     species,
     createPhysicsPlayer,
     createRagdollCapture,
+  });
+  result.colliders = checkColliders({
+    asset,
+    base,
+    original,
+    ref,
+    species,
+    createPhysicsPlayer,
+    createPhysicsPalette,
+    prepareAnimalBase,
+    createColliderFit,
   });
   return result;
 }

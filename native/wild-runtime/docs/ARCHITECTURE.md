@@ -137,6 +137,12 @@ El tiempo de efecto se mide desde `impactAt` cuando está presente y desde `at` 
 
 `capture(world)` calcula las posiciones mundiales, los índices de los padres físicos, las longitudes y las orientaciones relativas de los huesos respecto a cada segmento. Las orientaciones se almacenan en cuaterniones XYZW. Cada instancia reutiliza su resultado hasta la próxima captura. Los datos se contrastan con un clon del esqueleto original para aislar los marcadores auxiliares creados en la prueba.
 
+### Ajuste de cuerpos de colisión
+
+`createColliderFit(prepared, links, restWorld)` prepara los marcos de los 14 segmentos. `fit(world, palettes)` usa las matrices de la misma pose. Agrupa los vértices por hueso físico y comparte los puntos de contacto entre cabeza y cuello según sus pesos. Obtiene radio, semialtura, centro y envolvente mediante cuantiles y 96 direcciones de apoyo. Cada grupo se dimensiona antes de escribir en los búferes y reutiliza un vector de trabajo para los cuantiles.
+
+El primer ajuste ordinario guarda los índices extremos por modelo preparado. Otras instancias del mismo modelo reutilizan esa selección. Con `{refit: true}` se examina la postura completa sin leer ni sustituir la selección de pie. Los duplicados mantienen su peso estadístico y se reutiliza el primer punto deformado de cada grupo de vértices equivalentes. Las pruebas comparan también el orden de las coordenadas y los recuentos de muestras.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
