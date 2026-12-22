@@ -164,3 +164,18 @@ if(BUILD_TESTING)
   add_test(NAME wild-gameplay-music-package-test
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/gameplay-music-package-test.cjs" "${WILD_ASSET_ROOT}")
 endif()
+
+if(BUILD_TESTING AND WIN32)
+  add_executable(wild-music-window-test EXCLUDE_FROM_ALL music-window-test.cpp)
+  target_compile_features(wild-music-window-test PRIVATE cxx_std_17)
+  target_include_directories(wild-music-window-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-music-window-test PRIVATE mfreadwrite mfplat mfuuid shlwapi ole32)
+  set_target_properties(wild-music-window-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/music-test/$<CONFIG>")
+  if(MINGW)
+    target_link_options(wild-music-window-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_custom_target(wild-music-window-validation
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/music-window-test.cjs"
+      "$<TARGET_FILE:wild-music-window-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+    DEPENDS wild-gameplay-music wild-music-window-test VERBATIM)
+endif()

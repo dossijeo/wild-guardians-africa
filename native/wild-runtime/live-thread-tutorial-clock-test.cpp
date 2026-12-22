@@ -133,15 +133,130 @@ static void exercise(const std::filesystem::path &path, bool en) {
     until([&] { return game.day != hiredDay || game.time > hiredTime + 1e-5; },
           "no advance after final pause");
     check(game.day == hiredDay, "day changed after hire");
+    // Pause manually after the successful hire; allow an already admitted
+    // advance to publish before capturing the slot.
+    command("pause", [&] { return h.paused; });
+    double frozenSample = game.time;
+    auto stableAt = SDL_GetTicks();
+    const auto drainEnd = SDL_GetTicks() + 30000;
+    while (SDL_GetTicks() - stableAt < 1000) {
+        pump();
+        if (std::abs(game.time - frozenSample) > 1e-6) {
+            frozenSample = game.time;
+            stableAt = SDL_GetTicks();
+        }
+        check(SDL_GetTicks() < drainEnd, "pause after hire did not settle");
+        SDL_Delay(2);
+    }
+    const int savedDay = game.day, savedMoney = game.money, savedWorkers = game.workers;
+    const double savedTime = game.time;
+    check(savedWorkers == 2, "unexpected saved workers");
+    bool damaged = false;
+    auto prior = profile.list(damaged);
+    check(!damaged, "prior slot damage");
+    command("save", [&] { return h.saveConfirmation; });
+    auto slots = profile.list(damaged);
+    check(!damaged && slots.size() == prior.size() + 1, "save slot missing or duplicate");
+    std::string id;
+    for (const auto &candidate : slots) {
+        bool existed = false;
+        for (const auto &old : prior)
+            if (old.id == candidate.id)
+                existed = true;
+        if (!existed) {
+            check(id.empty(), "duplicate save slots");
+            id = candidate.id;
+        }
+    }
+    check(!id.empty(), "missing new slot");
+    Campaign restored = profile.load(id);
+    check(restored.id == id && restored.day == savedDay && restored.workers == savedWorkers &&
+              restored.money == savedMoney && std::abs(restored.time - savedTime) < 1e-6,
+          "saved slot mismatch");
     world.close();
-    const auto end = SDL_GetTicks() + 15000;
+    const auto closeEnd = SDL_GetTicks() + 15000;
     while (!world.collectRetired()) {
-        check(SDL_GetTicks() < end, "retirement timeout");
+        check(SDL_GetTicks() < closeEnd, "first session retirement");
         SDL_Delay(2);
     }
     world.shutdown();
-    std::cout << "PASS lang=" << (en ? "en" : "es") << " intro=" << introTime << " hired=" << hiredTime
-              << " resumed=" << game.time << std::endl;
+
+    WorldFrame reopenedFrame = generateWorld(restored);
+    populateWorld(reopenedFrame, restored);
+    WorldControls reopenedControls;
+    reopenedControls.open(reopenedFrame, restored, prefs);
+    reopenedControls.resize(1280, 720);
+    auto &reopenedHud = reopenedControls.live;
+    LiveWorld reopened;
+    reopened.open(restored, reopenedFrame, profile, en, 0, reopenedHud);
+    auto pumpAgain = [&] {
+        reopened.advance(restored, reopenedFrame, reopenedControls, false, 0.f);
+        check(!reopened.sessionStopped(), "reopened session stopped");
+        check(!reopenedHud.hiring, "hiring reopened");
+        if (const auto &view = reopened.reading.view(); view)
+            check(view->id != "basic.introduction" && view->id != "basic.hiring",
+                  "obsolete tutorial repeated");
+    };
+    auto waitAgain = [&](auto condition, const char *label, unsigned timeout = 30000) {
+        const auto end = SDL_GetTicks() + timeout;
+        while (!condition()) {
+            pumpAgain();
+            if (SDL_GetTicks() >= end) {
+                std::cerr << "REOPEN_TIMEOUT " << label << " lang=" << (en ? "en" : "es")
+                          << " action=" << reopenedControls.action << " busy=" << reopenedHud.busy
+                          << " paused=" << reopenedHud.paused << " hiring=" << reopenedHud.hiring
+                          << " reading=" << (reopened.reading.view() ? reopened.reading.view()->id : "")
+                          << " time=" << restored.time << std::endl;
+                throw std::runtime_error(label);
+            }
+            SDL_Delay(2);
+        }
+    };
+    auto commandAgain = [&](const char *name, auto condition) {
+        check(reopenedControls.action.empty(), "reopened action pending");
+        reopenedControls.action = name;
+        reopened.command(reopenedControls, restored);
+        waitAgain([&] { return reopenedControls.action.empty() && !reopenedHud.busy && condition(); }, name);
+    };
+    check(reopenedHud.available, "reopened slot unavailable");
+    commandAgain("play", [&] { return reopenedHud.active; });
+    check(reopenedHud.paused && !reopenedHud.hiring && restored.id == id && restored.day == savedDay &&
+              restored.workers == savedWorkers && restored.money == savedMoney &&
+              std::abs(restored.time - savedTime) < 1e-6,
+          "reopened state mismatch");
+    const auto initialWait = SDL_GetTicks() + 1000;
+    while (SDL_GetTicks() < initialWait) {
+        pumpAgain();
+        check(!reopenedHud.hiring && restored.workers == savedWorkers && restored.money == savedMoney &&
+                  restored.day == savedDay && std::abs(restored.time - savedTime) < 1e-6,
+              "reopened pause or hiring changed");
+        check(!reopened.reading.view() || reopened.reading.view()->id != "basic.introduction",
+              "introduction repeated");
+        SDL_Delay(2);
+    }
+    const bool narrationInitially = reopened.reading.view() && reopened.reading.view()->reading;
+    const std::string narrationId = narrationInitially ? reopened.reading.view()->id : "";
+    commandAgain("pause", [&] { return !reopenedHud.paused; });
+    waitAgain([&] { return restored.day != savedDay || restored.time > savedTime + 1e-5; },
+              "reopened clock did not resume");
+    check(restored.day == savedDay && restored.workers == savedWorkers && restored.money == savedMoney &&
+              !reopenedHud.hiring,
+          "reopened hire repeated or changed");
+    check(!reopened.reading.view() || reopened.reading.view()->id != "basic.introduction",
+          "intro repeated after resume");
+    const bool narrationDuringAdvance = narrationInitially && reopened.reading.view() &&
+                                        reopened.reading.view()->id == narrationId &&
+                                        reopened.reading.view()->reading;
+    reopened.close();
+    const auto end = SDL_GetTicks() + 15000;
+    while (!reopened.collectRetired()) {
+        check(SDL_GetTicks() < end, "reopened retirement timeout");
+        SDL_Delay(2);
+    }
+    reopened.shutdown();
+    std::cout << "PASS lang=" << (en ? "en" : "es") << " day=" << savedDay << " saved=" << savedTime
+              << " resumed=" << restored.time << " workers=" << savedWorkers << " narration=" << narrationId
+              << " narrationDuringAdvance=" << narrationDuringAdvance << std::endl;
 }
 int main() {
     SDL_SetMainReady();
