@@ -138,6 +138,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **75 · Reproducción de clips en C++17.** Pasaron los cuatro controles CTest y la comparación de 31 clips originales de las cinco especies. Se comprobaron 155 muestras de traslación, rotación y escala con tolerancia de 0,00002. Todas las pistas encontraron su hueso. La prueba independiente de las 15 paletas mantuvo diferencia cero y cero llamadas a new y new[] durante las 15.000 evaluaciones. El contador cubre la evaluación de paletas.
 
-**Siguiente lote.** Preparar los recursos de esqueleto y clips durante la construcción y abrirlos desde C++ sin JavaScript. Después conectar la física y el renderer. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**76 · Carga nativa de movimiento.** Los cinco archivos WGM2 suman 3.596.591 bytes de disco. Dos exportaciones independientes coincidieron por SHA-256. El lector C++ validó los nombres y el orden de los huesos, los 31 clips con 155 muestras y las 15 paletas. Pasaron cinco controles CTest, incluido el rechazo de los 447 truncamientos del archivo de prueba. Aún no se distribuyen estos archivos con el juego.
+
+**Siguiente lote.** Muestrear los clips en memoria nativa y verificar el bloque de matrices que leerá el renderer. Después integrar la física. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

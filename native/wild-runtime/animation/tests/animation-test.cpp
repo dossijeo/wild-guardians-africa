@@ -1,5 +1,7 @@
 #include "../wild-animation.h"
 #include "clip-reference.h"
+#include "motion-asset-reference.h"
+#include <filesystem>
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
 #include "../../motion/pose-arena.h"
@@ -136,14 +138,33 @@ static void compare(const Json& asset) {
     require(worst < 2e-5, "Palette differs from reference");
 }
 
+static void comparePackage(const Json& reference, const std::filesystem::path& directory) {
+    const auto name = reference.at("species").get<std::string>();
+    const auto path = directory / (name + ".wgm2");
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    const auto size = input.tellg();
+    require(size > 0 && size <= 32 * 1024 * 1024, "Missing or invalid motion package");
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    input.seekg(0);
+    require(bool(input.read(reinterpret_cast<char*>(bytes.data()), size)), "Short motion package");
+    const auto asset = readMotionAsset(bytes.data(), bytes.size());
+    std::fill(bytes.begin(), bytes.end(), 0); // decoded data must survive input reuse
+    checkMotionAsset(asset, reference);
+    std::cout << name << " WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
+}
+
 int main(int argc, char** argv) try {
     testClock();
     testLayout();
-    if (argc == 2) {
+    require(argc <= 3, "Expected optional reference JSON and package directory");
+    if (argc >= 2) {
         std::ifstream file(argv[1]);
         const auto assets = Json::parse(file);
         require(assets.is_array() && assets.size() == 5, "Expected five species");
-        for (const auto& asset : assets) compare(asset);
+        for (const auto& asset : assets) {
+            compare(asset);
+            if (argc == 3) comparePackage(asset, argv[2]);
+        }
     }
     return 0;
 } catch (const std::exception& e) {

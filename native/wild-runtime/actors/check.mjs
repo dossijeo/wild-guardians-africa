@@ -215,6 +215,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
   }
   references.push({
     species, samples, clips: clipReferences(asset, bones, player),
+    boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),
     })),

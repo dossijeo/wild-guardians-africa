@@ -139,7 +139,7 @@ include(tutorial.cmake)
 include(validation-stage.cmake)
 
 # Opt-in validation-only repair packages. Never installed into the normal game.
-file(GLOB WILD_REPAIR_ACTOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/*.mjs")
+file(GLOB WILD_ACTOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/*.mjs")
 set(WILD_REPAIR_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/repair-packs/$<CONFIG>")
 set(WILD_REPAIR_OUTPUTS)
 set(WILD_REPAIR_INPUTS "${WILD_ASSET_ROOT}/public/content/worker-actions.json")
@@ -154,37 +154,47 @@ add_custom_command(OUTPUT ${WILD_REPAIR_OUTPUTS}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
     "${CMAKE_CURRENT_SOURCE_DIR}/actors/build-repair.mjs" "${WILD_ASSET_ROOT}"
     "${WILD_RUNTIME_DIR}/world/actors" "${WILD_REPAIR_OUTPUT_DIR}"
-  DEPENDS convert-actors ${WILD_REPAIR_INPUTS} ${WILD_REPAIR_ACTOR_SOURCES}
+  DEPENDS convert-actors ${WILD_REPAIR_INPUTS} ${WILD_ACTOR_SOURCES}
     "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
   VERBATIM)
 add_custom_target(wild-repair-packs DEPENDS ${WILD_REPAIR_OUTPUTS})
 
+# Offline animation resources for native validation. Keep them out of the game
+# until the runtime consumes them instead of receiving individual bone matrices.
+set(WILD_MOTION_DIR "${CMAKE_CURRENT_BINARY_DIR}/motion-packs/$<CONFIG>")
+set(WILD_MOTION_PACKS)
+set(WILD_MOTION_INPUTS "${WILD_ASSET_ROOT}/package-lock.json")
+foreach(species warthog hyena buffalo lion rhino)
+  list(APPEND WILD_MOTION_PACKS "${WILD_MOTION_DIR}/${species}.wgm2")
+  list(APPEND WILD_MOTION_INPUTS
+    "${WILD_ASSET_ROOT}/public/content/character-preview/${species}/preview.glb")
+endforeach()
+add_custom_command(OUTPUT ${WILD_MOTION_PACKS}
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${WILD_MOTION_DIR}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-motion.mjs"
+    "${WILD_ASSET_ROOT}" "${WILD_MOTION_DIR}"
+  DEPENDS animation/export-motion.mjs ${WILD_MOTION_INPUTS} ${WILD_ACTOR_SOURCES}
+  VERBATIM)
+add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS})
+
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
-add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp)
+add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp)
 target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
-  add_executable(wild-animation-test animation/tests/animation-test.cpp)
-  add_executable(wild-clip-test animation/tests/clip-test.cpp)
-  target_link_libraries(wild-clip-test PRIVATE wild-animation)
-  add_test(NAME wild-clip-test COMMAND wild-clip-test)
-  target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
-  target_link_libraries(wild-animation-test PRIVATE wild-animation)
-  if(MINGW)
-    target_link_options(wild-clip-test PRIVATE -static-libgcc -static-libstdc++)
-    target_link_options(wild-animation-test PRIVATE -static-libgcc -static-libstdc++)
-  endif()
-  add_test(NAME wild-animation-test COMMAND wild-animation-test)
-endif()
-
-if(BUILD_TESTING)
   find_package(Threads REQUIRED)
-  foreach(test IN ITEMS motion-test exchange-test)
-    add_executable(wild-${test} motion/${test}.cpp)
-    target_link_libraries(wild-${test} PRIVATE wild-animation Threads::Threads)
+  foreach(test IN ITEMS animation-test clip-test motion-asset-test motion-test exchange-test)
+    if(test STREQUAL "motion-test" OR test STREQUAL "exchange-test")
+      add_executable(wild-${test} motion/${test}.cpp)
+    else()
+      add_executable(wild-${test} animation/tests/${test}.cpp)
+    endif()
+    target_link_libraries(wild-${test} PRIVATE wild-animation)
     if(MINGW)
       target_link_options(wild-${test} PRIVATE -static-libgcc -static-libstdc++)
     endif()
     add_test(NAME wild-${test} COMMAND wild-${test})
     set_tests_properties(wild-${test} PROPERTIES TIMEOUT 20)
   endforeach()
+  target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-exchange-test PRIVATE Threads::Threads)
 endif()

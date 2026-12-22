@@ -270,6 +270,14 @@ Compilar `wild-animation-test` con CMake y ejecutar CTest para el reloj y los co
 
 En el control de desarrollo, `actors/check.mjs` emite con la opción de referencia los canales originales preparados y cinco muestras por clip. El generador contrasta las matrices locales con el reproductor de referencia y exige que cada pista corresponda a un hueso. `wild-animation-test` contrasta los diez valores TRS por hueso en el inicio, dos instantes intermedios, el final y un instante posterior. El JSON es exclusivo de pruebas. Todavía no se ha cambiado la ruta jugable.
 
+### Recursos de movimiento WGM2
+
+El objetivo opcional `wild-motion-packs` prepara un archivo por especie a partir del GLB original. `animation/export-motion.mjs` se ejecuta en la construcción. La lectura en C++17 usa `readMotionAsset` sin Node, Three, SDL ni JSON. El resultado conserva sus datos tras liberar el archivo de entrada. El límite es de 32 MiB por archivo. El tamaño en disco no predice la memoria residente, que incluye los vectores y la memoria temporal de carga.
+
+La cabecera little endian contiene la firma WGM2, el tamaño total, los recuentos de nodos, articulaciones y clips y el identificador de especie. La jerarquía se guarda en orden de recorrido con las matrices locales y la pose de reposo de cada hueso. La tabla de articulaciones mantiene el orden de la primera piel y las inversas de enlace. Cada pista referencia un hueso por orden de recorrido y guarda canal, interpolación y claves float. El lector rechaza dimensiones, jerarquías, referencias, nombres, tiempos y valores inválidos, así como datos truncados o sobrantes.
+
+Para comprobar los paquetes, añadir a `wild-animation-test <salida.json>` un segundo argumento con la carpeta de archivos WGM2, por ejemplo `motion-packs/Release` dentro del directorio de compilación. Se contrastan las identidades de huesos y clips, los canales muestreados y las paletas. Este control no carga recursos de GPU.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
