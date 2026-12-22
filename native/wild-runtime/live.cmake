@@ -55,6 +55,16 @@ add_custom_command(OUTPUT "${host}/node.exe" "${notices}/node.txt" "${notices}/t
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${rapierLicense}" "${notices}/rapier.txt"
   DEPENDS "${WILD_NODE_RUNTIME}" "${WILD_NODE_LICENSE}" "${threeLicense}" "${rapierLicense}" VERBATIM)
 add_custom_target(wild-live DEPENDS ${liveFiles} "${host}/node.exe" "${notices}/node.txt" "${notices}/three.txt" "${notices}/rapier.txt")
+if(WILD_LIVE_SOURCE_ROOT)
+  add_custom_target(wild-live-receipt-check
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check-live-receipt.cjs"
+      "${host}" "${WILD_LIVE_SOURCE_ROOT}"
+      "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-palisade-before-second-night.json.gz"
+    DEPENDS wild-live "${CMAKE_CURRENT_SOURCE_DIR}/check-live-receipt.cjs"
+      "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-palisade-before-second-night.json.gz"
+    VERBATIM)
+endif()
+
 add_dependencies(wild-native wild-live)
 target_sources(wild-native PRIVATE defense-sound.cpp water-sound.cpp)
 wild_scene_resources(defense convert-defense
@@ -104,7 +114,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus raid-presentation-checkpoint live-thread-hiring-voice)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause compact-hiring-real live-thread-tutorial-focus raid-presentation-checkpoint live-thread-hiring-voice live-thread-two-raids-reminder)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -143,6 +153,14 @@ if(BUILD_TESTING)
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "$<TARGET_FILE:wild-live-thread-hiring-voice-test>" "${WILD_RUNTIME_DIR}/tutorial"
       DEPENDS wild-live-clock-resources wild-live-thread-hiring-voice-test wild-tutorial-assets VERBATIM)
+    add_custom_target(wild-live-two-raids-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-tutorial-fixtures.cjs"
+        "$<TARGET_FILE:wild-live-thread-two-raids-reminder-test>"
+        "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-d1-guardian-crop-acquired-strike.json.gz"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d5-center-acquired-strike.json.gz"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana-d51-worker-contact.json.gz"
+      DEPENDS wild-live-clock-resources wild-live-thread-two-raids-reminder-test VERBATIM)
     add_custom_target(wild-live-focus-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "$<TARGET_FILE:wild-live-thread-tutorial-focus-test>"

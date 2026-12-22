@@ -431,6 +431,43 @@ bool initialize(App &app) {
     app.claimed = true;
 
 #ifdef WILD_VALIDATION_PROFILE_ONLY
+    // Isolated presentation diagnostic; production and unset mode remain unchanged.
+    const char *presentOption = SDL_getenv("WG_GPU_PRESENT_MODE");
+    if (!presentOption || std::strcmp(presentOption, "default") == 0) {
+        std::printf("gpu_present_mode=default (SDL documents VSYNC; no getter)\n");
+    } else {
+        SDL_GPUPresentMode mode;
+        if (std::strcmp(presentOption, "mailbox") == 0)
+            mode = SDL_GPU_PRESENTMODE_MAILBOX;
+        else if (std::strcmp(presentOption, "immediate") == 0)
+            mode = SDL_GPU_PRESENTMODE_IMMEDIATE;
+        else {
+            std::fprintf(stderr, "ERROR WG_GPU_PRESENT_MODE: use default, mailbox or immediate\n");
+            return false;
+        }
+        std::printf("gpu_present_mode_requested=%s\n", presentOption);
+        if (!SDL_WindowSupportsGPUPresentMode(app.gpu, app.window, mode)) {
+            std::fprintf(stderr, "ERROR SDL presentation mode unsupported: %s\n", presentOption);
+            return false;
+        }
+        const auto originalFormat = SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window);
+        if (originalFormat == SDL_GPU_TEXTUREFORMAT_INVALID) {
+            std::fprintf(stderr, "ERROR cannot query original swapchain format\n");
+            return false;
+        }
+        SDL_ClearError();
+        if (!SDL_SetGPUSwapchainParameters(app.gpu, app.window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
+            const char *detail = SDL_GetError();
+            std::fprintf(stderr, "ERROR SDL_SetGPUSwapchainParameters(%s): %s\n", presentOption,
+                         detail && *detail ? detail : "SDL returned no details");
+            return false;
+        }
+        if (SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window) != originalFormat) {
+            std::fprintf(stderr, "ERROR diagnostic presentation changed swapchain format\n");
+            return false;
+        }
+        std::printf("gpu_present_mode=%s (SDL accepted; no getter)\n", presentOption);
+    }
     // Validation-only diagnostic. The unset/default case makes no SDL call.
     const char *flightOption = SDL_getenv("WG_GPU_FRAMES_IN_FLIGHT");
     if (!flightOption || std::strcmp(flightOption, "default") == 0) {

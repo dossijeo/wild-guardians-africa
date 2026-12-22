@@ -292,4 +292,19 @@ Con el menú completo en reposo a 1280 × 720, se compararon seis aperturas del 
 
 En los primeros 120 intervalos válidos de cada apertura, solo los intervalos 6 a 9 superaron los 50 ms. En los 24 casos, la espera de imagen duró entre 61,68 y 99,36 ms y quedaban dos envíos por observar al iniciarse. En cada cierre se abandonaron tres observaciones, sin omisiones por capacidad, sobrescritura ni errores de reloj. Se descartó un intento anterior por exceder el plazo de cierre del control de ventana. La nueva serie volvió a obtener la ventana activa al cerrar.
 
-Cambiar el límite no evitó los picos en esta máquina. Se conserva el ajuste predeterminado. En dos trazas anteriores sin observación de fences se encontraron los mismos cuatro índices lentos. Se propone contrastar modos de presentación en validación aislada.
+Cambiar el límite no evitó los picos en esta máquina. Se conserva el ajuste predeterminado. En dos trazas anteriores sin observación de fences se encontraron los mismos cuatro índices lentos. El contraste de presentación se detalla a continuación.
+
+### Presentación del menú en D3D12 · 22 de diciembre
+
+Solo el ejecutable de validación aislado lee WG_GPU_PRESENT_MODE. Admite default, mailbox e immediate. Para los dos últimos comprueba soporte, aceptación de SDL y conservación del formato de la cadena de intercambio. Una opción inválida impidió el arranque en la prueba. SDL aceptó MAILBOX. No se consultó el modo efectivo del compositor.
+
+Serie consecutiva en GeForce GTX 1660 a 1280×720 con tótem, sin dispositivo de sonido y con el límite de cuadros predeterminado. Primeros 120 intervalos válidos por apertura, numerados desde 1. Tiempos en ms.
+
+| Modo solicitado | Mediana | p95 | Máximo | Intervalos de más de 50 ms |
+| --- | ---: | ---: | ---: | --- |
+| Predeterminado | 33,33 | 37,34 | 67,34 | 6–9 |
+| MAILBOX | 33,32 | 34,96 | 66,72 | 16–19 |
+| MAILBOX | 33,32 | 35,65 | 72,12 | 18–21 |
+| Predeterminado | 33,34 | 35,34 | 71,97 | 6–9 |
+
+La espera de imagen en los dieciséis picos fue de 62,45 a 71,75 ms. Al cerrar quedaron tres observaciones pendientes por apertura, sin pérdidas de capacidad ni errores del reloj. MAILBOX desplazó la racha sin eliminarla. Conservamos la configuración habitual. La espera en CPU comprende posibles retrasos del controlador, la GPU y el compositor. Estas cifras por sí solas no permiten repartir el tiempo entre ellos.
