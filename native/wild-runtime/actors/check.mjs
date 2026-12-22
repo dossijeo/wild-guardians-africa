@@ -12,7 +12,7 @@ import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
-import {createPhysicsPalette, createWalkPlayer} from './index.mjs';
+import {prepareAnimalBase, createAnimalBase, createPhysicsPalette, createWalkPlayer} from './index.mjs';
 import {createAnimalRoot} from './physics-base-root.mjs';
 import {compose} from './actor-rig.mjs';
 import {openPhysicsAsset, createPhysicsPlayer, samplePhysicsTrack} from './index.mjs';
@@ -145,6 +145,26 @@ function compareRows() {
   Object.assign(w, {fallRemaining: 1, heading: 1, downHeading: 0});
   assert.deepEqual(project(state)[0].slice(2, 6), ['fall', 1, 2, 0]);
   assert.deepEqual(project(structuredClone(state)), project(state));
+}
+
+function supportReferences(asset, species) {
+  const prepared = prepareAnimalBase(asset, species, config.animals, ref.ACTOR_CONTACT_MASKS);
+  const player = createAnimalBase(prepared);
+  const cases = [];
+  for (const status of ['walking', 'entering']) {
+    const name = status === 'walking' ? 'Walking' : 'Running';
+    for (const slope of [0, 0.41, -0.37]) {
+      for (let i = 0; i < 10; ++i) {
+        const animal = {species, x: 23.75, z: -6.5, heading: 0.13 + i * 0.51, status};
+        const surface = (x, z) => 3.125 + slope * (x - animal.x + 0.5 * (z - animal.z));
+        const elapsed = config.animals[species].clips[name].duration * i / 10;
+        const {groundLift, terrainLift} = player.sample(animal, elapsed, surface);
+        cases.push({status, elapsed, x: animal.x, z: animal.z, yaw: animal.heading, slope, groundLift, terrainLift});
+      }
+    }
+  }
+  const count = (rows) => rows.reduce((sum, row) => sum + row.length, 0);
+  return {ground: count(prepared.ground), feet: count(prepared.feet), cases};
 }
 
 function walkReferences(asset, species) {
@@ -292,6 +312,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     species, samples, clips,
     actions: actionReferences(asset, species),
     walk: walkReferences(asset, species),
+    support: supportReferences(asset, species),
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),

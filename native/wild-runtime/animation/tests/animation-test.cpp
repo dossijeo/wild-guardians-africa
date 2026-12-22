@@ -4,6 +4,7 @@
 #include "playback-reference.h"
 #include "action-reference.h"
 #include "walk-reference.h"
+#include "support-reference.h"
 #include <filesystem>
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
@@ -179,6 +180,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     checkPlayback(asset, reference);
     checkActionStates(asset, reference.at("actions"));
     checkWalk(asset, reference.at("walk"));
+    checkSupport(asset, reference, directory / (name + ".wgs1"));
     checkPlaybackAllocations(asset);
     std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }

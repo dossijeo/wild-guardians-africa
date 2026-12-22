@@ -302,6 +302,12 @@ La prueba mantiene fijos el escenario, la cámara y la iluminación. Muestra las
 
 El escritor aporta matrices locales reutilizables. La corrección deja intactas las transformaciones originales del clip. El recorrido vuelve a calcular las matrices desde el primer nodo modificado. El control de desarrollo cubre 40 fases de cada especie con dos rumbos y tolerancia de 0,00002. La corrección de pezuñas se solicita expresamente en esta prueba. La ruta de referencia de física ordinaria solo activa por defecto el ajuste del león.
 
+### Apoyo de los animales
+
+El objetivo `wild-motion-packs` prepara un WGS1 por especie junto a WGM2. Cada muestra conserva posición, cuatro índices de articulación y cuatro pesos. El exportador comprueba que las distintas mallas comparten las mismas inversas de enlace y remapea los índices a la primera piel del modelo. El lector C++ valida tamaños, pesos e índices antes de entregar los datos.
+
+`measureLift` toma una vista de las matrices del animal y el origen mundial separado. Primero calcula la elevación necesaria para dejar 22 mm de margen local. Después evalúa el terreno bajo los pies con 10 mm de margen adicional sobre la superficie. Devuelve ambas correcciones sin escribir en las poses. La consulta de altura pertenece al llamador y puede ejecutarse sin dispositivo gráfico. Esta ruta cubre marcha y carrera a escala unitaria. Los impactos y la recuperación requieren sus propias transformaciones.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
