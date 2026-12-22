@@ -54,6 +54,20 @@ Como alternativa al comando manual, ejecutar `cmake --build <build> --config Rel
 
 Preparar una copia aislada de `wild-world-render-test.exe` con SDL3.dll y sus recursos de mundo. Sustituir solo en esa copia los cuatro ficheros de `world/actors` por los recién generados. Ejecutar el control con `WG_DIG_CAPTURE_DIR` apuntando a una carpeta vacía existente. Antes de dibujar comprueba que existe Dig con sus cuatro piezas, para que la sustitución por Harvest de los paquetes antiguos no enmascare un error. Guarda PNG del inicio, mitad del movimiento y reposo por perfil. Comprobar visualmente el agarre de la azada y su desaparición en reposo. El control automático detecta cambios de píxeles entre poses. Sin la variable se ejecuta la prueba habitual del mundo.
 
+### Variante de partida con Wild Actors
+
+La opción de compilación `--wild-actors` selecciona la proyección de `actors/live-projection.mjs`. Las filas de movimiento y las matrices para los impactos conservan el protocolo de la sesión. La primera pose física de cada especie espera la lectura y la preparación en CPU de su esqueleto. La simulación no consulta la GPU. El proceso de partida aún utiliza Three.js para la física y un único decodificador Meshopt para las dos rutas.
+
+Desde el directorio del componente, con `wild-native` y `wild-repair-packs` compilados en Release, usar dos directorios nuevos y separados. Deben existir las carpetas padre. Para generar la variante estándar de referencia basta con compilar el juego normalmente.
+
+```text
+node convert-live.cjs <web> <motor-nuevo> --wild-actors
+node stage-wild-actors.cjs <build>/bin/Release <build>/repair-packs/Release <motor-nuevo> <copia-nueva>
+node actors/compare-live.cjs <build>/bin/Release/engine <copia-nueva>/engine <web>/tests/fixtures/sabana714-d5-center-moving-approach.json.gz
+```
+
+La copia incluye el ejecutable y los recursos de la compilación, los cuatro trabajadores ampliados y el nuevo motor. El inventario `campaign.inputs.json` permanece en el directorio del motor nuevo. Su campo `threeBytes` suma las contribuciones de Three al JavaScript generado por esbuild. Para separar las partidas de prueba, definir `WG_NATIVE_PROFILE` en el proceso que lanza el ejecutable con la ruta de un perfil temporal. Si falla la preparación, usar un destino nuevo tras revisar la salida parcial.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

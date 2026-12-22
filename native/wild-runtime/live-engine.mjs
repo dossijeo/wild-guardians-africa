@@ -46,11 +46,17 @@ globalThis.fetch=async name=>{
  return new Response(readFileSync(join(__dirname,name)));
 };
 const session=randomUUID();
+// Eliminated by esbuild in the ordinary host. The experimental projection
+// reads only the same local immutable preview resources as the authority.
+const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? require('./actors/live-projection.mjs').createLiveProjection({
+ readPreview:species=>readFileSync(join(__dirname,'content','character-preview',species,'preview.glb')),
+ decoder:require('meshoptimizer/decoder').MeshoptDecoder
+}) : {actors:referenceActors,confirmedPalettes};
 const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
 const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
 let game, authority, sequence=0;
-function actors(s){
+function referenceActors(s){
  const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
  for(const w of s.workers){
   if(w.status==='home'||w.status==='gone')continue;
@@ -140,7 +146,7 @@ function view(note='',extra={}){
   center:!!center,hiring:s.pauses.includes('hiring'),extra:!!center&&s.hiringPaidDay===s.day&&!s.raid&&s.time<300,
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
-  raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:actors(s),result:s.result,placed,note,
+  raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
   defense:defenseView(s),palettes,gesture,...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
@@ -246,7 +252,7 @@ async function submit(input){
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
  if(!game.pauses.includes('hiring'))hiringNarration=null;
- palettes=await confirmedPalettes(reply,game);
+ palettes=await projection.confirmedPalettes(reply,game);
  // Start a gesture only for an accepted command, never when reopening a save.
  for(const {type,kind,presentation} of reply.events??[]){
   if(type==='SpellActivated'&&presentation?.contact)

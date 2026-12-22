@@ -76,6 +76,10 @@
 
 **Reparación en partida.** Construir ofrece Reparar cuando hay permiso y objetivos dañados sin tarea pendiente. La vista envía la identidad a la simulación, que valida y liquida el coste al terminar. El control de sesión usa una copia temporal de un guardado con la salud del centro reducida a la mitad. Comprueba Dig, cobro exacto, restauración y rechazo posterior sin nuevo débito. El control de entrada prueba la selección por separado. Pasaron siete controles de Windows. Los cuatro paquetes del objetivo opcional `wild-repair-packs` coinciden con los del ensayo D3D12. El ejecutable con los recursos de base aún representa Dig con Harvest.
 
-**Siguiente lote.** Preparar una variante jugable aislada con los cuatro paquetes ampliados y la proyección de Wild Actors. Comparar poses y respuestas con la referencia, incluida la reparación. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Variante Wild Actors en Windows.** La copia independiente incorpora los cuatro trabajadores con Dig y el nuevo cálculo de poses y paletas. La prueba de impacto de rinoceronte coincidió en 152 respuestas, 55 poses físicas y 67.653 valores de pose con diferencia máxima cero. Pasaron la sesión con reparación y los controles de referencia. Los 12 PNG de Dig coincidieron byte por byte con el ensayo anterior. Se compartió un decodificador Meshopt. Esbuild atribuye todavía 718.829 bytes a Three.js en el motor experimental.
+
+**Cadencia del jardín.** En GTX 1660, D3D12 a 1280 × 720, una pasada por versión con 89 intervalos válidos y cancelación dio cuatro intervalos superiores a 50 ms en cada una. Mediana de 33,34 ms en ambas y p95 de 42,36 ms en la variante y 35,29 ms en la referencia. Muestra corta, sin estimación del efecto sobre la campaña ni la memoria.
+
+**Siguiente lote.** Construir en paralelo la lectura de geometría, esqueleto y clips para la física animal sin Three.js. Mantener la autoridad actual mientras se contrasta el conjunto. Quedan en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

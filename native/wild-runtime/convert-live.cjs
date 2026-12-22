@@ -3,10 +3,13 @@
 // The shipped host uses standard input/output, no network listener or web view.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const args=process.argv.slice(2);
-if(args.length!==2 && !(args.length===4 && args[2]==='--source-root'))
- throw Error('Usage: convert-live.cjs <asset-root> <output> [--source-root <complete-source-root>]');
+const wild=args.length===3 && args[2]==='--wild-actors';
+if(args.length!==2 && !wild && !(args.length===4 && args[2]==='--source-root'))
+ throw Error('Usage: convert-live.cjs <asset-root> <output> [--wild-actors | --source-root <complete-source-root>]');
 const [where,target]=args;
 const root=fs.realpathSync(where),out=path.resolve(target);
+// Exclusive creation: the experiment never overwrites an existing output.
+if(wild)fs.mkdirSync(out);
 const sourceRoot=args.length===4?fs.realpathSync(args[3]):root;
 const alternative=sourceRoot!==root;
 if(args.length===4 && !alternative)throw Error('Validation source root must differ from the production asset root');
@@ -21,10 +24,10 @@ const files=['src/world/wild-engine/spatial-savanna.wasm','public/content/destru
 for(const id of require('./actors-clips.cjs').animals)
  files.push('public/content/character-preview/'+id+'/preview.glb');
 const result=esbuild.buildSync({entryPoints:[path.join(__dirname,'live-engine.mjs')],bundle:true,
- alias:{game:sourceRoot},absWorkingDir:root,metafile:true,platform:'node',target:'node20',format:'cjs',
- define:{'import.meta.env':'{"DEV":false}','import.meta.url':'"file:///campaign.cjs"'},
+ alias:{game:sourceRoot,...(wild?{'three/addons/libs/meshopt_decoder.module.js':'meshoptimizer/decoder'}:{})},absWorkingDir:root,metafile:true,platform:'node',target:'node20',format:'cjs',
+ define:{'import.meta.env':'{"DEV":false}','import.meta.url':'"file:///campaign.cjs"','__WILD_ACTORS__':wild?'true':'false'},
  loader:{'.wasm':'empty'},logOverride:{'empty-import-meta':'silent'},outfile:code,
- ...(alternative?{nodePaths:[path.join(root,'node_modules')],write:false}:{})});
+ ...(alternative||wild?{nodePaths:[path.join(root,'node_modules')],write:false}:{})});
 if(alternative){
  const allowed=fs.realpathSync(path.join(root,'node_modules'))+path.sep;
  const sourcePrefix=sourceRoot+path.sep, runtimePrefix=fs.realpathSync(__dirname)+path.sep;
@@ -60,6 +63,14 @@ if(alternative){
  for(const f of [...files,'package-lock.json'])fs.accessSync(sourceFile(f),fs.constants.R_OK);
  fs.mkdirSync(out,{recursive:true});fs.writeFileSync(code,result.outputFiles[0].contents);
  fs.writeFileSync(path.join(out,'campaign.provenance.json'),JSON.stringify(manifest,null,2)+'\n');
+}
+else if(wild){
+ fs.writeFileSync(code,result.outputFiles[0].contents,{flag:'wx'});
+ const output=Object.entries(result.metafile.outputs).find(([name])=>path.resolve(root,name)===code);
+ if(!output)throw Error('Missing esbuild output inventory');
+ const inputs=Object.entries(output[1].inputs).map(([name,value])=>({name,bytes:value.bytesInOutput})).sort((a,b)=>b.bytes-a.bytes);
+ const three=inputs.filter(x=>/(?:^|[\\/])node_modules[\\/]three[\\/]/i.test(x.name));
+ fs.writeFileSync(path.join(out,'campaign.inputs.json'),JSON.stringify({mode:'wild-actors',sha256:crypto.createHash('sha256').update(result.outputFiles[0].contents).digest('hex'),bytes:output[1].bytes,threeBytes:three.reduce((n,x)=>n+x.bytes,0),inputs},null,2)+'\n',{flag:'wx'});
 }
 else fs.rmSync(path.join(out,'campaign.provenance.json'),{force:true});
 for(const f of files){
