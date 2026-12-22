@@ -116,3 +116,5 @@ export {createColliderFit} from './physics-collider-fit.mjs';
 export {createBodySnapshot} from './physics-body-snapshot.mjs';
 export {createBodyBinding} from './physics-body-binding.mjs';
 export {createAnimalFall} from './physics-fall-player.mjs';
+export {decodeAnimalRecoveries} from './physics-recovery-bank.mjs';
+export {createAnimalRecovery} from './physics-recovery-player.mjs';

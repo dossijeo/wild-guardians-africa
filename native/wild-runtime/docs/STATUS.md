@@ -104,6 +104,8 @@
 
 **Caídas con Rapier.** Las cinco especies completaron 150 pasos por caída con impulso de contacto contra el suelo. En 60 comparaciones de pose, la diferencia máxima por componente frente al enlace original quedó por debajo de 0,00000067. Se verificaron también el límite de capacidad y la reutilización segura de identificadores. Estos controles usan el componente aislado.
 
-**Siguiente lote.** Recuperar los clips originales de incorporación y su mezcla con la caída. Siguen el apoyo en terreno, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Incorporación tras la caída.** Las cinco especies pasaron 1.235 comparaciones de matrices y paletas con la animación original, partiendo de una caída de Rapier. La diferencia máxima por componente fue inferior a 0,00000226. Se verificó que las pistas comparten el búfer del banco original. El ensayo del reproductor aislado aún excluye los ajustes por terreno y contacto con obstáculos.
+
+**Siguiente lote.** Adaptar la incorporación a las pendientes y al contacto de la ropa con el suelo. Siguen el contacto con obstáculos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

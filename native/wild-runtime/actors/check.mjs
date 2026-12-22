@@ -54,6 +54,8 @@ const oracle = await build({
   export {balanceLionWalk} from './src/rendering/lion-walk-posture.js';
   export {ATTACK} from './src/simulation/guardian-combat.js';
   export {captureAnimalImpact, restoreAnimalImpact, applyAnimalImpact, impactResponse} from './src/rendering/animal-impact.js';
+  export {decodeRecoveryClips} from './src/rendering/recovery-clips.js';
+  export {AuthoredBeastRecovery} from './src/rendering/authored-beast-recovery.js';
   export {BeastRagdollBinding} from './src/rendering/beast-ragdoll-binding.js';
   export {RAGDOLL_LINKS, BeastRagdollSolver} from './src/simulation/beast-ragdoll.js';
   export {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -87,7 +89,12 @@ const lib = {};
 new Function('module', 'exports', 'require', oracle.outputFiles[0].text)(lib, {}, tooling);
 const R = tooling('@dimforge/rapier3d-compat');
 await R.init();
-const ref = {...lib.exports, R};
+const recoveryPath = join(root, 'public/content/guardian/recovery');
+const ref = {
+  ...lib.exports, R,
+  manifest: JSON.parse(readFileSync(join(recoveryPath, 'recovery.json'), 'utf8')),
+  bytes: Uint8Array.from(readFileSync(join(recoveryPath, 'recovery.bin'))).buffer,
+};
 const config = {
   workers: JSON.parse(readFileSync(join(root, 'public/content/worker-actions.json'), 'utf8')),
   animals: ref.ANIMAL_ACTIONS.animals,

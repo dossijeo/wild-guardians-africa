@@ -155,6 +155,12 @@ El primer ajuste ordinario guarda los índices extremos por modelo preparado. Ot
 
 El ensayo inyecta `BeastRagdollSolver` con Rapier, un suelo plano y una postura de carrera desplazada y girada. Exige impulso de contacto positivo y compara matrices mundiales y paletas con el enlace original a los pasos 0, 30, 90 y 150, con influencia física del 0 %, 40 % y 100 %. Ambos enlaces reciben la misma trayectoria. La prueba cubre la transferencia de la simulación al esqueleto. Quedan por medir el coste y el comportamiento en partida.
 
+### Incorporación desde la postura física
+
+`decodeAnimalRecoveries` lee las pistas de `wg-recovery/1` como vistas del mismo `ArrayBuffer`. El propietario del banco debe mantener intactos esos datos mientras se usen los clips. `createAnimalRecovery` conserva la posición y rotación de cada articulación en las dos posturas de referencia. Calcula el desplazamiento de la cadera al preparar el clip y reutiliza las matrices y paletas en cada llamada a `sample`. El consumidor debe copiar los resultados si quiere conservarlos tras la siguiente muestra.
+
+El reproductor toma el tiempo absoluto desde la caída. Mezcla la postura física durante 0,65 s, reproduce el clip durante 3,1 s y vuelve a la postura animada en 0,3 s. El control compara esos 4,05 s a 60 muestras por segundo con `AuthoredBeastRecovery`, incluyendo el final, una muestra posterior y dos saltos atrás. Se comprueban las cinco especies y la conservación del banco y las poses de entrada. La referencia de este ensayo omite superficie y obstáculos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -1,3 +1,4 @@
+import {checkRecovery} from './physics-recovery-check.mjs';
 import assert from 'node:assert/strict';
 
 // Real Rapier solver; the separately supplied oracle owns its reference clone.
@@ -136,6 +137,18 @@ export function checkFall({
     assert.deepEqual(world, worldBefore);
     assert.deepEqual(palettes, paletteBefore);
     assert.ok(stats.groundContact, 'expected a physical impulse against the ground');
+    stats.recovery = checkRecovery({
+      asset,
+      base,
+      original,
+      ref,
+      species,
+      manifest: ref.manifest,
+      bytes: ref.bytes,
+      snapshot: actor.pose.slice(),
+      time,
+      modelRoot,
+    });
     solver.remove('qa-fall');
     const replacement = duplicate.begin(solver, 'qa-fall', frame, options);
     assert.ok(replacement && replacement !== actor);
