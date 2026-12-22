@@ -58,7 +58,7 @@ export function createPoseResolver({workers, animals, recoveries, speeds, exitSe
         recoveryExit,
       };
     },
-    animal(animal, elapsed) {
+    animal(animal, elapsed, out = {}) {
       const attacking = animal.status === 'attacking';
       const name = attacking
         ? animal.animation
@@ -71,13 +71,12 @@ export function createPoseResolver({workers, animals, recoveries, speeds, exitSe
         : animal.status === 'waiting' && !animal.path
           ? 0
           : (animal.motionPhase ?? elapsed);
-      return {
-        name,
-        time: attacking ? Math.min(time, spec.duration) : time % spec.duration,
-        loop: !attacking,
-        key: attacking ? animal.attackId : name,
-        recoveryExit: 0,
-      };
+      out.name = name;
+      out.time = attacking ? Math.min(time, spec.duration) : time % spec.duration;
+      out.loop = !attacking;
+      out.key = attacking ? animal.attackId : name;
+      out.recoveryExit = 0;
+      return out;
     },
   };
 }

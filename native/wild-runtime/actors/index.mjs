@@ -109,3 +109,5 @@ export {buildGroundSamples} from './physics-ground-samples.mjs';
 export {createGroundRows} from './physics-ground-rows.mjs';
 export {createGrounding} from './physics-ground-lift.mjs';
 export {createWalkPlayer} from './physics-walk-player.mjs';
+export {prepareAnimalBase} from './physics-base-source.mjs';
+export {createAnimalBase} from './physics-base-player.mjs';

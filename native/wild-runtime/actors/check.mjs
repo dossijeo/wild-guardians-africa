@@ -53,7 +53,7 @@ const oracle = await build({
   export {prepareWarthogHooves, plantWarthogHooves} from './src/rendering/warthog-hooves.js';
   export {balanceLionWalk} from './src/rendering/lion-walk-posture.js';
   export {workerPose} from './src/rendering/worker-actions.js';
-  export {animalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
+  export {animalPose, applyAnimalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
   export {applyConfirmedAnimalPose} from './src/rendering/confirmed-animal-pose.js';
   export {loadWorkerPhysicsRig} from './src/simulation/worker-physics-rig.js';
   export {decodeCharacterPreview} from './src/rendering/decode-character-preview.js';

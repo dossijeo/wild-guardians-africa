@@ -92,6 +92,8 @@
 
 **Marcha de animales.** Se compararon 120 muestras de marcha y la vuelta a reposo en cinco especies. Las matrices difirieron en menos de 0,00000072 por componente. La prueba incluye la inclinación del león y 20 muestras adicionales del jabalí con la corrección visual de pezuñas habilitada. Por defecto el jabalí reproduce el comportamiento del modelo físico original. El ensayo fue en CPU.
 
-**Siguiente lote.** Encadenar la elección de animación, orientación, altura inicial y apoyo sobre el relieve. Después quedan los impactos, la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Poses ordinarias en conjunto.** Pasaron 123 casos de cinco especies con espera, marcha, entrada, retirada y ataques sobre tres superficies de prueba. Se verificaron la independencia de dos animales que comparten modelo y la reutilización de las matrices y el objeto de pose. La diferencia máxima por componente de las paletas fue inferior a 0,0000018. La partida sigue usando su motor original y falta medir memoria y cadencia.
+
+**Siguiente lote.** Reacciones a impactos del guardián. Quedan la caída, recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

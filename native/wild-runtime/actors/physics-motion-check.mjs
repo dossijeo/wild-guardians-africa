@@ -1,3 +1,5 @@
+import {prepareAnimalBase, createAnimalBase} from './index.mjs';
+import {checkBase} from './physics-base-check.mjs';
 import {createWalkPlayer} from './index.mjs';
 import {checkWalk} from './physics-walk-check.mjs';
 import {buildGroundSamples, createGrounding} from './index.mjs';
@@ -276,5 +278,6 @@ export function checkPhysicsMotion({
   }
   assert.ok(result.clips && result.vertices && result.nodeValues, 'nonempty comparison');
   result.walk = checkWalk({asset, base, original, ref, species, mapping, createWalkPlayer});
+  result.base = checkBase({asset, base, original, ref, species, prepareAnimalBase, createAnimalBase});
   return result;
 }

@@ -117,6 +117,14 @@ Cada instancia de `createTerrainSupport(asset, feet)` reutiliza su memoria de tr
 
 El cargador físico original deja las mallas sin nombre y el ajuste visual del jabalí busca `Mesh_0_1`. Por ello las pezuñas se activan expresamente con `hooves: true`. El ajuste usa los dos triángulos de la suela de la primitiva de 16.800 vértices de Mesh_0. Se aplica con escala de modelo unitaria, sin reflexión ni cizalla, y se atenúa a medida que se levanta cada pie. Para contrastarlo se enlaza esa primitiva por nombre solo en una prueba con la rutina visual original. La comparación predeterminada mantiene los nombres del modelo físico intactos.
 
+### Pose ordinaria integrada
+
+`prepareAnimalBase(asset, species, animals, masks)` prepara una sola vez por modelo el catálogo de animaciones, contactos y muestras del cuerpo, suelo y patas. Usa las definiciones de especies y máscaras suministradas por el anfitrión. La escala admitida es la unitaria de los cinco modelos originales. Cada animal necesita su propio `createAnimalBase(prepared)`.
+
+`sample(animal, elapsed, surface)` elige la pose, calcula la orientación y la altura del padre, anima los huesos y aplica las dos elevaciones en orden. `surface(x, z)` proporciona una altura mundial. La salida contiene la pose, la raíz del padre, las matrices locales y mundiales, las paletas y ambas elevaciones. La raíz se conserva a la altura de la superficie. La traslación se aplica solo a las matrices mundiales y a las paletas.
+
+La instancia reutiliza la salida hasta la siguiente muestra. Si el consumidor necesita un histórico debe copiar los datos que conserve. La prueba compara el conjunto en un plano, una rampa y una superficie ondulada, con las mallas reales. Esta ruta cubre animación ordinaria y rechaza los estados físicos pendientes de integración.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
