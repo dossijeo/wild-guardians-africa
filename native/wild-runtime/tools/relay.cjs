@@ -45,7 +45,10 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now()){
  const info={batch:b.id,state:b.state,missing,locks,astra:team.astra,agents:team.team.filter(r=>b.roles.includes(r.role)).map(t=>[t.role,t.threadId])};
  const claims=fs.readdirSync(root).filter(n=>/^wake-\d+\.json$/.test(n)).sort();
  const last=claims.length?read(path.join(root,claims.at(-1))):null;
- const cooldown=last&&now-last.time<90*60000;
+ // A Terra's message can land in a different active task. Only ack proves
+ // that Astra took this batch. Allow one early recovery, not a retry loop.
+ const unacknowledged=b.state==='working'&&!missing.length&&last&&b.roles.includes(last.who);
+ const cooldown=last&&now-last.time<(unacknowledged?2:90)*60000;
  if(cmd==='status')return JSON.stringify({...info,cooldown:!!cooldown});
  if(!['finish','claim'].includes(cmd))throw Error('unknown action');
  if(cmd==='finish'&&(missing.length||b.state!=='working'))return 'RECORDED';

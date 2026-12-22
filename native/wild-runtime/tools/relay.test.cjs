@@ -18,7 +18,15 @@ assert.equal(invoke('finish n11 ux'),'RECORDED');
 assert.equal(invoke('finish n11 visual'),'WAKE n11 A');
 assert.equal(invoke('finish n11 visual'),'WAIT');
 assert.equal(invoke('claim n11 luna'),'WAIT');
-assert.equal(invoke('claim n11 luna',6000000),'WAKE n11 A');
+assert.equal(JSON.parse(invoke('status',120999)).cooldown,true);
+assert.equal(JSON.parse(invoke('status',121000)).cooldown,false);
+assert.equal(invoke('finish n11 ux',121000),'RECORDED');
+put('GPU-LOCK.json','busy');
+assert.equal(invoke('claim n11 luna',121000),'WAIT');
+fs.unlinkSync(path.join(root,'.coordination','GPU-LOCK.json'));
+assert.equal(invoke('claim n11 luna',121000),'WAKE n11 A');
+assert.equal(invoke('claim n11 luna',241000),'WAIT');
+assert.equal(invoke('claim n11 luna',5521000),'WAKE n11 A');
 invoke('ack n11');invoke('start n12 ux');
 put('GPU-LOCK.json','busy');
 assert.equal(invoke('claim n12 luna'),'WAIT');
@@ -35,6 +43,10 @@ async function race(){
         {cwd:root,windowsHide:true},(e,out)=>e?reject(e):resolve(out.trim())));
   }));
   assert.equal(results.filter(s=>s==='WAKE n13 A').length,1);
+  const wake=JSON.parse(fs.readFileSync(path.join(dir,'n13','wake-000001.json'),'utf8'));
+  invoke('ack n13',wake.time+1000);
+  assert.equal(invoke('claim n13 luna',wake.time+120000),'WAIT');
+  assert.equal(invoke('claim n13 luna',wake.time+5400000),'WAKE n13 A');
   console.log('PASS assignment, report, stale id, retry, GPU, stop and concurrent completion');
 }
 race().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>sandbox.remove());
