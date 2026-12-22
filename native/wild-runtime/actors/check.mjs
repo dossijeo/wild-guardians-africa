@@ -49,7 +49,8 @@ const oracle = buildSync({
   export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
   export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
   export {loadWorkerPhysicsClips} from './src/simulation/worker-physics-clips.js';
-  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete} from 'three';
+  export {poseSkinSampler} from './src/rendering/pose-skin-sampler.js';
+  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete,Vector3} from 'three';
   export {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 `,
   },

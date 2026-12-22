@@ -82,6 +82,8 @@
 
 **Física animal en paralelo.** El lector independiente de Three.js pasó el contraste con los cinco modelos reales. Coincidieron 21 mallas, 165.358 vértices y 4.689 pistas de 31 animaciones. En 183.171 muestras de pistas el error absoluto máximo fue inferior a 0,0000003. Los búferes numéricos medidos sumaron 8.786.400 bytes entre las cinco especies. Aún falta medir la memoria de proceso en partida.
 
-**Siguiente lote.** Componer las poses y las matrices de deformación por animal, muestrear los vértices en el mundo y contrastarlos antes de implementar los contactos. La simulación de partida sigue usando su física original. Quedan en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Poses físicas en paralelo.** El conjunto de cinco especies y 31 animaciones pasó en CPU con 134 poses y 4.380.992 posiciones de vértice comparadas. Diferencia máxima por coordenada inferior a 0,0000007 unidades del mundo. Se comprobó la independencia de dos instancias y la reutilización de sus matrices. No se midió la memoria del proceso ni el tiempo por cuadro.
+
+**Siguiente lote.** Preparar las máscaras, índices y límites de contacto con el suelo. La simulación en partida conserva la física original. Quedan en cola las correcciones de postura y recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

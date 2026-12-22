@@ -95,3 +95,7 @@ export async function openPhysicsAsset(bytes, decoder) {
   if (!meshes.length || !clips.length) throw Error('Incomplete animal physics asset');
   return {skeleton, meshes, clips};
 }
+
+export {createPhysicsPlayer} from './physics-player.mjs';
+export {createPhysicsPalette} from './physics-palette.mjs';
+export {samplePhysicsPoint, scanPhysicsPoints} from './physics-points.mjs';

@@ -1,6 +1,14 @@
 // Development comparison against the real worker loaders, before any animation.
 import assert from 'node:assert/strict';
-import {openPhysicsAsset, samplePhysicsTrack} from './index.mjs';
+import {checkPhysicsMotion} from './physics-motion-check.mjs';
+import {
+  createPhysicsPlayer,
+  createPhysicsPalette,
+  samplePhysicsPoint,
+  scanPhysicsPoints,
+  openPhysicsAsset,
+  samplePhysicsTrack,
+} from './index.mjs';
 import {openPhysicsSource} from './physics-source.mjs';
 import {readPhysicsSkeleton} from './physics-skeleton.mjs';
 
@@ -106,6 +114,18 @@ export async function checkPhysics({species, bytes, decoder, glb, base, ref}) {
     }
   }
   assert(!buffers.has(bytes.buffer));
+  const motion = checkPhysicsMotion({
+    asset: {meshes, skeleton, clips},
+    base,
+    original,
+    ref,
+    species,
+    createPhysicsPlayer,
+    createPhysicsPalette,
+    samplePhysicsPoint,
+    scanPhysicsPoints,
+  });
+  console.log('motion', JSON.stringify(motion));
   const raw = await openPhysicsSource(bytes, decoder);
   const first = raw.document.skins[0].inverseBindMatrices;
   if (first !== undefined) assert.equal(raw.accessor(first), raw.accessor(first));

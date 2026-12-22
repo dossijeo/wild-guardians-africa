@@ -78,6 +78,21 @@ La copia incluye el ejecutable y los recursos de la compilación, los cuatro tra
 
 La prueba conjunta `node actors/check.mjs <web> <directorio-de-WGA-originales>` contrasta las cinco especies con los lectores de la simulación. Comprueba los datos de reposo, vértices, pistas completas y muestras entre claves. El campo `arrayBytes` cuenta una sola vez cada búfer de las matrices, atributos y pistas devueltos. Excluye los objetos JS, los datos transitorios y la GPU.
 
+### Poses físicas y vértices en el mundo
+
+Cada animal conserva un `createPhysicsPlayer(asset)` y un `createPhysicsPalette(asset)` propios. Pueden compartir el mismo recurso inmutable. El consumidor usa los resultados antes de la siguiente actualización de esa instancia. Las matrices son Float64Array en orden de columnas.
+
+```js
+const world = player.sample(clip, seconds, root);
+const palettes = palette.update(world);
+const mesh = asset.meshes[part];
+scanPhysicsPoints(mesh, palettes[mesh.skin], indices, points);
+```
+
+El tiempo es finito y no negativo. El reproductor limita la muestra al final de la animación. Usar `null` como clip para volver al reposo. La raíz opcional incorpora la transformación del modelo. El muestreo pondera las cuatro influencias en el espacio mundial con la convención del esqueleto físico de la simulación. `indices` es un Uint32Array o `null` para recorrer la malla completa. La salida requiere tres valores Float64 por punto en un búfer independiente. Para un punto aislado se puede usar `samplePhysicsPoint(mesh, palettes[mesh.skin], index, points, offset)`.
+
+La comparación en CPU usa el animador anterior y la función de muestreo de la simulación con una raíz trasladada y girada. Cubre el reposo, cuatro instantes por clip, el regreso al reposo y dos instancias por especie. Las correcciones de postura, el terreno y la mezcla entre animaciones quedan fuera de esta prueba.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
