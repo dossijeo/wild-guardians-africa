@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip live-thread-menu-save live-thread-tutorial-two-sessions hiring-clock live-thread-raid-lesson presentation-independence slow-effects presentation-pause)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -115,12 +115,18 @@ if(BUILD_TESTING)
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "$<TARGET_FILE:wild-live-thread-menu-save-test>"
       DEPENDS wild-live-clock-resources wild-live-thread-menu-save-test VERBATIM)
+    add_custom_target(wild-live-presentation-pause-validation
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-presentation-pause-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
+      DEPENDS wild-live-clock-resources wild-presentation-pause-test VERBATIM)
     add_custom_target(wild-live-learning-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
-        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-two-fixtures.cjs"
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-tutorial-fixtures.cjs"
         "$<TARGET_FILE:wild-live-thread-tutorial-two-sessions-test>"
         "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-enclosure-before-home.json.gz"
         "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-enclosure-day2.json.gz"
+        "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-shift-delivery.json.gz"
       DEPENDS wild-live-clock-resources wild-live-thread-tutorial-two-sessions-test VERBATIM)
     add_custom_target(wild-live-clock-validation
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=0

@@ -22,11 +22,13 @@ class ResponseEffects {
         std::uint64_t sequence = 0;
         Json events = Json::array();
         std::size_t bytes = 0;
+        bool compactableAdvance = false;
     };
 
   private:
     mutable std::mutex mutex_;
     const std::size_t maxBatches_, maxBytes_;
+    const bool compactPureAdvances_;
     std::deque<Batch> queue_;
     std::size_t bytes_ = 0, inFlightBytes_ = 0;
     std::uint64_t inFlightSeq_ = 0;
@@ -46,11 +48,13 @@ class ResponseEffects {
     }
 
   public:
-    explicit ResponseEffects(std::size_t maxBatches = 64, std::size_t maxBytes = 4u * 1024u * 1024u)
-        : maxBatches_(maxBatches), maxBytes_(maxBytes) {
+    explicit ResponseEffects(std::size_t maxBatches = 64, std::size_t maxBytes = 4u * 1024u * 1024u,
+                             bool compactPureAdvances = false)
+        : maxBatches_(maxBatches), maxBytes_(maxBytes), compactPureAdvances_(compactPureAdvances) {
         if (!maxBatches || !maxBytes)
             throw std::invalid_argument("invalid capacity");
     }
+    bool compactPureAdvances() const noexcept { return compactPureAdvances_; }
     // Install once before starting the producer; write only after it joins.
     void enableTrace(std::string path, uint64_t (*clock)()) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -90,7 +94,7 @@ class ResponseEffects {
         closed_ = true;
     }
     Status submit(std::uint64_t session, std::uint64_t seq, const std::string &requestId,
-                  const std::string &action, const Json &reply) {
+                  const std::string &action, const Json &reply, bool fullAdvance = false) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (closed_)
             return Status::closed;
@@ -219,6 +223,27 @@ class ResponseEffects {
                 events.dump().size() + sizeof(session) + requestId.size() + action.size();
             if (cost > maxBytes_)
                 return Status::oversize;
+            // Only a validated full advance with no other emitted event can be
+            // represented by the next consecutive full advance. Never touch a
+            // batch already loaned to a consumer or cross an effect boundary.
+            const bool compactable = compactPureAdvances_ && fullAdvance && action == "advance" &&
+                                     events.size() == 1 && events.at(0).at("type") == "advanceAck" &&
+                                     !reply.at("advanceAck").contains("inputStopReason");
+            if (compactable && !shutdownReserved_ && !queue_.empty() && queue_.back().compactableAdvance &&
+                queue_.back().sequence == seq - 1) {
+                const auto oldCost = queue_.back().bytes;
+                if (bytes_ - oldCost > maxBytes_ - cost) {
+                    if (trace_ && !traceFull_) { trace("full", seq); traceFull_ = true; }
+                    return Status::full;
+                }
+                Batch replacement{session, requestId, action, seq, std::move(events), cost, true};
+                queue_.back() = std::move(replacement);
+                bytes_ = bytes_ - oldCost + cost;
+                last_ = seq;
+                previous_ = std::move(next);
+                traceAccepted(seq);
+                return Status::accepted;
+            }
             if (queue_.size() + (inFlightSeq_ ? 1u : 0u) >= maxBatches_ || bytes_ > maxBytes_ - cost) {
                 if (!shutdownSlots_) {
                     if (trace_ && !traceFull_) { trace("full", seq); traceFull_ = true; }
@@ -226,7 +251,7 @@ class ResponseEffects {
                 }
                 --shutdownSlots_;
             }
-            queue_.push_back(Batch{session, requestId, action, seq, std::move(events), cost});
+            queue_.push_back(Batch{session, requestId, action, seq, std::move(events), cost, compactable});
             bytes_ += cost;
             last_ = seq;
             previous_ = std::move(next);

@@ -11,6 +11,54 @@ void check(bool v, const char *s) {
     if (!v)
         throw std::runtime_error(s);
 }
+static void checkLoop() {
+    using P = GameplayMusicPlayer;
+    const std::vector<P::Range> layout{{0, 9600}, {9600, 19200}, {19200, 21600}};
+    const uint64_t fade = 4800, duration = layout.back().end;
+    // The overlap spans the short last window and part of the one before it.
+    uint64_t cursor = 0;
+    for (unsigned cycle = 0; cycle < 3; ++cycle) {
+        auto first = gameplay_loop::locate(layout, fade, cursor);
+        check(first && !first->wrap && !first->window && first->offset == (cycle ? fade : 0),
+              "loop head offset");
+        const auto middle = gameplay_loop::locate(layout, fade, first->end);
+        check(middle && middle->window == 1 && !middle->wrap, "middle slice");
+        const auto tail = gameplay_loop::locate(layout, fade, middle->end);
+        check(tail && tail->wrap && tail->end == duration + cycle * (duration - fade) &&
+                  tail->end - tail->start == fade, "wrap slice");
+        cursor = tail->end;
+    }
+    GameplayMixQueue q([&](const GameplayMixQueue::Key &key) {
+        GameplayMixWindow w;
+        const auto r = key.wrap ? P::Range{duration - fade, duration} : layout.at(key.window);
+        w.startFrame = r.start;
+        w.endFrame = r.end;
+        w.pcm.assign((w.endFrame - w.startFrame) * 2, 100);
+        w.decodedTracks = 10;
+        return w;
+    });
+    P p(q);
+    check(p.open(1, "a", "day", layout, .5f, fade), "loop start");
+    uint64_t last = 0;
+    const auto deadline = SDL_GetTicks() + 5000;
+    while (last < cursor + 512) {
+        p.pump();
+        auto s = p.stats();
+        check(s.status != P::Status::failed && s.status != P::Status::ended &&
+                  s.queuedWindows <= 2 && s.cursor >= last, "loop playback");
+        last = s.cursor;
+        check(SDL_GetTicks() < deadline, "loop stalled");
+        SDL_Delay(2);
+    }
+    p.close();
+    check(p.open(2, "b", "night", layout, .5f, fade, duration - fade + 500), "start inside fade");
+    p.pause(true);
+    check(p.scene("attack"), "replace in-flight wrap");
+    p.close();
+    check(p.stats().status == P::Status::idle && p.stats().queuedWindows == 0, "retire wrap");
+    q.shutdown();
+}
+
 static void checkPackage(const std::filesystem::path &directory) {
     std::ifstream input(directory / "index.json");
     const auto index = nlohmann::json::parse(input);
@@ -48,6 +96,29 @@ static void checkPackage(const std::filesystem::path &directory) {
         check(attack.cursor == cursor && attack.submittedWindows == 4, "scene cursor mismatch");
         player.pause(false);
         waitFor([&](auto &s) { return s.cursor > cursor; });
+        player.close();
+        const auto duration = layout.back().end;
+        const auto &last = index.at("packs").at(pack).at("source").at("navigation").at("sections").back();
+        std::vector<gameplay_wrap::Range> ranges;
+        for (auto r : layout)
+            ranges.push_back({r.start, r.end});
+        const auto fade = gameplay_wrap::plan(ranges, last.at("start"), last.at("end")).fadeFrames;
+        check(player.open(++session, pack, "day", layout, .4f, fade, duration - fade - 24000),
+              "package loop start");
+        player.pause(true);
+        waitFor([](auto &s) { return s.queuedWindows == 2; });
+        player.pause(false);
+        waitFor([&](auto &s) { return s.cursor > duration - fade + 12000; });
+        player.pause(true);
+        const auto at = player.stats().cursor;
+        check(at < duration && player.scene("night") && player.scene("attack"), "switch inside wrap");
+        auto replacement = waitFor([](auto &s) { return s.scene == "attack" && s.queuedWindows == 2; });
+        check(replacement.cursor == at && replacement.lastWindow == 0 && replacement.error.empty(),
+              "paused wrap replacement");
+        player.pause(false);
+        auto resumed = waitFor([&](auto &s) { return s.cursor > duration + 12000; });
+        check(resumed.status == GameplayMusicPlayer::Status::playing && resumed.scene == "attack",
+              "loop failed to resume");
         player.close();
         std::cout << "SDL pack=" << pack << " day -> attack cursor=" << cursor << " OK\n";
     }
@@ -170,6 +241,7 @@ int main(int argc, char **argv) {
             p.close();
             q.shutdown();
         }
+        checkLoop();
         if (argc == 2)
             checkPackage(std::filesystem::u8path(argv[1]));
         SDL_Quit();

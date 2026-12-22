@@ -15,12 +15,17 @@
 template <class Transport> class SessionOwner {
   public:
     using Json = ResponseEffects::Json;
+    struct InputTotals {
+        uint64_t count = 0, lastRequestId = 0;
+        double consumed = 0, lastConsumed = 0;
+    };
     enum class State { Running, Unknown, Closing, Closed };
     struct ClockStatus {
         bool paused = false, boundaryBlocked = false, transportPending = false, replyRetained = false,
              unknown = false;
         double backlog = 0, reservedAdvance = 0;
         int speed = 1;
+        InputTotals inputs{};
 #ifdef WILD_VALIDATE_THREAD_CLOCK
         bool saveQueuedDuringAdvance = false;
 #endif
@@ -71,6 +76,7 @@ template <class Transport> class SessionOwner {
         startupDone_ = true;
         return true;
     }
+    InputTotals inputTotals() const { checkThread(); return inputTotals_; }
     bool boundaryBlocked() const {
         checkThread();
         return clock_.boundaryBlocked();
@@ -92,7 +98,7 @@ template <class Transport> class SessionOwner {
                 clock_.faulted() || state_ == State::Unknown,
                 clock_.backlog(),
                 clock_.pending() && action_ == "advance" ? sentSeconds_ : 0,
-                clock_.speed()
+                clock_.speed(), inputTotals_
 #ifdef WILD_VALIDATE_THREAD_CLOCK
                 , saveQueuedDuringAdvance_
 #endif
@@ -308,7 +314,11 @@ template <class Transport> class SessionOwner {
                 }
                 effectReply = &observation;
             }
-            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *effectReply);
+            const bool fullAdvance = !bad && action_ == "advance" && applied == sentSeconds_ &&
+                                     local_->contains("advanceAck") &&
+                                     !local_->at("advanceAck").contains("inputStopReason");
+            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *effectReply,
+                                          fullAdvance);
             if (status == ResponseEffects::Status::full)
                 return;
             if (status != ResponseEffects::Status::accepted) {
@@ -344,6 +354,10 @@ template <class Transport> class SessionOwner {
                 }
                 if (action_ == "advance") {
                     clock_.completeAdvance(applied);
+                    ++inputTotals_.count;
+                    inputTotals_.lastRequestId = requestId_;
+                    inputTotals_.lastConsumed = applied;
+                    inputTotals_.consumed += applied;
                     if (resumeResidue && state_ == State::Running) {
                         // Only a deferred resume can outlive an intervening command.
                         // Otherwise release now and keep queued input ahead of advances.
@@ -563,6 +577,7 @@ template <class Transport> class SessionOwner {
     std::string action_, raw_, queuedIdentity_, effectIdentity_;
     std::optional<Json> local_, queuedCommand_;
     double sentSeconds_ = 0;
+    InputTotals inputTotals_;
 #ifdef WILD_VALIDATE_THREAD_CLOCK
     bool saveQueuedDuringAdvance_ = false;
 #endif

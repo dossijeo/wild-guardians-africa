@@ -1,5 +1,6 @@
 #pragma once
 #include "gameplay-mix-queue.h"
+#include "gameplay-loop-schedule.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -12,9 +13,7 @@
 // SDL input is 48 kHz, stereo S16. No mixing or decoding runs in SDL's callback.
 class GameplayMusicPlayer {
   public:
-    struct Range {
-        uint64_t start, end;
-    };
+    using Range = gameplay_loop::Range;
     enum class Status { idle, buffering, playing, ended, failed };
     struct Stats {
         Status status;
@@ -28,10 +27,11 @@ class GameplayMusicPlayer {
     GameplayMusicPlayer &operator=(const GameplayMusicPlayer &) = delete;
     ~GameplayMusicPlayer() { close(); }
     bool open(uint64_t session, const std::string &pack, const std::string &scene,
-              const std::vector<Range> &layout, float gain) {
+              const std::vector<Range> &layout, float gain, uint64_t fadeFrames = 0, uint64_t startFrame = 0) {
         close();
         if (!valid(pack, scene, layout) || !std::isfinite(gain) || gain < 0 || gain > 1 ||
-            !queue_.begin(session))
+            startFrame >= layout.back().end || fadeFrames > gameplay_wrap::maxFade ||
+            fadeFrames > layout.back().end / 2 || !queue_.begin(session))
             return false;
         session_ = session;
         pack_ = pack;
@@ -50,11 +50,11 @@ class GameplayMusicPlayer {
             return false;
         }
         status_ = Status::buffering;
-        origin_ = 0;
+        origin_ = startFrame;
+        fade_ = fadeFrames;
         submittedFrames_ = 0;
         submittedWindows_ = 0;
         lastWindow_ = 0;
-        nextIndex_ = 0;
         return requestNext();
     }
     void close() {
@@ -79,9 +79,6 @@ class GameplayMusicPlayer {
             return true;
         if (pendingScene_.empty() && value == scene_)
             return true;
-        // A normal prefetch was requested but not published: restore it if the change is cancelled.
-        if (pendingScene_.empty() && ticket_)
-            nextIndex_ = inflight_;
         if (value == scene_) {
             pendingScene_.clear();
             ticket_ = 0;
@@ -123,7 +120,7 @@ class GameplayMusicPlayer {
                 const std::string &expectedScene = changing ? pendingScene_ : scene_;
                 if (result->ticket != ticket_ || result->key.session != session_ ||
                     result->key.pack != pack_ || result->key.scene != expectedScene ||
-                    result->key.window != inflight_) {
+                    result->key.window != inflight_.window || result->key.wrap != inflight_.wrap) {
                     fail("unexpected result");
                     return;
                 }
@@ -137,7 +134,7 @@ class GameplayMusicPlayer {
                     pendingScene_.clear(); // Keep playing and resume ordinary prefetch.
                 } else {
                     auto &w = *result->window;
-                    const auto expected = ranges_.at(inflight_);
+                    const auto expected = inflight_.source;
                     if (w.startFrame != expected.start || w.endFrame != expected.end ||
                         w.pcm.size() != (expected.end - expected.start) * 2) {
                         if (!changing) {
@@ -155,12 +152,12 @@ class GameplayMusicPlayer {
                         const auto stable = position();
                         if (status_ == Status::failed)
                             return;
-                        if (stable < expected.start || stable >= expected.end) {
+                        if (stable < inflight_.start || stable >= inflight_.end) {
                             if (!paused_ && started_ && !SDL_ResumeAudioStreamDevice(stream_)) {
                                 fail("resume scene wait");
                                 return;
                             }
-                            if (stable >= ranges_.back().end) {
+                            if (!fade_ && stable >= ranges_.back().end) {
                                 pendingScene_.clear();
                             } else if (!requestTransition(stable))
                                 return;
@@ -175,9 +172,8 @@ class GameplayMusicPlayer {
                             segments_.clear();
                             origin_ = stable;
                             submittedFrames_ = 0;
-                            nextIndex_ = inflight_ + 1;
                             started_ = false;
-                            if (!enqueue(w, expected))
+                            if (!enqueue(w))
                                 return;
                         }
                     } else {
@@ -185,17 +181,17 @@ class GameplayMusicPlayer {
                             fail("too many windows");
                             return;
                         }
-                        if (!enqueue(w, expected))
+                        if (!enqueue(w))
                             return;
                     }
                 }
             }
         }
-        if (!ticket_ && pendingScene_.empty() && segments_.size() < 2 && nextIndex_ < ranges_.size()) {
+        if (!ticket_ && pendingScene_.empty() && segments_.size() < 2) {
             if (!requestNext())
                 return;
         }
-        if (!ticket_ && pendingScene_.empty() && nextIndex_ == ranges_.size() && segments_.empty() &&
+        if (!ticket_ && pendingScene_.empty() && !fade_ && segments_.empty() &&
             started_)
             status_ = Status::ended;
     }
@@ -233,16 +229,14 @@ class GameplayMusicPlayer {
     bool requestTransition(uint64_t cursor) {
         if (status_ == Status::failed)
             return false;
-        size_t i = 0;
-        while (i < ranges_.size() && cursor >= ranges_[i].end)
-            ++i;
-        if (i == ranges_.size()) {
+        const auto slice = gameplay_loop::locate(ranges_, fade_, cursor);
+        if (!slice) {
             pendingScene_.clear();
             ticket_ = 0;
             return false;
         }
-        inflight_ = i;
-        ticket_ = queue_.request({session_, pack_, pendingScene_, i});
+        inflight_ = *slice;
+        ticket_ = queue_.request({session_, pack_, pendingScene_, slice->window, slice->wrap});
         if (!ticket_) {
             error_ = "scene request rejected";
             pendingScene_.clear();
@@ -250,21 +244,26 @@ class GameplayMusicPlayer {
         }
         return true;
     }
-    bool enqueue(GameplayMixWindow &w, Range expected) {
-        const auto skip = origin_ > expected.start ? origin_ - expected.start : 0;
-        if (skip >= expected.end - expected.start) {
+    bool enqueue(const GameplayMixWindow &w) {
+        const auto begin = origin_ + submittedFrames_;
+        if (begin < inflight_.start || begin >= inflight_.end) {
+            fail("invalid playback interval");
+            return false;
+        }
+        const auto skip = inflight_.offset + (begin - inflight_.start);
+        const size_t frames = size_t(inflight_.end - begin);
+        if (skip + frames > w.pcm.size() / 2) {
             fail("invalid offset");
             return false;
         }
-        const size_t frames = size_t(expected.end - expected.start - skip);
         if (!SDL_PutAudioStreamData(stream_, w.pcm.data() + skip * 2, int(frames * 4))) {
             fail("enqueue audio");
             return false;
         }
         submittedFrames_ += frames;
-        segments_.push_back({expected.end});
+        segments_.push_back({inflight_.end});
         ++submittedWindows_;
-        lastWindow_ = inflight_;
+        lastWindow_ = inflight_.window;
         if (!started_) {
             started_ = true;
             if (!paused_ && !SDL_ResumeAudioStreamDevice(stream_)) {
@@ -273,17 +272,18 @@ class GameplayMusicPlayer {
             }
         }
         status_ = Status::playing;
-        if (inflight_ + 1 == ranges_.size() && !SDL_FlushAudioStream(stream_)) {
+        if (!fade_ && inflight_.window + 1 == ranges_.size() && !SDL_FlushAudioStream(stream_)) {
             fail("flush audio");
             return false;
         }
         return true;
     }
     bool requestNext() {
-        if (nextIndex_ >= ranges_.size())
+        const auto slice = gameplay_loop::locate(ranges_, fade_, origin_ + submittedFrames_);
+        if (!slice)
             return true;
-        inflight_ = nextIndex_++;
-        ticket_ = queue_.request({session_, pack_, scene_, inflight_});
+        inflight_ = *slice;
+        ticket_ = queue_.request({session_, pack_, scene_, slice->window, slice->wrap});
         if (!ticket_) {
             fail("request rejected");
             return false;
@@ -308,7 +308,9 @@ class GameplayMusicPlayer {
     std::string pack_, scene_, error_, pendingScene_;
     std::vector<Range> ranges_;
     std::deque<Segment> segments_;
-    size_t nextIndex_ = 0, inflight_ = 0, submittedWindows_ = 0, lastWindow_ = 0;
+    uint64_t fade_ = 0;
+    gameplay_loop::Slice inflight_{};
+    size_t submittedWindows_ = 0, lastWindow_ = 0;
     float gain_ = 0;
     bool started_ = false, paused_ = false;
     Status status_ = Status::idle;

@@ -109,6 +109,8 @@ static void exercise(const std::filesystem::path &root, const Json &fixtures, bo
             check(world.reading.view()->language == language && world.reading.view()->reading,
                   "multiply language/reading");
             check(contains(progress.read(), "magic.growth"), "learned growth lost between sessions");
+            dismiss();
+            check(contains(progress.read(), "magic.multiply"), "multiply not learned");
         }
         world.close();
         const auto end = SDL_GetTicks() + 15000;
@@ -129,6 +131,122 @@ static void exercise(const std::filesystem::path &root, const Json &fixtures, bo
     };
     runSession(fixtures.at("first").get_ref<const std::string &>(), true);
     runSession(fixtures.at("second").get_ref<const std::string &>(), false);
+
+    // Third actual checkpoint is a distinct valid game at a later clock. No
+    // fields or profile records are fabricated; prior lessons were acknowledged.
+    const auto &third = fixtures.at("third").get_ref<const std::string &>();
+    Campaign game = profile.saveCopy(third);
+    WorldFrame frame = generateWorld(game);
+    populateWorld(frame, game);
+    WorldControls controls;
+    controls.open(frame, game, prefs);
+    controls.resize(1280, 720);
+    auto &h = controls.live;
+    LiveWorld world;
+    world.open(game, frame, profile, en, 0, h);
+    check(h.available, "third fixture unavailable");
+    auto pump = [&] {
+        world.advance(game, frame, controls, false, 0.f);
+        check(!world.sessionStopped(), "third session stopped");
+    };
+    auto until = [&](auto condition, const char *label, unsigned timeout = 30000) {
+        const auto end = SDL_GetTicks() + timeout;
+        while (!condition()) {
+            pump();
+            if (SDL_GetTicks() >= end) {
+                std::cerr << "THIRD TIMEOUT " << label << " lang=" << language
+                          << " reading=" << (world.reading.view() ? world.reading.view()->id : "")
+                          << " busy=" << h.busy << " message=" << h.message << std::endl;
+                throw std::runtime_error(label);
+            }
+            SDL_Delay(2);
+        }
+    };
+    auto command = [&](const char *name, auto condition) {
+        check(controls.action.empty(), "third action pending");
+        controls.action = name;
+        world.command(controls, game);
+        until([&] { return controls.action.empty() && !h.busy && condition(); }, name);
+    };
+    auto dismiss = [&] {
+        auto d = world.reading.dismiss(false);
+        check(d && world.requestTutorial(*d), "third dismiss rejected");
+        until([&] { return !world.reading.waiting(); }, "third dismiss timeout");
+    };
+    command("play", [&] { return h.active && world.reading.view().has_value(); });
+    check(h.paused, "third session not paused");
+    check(world.reading.view()->id == "basic.complete" && world.reading.view()->language == language,
+          "third priority differs");
+    dismiss();
+    until([&] { return world.reading.view() && world.reading.view()->id == "reminder.growth"; },
+          "growth reminder");
+    check(world.reading.view()->language == language && world.reading.view()->reading, "reminder language");
+    dismiss();
+    check(!contains(progress.read(), "reminder.growth"), "repeatable reminder in profile");
+    bool damaged = false;
+    auto prior = profile.list(damaged);
+    check(!damaged, "prior slots damaged");
+    command("save", [&] { return h.saveConfirmation; });
+    auto slots = profile.list(damaged);
+    check(!damaged && slots.size() == prior.size() + 1, "third save missing or duplicated");
+    std::string savedId;
+    for (const auto &candidate : slots) {
+        bool old = false;
+        for (const auto &p : prior)
+            if (p.id == candidate.id)
+                old = true;
+        if (!old) {
+            check(savedId.empty(), "duplicate save");
+            savedId = candidate.id;
+        }
+    }
+    check(!savedId.empty(), "saved id missing");
+    Campaign restored = profile.load(savedId);
+    auto parsed = Json::parse(restored.snapshot);
+    check(parsed.at("tutorial").at("shownToday").at("day") == restored.day, "saved day history missing");
+    const auto &shown = parsed.at("tutorial").at("shownToday").at("ids");
+    check(std::find(shown.begin(), shown.end(), Json("reminder.growth")) != shown.end(),
+          "reminder daily history missing");
+    world.close();
+    const auto end = SDL_GetTicks() + 15000;
+    while (!world.collectRetired()) {
+        check(SDL_GetTicks() < end, "third retirement");
+        SDL_Delay(2);
+    }
+    world.shutdown();
+    WorldFrame nextFrame = generateWorld(restored);
+    populateWorld(nextFrame, restored);
+    WorldControls next;
+    next.open(nextFrame, restored, prefs);
+    next.resize(1280, 720);
+    auto &nh = next.live;
+    LiveWorld reopened;
+    reopened.open(restored, nextFrame, profile, en, 0, nh);
+    next.action = "play";
+    reopened.command(next, restored);
+    const auto openEnd = SDL_GetTicks() + 30000;
+    while (!nh.active || nh.busy || !next.action.empty()) {
+        reopened.advance(restored, nextFrame, next, false, 0.f);
+        check(!reopened.sessionStopped() && SDL_GetTicks() < openEnd, "reopen timeout");
+        SDL_Delay(2);
+    }
+    check(restored.id == savedId && nh.paused, "reopen identity");
+    const auto observeEnd = SDL_GetTicks() + 1500;
+    while (SDL_GetTicks() < observeEnd) {
+        reopened.advance(restored, nextFrame, next, false, 0.f);
+        check(!reopened.sessionStopped(), "reopen stopped");
+        check(!reopened.reading.view() || reopened.reading.view()->id != "reminder.growth",
+              "growth reminder repeated");
+        SDL_Delay(2);
+    }
+    reopened.close();
+    const auto closeEnd = SDL_GetTicks() + 15000;
+    while (!reopened.collectRetired()) {
+        check(SDL_GetTicks() < closeEnd, "reopen retirement");
+        SDL_Delay(2);
+    }
+    reopened.shutdown();
+    std::cout << "GROWTH REMINDER PASS lang=" << language << " day=" << restored.day << std::endl;
 }
 int main() {
     SDL_SetMainReady();
@@ -145,7 +263,9 @@ int main() {
         check(tmp && *tmp, "private temp required");
         const std::string input{std::istreambuf_iterator<char>(std::cin), {}};
         const auto fixtures = Json::parse(input);
-        check(fixtures.at("first").is_string() && fixtures.at("second").is_string(), "fixture input");
+        check(fixtures.at("first").is_string() && fixtures.at("second").is_string() &&
+                  fixtures.at("third").is_string(),
+              "fixture input");
         for (bool en : {false, true}) {
             auto path = std::filesystem::u8path(tmp) / (std::string("learn-magic-") + (en ? "en-" : "es-") +
                                                         std::to_string(std::random_device{}()));

@@ -89,7 +89,12 @@ class PausedCampaign {
                                                                  complete(n);
                                                                  return true;
                                                              }),
-          id(session), tutorial(session, en ? "en" : "es", reading, flow_),
+          id(session),
+#ifdef WILD_VALIDATE_THREAD_CLOCK
+          // The timed host uses owner totals. It never counts individual advances via presentation.
+          events(64, 4u * 1024u * 1024u, clockEnabled),
+#endif
+          tutorial(session, en ? "en" : "es", reading, flow_),
           delivery_(session, tutorial, audio_) {
         clockEnabled_ = clockEnabled;
         if (const char* framePath = SDL_getenv("WG_FRAME_TRACE"); framePath && *framePath)
