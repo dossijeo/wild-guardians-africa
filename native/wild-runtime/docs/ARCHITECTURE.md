@@ -111,6 +111,12 @@ Cada instancia de `createTerrainSupport(asset, feet)` reutiliza su memoria de tr
 
 `createGroundRows(asset)` proyecta las matrices de los huesos sobre el eje Y del padre. Reutiliza cuatro valores por hueso y aplica la traslación inversa del padre una sola vez por punto. El anfitrión debe actualizar las matrices de la pose elevada antes de medir la holgura adicional sobre el terreno. El comprobador expone la rutina original privada únicamente dentro de la compilación en memoria de las pruebas.
 
+### Marcha y correcciones por especie
+
+`createWalkPlayer(asset, species, {hooves: false})` conserva la interfaz de `createPhysicsPlayer`. Solo en Walking inclina el tronco del león cinco grados hacia delante. Antes de cada muestra restaura las transformaciones locales que corrigió en la anterior y vuelve a calcular las matrices mundiales afectadas. Las matrices de salida pertenecen a la instancia.
+
+El cargador físico original deja las mallas sin nombre y el ajuste visual del jabalí busca `Mesh_0_1`. Por ello las pezuñas se activan expresamente con `hooves: true`. El ajuste usa los dos triángulos de la suela de la primitiva de 16.800 vértices de Mesh_0. Se aplica con escala de modelo unitaria, sin reflexión ni cizalla, y se atenúa a medida que se levanta cada pie. Para contrastarlo se enlaza esa primitiva por nombre solo en una prueba con la rutina visual original. La comparación predeterminada mantiene los nombres del modelo físico intactos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

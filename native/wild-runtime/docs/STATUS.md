@@ -90,6 +90,8 @@
 
 **Altura inicial de los animales.** Los 10.011 índices de apoyo inicial coinciden con la referencia en las cinco especies. En 134 poses se comparó la elevación con las dos rutas originales de cálculo, con y sin caché. La diferencia máxima fue inferior a 0,00000041 unidades del mundo. Un caso adicional verifica que no se baja un cuerpo ya separado del suelo.
 
-**Siguiente lote.** Integrar y contrastar las correcciones de marcha del león y el jabalí en el componente paralelo. Después quedan la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Marcha de animales.** Se compararon 120 muestras de marcha y la vuelta a reposo en cinco especies. Las matrices difirieron en menos de 0,00000072 por componente. La prueba incluye la inclinación del león y 20 muestras adicionales del jabalí con la corrección visual de pezuñas habilitada. Por defecto el jabalí reproduce el comportamiento del modelo físico original. El ensayo fue en CPU.
+
+**Siguiente lote.** Encadenar la elección de animación, orientación, altura inicial y apoyo sobre el relieve. Después quedan los impactos, la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -1,3 +1,5 @@
+import {createWalkPlayer} from './index.mjs';
+import {checkWalk} from './physics-walk-check.mjs';
 import {buildGroundSamples, createGrounding} from './index.mjs';
 import {prepareGroundCheck} from './physics-ground-check.mjs';
 import {buildSupportSamples, buildFootSamples, createTerrainSupport} from './index.mjs';
@@ -273,5 +275,6 @@ export function checkPhysicsMotion({
     base.updateMatrixWorld(true);
   }
   assert.ok(result.clips && result.vertices && result.nodeValues, 'nonempty comparison');
+  result.walk = checkWalk({asset, base, original, ref, species, mapping, createWalkPlayer});
   return result;
 }

@@ -108,3 +108,4 @@ export {createTerrainSupport} from './physics-support-lift.mjs';
 export {buildGroundSamples} from './physics-ground-samples.mjs';
 export {createGroundRows} from './physics-ground-rows.mjs';
 export {createGrounding} from './physics-ground-lift.mjs';
+export {createWalkPlayer} from './physics-walk-player.mjs';

@@ -50,6 +50,8 @@ const oracle = await build({
   stdin: {
     resolveDir: root,
     contents: `
+  export {prepareWarthogHooves, plantWarthogHooves} from './src/rendering/warthog-hooves.js';
+  export {balanceLionWalk} from './src/rendering/lion-walk-posture.js';
   export {workerPose} from './src/rendering/worker-actions.js';
   export {animalPose, animalGroundSamples, groundAnimal} from './src/rendering/animal-actions.js';
   export {applyConfirmedAnimalPose} from './src/rendering/confirmed-animal-pose.js';
