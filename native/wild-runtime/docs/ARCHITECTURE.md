@@ -93,6 +93,12 @@ El tiempo es finito y no negativo. El reproductor limita la muestra al final de 
 
 La comparación en CPU usa el animador anterior y la función de muestreo de la simulación con una raíz trasladada y girada. Cubre el reposo, cuatro instantes por clip, el regreso al reposo y dos instancias por especie. Las correcciones de postura, el terreno y la mezcla entre animaciones quedan fuera de esta prueba.
 
+### Contacto de las mallas físicas
+
+Al abrir cada modelo inmutable, `buildContactMask(asset, mesh, masks)` combina la tabla de exclusión del arte con el peso de los huesos de la cola. El anfitrión proporciona la tabla. `buildContactIndices(mesh, excluded)` conserva el primer vértice de cada grupo con posición, huesos y pesos idénticos. Un representante de −1 indica exclusión. Las coordenadas de textura pueden diferir. El contrato se limita a estas mallas físicas sin objetivos de deformación adicionales.
+
+`createContactBounds(asset, contacts)` recibe un resultado por malla en el orden de `asset.meshes`. Su método `expand(palettes, bounds)` amplía un Float64Array de seis posiciones, primero mínimos XYZ y luego máximos XYZ, a partir de las matrices afines en espacio de mundo. Para empezar sin límites previos usar tres infinitos positivos y tres negativos. Reutiliza el destino sin materializar todos los vértices animados. La prueba conjunta compara cada máscara, índice y representante con la referencia, y ejercita tanto la caja vacía como la unión con una existente.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

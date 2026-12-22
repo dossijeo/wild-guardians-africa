@@ -84,6 +84,8 @@
 
 **Poses físicas en paralelo.** El conjunto de cinco especies y 31 animaciones pasó en CPU con 134 poses y 4.380.992 posiciones de vértice comparadas. Diferencia máxima por coordenada inferior a 0,0000007 unidades del mundo. Se comprobó la independencia de dos instancias y la reutilización de sus matrices. No se midió la memoria del proceso ni el tiempo por cuadro.
 
-**Siguiente lote.** Preparar las máscaras, índices y límites de contacto con el suelo. La simulación en partida conserva la física original. Quedan en cola las correcciones de postura y recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Contacto de animales.** En cinco especies, las máscaras, índices y representantes coincidieron con los originales para los 165.358 vértices. Quedan 54.873 puntos distintos tras excluir 2.200 vértices y agrupar 108.285 duplicados. Diferencia máxima de los límites en 134 poses inferior a 0,00000041 unidades del mundo. La simulación en partida conserva la física original. Falta medir el coste en juego.
+
+**Siguiente lote.** Seleccionar apoyos del cuerpo y de las patas y calcular la elevación sobre terreno. Siguen en cola las correcciones de postura y recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

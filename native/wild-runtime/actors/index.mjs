@@ -99,3 +99,6 @@ export async function openPhysicsAsset(bytes, decoder) {
 export {createPhysicsPlayer} from './physics-player.mjs';
 export {createPhysicsPalette} from './physics-palette.mjs';
 export {samplePhysicsPoint, scanPhysicsPoints} from './physics-points.mjs';
+export {buildContactMask} from './physics-contact-mask.mjs';
+export {buildContactIndices} from './physics-contact-indices.mjs';
+export {createContactBounds} from './physics-contact-bounds.mjs';

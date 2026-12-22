@@ -1,3 +1,5 @@
+import {buildContactMask, buildContactIndices, createContactBounds} from './index.mjs';
+import {prepareContactCheck} from './physics-contact-check.mjs';
 import assert from 'node:assert/strict';
 
 // Compare immutable physics asset against a fresh loadWorkerPhysicsRig and its
@@ -57,6 +59,15 @@ export function checkPhysicsMotion({
       s.node.updateMatrix();
     }
   };
+  const {checkContacts, counts} = prepareContactCheck({
+    asset,
+    base,
+    ref,
+    species,
+    buildContactMask,
+    buildContactIndices,
+    createContactBounds,
+  });
   const root = new ref.Group();
   const player = createPhysicsPlayer(asset),
     otherPlayer = createPhysicsPlayer(asset);
@@ -108,6 +119,8 @@ export function checkPhysicsMotion({
     maxNode: 0,
     maxVertex: 0,
     maxScan: 0,
+    maxBounds: 0,
+    counts,
     tolerance,
   };
   const near = (got, expected, key, label) => {
@@ -131,6 +144,7 @@ export function checkPhysicsMotion({
       const independent = otherPlayer.sample(null, 0);
       assert.notEqual(world, independent, 'player world buffers must be independent');
       const palettes = palette.update(world);
+      result.maxBounds = Math.max(result.maxBounds, checkContacts(palettes, label));
       const other = otherPalette.update(independent);
       for (let i = 0; i < world.length; i++) assert.equal(world[i].buffer, matrixBuffers[i]);
       for (let i = 0; i < palettes.length; i++) assert.equal(palettes[i].buffer, paletteBuffers[i]);
