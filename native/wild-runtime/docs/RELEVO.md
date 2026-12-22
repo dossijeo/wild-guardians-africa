@@ -6,7 +6,7 @@ Astra integra y publica. Los Terra trabajan en carpetas privadas por lote. Luna 
 
 1. Astra elige del plan el siguiente resultado comprobable y asigna solo los papeles necesarios. Identificador único por lote. Registra base, encargos y pruebas en el directorio privado de coordinación. Los revisores de Beta 3 comprueban las asignaciones antes de reutilizar un hilo.
 2. Cada Terra escribe un informe breve en su propio directorio, con archivos, evidencias, límites y estado. Un bloqueo también se registra. Tras soltar la reserva ejecuta el cierre. Solo el agente que recibe WAKE envía un único aviso a Astra. Conservar las pruebas aunque se pierda el mensaje.
-3. Luna revisa el lote local cada 15 minutos, sin releer conversaciones. El último Terra avisa de inmediato. Si el lote sigue completo sin acuse de Astra tras dos minutos, Luna puede recuperar el aviso en su siguiente revisión. Antes comprueba que todos los hilos estén inactivos, que siga siendo el mismo lote y que no haya reservas. Tras el acuse o un reintento de Luna se mantiene la protección de 90 minutos entre avisos. Una reserva huérfana requiere verificar su proceso, nunca borrarla automáticamente.
+3. Cada 15 minutos Luna ejecuta `watch`. Si recibe `CHECK`, lee solo el estado de cada hilo local indicado y devuelve esos estados al script en el orden solicitado. El script comprueba la revisión del lote, las reservas y la inactividad de todos, incluida Astra. Si todo el equipo está detenido, Luna avisa incluso cuando faltan todos los informes o Astra ya había empezado a integrar. Cada aviso invalida la consulta anterior y evita duplicados durante dos minutos. Una reserva huérfana requiere verificar su proceso, nunca borrarla automáticamente.
 4. Astra verifica la identidad del lote antes de acusar recibo. Una entrega sin informe es una interrupción que investigar. Revisar evidencia, integrar únicamente lo válido, verificar en serie y actualizar el estado. Reasignar el bloqueo o seguir con otra tarea independiente. La inactividad no equivale a aprobación.
 5. Cada commit nativo revisado se publica en `origin/codex/wild-native` y se contrasta el SHA en GitHub. Ante divergencia, conservar ambas historias y revisar el rango. Sin forzar, sin cambios ajenos, sin publicar pruebas privadas. La rama WebGPU conserva su propio flujo. Main, releases y despliegues requieren autorización independiente.
 6. Si quedan hitos, iniciar otro lote en el mismo turno. Solo cambiar de fase al satisfacer sus criterios. En pausa se conserva el lote. Al completar, publicar el balance final y apagar el monitor.
@@ -22,7 +22,9 @@ Desde la raíz web, `.coordination/native/relay.cjs` delega en el script nativo.
 | `start ID roles...` | Abre otro lote tras la revisión anterior. |
 | `status` | Expone el estado, los informes pendientes, las reservas y los hilos del lote. |
 | `finish ID rol` | Exige REPORT.md en el directorio del agente y coordina el aviso único. |
-| `claim ID luna` | Permite reintentar un aviso cuando el monitor ya comprobó la inactividad. |
+| `watch` | Solicita los hilos a consultar. Omite las entregas para separar la detección de inactividad de la revisión. |
+| `watch ID revisión hilo=estado ...` | Comprueba los estados y reserva un único aviso si procede. Con actividad, estados desconocidos, consultas incompletas o un cambio de lote, espera. |
+| `claim ID luna` | Compatibilidad con el monitor anterior y sus tiempos de espera. |
 | `ack ID` | Marca la revisión en curso. |
 | `pause ID`, `resume ID` | Detiene o reanuda el relevo. |
 | `close ID` | Cierra la supervisión del proyecto, no una fase intermedia. |

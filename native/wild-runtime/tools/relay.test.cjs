@@ -47,6 +47,41 @@ async function race(){
   invoke('ack n13',wake.time+1000);
   assert.equal(invoke('claim n13 luna',wake.time+120000),'WAIT');
   assert.equal(invoke('claim n13 luna',wake.time+5400000),'WAKE n13 A');
+  invoke('ack n13');
+  for(const n of [0,1,2]){
+    const id='idle'+n;
+    invoke('start '+id+' ux visual');
+    for(const role of ['ux','visual'].slice(0,n)){
+      put('work/'+role+'/beta3/'+id+'/REPORT.md','PASS');
+      invoke('finish '+id+' '+role);
+    }
+    const t=121000;
+    const plan=JSON.parse(invoke('watch',t));
+    assert.deepEqual(plan.threads,['A','B','C']);
+    assert.equal('missing' in plan,false);
+    const prefix='watch '+id+' '+plan.revision+' ';
+    for(const states of ['A=active B=idle C=idle','A=idle B=active C=idle','A=idle B=idle C=unknown',
+                         'A=idle B=idle','A=idle B=idle B=idle']){
+      assert.equal(invoke(prefix+states,t),'WAIT');
+    }
+    const attempt=prefix+'A=idle B=notLoaded C=interrupted';
+    put('GPU-LOCK.json','busy');
+    assert.equal(invoke(attempt,t),'WAIT');
+    fs.unlinkSync(path.join(root,'.coordination','GPU-LOCK.json'));
+    assert.equal(invoke(attempt,t),'WAKE '+id+' A');
+    assert.equal(invoke(attempt,t+1),'WAIT');
+    assert.equal(invoke(attempt,t+900000),'WAIT'); // obsolete revision
+    assert.equal(JSON.parse(invoke('status',t)).missing.length,2-n);
+    const prior=JSON.parse(invoke('watch',t+900000));
+    invoke('ack '+id,t+900001);
+    assert.equal(invoke('watch '+id+' '+prior.revision+' A=idle B=idle C=idle',t+900002),'WAIT');
+    const fresh=JSON.parse(invoke('watch',t+900003));
+    assert.equal(invoke('watch '+id+' '+fresh.revision+' A=idle B=idle C=idle',t+900004),'WAKE '+id+' A');
+  }
+  assert.equal(invoke('watch idle1 wrong A=idle B=idle C=idle'),'WAIT');
+  invoke('pause idle2');assert.equal(invoke('watch'),'PAUSED');
+  invoke('resume idle2');invoke('close idle2');assert.equal(invoke('watch'),'CLOSED');
+  console.log('PASS idle monitoring with zero, partial and complete handoffs');
   console.log('PASS assignment, report, stale id, retry, GPU, stop and concurrent completion');
 }
 race().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>sandbox.remove());

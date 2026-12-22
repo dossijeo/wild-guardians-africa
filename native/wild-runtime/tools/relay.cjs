@@ -24,7 +24,8 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now()){
  if(!previous)return 'INACTIVE';
  if(!/^[a-z0-9-]{3,48}$/.test(previous.id)||!previous.roles.every(r=>roles.includes(r)))throw Error('invalid batch');
  const b=previous;
- if(cmd!=='status'&&id!==b.id)throw Error('stale batch');
+ if(cmd==='watch' && id && id!==b.id)return 'WAIT';
+ if(!['status','watch'].includes(cmd)&&id!==b.id)throw Error('stale batch');
  const root=path.join(dir,b.id),flag=r=>path.join(root,r+'.done');
  if(cmd==='ack'||cmd==='pause'||cmd==='close'||cmd==='resume'){
    if(cmd==='resume'&&b.state!=='paused')throw Error('not paused');
@@ -50,10 +51,24 @@ function run(dir,[cmd='status',id,who,...more],now=Date.now()){
  const unacknowledged=b.state==='working'&&!missing.length&&last&&b.roles.includes(last.who);
  const cooldown=last&&now-last.time<(unacknowledged?2:90)*60000;
  if(cmd==='status')return JSON.stringify({...info,cooldown:!!cooldown});
- if(!['finish','claim'].includes(cmd))throw Error('unknown action');
+ // Luna must base the decision solely on thread activity and reservations.
+ // Completion markers are for Astra's review and never gate an idle wake.
+ if(cmd==='watch'){
+   const threads=[team.astra,...info.agents.map(([,thread])=>thread)];
+   if(!['working','integrating'].includes(b.state)||locks.length||threads.some(t=>!t)||
+      new Set(threads).size!==b.roles.length+1||threads.length!==b.roles.length+1||
+      (last&&now-last.time<120000))return 'WAIT';
+   const revision=b.state+'-'+b.since+'-'+claims.length;
+   if(!id)return JSON.stringify({action:'CHECK',batch:b.id,revision,threads});
+   if(who!==revision||more.length!==threads.length)return 'WAIT';
+   const inactive=['idle','notLoaded','completed','stopped','interrupted','terminated'];
+   if(!threads.every((thread,i)=>inactive.some(s=>more[i]===thread+'='+s)))return 'WAIT';
+   who='luna';
+ }
+ if(!['finish','claim','watch'].includes(cmd))throw Error('unknown action');
  if(cmd==='finish'&&(missing.length||b.state!=='working'))return 'RECORDED';
  if(cmd==='claim'&&who!=='luna')throw Error('monitor only');
- if(locks.length||cooldown)return 'WAIT';
+ if(locks.length||(cmd!=='watch'&&cooldown))return 'WAIT';
  // Numbered exclusive files protect simultaneous completions. A lost message
  // can be retried only by the independent monitor after the cooldown.
  if(claims.length&&cmd==='finish')return 'RECORDED';
