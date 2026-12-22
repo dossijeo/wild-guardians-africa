@@ -112,6 +112,8 @@
 
 **Giro dinámico.** Desde una caída por especie, las cinco completaron el giro normal y las cinco agotaron el plazo corto, como en la referencia. Al fijar exactamente la misma orientación objetivo coincidieron los pasos y la pose final. Con los dos muestreadores la duración llegó a variar 43 pasos en el jabalí. Esa diferencia puede afectar al momento en que vuelve a moverse.
 
-**Siguiente lote.** Incorporación alternativa al agotarse el plazo de giro. Siguen el ciclo completo, los contactos sólidos, la transición al movimiento, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Recuperación tras agotar el plazo.** Con el giro corto de Rapier, las cinco especies pasaron 90 comparaciones sobre plano y pendiente. La desviación máxima por componente frente a la recuperación original fue inferior a 0,00000442. Falta medir el coste real en partida.
+
+**Siguiente lote.** Enlazar caída, giro, recuperación y devolución del control al movimiento. Siguen los contactos sólidos, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

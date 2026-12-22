@@ -35,7 +35,19 @@ export function createRecoverySurface(prepared, surface) {
   const a = new Float64Array(4),
     b = new Float64Array(4),
     c = new Float64Array(4);
-  const ctx = {hip, frame: null, surface, bind, refresh, point, clearance, lift, rotate};
+  const ctx = {
+    hip,
+    frame: null,
+    surface,
+    bind,
+    refresh,
+    refreshWorld,
+    refreshPalette,
+    point,
+    clearance,
+    lift,
+    rotate,
+  };
   function bind(frame, modelRoot) {
     if (
       !frame ||
@@ -67,14 +79,28 @@ export function createRecoverySurface(prepared, surface) {
     root.set(modelRoot);
     ctx.frame = frame;
   }
-  function refresh() {
+  // During inverse kinematics only descendants of the edited joint need new
+  // world transforms. Defer skin matrices until a contact sample needs them.
+  const dirty = new Uint8Array(nodes.length);
+  function refreshWorld(start = -1) {
     const f = ctx.frame;
     if (!f) throw new Error('Recovery frame not bound');
     for (let i = 0; i < sk.order.length; i++) {
       const id = sk.order[i],
         parent = nodes[id].parent;
+      if (start >= 0) {
+        dirty[id] = id === start || (parent >= 0 && dirty[parent]) ? 1 : 0;
+        if (!dirty[id]) continue;
+      }
       multiply(f.world[id], parent < 0 ? root : f.world[parent], f.local[id]);
     }
+  }
+  function refresh() {
+    refreshWorld();
+    refreshPalette();
+  }
+  function refreshPalette() {
+    const f = ctx.frame;
     const values = palette.update(f.world);
     for (let i = 0; i < values.length; i++) if (f.palettes[i] !== values[i]) f.palettes[i].set(values[i]);
   }
@@ -107,7 +133,7 @@ export function createRecoverySurface(prepared, surface) {
     f.local[hip][14] = pointBuffer[2];
     refresh();
   }
-  function rotate(id, from, to, weight, maxAngle) {
+  function rotate(id, from, to, weight, maxAngle, updateSkin = true) {
     if (
       !ctx.frame ||
       !Number.isInteger(id) ||
@@ -163,7 +189,8 @@ export function createRecoverySurface(prepared, surface) {
     b[2] = -b[2];
     multiplyRotation(b, c, a);
     setRotation(f.local[id], a);
-    refresh();
+    refreshWorld(id);
+    if (updateSkin) refreshPalette();
   }
   return ctx;
 }

@@ -109,7 +109,26 @@ export function checkFollow({
     stats.roll = checkRoll({snapshot: originalSnapshot.slice(), targetPose: target.slice(), ref});
     assert.equal(solver.actors.get(id), actor, 'actor retained before follow');
     assert.throws(() => follower.follow(solver, id, 0), /not kinematic/);
-    stats.dynamic = checkDynamicRoll({solver, id, actor, preview: follower, oracle, modelRoot, species, ref});
+    stats.dynamic = checkDynamicRoll({
+      asset,
+      base,
+      original,
+      manifest,
+      bytes,
+      time,
+      standing,
+      prepared,
+      restWorld,
+      captured,
+      solver,
+      id,
+      actor,
+      preview: follower,
+      oracle,
+      modelRoot,
+      species,
+      ref,
+    });
     solver.makeKinematic(id);
     const alias = follower.sample(0.65).pose;
     assert.throws(() => follower.follow(solver, id, 2, alias), /aliased/);

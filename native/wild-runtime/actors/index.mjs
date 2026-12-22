@@ -123,3 +123,4 @@ export {recoveryRollTarget} from './physics-recovery-roll.mjs';
 export {createRecoveryFollow} from './physics-recovery-follow.mjs';
 export {beginAnimalRoll} from './physics-roll-session.mjs';
 export {yawRecoveryRoot} from './physics-roll-root.mjs';
+export {createAnimalRescue} from './physics-rescue-player.mjs';

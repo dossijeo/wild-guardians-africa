@@ -1,9 +1,29 @@
+import {checkRescue} from './physics-rescue-check.mjs';
 import assert from 'node:assert/strict';
 import {beginAnimalRoll} from './index.mjs';
 import {referenceRoll} from './physics-roll-reference.mjs';
 
 // The caller retains its live solver; each actual roll runs in a restored clone.
-export function checkDynamicRoll({solver, id, actor, preview, oracle, modelRoot, species, ref}) {
+export function checkDynamicRoll({
+  asset,
+  base,
+  original,
+  manifest,
+  bytes,
+  time,
+  standing,
+  prepared,
+  restWorld,
+  captured,
+  solver,
+  id,
+  actor,
+  preview,
+  oracle,
+  modelRoot,
+  species,
+  ref,
+}) {
   assert.ok(solver?.actors?.get(id) === actor && !actor.kinematic, 'live dynamic actor required');
   assert.ok(typeof ref?.BeastRagdollSolver?.restoreCheckpoint === 'function' && ref.R);
   assert.ok(preview && typeof preview.sample === 'function');
@@ -110,6 +130,24 @@ export function checkDynamicRoll({solver, id, actor, preview, oracle, modelRoot,
         error: activeRoll.error,
         outcome,
       });
+      if (outcome === 'timed-out')
+        stats.rescue = checkRescue({
+          asset,
+          base,
+          original,
+          ref,
+          species,
+          manifest,
+          bytes,
+          snapshot: cloneActor.pose.slice(),
+          time,
+          modelRoot: run.root,
+          capturedRoot: modelRoot,
+          standing,
+          prepared,
+          restWorld,
+          captured,
+        });
       // A stale session must not follow a removed/replaced actor.
       copy.remove(id);
       assert.notEqual(copy.actors.get(id), cloneActor);

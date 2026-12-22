@@ -11,6 +11,8 @@ export function createRecoveryOracle({
   bytes,
   snapshot,
   surface,
+  rescue = false,
+  capturedRoot = modelRoot,
 }) {
   if (
     !base ||
@@ -75,11 +77,16 @@ export function createRecoveryOracle({
   action.play();
   mixer.setTime(time);
   root.matrixAutoUpdate = false;
-  root.matrix.fromArray(modelRoot);
+  root.matrix.fromArray(capturedRoot);
   root.matrixWorldNeedsUpdate = true;
   root.updateMatrixWorld(true);
   binding.capture();
-  const recovery = new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface});
+  root.matrix.fromArray(modelRoot);
+  root.matrixWorldNeedsUpdate = true;
+  root.updateMatrixWorld(true);
+  const recovery = rescue
+    ? new ref.BeastRecovery(binding, snapshot, {surface})
+    : new ref.AuthoredBeastRecovery(binding, snapshot, {clip, surface});
   const pose = new Float32Array(98);
   const palettes = asset.skeleton.skins.map((s) => new Float64Array(s.joints.length * 16));
   let closed = false;

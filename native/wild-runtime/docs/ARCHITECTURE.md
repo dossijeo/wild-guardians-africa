@@ -179,6 +179,12 @@ El ensayo inyecta las mismas superficies en la referencia y el componente indepe
 
 Por cada especie se restauraron copias del mismo estado de Rapier tras 150 pasos de caída. Se ejecutaron el plazo ordinario y uno de 0,01 s sujeto a las prórrogas del simulador. Los diez resultados coincidieron con la referencia. Con orientaciones calculadas por separado, la mayor diferencia por componente de orientación fue inferior a 0,000000018. El jabalí completó su giro ordinario en 122 pasos frente a 165 a 60 Hz. Al repetir con el mismo objetivo exacto coincidieron tanto el número de pasos como la pose física final en los diez casos. La equivalencia temporal con la animación original sigue pendiente de evaluación en partida.
 
+### Recuperación alternativa tras un giro incompleto
+
+`createAnimalRescue` utiliza la pose física al vencer el plazo, la postura de pie y la raíz que conserva el rumbo corregido. Durante 1,9 s el animal se apoya, recoge las extremidades y se incorpora. El reproductor calcula la flexión del tronco, el movimiento de la tela y los apoyos de manos y pies mediante cinemática inversa. Al modificar una articulación actualiza solo los huesos descendientes y aplaza el cálculo de las paletas hasta que se necesitan para el contacto con el suelo.
+
+El control usa la postura obtenida al expirar el giro corto de Rapier y el `BeastRecovery` original como referencia. Se comparan matrices, paletas y elevación en nueve muestras por superficie y especie, incluyendo un salto atrás. La entrada se captura antes de corregir el rumbo y la recuperación se evalúa con la raíz girada. Los ensayos se limitan a un plano y una pendiente sintéticos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
