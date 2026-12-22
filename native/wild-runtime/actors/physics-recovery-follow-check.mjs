@@ -1,3 +1,4 @@
+import {checkSolidRecovery} from './physics-contact-driver-check.mjs';
 import {checkContacts} from './physics-contact-pair-check.mjs';
 import {checkCycleWorld} from './physics-cycle-world-check.mjs';
 import {checkCycle} from './physics-cycle-check.mjs';
@@ -132,6 +133,7 @@ export function checkFollow({
       species,
       ref,
     });
+    stats.solid = checkSolidRecovery({prepared, ref});
     stats.contacts = checkContacts({prepared, clip, ref});
     stats.pair = checkCycleWorld({prepared, clip, ref});
     stats.cycle = checkCycle(

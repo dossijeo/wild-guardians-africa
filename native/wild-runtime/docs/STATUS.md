@@ -122,6 +122,8 @@ El reloj compartido pasa la recuperación simultánea de dos animales en las cin
 
 El cálculo de contactos pasa las cinco especies. El desplazamiento ante una caja y los límites físicos de dos animales en dos instantes coinciden con la referencia. La envolvente de carrera se comprueba por finitud y orden de sus extremos. Falta aplicar la corrección al modelo durante la recuperación.
 
-**Siguiente lote.** Unir los límites de la malla y las muestras de apoyo, corregir la cadera y verificar el resultado con obstáculos. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+La corrección de cadera ante un obstáculo lateral mantiene 15 mm de separación en las cinco especies. Se comprobaron también los vecinos, los obstáculos inactivos y la integridad de las entradas con una pose de carrera. Aún falta comprobar la secuencia completa de incorporación sobre pendientes.
+
+**Siguiente lote.** Aplicar la corrección durante la incorporación y contrastar la secuencia con el modelo web. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

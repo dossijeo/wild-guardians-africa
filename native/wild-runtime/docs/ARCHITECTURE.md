@@ -209,6 +209,12 @@ El control conjunto compara cada matriz mundial y de deformación con `BeastReco
 
 `createContactResolver` conserva la posición de referencia de la cadera. Añade 15 mm a la caja del animal, respeta la cara inicial de cada sólido y conserva el desplazamiento entre muestras con vecinos. Si persiste un solapamiento, `clearContactOffset` busca una salida horizontal sin cruzar barreras previamente despejadas. El cálculo devuelve el desplazamiento y el número de contactos pendientes. Todavía no modifica la animación ni la simulación.
 
+### Corrección horizontal de cadera
+
+`createSolidRecovery(prepared, reference)` recibe el punto mundial de referencia de la cadera. Su método `apply(frame, root, solids, peers)` combina las muestras de apoyo con los límites de la malla cuando hay sólidos. Comparte los datos de la malla por recurso con una clave débil. Corrige la posición mundial de la cadera y calcula su posición local con la inversa del padre antes de procesar los hijos. Reconstruye las paletas en memoria propia. La pose, el desplazamiento y el recuento de contactos pendientes se reutilizan en la llamada siguiente.
+
+El control usa la animación de carrera con una raíz trasladada y girada. Comprueba el lado de salida, la separación lateral, la reconstrucción de paletas y la conservación de la entrada. La simulación sigue siendo la propietaria del movimiento.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -131,3 +131,6 @@ export {createFixedStep} from './physics-fixed-step.mjs';
 export {clearContactOffset, createContactResolver} from './physics-contact-offset.mjs';
 export {createContactEnvelope} from './physics-contact-envelope.mjs';
 export {createPeerBounds, priorityPeers} from './physics-contact-peer.mjs';
+export {createSolidRecovery} from './physics-contact-driver.mjs';
+export {createSolidEnvelope} from './physics-solid-envelope.mjs';
+export {createHipTranslation} from './physics-contact-translate.mjs';
