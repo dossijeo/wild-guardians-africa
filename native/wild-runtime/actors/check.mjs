@@ -8,6 +8,7 @@ import {readFileSync, realpathSync} from 'node:fs';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
@@ -47,7 +48,8 @@ const oracle = buildSync({
   export {PROFILES} from './src/simulation/workforce.js';
   export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
   export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
-  export {Group,AnimationMixer,LoopOnce} from 'three';
+  export {loadWorkerPhysicsClips} from './src/simulation/worker-physics-clips.js';
+  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete} from 'three';
   export {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 `,
   },
@@ -114,6 +116,7 @@ async function compareRig(species) {
   const size = view.getUint32(12, true);
   const document = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + size)));
   const base = await ref.loadWorkerPhysicsRig(species, {view, document, binOffset: 28 + size});
+  await checkPhysics({species,bytes,decoder:MeshoptDecoder,glb:{view,document,binOffset:28+size},base,ref});
   const parent = new ref.Group();
   parent.add(base);
   const bones = [];

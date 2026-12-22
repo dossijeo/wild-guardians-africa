@@ -1,4 +1,8 @@
 // Pure projection of confirmed state. Resource requests never reach the clock.
+import {openPhysicsSource} from './physics-source.mjs';
+import {readPhysicsSkeleton} from './physics-skeleton.mjs';
+import {readPhysicsMeshes} from './physics-meshes.mjs';
+import {readPhysicsClips} from './physics-clips.mjs';
 import {createPoseResolver} from './actor-poses.mjs';
 import {createAnimalRig} from './actor-rig.mjs';
 import {readAnimalRigData} from './actor-glb.mjs';
@@ -71,3 +75,23 @@ export {createActorView} from './actor-view.mjs';
 export {readHoe} from './actor-hoe.mjs';
 export {sampleFaceVertex} from './actor-surface.mjs';
 export {createActorResidency} from './actor-residency.mjs';
+
+export {samplePhysicsTrack} from './physics-clips.mjs';
+
+// Share immutable source data across animals of the same species. Mutable
+// poses belong to consumers. Do not retain the GLB or the accessor cache.
+export async function openPhysicsAsset(bytes, decoder) {
+  const source = await openPhysicsSource(bytes, decoder);
+  const skeleton = readPhysicsSkeleton(source);
+  const meshes = readPhysicsMeshes(source);
+  const clips = readPhysicsClips(source);
+  const active = new Set(skeleton.order);
+  for (const mesh of meshes)
+    if (!active.has(mesh.node)) throw Error('Physics mesh outside scene');
+  for (const clip of clips)
+    for (const track of clip.tracks)
+      if (!active.has(track.node) || !skeleton.nodes[track.node].rest)
+        throw Error('Invalid physics track node');
+  if (!meshes.length || !clips.length) throw Error('Incomplete animal physics asset');
+  return {skeleton, meshes, clips};
+}

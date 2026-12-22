@@ -68,6 +68,16 @@ node actors/compare-live.cjs <build>/bin/Release/engine <copia-nueva>/engine <we
 
 La copia incluye el ejecutable y los recursos de la compilación, los cuatro trabajadores ampliados y el nuevo motor. El inventario `campaign.inputs.json` permanece en el directorio del motor nuevo. Su campo `threeBytes` suma las contribuciones de Three al JavaScript generado por esbuild. Para separar las partidas de prueba, definir `WG_NATIVE_PROFILE` en el proceso que lanza el ejecutable con la ruta de un perfil temporal. Si falla la preparación, usar un destino nuevo tras revisar la salida parcial.
 
+### Datos de física animal
+
+`openPhysicsAsset(bytes, decoder)` recibe un GLB de previsualización y el decodificador Meshopt. Selecciona las posiciones, influencias, matrices inversas y canales de animación. Omite las vistas que solo contienen información de dibujo. Devuelve tres colecciones que el consumidor debe tratar como datos de solo lectura y puede compartir entre animales de una especie.
+
+- `skeleton` contiene nodos por índice glTF, recorrido con padres antes que hijos y esqueletos en orden de origen. Cada nodo conserva la matriz local y, si admite animación, los valores de reposo en orden posición, cuaternión y escala. Los nodos con matriz explícita tienen `rest: null`.
+- `meshes` contiene una entrada por primitiva con piel. Sus cuatro influencias por vértice usan índices locales al esqueleto y pesos normalizados.
+- `clips` conserva el orden original. El tiempo empieza en cero y la corrección horizontal de cadera sigue la regla de la simulación. `samplePhysicsTrack(track, time, out, offset)` escribe una muestra en un Float32Array del consumidor. Cada instancia animada necesita sus propias transformaciones.
+
+La prueba conjunta `node actors/check.mjs <web> <directorio-de-WGA-originales>` contrasta las cinco especies con los lectores de la simulación. Comprueba los datos de reposo, vértices, pistas completas y muestras entre claves. El campo `arrayBytes` cuenta una sola vez cada búfer de las matrices, atributos y pistas devueltos. Excluye los objetos JS, los datos transitorios y la GPU.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
