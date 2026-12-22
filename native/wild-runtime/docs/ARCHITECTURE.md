@@ -258,6 +258,12 @@ La prueba utiliza dos animales de la misma especie en Rapier, con raíces separa
 
 Compilar `wild-animation-test` con CMake y ejecutar CTest para el reloj y los controles sintéticos. Para comparar con los datos originales, ejecutar `node actors/check.mjs <raíz web> <carpeta WGA> <salida.json>` y después `wild-animation-test <salida.json>`. El archivo temporal contiene una pose transformada y dos fases de carrera por especie. El contador de new y new[] solo cubre la evaluación en CPU tras preparar la memoria. El juego aún usa la ruta anterior.
 
+### Intercambio de movimiento en CPU
+
+`PoseArena` prepara una zona contigua de transformaciones. Se reserva por actor y se restablece una vez que la animación ha terminado de leerla. `PaletteBatch` reutiliza espacio temporal entre actores y escribe las matrices directamente en el bloque de salida. Cada entrada aporta identidad, posición, desplazamiento y longitud. Una reserva o evaluación fallida deja intacto el prefijo publicado. El coste de buscar por identidad es lineal en el número de actores. Las capacidades se fijan al construir estos objetos.
+
+`FrameExchange` coordina tres bloques entre un productor y un consumidor. Un intercambio atómico entrega la propiedad de la última publicación. El productor puede recuperar una publicación sin leer. El bloque que está leyendo el consumidor queda protegido hasta su liberación. Este mecanismo sirve para imágenes reemplazables. Las órdenes y los eventos de juego requieren su propia cola fiable. El lector debe completar la lectura en CPU antes de liberar su bloque. Una transferencia que retenga punteros necesitaría alargar esa vida útil. La retirada de recursos GPU sigue requiriendo sincronización independiente.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

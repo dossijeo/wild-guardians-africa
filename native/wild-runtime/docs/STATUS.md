@@ -134,6 +134,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **73 · Movimiento C++17.** Se compararon 15 poses de cinco especies con la referencia, sin diferencias en los valores float de las paletas. Cero llamadas a new y new[] durante 15.000 evaluaciones con los buffers ya preparados. El reloj conservó 60 pasos al distribuir un segundo en 1, 24, 60 y 144 entregas, incluido el drenaje de la deuda. Es un control de CPU independiente de la partida.
 
-**Siguiente lote.** Preparar la memoria compartida y la publicación nativa de poses. Sustituir el transporte de matrices del juego solo tras contrastar el conjunto. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**74 · Publicación nativa.** Tres controles CTest cubren las matrices, el reloj, las capacidades y el intercambio. Dos hilos procesaron una secuencia de 50.000 publicaciones sintéticas con dos actores. El lector comprobó 45.629 y recibió la última sin observar mezclas entre poses. La cantidad consumida varía con la planificación del equipo. Las pruebas aún no incluyen la GPU.
+
+**Siguiente lote.** Muestrear las animaciones en C++ directamente sobre memoria nativa y comparar con los clips originales. Después integrar la física y el renderer. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

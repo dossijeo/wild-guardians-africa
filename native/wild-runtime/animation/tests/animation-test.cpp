@@ -1,5 +1,7 @@
 #include "../wild-animation.h"
 #include "../../physics/fixed-step.h"
+#include "../../motion/palette-batch.h"
+#include "../../motion/pose-arena.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -93,31 +95,32 @@ static void compare(const Json& asset) {
     const Rig rig(std::move(nodes), std::move(joints));
     const auto& samples = asset.at("samples");
     require(samples.size() == 3, "Missing reference pose");
-    std::vector<Matrix> scratch(rig.nodeCount());
-    std::vector<JointMatrix> output(rig.jointCount() * samples.size());
-    std::vector<Transform> bones(rig.boneCount() * samples.size());
-    std::vector<PoseView> inputs;
+    wild::motion::PoseArena arena(samples.size(), rig.boneCount() * samples.size());
+    wild::motion::PaletteBatch batch(samples.size(), rig.jointCount() * samples.size(), rig.nodeCount());
+    std::size_t id = 0;
     for (const auto& s : samples) {
-        auto* begin = bones.data() + rig.boneCount() * inputs.size();
-        require(s.at("bones").size() == rig.boneCount(), "Bone count");
+        auto* begin = arena.reserve(++id, rig.boneCount());
+        require(begin && s.at("bones").size() == rig.boneCount(), "Bone count");
         for (std::size_t i = 0; i < rig.boneCount(); ++i) s.at("bones").at(i).get_to(begin[i].v);
-        PoseView pose{{},{},begin,rig.boneCount()};
-        s.at("root").get_to(pose.root.v);
-        s.at("model").get_to(pose.model.v);
-        inputs.push_back(pose);
+        Transform root, model;
+        s.at("root").get_to(root.v);
+        s.at("model").get_to(model.v);
+        require(arena.setPlacement(id, root, model), "Placement");
     }
     const auto start = allocations;
-    for (int round = 0; round < 1000; ++round)
-        for (std::size_t i = 0; i < inputs.size(); ++i)
-            require(rig.evaluate(inputs[i], scratch.data(), scratch.size(),
-                                 output.data() + i*rig.jointCount(), rig.jointCount()), "Pose rejection");
+    for (int round = 0; round < 1000; ++round) {
+        batch.reset();
+        for (std::size_t i = 1; i <= arena.size(); ++i)
+            require(batch.append(i, rig, arena.view(i)), "Pose rejection");
+    }
     require(allocations == start, "Allocation during evaluation");
+    const auto* output = batch.data();
     double worst = 0;
-    for (std::size_t i = 0; i < inputs.size(); ++i) {
+    for (std::size_t i = 0; i < batch.size(); ++i) {
         const auto& expected = samples.at(i).at("expected");
         require(expected.size() == rig.jointCount()*16, "Palette size");
         for (std::size_t k = 0; k < expected.size(); ++k) {
-            double x = output[i*rig.jointCount()+k/16].v[k%16];
+            double x = output[batch.offset(i)+k/16].v[k%16];
             worst = std::max(worst, std::abs(x - expected.at(k).get<double>()));
         }
     }
