@@ -3,6 +3,7 @@
 #include "live-pipe.h"
 #include "async-start.h"
 #include "defense-sound.h"
+#include "water-sound.h"
 #include "tutorial-flow.h"
 #include "tutorial-profile.h"
 #include "tutorial-pause.h"
@@ -22,6 +23,40 @@ class LiveWorld {
     Json startRequest;
     Uint64 requestNs = 0, dispatchNs = 0;
     DefenseSound sounds;
+    std::optional<WaterSound> water;
+    float waterGain = 0;
+    bool waterReady = false, suspended = false, waterPaused = false;
+    void waterPause(bool value) {
+        if (waterPaused == value)
+            return;
+        waterPaused = value;
+        if (waterReady)
+            water->suspend(value);
+    }
+    void applyWater(const Json &events) {
+        if (waterGain <= 0 || !events.is_array())
+            return;
+        try {
+            for (const auto &event : events) {
+                const auto kind = event.at("kind").get<std::string>();
+                if (!waterReady) {
+                    if (kind != "can-start")
+                        continue;
+                    if (!water)
+                        water.emplace();
+                    water->open(waterGain);
+                    water->suspend(waterPaused);
+                    waterReady = true;
+                }
+                water->play(kind, event.at("workerId"), event.at("taskId"), event.at("targetId"));
+            }
+        } catch (const std::exception &error) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Water audio: %s", error.what());
+            if (water)
+                water->shutdown();
+            waterReady = false;
+        }
+    }
     std::vector<WorldEffect> effects;
     Profile profile;
     std::vector<WorldActor> before, after, visible;
@@ -182,6 +217,8 @@ class LiveWorld {
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues"))
                 sounds.play(cue.get<std::string>());
+        if (j.contains("waterAudio"))
+            applyWater(j.at("waterAudio"));
         const auto at = j.at("elapsed").get<double>();
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;
@@ -353,11 +390,19 @@ class LiveWorld {
         guide.invalidate();
         return true;
     }
-    void suspend(bool paused) { sounds.suspend(paused); }
+    void suspend(bool paused) {
+        suspended = paused;
+        sounds.suspend(paused);
+        if (paused)
+            waterPause(true);
+    }
+    WaterSound::Stats waterStats() const { return water ? water->stats() : WaterSound::Stats{}; }
     void pumpSounds() { sounds.pump(); }
     void shutdown() {
         starter.shutdown();
         sounds.shutdown();
+        water.reset();
+        waterReady = false;
     }
     void close() {
         starter.cancel();
@@ -370,6 +415,10 @@ class LiveWorld {
                         stats.cacheBytes, stats.recent.empty() ? "-" : stats.recent.back().c_str());
         }
         sounds.close();
+        if (water)
+            water->shutdown();
+        waterReady = false;
+        waterPaused = suspended;
         effects.clear();
         pipe->close();
         before.clear();
@@ -393,6 +442,7 @@ class LiveWorld {
     void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, float gain, LiveHud &h) {
         close();
         sounds.open(gain);
+        waterGain = gain;
         english = en;
         profile = std::move(storage);
         const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
@@ -503,6 +553,7 @@ class LiveWorld {
     bool advance(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         bool changed = false;
+        waterPause(suspended || info || h.paused || h.hiring || authorityPaused || controls.bloqueaReloj());
         if (notice > 0 && (notice -= dt) <= 0) {
             h.message.clear();
             h.saveConfirmation = false;
@@ -603,6 +654,10 @@ class LiveWorld {
             }
         } catch (const std::exception &e) {
             fail(h, e);
+        }
+        if (stopped && waterReady) {
+            water->shutdown();
+            waterReady = false;
         }
         interpolate(frame, info || h.paused || authorityPaused ? 0 : dt);
         return changed;

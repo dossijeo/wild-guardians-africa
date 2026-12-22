@@ -131,6 +131,17 @@ class ResponseEffects {
                     events.push_back({{"type", "cue"}, {"value", item}});
                 }
             }
+            // Water events are edge-triggered and cannot be deduplicated as state.
+            if (reply.contains("waterAudio")) {
+                const auto &water = reply.at("waterAudio");
+                if (!water.is_array())
+                    return Status::invalid;
+                for (const auto &item : water) {
+                    if (!item.is_object())
+                        return Status::invalid;
+                    events.push_back({{"type", "waterAudio"}, {"value", item}});
+                }
+            }
             if (reply.contains("error")) {
                 if (!reply.at("error").is_string())
                     return Status::invalid;

@@ -7,6 +7,8 @@
 #include "live-world.h"
 #include <cstdio>
 #include <random>
+#include <iostream>
+#include <iterator>
 #include <stdexcept>
 
 static void check(bool valid, const char *why) {
@@ -72,7 +74,65 @@ static void exercise(const std::filesystem::path &path) {
     world.close();
     world.shutdown();
 }
-int main() {
+static void watering(const std::filesystem::path &path) {
+    Profile profile{path};
+    const std::string snapshot{std::istreambuf_iterator<char>(std::cin), {}};
+    Campaign game = profile.saveCopy(snapshot);
+    WorldFrame frame = generateWorld(game);
+    populateWorld(frame, game);
+    WorldControls controls;
+    controls.open(frame, game, Preferences{});
+    auto &h = controls.live;
+    LiveWorld world;
+    world.open(game, frame, profile, false, 1, h);
+    check(h.available, "Restored watering campaign unavailable");
+    controls.action = "play";
+    world.command(controls, game);
+    auto step = [&](float dt) {
+        const auto limit = SDL_GetTicks() + 15000;
+        while (!world.advance(game, frame, controls, false, dt)) {
+            check(!world.sessionStopped() && SDL_GetTicks() < limit, "Watering step failed");
+            dt = 0;
+            SDL_Delay(1);
+        }
+    };
+    auto voices = [&](size_t expected) {
+        const auto limit = SDL_GetTicks() + 3000;
+        while (world.waterStats().voices != expected) {
+            check(SDL_GetTicks() < limit, "Water voice timeout");
+            SDL_Delay(1);
+        }
+    };
+    step(0);
+    check(h.active, "Restored campaign did not start");
+    bool paused = false;
+    for (int i = 0; i < 35; ++i) {
+        step(.1f);
+        if (!paused && world.waterStats().active) {
+            voices(2);
+            const auto time = game.time;
+            controls.action = "pause";
+            world.command(controls, game);
+            world.advance(game, frame, controls, false, .1f);
+            voices(0);
+            check(h.paused && game.time == time, "Pause moved clock");
+            controls.action = "pause";
+            world.command(controls, game);
+            world.advance(game, frame, controls, false, 0);
+            voices(1);
+            paused = true;
+        }
+    }
+    voices(0);
+    auto stats = world.waterStats();
+    check(paused && stats.active == 0 && stats.canStarted == 2 && stats.soilStarted == 1 &&
+              stats.cacheBytes == 7 * 44100 * 4,
+          "Water playback, PCM or contact count");
+    world.close();
+    check(world.waterStats().cacheBytes == 0, "Water cache retained at close");
+    world.shutdown();
+}
+int main(int argc, char **argv) {
     SDL_SetMainReady();
     if (!SDL_Init(SDL_INIT_AUDIO))
         return 1;
@@ -82,7 +142,10 @@ int main() {
                           ("wild-controls-" + std::to_string(std::random_device{}()));
         check(std::filesystem::create_directory(path), "Temporary profile creation");
         try {
-            exercise(path);
+            if (argc == 2 && std::string(argv[1]) == "--water")
+                watering(path);
+            else
+                exercise(path);
         } catch (...) {
             std::filesystem::remove_all(path);
             throw;

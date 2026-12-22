@@ -13,7 +13,7 @@ endforeach()
 list(TRANSFORM liveFiles PREPEND "${host}/")
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}"
-  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs
+  DEPENDS convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs
   DEPFILE "${host}/campaign.cjs.d" VERBATIM)
 set(notices "${WILD_RUNTIME_DIR}/licenses")
 set(threeLicense "${WILD_ASSET_ROOT}/node_modules/three/LICENSE")
@@ -27,13 +27,13 @@ add_custom_command(OUTPUT "${host}/node.exe" "${notices}/node.txt" "${notices}/t
   DEPENDS "${WILD_NODE_RUNTIME}" "${WILD_NODE_LICENSE}" "${threeLicense}" "${rapierLicense}" VERBATIM)
 add_custom_target(wild-live DEPENDS ${liveFiles} "${host}/node.exe" "${notices}/node.txt" "${notices}/three.txt" "${notices}/rapier.txt")
 add_dependencies(wild-native wild-live)
-target_sources(wild-native PRIVATE defense-sound.cpp)
+target_sources(wild-native PRIVATE defense-sound.cpp water-sound.cpp)
 wild_scene_resources(defense convert-defense
     game_attack_alert.wav game_attack_over.wav spirit_power_activate.wav beast_take_damage.wav
     build_place.wav build_wood.wav build_stone.wav build_adobe.wav build_repair.wav
     wall_hit_thorns.wav wall_hit_wood.wav wall_hit_stone.wav wall_hit_adobe.wav
     wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav beast_hit_character.wav game_farmer_hurt.wav
-    ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav)
+    ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav farm_watering_can.wav farm_water_soil.wav)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
 if(BUILD_TESTING)
@@ -41,8 +41,12 @@ if(BUILD_TESTING)
   foreach(name IN ITEMS advance-receipt farm-cues defense-cues)
     add_test(NAME wild-${name}-test COMMAND "${host}/node.exe" --test "${CMAKE_CURRENT_SOURCE_DIR}/${name}.test.mjs")
   endforeach()
-  foreach(name IN ITEMS farm-sound defense-sound defense-priority)
-    add_executable(wild-${name}-test ${name}-test.cpp defense-sound.cpp)
+  foreach(name IN ITEMS farm-sound defense-sound defense-priority water-sound)
+    if(name STREQUAL "water-sound")
+      add_executable(wild-${name}-test ${name}-test.cpp water-sound.cpp)
+    else()
+      add_executable(wild-${name}-test ${name}-test.cpp defense-sound.cpp)
+    endif()
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)
     target_link_libraries(wild-${name}-test PRIVATE SDL3::SDL3-shared Threads::Threads)
     set_target_properties(wild-${name}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
@@ -68,10 +72,14 @@ if(BUILD_TESTING)
     add_test(NAME wild-${name}-test COMMAND wild-${name}-test)
     set_tests_properties(wild-${name}-test PROPERTIES TIMEOUT 90)
   endforeach()
-  target_sources(wild-live-control-test PRIVATE defense-sound.cpp)
+  target_sources(wild-live-control-test PRIVATE defense-sound.cpp water-sound.cpp)
   target_link_libraries(wild-live-control-test PRIVATE wild-terrain)
   add_dependencies(wild-live-control-test convert-defense)
   set_tests_properties(wild-live-control-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0")
+  add_test(NAME wild-live-water-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
+    "${WILD_ASSET_ROOT}/tests/fixtures/manglares712-mid-water.json.gz")
+  set_tests_properties(wild-live-water-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT 60)
   add_test(NAME wild-water-audio-projection-test COMMAND "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}")
   set_tests_properties(wild-water-audio-projection-test PROPERTIES TIMEOUT 60)

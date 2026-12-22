@@ -1,5 +1,5 @@
 if(BUILD_TESTING)
-  foreach(name IN ITEMS visual-publication response-effects session-owner session-thread session-command-adapter tutorial-scheduler tutorial-effects-consumer tutorial-profile-effects)
+  foreach(name IN ITEMS visual-publication response-effects water-effects session-owner session-thread session-command-adapter tutorial-scheduler tutorial-effects-consumer tutorial-profile-effects)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")

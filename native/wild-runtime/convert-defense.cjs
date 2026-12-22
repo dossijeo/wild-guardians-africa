@@ -5,7 +5,7 @@ const args=process.argv.slice(2),inputsOnly=args[0]==='--inputs';
 if(args.length!==2)throw Error('Expected --inputs root or root output-directory');
 const root=path.resolve(args[inputsOnly?1:0]),publicDir=path.join(root,'public');
 const bankFile=path.join(publicDir,'content','sfx.json'),bank=JSON.parse(fs.readFileSync(bankFile,'utf8'));
-const ids=['game_attack_alert','game_attack_over','spirit_power_activate','beast_take_damage','build_place','build_wood','build_stone','build_adobe','build_repair','wall_hit_thorns','wall_hit_wood','wall_hit_stone','wall_hit_adobe','wall_hit_reinforced_adobe','wall_collapse_full','ui_buy','farm_crop_to_crate','eco_crop_sold','farm_crate_move','npc_hit','npc_fall','beast_hit_character','game_farmer_hurt'];
+const ids=['game_attack_alert','game_attack_over','spirit_power_activate','beast_take_damage','build_place','build_wood','build_stone','build_adobe','build_repair','wall_hit_thorns','wall_hit_wood','wall_hit_stone','wall_hit_adobe','wall_hit_reinforced_adobe','wall_collapse_full','ui_buy','farm_crop_to_crate','eco_crop_sold','farm_crate_move','npc_hit','npc_fall','beast_hit_character','game_farmer_hurt','farm_watering_can','farm_water_soil'];
 const clips=ids.map(id=>{const x=bank.items.find(i=>i.id===id);if(!x||x.loop||typeof x.audio?.url!=='string')throw Error('Invalid cue '+id);const file=path.resolve(publicDir,x.audio.url.replace(/^\/+/,''));if(!file.startsWith(publicDir+path.sep)||!fs.statSync(file).isFile())throw Error('Missing cue '+id);return {id,file};});
 if(inputsOnly){console.log(JSON.stringify([__filename,bankFile,...clips.map(c=>c.file)]));return;}
 const output=path.resolve(args[1]);fs.mkdirSync(output,{recursive:true});

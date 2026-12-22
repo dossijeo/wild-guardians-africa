@@ -205,4 +205,10 @@ Con el host y SessionOwner integrados y una variante privada de la autoridad JS,
 
 En la misma transición, una pausa local antes de recibir la respuesta 14 mantuvo el saldo de 2,718 × 10⁻¹¹ s durante un segundo de entrada. Dos solicitudes de reanudación consecutivas no duplicaron el envío. El saldo volvió a cero en la orden 16.
 
-En otro recorrido con la misma partida y pasos de 0,15 s, el host y la autoridad privada confirmaron 293 avances. La petición 294 quedó sin confirmar, con 0,06 s registrados al devolver una promesa y 0,15 s al resolverla. Falta identificar la ruta asíncrona que permitiría certificar el intervalo. El propietario se detuvo sin atribuir consumo ni volver a ejecutar la petición. LiveWorld sigue con el reloj anterior.
+En otro recorrido con la misma partida y pasos de 0,15 s, el host y la autoridad privada confirmaron 293 avances. La petición 294 quedó sin confirmar, con 0,06 s registrados al devolver una promesa y 0,15 s al resolverla. El propietario se detuvo sin atribuir consumo ni volver a ejecutar la petición. LiveWorld sigue con el reloj anterior.
+
+La espera de la orden 294 correspondía a la llegada a casa de worker-8. La variante privada certifica únicamente ese retiro civil confirmado, sin avance de reloj durante la espera y con continuación síncrona completa. Las primeras 293 respuestas coincidieron con el control. Con una espera adicional inyectada, la orden 294 quedó de nuevo sin certificar. El control de integración sin sonda con el host que incluye riego llegó a 400 confirmaciones y conservó un saldo de 2,718 × 10⁻¹¹ s. La autoridad de recibos no viene activada en el paquete.
+
+## Audio de riego
+
+La prueba de Manglares usa el guardado manglares712-mid-water, un perfil temporal, LiveWorld, el proceso de campaña y el controlador de audio simulado de SDL. En 35 avances de 0,1 s se abrieron las dos voces. Al pausar se detuvieron, el reloj no avanzó y al continuar se volvió a iniciar solo la regadera. Al terminar el vertido quedaron cero voces. Los dos originales suman 1 234 800 bytes de PCM estéreo de 16 bits a 44,1 kHz en caché, sin incluir las colas de SDL. Al cerrar el mundo la caché dejó de retener los clips. El control no mide la latencia acústica, el pico de memoria del proceso ni la calidad de la mezcla en altavoces.

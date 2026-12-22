@@ -210,7 +210,7 @@ template <class Transport> class SessionOwner {
             raw_.clear();
             if (!bad) {
                 for (auto field :
-                     {"save", "cues", "note", "tutorial", "guide", "advanceAck", "advanceUnconfirmed"})
+                     {"save", "cues", "waterAudio", "note", "tutorial", "guide", "advanceAck", "advanceUnconfirmed"})
                     view.erase(field);
                 if (!visual_.publish(session_, sequence_, view.dump())) {
                     unknown();
