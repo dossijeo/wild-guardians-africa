@@ -171,30 +171,21 @@ template <class Transport> class SessionOwner {
     // A control observed at the beginning of a turn applies after accounting
     // for the elapsed interval. Drain the pipe but reserve no new advance in that turn.
     void step(double dt, bool allowAdvance = true) {
+        step(dt, allowAdvance, [](auto take) { return take(); });
+    }
+    template <class Reserve> void step(double dt, bool allowAdvance, Reserve reserve) {
         checkThread();
         touched_ = true;
         if (state_ != State::Running)
             return;
         try {
             clock_.frame(clock_.boundaryBlocked() ? 0 : dt);
-            if (local_) {
-                flush();
-                if (local_ || state_ != State::Running)
-                    return;
-            }
-            if (clock_.pending()) {
-                std::string raw;
-                if (!transport_.poll(raw))
-                    return;
-                raw_ = std::move(raw);
-                local_ = Json::parse(raw_);
-                flush();
-                if (local_ || state_ != State::Running)
-                    return;
-            }
+            drainInFlight();
+            if (state_ != State::Running || local_ || clock_.pending())
+                return;
             if (!allowAdvance && !clock_.commandQueued())
                 return;
-            auto next = clock_.take();
+            auto next = reserve([&] { return clock_.take(); });
             if (next.kind == SessionClock::Kind::None)
                 return;
             ++requestId_;
@@ -214,6 +205,30 @@ template <class Transport> class SessionOwner {
                 commandInFlight_ = true;
             }
             transport_.send(request.dump());
+        } catch (...) {
+            unknown();
+        }
+    }
+    // Poll only the already submitted operation; do not account time, send a
+    // queued command or reserve another advance. Retained replies wait for space.
+    void drainInFlight() {
+        checkThread();
+        if (state_ != State::Running)
+            return;
+        try {
+            if (local_) {
+                flush();
+                if (local_ || state_ != State::Running)
+                    return;
+            }
+            if (clock_.pending()) {
+                std::string raw;
+                if (!transport_.poll(raw))
+                    return;
+                raw_ = std::move(raw);
+                local_ = Json::parse(raw_);
+                flush();
+            }
         } catch (...) {
             unknown();
         }

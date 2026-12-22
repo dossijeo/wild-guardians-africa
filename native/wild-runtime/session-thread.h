@@ -63,7 +63,8 @@ template <class Transport> class SessionThread {
         if (!id || !SessionOwner<Transport>::acceptsCommand(input))
             return false;
         std::lock_guard<std::mutex> l(mu_);
-        if (phase_ != Phase::Running || stop_ || finished_ || commandSlot_ || id <= lastCommandId_)
+        if (phase_ != Phase::Running || stop_ || drainStop_ || finished_ || commandSlot_ ||
+            id <= lastCommandId_)
             return false;
         reserved_ = Reserved{id, input};
         commandSlot_ = true;
@@ -75,6 +76,13 @@ template <class Transport> class SessionThread {
     void requestStop() {
         std::lock_guard<std::mutex> l(mu_);
         stop_ = true;
+        cv_.notify_one();
+    }
+    // Graceful retirement: reject new work and wait on the owner thread for
+    // the already-sent reply. Caller keeps draining effects and polls join.
+    void requestDrainStop() {
+        std::lock_guard<std::mutex> l(mu_);
+        drainStop_ = true;
         cv_.notify_one();
     }
     void wake() { cv_.notify_one(); }
@@ -110,8 +118,9 @@ template <class Transport> class SessionThread {
     };
     bool enqueue(Control c) {
         std::lock_guard<std::mutex> l(mu_);
-        if ((campaign_ && phase_ == Phase::Starting) || stop_ || finished_ || phase_ == Phase::Closing ||
-            phase_ == Phase::Error || phase_ == Phase::Closed || queue_.size() >= 16)
+        if ((campaign_ && phase_ == Phase::Starting) || stop_ || drainStop_ || finished_ ||
+            phase_ == Phase::Closing || phase_ == Phase::Error || phase_ == Phase::Closed ||
+            queue_.size() >= 16)
             return false;
         if (c.kind == Kind::Save) {
             if (commandSlot_)
@@ -155,7 +164,7 @@ template <class Transport> class SessionThread {
                     for (;;) {
                         {
                             std::lock_guard<std::mutex> l(mu_);
-                            if (stop_)
+                            if (stop_ || drainStop_)
                                 break;
                         }
                         if (owner.startCampaign(*start)) {
@@ -163,7 +172,7 @@ template <class Transport> class SessionThread {
                             break;
                         }
                         std::unique_lock<std::mutex> l(mu_);
-                        cv_.wait_for(l, std::chrono::milliseconds(2), [&] { return stop_; });
+                        cv_.wait_for(l, std::chrono::milliseconds(2), [&] { return stop_ || drainStop_; });
                     }
                 } catch (...) {
                     cancelStart();
@@ -231,23 +240,38 @@ template <class Transport> class SessionThread {
                 double dt = std::chrono::duration<double>(now - previous).count();
                 previous = now;
                 Control c{};
-                bool has = false, stop = false, joining = false;
+                bool has = false, stop = false, draining = false, joining = false;
                 {
                     std::lock_guard<std::mutex> l(mu_);
                     stop = stop_;
+                    draining = drainStop_;
                     joining = joining_;
                     // Capture the command and stop request under the same lock.
-                    if (!stop && reserved_ && owner.command(reserved_->id, reserved_->input))
+                    if (!stop && !draining && reserved_ && owner.command(reserved_->id, reserved_->input))
                         reserved_.reset();
-                    if (!stop && !queue_.empty()) {
+                    if (!stop && !draining && !queue_.empty()) {
                         c = queue_.front();
                         has = true;
                     }
                 }
                 if (stop && !closing)
                     close();
-                if (!closing) {
-                    owner.step(dt, !has);
+                if (!closing && draining && !stop) {
+                    owner.drainInFlight();
+                    if (owner.state() == SessionOwner<Transport>::State::Unknown ||
+                        (!owner.pending() && !owner.hasLocalReply()))
+                        close();
+                }
+                if (!closing && !draining) {
+                    // Committing a request races retirement under one lock. A
+                    // committed operation is sent and drained even if retirement
+                    // starts during serialization. Never hold mu_ over pipe I/O.
+                    owner.step(dt, !has, [&](auto take) {
+                        std::lock_guard<std::mutex> l(mu_);
+                        if (stop_ || drainStop_)
+                            return SessionClock::Request{SessionClock::Kind::None, 0};
+                        return take();
+                    });
                     if (owner.state() == SessionOwner<Transport>::State::Unknown)
                         close();
                     else {
@@ -332,7 +356,7 @@ template <class Transport> class SessionThread {
     Phase phase_ = Phase::Starting;
     std::string error_;
     size_t cancelled_ = 0;
-    bool stop_ = false, finished_ = false, joining_ = false;
+    bool stop_ = false, drainStop_ = false, finished_ = false, joining_ = false;
     bool commandSlot_ = false, legacyReserved_ = false;
     uint64_t lastCommandId_ = 0;
     bool clockAvailable_ = false;

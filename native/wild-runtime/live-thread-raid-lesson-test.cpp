@@ -18,7 +18,8 @@ static void check(bool b, const char *why) {
     if (!b)
         throw std::runtime_error(why);
 }
-static void run(const std::filesystem::path &root, const std::string &snapshot, bool en) {
+static void run(const std::filesystem::path &root, const std::string &snapshot, bool en, bool shield) {
+    const std::string lesson = shield ? "reminder.shield" : "mechanic.first-raid";
     Profile profile{root};
     TutorialProfileStore progress(root);
     check(progress.read().empty(), "profile not fresh");
@@ -67,18 +68,18 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
     command("play", [&] { return h.active && world.reading.view().has_value(); });
     check(h.paused, "session not paused");
     // Higher-priority, genuinely presented lessons can precede the raid lesson.
-    for (int i = 0; i < 5 && world.reading.view() && world.reading.view()->id != "mechanic.first-raid"; i++) {
+    for (int i = 0; i < 5 && world.reading.view() && world.reading.view()->id != lesson; i++) {
         std::cout << "PRECEDING " << world.reading.view()->id << std::endl;
         dismiss();
         until([&] { return world.reading.view().has_value(); }, "next lesson");
     }
-    check(world.reading.view() && world.reading.view()->id == "mechanic.first-raid" &&
+    check(world.reading.view() && world.reading.view()->id == lesson &&
               world.reading.view()->language == (en ? "en" : "es"),
-          "fixture did not expose first raid lesson");
+          "fixture did not expose requested raid lesson");
     dismiss();
     auto records = progress.read();
-    check(std::find(records.begin(), records.end(), "mechanic.first-raid") != records.end(),
-          "raid lesson not persisted");
+    check((std::find(records.begin(), records.end(), lesson) != records.end()) == !shield,
+          "incorrect raid lesson profile policy");
     bool damaged = false;
     auto prior = profile.list(damaged);
     check(!damaged, "prior slots damaged");
@@ -100,6 +101,16 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
     Campaign restored = profile.load(id);
     const auto day = restored.day;
     const auto time = restored.time;
+    if (shield) {
+        const auto saved = nlohmann::json::parse(restored.snapshot);
+        check(saved.at("raid").at("id") == "raid-51-night" &&
+                  saved.at("tutorial").at("magicReminders").at("shieldRaid") == "raid-51-night",
+              "raid reminder memo missing");
+        const auto &shown = saved.at("tutorial").at("shownToday");
+        check(shown.at("day") == day && std::find(shown.at("ids").begin(), shown.at("ids").end(),
+                                                  nlohmann::json("reminder.shield")) != shown.at("ids").end(),
+              "daily reminder record missing");
+    }
     world.close();
     const auto end = SDL_GetTicks() + 15000;
     while (!world.collectRetired()) {
@@ -129,12 +140,12 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
     while (SDL_GetTicks() < observeEnd) {
         reopened.advance(restored, nextFrame, next, false, 0.f);
         check(!reopened.sessionStopped(), "reopen stopped");
-        check(!reopened.reading.view() || reopened.reading.view()->id != "mechanic.first-raid",
-              "raid lesson repeated");
+        check(!reopened.reading.view() || reopened.reading.view()->id != lesson, "raid lesson repeated");
         SDL_Delay(2);
     }
     auto after = progress.read();
-    check(std::find(after.begin(), after.end(), "mechanic.first-raid") != after.end(), "record lost");
+    check((std::find(after.begin(), after.end(), lesson) != after.end()) == !shield,
+          "wrong profile after reopening");
     reopened.close();
     const auto closeEnd = SDL_GetTicks() + 15000;
     while (!reopened.collectRetired()) {
@@ -142,10 +153,10 @@ static void run(const std::filesystem::path &root, const std::string &snapshot, 
         SDL_Delay(2);
     }
     reopened.shutdown();
-    std::cout << "PASS first-raid lang=" << (en ? "en" : "es") << " day=" << day << " time=" << time
+    std::cout << "PASS " << lesson << " lang=" << (en ? "en" : "es") << " day=" << day << " time=" << time
               << std::endl;
 }
-int main() {
+int main(int argc, char **argv) {
     SDL_SetMainReady();
     if (!SDL_Init(SDL_INIT_AUDIO)) {
         std::cerr << SDL_GetError() << std::endl;
@@ -165,7 +176,7 @@ int main() {
             auto path = temp / (std::string("raid-lesson-") + (en ? "en-" : "es-") +
                                 std::to_string(std::random_device{}()));
             check(std::filesystem::create_directory(path), "create private profile");
-            run(path, snapshot, en);
+            run(path, snapshot, en, argc == 2 && std::string(argv[1]) == "--shield");
             std::filesystem::remove_all(path);
         }
     } catch (const std::exception &e) {

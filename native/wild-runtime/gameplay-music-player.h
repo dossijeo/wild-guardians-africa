@@ -1,0 +1,246 @@
+#pragma once
+#include "gameplay-mix-queue.h"
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <vector>
+
+// Presentation-owned prototype. Queue is exclusively owned by this player while open.
+// SDL input is 48 kHz, stereo S16. No mixing or decoding runs in SDL's callback.
+class GameplayMusicPlayer {
+  public:
+    struct Range {
+        uint64_t start, end;
+    };
+    enum class Status { idle, buffering, playing, ended, failed };
+    struct Stats {
+        Status status;
+        size_t queuedWindows, submittedWindows, lastWindow;
+        uint64_t cursor;
+        float gain;
+        std::string error;
+    };
+    explicit GameplayMusicPlayer(GameplayMixQueue &q) : queue_(q) {}
+    GameplayMusicPlayer(const GameplayMusicPlayer &) = delete;
+    GameplayMusicPlayer &operator=(const GameplayMusicPlayer &) = delete;
+    ~GameplayMusicPlayer() { close(); }
+    bool open(uint64_t session, const std::string &pack, const std::string &scene,
+              const std::vector<Range> &layout, float gain) {
+        close();
+        if (!valid(pack, scene, layout) || !std::isfinite(gain) || gain < 0 || gain > 1 ||
+            !queue_.begin(session))
+            return false;
+        session_ = session;
+        pack_ = pack;
+        scene_ = scene;
+        ranges_ = layout;
+        gain_ = gain;
+        SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
+        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (!stream_) {
+            queue_.retire(session_);
+            session_ = 0;
+            return false;
+        }
+        if (!SDL_SetAudioStreamGain(stream_, gain_)) {
+            close();
+            return false;
+        }
+        status_ = Status::buffering;
+        origin_ = 0;
+        submittedFrames_ = 0;
+        submittedWindows_ = 0;
+        lastWindow_ = 0;
+        nextIndex_ = 0;
+        return requestNext();
+    }
+    void close() {
+        if (session_)
+            queue_.retire(session_);
+        session_ = ticket_ = 0;
+        if (stream_)
+            SDL_DestroyAudioStream(stream_);
+        stream_ = nullptr;
+        ranges_.clear();
+        segments_.clear();
+        status_ = Status::idle;
+        error_.clear();
+        submittedFrames_ = 0;
+        started_ = paused_ = false;
+    }
+    bool scene(const std::string &value) {
+        if (!session_ || !validScene(value) || status_ == Status::failed || status_ == Status::ended)
+            return false;
+        if (value == scene_)
+            return true;
+        auto cursor = position();
+        if (status_ == Status::failed)
+            return false;
+        size_t i = 0;
+        while (i < ranges_.size() && cursor >= ranges_[i].end)
+            ++i;
+        if (i == ranges_.size())
+            return false;
+        if (!SDL_ClearAudioStream(stream_)) {
+            fail("clear audio");
+            return false;
+        }
+        scene_ = value;
+        segments_.clear();
+        origin_ = cursor;
+        submittedFrames_ = 0;
+        nextIndex_ = i;
+        ticket_ = 0;
+        started_ = false;
+        status_ = Status::buffering;
+        return requestNext();
+    }
+    void volume(float gain) {
+        if (!std::isfinite(gain) || gain < 0 || gain > 1 || !stream_)
+            return;
+        gain_ = gain;
+        if (!SDL_SetAudioStreamGain(stream_, gain))
+            fail("gain");
+    }
+    void pause(bool p) {
+        if (!stream_ || p == paused_)
+            return;
+        paused_ = p;
+        if (p) {
+            if (!SDL_PauseAudioStreamDevice(stream_))
+                fail("pause");
+        } else if (started_ && !SDL_ResumeAudioStreamDevice(stream_))
+            fail("resume");
+    }
+    void pump() {
+        if (!session_ || !stream_ || status_ == Status::failed || status_ == Status::ended)
+            return;
+        const uint64_t cursor = position();
+        if (status_ == Status::failed)
+            return;
+        while (!segments_.empty() && cursor >= segments_.front().end)
+            segments_.pop_front();
+        if (ticket_) {
+            auto result = queue_.take();
+            if (result) {
+                if (result->ticket != ticket_ || result->key.session != session_ ||
+                    result->key.pack != pack_ || result->key.scene != scene_ ||
+                    result->key.window != inflight_) {
+                    fail("unexpected result");
+                    return;
+                }
+                ticket_ = 0;
+                if (!result->window) {
+                    fail(result->error.empty() ? "mix failed" : result->error);
+                    return;
+                }
+                auto &w = *result->window;
+                const auto expected = ranges_.at(inflight_);
+                if (w.startFrame != expected.start || w.endFrame != expected.end ||
+                    w.pcm.size() != (expected.end - expected.start) * 2 || segments_.size() >= 2) {
+                    fail("invalid mixed range");
+                    return;
+                }
+                const auto skip = origin_ > expected.start ? origin_ - expected.start : 0;
+                if (skip >= expected.end - expected.start) {
+                    fail("invalid offset");
+                    return;
+                }
+                const size_t frames = size_t(expected.end - expected.start - skip);
+                if (!SDL_PutAudioStreamData(stream_, w.pcm.data() + skip * 2, int(frames * 4))) {
+                    fail("enqueue audio");
+                    return;
+                }
+                submittedFrames_ += frames;
+                segments_.push_back({expected.end});
+                ++submittedWindows_;
+                lastWindow_ = inflight_;
+                if (!started_) {
+                    started_ = true;
+                    if (!paused_ && !SDL_ResumeAudioStreamDevice(stream_)) {
+                        fail("start audio");
+                        return;
+                    }
+                }
+                status_ = Status::playing;
+                if (inflight_ + 1 == ranges_.size() && !SDL_FlushAudioStream(stream_)) {
+                    fail("flush audio");
+                    return;
+                }
+            }
+        }
+        if (!ticket_ && segments_.size() < 2 && nextIndex_ < ranges_.size()) {
+            if (!requestNext())
+                return;
+        }
+        if (!ticket_ && nextIndex_ == ranges_.size() && segments_.empty() && started_)
+            status_ = Status::ended;
+    }
+    Stats stats() {
+        uint64_t cursor = stream_ ? position() : 0;
+        return {status_,     segments_.size(), submittedWindows_,
+                lastWindow_, cursor,           stream_ ? SDL_GetAudioStreamGain(stream_) : 0.f,
+                error_};
+    }
+
+  private:
+    struct Segment {
+        uint64_t end;
+    };
+    static bool validScene(const std::string &s) { return s == "day" || s == "night" || s == "attack"; }
+    static bool valid(const std::string &p, const std::string &s, const std::vector<Range> &r) {
+        if ((p != "a" && p != "b") || !validScene(s) || r.empty() || r.size() > 128 || r[0].start != 0)
+            return false;
+        uint64_t end = 0;
+        for (auto x : r) {
+            if (x.start != end || x.end <= x.start || x.end - x.start > 48000u * 7)
+                return false;
+            end = x.end;
+        }
+        return true;
+    }
+    uint64_t position() {
+        const int bytes = SDL_GetAudioStreamQueued(stream_);
+        if (bytes < 0 || uint64_t(bytes) > submittedFrames_ * 4) {
+            fail("query audio queue");
+            return origin_;
+        }
+        return origin_ + submittedFrames_ - (uint64_t(bytes) + 3) / 4;
+    }
+    bool requestNext() {
+        if (nextIndex_ >= ranges_.size())
+            return true;
+        inflight_ = nextIndex_++;
+        ticket_ = queue_.request({session_, pack_, scene_, inflight_});
+        if (!ticket_) {
+            fail("request rejected");
+            return false;
+        }
+        return true;
+    }
+    void fail(const std::string &message) {
+        error_ = message;
+        status_ = Status::failed;
+        if (stream_) {
+            SDL_PauseAudioStreamDevice(stream_);
+            SDL_ClearAudioStream(stream_);
+        }
+        if (session_)
+            queue_.retire(session_);
+        session_ = ticket_ = 0;
+        segments_.clear();
+    }
+    GameplayMixQueue &queue_;
+    SDL_AudioStream *stream_ = nullptr;
+    uint64_t session_ = 0, ticket_ = 0, origin_ = 0, submittedFrames_ = 0;
+    std::string pack_, scene_, error_;
+    std::vector<Range> ranges_;
+    std::deque<Segment> segments_;
+    size_t nextIndex_ = 0, inflight_ = 0, submittedWindows_ = 0, lastWindow_ = 0;
+    float gain_ = 0;
+    bool started_ = false, paused_ = false;
+    Status status_ = Status::idle;
+};

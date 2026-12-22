@@ -166,7 +166,7 @@ class PausedCampaign {
         requestPause();
         retired_ = true;
         if (!savePending_)
-            thread_->requestStop();
+            thread_->requestDrainStop();
     }
     bool collect() {
         try {
@@ -185,8 +185,12 @@ class PausedCampaign {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Campaign drain: %s", e.what());
             savePending_ = false;
         }
+        if (savePending_ && thread_->status().phase == Thread::Phase::Error && events.pending() == 0) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Final campaign save not confirmed: session failed");
+            savePending_ = false;
+        }
         if (!savePending_)
-            thread_->requestStop();
+            thread_->requestDrainStop();
         if (!thread_->joinIfFinished())
             return false;
         return events.pending() == 0;

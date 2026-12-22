@@ -122,6 +122,9 @@ if(BUILD_TESTING)
       COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
         "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-live-thread-raid-lesson-test>" "${WILD_ASSET_ROOT}/tests/fixtures/desierto712-d1-guardian-shield-acquired-strike.json.gz"
+      COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy WG_NATIVE_THREAD_PAUSED=1 WG_NATIVE_THREAD_CLOCK=1 WG_NATIVE_TUTORIAL=1
+        "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-live-thread-raid-lesson-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana-d51-worker-contact.json.gz" --shield
       DEPENDS wild-live-validation wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
               wild-hiring-clock-test wild-live-thread-raid-lesson-test
               wild-live-thread-tutorial-skip-test VERBATIM)
@@ -187,5 +190,6 @@ if(BUILD_TESTING AND WIN32)
   add_custom_target(wild-music-window-validation
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/music-window-test.cjs"
       "$<TARGET_FILE:wild-music-window-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
-    DEPENDS wild-gameplay-music wild-music-window-test VERBATIM)
+    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-gameplay-music-player-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+    DEPENDS wild-gameplay-music wild-music-window-test wild-gameplay-music-player-test VERBATIM)
 endif()

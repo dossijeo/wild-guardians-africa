@@ -3,6 +3,7 @@
 #include <SDL3/SDL_main.h>
 #include "campaign-session.h"
 #include "profile.h"
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -14,7 +15,31 @@
 #include <stdexcept>
 #include <thread>
 using Json = nlohmann::json;
-using Thread = SessionThread<LivePipe>;
+// Delay only polling the next response after the dawn assertions. The child
+// receives the real command and supplies the full unmodified reply.
+struct PollGate {
+    std::atomic<bool> arm{false}, release{false};
+    std::atomic<uint64_t> held{0};
+};
+struct CheckedPipe {
+    PollGate &gate;
+    LivePipe pipe;
+    explicit CheckedPipe(PollGate &g) : gate(g) { pipe.open(); }
+    void send(std::string text) {
+        const bool hold = gate.arm.load();
+        const auto id = hold ? Json::parse(text).at("requestId").get<uint64_t>() : 0;
+        pipe.send(std::move(text));
+        if (hold)
+            gate.held = id;
+    }
+    bool poll(std::string &out) {
+        if (gate.held && !gate.release)
+            return false;
+        return pipe.poll(out);
+    }
+    void close() { pipe.close(); }
+};
+using Thread = SessionThread<CheckedPipe>;
 static void check(bool ok, const char *message) {
     if (!ok)
         throw std::runtime_error(message);
@@ -39,8 +64,10 @@ int main() {
         const auto game = profile.saveCopy(source);
         ResponseEffects events;
         VisualPublication views;
-        auto engine =
-            openCampaignSession(views, events, 1, {{"action", "start"}, {"snapshot", game.snapshot}});
+        PollGate gate;
+        auto engine = std::make_unique<Thread>([&] { return std::make_unique<CheckedPipe>(gate); }, views,
+                                               events, 1, 1, true, std::nullopt,
+                                               Json{{"action", "start"}, {"snapshot", game.snapshot}});
         std::set<std::string> ids;
         bool hiringEdge = false, hired = false, failed = false;
         size_t advances = 0;
@@ -120,17 +147,17 @@ int main() {
                        !engine->status().clock.boundaryBlocked;
             },
             "clock did not resume after hire");
-        // Closing with a request still in flight is intentionally an unknown outcome.
-        check(engine->pause(true), "final pause not queued");
-        until(
-            [&] {
-                const auto clock = engine->status().clock;
-                return clock.paused && !clock.transportPending && !clock.replyRetained;
-            },
-            "did not drain before close");
-        engine->requestStop();
+        gate.arm = true;
+        until([&] { return gate.held.load() != 0; }, "no sent request to drain");
+        engine->requestDrainStop();
+        check(!engine->pause(true) && !engine->joinIfFinished(),
+              "retirement accepted control or lost in-flight request");
+        gate.release = true;
         until([&] { return engine->joinIfFinished(); }, "session close timeout");
         pump();
+        check(engine->status().phase == Thread::Phase::Closed &&
+                  ids.count(std::to_string(gate.held.load())) == 1,
+              "held advance was not confirmed on close");
         check(confirmed > 0 && ids.size() == advances, "unconfirmed or repeated input");
         std::cout << "PASS advances=" << advances << " confirmed=" << confirmed << " debt_at_hiring=" << debt
                   << '\n';
