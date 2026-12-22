@@ -16,7 +16,8 @@ class PaletteBatch {
         size_ = 0;
         used_ = 0;
     }
-    bool append(std::uint64_t id, const animation::Rig &rig, const PoseView &pose) noexcept {
+    bool append(std::uint64_t id, const animation::Rig &rig, const PoseView &pose,
+                const animation::WalkCorrection* walk = nullptr) noexcept {
         if (!id || size_ >= entries_.size())
             return false;
         for (std::size_t i = 0; i < size_; ++i)
@@ -25,7 +26,7 @@ class PaletteBatch {
         const auto count = rig.jointCount();
         if (!count || rig.nodeCount() > scratch_.size() || count > matrices_.size() - used_)
             return false;
-        if (!rig.evaluate(pose, scratch_.data(), scratch_.size(), matrices_.data() + used_, count))
+        if (!rig.evaluate(pose, scratch_.data(), scratch_.size(), matrices_.data() + used_, count, walk))
             return false;
         entries_[size_] = {id, used_, count, {pose.root.v[0], pose.root.v[1], pose.root.v[2]}};
         ++size_;

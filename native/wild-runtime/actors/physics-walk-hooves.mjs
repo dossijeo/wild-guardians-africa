@@ -3,7 +3,7 @@ import {createPhysicsPalette} from './physics-palette.mjs';
 import {samplePhysicsPoint} from './physics-points.mjs';
 
 // Visual-only corrector. Caller supplies a fresh pose and recomputes world after apply.
-export function createHoofWalk(asset) {
+export function prepareHoofData(asset) {
   const nodes = asset?.skeleton?.nodes,
     meshes = asset?.meshes;
   if (!Array.isArray(nodes) || !Array.isArray(meshes)) throw TypeError('Invalid hoof asset');
@@ -71,6 +71,11 @@ export function createHoofWalk(asset) {
     ]);
     feet.push({id, parent: nodes[id].parent, anchor, normal, height: 0});
   }
+  return feet;
+}
+
+export function createHoofWalk(asset) {
+  const feet = prepareHoofData(asset);
   function apply(local, currentWorld) {
     let lowest = Infinity;
     for (const foot of feet) {

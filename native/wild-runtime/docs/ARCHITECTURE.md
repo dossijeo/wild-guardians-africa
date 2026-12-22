@@ -296,6 +296,12 @@ La prueba mantiene fijos el escenario, la cámara y la iluminación. Muestra las
 
 `motion/animal-root.h` usa el rumbo confirmado o el primer punto de ruta y la altura facilitada por el motor. Puede conservar una orientación de caída, aunque el selector ordinario rechaza animales caídos. La prueba de desarrollo contrasta nombre, clave, bucle, tiempo y matriz de raíz con la referencia. Los controles de caída, impacto y recuperación requieren su propia ruta.
 
+### Correcciones de marcha en C++
+
+`animation/walk.h` describe la corrección opcional que usa el escritor de cada pose de marcha. El león inclina cinco grados la columna sobre el eje del modelo. El jabalí ajusta la orientación de cada pezuña según su altura relativa y conserva la animación del pie levantado. Las anclas y normales se calculan durante la preparación a partir de seis vértices del modelo original. Los índices corresponden al recorrido del esqueleto, por lo que la cabecera debe generarse con los mismos modelos que los archivos WGM2.
+
+El escritor aporta matrices locales reutilizables. La corrección deja intactas las transformaciones originales del clip. El recorrido vuelve a calcular las matrices desde el primer nodo modificado. El control de desarrollo cubre 40 fases de cada especie con dos rumbos y tolerancia de 0,00002. La corrección de pezuñas se solicita expresamente en esta prueba. La ruta de referencia de física ordinaria solo activa por defecto el ajuste del león.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

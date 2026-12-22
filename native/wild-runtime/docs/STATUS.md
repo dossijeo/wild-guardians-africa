@@ -146,6 +146,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **79 · Selección y orientación de animales en C++17.** Pasaron nueve controles CTest y 120 comparaciones de estado con las cinco especies. Se comprobaron cuatro ataques por especie, esperas, entrada, retirada y tiempos alrededor del reinicio de la marcha. El ensayo usa las duraciones lógicas del catálogo. La conexión con la partida sigue pendiente.
 
-**Siguiente lote.** Recuperar las correcciones de marcha y el apoyo en el terreno. Siguen la física, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**80 · Marcha del león y el jabalí.** Pasaron diez controles CTest y 80 comparaciones de matrices de escena y articulaciones con dos orientaciones. Los datos de los pies del jabalí y la vértebra del león se extraen de los GLB. Las correcciones son optativas y la partida todavía usa su implementación anterior.
+
+**Siguiente lote.** Calcular la separación del suelo y el apoyo de los pies en C++ con muestras preparadas fuera de la partida. Siguen la física, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

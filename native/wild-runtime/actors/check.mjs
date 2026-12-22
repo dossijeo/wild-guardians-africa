@@ -12,6 +12,7 @@ import {checkPhysics} from './physics-check.mjs';
 import {checkGuardian} from './guardian-check.mjs';
 import {checkAdditions} from './motion-check.mjs';
 import {createPhysicsProjection, createActorProjection, openPhysicalRig, openActorModel} from './index.mjs';
+import {createPhysicsPalette, createWalkPlayer} from './index.mjs';
 import {createAnimalRoot} from './physics-base-root.mjs';
 import {compose} from './actor-rig.mjs';
 import {openPhysicsAsset, createPhysicsPlayer, samplePhysicsTrack} from './index.mjs';
@@ -146,6 +147,25 @@ function compareRows() {
   assert.deepEqual(project(structuredClone(state)), project(state));
 }
 
+function walkReferences(asset, species) {
+  if (species !== 'lion' && species !== 'warthog') return [];
+  const clip = asset.clips.find((c) => c.name === 'Walking');
+  const player = createWalkPlayer(asset, species, {hooves: true});
+  const skin = createPhysicsPalette(asset);
+  return Array.from({length: 40}, (_, i) => {
+    const time = clip.duration * i / 40;
+    const yaw = i % 2 ? 0.73 : -0.46;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const root = Float64Array.of(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1);
+    const world = player.sample(clip, time, root);
+    return {
+      time, yaw,
+      world: asset.skeleton.order.map((node) => Array.from(world[node])),
+      palette: Array.from(skin.update(world)[0]),
+    };
+  });
+}
+
 // The campaign uses logical durations, which can differ from float clip keys.
 function actionReferences(asset, species) {
   const clips = config.animals[species].clips;
@@ -271,6 +291,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
   references.push({
     species, samples, clips,
     actions: actionReferences(asset, species),
+    walk: walkReferences(asset, species),
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),

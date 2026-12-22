@@ -3,6 +3,7 @@
 #include "motion-asset-reference.h"
 #include "playback-reference.h"
 #include "action-reference.h"
+#include "walk-reference.h"
 #include <filesystem>
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
@@ -177,8 +178,9 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     checkMotionAsset(asset, reference);
     checkPlayback(asset, reference);
     checkActionStates(asset, reference.at("actions"));
+    checkWalk(asset, reference.at("walk"));
     checkPlaybackAllocations(asset);
-    std::cout << name << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
+    std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }
 
 int main(int argc, char** argv) try {

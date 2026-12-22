@@ -178,13 +178,14 @@ add_custom_command(OUTPUT ${WILD_MOTION_PACKS}
 add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS})
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
-add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp)
+add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
+  animation/lion-walk.cpp animation/hoof-walk.cpp)
 target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test)
-  foreach(test IN ITEMS animation-test clip-test motion-asset-test ${motion_tests})
+  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test ${motion_tests})
     if(test IN_LIST motion_tests)
       add_executable(wild-${test} motion/${test}.cpp)
     else()
@@ -197,6 +198,15 @@ if(BUILD_TESTING)
     add_test(NAME wild-${test} COMMAND wild-${test})
     set_tests_properties(wild-${test} PROPERTIES TIMEOUT 20)
   endforeach()
+  set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
+  add_custom_command(OUTPUT "${WILD_WALK_HEADER}"
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-walk.mjs"
+      "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
+    DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
+    VERBATIM)
+  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}")
+  target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
   target_link_libraries(wild-exchange-test PRIVATE Threads::Threads)
 endif()
