@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # Clock experiments stay outside the redistributable runtime directory.
   set(clockDir "${CMAKE_CURRENT_BINARY_DIR}/clock-test")
-  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip hiring-clock live-thread-raid-lesson presentation-independence)
+  foreach(name IN ITEMS live-thread-clock live-thread-tutorial-clock live-thread-tutorial-skip hiring-clock live-thread-raid-lesson presentation-independence slow-effects)
     add_executable(wild-${name}-test EXCLUDE_FROM_ALL ${name}-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_compile_definitions(wild-${name}-test PRIVATE WILD_VALIDATE_THREAD_CLOCK=1)
@@ -127,7 +127,9 @@ if(BUILD_TESTING)
         "$<TARGET_FILE:wild-live-thread-raid-lesson-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana-d51-worker-contact.json.gz" --shield
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
         "$<TARGET_FILE:wild-presentation-independence-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
-      DEPENDS wild-live-validation wild-presentation-independence-test wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
+      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs"
+        "$<TARGET_FILE:wild-slow-effects-test>" "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d1-two-paid-workers-before-home.json.gz"
+      DEPENDS wild-live-validation wild-slow-effects-test wild-presentation-independence-test wild-live-thread-clock-test wild-live-thread-tutorial-clock-test
               wild-hiring-clock-test wild-live-thread-raid-lesson-test
               wild-live-thread-tutorial-skip-test VERBATIM)
   endif()
@@ -189,9 +191,19 @@ if(BUILD_TESTING AND WIN32)
   if(MINGW)
     target_link_options(wild-music-window-test PRIVATE -static-libgcc -static-libstdc++)
   endif()
+  add_executable(wild-wrap-blend-test EXCLUDE_FROM_ALL wrap-blend-test.cpp)
+  target_compile_features(wild-wrap-blend-test PRIVATE cxx_std_17)
+  target_include_directories(wild-wrap-blend-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-wrap-blend-test PRIVATE Threads::Threads SDL3::SDL3-shared)
+  set_target_properties(wild-wrap-blend-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  add_dependencies(wild-wrap-blend-test wild-sdl)
+  if(MINGW)
+    target_link_options(wild-wrap-blend-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
   add_custom_target(wild-music-window-validation
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/music-window-test.cjs"
       "$<TARGET_FILE:wild-music-window-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
     COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-gameplay-music-player-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
-    DEPENDS wild-gameplay-music wild-music-window-test wild-gameplay-music-player-test VERBATIM)
+    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-wrap-blend-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+    DEPENDS wild-gameplay-music wild-music-window-test wild-gameplay-music-player-test wild-wrap-blend-test VERBATIM)
 endif()

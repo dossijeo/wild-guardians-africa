@@ -33,6 +33,12 @@
 
 - validation-sources.cmake extrajo las reglas versionadas y el WASM de e333509cb. En Sabana, 30 avances de 100 ms con 30, 3 o 0 consultas intermedias de presentación dieron iguales eventos, vista final, reloj y guardado salvo fecha y ranura. El recordatorio de Crecimiento se observó en la lógica del tutorial, pero esa partida antigua no incluye el checkpoint necesario para reabrir desde SDL.
 
-**Siguiente lote.** Revisar la activación del reloj en una aplicación de prueba, el coste del consumo de efectos y la continuidad musical. Buscar un recorrido con progreso real del tutorial y checkpoint. El juego conserva el reloj habitual.
+- En una partida de Sabana a velocidad normal durante seis segundos, la presentación consumía un lote por cuadro y la cola alcanzó su capacidad de 64 a 10 y 15 FPS simulados. Al permitir hasta cuatro avances ordinarios por cuadro, los máximos observados fueron 4 y 3 respectivamente. El reloj confirmó 5,99 s en ambas pruebas. El límite de cola se mantiene y una parada prolongada de la presentación aún puede llenarla.
+
+- En la aplicación SDL de prueba con reglas de f270e3549 y perfil aislado, el tutorial llegó al trabajo y se guardaron 34,70 s de juego con dos trabajadores. El motor reabrió la copia en basic.work. En 1280 × 720, los 913 cuadros del mundo tuvieron un p95 de 33,87 ms y un máximo de 47,85 ms. En el menú hubo cuatro cuadros de más de 50 ms. Es una muestra corta del inicio de la partida.
+
+- La prueba de música usa los índices de ambos paquetes y mezcla cuatro segundos de PCM sintético fuera del hilo de presentación. Queda llevar el fundido al reproductor y probarlo con canciones reales.
+
+**Siguiente lote.** Medir la cola de efectos en SDL y verificar el retorno al menú con órdenes en curso. Comprobar el progreso del tutorial entre partidas de Desierto y conectar el fundido de vuelta al reproductor de prueba. El juego conserva el reloj habitual.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

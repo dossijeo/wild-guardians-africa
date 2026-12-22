@@ -151,7 +151,7 @@ class PausedCampaign {
         if (status.phase != Thread::Phase::Running)
             throw std::runtime_error(status.error.empty() ? "Session closed" : status.error);
         using S = SessionDelivery::Status;
-        auto result = delivery_.pump(
+        auto result = delivery_.pumpFrame(
             events, x, z, sound, [&](auto, auto, const auto &records) { return persist(records); }, results_);
         if (result == S::error || result == S::terminal)
             throw std::runtime_error("Campaign reply failed");

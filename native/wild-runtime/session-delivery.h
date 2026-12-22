@@ -18,6 +18,18 @@ class SessionDelivery {
     std::optional<TutorialEffectsConsumer::Outcome> takeOutcome() {
         return source_ || failed_ ? std::nullopt : tutorial_.takeOutcome();
     }
+    // A slow frame can catch up on ordinary advances. Stop immediately after
+    // any batch that may need the host to react, without skipping its outcome.
+    static constexpr unsigned frameLimit = 4;
+    template <class AudioSink, class Results>
+    Status pumpFrame(ResponseEffects &queue, double listenerX, double listenerZ, AudioSink &sound,
+                     const TutorialEffectsConsumer::Persist &persist, Results &results) {
+        for (unsigned n = 1;; ++n) {
+            const auto status = pump(queue, listenerX, listenerZ, sound, persist, results);
+            if (status != Status::ready || !canContinue_ || n == frameLimit || !queue.pending())
+                return status;
+        }
+    }
     template <class AudioSink, class Results>
     Status pump(ResponseEffects &queue, double listenerX, double listenerZ, AudioSink &sound,
                 const TutorialEffectsConsumer::Persist &persist, Results &results) {
@@ -69,9 +81,15 @@ class SessionDelivery {
             if (!results.apply(*batch))
                 return Status::retry;
             bool closing = false;
-            for (const auto &event : batch->events)
-                if (event.at("type") == "sessionClosed")
+            canContinue_ = batch->action == "advance";
+            for (const auto &event : batch->events) {
+                const auto &type = event.at("type");
+                if (type == "sessionClosed")
                     closing = true;
+                if (type != "advanceAck" && type != "cue" && type != "waterAudio" && type != "sowAudio" &&
+                    type != "harvestAudio")
+                    canContinue_ = false;
+            }
             const auto sequence = batch->sequence;
             if (!queue.ack(session_, sequence) || !tutorial_.released(session_, sequence)) {
                 failed_ = true;
@@ -97,5 +115,5 @@ class SessionDelivery {
     AudioEffectsConsumer &audio_;
     const ResponseEffects *source_ = nullptr;
     bool audioDone_ = false, tutorialDone_ = false;
-    bool failed_ = false, terminal_ = false;
+    bool failed_ = false, terminal_ = false, canContinue_ = false;
 };

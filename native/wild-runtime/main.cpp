@@ -173,12 +173,28 @@ struct App {
     }
     void configure() {
         if (!automated) {
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+            // A validation executable never falls back to the player's profile,
+            // even if WG_NATIVE_PROFILE is set or the stage was not prepared.
+            const char *base = SDL_GetBasePath();
+            if (!base)
+                throw std::runtime_error("Validation stage has no application path");
+            const auto stage = std::filesystem::canonical(std::filesystem::u8path(base));
+            const auto testProfile = stage / "private-profile";
+            const auto marker = stage / "validation-stage.json";
+            if (!std::filesystem::is_directory(std::filesystem::symlink_status(testProfile)) ||
+                !std::filesystem::is_regular_file(std::filesystem::symlink_status(marker)) ||
+                std::filesystem::canonical(testProfile) != testProfile)
+                throw std::runtime_error("Validation stage or private profile is invalid");
+            profile.root = testProfile;
+#else
             if (const auto *location = SDL_getenv("WG_NATIVE_PROFILE"); location && *location)
                 profile.root = std::filesystem::absolute(std::filesystem::u8path(location));
             else if (char *dir = SDL_GetPrefPath("Wild Guardians", "Wild Native")) {
                 profile.root = std::filesystem::u8path(dir);
                 SDL_free(dir);
             }
+#endif
             try {
                 saved = profile.read();
             } catch (const std::exception &e) {

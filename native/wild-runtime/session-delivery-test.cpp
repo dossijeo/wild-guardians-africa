@@ -138,6 +138,35 @@ int main() {
                       results.commits == 0 && other.take().has_value(),
                   "retained batch switched queues");
         }
+        {
+            Q q(16, 65536);
+            check(q.begin(7), "begin slow frame");
+            TutorialPresentation reading;
+            TutorialFlow flow;
+            ThreadTutorialController t(7, "en", reading, flow);
+            AudioEffectsConsumer a(7);
+            D delivery(7, t, a);
+            Sound sound;
+            Results results;
+            results.reject = false;
+            for (int i = 1; i <= 10; ++i) {
+                J reply = {{"advanceAck", {{"requestId", i}, {"inputSecondsConsumed", .1}}}};
+                if (i == 6)
+                    reply["hiring"] = true;
+                if (i == 8)
+                    reply["note"] = "show me";
+                check(q.submit(7, i, std::to_string(i), "advance", reply) == Q::Status::accepted,
+                      "submit frame");
+            }
+            auto frame = [&](int count) {
+                check(delivery.pumpFrame(q, 0, 0, sound, {}, results) == D::Status::ready, "frame status");
+                check(results.commits == count && q.pending() == size_t(10 - count), "frame boundary");
+            };
+            frame(4);
+            frame(6);
+            frame(8);
+            frame(10);
+        }
         std::cout << "PASS empty retry no duplicates large-save ES EN outcome terminal error\n";
         return 0;
     } catch (const std::exception &e) {

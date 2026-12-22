@@ -599,10 +599,16 @@ class LiveWorld {
                     request["tutorial"] = {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
                 }
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+                const char *flag = "1";
+#else
                 const auto *flag = std::getenv("WG_NATIVE_THREAD_PAUSED");
+#endif
                 if (flag && std::string(flag) == "1") {
                     bool timed = false;
-#ifdef WILD_VALIDATE_THREAD_CLOCK
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+                    timed = true;
+#elif defined(WILD_VALIDATE_THREAD_CLOCK)
                     const char *clockFlag = std::getenv("WG_NATIVE_THREAD_CLOCK");
                     timed = clockFlag && std::string(clockFlag) == "1";
 #endif
