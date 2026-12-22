@@ -278,6 +278,12 @@ La cabecera little endian contiene la firma WGM2, el tamaño total, los recuento
 
 Para comprobar los paquetes, añadir a `wild-animation-test <salida.json>` un segundo argumento con la carpeta de archivos WGM2, por ejemplo `motion-packs/Release` dentro del directorio de compilación. Se contrastan las identidades de huesos y clips, los canales muestreados y las paletas. Este control no carga recursos de GPU.
 
+### Reproducción de un lote de actores
+
+`motion/playback.h` consume vistas de recursos WGM2 ya preparados y un tiempo por actor. El productor muestrea directamente en la memoria de poses, aplica la raíz y el modelo y escribe las paletas contiguas. Si falla cualquier actor, descarta el lote entero antes de publicarlo. El llamante retiene los recursos hasta que termina la evaluación. La simulación conserva su propio estado.
+
+`motion/palette-upload.h` valida capacidades y solapes y copia el bloque de matrices en una sola operación. Los desplazamientos de actor se expresan en unidades de cuatro floats, como en el shader del mundo. El control de desarrollo compara los valores copiados con Three para cinco tiempos simultáneos de cada clip. La instrumentación de new y new[] cubre por separado el recorrido desde el muestreo hasta la copia en RAM. La preparación de recursos, el controlador gráfico y la entrega al dispositivo quedan fuera de esa medición.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

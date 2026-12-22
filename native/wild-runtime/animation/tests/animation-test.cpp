@@ -1,6 +1,7 @@
 #include "../wild-animation.h"
 #include "clip-reference.h"
 #include "motion-asset-reference.h"
+#include "playback-reference.h"
 #include <filesystem>
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
@@ -138,6 +139,29 @@ static void compare(const Json& asset) {
     require(worst < 2e-5, "Palette differs from reference");
 }
 
+static void checkPlaybackAllocations(const MotionAsset& asset) {
+    using namespace wild::motion;
+    constexpr std::size_t count = 5;
+    std::array<Playback, count> actors{};
+    std::array<std::uint32_t, count> offsets{};
+    PoseArena arena(count, count * asset.rig.boneCount());
+    PaletteBatch batch(count, count * asset.rig.jointCount(), asset.rig.nodeCount());
+    std::vector<std::uint8_t> bytes(count * asset.rig.jointCount() * sizeof(JointMatrix));
+    const auto start = allocations;
+    for (std::size_t frame = 0; frame < 600; ++frame) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto clip = (i + frame / 30) % asset.clips.size();
+            const auto t = (frame % 30) * asset.clips[clip].duration() / 30.0;
+            actors[i] = {i + 1, &asset, clip, t, {}, {}};
+        }
+        require(samplePlayback(actors.data(), count, arena, batch), "Playback failed");
+        require(copyPalette(batch, bytes.data(), bytes.size(), offsets.data(), offsets.size()), "Transfer failed");
+        require(batch.size() == count && offsets.back() == (count - 1) * asset.rig.jointCount() * 4,
+                "Invalid playback span");
+    }
+    require(allocations == start, "Allocation during playback or staging");
+}
+
 static void comparePackage(const Json& reference, const std::filesystem::path& directory) {
     const auto name = reference.at("species").get<std::string>();
     const auto path = directory / (name + ".wgm2");
@@ -150,7 +174,9 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     const auto asset = readMotionAsset(bytes.data(), bytes.size());
     std::fill(bytes.begin(), bytes.end(), 0); // decoded data must survive input reuse
     checkMotionAsset(asset, reference);
-    std::cout << name << " WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
+    checkPlayback(asset, reference);
+    checkPlaybackAllocations(asset);
+    std::cout << name << " playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }
 
 int main(int argc, char** argv) try {

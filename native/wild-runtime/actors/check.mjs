@@ -147,7 +147,7 @@ function compareRows() {
 
 // All glTF channels must have a destination. Keep the TRS signs when a
 // quaternion and its negation describe the same rotation.
-function clipReferences(asset, bones, player) {
+function clipReferences(asset, bones, player, renderPose) {
   const rest = bones.map((node) => Array.from(asset.skeleton.nodes[node].rest));
   const index = new Map(bones.map((node, i) => [node, i]));
   const matrix = new Float64Array(16);
@@ -171,7 +171,7 @@ function clipReferences(asset, bones, player) {
         compose(matrix, pose[i]);
         assert.deepEqual(matrix, player.local[node]);
       }
-      return {time, bones: pose};
+      return {time, bones: pose, ...renderPose(pose, phase)};
     });
     return {name: clip.name, rest, tracks, samples};
   });
@@ -187,13 +187,16 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
   assert.deepEqual(skins[0].joints.map((id) => nodes[id].name), names);
   assert.deepEqual(pose.bones.slice(0, bones.length).map((b) => b.name), bones.map((id) => nodes[id].name));
   const samples = [];
-  function record(input) {
+  function palette(input) {
     ref.applyConfirmedAnimalPose(parent, base, {...input, root: [0, 0, 0, ...input.root.slice(3)]});
     skin.update();
+    return Array.from(skin.boneMatrices);
+  }
+  function record(input) {
     samples.push({
       root: input.root, model: input.model,
       bones: input.bones.slice(0, bones.length).map((b) => b.transform),
-      expected: Array.from(skin.boneMatrices),
+      expected: palette(input),
     });
   }
   record(pose);
@@ -213,8 +216,18 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
       }),
     });
   }
+  const clips = clipReferences(asset, bones, player, (transforms, phase) => {
+    const halfYaw = phase - 0.3;
+    const root = [phase * 10, 4, -5, 0, Math.sin(halfYaw), 0, Math.cos(halfYaw), 1, 1, 1];
+    const model = [0, phase * 0.1, 0, 0, 0, 0, 1, 1, 1, 1];
+    const input = {
+      ...pose, root, model,
+      bones: bones.map((node, i) => ({name: nodes[node].name, transform: transforms[i]})),
+    };
+    return {root, model, expected: palette(input)};
+  });
   references.push({
-    species, samples, clips: clipReferences(asset, bones, player),
+    species, samples, clips,
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),

@@ -140,6 +140,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **76 · Carga nativa de movimiento.** Los cinco archivos WGM2 suman 3.596.591 bytes de disco. Dos exportaciones independientes coincidieron por SHA-256. El lector C++ validó los nombres y el orden de los huesos, los 31 clips con 155 muestras y las 15 paletas. Pasaron cinco controles CTest, incluido el rechazo de los 447 truncamientos del archivo de prueba. Aún no se distribuyen estos archivos con el juego.
 
-**Siguiente lote.** Muestrear los clips en memoria nativa y verificar el bloque de matrices que leerá el renderer. Después integrar la física. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**77 · Reproducción por lotes.** Pasaron siete controles CTest. Se contrastaron los 31 clips de las cinco especies con 155 paletas de referencia, incluidos el origen y los desplazamientos de cada actor en el bloque de transferencia. En otra prueba, 15.000 poses desde WGM2 hasta la copia en memoria de CPU registraron cero llamadas a new y new[] después de preparar las capacidades. Queda por comprobar el consumo del bloque en GPU.
+
+**Siguiente lote.** Validar el orden de articulaciones con WGA y dibujar las poses de los cinco modelos con SDL_GPU y D3D12 en una prueba aislada. Después integrar la física. Siguen el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
