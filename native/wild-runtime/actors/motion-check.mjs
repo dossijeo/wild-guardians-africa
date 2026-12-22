@@ -1,3 +1,6 @@
+import {readHoe, createActorView} from './index.mjs';
+import {checkHoe} from './hoe-check.mjs';
+import {checkSurface} from './surface-check.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -13,11 +16,42 @@ function deviation(expected, actual, limit, label) {
   return worst;
 }
 
-async function repair(id, {dir, root, ref, MeshoptDecoder}) {
+async function repair(id, {dir, root, ref, MeshoptDecoder, config}) {
   const bytes = readFileSync(join(root, 'public/content/character-preview', id, 'preview.glb'));
   const model = openActorModel(readFileSync(join(dir, id + '.wga')));
   const bones = model.clips.get('Walk_Skip').bones;
   const dig = await openRepair(bytes, MeshoptDecoder, bones);
+  const parts = await readHoe(bytes, MeshoptDecoder);
+  assert.equal(parts.length, 4);
+  const materials = JSON.parse(
+    readFileSync(join(root, 'public/content/character-preview', id, 'webp/materials.gltf'), 'utf8'),
+  ).materials;
+  for (const part of parts) {
+    const original = materials[part.material],
+      material = model.materials[part.material];
+    assert.equal(material.name, original.name);
+    assert.deepEqual(
+      material.baseColorFactor,
+      original.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1],
+    );
+  }
+  const view = createActorView(config);
+  const state = {
+    elapsed: 1,
+    workers: [{id: 'one', profile: id, status: 'acting', x: 1, z: 2, taskId: 'a', actionRemaining: 1}],
+    tasks: [{id: 'a', kind: 'repair'}],
+  };
+  view.install(model);
+  assert.equal(view.frame(state).pending[0].reason, 'repair');
+  view.install(model, {repair: dig, hoe: parts});
+  const draw = view.frame(state).draws[0];
+  assert(draw.tool && draw.parts === parts);
+  const reference = ref.workerPose(state.workers[0], state.tasks[0], 1, config.workers[id]);
+  const checkPalette = new Float32Array(draw.palette.length),
+    checkTool = new Float32Array(16);
+  dig.sample(reference.time, reference.loop, checkPalette, checkTool);
+  assert.deepEqual(draw.palette, checkPalette);
+  assert.deepEqual(draw.tool, checkTool);
   const loader = new ref.GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const {scene, animations} = await loader.parseAsync(
@@ -50,6 +84,7 @@ async function repair(id, {dir, root, ref, MeshoptDecoder}) {
     skeleton.update();
     dig.sample(phase * dig.duration, false, out, tool);
     worst = Math.max(worst, deviation(skeleton.boneMatrices, out, 3e-5, id + ' Dig ' + phase));
+    checkHoe(parts, hoe, tool);
     if (tool) worst = Math.max(worst, deviation(hoe.matrixWorld.elements, tool, 3e-5, id + ' hoe ' + phase));
   }
   dig.sample(0, true, out, tool);
@@ -135,11 +170,17 @@ function guide(dir) {
     const hand = guardianHand(clip, pointed.palette, side, new Float32Array(3));
     assert(hand.every(Number.isFinite));
   }
+  const surface = checkSurface({model, face, clip, palette: pointed.palette, weights: pointed.weights});
+  const speaking = player.sample({
+    ...source,
+    voice: {...voice, voiceId: 'EN_01', language: 'en', playedSeconds: 0.41},
+  });
+  const english = checkSurface({model, face, clip, palette: speaking.palette, weights: speaking.weights});
   player.interrupt();
   const stale = player.sample({...source, voice: {...voice, activeGeneration: 2}});
   assert(!stale.gesture && !stale.flight);
   assert([...stale.weights.values()].every((v) => v.every((w) => w === 0)));
-  return {speech: expected.length, visemes: vocal.length, worst, pointing: changed.length};
+  return {speech: expected.length, visemes: vocal.length, worst, pointing: changed.length, surface, english};
 }
 
 export async function checkAdditions(args) {

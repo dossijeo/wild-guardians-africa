@@ -38,6 +38,14 @@ Desde este directorio, con Node 20, arte ya preparado y dependencias de desarrol
 - `createGuardianPlayer({model, face, tracks, gestures})` consume el WGA, el banco WGF abierto con el SHA-256 verificado del WGA y los documentos guardian-tracks y gestures de tutorial. `sample(params)` elige la pose de base, aplica el gesto de la voz vigente y da al brazo prioridad al señalar. La paleta y los pesos se reutilizan hasta la siguiente muestra. El consumidor debe terminar su lectura o copiar antes de ese momento. `interrupt()` cancela el viaje y el anfitrión debe retirar también la generación de voz.
 - El control conjunto usa el árbol de compilación con banco facial habilitado. Busca guardian-reference.json y guardian-face-reference.json cuatro directorios por encima de world/actors y los documentos de voz en la carpeta tutorial del ejecutable. La referencia de desarrollo usa Three y queda fuera del componente. El micrófono, la salida de sonido y el dibujo quedan fuera de este control CPU.
 
+### Preparación de cuadros y carga progresiva
+
+`createActorView(config)` reúne estado, publicaciones físicas y recursos residentes. `frame(state,reply)` devuelve los dibujos preparados y los recursos que faltan. Cada actor tiene su propia paleta, válida hasta el siguiente cuadro. Una pose física incluye su propia orientación y mantiene la traslación de raíz separada. No sustituirla por una animación de marcha mientras se espera al esqueleto.
+
+`createActorResidency(view,load)` es un propietario opcional de la vista. Solicita una vez cada modelo ausente mediante `load(id,{signal})`. El cargador devuelve una promesa con model y los recursos asociados rig, repair, hoe y dispose según proceda. Una entrega tardía tras release, reemplazo o cierre se descarta. El propietario decide cuándo liberar cada modelo y cómo reintentar un fallo explícito. El consumidor debe pasar el estado vigente cada cuadro. Programar la decodificación pesada fuera del hilo de dibujo es responsabilidad del cargador.
+
+Para reparación, instalar las cuatro piezas de `readHoe` junto a `openRepair`. La transformación de cada pieza es la matriz de herramienta por la matriz local, antes de colocar al actor en el mundo. Los índices remiten a los materiales y texturas del WGA. `sampleFaceVertex` permite comprobar en CPU los desplazamientos de posición y normal anteriores a la deformación esquelética del guardián. El dibujo de la aplicación sigue su ruta habitual.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

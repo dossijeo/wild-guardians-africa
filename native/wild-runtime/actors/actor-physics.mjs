@@ -17,7 +17,7 @@ export function createPhysicsProjection() {
     release(species) {
       return rigs.delete(species);
     },
-    project(reply, state) {
+    project(reply, state, acquire) {
       const animals = new Map();
       for (const animal of state.raid?.animals ?? []) {
         if (animals.has(animal.id)) throw Error('Duplicate animal identity');
@@ -41,10 +41,12 @@ export function createPhysicsProjection() {
           continue;
         }
         // rig.write validates root and the complete skeleton before returning.
-        // Never reuse this buffer: each row remains valid after later actors.
-        const matrix = new Float32Array(rig.names.length * 16);
+        // Protocol rows own their arrays. An in-process viewer may instead lend a
+        // different palette per actor, valid through the current frame.
+        const length = rig.names.length * 16;
+        const matrix = acquire ? acquire(pose.actorId, length) : new Float32Array(length);
         rig.write(pose, matrix);
-        rows.push([pose.actorId, ...pose.root.slice(0, 3), Array.from(matrix)]);
+        rows.push([pose.actorId, ...pose.root.slice(0, 3), acquire ? matrix : Array.from(matrix)]);
       }
       return {rows, pending};
     },

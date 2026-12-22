@@ -66,3 +66,8 @@ export {openRepair} from './actor-repair.mjs';
 export {openGuardianFace} from './actor-face.mjs';
 export {createGuardianPlayer} from './guardian-player.mjs';
 export {guardianHand} from './actor-point.mjs';
+
+export {createActorView} from './actor-view.mjs';
+export {readHoe} from './actor-hoe.mjs';
+export {sampleFaceVertex} from './actor-surface.mjs';
+export {createActorResidency} from './actor-residency.mjs';

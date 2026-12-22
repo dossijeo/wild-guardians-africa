@@ -141,5 +141,5 @@ export function openActorModel(bytes) {
     region(c.matricesOffset, count * 64, 'invalid matrix range');
     clips.set(c.name, c);
   }
-  return {id: doc.id, kind: doc.kind, meshes, clips, view};
+  return {id: doc.id, kind: doc.kind, meshes, materials, textures, clips, view};
 }

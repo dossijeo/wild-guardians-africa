@@ -70,6 +70,8 @@
 
 **Wild Actors · reparación y guardián.** La prueba conjunta comparó Dig en cinco instantes por cada uno de los cuatro trabajadores, incluida la matriz de la azada. Se contrastaron seis poses de voz y 18 muestras de boca. El error máximo por elemento de matriz observado fue inferior a 0,0000002. Con voz activa, el apuntado modificó solo la cadena del brazo. Se comprobó la separación entre dos animales de la misma especie al proyectar sus matrices, incluida la carga pendiente y la retirada del recurso. La partida habitual permanece sin cambios.
 
-**Siguiente lote.** Añadir las mallas y el material de la azada, combinar los desplazamientos faciales con la piel y preparar el consumo de los resultados en el visor paralelo. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**Wild Actors · preparación de cuadros.** Los cuatro perfiles recuperan las cuatro piezas de la azada con sus materiales originales. El control de desarrollo cotejó posiciones, índices, normales, coordenadas de textura cuando existen y transformaciones en cinco instantes. Se contrastaron 169 muestras de vértice facial en cada idioma. Se ejercitaron dos impactos de la misma especie con paletas separadas y una carga con fallo, reintento, retirada y llegada tras el cierre. Los controles son de CPU con estados construidos. Aún no miden fluidez del dispositivo ni memoria en partida.
+
+**Siguiente lote.** Generar en paralelo paquetes WGA con Dig y su herramienta para verificar en SDL_GPU el primer resultado visible. Conservar el WGA anterior como referencia. Mantener en cola el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

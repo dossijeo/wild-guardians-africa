@@ -1,3 +1,6 @@
+import {checkView} from './view-check.mjs';
+import {checkResidency} from './residency-check.mjs';
+import {createActorView} from './actor-view.mjs';
 // Single integration run. The old application is only a development oracle.
 // node check.mjs <web source root> <directory containing the WGA files>
 import assert from 'node:assert/strict';
@@ -175,7 +178,26 @@ async function compareRig(species) {
   assert.deepEqual(rows[1].slice(0, 4), ['b', 0, 0, 0]);
   assert.notDeepEqual(rows[0][4], rows[1][4]);
   assert.throws(() => physical.project({physicsPoses: [pose, pose]}, state));
+  const viewer = createActorView(config);
+  viewer.install(model);
+  const waiting = viewer.frame(state, reply);
+  assert.equal(waiting.draws.length, 0);
+  assert.equal(waiting.pending.length, 2);
+  viewer.install(model, {rig});
+  const result = viewer.frame(state, reply);
+  assert.deepEqual(result.pending, []);
+  assert.equal(result.draws.length, 2);
+  for (const [i, d] of result.draws.entries()) {
+    assert.deepEqual([d.id, d.x, d.y, d.z, d.yaw], [...rows[i].slice(0, 4), 0]);
+    assert.deepEqual(Array.from(d.palette), rows[i][4]);
+  }
+  assert.notEqual(result.draws[0].palette.buffer, result.draws[1].palette.buffer);
+  const again = viewer.frame(state, reply);
+  assert.equal(again.draws[0].palette, result.draws[0].palette);
   state.raid.animals[1].status = 'gone';
+  assert.equal(viewer.frame(state, reply).draws.length, 1);
+  viewer.release(species);
+  assert.equal(viewer.frame(state, reply).draws.length, 0);
   assert.deepEqual(physical.project(reply, state).rows, [rows[0]]);
   physical.release(species);
   assert.deepEqual(physical.project({physicsPose: pose}, state), {
@@ -210,6 +232,8 @@ await check('projection', compareRows);
 await check('poses', () => checkPoses(config, ref));
 await check('WGA', () => checkBanks(dir));
 for (const id of Object.keys(config.animals)) await check(id, () => compareRig(id));
+await check('actor view', () => checkView(dir, config));
+await check('late resources', () => checkResidency(dir, config));
 await check('guardian', () => checkGuardian(dir));
 await checkAdditions({root, dir, ref, config, MeshoptDecoder, check});
 assert.deepEqual(errors, []);
