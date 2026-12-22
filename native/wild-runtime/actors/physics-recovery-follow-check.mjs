@@ -1,3 +1,4 @@
+import {checkCycle} from './physics-cycle-check.mjs';
 import {checkDynamicRoll} from './physics-roll-check.mjs';
 import assert from 'node:assert/strict';
 import {createGroundedRecovery, createRecoveryFollow} from './index.mjs';
@@ -129,6 +130,22 @@ export function checkFollow({
       species,
       ref,
     });
+    stats.cycle = checkCycle(
+      {
+        solver,
+        id,
+        actor,
+        prepared,
+        links: ref.RAGDOLL_LINKS,
+        restWorld,
+        captured,
+        standing,
+        modelRoot,
+        surface,
+        clip,
+      },
+      ref,
+    );
     solver.makeKinematic(id);
     const alias = follower.sample(0.65).pose;
     assert.throws(() => follower.follow(solver, id, 2, alias), /aliased/);

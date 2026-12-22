@@ -185,6 +185,12 @@ Por cada especie se restauraron copias del mismo estado de Rapier tras 150 pasos
 
 El control usa la postura obtenida al expirar el giro corto de Rapier y el `BeastRecovery` original como referencia. Se comparan matrices, paletas y elevación en nueve muestras por superficie y especie, incluyendo un salto atrás. La entrada se captura antes de corregir el rumbo y la recuperación se evalúa con la raíz girada. Los ensayos se limitan a un plano y una pendiente sintéticos.
 
+### Ciclo de recuperación de un animal
+
+`beginRecoveryCycle` recibe un actor dinámico después de la caída. Conserva las posturas de referencia y los datos de enlace ante la reutilización de los búferes de animación. Al acabar el giro, parte de la nueva pose física para elegir la incorporación original o la alternativa. Si falta el clip, inicia directamente la alternativa. El ciclo deja la retirada del actor en manos del propietario.
+
+El anfitrión llama a `beforeStep` para preparar la meta, avanza una única vez el simulador compartido y llama a `afterStep` para obtener la pose. El tiempo de incorporación se calcula con el número de pasos. Los ensayos comprueban la identidad del actor, rechazan llamadas fuera de orden y contrastan tres muestras por ciclo con un reproductor reconstruido a partir de la postura de entrada. Esta comparación verifica la coordinación interna de los componentes ya contrastados con el original. La prueba cubre un animal por mundo y un paso fijo de 1/60 s.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
