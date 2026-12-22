@@ -24,7 +24,8 @@ struct Summary {
     int savedDay = 0, savedNights = 0;
     std::string sourceId, savedId;
 };
-static Summary run(const std::filesystem::path &root, const std::string &snapshot, unsigned interval) {
+static Summary run(const std::filesystem::path &root, const std::string &snapshot, unsigned interval,
+                   bool duringRaid = false) {
     Profile profile{root};
     Campaign game = profile.saveCopy(snapshot);
     const std::string sourceId = game.id, sourceBytes = profile.load(sourceId).snapshot;
@@ -65,7 +66,7 @@ static Summary run(const std::filesystem::path &root, const std::string &snapsho
     double lastTime = game.time;
     int lastDay = game.day;
     const auto deadline = SDL_GetTicks() + 120000;
-    while (!summary.raidEnded) {
+    while (duringRaid ? !summary.raidSeen : !summary.raidEnded) {
         SDL_Delay(interval);
         pump();
         check(SDL_GetTicks() < deadline, "raid transition not observed before limit");
@@ -100,11 +101,19 @@ static Summary run(const std::filesystem::path &root, const std::string &snapsho
         check(SDL_GetTicks() < settled, "pause did not settle");
         SDL_Delay(2);
     }
-    check(!h.raid && !h.hiring, "new boundary before save");
+    check(h.raid == duringRaid && !h.hiring, "unexpected raid state before save");
     bool damaged = false;
     const auto before = profile.list(damaged);
     check(!damaged, "prior slot damaged");
-    command("save", [&] { return h.saveConfirmation; });
+    h.message.clear();
+    c.action = "save";
+    world.command(c, game);
+    until([&] { return h.saveConfirmation || (!h.message.empty() && !h.busy); }, "save response");
+    if (!h.saveConfirmation) {
+        std::cerr << "SAVE_REJECTED day=" << game.day << " time=" << game.time << " message=" << h.message
+                  << "\n";
+        throw std::runtime_error("checkpoint unavailable");
+    }
     const auto after = profile.list(damaged);
     check(!damaged && after.size() == before.size() + 1, "save rejected or duplicated");
     for (const auto &candidate : after) {
@@ -121,9 +130,14 @@ static Summary run(const std::filesystem::path &root, const std::string &snapsho
     const auto savedBytes = saved.snapshot;
     const auto data = nlohmann::json::parse(savedBytes);
     check(data.at("slotId") == summary.savedId && saved.day == stableDay &&
-              std::abs(saved.time - stable) < 1e-6 && data.at("raid").is_null() &&
+              std::abs(saved.time - stable) < 1e-6 &&
+              (duringRaid ? data.at("raid").is_object() : data.at("raid").is_null()) &&
               data.at("workerNativeAuthorityCheckpoint").is_object(),
           "save state or checkpoint mismatch");
+
+    const auto raidId = duringRaid ? data.at("raid").at("id").get<std::string>() : std::string{};
+    check(!duringRaid || !raidId.empty(), "raid identity missing");
+    const int savedMoney = saved.money;
     check(profile.load(sourceId).snapshot == sourceBytes, "source changed");
     summary.savedDay = saved.day;
     summary.savedNights = saved.nights;
@@ -150,14 +164,16 @@ static Summary run(const std::filesystem::path &root, const std::string &snapsho
         check(!resumed.sessionStopped() && SDL_GetTicks() < end, "reopen failed");
         SDL_Delay(2);
     }
-    check(c2.live.paused && !c2.live.raid && saved.id == summary.savedId && saved.day == stableDay &&
-              std::abs(saved.time - stable) < 1e-6 && saved.nights == summary.savedNights,
+    check(c2.live.paused && c2.live.raid == duringRaid && saved.id == summary.savedId &&
+              saved.day == stableDay && std::abs(saved.time - stable) < 1e-6 &&
+              saved.nights == summary.savedNights && saved.money == savedMoney &&
+              (!duringRaid || nlohmann::json::parse(saved.snapshot).at("raid").at("id") == raidId),
           "milestone not preserved on reopen");
     const auto quiet = SDL_GetTicks() + 500;
     while (SDL_GetTicks() < quiet) {
         resumed.advance(saved, f2, c2, false, 0.f);
-        check(!resumed.sessionStopped() && c2.live.paused && !c2.live.raid && saved.day == stableDay &&
-                  std::abs(saved.time - stable) < 1e-6,
+        check(!resumed.sessionStopped() && c2.live.paused && c2.live.raid == duringRaid &&
+                  saved.day == stableDay && std::abs(saved.time - stable) < 1e-6,
               "reopened pause changed");
         SDL_Delay(2);
     }
@@ -165,6 +181,25 @@ static Summary run(const std::filesystem::path &root, const std::string &snapsho
               profile.load(sourceId).snapshot == sourceBytes &&
               profile.list(damaged).size() == after.size() && !damaged,
           "slots changed on reopen");
+    if (duringRaid) {
+        c2.action = "pause";
+        resumed.command(c2, saved);
+        check(!c2.live.paused, "resume rejected");
+        const auto raidDeadline = SDL_GetTicks() + 120000;
+        while (c2.live.raid) {
+            resumed.advance(saved, f2, c2, false, 0.f);
+            check(!resumed.sessionStopped() && !c2.live.paused && SDL_GetTicks() < raidDeadline,
+                  "raid did not finish after reopen");
+            SDL_Delay(10);
+        }
+        summary.raidEnded = true;
+        std::cout << "RAID_ENDED_AFTER_REOPEN id=" << raidId << " day=" << saved.day << " time=" << saved.time
+                  << "\n";
+        check(profile.load(summary.savedId).snapshot == savedBytes &&
+                  profile.load(sourceId).snapshot == sourceBytes &&
+                  profile.list(damaged).size() == after.size() && !damaged,
+              "slots changed after raid");
+    }
     resumed.close();
     const auto retire2 = SDL_GetTicks() + 15000;
     while (!resumed.collectRetired()) {
@@ -194,6 +229,10 @@ int main() {
                    sparse = base / "cadence-sparse";
         check(std::filesystem::create_directory(regular) && std::filesystem::create_directory(sparse),
               "profile must be new");
+        const auto active = base / "cadence-active";
+        check(std::filesystem::create_directory(active), "active profile must be new");
+        const auto mid = run(active, snapshot, 10, true);
+        check(mid.raidSeen && mid.raidEnded && mid.savedId != mid.sourceId, "active raid save");
         const auto a = run(regular, snapshot, 10), b = run(sparse, snapshot, 125);
         check(a.raidSeen && a.raidEnded && b.raidSeen && b.raidEnded, "raid milestones missing");
         check(a.sourceId == b.sourceId && a.savedId != a.sourceId && b.savedId != b.sourceId &&

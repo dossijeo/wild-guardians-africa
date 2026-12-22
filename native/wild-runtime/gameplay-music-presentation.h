@@ -20,7 +20,8 @@ class GameplayMusicPresentation {
         bool raid;
         float gain;
     };
-    explicit GameplayMusicPresentation(GameplayMixQueue &q) : player_(q) {}
+    explicit GameplayMusicPresentation(GameplayMixQueue &q, bool rampMode = false)
+        : player_(q), rampMode_(rampMode) {}
     void prepare(const std::filesystem::path &directory) {
         if (open_)
             throw std::logic_error("prepare while playing");
@@ -49,6 +50,32 @@ class GameplayMusicPresentation {
             if (plan.fadeFrames > plan.duration / 2)
                 throw std::runtime_error("unsupported music fade");
             ready[n].fade = plan.fadeFrames;
+            if (rampMode_) {
+                const auto &tracks = b.at("tracks");
+                if (!tracks.is_array() || tracks.size() != gameplay_scene::tracks)
+                    throw std::runtime_error("invalid music tracks");
+                for (size_t i = 0; i < gameplay_scene::tracks; ++i)
+                    if (tracks.at(i).at("id") != "s" + std::to_string(i))
+                        throw std::runtime_error("invalid music track id");
+                const auto &p = b.at("policy");
+                auto &policy = ready[n].policy;
+                policy = {p.at("bpm"), p.at("gridOffset"), p.at("quantize"), p.at("fade"), {}};
+                for (const auto &anchor : p.at("anchors")) {
+                    const std::string id = anchor.get<std::string>();
+                    if (id.size() != 2 || id[0] != 's' || id[1] < '0' || id[1] > '9')
+                        throw std::runtime_error("invalid anchor");
+                    policy.anchor[size_t(id[1] - '0')] = true;
+                }
+                const char *names[] = {"day", "night", "attack"};
+                for (size_t scene = 0; scene < 3; ++scene) {
+                    const auto &v = p.at("levels").at(names[scene]);
+                    if (!v.is_array() || v.size() != gameplay_scene::tracks)
+                        throw std::runtime_error("invalid music levels");
+                    for (size_t i = 0; i < gameplay_scene::tracks; ++i)
+                        ready[n].levels[scene][i] = v.at(i).get<double>();
+                    gameplay_scene::RampPlan check(policy, ready[n].levels[scene], 0);
+                }
+            }
         }
         banks_ = std::move(ready);
         prepared_ = true;
@@ -86,8 +113,11 @@ class GameplayMusicPresentation {
                     return false;
                 }
                 auto &bank = banks_[i.pack == 'a' ? 0 : 1];
-                if (!player_.open(++session_, std::string(1, i.pack), scene, bank.ranges, i.gain,
-                                  bank.fade)) {
+                if (!player_.open(
+                        ++session_, std::string(1, i.pack), scene, bank.ranges, i.gain, bank.fade, 0,
+                        rampMode_ ? std::optional<gameplay_scene::RampPlan>(gameplay_scene::RampPlan(
+                                        bank.policy, bank.levels[sceneIndex(i.scene)], 0))
+                                  : std::nullopt)) {
                     failed_ = true;
                     const auto reason = player_.stats().error;
                     error_ = reason.empty() ? "could not open gameplay music" : reason;
@@ -99,7 +129,9 @@ class GameplayMusicPresentation {
             } else {
                 player_.volume(i.gain);
                 player_.pause(i.paused);
-                if (!player_.scene(scene)) {
+                if (!(rampMode_ ? player_.sceneRamp(scene,
+                                                    banks_[i.pack == 'a' ? 0 : 1].levels[sceneIndex(i.scene)])
+                                : player_.scene(scene))) {
                     failed_ = true;
                     error_ = "music scene request failed";
                     player_.close();
@@ -135,7 +167,20 @@ class GameplayMusicPresentation {
     struct Bank {
         std::vector<GameplayMusicPlayer::Range> ranges;
         uint64_t fade = 0;
+        gameplay_scene::Policy policy{};
+        std::array<gameplay_scene::Levels, 3> levels{};
     };
+    static size_t sceneIndex(GameplayMusicIntent::Scene s) {
+        switch (s) {
+        case GameplayMusicIntent::Scene::day:
+            return 0;
+        case GameplayMusicIntent::Scene::night:
+            return 1;
+        case GameplayMusicIntent::Scene::attack:
+            return 2;
+        }
+        throw std::logic_error("invalid scene");
+    }
     static const char *sceneName(GameplayMusicIntent::Scene s) {
         switch (s) {
         case GameplayMusicIntent::Scene::day:
@@ -153,5 +198,6 @@ class GameplayMusicPresentation {
     uint64_t session_ = 0;
     char pack_ = 0;
     bool prepared_ = false, open_ = false, failed_ = false;
+    bool rampMode_ = false;
     std::string error_;
 };

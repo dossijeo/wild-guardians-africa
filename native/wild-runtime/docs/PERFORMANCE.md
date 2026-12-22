@@ -358,3 +358,18 @@ Se repitió la entrada nocturna a 1280×720. En las dos pasadas instrumentadas s
 | Inglés | 732,48 | 13,56 | 29,43 | 77,39 | 80,43 | 41,57 | 38,70 |
 
 En las dos trazas, el envío del jabalí terminó antes del intervalo más largo. La espera del hilo de carga empezó dentro de ese intervalo y terminó 0,48 y 0,57 ms antes de su fin. El hilo principal recogió el modelo en el cuadro siguiente. El guardián se solicitó después. Estas medidas de CPU no aíslan el tiempo de ejecución de GPU ni prueban por sí solas que el volumen de la subida provoque el retraso. El siguiente contraste consiste en repartir ese mismo trabajo sin bloquear la presentación ni publicar el actor a medio preparar.
+
+## Primera incursión · prueba de dos envíos
+
+Cuatro aperturas D3D12 en Desierto a 1280 × 720 con la compilación de validación. WG_ACTOR_TRACE=1, trazas de cuadros y WG_MUSIC_RAMPS=1. Se alternó WG_ACTOR_SPLIT en orden 0, 1, 1, 0. En la variante dividida se enviaron primero geometría y paletas y después texturas y mipmaps del primer modelo, sin espaciado deliberado. El hilo de carga comprueba la primera señal tras esperar la última. first_ready=1 en ambos casos divididos. No se publica una versión parcial.
+
+| Idioma | Envíos | Preparación inicial | Inicio a publicación | P95 | Máximo | Intervalos > 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ES | 1 | 691,83 | 800,12 | 35,46 | 44,78 | 0 |
+| ES | 2 | 773,75 | 943,07 | 40,39 | 50,95 | 1 |
+| EN | 2 | 698,09 | 884,18 | 36,19 | 70,99 | 1 |
+| EN | 1 | 696,14 | 854,97 | 36,80 | 76,45 | 1 |
+
+Tiempos en ms. Cada fila usa 41 intervalos completos del mundo en los primeros 1,4 s. La preparación inicial termina en pipeline_end_ns e incluye el trabajo anterior a la lectura del jabalí. La publicación se mide en collected_ns desde begin_ns. El primer píxel visible y la terminación exacta de cada envío en GPU quedan fuera de esta medida.
+
+Con dos envíos el modelo se publicó más tarde en las dos parejas. El pico subió en español y bajó en inglés. Una sola muestra por condición y la variación de preparación impiden atribuir una mejora. Se conserva un envío por defecto. Medir por separado la creación inicial de los pipelines antes de aumentar la complejidad de las transferencias.

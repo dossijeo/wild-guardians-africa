@@ -777,10 +777,13 @@ struct WorldRenderer::Impl {
     // One worker at a time; the main thread reads only after future::get().
     struct ActorTrace {
         bool enabled = false;
+        bool split = false, firstReady = false;
         Uint64 begin = 0, pipelineEnd = 0, readBegin = 0, readEnd = 0;
         Uint64 extraBegin = 0, extraEnd = 0, submitBegin = 0, submitEnd = 0;
         Uint64 waitBegin = 0, waitEnd = 0, workerEnd = 0;
+        Uint64 firstBegin = 0, firstEnd = 0, firstObserved = 0;
     } actorTrace;
+    bool actorSplitUsed = false;
 #endif
     std::atomic<bool> cancelled{false};
     std::unique_ptr<ActorGpu> staged;
@@ -2124,6 +2127,34 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     if (asset->face)
         push(asset->deltas, fo, deltaBytes);
 #endif
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    struct FirstFence {
+        SDL_GPUDevice *device;
+        SDL_GPUFence *fence = nullptr;
+        ~FirstFence() { if (fence) SDL_ReleaseGPUFence(device, fence); }
+    } firstFence{gpu};
+    if (actorTrace.split) {
+        SDL_EndGPUCopyPass(copy);
+        actorTrace.firstBegin = SDL_GetTicksNS();
+        firstFence.fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        actorTrace.firstEnd = SDL_GetTicksNS();
+        if (!firstFence.fence) {
+            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+            return fail();
+        }
+        cmd = SDL_AcquireGPUCommandBuffer(gpu);
+        if (!cmd) {
+            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+            return fail();
+        }
+        copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+            return fail();
+        }
+    }
+#endif
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
         const auto &gpuImage = asset->images[i];
@@ -2167,10 +2198,20 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     const bool ready = SDL_WaitForGPUFences(gpu, true, &fence, 1);
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.waitEnd = SDL_GetTicksNS();
+    if (firstFence.fence) {
+        actorTrace.firstReady = SDL_QueryGPUFence(gpu, firstFence.fence);
+        actorTrace.firstObserved = SDL_GetTicksNS();
+    }
 #endif
     SDL_ReleaseGPUFence(gpu, fence);
     if (!ready)
         return fail();
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (firstFence.fence && !actorTrace.firstReady) {
+        message = "La subida inicial no se confirmó tras la parte final";
+        return false;
+    }
+#endif
     staged = std::move(asset);
     return true;
 }
@@ -2210,14 +2251,17 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             std::fprintf(stderr,
                 "WG_ACTOR_TRACE model=%s begin_ns=%llu pipeline_end_ns=%llu read_begin_ns=%llu read_end_ns=%llu "
                 "extra_begin_ns=%llu extra_end_ns=%llu submit_begin_ns=%llu submit_end_ns=%llu "
-                "wait_begin_ns=%llu wait_end_ns=%llu worker_end_ns=%llu collected_ns=%llu wanted=%d published=%d\n",
+                "wait_begin_ns=%llu wait_end_ns=%llu worker_end_ns=%llu collected_ns=%llu wanted=%d published=%d "
+                "split=%d first_submit_begin_ns=%llu first_submit_end_ns=%llu first_observed_ns=%llu first_ready=%d\n",
                 loadingModel.c_str(), static_cast<unsigned long long>(actorTrace.begin),
                 static_cast<unsigned long long>(actorTrace.pipelineEnd), static_cast<unsigned long long>(actorTrace.readBegin),
                 static_cast<unsigned long long>(actorTrace.readEnd), static_cast<unsigned long long>(actorTrace.extraBegin),
                 static_cast<unsigned long long>(actorTrace.extraEnd), static_cast<unsigned long long>(actorTrace.submitBegin),
                 static_cast<unsigned long long>(actorTrace.submitEnd), static_cast<unsigned long long>(actorTrace.waitBegin),
                 static_cast<unsigned long long>(actorTrace.waitEnd), static_cast<unsigned long long>(actorTrace.workerEnd),
-                static_cast<unsigned long long>(collected), int(wanted), int(published));
+                static_cast<unsigned long long>(collected), int(wanted), int(published), int(actorTrace.split),
+                static_cast<unsigned long long>(actorTrace.firstBegin), static_cast<unsigned long long>(actorTrace.firstEnd),
+                static_cast<unsigned long long>(actorTrace.firstObserved), int(actorTrace.firstReady));
         }
 #endif
         staged.reset();
@@ -2268,7 +2312,10 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         actorTrace = {};
         const char *actorTraceFlag = SDL_getenv("WG_ACTOR_TRACE");
         const char *frameTraceFlag = SDL_getenv("WG_FRAME_TRACE");
-        actorTrace.enabled = actorTraceFlag && std::strcmp(actorTraceFlag, "1") == 0 && frameTraceFlag && *frameTraceFlag;
+        const char *splitFlag = SDL_getenv("WG_ACTOR_SPLIT");
+        actorTrace.split = !actorSplitUsed && splitFlag && std::strcmp(splitFlag, "1") == 0;
+        if (actorTrace.split) actorSplitUsed = true;
+        actorTrace.enabled = actorTrace.split || (actorTraceFlag && std::strcmp(actorTraceFlag, "1") == 0 && frameTraceFlag && *frameTraceFlag);
 #endif
         try {
             loading = std::async(std::launch::async, [this] {

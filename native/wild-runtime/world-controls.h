@@ -1436,7 +1436,7 @@ class WorldControls {
             paper(ui, grid.x, grid.y, grid.w, grid.h, grid.top,
                   page == 2   ? (english ? "Grow" : "Cultivar")
                   : page == 6 ? (english ? "Build" : "Construir")
-                  : page == 7 ? (english ? "Magic" : "Magias")
+                  : page == 7 ? (english ? "Powers" : "Magias")
                               : (english ? "Wall material" : "Material de muro"));
             const char *es[] = {"Mijo", "Girasol", "Sorgo", "Maíz", "Batata", "Algodón", "Yuca", "Plátano"};
             const char *en[] = {"Millet",       "Sunflower", "Sorghum", "Maize",
@@ -1656,12 +1656,12 @@ class WorldControls {
             } else if (i.id == 13 || i.id == 14 || i.id == 17 || i.id == 21) {
                 std::string key = i.id == 13 ? "build" : i.id == 14 ? "grow" : i.id == 21 ? "magic" : "home";
                 ui.sprite("hud-" + key + (portrait ? "-portrait" : "-landscape"), r.x, r.y, r.w, r.h);
-                const char *s = i.id == 21   ? (english ? "Magic" : "Magia")
+                const char *s = i.id == 21   ? (english ? "Powers" : "Magias")
                                 : i.id == 13 ? (english ? "Build" : "Construir")
                                 : i.id == 14 ? (english ? "Grow" : "Cultivar")
                                              : (english ? "Back" : "Volver");
                 text(s, r.x + r.w * (portrait ? .5f : .65f), r.y + r.h * (portrait ? .72f : .55f),
-                     portrait ? 14 : 15, r.w * (portrait ? .86f : .48f));
+                     portrait ? 14 : 15, r.w * (portrait ? .86f : i.id == 21 ? .58f : .48f));
                 if (showFocus && liveFocus == i.id)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 11 || i.id == 12) {

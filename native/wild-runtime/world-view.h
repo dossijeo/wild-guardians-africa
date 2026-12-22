@@ -113,8 +113,11 @@ class WorldView {
                 throw std::runtime_error("Missing runtime directory");
             const auto dir = std::filesystem::u8path(base) / "gameplay-music";
             musicQueue = std::make_unique<GameplayMixQueue>(dir);
-            music = std::make_unique<GameplayMusicPresentation>(*musicQueue);
+            const char *enableRamps = SDL_getenv("WG_MUSIC_RAMPS");
+            const bool ramps = enableRamps && std::string(enableRamps) == "1";
+            music = std::make_unique<GameplayMusicPresentation>(*musicQueue, ramps);
             music->prepare(dir);
+            SDL_Log("WG_MUSIC ramps=%d", int(ramps));
         } catch (const std::exception &e) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music disabled: %s", e.what());
             music.reset();
