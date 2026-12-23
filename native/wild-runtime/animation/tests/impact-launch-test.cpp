@@ -24,6 +24,8 @@
 #include "scene-exit-check.h"
 #include "exit-benchmark.h"
 #include "hip-chain-check.h"
+#include "distinct-hull-check.h"
+#include "terrain-hull-check.h"
 #include "exit-transaction-check.h"
 #include "exit-projection-check.h"
 #include "exit-blend-check.h"
@@ -86,6 +88,11 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
                                         terrain);
     }
     const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
+    {
+        auto prepared = std::make_unique<motion::ImpactLaunch>(asset, colliders);
+        require(prepared->prepare(pose, hit, 0.), "terrain support test launch");
+        animation::checkTerrainHull(asset, prepared->fitted(), terrain);
+    }
     animation::checkRelaunchTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactRoll(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
@@ -540,6 +547,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     try {
+        wild::animation::checkDistinctHull();
         const auto directory = fs::u8path(argv[1]);
         for (const char *name : {"warthog", "lion", "rhino", "hyena", "buffalo"})
             check(directory, name);

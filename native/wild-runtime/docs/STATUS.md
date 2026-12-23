@@ -288,6 +288,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **150 · Perfil de la incursión.** El control de seis animales registró 64 observaciones, 497 pasos y 287 llamadas de actualización. La observación de mayor coste acumuló 5,51 ms en las etapas medidas. De ellos, 5,34 ms fueron 15 pasos de actualización en ocho llamadas durante el giro. Pasaron 53 pruebas en Release, las dos del analizador, las 130 capturas y la vista de incursión. Los tiempos se agrupan por observación de campaña, no por cuadro presentado.
 
-**Siguiente lote.** Probar la eliminación de puntos de apoyo repetidos en los subpasos físicos y contrastar el resultado y su coste con este perfil.
+**151 · Contactos de terreno sin puntos repetidos.** En el mismo recorrido de 64 observaciones, la mediana de las etapas medidas pasó de 1,245 a 0,897 ms y el percentil 95 de 5,398 a 3,707 ms. Son dos ejecuciones locales, sin incluir dibujo ni tráfico de campaña. Se conservaron los pasos, fases, 130 imágenes y vista de incursión. Pasaron 53 pruebas en Release y dos del analizador.
+
+**Siguiente lote.** Medir si compensa conservar los índices de apoyo durante la vida de cada lanzamiento físico.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

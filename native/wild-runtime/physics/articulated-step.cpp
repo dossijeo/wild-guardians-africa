@@ -1,4 +1,5 @@
 #include "terrain-contact.h"
+#include "terrain-hull.h"
 #include <algorithm>
 #include <cmath>
 
@@ -8,6 +9,7 @@ struct GroundContacts {
     const FittedLaunch &fit;
     GroundPlane plane;
     const TerrainView *terrain = nullptr;
+    std::array<terrain_detail::TerrainHull, std::tuple_size_v<Bodies>> hulls{};
     std::array<PlaneContact, std::tuple_size_v<Bodies>> rows{};
     bool prepare(const Bodies &next) noexcept {
         for (std::size_t i = 0; i < next.size(); ++i) {
@@ -15,8 +17,8 @@ struct GroundContacts {
                 GroundPlane face{};
                 Point point{};
                 double gap{};
-                if (!terrainSupport(*terrain, next[i], fit.launch.parts[i], fit.volumes[i], face, point,
-                                    gap) ||
+                if (!terrainSupportDistinct(*terrain, next[i], fit.launch.parts[i], fit.volumes[i], hulls[i],
+                                            face, point, gap) ||
                     !prepareContactAt(next[i], point, face, rows[i], SolverStep::Contact))
                     return false;
             } else if (!prepareContact(next[i], fit.launch.parts[i], fit.volumes[i], plane, rows[i],
@@ -69,7 +71,8 @@ struct GroundContacts {
             if (terrain) {
                 GroundPlane face{};
                 double gap{};
-                if (!terrainSupport(*terrain, next[i], part, fit.volumes[i], face, support, gap))
+                if (!terrainSupportDistinct(*terrain, next[i], part, fit.volumes[i], hulls[i], face, support,
+                                            gap))
                     return false;
                 lift = std::max(lift, -gap);
                 continue;
@@ -156,6 +159,9 @@ bool planeStep(Bodies &bodies, const FittedLaunch &fit, const GroundPlane &plane
 bool terrainStep(Bodies &bodies, const FittedLaunch &fit, TerrainView terrain,
                  const Point &gravity) noexcept {
     GroundContacts ground{fit, GroundPlane{}, &terrain};
+    for (std::size_t i = 0; i < fit.volumes.size(); ++i)
+        if (!terrain_detail::distinctHull(fit.volumes[i], ground.hulls[i]))
+            return false;
     return advanceTick(bodies, fit.launch.hinges, gravity, &ground);
 }
 } // namespace wild::physics

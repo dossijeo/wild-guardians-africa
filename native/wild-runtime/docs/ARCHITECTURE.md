@@ -668,6 +668,10 @@ Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distint
 
 `WG_RAID_COST=1` activa la medición de `wild-live-guardian-test`. El registro conserva hasta 256 observaciones y se imprime al final. `node animation/tests/raid-cost-summary.cjs ruta.log` agrupa los tiempos por fase al publicar, separando las transiciones. Suma el análisis de la fila, las actualizaciones necesarias para vaciar la deuda, la publicación y la adquisición del lote. Quedan fuera el inicio del impacto, la comunicación con el proceso de campaña, las verificaciones y el dibujo. En esta pasada local la mediana fue 1,25 ms y el percentil 95 fue 5,40 ms. El coste de actualización domina las observaciones más lentas, aunque falta aislar qué parte del cálculo físico lo explica.
 
+### Soportes de terreno por paso físico
+
+La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse. En los lanzamientos de prueba, las cinco especies presentaron entre 458 y 534 puntos distintos por animal, sobre 1344 entradas repartidas en 14 cuerpos. `distinctHull` conserva la primera aparición de cada punto exacto. Los cuatro subpasos y la estabilización recorren esos índices en su orden original. Se compararon el punto, el plano y la separación contra el recorrido completo en los 70 cuerpos con tres orientaciones y dos terrenos. La mediana de actualización durante el giro bajó de 5,232 a 3,548 ms por observación en la traza medida. El percentil 95 de la suma de las etapas medidas sigue sin representar un tiempo de fotograma.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

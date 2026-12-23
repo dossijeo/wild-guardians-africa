@@ -1,11 +1,13 @@
 #include "terrain-detail.h"
+#include "terrain-hull.h"
 #include <cmath>
 #include <limits>
 
 namespace wild::physics {
-bool terrainSupport(TerrainView terrain, const RigidBody &body, const PartSetup &part,
-                    const CollisionVolume &volume, GroundPlane &plane, Point &support,
-                    double &verticalGap) noexcept {
+namespace {
+bool supportImpl(TerrainView terrain, const RigidBody &body, const PartSetup &part,
+                 const CollisionVolume &volume, const terrain_detail::TerrainHull *hull, GroundPlane &plane,
+                 Point &support, double &verticalGap) noexcept {
     Quaternion q = body.pose.orientation;
     if (!impact_rotation_detail::normalize(q))
         return false;
@@ -37,9 +39,20 @@ bool terrainSupport(TerrainView terrain, const RigidBody &body, const PartSetup 
     if (volume.samples) {
         if (volume.samples < 8)
             return false;
-        for (const auto &v : volume.hull)
-            if (!consider(world(v)))
+        if (hull) {
+            if (!hull->count || hull->count > volume.hull.size())
                 return false;
+            for (std::size_t i = 0; i < hull->count; ++i) {
+                const auto index = static_cast<std::size_t>(hull->indices[i]);
+                if (index >= volume.hull.size() || (i && index <= hull->indices[i - 1]) ||
+                    !consider(world(volume.hull[index])))
+                    return false;
+            }
+        } else {
+            for (const auto &v : volume.hull)
+                if (!consider(world(v)))
+                    return false;
+        }
     } else {
         if (!std::isfinite(part.radius) || part.radius <= 0 || !std::isfinite(part.halfHeight) ||
             part.halfHeight < 0)
@@ -70,5 +83,16 @@ bool terrainSupport(TerrainView terrain, const RigidBody &body, const PartSetup 
     support = chosen;
     verticalGap = best;
     return true;
+}
+} // namespace
+bool terrainSupport(TerrainView terrain, const RigidBody &body, const PartSetup &part,
+                    const CollisionVolume &volume, GroundPlane &plane, Point &support,
+                    double &verticalGap) noexcept {
+    return supportImpl(terrain, body, part, volume, nullptr, plane, support, verticalGap);
+}
+bool terrainSupportDistinct(TerrainView terrain, const RigidBody &body, const PartSetup &part,
+                            const CollisionVolume &volume, const terrain_detail::TerrainHull &hull,
+                            GroundPlane &plane, Point &support, double &verticalGap) noexcept {
+    return supportImpl(terrain, body, part, volume, &hull, plane, support, verticalGap);
 }
 } // namespace wild::physics
