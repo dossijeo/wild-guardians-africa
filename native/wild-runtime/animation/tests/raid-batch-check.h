@@ -3,6 +3,7 @@
 #include "../../motion/confirmed-impact.h"
 #include "../../motion/animal-sampler.h"
 #include "../../motion/palette-exchange.h"
+#include "../../motion/exit-blend.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -10,7 +11,8 @@
 namespace wild::animation {
 inline void checkRaidBatch(const motion::PaletteFrame &frame, const RaidAnimals &rows,
                            const motion::ConfirmedImpact *active, double elapsed,
-                           motion::AnimalSampler &reference, Surface surface, void *context) {
+                           motion::AnimalSampler &reference, Surface surface, void *context,
+                           const motion::ExitBlend *transition = nullptr) {
     auto require = [](bool ok, const char *why) {
         if (!ok)
             throw std::runtime_error(why);
@@ -19,6 +21,12 @@ inline void checkRaidBatch(const motion::PaletteFrame &frame, const RaidAnimals 
                 rows.count <= rows.rows.size(),
             "Invalid raid batch input");
     const auto &batch = *frame.batch;
+    const auto exitRow = transition ? transition->actorPalette() : motion::ActorPalette{};
+    if (transition)
+        require(exitRow.id && exitRow.data && exitRow.count && transition->species() == reference.species() &&
+                    transition->elapsed() == elapsed,
+                "Invalid exit transition identity, species or time");
+    bool foundExit = false;
     const auto physical = active ? active->sequence().actorPalette() : motion::ActorPalette{};
     if (active)
         require(active->active() && physical.id && physical.data && physical.count && rows.targetTuple &&
@@ -64,11 +72,19 @@ inline void checkRaidBatch(const motion::PaletteFrame &frame, const RaidAnimals 
                 "Unexpected ordinary species or duplicate physical id");
         for (std::size_t j = 0; j < i; ++j)
             require(rows.rows[j].state.id != row.state.id, "Duplicate ordinary id");
+        if (transition && row.state.id == exitRow.id) {
+            require(!foundExit && row.species == transition->species(), "Exit row mismatch");
+            foundExit = true;
+            compare(exitRow.id, exitRow.origin, exitRow.data, exitRow.count);
+            if (!transition->complete())
+                continue;
+        }
         require(reference.sample(row.state, elapsed, surface, context), "Independent ordinary sample failed");
         const auto expected = reference.actorPalette();
         require(expected.id == row.state.id, "Independent sample identity mismatch");
         compare(expected.id, expected.origin, expected.data, expected.count);
     }
+    require(!transition || foundExit, "Exit actor absent from ordinary rows");
     if (active)
         compare(physical.id, physical.origin, physical.data, physical.count);
 }

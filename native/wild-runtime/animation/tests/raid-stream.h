@@ -5,6 +5,7 @@
 #include "../../motion/scene-poses.h"
 #include "../../motion/impact-session.h"
 #include "../../motion/live-hit.h"
+#include "../../motion/exit-blend.h"
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -29,7 +30,11 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             "Cannot start confirmed impact");
     const auto &group = session.group();
     require(session.find(hit.id) == owner.get(), "Cannot attach impact");
-    motion::AnimalSampler sampler(asset, support), reference(asset, support);
+    motion::AnimalSampler sampler(asset, support), reference(asset, support), exitSampler(asset, support);
+    motion::ExitBlend exitBlend(asset);
+    bool exitStarted = false, exitDone = false, intermediate = false, returned = false;
+    double exitSince = 0, exitUntil = 0;
+    const motion::AnimalSource exitSource{asset.species, &exitSampler};
     const motion::AnimalSource source{asset.species, &sampler};
     motion::PaletteExchange exchange(32, 32 * asset.rig.jointCount());
     std::vector<motion::JointMatrix> scratch(asset.rig.jointCount());
@@ -60,10 +65,37 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             totalSteps += afterTicks - beforeTicks;
             require(++attempts <= 4096, "Group debt did not drain");
         } while (!group.ready());
+        const motion::ExitBlend *transition = nullptr;
+        if (exitStarted && !exitDone) {
+            const motion::CampaignAnimal *target = nullptr;
+            for (std::size_t i = 0; i < rows.count; ++i)
+                if (rows.rows[i].state.id == hit.id)
+                    target = &rows.rows[i];
+            require(!active && rows.targetOrdinary && !rows.targetTuple && target,
+                    "Exit ordinary target missing");
+            const auto beforeExit = allocation_test::calls;
+            const auto sampled =
+                motion::sampleAnimalRow(*target, &exitSource, 1, observation.elapsed, surface, context);
+            require(sampled.id == hit.id && sampled.data && exitSampler.launchPose().bones &&
+                        exitBlend.sample(hit.id, exitSampler.launchPose(), observation.elapsed),
+                    "Exit sample failed");
+            require(allocation_test::calls == beforeExit, "Exit sample allocated");
+            transition = &exitBlend;
+            if (observation.elapsed > exitSince && !exitBlend.complete())
+                intermediate = true;
+            if (exitBlend.complete()) {
+                exitUntil = observation.elapsed;
+                exitDone = true;
+            }
+        } else if (exitStarted && exitDone) {
+            require(!active && rows.targetOrdinary && !rows.targetTuple, "Physical tuple after reentry");
+            returned = true;
+        }
         const auto allocations = allocation_test::calls;
-        const bool ok = motion::publishScenePoses(exchange, observation.seq, rows.rows.data(), rows.count,
-                                                  &source, 1, observation.elapsed, group, surface, context,
-                                                  scratch.data(), scratch.size());
+        const bool ok =
+            motion::publishScenePoses(exchange, observation.seq, rows.rows.data(), rows.count, &source, 1,
+                                      observation.elapsed, group, surface, context, scratch.data(),
+                                      scratch.size(), transition ? &transition : nullptr, transition ? 1 : 0);
         require(allocation_test::calls == allocations, "Allocation during scene publication");
         require(ok, "Scene publication failed");
         publications++;
@@ -71,7 +103,7 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
         require(borrowed.batch && borrowed.sequence == observation.seq, "Scene acquisition failed");
         try {
             checkRaidBatch(borrowed, rows, active ? owner.get() : nullptr, observation.elapsed, reference,
-                           surface, context);
+                           surface, context, transition);
         } catch (...) {
             exchange.release();
             throw;
@@ -91,15 +123,34 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             require(owner->sequence().complete(), "Release before native recovery completed");
             return process(row, true);
         }
-        require(decoded.targetOrdinary && session.release(hit.id), "Missing ordinary target after release");
+        require(decoded.targetOrdinary && !decoded.targetTuple && owner->sequence().complete(),
+                "Missing ordinary target after release");
+        if (!exitStarted) {
+            const auto beforeExit = allocation_test::calls;
+            require(exitBlend.start(hit.id, owner->sequence().completedPose(), row.elapsed),
+                    "Exit bind failed");
+            require(allocation_test::calls == beforeExit, "Exit bind allocated");
+            exitSince = row.elapsed;
+            exitStarted = true;
+            require(session.release(hit.id), "Impact release failed");
+        }
         return process(row, false);
     };
     bool targetOrdinary = finish(trace.released);
     for (const auto &row : trace.exit) {
-        require(!targetOrdinary, "Unexpected observation after reentry");
-        targetOrdinary = finish(row);
+        if (targetOrdinary) {
+            const auto decoded = decodeRaid(row, hit.id);
+            require(decoded.targetOrdinary && !decoded.targetTuple, "Physical tuple after reentry");
+            process(row, false);
+        } else
+            targetOrdinary = finish(row);
     }
-    require(targetOrdinary, "Missing ordinary target");
+    require(targetOrdinary && exitStarted && exitDone && intermediate && returned &&
+                exitUntil >= exitSince + .3 && exitUntil < exitSince + .350001,
+            "Incomplete exit blend or return to ordinary animation");
+    std::cout << "RAID_EXIT_BLEND since=" << exitSince << " duration=" << exitUntil - exitSince
+              << " final=" << lastElapsed << " intermediate=" << intermediate << " returned=" << returned
+              << '\n';
     require(!session.find(hit.id) && !owner->active() && group.size() == 0, "Released actor retained");
     const auto allocationMark = allocation_test::calls;
     const std::uint64_t replacementId = hit.id + 1;

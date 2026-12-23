@@ -278,6 +278,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **145 · De la recuperación a la marcha.** `ExitBlend` interpola en 0,3 s la pose recuperada y la marcha con cambio de rumbo. Se comprobaron los extremos y la cadera en el punto medio con las cinco especies. Las pruebas de muestreo y transición no registraron llamadas a `new` tras la preparación. Pasaron 53 pruebas en Release, 110 capturas de referencia y la vista de incursión. Estas imágenes validan las rutas previas. La transición se ha comprobado por matrices.
 
-**Siguiente lote.** Publicar el retorno a la marcha dentro del lote de animales de una incursión.
+**146 · Salida física en la escena de incursión.** El control con el jabalí 2599 registra 64 publicaciones de poses y 497 pasos físicos. Conserva la última pose mientras falta el destino ordinario y enlaza con la marcha en 0,30 s desde que reaparece. Los contadores de actualización y publicación de poses no registraron llamadas a `new`. Pasaron 53 pruebas en Release y coinciden 110 capturas de referencia y la vista de incursión. La mezcla de salida aún requiere inspección visual en D3D12.
+
+**Siguiente lote.** Comprobar el enlace a la marcha en el renderizador de las cinco especies y medir el cambio de imagen en los dos extremos.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

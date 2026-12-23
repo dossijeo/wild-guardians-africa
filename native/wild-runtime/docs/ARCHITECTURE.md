@@ -648,6 +648,10 @@ La prueba reconstruye los lotes con las filas de actores del proceso de campaña
 
 `ImpactSequence::completedPose()` presta la pose local una vez completada la incorporación. `ExitBlend` la copia antes de liberar la instancia física y toma como destino la pose ordinaria en cada muestra. La interpolación cúbica suaviza la raíz y los huesos. La posición y orientación de la cadera se interpolan en coordenadas mundiales y se convierten al marco del padre para conservar el giro aunque cambie el rumbo de navegación. Se usan reservas separadas para trabajo y publicación. Una muestra rechazada conserva el resultado anterior. El reloj sigue el tiempo confirmado, sin consultar al dibujado.
 
+### Publicación de transiciones de marcha
+
+`publishScenePoses` acepta hasta tres transiciones muestreadas por el productor. Cada transición sustituye la paleta de una fila ordinaria válida sin cambiar su posición en el lote. Se comprueban identidad, especie, tiempo y número de matrices antes de entregar el conjunto al lector. La prueba de incursión espera a que vuelva la fila ordinaria, copia la pose completada y libera la plaza física antes de mezclar con un destino móvil. En la traza observada transcurren 0,15 s desde la liberación lógica hasta esa primera fila. El inicio de la mezcla se rige por la disponibilidad de datos de movimiento, sin consultar el estado de la GPU. El control opera en paralelo a la física de campaña. Sigue pendiente resolver diferencias de trayectoria y evitar el doble muestreo de la fila de salida.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

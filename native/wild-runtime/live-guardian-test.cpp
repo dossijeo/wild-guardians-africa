@@ -700,7 +700,13 @@ int main(int argc, char **argv) {
         // Logical release can precede the end of the visible get-up.
         bool verifiedStale = false;
         auto targetState = wild::animation::decodeRaid(raidTrace.released, id);
-        for (int i = 0; targetState.targetTuple && i < 24; ++i) {
+        // Follow the moving target beyond the 300 ms native blend.
+        int extra = 0;
+        for (int i = 0; i < 32 && (targetState.targetTuple || extra < 8); ++i) {
+            if (targetState.targetTuple)
+                check(i < 24 && extra == 0, "Invalid recovery exit interval");
+            else
+                ++extra;
             const Json advance = {{"action", "advance"}, {"seconds", .05}, {"requestId", 101 + i}};
             a = request(standard, advance);
             b = request(native, advance);
@@ -735,6 +741,7 @@ int main(int argc, char **argv) {
             raidTrace.exit.push_back(wild::animation::observeRaid(b));
             targetState = wild::animation::decodeRaid(raidTrace.exit.back(), id);
         }
+        check(extra == 8, "Missing post-exit observations");
         check(verifiedStale, "Missing residual hit after recovery");
         check(targetState.targetOrdinary, "Target failed to resume ordinary motion");
         standard.close();

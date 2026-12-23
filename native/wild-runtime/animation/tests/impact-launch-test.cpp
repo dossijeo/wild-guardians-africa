@@ -21,6 +21,7 @@
 #include "confirmed-impact-check.h"
 #include "reimpulse-check.h"
 #include "impact-group-check.h"
+#include "scene-exit-check.h"
 #include "exit-blend-check.h"
 #include "ordinary-pose-check.h"
 #include "exit-recovery-check.h"
@@ -87,6 +88,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     animation::checkScenePoses(asset, colliders, recovery, recoverySupport, support, pose, hit, terrain);
     animation::checkSceneCancel(asset, colliders, recovery, recoverySupport, support, pose, hit, terrain);
     animation::checkOrdinaryPose(asset, support);
+    animation::checkSceneExit(asset, support, pose);
     animation::checkExitBlend(asset, pose);
     animation::checkExitRecovery(asset, colliders, recovery, recoverySupport, support, pose, hit, terrain);
     animation::checkSessionLife(asset, colliders, recovery, recoverySupport, pose, hit, terrain);

@@ -21,6 +21,7 @@ class PaletteExchange {
                    PaletteBatch(maxActors, maxJoints, 0)} {}
     PaletteExchange(const PaletteExchange &) = delete;
     PaletteExchange &operator=(const PaletteExchange &) = delete;
+    std::size_t maxActors() const noexcept { return maxActors_; }
     template <class Read> bool publishRows(std::uint64_t sequence, std::size_t count, Read read) noexcept {
         static_assert(std::is_nothrow_invocable_r_v<ActorPalette, Read &, std::size_t>,
                       "Row reader must return ActorPalette without throwing");
