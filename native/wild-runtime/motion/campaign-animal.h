@@ -7,10 +7,6 @@
 #include <string_view>
 
 namespace wild::motion {
-struct CampaignAnimal {
-    std::string_view species;
-    AnimalState state;
-};
 enum class AnimalRead { ready, gone, physical, invalid };
 // Views borrow the original JSON row and expire when it changes or is destroyed.
 inline AnimalRead readCampaignAnimal(const nlohmann::json &row, CampaignAnimal &out) noexcept {

@@ -208,6 +208,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **110 · Lectura de incursiones en C++.** En cuatro guardados reales se leyeron 37 filas de animales. Diez ya se habían marchado. Los 27 restantes coincidieron con la referencia web de acción, clave, repetición y tiempo. Incluyen tres ataques, trece entradas, dos retiradas, siete esperas y dos marchas. Las paletas se calcularon sobre una superficie plana de control. Pasaron 41 pruebas y se conservaron los hashes de las 75 capturas. Esta muestra cubre tres especies y ninguna caída física real.
 
-**Siguiente lote.** Publicar las poses de grupos completos a partir de esos guardados con los recursos de cada especie compartidos y memoria reutilizable.
+**111 · Grupos de incursión en C++.** Los cuatro grupos de los guardados, el mayor de 16 animales, generaron las mismas matrices bit a bit que el cálculo individual. Se usó un muestreador por especie. Las publicaciones y la lectura medidas, con memoria ya preparada, no llamaron a `new` ni `new[]`. La prueba cubre saltos de secuencia, inversión de orden, fallo en una fila y reintento sin exponer grupos incompletos. Pasaron 41 pruebas y se conservaron los hashes de las 75 capturas. Las caídas y las reacciones a golpes necesitan su propio historial por actor.
+
+**Siguiente lote.** Dibujar el grupo de una incursión sobre el terreno de su guardado y contrastar el resultado con las poses individuales en D3D12.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

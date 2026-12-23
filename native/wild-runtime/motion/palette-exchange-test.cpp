@@ -66,6 +66,53 @@ int main() {
     const auto reused = exchange.acquire();
     check(reused.sequence == 5 && reused.batch && reused.batch->size() == 2, "reused frame");
     exchange.release();
+    // publishRows borrows the same scratch only until the next callback.
+    JointMatrix scratch = p;
+    int calls = 0;
+    auto read = [&](std::size_t i) noexcept -> ActorPalette {
+        ++calls;
+        scratch = p;
+        scratch.v[12] = float(i + 10);
+        return ActorPalette{std::uint64_t(i + 10), origin, &scratch, 1};
+    };
+    check(exchange.publishRows(6, 2, read), "rows from reused scratch");
+    const auto rows = exchange.acquire();
+    check(rows.sequence == 6 && rows.batch && rows.batch->size() == 2, "row frame acquired");
+    if (rows.batch && rows.batch->size() == 2) {
+        check(rows.batch->data()[0].v[12] == 10 && rows.batch->data()[1].v[12] == 11,
+              "each borrowed row copied before next callback");
+    }
+    calls = 0;
+    check(!exchange.publishRows(6, 2, read) && calls == 0, "old sequence skips callback");
+    check(!exchange.publishRows(7, 3, read) && calls == 0, "excess count skips callback");
+    auto invalidRow = [&](std::size_t i) noexcept -> ActorPalette {
+        scratch = p;
+        if (i == 1)
+            scratch.v[0] = std::numeric_limits<float>::quiet_NaN();
+        return ActorPalette{std::uint64_t(i + 10), origin, &scratch, 1};
+    };
+    check(!exchange.publishRows(7, 2, invalidRow), "last row invalid");
+    if (rows.batch && rows.batch->size() == 2)
+        check(rows.batch->data()[0].v[12] == 10, "retained reader immutable");
+    check(exchange.publishRows(7, 2, read), "retry sequence after failed rows");
+    exchange.release();
+    const auto retried = exchange.acquire();
+    check(retried.sequence == 7 && retried.batch && retried.batch->size() == 2, "retry published");
+    exchange.release();
+    calls = 0;
+    check(exchange.publishRows(8, 0, read) && calls == 0, "empty rows never read");
+    const auto rowEmpty = exchange.acquire();
+    check(rowEmpty.sequence == 8 && rowEmpty.batch && rowEmpty.batch->size() == 0, "empty row publication");
+    exchange.release();
+    const std::array<JointMatrix, 3> tooMany{p, q, p};
+    auto excessJoints = [&](std::size_t) noexcept -> ActorPalette {
+        return ActorPalette{77, origin, tooMany.data(), tooMany.size()};
+    };
+    check(!exchange.publishRows(9, 1, excessJoints), "joint capacity before copying");
+    check(exchange.publishRows(9, 1, read), "capacity failure does not consume sequence");
+    const auto finalRows = exchange.acquire();
+    check(finalRows.sequence == 9 && finalRows.batch && finalRows.batch->size() == 1, "final row");
+    exchange.release();
     if (failures)
         std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

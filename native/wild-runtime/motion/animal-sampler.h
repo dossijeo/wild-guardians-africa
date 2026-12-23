@@ -112,6 +112,7 @@ class AnimalSampler {
         if (batch_.size() != 1 || !batch_.data() || !batch_.count(0)) return {};
         return {batch_.id(0), batch_.origin(0), batch_.data() + batch_.offset(0), batch_.count(0)};
     }
+    std::string_view species() const noexcept { return asset_.species; }
     const PaletteBatch &batch() const noexcept { return batch_; }
 };
 } // namespace wild::motion

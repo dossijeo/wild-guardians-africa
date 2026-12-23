@@ -486,6 +486,12 @@ El control `--motion` cambia la fase mientras llega el archivo. La lectura de im
 
 La prueba `wild-campaign-reference-test` usa `animalPose` de la web como referencia fuera de la partida. Mide las llamadas a `new` durante la lectura de la fila ya construida, sin incluir el análisis del JSON. Comprueba los tiempos con una tolerancia de 10⁻⁸ s y verifica la identidad y finitud de las paletas. No compara el apoyo sobre el terreno, el rumbo de los recorridos ni las matrices contra Three.js. El canal de campaña jugable sigue intacto.
 
+### Publicación de grupos con recursos compartidos
+
+`publishAnimals` recibe estados ordinarios, un muestreador dedicado por especie y una función de altura. No necesita conocer el renderer ni el formato del guardado. `PaletteExchange::publishRows` copia cada paleta al espacio de escritura antes de pedir la siguiente, de modo que el mismo muestreador puede reutilizar la memoria. Un fallo cancela toda la publicación y conserva la última secuencia válida. Una publicación vacía permite retirar el grupo.
+
+Este uso compartido es válido para acciones ordinarias sin historial de impacto. Los animales con reacciones o caídas conservan su propio estado. El control de memoria cubre la ruta caliente de publicación y lectura, con los activos, los muestreadores y las tres reservas del intercambio ya creados.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -15,6 +15,10 @@ struct AnimalState {
     bool hasPath = false, hasWaypoint = false, down = false;
     double nextX = 0, nextZ = 0;
 };
+struct CampaignAnimal {
+    std::string_view species;
+    AnimalState state;
+};
 struct AnimalPose {
     std::string_view name, key;
     double time = 0;
