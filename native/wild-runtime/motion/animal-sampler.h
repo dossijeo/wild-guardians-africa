@@ -22,6 +22,40 @@ class AnimalSampler {
     PaletteBatch batch_;
     ImpactPose impact_;
 
+    bool renderPlayback(const Playback &playback, const physics::Response *reaction, double key,
+                        animation::Surface surface, void *context, ImpactHistory *history,
+                        bool useImpact) noexcept {
+        const auto *local = playback.walk ? walkScratch_.data() : nullptr;
+        if (!reaction) {
+            const animation::SupportAsset *supports[] = {&support_};
+            if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_))
+                return false;
+            if (useImpact && !impact_.prepare(playback.id, arena_.view(playback.id), local,
+                                              animation::lionSpine, nullptr, 0, history))
+                return false;
+        } else {
+            if (!samplePlayback(&playback, 1, arena_, batch_))
+                return false;
+            animation::Lift lift{};
+            if (!animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), nullptr,
+                                        nullptr, lift, animation::LiftPass::Ground))
+                return false;
+            auto base = arena_.view(playback.id);
+            base.model.v[1] = lift.ground;
+            if (!impact_.prepare(playback.id, base, local, animation::lionSpine, reaction, key, history))
+                return false;
+            batch_.reset();
+            if (!batch_.append(playback.id, asset_.rig, impact_.view()) ||
+                !animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), surface,
+                                        context, lift, animation::LiftPass::Feet) ||
+                !batch_.elevate(0, lift.terrain))
+                return false;
+        }
+        if (useImpact)
+            impact_.commit(history);
+        return true;
+    }
+
   public:
     AnimalSampler(const animation::MotionAsset &asset, const animation::SupportAsset &support)
         : asset_(asset), support_(support), durations_(asset.clipNames.size()),
@@ -75,46 +109,31 @@ class AnimalSampler {
                 return false;
             if (asset_.species == "lion" && pose.name == "Walking")
                 playback.walk = &lion_;
-            const auto *local = playback.walk ? walkScratch_.data() : nullptr;
-            if (status != physics::ImpactResult::Active) {
-                const animation::SupportAsset *supports[] = {&support_};
-                if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_) ||
-                    !impact_.prepare(animal.id, arena_.view(animal.id), local, animation::lionSpine, nullptr,
-                                     0))
-                    return fail();
-            } else {
-                // The authored pose supplies the ground lift. Only the reacted pose samples the terrain.
-                if (!samplePlayback(&playback, 1, arena_, batch_))
-                    return fail();
-                animation::Lift lift{};
-                if (!animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), nullptr,
-                                            nullptr, lift, animation::LiftPass::Ground))
-                    return fail();
-                auto base = arena_.view(animal.id);
-                base.model.v[1] = lift.ground;
-                if (!impact_.prepare(animal.id, base, local, animation::lionSpine, &reaction,
-                                     key.value_or(hit->at)))
-                    return fail();
-                batch_.reset();
-                if (!batch_.append(animal.id, asset_.rig, impact_.view()) ||
-                    !animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), surface,
-                                            context, lift, animation::LiftPass::Feet) ||
-                    !batch_.elevate(0, lift.terrain))
-                    return fail();
-            }
-            impact_.commit();
+            if (!renderPlayback(playback, status == physics::ImpactResult::Active ? &reaction : nullptr,
+                                hit ? key.value_or(hit->at) : 0, surface, context, nullptr, true))
+                return fail();
             return true;
         } catch (...) {
             return fail();
         }
     }
-    // Ordinary action with already resolved canonical time. Does not touch impact history.
+    // Resolved canonical time; optional history is owned exclusively by the caller.
     bool sampleAction(std::uint64_t id, std::string_view name, double time, double x, double z,
-                      double heading, animation::Surface surface, void *context) noexcept {
+                      double heading, animation::Surface surface, void *context,
+                      ImpactHistory *history = nullptr, const physics::Hit *hit = nullptr, double elapsed = 0,
+                      double radius = .7, std::optional<double> key = {}) noexcept {
         arena_.reset();
         batch_.reset();
         if (!id || name.empty() || !surface || !std::isfinite(time) || time < 0 || !std::isfinite(x) ||
-            !std::isfinite(z) || !std::isfinite(heading))
+            !std::isfinite(z) || !std::isfinite(heading) ||
+            (hit && (!history || !std::isfinite(radius) || radius <= 0)) || elapsed < 0 ||
+            !std::isfinite(elapsed) || (key && !std::isfinite(*key)))
+            return false;
+        physics::Response reaction{};
+        const auto status = hit ? physics::impactResponse(*hit, physics::impactProfile(asset_.species),
+                                                          elapsed, x, z, heading, radius, reaction)
+                                : physics::ImpactResult::Inactive;
+        if (status == physics::ImpactResult::Invalid)
             return false;
         std::size_t index = asset_.clipNames.size();
         for (std::size_t i = 0; i < asset_.clipNames.size(); ++i)
@@ -150,8 +169,9 @@ class AnimalSampler {
             playback.model = Transform{};
             if (asset_.species == "lion" && name == "Walking")
                 playback.walk = &lion_;
-            const animation::SupportAsset *supports[] = {&support_};
-            if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_)) {
+            if (!renderPlayback(playback, status == physics::ImpactResult::Active ? &reaction : nullptr,
+                                hit ? key.value_or(hit->at) : 0, surface, context, history,
+                                history != nullptr)) {
                 arena_.reset();
                 batch_.reset();
                 return false;

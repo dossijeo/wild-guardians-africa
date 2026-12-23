@@ -228,6 +228,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **120 · Perfil de la incursión.** El jabalí 2603 mantuvo posición y fase cero en las primeras dos publicaciones. En el recorrido ampliado cambió de fase 80 veces y avanzó hasta 5,26 m desde su posición inicial. Las seis paletas se animaron. En 87 cuadros adicionales, los 44 con avance del reloj registraron 32.548 llamadas a `new` o `new[]` dentro de `advance`, frente a 697 en los otros 43. El p95 de `prepare` fue de 1,12 y 1,09 ms respectivamente. La prueba es corta y fuera de pantalla. No mide cadencia real, memoria gráfica ni atribuye las reservas a una función interna. Pasaron 45 pruebas y se conservaron las 76 capturas.
 
-**Siguiente lote.** Conservar en C++ la historia de impactos por animal al compartir el muestreador por especie. Mantener el perfil para acotar y reducir después las asignaciones al recibir el estado.
+**121 · Reacciones por identidad.** C++ comparte un muestreador por especie y separa los historiales de golpe. En cinco especies, dos actores intercalados coinciden bit a bit con instancias independientes, incluida la corrección del león al andar. Se verificaron la vía local, el rechazo tras fallar el suelo, el reintento, la caducidad y cero llamadas a new ordinario en el hilo de prueba durante el muestreo. El lector de impactos distingue la clave del ataque y la hora del contacto. Release, 47/47 CTest, 75 imágenes de referencia y vista integrada estables. El golpe en sesión aún usa la ruta anterior.
+
+**Siguiente lote.** Transportar los eventos lógicos de golpe en la opción de animales nativos y usar los historiales al dibujar, preservando la prioridad de las paletas físicas.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

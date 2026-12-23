@@ -528,6 +528,12 @@ Tras comprobar la restauración exacta de la imagen, el control integrado alimen
 
 Con `WG_RAID_PROFILE=1`, la prueba integrada compara por identidad la fase, el desplazamiento y la mayor variación de las matrices desde la pose inicial. Tras las lecturas de imagen, prolonga el recorrido hasta 1,5 s de campaña, 180 cuadros o la pérdida de la muestra de seis animales. Registra por separado el tiempo del hilo en `advance`, `prepare` y el envío de la escena. La clasificación distingue cuadros con y sin cambio observado del reloj. Las esperas de prueba y la lectura de la textura quedan fuera de esas medidas. El contador de reservas solo observa `new` y `new[]` ordinarios en ese hilo.
 
+### Historial de reacción por animal
+
+`AnimalSampler::sampleAction` acepta un `ImpactHistory` externo por identidad y esqueleto. En él se guardan dos conjuntos de rotaciones locales de hasta 80 huesos, la base más reciente antes de aplicar la reacción y la captura al inicio de cada golpe. El muestreador mantiene su memoria de trabajo compartida por especie. La reacción y el ajuste de patas deben completarse antes de confirmar la captura. El dueño reinicia el historial al reutilizarlo con otro esqueleto o sesión. La entrada sin historial sigue disponible para acciones sin impacto.
+
+`readLiveHit` convierte la fila de campaña a valores propios. Conserva `magicImpact.at` como clave y usa `impactAt` para el comienzo visual, con `at` como valor en su ausencia. El estado físico `magicDown` excluye esta ruta. La lectura no cambia la salud, el reloj ni las órdenes.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
