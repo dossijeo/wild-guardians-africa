@@ -644,6 +644,10 @@ La prueba reconstruye los lotes con las filas de actores del proceso de campaña
 
 `ImpactSession` toma en préstamo los recursos previamente creados por especie, mantiene hasta tres identificadores activos y delega en `ImpactGroup` el presupuesto de pasos. Una identidad invalidada conserva su plaza hasta la liberación explícita. La prueba de incursión reutiliza la misma plaza con otra identidad. Al golpear al búfalo cinco pasos después de empezar a levantarse, la construcción incremental de la envolvente convexa duplicaba una arista orientada. Un tercer intento con banda de inserción relativa de 1e-15 mantiene los mismos criterios finales de soporte, degeneración y cierre. Esta ruta se prueba en el componente C++ paralelo. La autoridad de campaña sigue usando su física existente.
 
+### Retorno a la locomoción
+
+`ImpactSequence::completedPose()` presta la pose local una vez completada la incorporación. `ExitBlend` la copia antes de liberar la instancia física y toma como destino la pose ordinaria en cada muestra. La interpolación cúbica suaviza la raíz y los huesos. La posición y orientación de la cadera se interpolan en coordenadas mundiales y se convierten al marco del padre para conservar el giro aunque cambie el rumbo de navegación. Se usan reservas separadas para trabajo y publicación. Una muestra rechazada conserva el resultado anterior. El reloj sigue el tiempo confirmado, sin consultar al dibujado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

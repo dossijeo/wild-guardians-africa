@@ -102,6 +102,7 @@ class AnimalSampler {
         if (!surface || !std::isfinite(animal.x) || !std::isfinite(animal.z))
             return false;
         auto fail = [&]() noexcept {
+            launch_ = {};
             arena_.reset();
             batch_.reset();
             return false;
@@ -123,7 +124,8 @@ class AnimalSampler {
             if (asset_.species == "lion" && pose.name == "Walking")
                 playback.walk = &lion_;
             if (!renderPlayback(playback, status == physics::ImpactResult::Active ? &reaction : nullptr,
-                                hit ? key.value_or(hit->at) : 0, surface, context, nullptr, true))
+                                hit ? key.value_or(hit->at) : 0, surface, context, nullptr, true,
+                                status == physics::ImpactResult::Inactive))
                 return fail();
             return true;
         } catch (...) {
@@ -199,7 +201,7 @@ class AnimalSampler {
             return false;
         }
     }
-    // Available only after a successful ordinary sampleAction; invalidated by the next call.
+    // Available after a successful non-reactive sample or sampleAction; invalidated by the next call.
     PoseView launchPose() const noexcept { return launch_; }
     // Borrowed until the next sample (including a failed sample) or destruction.
     ActorPalette actorPalette() const noexcept {

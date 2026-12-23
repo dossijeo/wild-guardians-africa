@@ -276,6 +276,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **144 · Sesiones de impacto por especie.** Las cinco especies completan golpes consecutivos en caída y recuperación, conservan las matrices durante cada nuevo golpe y reutilizan la memoria reservada. Se corrigió el rechazo de la envolvente del búfalo al recibir otro impacto durante la incorporación. Pasaron 53 pruebas de Release y coinciden 110 capturas de referencia y la vista de incursión. Los contadores sin llamadas a `new` cubren las operaciones de sesión ensayadas. La aplicación completa sigue haciendo asignaciones.
 
-**Siguiente lote.** Enlazar la pose final con la marcha ordinaria, conservando la posición mundial de la cadera al girar.
+**145 · De la recuperación a la marcha.** `ExitBlend` interpola en 0,3 s la pose recuperada y la marcha con cambio de rumbo. Se comprobaron los extremos y la cadera en el punto medio con las cinco especies. Las pruebas de muestreo y transición no registraron llamadas a `new` tras la preparación. Pasaron 53 pruebas en Release, 110 capturas de referencia y la vista de incursión. Estas imágenes validan las rutas previas. La transición se ha comprobado por matrices.
+
+**Siguiente lote.** Publicar el retorno a la marcha dentro del lote de animales de una incursión.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

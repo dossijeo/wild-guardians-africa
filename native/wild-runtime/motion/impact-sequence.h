@@ -164,6 +164,8 @@ class ImpactSequence {
                    ? roll_.contacts()
                    : nullptr;
     }
+    // Borrowed until reset or the next launch.
+    PoseView completedPose() const noexcept { return complete() ? roll_.view() : PoseView{}; }
     ActorPalette actorPalette() const noexcept {
         if (!id_)
             return {};
