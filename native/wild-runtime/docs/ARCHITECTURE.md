@@ -594,6 +594,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `RollPlayer` usa el resultado de `RollClock` para elegir la subida. Cuando se agota el tiempo, reconstruye la postura desde los cuerpos del último paso y llama a `GenericRise` con la raíz y el rumbo reconciliados. `ImpactSequence::generic()` conserva la elección al completar y se limpia al reiniciar. La prueba sobre plano con el león verifica cada paleta contra la ejecución por etapas y exige el mismo resultado final con presupuesto de dos pasos. El tiempo de esta prueba todavía no controla la duración de la caída en la campaña.
 
+### Contactos al levantarse después del giro
+
+`ImpactSequence::advance` acepta una vista de contactos válida durante la llamada. Si los vecinos se mueven entre pasos, el productor debe suministrar una vista actualizada por paso. `contacts()` conserva el último resultado de la subida con clip hasta reiniciar o fallar. La vía genérica solo aplica el apoyo vertical. `project()` traslada el origen y compensa las matrices para conservar la pose. La pared del ensayo se genera a partir de la envolvente del modelo. La conexión con muros y vecinos reales de campaña sigue pendiente.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

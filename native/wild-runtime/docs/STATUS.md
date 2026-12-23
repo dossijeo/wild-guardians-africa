@@ -254,6 +254,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **133 · Vencimiento de giro.** Un impacto sobre el león alcanzó el límite de giro sin forzar el reloj. Tras 301 pasos de caída y 210 de giro, la secuencia completó 114 de recuperación alternativa con dos cadencias. El mayor cambio al enlazar matrices mundiales fue 3,02e-6 o menor. Pasaron 53 CTest y las 105 referencias D3D12 más la vista de incursión. Los 30 PNG de giro cubren la vía alineada.
 
-**Siguiente lote.** Pasar los contactos a la subida posterior al giro y comprobar la corrección del origen del dibujo.
+**134 · Contactos durante la subida.** La secuencia acepta obstáculos y vecinos prestados. Una pared de prueba colocada junto al contorno de cada animal corrigió entre 161 y 243 de los 243 pasos según especie. La sombra acompañó la corrección sin desplazar de nuevo las matrices en mundo. Pasaron 53 CTest, 105 hashes y la vista de incursión.
+
+**Siguiente lote.** Observar en el host de campaña el instante de toma de control físico y su relación con el último estado lógico antes de contactar.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

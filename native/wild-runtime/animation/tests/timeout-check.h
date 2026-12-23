@@ -100,6 +100,8 @@ inline void checkTimeout(const MotionAsset &asset, const physics::ColliderAsset 
     }
     require(sequence->complete() && sequence->phase() == motion::ImpactPhase::complete && sequence->generic(),
             "generic did not finish in 114 ticks");
+    require(!sequence->contacts() && !irregular->contacts() && !player->contacts(),
+            "Generic published authored contacts");
     const auto result = sequence->actorPalette();
     require(result.count <= scratch.size(), "projection capacity");
     const auto projected = sequence->project(surface, nullptr, scratch.data(), scratch.size());

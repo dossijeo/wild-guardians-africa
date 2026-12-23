@@ -17,6 +17,7 @@
 #include "count-new.h"
 #include "limb-ik-check.h"
 #include "timeout-check.h"
+#include "sequence-contact-check.h"
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -62,6 +63,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
         animation::checkTimeout(asset, colliders, recovery, recoverySupport, pose, terrain,
                                 physics::Hit{0., {2.35, .7, 3.2}, {0., 0., -1.}, 0., 1.});
     const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
+    animation::checkSequenceContacts(asset, colliders, recovery, recoverySupport, support, pose, terrain,
+                                     hit);
     auto rollA = std::make_unique<motion::RollSession>(asset, recovery);
     auto rollB = std::make_unique<motion::RollSession>(asset, recovery);
     auto launch = std::make_unique<motion::ImpactLaunch>(asset, colliders);

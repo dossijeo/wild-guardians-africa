@@ -42,7 +42,8 @@ class ImpactSequence {
         return true;
     }
     bool advance(std::chrono::nanoseconds dt, unsigned budget, physics::TerrainView terrain,
-                 animation::Surface surface, void *context, bool blocked = false) noexcept {
+                 animation::Surface surface, void *context, bool blocked = false,
+                 const RiseContacts *contacts = nullptr) noexcept {
         if (phase_ == ImpactPhase::empty || phase_ == ImpactPhase::failed || dt.count() < 0 || !surface)
             return fail();
         if (phase_ == ImpactPhase::complete)
@@ -90,7 +91,7 @@ class ImpactSequence {
                 }
                 ++rollTicks_;
             } else if (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic) {
-                if (!roll_.riseStep(surface, context)) {
+                if (!roll_.riseStep(surface, context, contacts)) {
                     ok = false;
                     return false;
                 }
@@ -116,6 +117,11 @@ class ImpactSequence {
     bool generic() const noexcept { return generic_; }
     unsigned fallTicks() const noexcept { return fallTicks_; }
     unsigned rollTicks() const noexcept { return rollTicks_; }
+    const physics::ContactResult *contacts() const noexcept {
+        return (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::complete) && !generic_
+                   ? roll_.contacts()
+                   : nullptr;
+    }
     ActorPalette actorPalette() const noexcept {
         if (!id_)
             return {};
@@ -132,16 +138,37 @@ class ImpactSequence {
     ActorPalette project(animation::Surface surface, void *context, JointMatrix *scratch,
                          std::size_t capacity) const noexcept {
         const auto row = actorPalette();
-        if (!row.data || phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic ||
-            phase_ == ImpactPhase::complete)
+        if (!row.data)
             return row;
-        if (!scratch || capacity < row.count || !surface)
+        std::array<double, 3> origin{};
+        if (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic ||
+            phase_ == ImpactPhase::complete) {
+            const auto *contact = contacts();
+            if (!contact || (contact->shift.x == 0 && contact->shift.z == 0))
+                return row;
+            if (!surface)
+                return {};
+            origin = {row.origin[0] + contact->shift.x, 0, row.origin[2] + contact->shift.z};
+            if (!std::isfinite(origin[0]) || !std::isfinite(origin[2]))
+                return {};
+            try {
+                origin[1] = surface(context, origin[0], origin[2]);
+            } catch (...) {
+                return {};
+            }
+            if (!std::isfinite(origin[1]))
+                return {};
+        } else {
+            if (!surface)
+                return {};
+            const auto &bodies = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
+            Transform root{};
+            if (!rollRoot(fall_.standing(), launch_.frame(), bodies[0].pose, 0., surface, context, root))
+                return {};
+            origin = {root.v[0], root.v[1], root.v[2]};
+        }
+        if (!scratch || capacity < row.count)
             return {};
-        const auto &bodies = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
-        Transform root{};
-        if (!rollRoot(fall_.standing(), launch_.frame(), bodies[0].pose, 0., surface, context, root))
-            return {};
-        const std::array<double, 3> origin{root.v[0], root.v[1], root.v[2]};
         for (std::size_t i = 0; i < row.count; ++i) {
             scratch[i] = row.data[i];
             for (int k = 0; k < 3; ++k) {

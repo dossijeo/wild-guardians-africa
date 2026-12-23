@@ -78,6 +78,9 @@ class RollPlayer {
     }
     const RollSession &session() const noexcept { return session_; }
     bool generic() const noexcept { return generic_; }
+    const physics::ContactResult *contacts() const noexcept {
+        return state_ == State::rising && !generic_ && view_.bones ? ground_.contacts() : nullptr;
+    }
     ActorPalette actorPalette(std::uint64_t id) const noexcept {
         if (!id || !view_.bones)
             return {};
@@ -119,7 +122,8 @@ class RollPlayer {
         view_ = fallback ? genericRise_.view() : ground_.view();
         return true;
     }
-    bool riseStep(animation::Surface surface, void *context) noexcept {
+    bool riseStep(animation::Surface surface, void *context,
+                  const RiseContacts *contacts = nullptr) noexcept {
         view_ = {};
         if (state_ != State::rising || !surface || riseTicks_ >= (generic_ ? 114u : 243u))
             return fail();
@@ -132,7 +136,7 @@ class RollPlayer {
             return true;
         }
         if (!recovery_.sampleRise(double(next) / 60) ||
-            !ground_.sample(recovery_.view(), double(next) / 60, surface, context))
+            !ground_.sample(recovery_.view(), double(next) / 60, surface, context, contacts))
             return fail();
         riseTicks_ = next;
         view_ = ground_.view();
