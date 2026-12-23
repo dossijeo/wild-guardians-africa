@@ -186,6 +186,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **99 · De caída física a recuperación.** Pasaron 28 pruebas CTest y cinco recorridos con modelos reales. Cada recorrido enlazó 150 pasos de caída y 243 de recuperación a 60 Hz. Las matrices de piel coincidieron al cambiar de fase y al volver al instante inicial. Al terminar, la diferencia máxima respecto a la postura de pie fue inferior a 4,77 × 10⁻⁷ por componente. No se registraron llamadas a `new` ni `new[]` en el recorrido tras reservar los búferes. El ensayo usa un plano y evalúa las matrices en CPU.
 
-**Siguiente lote.** Ajustar la cadera al relieve y medir el apoyo al levantarse. Quedan la ropa, los obstáculos y el control de varias instancias en juego.
+**100 · Apoyo al levantarse en C++.** Las cinco especies recuperan el equilibrio sobre un plano y una pendiente tras una caída física. En 244 muestras por superficie y especie, la diferencia máxima entre el despeje medido y el objetivo fue inferior a 6,2 × 10⁻⁸ m, sin llamadas a new ni new[] en el tramo medido. Pasaron 29 pruebas de CTest y el control con los modelos reales. Los cinco bancos de apoyo de marcha conservan sus hashes. Esta prueba mide el apoyo en CPU y todavía no muestra la recuperación dentro de la partida.
+
+**Siguiente lote.** Resolver el contacto de las prendas durante la recuperación. Siguen pendientes los obstáculos, las demás bestias y la reproducción en D3D12.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

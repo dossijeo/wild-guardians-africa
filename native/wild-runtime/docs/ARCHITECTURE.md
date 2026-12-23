@@ -418,6 +418,12 @@ Para cada segmento se elige el vértice con menor distancia vertical y se calcul
 
 El propietario decide cuándo iniciar la recuperación y aporta el tiempo de simulación. Las vistas son prestadas hasta el siguiente cambio de estado. Los errores invalidan la vista y permiten volver a intentar la operación. La raíz y el modelo conservan la transformación del inicio. Aún falta adaptar el apoyo al relieve y seguir el desplazamiento del animal.
 
+### Apoyo durante la recuperación
+
+`motion/rise-grounding.h` recibe la pose de `FallRecovery` y una función de altura del terreno independiente del renderizador. Cada recuperación simultánea utiliza su propio espacio de trabajo. Los datos del esqueleto y el banco de puntos son inmutables y deben sobrevivir a ese espacio. El exportador genera `<species>.recovery.wgs1` con las muestras de la malla completa, entre 1174 y 1857 puntos por especie. La ejecución C++ no requiere el exportador.
+
+Se registra en tiempo cero el despeje mínimo inicial sin alterar la pose. En las muestras siguientes la pendiente se calcula a 60 cm a cada lado de la cadera. Su inclinación se limita a 0,35 radianes y se atenúa a lo largo de la animación. El objetivo de despeje converge a 1 cm en 650 ms, o en 150 ms si el animal empieza bajo la superficie. La corrección vertical se transforma al espacio local del padre. `view()` y `palette()` se prestan hasta la siguiente muestra o reinicio. Si falta altura válida, ambas salidas se invalidan y el consumidor puede reintentar sin perder el despeje inicial. La prueba sobre dos superficies usa el mismo medidor para comprobar el resultado, con un control sintético independiente de las transformaciones y el objetivo.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

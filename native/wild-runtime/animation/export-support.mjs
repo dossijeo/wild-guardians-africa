@@ -73,36 +73,38 @@ for (const species of ['warthog', 'hyena', 'buffalo', 'lion', 'rhino']) {
     }
     return points;
   }
-  const ground = collect(prepared.ground),
-    feet = collect(prepared.feet),
-    name = Buffer.from(species, 'ascii');
-  if (!/^[a-z]{1,32}$/.test(species)) throw Error('Invalid species');
-  const size = 24 + name.length + 36 * (ground.length + feet.length);
-  if (!Number.isSafeInteger(size) || size > 8 * 1024 * 1024) throw Error('WGS1 exceeds 8 MiB');
-  const result = Buffer.allocUnsafe(size);
-  result.write('WGS1', 0, 'ascii');
-  result.writeUInt32LE(size, 4);
-  result.writeUInt32LE(base.joints.length, 8);
-  result.writeUInt32LE(ground.length, 12);
-  result.writeUInt32LE(feet.length, 16);
-  result.writeUInt32LE(name.length, 20);
-  name.copy(result, 24);
-  let p = 24 + name.length;
-  for (const row of [...ground, ...feet]) {
-    for (const v of row.xyz) {
-      result.writeFloatLE(v, p);
-      p += 4;
+  const name = Buffer.from(species, 'ascii');
+  function writeSupport(ground, feet, suffix) {
+    if (!/^[a-z]{1,32}$/.test(species)) throw Error('Invalid species');
+    const size = 24 + name.length + 36 * (ground.length + feet.length);
+    if (!Number.isSafeInteger(size) || size > 8 * 1024 * 1024) throw Error('WGS1 exceeds 8 MiB');
+    const result = Buffer.allocUnsafe(size);
+    result.write('WGS1', 0, 'ascii');
+    result.writeUInt32LE(size, 4);
+    result.writeUInt32LE(base.joints.length, 8);
+    result.writeUInt32LE(ground.length, 12);
+    result.writeUInt32LE(feet.length, 16);
+    result.writeUInt32LE(name.length, 20);
+    name.copy(result, 24);
+    let p = 24 + name.length;
+    for (const row of [...ground, ...feet]) {
+      for (const v of row.xyz) {
+        result.writeFloatLE(v, p);
+        p += 4;
+      }
+      for (const j of row.joints) {
+        result.writeUInt16LE(j, p);
+        p += 2;
+      }
+      for (const w of row.weights) {
+        result.writeFloatLE(w, p);
+        p += 4;
+      }
     }
-    for (const j of row.joints) {
-      result.writeUInt16LE(j, p);
-      p += 2;
-    }
-    for (const w of row.weights) {
-      result.writeFloatLE(w, p);
-      p += 4;
-    }
+    if (p !== size) throw Error('WGS1 size mismatch');
+    writeFileSync(join(out, species + suffix + '.wgs1'), result);
+    console.log(species + suffix, 'ground', ground.length, 'feet', feet.length, 'bytes', size);
   }
-  if (p !== size) throw Error('WGS1 size mismatch');
-  writeFileSync(join(out, species + '.wgs1'), result);
-  console.log(species, 'ground', ground.length, 'feet', feet.length, 'bytes', size);
+  writeSupport(collect(prepared.ground), collect(prepared.feet), '');
+  writeSupport(collect(prepared.samples), [], '.recovery');
 }

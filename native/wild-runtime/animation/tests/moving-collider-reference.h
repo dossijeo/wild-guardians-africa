@@ -3,6 +3,7 @@
 #include "ragdoll-data.h"
 #include "launch-reference.h"
 #include "fall-recovery-reference.h"
+#include "motion-file.h"
 #include <json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -49,7 +50,8 @@ inline void checkMovingColliders(const animation::MotionAsset &asset, const anim
     require(before == newCalls, "Moving fit allocated");
     std::cout << asset.species << " fitted ";
     const auto launch = checkLaunch(frame, links, ragdollSpecs, fittedRef, newCalls, &out);
-    checkFallRecovery(asset, recovery, links, frame, launch, pose, newCalls);
+    const auto support = animation::loadSupportFile(path.parent_path() / (asset.species + ".recovery.wgs1"));
+    checkFallRecovery(asset, recovery, support, links, frame, launch, pose, newCalls);
     double worst = 0;
     auto compare = [&](double v, double want) {
         const double delta = std::abs(v - want);

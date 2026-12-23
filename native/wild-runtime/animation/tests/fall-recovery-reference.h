@@ -1,5 +1,6 @@
 #pragma once
 #include "../../motion/fall-recovery.h"
+#include "../../motion/rise-grounding.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -9,12 +10,14 @@
 
 namespace wild::physics {
 inline void checkFallRecovery(const animation::MotionAsset &asset, const animation::RecoveryClip &clip,
-                              const Links &links, const BodyFrame &frame, const FittedLaunch &fitted,
+                              const animation::SupportAsset &support, const Links &links,
+                              const BodyFrame &frame, const FittedLaunch &fitted,
                               const motion::PoseView &standing, const std::size_t &newCalls) {
     motion::FallRecovery player(asset, links, clip);
     std::vector<motion::Matrix> scratch(asset.rig.nodeCount());
     std::vector<motion::JointMatrix> palette(asset.rig.jointCount()), fallen(palette.size()),
         atZero(palette.size()), upright(palette.size());
+    motion::RiseGrounding ground(asset, clip, support);
     const auto mark = newCalls;
     if (player.sampleRise(0) || player.view().bones)
         throw std::runtime_error("Unbound recovery accepted");
@@ -90,6 +93,49 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
     const double jumpError = delta(palette, atZero);
     if (jumpError > 1e-4)
         throw std::runtime_error("Rise capture changed after time jump");
+    double groundingError = 0;
+    for (double slope : {0., 1.}) {
+        ground.reset();
+        struct Terrain {
+            double base, slope;
+        } terrain{plane.height, slope};
+        auto surface = [](void *ctx, double x, double z) {
+            const auto &t = *static_cast<Terrain *>(ctx);
+            return t.base + t.slope * (.12 * (x - 3) - .08 * (z + 4));
+        };
+        auto invalid = [](void *, double, double) { return std::numeric_limits<double>::quiet_NaN(); };
+        if (ground.sample(player.view(), .1, surface, &terrain) ||
+            ground.sample(player.view(), 0, invalid, nullptr) || ground.palette())
+            throw std::runtime_error("Invalid ground binding accepted");
+        double entry = 0;
+        for (int tick = 0; tick <= 243; tick++) {
+            const double age = tick / 60.;
+            if (!player.sampleRise(age))
+                throw std::runtime_error("Rise resample failed");
+            const auto raw = player.view();
+            const auto hip = raw.bones[clip.hip].v;
+            if (tick == 30 &&
+                (ground.sample(raw, age, invalid, nullptr) || ground.view().bones || ground.palette()))
+                throw std::runtime_error("Stale output after terrain failure");
+            if (!ground.sample(raw, age, surface, &terrain) || !ground.palette() ||
+                raw.bones[clip.hip].v != hip)
+                throw std::runtime_error("Grounded rise failed or mutated input");
+            eval(ground.view(), palette);
+            if (delta(palette, ground.palette()) != 0 || (!tick && delta(atZero, palette) != 0))
+                throw std::runtime_error("Grounded palette mismatch");
+            double actual;
+            if (!motion::riseClearance(support, palette.data(), palette.size(),
+                                       {raw.root.v[0], raw.root.v[1], raw.root.v[2]}, surface, &terrain,
+                                       actual))
+                throw std::runtime_error("Invalid final clearance");
+            if (!tick)
+                entry = actual;
+            const auto error = std::abs(actual - motion::riseTarget(entry, age));
+            if (error > 1e-4)
+                throw std::runtime_error("Grounded clearance error " + std::to_string(error));
+            groundingError = std::max(groundingError, error);
+        }
+    }
     player.reset();
     if (player.view().bones || player.follow(bodies) || player.sampleRise(0))
         throw std::runtime_error("Stale pose after reset");
@@ -98,6 +144,6 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
     if (newCalls != mark)
         throw std::runtime_error("Fall recovery allocated");
     std::cout << "fallRecovery continuity=" << continuity << " standing=" << finalError
-              << " timeJump=" << jumpError << " newCalls=0\n";
+              << " groundingError=" << groundingError << " timeJump=" << jumpError << " newCalls=0\n";
 }
 } // namespace wild::physics
