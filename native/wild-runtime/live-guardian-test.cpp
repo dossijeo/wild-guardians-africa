@@ -4,6 +4,12 @@
 #include <filesystem>
 #include "live-pipe.h"
 #include "motion/live-hit.h"
+#include "motion/live-animal.h"
+#include "motion/animal-sampler.h"
+#include "motion/impact-launch.h"
+#include "animation/motion-file.h"
+#include "physics/fall.h"
+#include "world-frame.h"
 #include <json.hpp>
 #include <charconv>
 #include <cmath>
@@ -54,9 +60,61 @@ static std::uint64_t numericId(const std::string &id) {
     check(p.ec == std::errc{} && p.ptr == id.data() + id.size() && value > 0, "Invalid animal id");
     return value;
 }
+static void checkNativeLaunch(const std::string &snapshot, const std::filesystem::path &packs,
+                              const Json &row, double at, const wild::motion::LiveHit &hit) {
+    using namespace wild;
+    WorldActor actor;
+    check(motion::decodeLiveAnimal(row, at, actor) && actor.sampleId == hit.id, "Native launch identity");
+    const auto saved = Json::parse(snapshot);
+    check(saved.at("seed") == "712" && saved.at("biome") == "sabana", "Unexpected terrain fixture");
+    Campaign campaign;
+    campaign.seed = "712";
+    campaign.biome = 0;
+    campaign.culture = 0;
+    campaign.snapshot = snapshot;
+    WorldFrame frame = generateWorld(campaign);
+    auto surface = [](void *ctx, double x, double z) -> double {
+        return static_cast<const WorldFrame *>(ctx)->heightAt(static_cast<float>(x), static_cast<float>(z));
+    };
+    auto asset = animation::loadMotionFile(packs / (actor.model + ".wgm2"));
+    auto support = animation::loadSupportFile(packs / (actor.model + ".wgs1"));
+    const auto bytes =
+        animation::motion_file_detail::readBounded(packs / (actor.model + ".wgc1"), 72 + 32 + 4096 * 36);
+    const auto colliders = physics::readColliders(bytes.data(), bytes.size());
+    motion::AnimalSampler sampler(asset, support);
+    motion::ImpactHistory history;
+    check(at >= hit.key && at < hit.hit.at && hit.hit.at - at <= .051, "Missing pre-contact sample");
+    check(sampler.sampleAction(actor.sampleId, motion::actionName(actor.clip), actor.time, actor.x, actor.z,
+                               actor.yaw, surface, &frame, &history, &hit.hit, at, hit.radius, hit.key),
+          "Native launch pose failed");
+    const auto pose = sampler.launchPose();
+    check(pose.bones && pose.count, "Native launch pose missing");
+    motion::ImpactLaunch launch(asset, colliders);
+    check(launch.prepare(pose, hit.hit, actor.yaw) && launch.ready(), "Native launch preparation failed");
+    physics::Bodies bodies{};
+    check(physics::startFall(launch.fitted(), bodies), "Native launch start failed");
+    std::vector<physics::TerrainTile> tiles;
+    for (const auto &chunk : frame.chunks)
+        tiles.push_back({chunk.cx, chunk.cz, chunk.heights.data(), chunk.heights.size()});
+    const physics::TerrainView terrain{tiles.data(), tiles.size()};
+    physics::BodySnapshot first{}, last{};
+    check(physics::fallSnapshot(bodies, first), "Initial native fall snapshot failed");
+    for (int i = 0; i < 23; ++i)
+        check(physics::terrainStep(bodies, launch.fitted(), terrain, {0, -9.81, 0}),
+              "Native fall step failed");
+    check(physics::fallSnapshot(bodies, last), "Final native fall snapshot failed");
+    bool moved = false;
+    for (std::size_t i = 0; i < first.size(); ++i)
+        for (int k = 0; k < 3; ++k) {
+            check(std::isfinite(last[i].center[k]), "Nonfinite native fall");
+            moved |= std::abs(last[i].center[k] - first[i].center[k]) > 1e-8;
+        }
+    check(moved, "Native fall did not move");
+    std::cout << "native_fall id=" << hit.id << " steps=23\n";
+}
 int main(int argc, char **argv) {
     try {
-        check(argc == 2, "Usage: live-guardian-test <snapshot.json>");
+        check(argc == 3, "Usage: live-guardian-test <snapshot.json> <packs>");
         SDL_SetMainReady();
         check(SDL_Init(0), "SDL initialization failed");
         std::ifstream in(std::filesystem::u8path(argv[1]), std::ios::binary);
@@ -81,6 +139,9 @@ int main(int argc, char **argv) {
             }
         check(!target.empty(), "No eligible animal");
         const auto id = numericId(target);
+        check(id == 2599, "Unexpected target for native launch");
+        Json lastBefore = nativeActor(b, target);
+        double lastBeforeTime = b.at("elapsed").get<double>();
         const Json command = {{"action", "attack"}, {"targetId", target}};
         a = request(standard, command);
         b = request(native, command);
@@ -108,6 +169,10 @@ int main(int argc, char **argv) {
             check(std::abs(a.at("elapsed").get<double>() - b.at("elapsed").get<double>()) < 1e-8,
                   "Evolution elapsed mismatch");
             const double age = b.at("elapsed").get<double>() - hit.hit.at;
+            if (age < 0) {
+                lastBefore = nativeActor(b, target);
+                lastBeforeTime = b.at("elapsed").get<double>();
+            }
             before |= age < 0;
             during |= age >= 0 && age < .16;
             after = age > 1.1;
@@ -148,6 +213,7 @@ int main(int argc, char **argv) {
                   << " final=" << b.at("elapsed") << '\n';
         standard.close();
         native.close();
+        checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit);
         SDL_Quit();
         return 0;
     } catch (const std::exception &error) {

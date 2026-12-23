@@ -4,14 +4,17 @@
 #include <cmath>
 
 namespace wild::motion {
+// Optional lift output is a scalar for the single-actor path.
 inline bool sampleGrounded(const Playback *actors, const animation::SupportAsset *const *supports,
                            std::size_t count, animation::Surface surface, void *context, PoseArena &arena,
-                           PaletteBatch &batch) noexcept {
+                           PaletteBatch &batch, double *totalLift = nullptr) noexcept {
     auto fail = [&]() noexcept {
         arena.reset();
         batch.reset();
         return false;
     };
+    if (totalLift && count != 1)
+        return fail();
     if (count && (!actors || !supports || !surface))
         return fail();
     if (!samplePlayback(actors, count, arena, batch))
@@ -27,6 +30,8 @@ inline bool sampleGrounded(const Playback *actors, const animation::SupportAsset
             !std::isfinite(lift.ground) || !std::isfinite(lift.terrain) || lift.ground < 0 ||
             lift.terrain < 0 || !batch.elevate(i, lift.ground + lift.terrain))
             return fail();
+        if (totalLift)
+            totalLift[i] = lift.ground + lift.terrain;
     }
     return true;
 }

@@ -232,6 +232,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **122 · Golpes en la sesión nativa opcional.** La campaña envía los datos de contacto y el reloj a C++ mientras el animal carezca de dueño físico. El muestreador usa un historial por identidad. Dos series sintéticas de impactos sobre seis jabalíes verificaron aislamiento, reordenación, expiración y recuperación de identidades. El muestreo en caliente no llamó a new ordinario en el hilo medido. Al atacar de verdad a animal-2599 desde el guardado de Sabana, la autoridad tomó el control al llegar el contacto. Las 23 publicaciones físicas coincidieron con la ruta estándar y ninguna aplicó una segunda reacción. La caída sigue dependiendo de la física anterior. Pasaron 48/48 CTest, las 75 comparaciones de imágenes y la vista integrada sin golpe.
 
-**Siguiente lote.** Construir el arranque de caída C++ desde la acción y el impacto reales usando las mallas del modelo. Contrastar la pose inicial y la evolución antes de cambiar quién controla el cuerpo.
+**123 · De la pose al inicio de la caída.** En C++ se reconstruyó el lanzamiento de animal-2599 con la última acción recibida antes del contacto, el golpe aceptado y el terreno de Sabana. Los 14 cuerpos evolucionaron durante 23 pasos a 60 Hz en una prueba separada. No hay equivalencia demostrada con Rapier ni sustitución del control físico de campaña. Las cinco especies pasaron 80 comparaciones de pose al caminar y correr en pendiente y no se detectaron llamadas a new ordinario en ese bucle. Pasaron 49/49 CTest, las 75 comparaciones de imagen y la vista integrada.
+
+**Siguiente lote.** Enlazar ese lanzamiento con caída y recuperación en C++ y comprobar que el paso fijo produce las mismas poses con distintas cadencias de presentación.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

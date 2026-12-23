@@ -540,6 +540,12 @@ En la ruta opcional de animales, la campaña proyecta dirección, punto, suelo, 
 
 `AnimalDraw` reserva una sola tabla de 128 historiales de rotación al abrirse, unos 645 KiB adicionales. Las etiquetas de identidad y especie se recorren por separado, sin copiar la tabla al preparar cada cuadro. Un error de preparación descarta el lote y sus etiquetas. La baja de un animal, el cambio de especie o la transferencia a física retiran la etiqueta, y el siguiente ocupante reinicia el historial al adquirirla. La espera de un recurso conserva la ruta de animación horneada.
 
+### Arranque de caída desde una acción real
+
+`AnimalSampler::launchPose()` presta la pose local hasta la siguiente muestra. Solo se ofrece tras una acción resuelta correctamente sin reacción activa. La elevación de suelo y patas ya calculada se incluye en el modelo. El león conserva la corrección de la columna. La prueba reconstruye las matrices de deformación y contrasta cada componente con una tolerancia absoluta de 0,00002.
+
+`ImpactLaunch` evalúa esa pose, captura los 14 segmentos y ajusta los volúmenes del modelo. Usa la dirección e intensidad del golpe, la masa de la especie, escala uniforme, orientación y velocidad previa cero. La preparación reutiliza el espacio reservado en el constructor. Solo se puede leer el resultado si `ready()` es verdadero. Debe permanecer sin cambios mientras una recuperación lo use. El ensayo parte de la última muestra observada antes del contacto, hasta 51 ms antes. Los pasos de física son un cálculo aparte y no corresponden uno a uno a las publicaciones de la campaña.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

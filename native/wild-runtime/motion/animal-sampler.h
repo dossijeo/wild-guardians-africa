@@ -21,18 +21,30 @@ class AnimalSampler {
     PoseArena arena_;
     PaletteBatch batch_;
     ImpactPose impact_;
+    PoseView launch_{};
 
     bool renderPlayback(const Playback &playback, const physics::Response *reaction, double key,
-                        animation::Surface surface, void *context, ImpactHistory *history,
-                        bool useImpact) noexcept {
+                        animation::Surface surface, void *context, ImpactHistory *history, bool useImpact,
+                        bool wantLaunch = false) noexcept {
         const auto *local = playback.walk ? walkScratch_.data() : nullptr;
         if (!reaction) {
             const animation::SupportAsset *supports[] = {&support_};
-            if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_))
+            double lift = 0;
+            if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_,
+                                wantLaunch ? &lift : nullptr))
                 return false;
-            if (useImpact && !impact_.prepare(playback.id, arena_.view(playback.id), local,
-                                              animation::lionSpine, nullptr, 0, history))
+            if ((useImpact || (wantLaunch && local)) &&
+                !impact_.prepare(playback.id, arena_.view(playback.id), local, animation::lionSpine, nullptr,
+                                 0, history))
                 return false;
+            if (wantLaunch) {
+                launch_ = (useImpact || local) ? impact_.view() : arena_.view(playback.id);
+                launch_.model.v[1] += lift;
+                if (!std::isfinite(launch_.model.v[1])) {
+                    launch_ = {};
+                    return false;
+                }
+            }
         } else {
             if (!samplePlayback(&playback, 1, arena_, batch_))
                 return false;
@@ -84,6 +96,7 @@ class AnimalSampler {
     bool sample(const AnimalState &animal, double elapsed, animation::Surface surface, void *context,
                 const physics::Hit *hit = nullptr, double radius = .7,
                 std::optional<double> key = {}) noexcept {
+        launch_ = {};
         arena_.reset();
         batch_.reset();
         if (!surface || !std::isfinite(animal.x) || !std::isfinite(animal.z))
@@ -122,6 +135,7 @@ class AnimalSampler {
                       double heading, animation::Surface surface, void *context,
                       ImpactHistory *history = nullptr, const physics::Hit *hit = nullptr, double elapsed = 0,
                       double radius = .7, std::optional<double> key = {}) noexcept {
+        launch_ = {};
         arena_.reset();
         batch_.reset();
         if (!id || name.empty() || !surface || !std::isfinite(time) || time < 0 || !std::isfinite(x) ||
@@ -171,18 +185,22 @@ class AnimalSampler {
                 playback.walk = &lion_;
             if (!renderPlayback(playback, status == physics::ImpactResult::Active ? &reaction : nullptr,
                                 hit ? key.value_or(hit->at) : 0, surface, context, history,
-                                history != nullptr)) {
+                                history != nullptr, status == physics::ImpactResult::Inactive)) {
+                launch_ = {};
                 arena_.reset();
                 batch_.reset();
                 return false;
             }
             return true;
         } catch (...) {
+            launch_ = {};
             arena_.reset();
             batch_.reset();
             return false;
         }
     }
+    // Available only after a successful ordinary sampleAction; invalidated by the next call.
+    PoseView launchPose() const noexcept { return launch_; }
     // Borrowed until the next sample (including a failed sample) or destruction.
     ActorPalette actorPalette() const noexcept {
         if (batch_.size() != 1 || !batch_.data() || !batch_.count(0))
