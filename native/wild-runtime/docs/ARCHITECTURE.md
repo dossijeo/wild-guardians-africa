@@ -522,6 +522,8 @@ AnimalBank lee WGM2 y WGS1 por especie en segundo plano, con una carga en curso 
 
 La transición inicial consume entradas incluso con movimiento reducido. La prueba deja avanzar el reloj de presentación antes de enviar G y mantiene a cero el delta de campaña. Tras recibir el estado inicial y completar los recursos, centra la cámara en el primer animal. Compara dos lecturas del mismo cuadro y una tercera con los animales muestreados omitidos solo del dibujo. Esa diferencia acredita la contribución del grupo al encuadre. El control de dos cámaras de `wild-raid-motion-test` verifica la contribución individual de los seis actores por separado.
 
+Tras comprobar la restauración exacta de la imagen, el control integrado alimenta el mundo con deltas de 1/60 s. Exige avance en dos publicaciones, al menos 0,08 s en el reloj del juego, identidad y tamaño de las seis paletas, variación de matrices y un cambio visible en el conjunto de la escena. El PNG opcional sigue correspondiendo al cuadro inicial.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

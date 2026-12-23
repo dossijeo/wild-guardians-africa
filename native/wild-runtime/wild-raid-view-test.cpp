@@ -17,6 +17,7 @@
 #include "animation/tests/raid-campaign.h"
 #include "animation/tests/raid-surface.h"
 #include "animation/tests/count-new.h"
+#include "animation/tests/raid-motion-check.h"
 
 struct RaidViewProbe {
     // Same camera operation as choosing a threat. Keep the saved attack in view.
@@ -52,8 +53,8 @@ struct RaidViewProbe {
         if (!ok)
             throw std::runtime_error("Measured update failed: " + view.renderer.error);
         const double ms = std::chrono::duration<double, std::milli>(end - start).count();
-        std::printf("RAID_UPDATE repeats=256 calls=%zu bytes=%zu elapsed_ms=%.3f\n",
-                    measuredCalls, measuredBytes, ms);
+        std::printf("RAID_UPDATE repeats=256 calls=%zu bytes=%zu elapsed_ms=%.3f\n", measuredCalls,
+                    measuredBytes, ms);
         if (measuredCalls != 0)
             throw std::runtime_error("Resident actor updates allocated");
     }
@@ -102,6 +103,18 @@ struct RaidViewProbe {
             throw std::runtime_error(view.renderer.error);
         }
         surface.submit(cmd, view.renderer);
+    }
+    static double campaignTime(const WorldView &view) { return view.card.game.time; }
+    static int campaignDay(const WorldView &view) { return view.card.game.day; }
+    static void startMotion(const WorldView &view, raid_test::MotionCheck &check,
+                            const std::vector<unsigned char> &data) {
+        if (!ready(view))
+            throw std::runtime_error("Motion start requires six animals");
+        check.start(*view.animalDraw->batch(), data);
+    }
+    static void observeMotion(const WorldView &view, raid_test::MotionCheck &check) {
+        if (ready(view))
+            check.observe(*view.animalDraw->batch());
     }
     static bool revealing(const WorldView &view) { return view.reveal.moving(); }
     static void report(const WorldView &view) {
@@ -239,7 +252,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     // Inspect the start publication. Do not accumulate simulation time while
     // waiting for assets. Only the test controls the supplied delta.
     unsigned frames = 0;
-    auto render = [&] {
+    auto render = [&](float delta = 0) {
         if (SDL_GetTicks() >= deadline) {
             RaidViewProbe::report(view);
             throw std::runtime_error("Raid not ready");
@@ -249,7 +262,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             view.event(play, 640, 360);
             sent = true;
         }
-        view.advance(0);
+        view.advance(delta);
         if (auto problem = RaidViewProbe::problem(view); !problem.empty())
             throw std::runtime_error(problem);
         ui.begin();
@@ -308,6 +321,34 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         if (!saved)
             throw std::runtime_error(SDL_GetError());
     }
+    // Restore the exact frozen scene after the visibility-only test.
+    render();
+    if (!RaidViewProbe::ready(view) || data != surface.pixels())
+        throw std::runtime_error("Frozen raid not restored");
+    raid_test::MotionCheck motion;
+    RaidViewProbe::startMotion(view, motion, data);
+    const int initialDay = RaidViewProbe::campaignDay(view);
+    const double initialTime = RaidViewProbe::campaignTime(view);
+    double previous = initialTime;
+    unsigned increments = 0, motionFrames = 0;
+    while (true) {
+        render(1.f / 60);
+        ++motionFrames;
+        if (RaidViewProbe::campaignDay(view) != initialDay)
+            throw std::runtime_error("Raid day changed before clock observation");
+        const double current = RaidViewProbe::campaignTime(view);
+        if (!std::isfinite(current) || current < previous)
+            throw std::runtime_error("Invalid campaign clock");
+        if (current > previous)
+            ++increments;
+        previous = current;
+        RaidViewProbe::observeMotion(view, motion);
+        if (current - initialTime >= .08 && increments >= 2 && RaidViewProbe::ready(view) && motion.changed())
+            break;
+    }
+    motion.finish(surface.pixels());
+    std::printf("RAID_MOTION day=%d initial=%.6f final=%.6f increments=%u frames=%u\n", initialDay,
+                initialTime, previous, increments, motionFrames);
     std::printf("RAID_VIEW frames=%u sampled=6 different=%u hud=%zu\n", frames, different,
                 ui.vertices.size());
 }

@@ -224,6 +224,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **118 · Validación de actores residentes.** En el guardado de seis jabalíes, 256 llamadas consecutivas a `WorldRenderer::update` pasaron de 2.304 reservas y 98.304 bytes solicitados a cero en el contador del hilo. Se probaron identificadores vacíos y duplicados, modelo y clips inválidos y recuperación tras cada rechazo. Pasaron 45 pruebas. Las 75 capturas de referencia y el encuadre integrado conservaron sus hashes. Se midió el método tras calentar los recursos, con la misma entrada, sin incluir el resto del cuadro, la memoria de GPU ni la carga inicial.
 
-**Siguiente lote.** Observar en la incursión integrada los cambios del reloj, las matrices y la imagen al avanzar la campaña.
+**119 · Movimiento de una incursión.** Tras restaurar el encuadre inicial, el control dejó avanzar el día 8 desde 500,262561 hasta 500,429227 segundos en dos actualizaciones de campaña observadas. Se mantuvieron las seis identidades, cambiaron las matrices de cinco jabalíes y 2.458 píxeles variaron al menos cuatro niveles en algún canal RGB. El sexto actor requiere contraste por acción y fase. Pasaron 45 pruebas y se conservaron las 76 imágenes de referencia. El tramo breve usa deltas fijos y lectura de GPU. No permite estimar la cadencia jugable ni el tiempo exacto consumido por cada orden.
+
+**Siguiente lote.** Contrastar las seis acciones durante un tramo continuo, distinguir pausas de animación de fallos de muestreo y medir por separado el coste de presentar y el de recibir novedades de la campaña.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
