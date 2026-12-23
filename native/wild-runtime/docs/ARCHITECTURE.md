@@ -586,6 +586,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `BracePose` copia las dos poses locales con la misma raíz y el mismo modelo. Flexiona el cuerpo y pliega la tela trasera hasta el 42 % de la duración, luego interpola hacia la pose de pie. `LimbIK` opera sobre índices de hueso y recibe objetivos absolutos en mundo. Comprueba la ascendencia de la cadena y solo publica los tres huesos después de resolver posición, peso y orientación. Las pruebas ejercitan brazos y piernas, peso cero y uno, objetivos alcanzables y rechazo de cadenas invertidas o fuera de rango. Quedan pendientes el cálculo de las metas sobre suelo y el enlace desde un giro vencido.
 
+### Recuperación con apoyo de las cuatro extremidades
+
+`GenericRise` copia las poses de inicio y destino y prepara los objetivos de apoyo con `BraceGoals`. Por paso interpola la postura, resuelve los cuatro miembros y aplica con `BraceGround` únicamente la elevación vertical necesaria en la cadera. Las referencias de skin corresponden a las muestras de recuperación de cada especie. Se requieren los cuatro miembros y ambos orígenes iguales. El contador de new ordinario permaneció estable durante el recorrido medido. Las pruebas aún no acreditan equivalencia visual con la recuperación web.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

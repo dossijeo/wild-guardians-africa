@@ -4,6 +4,8 @@
 #include "../../motion/impact-cycle.h"
 #include "../../motion/roll-player.h"
 #include "../../motion/brace-pose.h"
+#include "../../motion/generic-rise.h"
+#include "../../motion/rise-ground.h"
 #include "../../motion/impact-sequence.h"
 #include "../../motion/roll-session.h"
 #include "../../physics/fall-rest.h"
@@ -64,6 +66,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     auto seq = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
     auto irregular = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
     auto brace = std::make_unique<motion::BracePose>(asset, playerLinks);
+    auto generic = std::make_unique<motion::GenericRise>(asset, playerLinks, recoverySupport);
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
@@ -165,6 +168,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     motion::PoseView braceStanding{fallenPose.root, fallenPose.model, standingBones.data(), pose.count};
     motion::PoseView braceFallen{fallenPose.root, fallenPose.model, fallenBones.data(), pose.count};
     require(brace->bind(braceStanding, braceFallen), "brace bind failed");
+    require(generic->start(braceStanding, braceFallen, flat, nullptr), "generic rise start");
+    require(generic->ticks() == 0 && !generic->complete(), "generic age zero");
     require(
         std::memcmp(standingBones.data(), beforeStanding.data(), pose.count * sizeof(motion::Transform)) ==
                 0 &&
@@ -172,6 +177,69 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
         "brace mutated input");
     standingBones[0].v[0] += 100.;
     fallenBones[0].v[0] -= 100.;
+    const auto genericHip = std::find(asset.jointNames.begin(), asset.jointNames.end(), "Hips");
+    require(genericHip != asset.jointNames.end(), "generic Hips missing");
+    const auto hipIndex = static_cast<std::size_t>(genericHip - asset.jointNames.begin());
+    const auto fallenPalette = player->actorPalette(71);
+    const auto entryPalette = generic->actorPalette(71);
+    require(fallenPalette.data && entryPalette.data && hipIndex < fallenPalette.count &&
+                hipIndex < entryPalette.count,
+            "generic entry palette");
+    double entryHipJump = 0.;
+    for (std::size_t k = 0; k < 3; ++k) {
+        const auto delta = entryPalette.origin[k] + entryPalette.data[hipIndex].v[12 + k] -
+                           fallenPalette.origin[k] - fallenPalette.data[hipIndex].v[12 + k];
+        entryHipJump += delta * delta;
+    }
+    entryHipJump = std::sqrt(entryHipJump);
+    require(std::isfinite(entryHipJump), "generic Hips displacement invalid");
+    const auto root = generic->view().root.v;
+    auto verifyRise = [&](animation::Surface surface = flat) {
+        const auto v = generic->view();
+        const auto p = generic->actorPalette(71);
+        require(v.bones && v.count == pose.count && v.root.v == root && p.data && p.count && p.id == 71,
+                "generic pose or root invalid");
+        for (std::size_t i = 0; i < v.count; ++i)
+            for (double n : v.bones[i].v)
+                require(std::isfinite(n), "generic bone nonfinite");
+        for (std::size_t i = 0; i < p.count; ++i)
+            for (float n : p.data[i].v)
+                require(std::isfinite(n), "generic matrix nonfinite");
+        double clearance = 0.;
+        require(
+            motion::riseClearance(recoverySupport, p.data, p.count, p.origin, surface, nullptr, clearance) &&
+                clearance >= .01 - 1e-5,
+            "generic support clearance");
+    };
+    verifyRise();
+    for (unsigned i = 1; i <= 114; ++i) {
+        require(generic->step(flat, nullptr) && generic->ticks() == i, "generic rise tick");
+        verifyRise();
+        if (i < 114)
+            require(!generic->complete(), "generic rise ended early");
+    }
+    require(generic->complete(), "generic rise did not finish");
+    require(standingBones[0].v[0] == beforeStanding[0].v[0] + 100. &&
+                fallenBones[0].v[0] == beforeFallen[0].v[0] - 100.,
+            "generic mutated borrowed input");
+    standingBones = beforeStanding;
+    fallenBones = beforeFallen;
+    require(generic->start(braceStanding, braceFallen, flat, nullptr) && generic->ticks() == 0,
+            "generic restart");
+    require(!generic->step(nullptr, nullptr) && !generic->view().bones && !generic->actorPalette(71).data,
+            "generic error exposed stale pose");
+    require(generic->start(braceStanding, braceFallen, flat, nullptr) && generic->ticks() == 0,
+            "generic restart after error");
+    require(generic->start(braceStanding, braceFallen, slope, nullptr), "generic slope start");
+    verifyRise(slope);
+    auto missing = [](void *, double, double) { return std::numeric_limits<double>::quiet_NaN(); };
+    require(!generic->step(missing, nullptr) && generic->ticks() == 0 && !generic->actorPalette(71).data,
+            "generic consumed failed surface");
+    for (unsigned i = 1; i <= 114; ++i) {
+        require(generic->step(slope, nullptr) && generic->ticks() == i, "generic slope step");
+        verifyRise(slope);
+    }
+    require(generic->complete(), "generic slope not complete");
     auto nearTransform = [](const motion::Transform &a, const motion::Transform &b, double limit) {
         double direct = 0., inverse = 0.;
         for (std::size_t k = 0; k < 10; ++k) {
@@ -334,6 +402,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(seq->start(71, restartPose, hit, 0.) && seq->phase() == motion::ImpactPhase::falling,
             "sequence did not restart after error");
     require(allocation_test::calls == before, "cycle tick allocated");
+    std::cout << asset.species << " generic_entry_hips_jump=" << entryHipJump << "\n";
     std::cout << asset.species << " player_roll_ticks=" << playerTicks << " max_world_joint_jump=" << maxJump
               << " world_matrix_transition=" << matrixJump << " hips_transition=" << hipJump << "\n";
     std::cout << asset.species << " fallReason=" << int(rest.reason())

@@ -250,6 +250,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **131 · Postura de apoyo y cinemática inversa.** Probadas por separado la interpolación de 1,9 s y las cuatro extremidades de cada una de las cinco especies. Con objetivos alcanzables y peso completo el error de posición quedó por debajo de 0,02 m y el valor absoluto del producto escalar de cuaterniones superó 0,999. Pasaron 53 CTest y los 75 + 30 hashes D3D12 más la vista de incursión. Los hashes cubren la ruta de giro alineado.
 
-**Siguiente lote.** Combinar las metas de manos y pies, el apoyo en terreno y la postura alternativa en 114 pasos.
+**132 · Recuperación alternativa.** Las cinco especies completan los 114 pasos sobre plano y pendiente suave. En las muestras de apoyo se exige un margen de 0,01 m con tolerancia de 1e-5. Un fallo de terreno deja el paso pendiente para reintento. Los 53 CTest y las comparaciones de 75 + 30 imágenes y vista de incursión pasaron. Esta ruta está probada por separado en CPU.
+
+**Siguiente lote.** Activar la recuperación alternativa al vencer el giro y comprobar una trayectoria física que lo provoque.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
