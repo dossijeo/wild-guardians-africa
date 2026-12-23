@@ -1,6 +1,7 @@
 #include "../wild-animation.h"
 #include "clip-reference.h"
 #include "motion-asset-reference.h"
+#include "recovery-reference.h"
 #include "playback-reference.h"
 #include "action-reference.h"
 #include "walk-reference.h"
@@ -182,6 +183,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     const auto asset = readMotionAsset(bytes.data(), bytes.size());
     std::fill(bytes.begin(), bytes.end(), 0); // decoded data must survive input reuse
     checkMotionAsset(asset, reference);
+    checkRecovery(asset, reference.at("recovery"), directory, allocations);
     checkPlayback(asset, reference);
     checkActionStates(asset, reference.at("actions"));
     checkWalk(asset, reference.at("walk"));

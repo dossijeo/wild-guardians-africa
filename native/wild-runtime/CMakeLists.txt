@@ -200,6 +200,14 @@ add_custom_command(OUTPUT "${WILD_RAGDOLL_HEADER}"
     "${WILD_ASSET_ROOT}" "${WILD_RAGDOLL_HEADER}"
   DEPENDS animation/export-ragdoll.mjs "${WILD_ASSET_ROOT}/src/simulation/beast-ragdoll.js"
   VERBATIM)
+set(WILD_RECOVERY_SOURCE "${WILD_ASSET_ROOT}/public/content/guardian/recovery")
+foreach(file recovery.json recovery.bin)
+  add_custom_command(OUTPUT "${WILD_MOTION_DIR}/${file}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${WILD_MOTION_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${WILD_RECOVERY_SOURCE}/${file}" "${WILD_MOTION_DIR}/${file}"
+    DEPENDS "${WILD_RECOVERY_SOURCE}/${file}" VERBATIM)
+  list(APPEND WILD_MOTION_PACKS "${WILD_MOTION_DIR}/${file}")
+endforeach()
 add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}"
   "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
 
@@ -214,14 +222,16 @@ add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp phy
   physics/terrain-plane.cpp physics/terrain-support.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
-  animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
+  animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp
+  animation/recovery-bank.cpp animation/recovery-player.cpp)
+target_include_directories(wild-animation PRIVATE "${WILD_JSON_DIR}")
 target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
   set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test)
-  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
+  foreach(test IN ITEMS animation-test clip-test recovery-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)
       target_link_libraries(wild-${test} PRIVATE wild-physics)

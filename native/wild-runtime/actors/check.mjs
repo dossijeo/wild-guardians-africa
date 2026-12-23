@@ -1,3 +1,4 @@
+import {recoverySamples} from './recovery-samples.mjs';
 import {colliderSamples, movingColliders} from './collider-samples.mjs';
 import {impulseSamples, geometricImpulses} from './impulse-samples.mjs';
 import {massSamples} from './mass-samples.mjs';
@@ -362,6 +363,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     species, samples, clips,
     actions: actionReferences(asset, species),
     walk: walkReferences(asset, species),
+    recovery: recoverySamples(asset, {...ref, species}),
     support: supportReferences(asset, species),
     ragdoll: ragdollSamples(asset, ref),
     bodies: bodySamples(asset, ref),

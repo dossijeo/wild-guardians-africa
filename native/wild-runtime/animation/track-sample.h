@@ -7,8 +7,12 @@
 namespace wild::animation {
 // Tracks have already been validated by Clip. Intermediate samples match the
 // Float32Array writes used by actor-track.mjs, including before normalization.
-inline bool sampleTrack(const Track &track, double time, motion::Transform &dest) noexcept {
-    if (!std::isfinite(time) || time < 0 || track.times.empty())
+inline std::size_t upperKey(const std::vector<float> &times, double time) noexcept {
+    return static_cast<std::size_t>(std::upper_bound(times.begin(), times.end(), time) - times.begin());
+}
+inline bool sampleTrack(const Track &track, double time, const std::vector<float> &times, std::size_t lo,
+                        motion::Transform &dest) noexcept {
+    if (!std::isfinite(time) || time < 0 || times.empty() || lo > times.size())
         return false;
     const bool rotation = track.channel == Channel::Rotation;
     const std::size_t size = rotation ? 4 : 3;
@@ -16,13 +20,10 @@ inline bool sampleTrack(const Track &track, double time, motion::Transform &dest
     if (track.channel != Channel::Translation && track.channel != Channel::Rotation &&
         track.channel != Channel::Scale)
         return false;
-    if (track.values.size() / size != track.times.size() || track.values.size() % size)
+    if (track.values.size() / size != times.size() || track.values.size() % size)
         return false;
-    const auto it = std::upper_bound(track.times.begin(), track.times.end(), time);
-    const std::size_t lo = static_cast<std::size_t>(it - track.times.begin());
-    const std::size_t i = lo ? lo - 1 : 0, j = std::min(track.times.size() - 1, lo);
-    const double t =
-        i == j || track.step ? 0.0 : (time - track.times[i]) / (double(track.times[j]) - track.times[i]);
+    const std::size_t i = lo ? lo - 1 : 0, j = std::min(times.size() - 1, lo);
+    const double t = i == j || track.step ? 0.0 : (time - times[i]) / (double(times[j]) - times[i]);
     double a = 1.0 - t, b = t;
     if (rotation) {
         double dot = 0;

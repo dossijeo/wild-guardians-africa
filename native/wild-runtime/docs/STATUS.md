@@ -182,6 +182,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **97 · Terreno nativo.** Pasaron 26 pruebas CTest y 30 caídas de tres segundos sobre terreno de la semilla 712. Se cruzaron las cinco especies con los seis biomas. En la última muestra de cada caída, `WorldFrame::heightAt` confirmó que ningún vértice medido quedó bajo el suelo. El contador de `new` y `new[]` permaneció estable durante los pasos. La media local por paso y animal pasó de 949 a 321 µs tras reutilizar la parcela durante cada consulta y calcular solo la normal del apoyo elegido. Estos tiempos incluyen comprobaciones del ensayo y excluyen la generación de terreno y el dibujo.
 
-**Siguiente lote.** Recuperar en C++ las animaciones de las bestias al levantarse. Quedan la estabilización, las colisiones con obstáculos, las pruebas con varios actores y la conexión al juego.
+**98 · Animación para levantarse.** Pasaron 27 pruebas CTest y la comparación de 2 570 matrices locales en diez instantes para cada una de las cinco especies. La diferencia máxima por componente frente a la referencia fue de 2,64 × 10⁻⁷ redondeando al alza. El contador de `new` y `new[]` permaneció estable durante el muestreo. Las pruebas usan dos poses de locomoción como extremos controlados. Falta conectar la caída física y verificar el ajuste al terreno.
+
+**Siguiente lote.** Enlazar la caída con la animación para levantarse sin intercambiar matrices con JavaScript. Después siguen la corrección del apoyo, los obstáculos y el control de varias instancias en juego.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

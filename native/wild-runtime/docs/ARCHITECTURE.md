@@ -406,6 +406,12 @@ Al final del paso, el árbol de anclas fija las posiciones relativas dadas las o
 
 Para cada segmento se elige el vértice con menor distancia vertical y se calcula el impulso con la normal del triángulo correspondiente. La cápsula alternativa aproxima el apoyo a partir de sus extremos. La corrección final se aplica en vertical para conservar las coordenadas horizontales. Un contacto por segmento no captura todas las intersecciones entre caras o aristas. La prueba con los seis biomas mide la separación entre anclas en cada paso y contrasta los vértices finales con una consulta independiente del terreno en el ejecutable de pruebas.
 
+### Animaciones para levantarse
+
+`readRecovery` resuelve los canales de una especie contra sus huesos al leer el banco original. El paquete de validación conserva el manifiesto y binario separados de la aplicación. Cada clip guarda una única tabla de tiempos para todos sus canales. Con las cinco especies cargadas, esta organización evita 138 copias de 497 tiempos de 32 bits, equivalentes a 274 344 bytes de datos. El lector conserva también la ruta de pistas con tiempos independientes para otros clips.
+
+`sampleRecovery` recibe dos poses locales y escribe en un tercer búfer del llamante. Mezcla la pose caída durante 0,65 s, reproduce el movimiento en 3,1 s y vuelve a la pose de pie durante 0,3 s. El desplazamiento final de la cadera se calcula respecto a esa pose de pie. El muestreo usa C++ y comparte la búsqueda del intervalo entre los canales. La comprobación de matrices locales usa el reproductor JavaScript solo para generar las referencias fuera del juego.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

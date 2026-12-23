@@ -13,7 +13,8 @@ struct Track {
 };
 class Clip {
   public:
-    Clip(std::size_t bones, std::vector<Track> tracks);
+    // A nonempty common timeline replaces all per-channel time arrays.
+    Clip(std::size_t bones, std::vector<Track> tracks, std::vector<float> commonTimes = {});
     double duration() const noexcept;
     // Rest and output are disjoint arrays. Publish output only on success.
     bool sample(double time, const motion::Transform *rest, motion::Transform *out,
@@ -22,6 +23,7 @@ class Clip {
   private:
     std::size_t bones_;
     std::vector<Track> tracks_;
+    std::vector<float> commonTimes_;
     double duration_ = 0;
 };
 } // namespace wild::animation
