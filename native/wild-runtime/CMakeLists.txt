@@ -191,10 +191,17 @@ add_custom_command(OUTPUT "${WILD_IMPACT_HEADER}"
     "${WILD_ASSET_ROOT}" "${WILD_IMPACT_HEADER}"
   DEPENDS animation/export-impact.mjs "${WILD_ASSET_ROOT}/src/simulation/balance.js"
   VERBATIM)
-add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
+set(WILD_RAGDOLL_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ragdoll-data.h")
+add_custom_command(OUTPUT "${WILD_RAGDOLL_HEADER}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-ragdoll.mjs"
+    "${WILD_ASSET_ROOT}" "${WILD_RAGDOLL_HEADER}"
+  DEPENDS animation/export-ragdoll.mjs "${WILD_ASSET_ROOT}/src/simulation/beast-ragdoll.js"
+  VERBATIM)
+add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}"
+  "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
-add_library(wild-physics STATIC physics/impact.cpp)
+add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp physics/ragdoll-frame.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
@@ -203,8 +210,9 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
-  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test impact-test ${motion_tests})
-    if(test STREQUAL "impact-test")
+  set(physics_tests impact-test ragdoll-test)
+  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
+    if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)
       target_link_libraries(wild-${test} PRIVATE wild-physics)
     elseif(test IN_LIST motion_tests)
@@ -212,7 +220,7 @@ if(BUILD_TESTING)
     else()
       add_executable(wild-${test} animation/tests/${test}.cpp)
     endif()
-    if(NOT test STREQUAL "impact-test")
+    if(NOT test IN_LIST physics_tests)
       target_link_libraries(wild-${test} PRIVATE wild-animation)
     endif()
     if(MINGW)
@@ -231,7 +239,8 @@ if(BUILD_TESTING)
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
-  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
+  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}"
+    "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
   target_link_libraries(wild-animation-test PRIVATE wild-physics)
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"

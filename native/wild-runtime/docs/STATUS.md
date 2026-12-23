@@ -160,6 +160,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **86 · Impactos en D3D12.** El ensayo de mundo de Sabana mostró las reacciones en cinco especies, caminando y corriendo. Las diez comparaciones a fase fija detectaron entre 3.270 y 9.951 píxeles distintos en 640 × 360. Repetir la muestra dio la misma imagen. Al expirar el golpe se recuperó la imagen sin impacto. Las 30 capturas de control anteriores conservaron sus hashes. Esta prueba usa el renderer nativo fuera de la campaña y hace lecturas de GPU. La primera aparición del búfalo tardó 806 ms, una latencia que conviene estudiar por separado.
 
-**Siguiente lote.** Asociar los 14 segmentos físicos de caída a los esqueletos reales. Quedan la simulación de caída y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**87 · Preparación de caídas.** Los cinco esqueletos tienen ya sus 14 segmentos físicos identificados en C++. Pasaron 15 pruebas CTest y 35 comparaciones de posturas en reposo, marcha y carrera. El error máximo por componente respecto a la referencia de desarrollo fue inferior a 2,82 × 10⁻¹⁴. El contador de `new` y `new[]` permaneció estable durante el muestreo y la captura. El cálculo cubre la postura de partida del derribo. Falta simular la caída.
+
+**Siguiente lote.** Convertir la pose en cuerpos físicos y volver a aplicarla al esqueleto. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

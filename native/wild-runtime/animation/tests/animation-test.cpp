@@ -6,6 +6,7 @@
 #include "walk-reference.h"
 #include "support-reference.h"
 #include "impact-reference.h"
+#include "ragdoll-reference.h"
 #include <filesystem>
 #include "../../physics/fixed-step.h"
 #include "../../motion/palette-batch.h"
@@ -183,6 +184,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     checkWalk(asset, reference.at("walk"));
     checkSupport(asset, reference, directory / (name + ".wgs1"), allocations);
     wild::physics::checkImpact(name, reference.at("impacts"), allocations);
+    wild::physics::checkRagdoll(asset, reference.at("ragdoll"), allocations);
     checkPlaybackAllocations(asset);
     std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }

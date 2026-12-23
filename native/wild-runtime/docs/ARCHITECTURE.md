@@ -338,6 +338,12 @@ El cálculo usa la separación del suelo de la pose original y comprueba el terr
 
 La prueba `--motion` mantiene también una fase de marcha o carrera fija al 35 % del ciclo. El mismo modelo recibe un golpe lateral y se captura a los 95 ms. Los archivos `-baseline.png` y `-hit.png` permiten comparar la reacción sin que cambien la postura de origen, la cámara ni el suelo. Se exige que la repetición produzca la misma imagen y que la muestra posterior a la expiración coincida tanto con la referencia inicial como con una instancia independiente sin historial. La prueba comprueba la pose sobre el terreno. No mide la fluidez de una secuencia ni incluye derribos.
 
+### Segmentos físicos de la caída
+
+La compilación obtiene los 14 segmentos del catálogo de caídas. `bindLinks` resuelve los nombres una vez al preparar el modelo y distingue el antecesor real de cada hueso del enlace configurado para la simulación. Cuando faltan las puntas de los pies, calcula sus extremos en el sistema local de cada pie a partir de la postura de reposo.
+
+`captureFrame` recibe las matrices del esqueleto en el orden de recorrido y suma por separado el origen del animal. Cada segmento guarda sus extremos mundiales, su longitud y la rotación relativa entre el eje longitudinal y el hueso. Si encuentra datos inválidos, conserva la salida anterior. El ensayo compara 490 segmentos con la referencia, incluidas las dos puntas virtuales de cada especie. Se evalúan los clips originales sin corrección de marcha para aislar la captura.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
