@@ -162,6 +162,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **87 · Preparación de caídas.** Los cinco esqueletos tienen ya sus 14 segmentos físicos identificados en C++. Pasaron 15 pruebas CTest y 35 comparaciones de posturas en reposo, marcha y carrera. El error máximo por componente respecto a la referencia de desarrollo fue inferior a 2,82 × 10⁻¹⁴. El contador de `new` y `new[]` permaneció estable durante el muestreo y la captura. El cálculo cubre la postura de partida del derribo. Falta simular la caída.
 
-**Siguiente lote.** Convertir la pose en cuerpos físicos y volver a aplicarla al esqueleto. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**88 · Del esqueleto a los cuerpos y vuelta.** C++ calcula los centros y orientaciones de los 14 cuerpos y aplica su postura al esqueleto. Pasaron 16 pruebas CTest y el contraste de cinco especies con pesos 0, 0,35 y 1. El error máximo por componente fue inferior a 1,93 × 10⁻⁷. No aumentó el contador de `new` y `new[]` en la captura y aplicación medidas. Las pruebas alteran una postura de forma controlada. Aún falta calcular la trayectoria física de la caída en C++.
+
+**Siguiente lote.** Preparar los cuerpos, articulaciones e impulso inicial del derribo. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

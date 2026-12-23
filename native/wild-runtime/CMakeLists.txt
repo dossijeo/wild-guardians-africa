@@ -201,7 +201,8 @@ add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS
   "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
-add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp physics/ragdoll-frame.cpp)
+add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp physics/ragdoll-frame.cpp
+  physics/body-binding.cpp physics/body-snapshot.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
@@ -210,7 +211,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
-  set(physics_tests impact-test ragdoll-test)
+  set(physics_tests impact-test ragdoll-test body-test)
   foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)
@@ -229,6 +230,7 @@ if(BUILD_TESTING)
     add_test(NAME wild-${test} COMMAND wild-${test})
     set_tests_properties(wild-${test} PROPERTIES TIMEOUT 20)
   endforeach()
+  target_link_libraries(wild-body-test PRIVATE wild-animation)
   set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
   add_custom_command(OUTPUT "${WILD_WALK_HEADER}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-walk.mjs"

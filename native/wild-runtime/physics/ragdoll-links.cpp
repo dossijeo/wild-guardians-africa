@@ -1,3 +1,4 @@
+#include "../motion/matrix.h"
 #include "ragdoll.h"
 #include <algorithm>
 #include <cmath>
@@ -8,15 +9,6 @@
 
 namespace wild::physics {
 namespace {
-motion::Matrix mul(const motion::Matrix &a, const motion::Matrix &b) {
-    motion::Matrix o{};
-    o.v.fill(0);
-    for (int c = 0; c < 4; c++)
-        for (int r = 0; r < 4; r++)
-            for (int k = 0; k < 4; k++)
-                o.v[c * 4 + r] += a.v[k * 4 + r] * b.v[c * 4 + k];
-    return o;
-}
 std::string normalized(std::string name) {
     if (name.compare(0, 9, "mixamorig") == 0) {
         name.erase(0, 9);
@@ -36,7 +28,7 @@ Links bindLinks(const animation::MotionAsset &asset, const LinkSpecs &specs) {
         const auto &node = nodes[i];
         if (node.parent < -1 || (node.parent >= 0 && std::size_t(node.parent) >= i))
             throw std::runtime_error("Invalid ragdoll hierarchy");
-        world.push_back(node.parent < 0 ? node.local : mul(world[node.parent], node.local));
+        world.push_back(node.parent < 0 ? node.local : motion::multiply(world[node.parent], node.local));
         if (node.bone) {
             if (b >= asset.boneNames.size() || !names.emplace(normalized(asset.boneNames[b++]), i).second)
                 throw std::runtime_error("Duplicate ragdoll bone");

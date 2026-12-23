@@ -344,6 +344,12 @@ La compilación obtiene los 14 segmentos del catálogo de caídas. `bindLinks` r
 
 `captureFrame` recibe las matrices del esqueleto en el orden de recorrido y suma por separado el origen del animal. Cada segmento guarda sus extremos mundiales, su longitud y la rotación relativa entre el eje longitudinal y el hueso. Si encuentra datos inválidos, conserva la salida anterior. El ensayo compara 490 segmentos con la referencia, incluidas las dos puntas virtuales de cada especie. Se evalúan los clips originales sin corrección de marcha para aislar la captura.
 
+### Conversión entre poses y cuerpos físicos
+
+`snapshotBodies` produce 14 centros y orientaciones en coordenadas mundiales. Usa las longitudes y rotaciones relativas del instante de captura. Las matrices del esqueleto se calculan sin la traslación de la raíz, que se añade una sola vez. `BodyBinding` reserva memoria para un modelo al construirse y conserva una copia de la postura de partida. El recurso de animación debe seguir vivo durante el uso del vínculo.
+
+`apply` convierte la cadera al espacio local del padre, mezcla las rotaciones y recupera la postura de los huesos pasivos según el peso. `view()` presta el resultado hasta la próxima operación y queda vacía si falla la aplicación. Esta ruta es independiente de SDL y del dispositivo gráfico. La comparación de desarrollo usa capturas de marcha y carrera con el origen desplazado y mide las matrices de todo el esqueleto tras modificar la cadera y una orientación.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

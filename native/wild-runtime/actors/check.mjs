@@ -1,3 +1,4 @@
+import {bodySamples} from './body-samples.mjs';
 import {ragdollSamples} from './ragdoll-samples.mjs';
 import {impactSamples} from './impact-samples.mjs';
 import {checkView} from './view-check.mjs';
@@ -355,6 +356,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     walk: walkReferences(asset, species),
     support: supportReferences(asset, species),
     ragdoll: ragdollSamples(asset, ref),
+    bodies: bodySamples(asset, ref),
     impacts: impactReferences(species),
     impactPoses: impactSamples(asset, species, config, ref),
     boneNames: bones.map((node) => nodes[node].name),
