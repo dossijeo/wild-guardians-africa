@@ -29,3 +29,33 @@ test('missing adapter information cannot swallow the loss or change normal play'
   assert.deepEqual(errors,['WebGPU loading device lost: connection closed'+(smoke?' [garden reason=unknown size=before-frame visible=false]':'')]);
  }
 });
+
+test('garden smoke distinguishes render returns and layer readiness at loss without polling',async()=>{
+ const lost=deferred(),errors=[];
+ let reads=0;
+ const layer=ready=>({status(){reads++;return {ready};}});
+ const progress={started:0,returned:0,plants:4,sky:layer(true),backdrop:layer(false),
+  mist:{status(){throw Error('disposed');}},roster:{status:()=>({plants:2})}};
+ observeLoadingDeviceLoss({lost:lost.promise,get adapterInfo(){throw Error('removed');}},{
+  diagnostics:()=>({size:'1028:720',visibleReady:false,progress}),
+  onError:e=>errors.push(e.message)
+ });
+ assert.equal(reads,0);
+ progress.started=3;
+ progress.returned=2;
+ progress.ground={visible:true};
+ lost.resolve({reason:'destroyed',message:'Device was destroyed.'});
+ await Promise.resolve();
+ assert.equal(reads,2);
+ assert.deepEqual(errors,['WebGPU loading device lost: Device was destroyed. [garden reason=destroyed size=1028:720 visible=false] [renderCalls=3 returned=2 ground=1 sky=1 backdrop=0 mist=? sparkles=? plants=2/4]']);
+});
+
+test('garden loss before the first frame preserves missing layers and the adapter',async()=>{
+ const errors=[];
+ observeLoadingDeviceLoss({lost:Promise.resolve({reason:'unknown'}),adapterInfo:{vendor:'google',architecture:'swiftshader',isFallbackAdapter:true}},{
+  diagnostics:()=>({size:'',visibleReady:false,progress:{started:0,returned:0,plants:0}}),
+  onError:e=>errors.push(e.message)
+ });
+ await Promise.resolve();
+ assert.deepEqual(errors,['WebGPU loading device lost: unknown [garden reason=unknown size=before-frame visible=false] [renderCalls=0 returned=0 ground=? sky=? backdrop=? mist=? sparkles=? plants=?/0] [adapter=google/swiftshader fallback=true]']);
+});

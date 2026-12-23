@@ -1,3 +1,12 @@
+// Only the desktop smoke worker creates this trace. Render returns are CPU
+// observations, not GPU completions. Sample layer state only on device loss.
+export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants}){
+ const read=fn=>{try{return fn()??'?';}catch{return '?';}};
+ const flag=value=>value===true?1:value===false?0:'?';
+ const ready=layer=>flag(read(()=>layer?.status().ready));
+ return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`;
+}
+
 // A lost device cannot produce the visible-ready frame awaited by the loader.
 // Ignore intentional destruction during disposal, and report a real loss once.
 export function observeLoadingDeviceLoss(device,{isClosed=()=>false,onError,diagnostics}={}){
@@ -10,8 +19,9 @@ export function observeLoadingDeviceLoss(device,{isClosed=()=>false,onError,diag
   if(diagnostics){
    // Read only the device that failed. Diagnostics must never mask its error.
    try{
-    const {size,visibleReady}=diagnostics();
+    const {size,visibleReady,progress}=diagnostics();
     detail=` [garden reason=${info?.reason||'unknown'} size=${size||'before-frame'} visible=${visibleReady}]`;
+    if(progress)detail+=gardenLossProgress(progress);
     const adapter=device.adapterInfo;
     if(adapter)detail+=` [adapter=${adapter.vendor||'unknown'}/${adapter.architecture||'unknown'} fallback=${adapter.isFallbackAdapter??'unknown'}]`;
    }catch{}
