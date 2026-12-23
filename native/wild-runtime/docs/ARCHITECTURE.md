@@ -326,6 +326,14 @@ El generador `export-actions.mjs` convierte las duraciones de `animal-actions.js
 
 La transición desde la orientación capturada hasta la animación en curso dura 160 ms. Las articulaciones reactivas reciben un giro local y el modelo recibe una rotación alrededor de los ejes mundiales. Los cálculos conservan posición y escala y operan sobre transformaciones C++ del motor. El ensayo compara ambas rotaciones y una articulación pasiva con la implementación web original, incluida la equivalencia de signo en los cuaterniones.
 
+### Historial de reacción por animal
+
+Cada actor en seguimiento continuo necesita su propio `AnimalSampler`. Con un identificador nuevo se descarta la historia anterior. La clave del golpe distingue una captura nueva de varias muestras del mismo impacto. El reloj comienza en el instante efectivo de contacto, que puede ser posterior a la clave. Para el primer golpe sin historial se usa la pose de reposo.
+
+`ImpactPose` conserva la última orientación de cada hueso antes de la reacción. Ante otro golpe captura esa base para interpolar sin acumular rotaciones. Un bloque de transformaciones y tres de cuaterniones se reservan al construir el muestreador. Al confirmar la muestra se intercambian los bloques de historial. Si el cálculo falla, se vacía el lote de salida y se conserva la última historia confirmada.
+
+El cálculo usa la separación del suelo de la pose original y comprueba el terreno bajo los pies una vez aplicada la reacción. La corrección de columna del león entra en la pose capturada y se aplica una sola vez. Las pruebas comparan las matrices finales, incluido el origen, con la referencia de desarrollo. Esta ruta cubre golpes sin derribo.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

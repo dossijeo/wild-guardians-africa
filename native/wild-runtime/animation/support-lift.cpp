@@ -5,8 +5,9 @@
 
 namespace wild::animation {
 bool measureLift(const SupportAsset &asset, const motion::JointMatrix *palette, std::size_t count,
-                 const std::array<double, 3> &origin, Surface surface, void *context, Lift &out) noexcept {
-    if (!palette || !surface || !count || count != asset.jointCount)
+                 const std::array<double, 3> &origin, Surface surface, void *context, Lift &out,
+                 LiftPass pass) noexcept {
+    if (!palette || (!surface && pass != LiftPass::Ground) || !count || count != asset.jointCount)
         return false;
     for (double v : origin)
         if (!std::isfinite(v))
@@ -45,25 +46,27 @@ bool measureLift(const SupportAsset &asset, const motion::JointMatrix *palette, 
         return std::abs(sum - 1) <= .01 && std::isfinite(x) && std::isfinite(y) && std::isfinite(z);
     };
     double minimum = std::numeric_limits<double>::infinity(), x, y, z;
-    for (const auto &p : asset.ground) {
-        if (!sample(p, x, y, z, 0))
-            return false;
-        minimum = std::min(minimum, y - origin[1]);
-    }
-    const double ground = asset.ground.empty() ? 0 : std::max(0.0, .022 - minimum);
+    if (pass != LiftPass::Feet)
+        for (const auto &p : asset.ground) {
+            if (!sample(p, x, y, z, 0))
+                return false;
+            minimum = std::min(minimum, y - origin[1]);
+        }
+    const double ground = pass == LiftPass::Feet || asset.ground.empty() ? 0 : std::max(0.0, .022 - minimum);
     double terrain = 0;
     try {
-        for (const auto &p : asset.feet) {
-            if (!sample(p, x, y, z, ground))
-                return false;
-            const double height = surface(context, x, z);
-            if (!std::isfinite(height))
-                return false;
-            const double lift = .01 + height - y;
-            if (!std::isfinite(lift))
-                return false;
-            terrain = std::max(terrain, lift);
-        }
+        if (pass != LiftPass::Ground)
+            for (const auto &p : asset.feet) {
+                if (!sample(p, x, y, z, ground))
+                    return false;
+                const double height = surface(context, x, z);
+                if (!std::isfinite(height))
+                    return false;
+                const double lift = .01 + height - y;
+                if (!std::isfinite(lift))
+                    return false;
+                terrain = std::max(terrain, lift);
+            }
     } catch (...) {
         return false;
     }

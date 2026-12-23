@@ -200,9 +200,9 @@ add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
 target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
-  target_link_libraries(wild-world-render-test PRIVATE wild-animation)
+  target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
-  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test)
+  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
   foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test impact-test ${motion_tests})
     if(test STREQUAL "impact-test")
       add_executable(wild-${test} physics/${test}.cpp)
@@ -227,7 +227,8 @@ if(BUILD_TESTING)
       "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
     DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
     VERBATIM)
-  target_sources(wild-world-render-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
+  target_sources(wild-world-render-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
+  target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")

@@ -1,6 +1,8 @@
 #pragma once
 #include "animal-playback.h"
 #include "grounded-playback.h"
+#include "impact-pose.h"
+#include "impact-data.h"
 #include "actions-data.h"
 #include "walk-data.h"
 #include <cmath>
@@ -17,13 +19,15 @@ class AnimalSampler {
     animation::WalkCorrection lion_;
     PoseArena arena_;
     PaletteBatch batch_;
+    ImpactPose impact_;
 
   public:
     AnimalSampler(const animation::MotionAsset &asset, const animation::SupportAsset &support)
         : asset_(asset), support_(support), durations_(asset.clipNames.size()),
           walkScratch_(asset.species == "lion" ? asset.rig.nodeCount() : 0),
           lion_{walkScratch_.data(), walkScratch_.size(), animation::lionSpine, nullptr},
-          arena_(1, asset.rig.boneCount()), batch_(1, asset.rig.jointCount(), asset.rig.nodeCount()) {
+          arena_(1, asset.rig.boneCount()), batch_(1, asset.rig.jointCount(), asset.rig.nodeCount()),
+          impact_(asset) {
         if (asset.clips.empty() || asset.species.empty() || asset.species != support.species ||
             support.jointCount != asset.rig.jointCount() || asset.clipNames.size() != asset.clips.size() ||
             asset.rest.size() != asset.rig.boneCount() ||
@@ -42,11 +46,24 @@ class AnimalSampler {
     AnimalSampler &operator=(const AnimalSampler &) = delete;
     AnimalSampler(AnimalSampler &&) = delete;
     AnimalSampler &operator=(AnimalSampler &&) = delete;
-    bool sample(const AnimalState &animal, double elapsed, animation::Surface surface,
-                void *context) noexcept {
+    bool sample(const AnimalState &animal, double elapsed, animation::Surface surface, void *context,
+                const physics::Hit *hit = nullptr, double radius = .7,
+                std::optional<double> key = {}) noexcept {
         arena_.reset();
         batch_.reset();
         if (!surface || !std::isfinite(animal.x) || !std::isfinite(animal.z))
+            return false;
+        auto fail = [&]() noexcept {
+            arena_.reset();
+            batch_.reset();
+            return false;
+        };
+        physics::Response reaction{};
+        const auto status =
+            hit ? physics::impactResponse(*hit, physics::impactProfile(asset_.species), elapsed, animal.x,
+                                          animal.z, animal.heading, radius, reaction)
+                : physics::ImpactResult::Inactive;
+        if (status == physics::ImpactResult::Invalid || (key && !std::isfinite(*key)))
             return false;
         try {
             const double y = surface(context, animal.x, animal.z);
@@ -57,12 +74,37 @@ class AnimalSampler {
                 return false;
             if (asset_.species == "lion" && pose.name == "Walking")
                 playback.walk = &lion_;
-            const animation::SupportAsset *supports[] = {&support_};
-            return sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_);
+            const auto *local = playback.walk ? walkScratch_.data() : nullptr;
+            if (status != physics::ImpactResult::Active) {
+                const animation::SupportAsset *supports[] = {&support_};
+                if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_) ||
+                    !impact_.prepare(animal.id, arena_.view(animal.id), local, animation::lionSpine, nullptr,
+                                     0))
+                    return fail();
+            } else {
+                // The authored pose supplies the ground lift. Only the reacted pose samples the terrain.
+                if (!samplePlayback(&playback, 1, arena_, batch_))
+                    return fail();
+                animation::Lift lift{};
+                if (!animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), nullptr,
+                                            nullptr, lift, animation::LiftPass::Ground))
+                    return fail();
+                auto base = arena_.view(animal.id);
+                base.model.v[1] = lift.ground;
+                if (!impact_.prepare(animal.id, base, local, animation::lionSpine, &reaction,
+                                     key.value_or(hit->at)))
+                    return fail();
+                batch_.reset();
+                if (!batch_.append(animal.id, asset_.rig, impact_.view()) ||
+                    !animation::measureLift(support_, batch_.data(), batch_.used(), batch_.origin(0), surface,
+                                            context, lift, animation::LiftPass::Feet) ||
+                    !batch_.elevate(0, lift.terrain))
+                    return fail();
+            }
+            impact_.commit();
+            return true;
         } catch (...) {
-            arena_.reset();
-            batch_.reset();
-            return false;
+            return fail();
         }
     }
     const PaletteBatch &batch() const noexcept { return batch_; }

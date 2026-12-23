@@ -156,6 +156,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **84 · Respuesta al impacto.** La biblioteca C++ de física calcula la reacción amortiguada de cada especie y las rotaciones del modelo y sus articulaciones. Pasaron 13 pruebas CTest y 150 comparaciones con el código original de impacto. El error absoluto máximo por componente fue inferior a 4,45 × 10⁻¹⁶, sin llamadas detectadas a `new` o `new[]` en el cálculo. La comparación usa dos articulaciones de prueba y los cinco perfiles reales. Aún falta comprobar el esqueleto completo.
 
-**Siguiente lote.** Capturar la pose anterior y aplicar la respuesta sobre los modelos reales, conservando el apoyo en el terreno. Siguen las caídas, la recuperación, la prueba web de SDL3 y las mediciones de carga y jornada.
+**85 · Impactos sobre esqueletos reales.** Pasaron 14 pruebas CTest y 100 comparaciones de poses con la referencia de desarrollo de las cinco especies. Se cubrieron dos golpes durante marcha y carrera y 60 rechazos de terreno seguidos de reintento. El error máximo por componente de matriz fue inferior a 1,19 × 10⁻⁶. El contador de `new` y `new[]` permaneció estable en las evaluaciones válidas. Aún falta ver la reacción en el mundo y conectarla con la campaña.
+
+**Siguiente lote.** Contrastar las reacciones en el ensayo D3D12 con y sin golpe. Después siguen las caídas y recuperaciones, SDL3 en web y la medición de memoria y tiempos en partida.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -21,6 +21,10 @@ using Surface = double (*)(void *, double, double);
 struct Lift {
     double ground, terrain;
 };
+// Reaction poses compute ground clearance before deformation, then sample
+// only the feet using the deformed palette, which already includes that lift.
+enum class LiftPass { Both, Ground, Feet };
 bool measureLift(const SupportAsset &, const motion::JointMatrix *palette, std::size_t count,
-                 const std::array<double, 3> &origin, Surface surface, void *context, Lift &out) noexcept;
+                 const std::array<double, 3> &origin, Surface surface, void *context, Lift &out,
+                 LiftPass pass = LiftPass::Both) noexcept;
 } // namespace wild::animation

@@ -1,3 +1,4 @@
+import {impactSamples} from './impact-samples.mjs';
 import {checkView} from './view-check.mjs';
 import {checkResidency} from './residency-check.mjs';
 import {createActorView} from './actor-view.mjs';
@@ -353,6 +354,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     walk: walkReferences(asset, species),
     support: supportReferences(asset, species),
     impacts: impactReferences(species),
+    impactPoses: impactSamples(asset, species, config, ref),
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),
