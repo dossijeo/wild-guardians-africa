@@ -602,6 +602,12 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 Al abrir una sesión de diagnóstico con `nativeAnimals:1` y `traceImpact:1`, el host añade `impactOwners` con sesión, secuencia y datos lógicos de los animales en `magicDown`. `ImpactTracker` conserva una fila lógica previa y contrasta identidad, especie, tiempos de lanzamiento e impacto y presencia de paleta. Una primera observación física sin fuente queda sin asociar. Para 2599 la última muestra lógica precedió 40 ms a `since` y la primera publicación física llegó 10 ms después. La primera vista sin propietario se observó a los 8,61 s del golpe. Esa hora acota la liberación, no identifica el instante exacto. El host sigue usando la física y el transporte de matrices existentes. La opción de diagnóstico no cambia la navegación ni sustituye la orden de liberación.
 
+### Impactos en tiempo confirmado
+
+`ConfirmedImpact` calcula la edad en nanosegundos desde `since` y entrega el incremento a `ImpactSequence` a 60 Hz. Puede agotar el trabajo pendiente con el mismo tiempo confirmado. Conserva la última pose hasta la liberación explícita. Si el reloj retrocede o deja de ser representable, descarta esa pose. La prueba con cinco especies no registró llamadas a `new` durante las actualizaciones.
+
+`wild-live-guardian-test` compara las mismas observaciones con dos presupuestos y frecuencias de lectura. Calcula la posición de la cadera al transformar el origen articular de la pose de enlace por la matriz de piel y sumar la traslación de cada actor. Comprueba la pose inicial antes del primer paso de física. Las diferencias de trayectoria y fase respecto a la campaña se registran para diagnóstico. La prueba cubre un solo impacto en Sabana y el primer instante observado sin propietario solo acota cuándo se liberó.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

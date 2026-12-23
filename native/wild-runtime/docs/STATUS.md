@@ -258,6 +258,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **135 · Toma de control físico en Sabana.** En dos sesiones del mismo guardado, el seguimiento opcional registró una entrada, 51 observaciones activas y una liberación para animal-2599. Los relojes y las paletas físicas comparadas coincidieron entre los dos hosts. Se observaron caída, giro y recuperación. Pasaron 53 CTest y las comprobaciones D3D12 de 105 imágenes y la vista de incursión.
 
-**Siguiente lote.** Alimentar la secuencia paralela C++ con el reloj de las publicaciones confirmadas y medir qué diferencias persisten frente a la campaña.
+**136 · Impacto con reloj confirmado.** Con el jabalí 2599 en Sabana, las dos cadencias de C++ produjeron matrices idénticas en los 18 cortes comunes. Frente al proceso de campaña, la distancia inicial entre caderas fue de 0,00000227 m. Alcanzó 1,1854 m durante el giro y la fase difería en 12 de 52 observaciones. La campaña conserva la autoridad física. Pasaron 53 CTest y las comprobaciones D3D12 de 105 imágenes y la vista de incursión.
+
+**Siguiente lote.** Aplicar otro impulso a cuerpos en movimiento sin reconstruir el esqueleto ni perder la postura.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

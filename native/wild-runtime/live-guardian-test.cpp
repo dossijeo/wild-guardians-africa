@@ -7,6 +7,7 @@
 #include "motion/live-animal.h"
 #include "motion/impact-owner.h"
 #include "motion/impact-tracker.h"
+#include "animation/tests/impact-trace.h"
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
@@ -74,7 +75,8 @@ static std::uint64_t numericId(const std::string &id) {
     return value;
 }
 static void checkNativeLaunch(const std::string &snapshot, const std::filesystem::path &packs,
-                              const Json &row, double at, const wild::motion::LiveHit &hit) {
+                              const Json &row, double at, const wild::motion::LiveHit &hit,
+                              const wild::animation::ImpactTrace &trace) {
     using namespace wild;
     WorldActor actor;
     check(motion::decodeLiveAnimal(row, at, actor) && actor.sampleId == hit.id, "Native launch identity");
@@ -127,6 +129,8 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     std::cout << "native_fall id=" << hit.id << " steps=23\n";
     const auto recovery = animation::loadRecovery(asset, packs);
     const auto recoverySupport = animation::loadSupportFile(packs / (actor.model + ".recovery.wgs1"));
+    animation::checkImpactTrace(trace, asset, colliders, recovery, recoverySupport, pose, hit, actor.yaw,
+                                terrain, surface, &frame);
     motion::ImpactCycle regular(asset, colliders, recovery, recoverySupport);
     motion::ImpactCycle irregular(asset, colliders, recovery, recoverySupport);
     const std::size_t joints = asset.rig.jointCount();
@@ -493,6 +497,7 @@ int main(int argc, char **argv) {
         Json lastBefore = nativeActor(b, target);
         double lastBeforeTime = b.at("elapsed").get<double>();
         wild::motion::ImpactTracker tracker;
+        wild::animation::ImpactTrace impactTrace;
         int entered = 0, active = 0, released = 0;
         Json firstOwnerView;
         double firstOwnerTime = 0., ownerSince = 0., ownerAt = 0., ownerImpactAt = 0., sourceAt = 0.;
@@ -518,8 +523,40 @@ int main(int argc, char **argv) {
                 check(owner.id == id && owner.palette, "takeover did not identify palette owner");
             } else if (event == Event::active)
                 ++active;
-            else if (event == Event::released)
+            else if (event == Event::released) {
                 ++released;
+                impactTrace.releasedAt = traced.at("elapsed").get<double>();
+            }
+            if (event == Event::entered || event == Event::active) {
+                const auto &owner = tracker.owner();
+                check(owner.id == id && owner.palette, "Observed owner lacks palette");
+                if (event == Event::entered)
+                    impactTrace.since = owner.since;
+                const Json *selected = nullptr;
+                for (const auto &palette : traced.at("palettes")) {
+                    if (palette.at(0) != target)
+                        continue;
+                    check(!selected, "Duplicate observed physical palette");
+                    selected = &palette;
+                }
+                check(selected && selected->is_array() && selected->size() == 5 && selected->at(4).is_array(),
+                      "Observed physical palette missing");
+                wild::animation::ImpactObservation observation{};
+                observation.elapsed = traced.at("elapsed").get<double>();
+                observation.phase = owner.phase;
+                for (int k = 0; k < 3; ++k)
+                    observation.origin[k] = selected->at(k + 1).get<double>();
+                observation.matrices = selected->at(4).get<std::vector<float>>();
+                check(std::isfinite(observation.elapsed) && observation.matrices.size() == 21 * 16,
+                      "Invalid observed impact palette size");
+                for (double v : observation.origin)
+                    check(std::isfinite(v), "Invalid observed origin");
+                for (float v : observation.matrices)
+                    check(std::isfinite(v), "Invalid observed matrix");
+                check(impactTrace.rows.empty() || observation.elapsed >= impactTrace.rows.back().elapsed,
+                      "Impact trace moved backwards");
+                impactTrace.rows.push_back(std::move(observation));
+            }
         };
         observe(a, b);
         const Json command = {{"action", "attack"}, {"targetId", target}};
@@ -614,6 +651,11 @@ int main(int argc, char **argv) {
                   firstOwnerTime >= ownerSince,
               "Inconsistent physical timing");
         check(released == 1 && tracker.source().is_null(), "No physical release in observation window");
+        check(!impactTrace.rows.empty() &&
+                  impactTrace.rows.size() == static_cast<std::size_t>(entered + active) &&
+                  impactTrace.since == ownerSince &&
+                  impactTrace.releasedAt >= impactTrace.rows.back().elapsed,
+              "Impact trace lost observations");
         check(entered == 1 && !firstOwnerView.is_null(), "owner takeover not observed exactly once");
         wild::motion::ImpactTracker emptyTracker;
         check(emptyTracker.observe(firstOwnerView, id) == wild::motion::OwnerEvent::unmatched,
@@ -648,7 +690,8 @@ int main(int argc, char **argv) {
                   << " final=" << b.at("elapsed") << '\n';
         standard.close();
         native.close();
-        checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit);
+        checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit,
+                          impactTrace);
         SDL_Quit();
         return 0;
     } catch (const std::exception &error) {

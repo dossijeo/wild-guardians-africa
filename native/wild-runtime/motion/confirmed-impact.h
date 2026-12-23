@@ -1,0 +1,68 @@
+#pragma once
+#include "impact-sequence.h"
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+
+namespace wild::motion {
+// Visual diagnostics follow confirmed absolute time; no wall clock is sampled.
+class ConfirmedImpact {
+    ImpactSequence sequence_;
+    double since_ = 0, lastElapsed_ = 0;
+    std::int64_t elapsedNs_ = 0;
+    bool active_ = false;
+    bool invalidate() noexcept {
+        release();
+        return false;
+    }
+
+  public:
+    ConfirmedImpact(const animation::MotionAsset &asset, const physics::ColliderAsset &collider,
+                    const animation::RecoveryClip &clip, const animation::SupportAsset &recovery)
+        : sequence_(asset, collider, clip, recovery) {}
+    ConfirmedImpact(const ConfirmedImpact &) = delete;
+    ConfirmedImpact &operator=(const ConfirmedImpact &) = delete;
+    bool start(std::uint64_t id, const PoseView &standing, const physics::Hit &hit, double heading,
+               double since) noexcept {
+        if (active_)
+            return false; // Do not replace an impact that still owns its pose.
+        sequence_.reset();
+        if (!id || !std::isfinite(since) || since < 0 || !std::isfinite(heading) ||
+            !sequence_.start(id, standing, hit, heading))
+            return invalidate();
+        since_ = lastElapsed_ = since;
+        elapsedNs_ = 0;
+        active_ = true;
+        return true;
+    }
+    bool update(double elapsed, unsigned budget, physics::TerrainView terrain, animation::Surface surface,
+                void *context) noexcept {
+        if (!active_)
+            return false;
+        if (!std::isfinite(elapsed) || elapsed < since_ || elapsed < lastElapsed_ || !surface)
+            return invalidate();
+        const long double ns =
+            (static_cast<long double>(elapsed) - static_cast<long double>(since_)) * 1000000000.0L;
+        const auto rounded = std::round(ns);
+        if (!std::isfinite(rounded) || rounded < 0 || rounded >= 0x1p63L)
+            return invalidate();
+        const auto absolute = static_cast<std::int64_t>(rounded);
+        if (absolute < elapsedNs_)
+            return invalidate();
+        const auto delta = std::chrono::nanoseconds(absolute - elapsedNs_);
+        if (!sequence_.advance(delta, budget, terrain, surface, context))
+            return invalidate();
+        elapsedNs_ = absolute;
+        lastElapsed_ = elapsed;
+        return true;
+    }
+    void release() noexcept {
+        sequence_.reset();
+        active_ = false;
+        since_ = lastElapsed_ = 0;
+        elapsedNs_ = 0;
+    }
+    bool active() const noexcept { return active_; }
+    const ImpactSequence &sequence() const noexcept { return sequence_; }
+};
+} // namespace wild::motion
