@@ -16,6 +16,7 @@ class Rig {
 public:
     Rig(std::vector<Node> nodes, std::vector<Joint> joints);
     const std::vector<Node>& nodes() const noexcept { return nodes_; }
+    const std::vector<Joint>& joints() const noexcept { return joints_; }
     std::size_t nodeCount() const noexcept { return nodes_.size(); }
     std::size_t boneCount() const noexcept { return bones_; }
     std::size_t jointCount() const noexcept { return joints_.size(); }

@@ -4,6 +4,7 @@ import {createPhysicsPalette} from './physics-palette.mjs';
 import {buildRagdollLinks} from './physics-ragdoll-links.mjs';
 import {createRagdollCapture} from './physics-ragdoll-capture.mjs';
 import {createColliderGroups} from './physics-collider-groups.mjs';
+import {createColliderFit} from './physics-collider-fit.mjs';
 import {fitColliderGroup} from './physics-collider-shape.mjs';
 
 // Offline reference generated from real physics meshes in identity rest pose.
@@ -69,4 +70,22 @@ export function colliderSamples(asset, species, config, ref) {
             },
     };
   });
+}
+
+// Cached selection follows the standing fit, then a clip with an independent root.
+export function movingColliders(asset, species, config, ref) {
+  const links = ref.RAGDOLL_LINKS;
+  const prepared = prepareAnimalBase(asset, species, config.animals, ref.ACTOR_CONTACT_MASKS);
+  const player = createPhysicsPlayer(asset),
+    palette = createPhysicsPalette(asset);
+  const rest = player.sample(null, 0).map((m) => m.slice());
+  const fitter = createColliderFit(prepared, links, rest);
+  fitter.fit(rest, palette.update(rest));
+  const clip = asset.clips.find((c) => c.name === 'Running');
+  if (!clip) throw Error('Missing Running');
+  const root = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 2, -4, 1]);
+  const world = player.sample(clip, 0.23, root);
+  return fitter
+    .fit(world, palette.update(world))
+    .map((v) => v && {...v, offset: [v.offset.x, v.offset.y, v.offset.z]});
 }

@@ -362,6 +362,12 @@ El control de desarrollo registra las llamadas del juego a un doble numérico de
 
 Los índices resultantes se refieren al grupo de entrada. Hay que copiar las coordenadas elegidas antes de reutilizar ese grupo. El contraste incluye selección exhaustiva en grupos sintéticos y comparación con las coordenadas de la referencia de desarrollo en las cinco mallas en reposo. El tamaño del espacio de cuantiles excluye los puntos de entrada y la geometría de salida.
 
+### Puntos de colisión por modelo y postura
+
+El conversor WGC1 selecciona una vez los apoyos de cada malla en reposo y conserva el orden de la segunda pasada de ajuste del juego. Cada paquete contiene la especie, el número de articulaciones y 14 grupos de posiciones, índices de articulación y pesos. Se conservan las muestras compartidas entre grupos. El lector comprueba tamaños, pesos, índices y valores finitos antes del uso.
+
+`ColliderPose` conserva referencias a los dos recursos de modelo y reserva al construirse el espacio necesario para la paleta y el grupo más numeroso. Combina las matrices de nodos con las matrices inversas de enlace en doble precisión y aplica una vez el origen. Transforma los puntos al sistema de cada segmento y copia los extremos a la salida del llamador. Si falla el ajuste se descarta la salida completa. El control de carrera reproduce la selección reducida de la referencia. La comparación con un ajuste que vuelve a recorrer toda la malla en cada postura queda fuera de esta prueba.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

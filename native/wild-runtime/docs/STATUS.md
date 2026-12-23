@@ -168,6 +168,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **90 · Ajuste de colisiones.** Pasaron 18 pruebas CTest y los 70 ajustes de las cinco especies en reposo. El contraste procesó 137 093 muestras de las mallas reales. La diferencia máxima de geometría fue inferior a 1,12 × 10⁻¹⁶ y el contador de `new` y `new[]` permaneció estable durante el ajuste. El grupo mayor usó 100 256 bytes para el cálculo de cuantiles. Los grupos locales proceden de la referencia de desarrollo.
 
-**Siguiente lote.** Preparar los puntos de apoyo por modelo y deformarlos en C++ para ajustar las colisiones en movimiento. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**91 · Colisiones en movimiento.** Los cinco modelos conservan 2 980 muestras en paquetes WGC1 que suman 107 668 bytes. Dos exportaciones coincidieron byte por byte. Pasaron 19 pruebas CTest y 70 ajustes de carrera a 0,23 s con la raíz desplazada. El error máximo contra el ajuste con selección reducida del juego fue inferior a 3,42 × 10⁻¹⁵. El contador de `new` y `new[]` permaneció estable durante el muestreo y el ajuste. Los tamaños corresponden a los archivos de colisión. El consumo total y los tirones en partida siguen pendientes de medición.
+
+**Siguiente lote.** Usar las formas ajustadas en el lanzamiento y calcular el punto de contacto extremo de cada cuerpo. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
