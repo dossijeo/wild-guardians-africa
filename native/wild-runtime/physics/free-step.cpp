@@ -2,7 +2,7 @@
 #include <cmath>
 
 namespace wild::physics {
-bool freeStep(RigidBody &body, const Point &gravity) noexcept {
+bool accelerate(RigidBody &body, const Point &gravity) noexcept {
     for (double v : gravity)
         if (!std::isfinite(v))
             return false;
@@ -23,10 +23,6 @@ bool freeStep(RigidBody &body, const Point &gravity) noexcept {
     RigidBody next = body;
     if (!impact_rotation_detail::normalize(next.pose.orientation))
         return false;
-    Point center = worldCenter(next);
-    for (double v : center)
-        if (!std::isfinite(v))
-            return false;
     constexpr double dt = FixedStep::seconds;
     const double linearDenom = 1 + .2 * dt, angularDenom = 1 + next.angularDamping * dt;
     if (!std::isfinite(angularDenom) || !(angularDenom > 0))
@@ -34,6 +30,19 @@ bool freeStep(RigidBody &body, const Point &gravity) noexcept {
     for (int k = 0; k < 3; k++) {
         next.linear[k] = (next.linear[k] + gravity[k] * dt) / linearDenom;
         next.angular[k] /= angularDenom;
+        if (!std::isfinite(next.linear[k]) || !std::isfinite(next.angular[k]))
+            return false;
+    }
+    body = next;
+    return true;
+}
+bool advancePose(RigidBody &body) noexcept {
+    RigidBody next = body;
+    if (!impact_rotation_detail::normalize(next.pose.orientation))
+        return false;
+    Point center = worldCenter(next);
+    constexpr double dt = FixedStep::seconds;
+    for (int k = 0; k < 3; k++) {
         center[k] += next.linear[k] * dt;
         if (!std::isfinite(next.linear[k]) || !std::isfinite(next.angular[k]) || !std::isfinite(center[k]))
             return false;
@@ -54,6 +63,13 @@ bool freeStep(RigidBody &body, const Point &gravity) noexcept {
         if (!std::isfinite(next.pose.center[k]))
             return false;
     }
+    body = next;
+    return true;
+}
+bool freeStep(RigidBody &body, const Point &gravity) noexcept {
+    RigidBody next = body;
+    if (!accelerate(next, gravity) || !advancePose(next))
+        return false;
     body = next;
     return true;
 }

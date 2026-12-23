@@ -388,6 +388,12 @@ Se conserva la comparación con `localCom` y `effectiveAngularInertia`. El contr
 
 El control compara las velocidades iniciales con Rapier antes del primer paso. También resuelve el impulso sobre el tensor geométrico mediante eliminación con pivoteo en una referencia de desarrollo independiente. El máximo relativo de la velocidad angular fue de 3,97 × 10⁻⁸ respecto al cálculo geométrico. El centro de masas inicial difirió hasta 0,197 mm del valor de Rapier. El avance de cada cuerpo durante un segundo se contrasta con la suma cerrada de las velocidades amortiguadas. Las trayectorias articuladas y los contactos requieren pruebas aparte.
 
+### Bisagras de Wild Physics
+
+`articulatedStep` avanza 14 cuerpos enlazados por 13 bisagras a 60 Hz. Primero actualiza las velocidades con gravedad y amortiguación. Después prepara las filas de impulsos con los brazos medidos desde el centro de masa y las anclas referidas al origen geométrico. Las filas angulares corrigen la desalineación de los ejes, limitan el giro en X local y lo amortiguan una vez por paso. Doce barridos alternan el sentido de recorrido del árbol antes de integrar la pose. Solo se publica el conjunto completo si se valida todo el paso.
+
+La prueba de vuelo de cinco especies exige menos de 1 mm de deriva lineal y medio grado de deriva angular durante el primer segundo. Mide la estabilidad interna de las restricciones. Aún falta comparar trayectorias con Rapier y medir el coste de varios animales en juego.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

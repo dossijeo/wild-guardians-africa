@@ -1,5 +1,6 @@
 #pragma once
 #include "impulse-reference.h"
+#include "articulation-reference.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &launchRe
                       const std::size_t &newCalls) {
     const auto &ref = launchRef.at("masses");
     ImpulseComparison impulses;
+    std::array<BodyMass, 14> masses{};
     if (!ref.is_array() || ref.size() != launch.volumes.size())
         throw std::runtime_error("Missing mass references");
     double maxTraceError = 0;
@@ -25,6 +27,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &launchRe
         }
         if (newCalls != mark)
             throw std::runtime_error("Body mass allocated");
+        masses[i] = props;
         impulses.check(launch.launch, i, props, launchRef, newCalls);
         const auto &expected = ref.at(i);
         if (!(std::abs(props.mass - expected.at("mass").get<double>()) <= 1e-5 * props.mass))
@@ -78,6 +81,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &launchRe
             worstPart = i;
         maxRelative = std::max(maxRelative, rel);
     }
+    checkArticulation(launch, masses, newCalls);
     impulses.report();
     std::cout << "geometryCOM=" << maxGeometryCom << " geometryRel=" << maxGeometryRel
               << " maxTraceError=" << maxTraceError << " rapierOutsideTolerance=" << divergent

@@ -176,6 +176,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **94 · Movimiento libre.** Pasaron 22 pruebas CTest y 4 200 pasos aislados de 70 cuerpos a 60 Hz. En el lanzamiento la velocidad angular de la cadera difirió menos de 4,79 × 10⁻⁷ en norma relativa respecto a Rapier. El contador de `new` y `new[]` permaneció estable. Solo la cadera recibe impulso angular al inicio, por lo que este contraste deja abierta la diferencia de inercia de la pierna del jabalí.
 
-**Siguiente lote.** Resolver anclas y límites entre cuerpos. Después siguen contactos, recuperación, SDL3 en web y mediciones de carga y jornada.
+**95 · Articulaciones en vuelo.** Pasaron 23 pruebas CTest y los lanzamientos de las cinco especies durante un segundo a 60 Hz. En 3 900 observaciones de bisagras, la separación máxima entre anclas fue de 0,664 mm redondeando al alza. La desviación máxima de los ejes fue de 0,297° y el exceso de giro de 0,121°. El contador de `new` y `new[]` permaneció estable. Estos datos describen el movimiento en el aire. Falta medir la caída sobre el terreno.
+
+**Siguiente lote.** Resolver el contacto de los segmentos contra un plano con fricción. Después siguen el terreno real, la recuperación, SDL3 en web y mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -15,5 +15,8 @@ Point worldCenter(const RigidBody &) noexcept;
 Point worldInverseInertia(const RigidBody &, const Point &) noexcept;
 bool startBody(const PartSetup &, const BodyMass &, const Point &velocity, const Point &torqueImpulse,
                RigidBody &) noexcept;
+// Split a fixed tick so constraints act on velocities before integration.
+bool accelerate(RigidBody &, const Point &gravity) noexcept;
+bool advancePose(RigidBody &) noexcept;
 bool freeStep(RigidBody &, const Point &gravity) noexcept;
 } // namespace wild::physics
