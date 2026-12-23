@@ -624,6 +624,12 @@ El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::
 
 `ImpactGroup` toma prestadas hasta tres instancias ya preparadas. Un solo productor distribuye los pasos a 60 Hz por turnos y conserva la deuda. `publishImpacts` solo publica instancias válidas y sincronizadas con el mismo tiempo confirmado. Reutiliza una zona temporal para la proyección y copia cada fila al espacio libre de `PaletteExchange`. El consumidor conserva su préstamo sin que la física consulte el estado de la GPU. Las pruebas no detectaron llamadas a `new` tras la preparación. El presupuesto limita pasos, no fija el coste en milisegundos. Todavía no hay colisiones físicas entre las instancias.
 
+### Prueba de grupo con imágenes D3D12
+
+`wild-world-render-test --motion` con `WG_GROUP_CAPTURE_DIR` apuntando a un directorio vacío genera cinco imágenes de 640 × 360. Las tomas de control omiten un actor cada vez para verificar su contribución. La captura repetida en movimiento coincidió byte a byte. Se usan modelos ya residentes.
+
+En una ejecución de Windows Release se procesaron 1 603 pasos en 1 137 llamadas de hasta dos pasos. El percentil 95 de `ImpactGroup::update` fue 0,801 ms y el máximo 1,253 ms. La medición excluye preparar recursos, publicar, dibujar y leer píxeles. Los objetos directos ocupaban 156 208 bytes como mínimo, sin contar almacenamiento dinámico ni GPU. Estas cifras no miden el tiempo de cuadro ni la memoria de una partida.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

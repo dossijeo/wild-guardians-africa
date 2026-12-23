@@ -18,6 +18,8 @@
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
 #include "animation/tests/roll-stream.h"
+#include "animation/tests/group-images.h"
+#include "animation/tests/group-stream.h"
 #include "animation/tests/roll-images.h"
 #include "motion/project-palette.h"
 #include "animation/tests/raid-poses.h"
@@ -775,6 +777,8 @@ bool checkRaidRender(Resources &r, const std::filesystem::path &packs, const std
     }
 }
 
+#include "animation/tests/group-render.inl"
+
 bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesystem::path& packs) {
     try {
         const char* base = SDL_GetBasePath();
@@ -1053,6 +1057,9 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                     if (!saveParityPng(rollFolder, std::string(id) + "-roll-" + labels[i] + ".png", images[i]))
                         throw std::runtime_error("Roll PNG failed");
             }
+        }
+        if (const char* path = SDL_getenv("WG_GROUP_CAPTURE_DIR")) {
+            if (!*path || !checkGroupRender(r, frame, packs, close, fs::u8path(path))) return false;
         }
         return true;
     } catch (const std::exception& e) {

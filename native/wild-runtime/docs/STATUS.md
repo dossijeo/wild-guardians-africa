@@ -268,6 +268,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **140 · Presupuesto compartido de física.** En cada especie, tres instancias se turnaron para consumir 18 pasos con un límite de uno por llamada. Al terminar tenían las mismas matrices que el control sin esa restricción. Se rechazó publicar con pasos pendientes y el lector conservó sus datos durante otras publicaciones. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
 
-**Siguiente lote.** Verificar en D3D12 tres especies simultáneas y un nuevo impacto.
+**141 · Tres especies en D3D12.** El jabalí, el león y la hiena se dibujaron en orden inverso a sus filas. Al repetir el impacto del león la imagen permaneció idéntica en ese instante. En la toma posterior se aprecia un solapamiento parcial entre el jabalí y el león. El ensayo no resuelve contactos entre animales. Pasaron 53 CTest, las 105 imágenes de referencia y la vista de incursión.
+
+**Siguiente lote.** Publicar en un mismo lote las posturas de animales ordinarios y de los que están bajo control físico.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
