@@ -598,6 +598,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `ImpactSequence::advance` acepta una vista de contactos válida durante la llamada. Si los vecinos se mueven entre pasos, el productor debe suministrar una vista actualizada por paso. `contacts()` conserva el último resultado de la subida con clip hasta reiniciar o fallar. La vía genérica solo aplica el apoyo vertical. `project()` traslada el origen y compensa las matrices para conservar la pose. La pared del ensayo se genera a partir de la envolvente del modelo. La conexión con muros y vecinos reales de campaña sigue pendiente.
 
+### Reloj físico confirmado
+
+Al abrir una sesión de diagnóstico con `nativeAnimals:1` y `traceImpact:1`, el host añade `impactOwners` con sesión, secuencia y datos lógicos de los animales en `magicDown`. `ImpactTracker` conserva una fila lógica previa y contrasta identidad, especie, tiempos de lanzamiento e impacto y presencia de paleta. Una primera observación física sin fuente queda sin asociar. Para 2599 la última muestra lógica precedió 40 ms a `since` y la primera publicación física llegó 10 ms después. La primera vista sin propietario se observó a los 8,61 s del golpe. Esa hora acota la liberación, no identifica el instante exacto. El host sigue usando la física y el transporte de matrices existentes. La opción de diagnóstico no cambia la navegación ni sustituye la orden de liberación.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

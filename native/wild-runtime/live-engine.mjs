@@ -56,7 +56,7 @@ const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? r
 const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
 const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
-let game, authority, sequence=0, nativeAnimals=false;
+let game, authority, sequence=0, nativeAnimals=false, traceImpact=false, impactViewSequence=0;
 function referenceActors(s){
  const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
  for(const w of s.workers){
@@ -155,6 +155,18 @@ function tutorialProjection(){
  const p=tutorialPresentation;
  return {hiringNarration:game.pauses.includes('hiring')?hiringNarration:null,presentation:p?{...p,text:translateTutorial(p.text,tutorialLanguage)}:null,profileRecords:[...tutorialRecords],value:tutorialResult};
 }
+// Diagnostic metadata only. The authority remains the owner of all physical state.
+function impactOwners(s){
+ if(!Number.isSafeInteger(impactViewSequence+1))throw Error('Impact view sequence exhausted');
+ const rows=[];
+ for(const a of s.raid?.animals??[]){
+  if(!a.magicDown)continue;
+  rows.push({id:a.id,species:a.species,phase:a.magicDown.phase,since:a.magicDown.since,
+   at:a.magicImpact?.at??null,impactAt:a.magicImpact?.impactAt??null,
+   palette:palettes.some(p=>p[0]===a.id)});
+ }
+ return {session,seq:++impactViewSequence,rows};
+}
 function view(note='',extra={}){
  const s=game,center=s.structures.find(x=>x.kind==='center'&&x.status==='intact');
  const {n,d}=s.ledger.balance;
@@ -167,11 +179,12 @@ function view(note='',extra={}){
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
-  defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
+  defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
  if(input.nativeAnimals!==undefined&&(action!=='start'||input.nativeAnimals!==1||wildActors))throw Error('Invalid nativeAnimals option');
+ if(input.traceImpact!==undefined&&(action!=='start'||input.traceImpact!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid traceImpact option');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
     !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
@@ -181,6 +194,7 @@ async function submit(input){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
   nativeAnimals=input.nativeAnimals===1;
+  traceImpact=input.traceImpact===1;impactViewSequence=0;
   waterProjection.reset();
   sowProjection.reset();
   harvestProjection.reset();

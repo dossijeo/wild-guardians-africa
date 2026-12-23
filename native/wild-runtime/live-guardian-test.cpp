@@ -5,6 +5,8 @@
 #include "live-pipe.h"
 #include "motion/live-hit.h"
 #include "motion/live-animal.h"
+#include "motion/impact-owner.h"
+#include "motion/impact-tracker.h"
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
@@ -473,6 +475,7 @@ int main(int argc, char **argv) {
         const Json initial = {{"action", "start"}, {"snapshot", snapshot}};
         auto nstart = initial;
         nstart["nativeAnimals"] = 1;
+        nstart["traceImpact"] = 1;
         auto a = request(standard, initial), b = request(native, nstart);
         check(!a.contains("nativeAnimals") && b.value("nativeAnimals", 0) == 1, "Incorrect mode marker");
         check(a.at("elapsed") == b.at("elapsed"), "Start elapsed differs");
@@ -489,10 +492,41 @@ int main(int argc, char **argv) {
         check(id == 2599, "Unexpected target for native launch");
         Json lastBefore = nativeActor(b, target);
         double lastBeforeTime = b.at("elapsed").get<double>();
+        wild::motion::ImpactTracker tracker;
+        int entered = 0, active = 0, released = 0;
+        Json firstOwnerView;
+        double firstOwnerTime = 0., ownerSince = 0., ownerAt = 0., ownerImpactAt = 0., sourceAt = 0.;
+        auto observe = [&](const Json &normal, const Json &traced) {
+            check(!normal.contains("impactOwners") && traced.contains("impactOwners"), "trace mode leakage");
+            const auto event = tracker.observe(traced, id);
+            using Event = wild::motion::OwnerEvent;
+            if (event == Event::invalid || event == Event::unmatched)
+                std::cerr << "Owner observation rejected " << traced.at("impactOwners").dump() << " at "
+                          << traced.at("elapsed") << '\n';
+            check(event != Event::invalid && event != Event::unmatched, "unexpected tracker event");
+            if (event == Event::entered) {
+                ++entered;
+                firstOwnerView = traced;
+                firstOwnerTime = traced.at("elapsed").get<double>();
+                const auto &owner = tracker.owner();
+                sourceAt = tracker.sourceTime();
+                ownerSince = owner.since;
+                ownerAt = owner.at;
+                ownerImpactAt = owner.impactAt;
+                check(tracker.source() == lastBefore && tracker.sourceTime() == lastBeforeTime,
+                      "takeover source differs from last ordinary actor");
+                check(owner.id == id && owner.palette, "takeover did not identify palette owner");
+            } else if (event == Event::active)
+                ++active;
+            else if (event == Event::released)
+                ++released;
+        };
+        observe(a, b);
         const Json command = {{"action", "attack"}, {"targetId", target}};
         a = request(standard, command);
         b = request(native, command);
         check(b.value("nativeAnimals", 0) == 1 && !a.contains("nativeAnimals"), "Cast mode marker changed");
+        observe(a, b);
         const auto &nativeRow = nativeActor(b, target);
         const auto &standardRow = standardActor(a, target);
         noPhysical(a, target);
@@ -520,6 +554,7 @@ int main(int argc, char **argv) {
                 lastBefore = nativeActor(b, target);
                 lastBeforeTime = b.at("elapsed").get<double>();
             }
+            observe(a, b);
             before |= age < 0;
             during |= age >= 0 && age < .16;
             after = age > 1.1;
@@ -554,6 +589,59 @@ int main(int argc, char **argv) {
                   "Hit metadata changed");
             check(standardActor(a, target).at(1) == row.at("species"), "Evolution species mismatch");
         }
+        // Keep issuing matching requests until physical ownership ends. A visual
+        // recovery-exit palette can still exist after the logical release.
+        std::string lastPhase;
+        bool sawRoll = false, sawRise = false;
+        for (int step = 0; step < 60 && !released; ++step) {
+            const Json advance = {{"action", "advance"}, {"seconds", .25}, {"requestId", 41 + step}};
+            a = request(standard, advance);
+            b = request(native, advance);
+            check(std::abs(a.at("elapsed").get<double>() - b.at("elapsed").get<double>()) < 1e-8 &&
+                      a.at("palettes") == b.at("palettes"),
+                  "Trace changed recovery or clock");
+            observe(a, b);
+            if (!released && tracker.owner().phase != lastPhase) {
+                lastPhase = tracker.owner().phase;
+                sawRoll |= lastPhase == "rolling";
+                sawRise |= lastPhase == "recovering";
+                std::cout << "TRACE phase=" << lastPhase
+                          << " age=" << b.at("elapsed").get<double>() - ownerSince << '\n';
+            }
+        }
+        check(sawRoll && sawRise && active > 0 && tracker.owner().id == 0, "Incomplete owner lifecycle");
+        check(std::abs(ownerSince - hit.hit.at) < 1e-8 && sourceAt <= ownerSince &&
+                  firstOwnerTime >= ownerSince,
+              "Inconsistent physical timing");
+        check(released == 1 && tracker.source().is_null(), "No physical release in observation window");
+        check(entered == 1 && !firstOwnerView.is_null(), "owner takeover not observed exactly once");
+        wild::motion::ImpactTracker emptyTracker;
+        check(emptyTracker.observe(firstOwnerView, id) == wild::motion::OwnerEvent::unmatched,
+              "owner without prior source was not unmatched");
+        wild::motion::ImpactTracker duplicateTracker;
+        const auto initialOwnerEvent = duplicateTracker.observe(firstOwnerView, id);
+        check(initialOwnerEvent == wild::motion::OwnerEvent::unmatched, "duplicate fixture lacks unmatched");
+        check(duplicateTracker.observe(firstOwnerView, id) == wild::motion::OwnerEvent::invalid,
+              "duplicate sequence accepted");
+        // Malformed diagnostic inputs are copies, never sent to the game.
+        auto malformed = firstOwnerView;
+        auto &meta = malformed.at("impactOwners");
+        meta["seq"] = meta.at("seq").get<std::uint64_t>() + 1;
+        meta["rows"].push_back(Json(meta.at("rows").at(0)));
+        check(duplicateTracker.observe(malformed, id) == wild::motion::OwnerEvent::invalid,
+              "Duplicate owner accepted");
+        meta["rows"].erase(1);
+        meta["session"] = "different";
+        check(duplicateTracker.observe(malformed, id) == wild::motion::OwnerEvent::invalid,
+              "Session mixing accepted");
+        duplicateTracker.reset();
+        check(duplicateTracker.observe(malformed, id) == wild::motion::OwnerEvent::unmatched, "Reset failed");
+        std::cout.precision(16);
+        std::cout << "TRACE cue=" << hit.hit.at << " cast=" << hit.key << " source=" << sourceAt
+                  << " since=" << ownerSince << " owner_at=" << ownerAt << " owner_impact=" << ownerImpactAt
+                  << " first_view=" << firstOwnerTime << " entered=" << entered << " active=" << active
+                  << " release_observed_age=" << b.at("elapsed").get<double>() - ownerSince
+                  << " released_observed=" << released << "\n";
         std::cout << "physical=" << physical << " reactive=" << reactive << "\n";
         check(before && during && after && physical > 0 && reactive == 0, "Did not observe all three phases");
         std::cout << "PASS live guardian target=" << target << " at=" << hit.key << " cue=" << hit.hit.at

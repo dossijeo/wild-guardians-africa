@@ -256,6 +256,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **134 · Contactos durante la subida.** La secuencia acepta obstáculos y vecinos prestados. Una pared de prueba colocada junto al contorno de cada animal corrigió entre 161 y 243 de los 243 pasos según especie. La sombra acompañó la corrección sin desplazar de nuevo las matrices en mundo. Pasaron 53 CTest, 105 hashes y la vista de incursión.
 
-**Siguiente lote.** Observar en el host de campaña el instante de toma de control físico y su relación con el último estado lógico antes de contactar.
+**135 · Toma de control físico en Sabana.** En dos sesiones del mismo guardado, el seguimiento opcional registró una entrada, 51 observaciones activas y una liberación para animal-2599. Los relojes y las paletas físicas comparadas coincidieron entre los dos hosts. Se observaron caída, giro y recuperación. Pasaron 53 CTest y las comprobaciones D3D12 de 105 imágenes y la vista de incursión.
+
+**Siguiente lote.** Alimentar la secuencia paralela C++ con el reloj de las publicaciones confirmadas y medir qué diferencias persisten frente a la campaña.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
