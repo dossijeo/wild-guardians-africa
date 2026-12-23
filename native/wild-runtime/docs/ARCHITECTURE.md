@@ -412,6 +412,12 @@ Para cada segmento se elige el vértice con menor distancia vertical y se calcul
 
 `sampleRecovery` recibe dos poses locales y escribe en un tercer búfer del llamante. Mezcla la pose caída durante 0,65 s, reproduce el movimiento en 3,1 s y vuelve a la pose de pie durante 0,3 s. El desplazamiento final de la cadera se calcula respecto a esa pose de pie. El muestreo usa C++ y comparte la búsqueda del intervalo entre los canales. La comprobación de matrices locales usa el reproductor JavaScript solo para generar las referencias fuera del juego.
 
+### Enlace de la física con la animación
+
+`startFall` prepara los 14 cuerpos en una sola operación. `fallSnapshot` entrega orígenes geométricos y orientaciones al esqueleto. `FallRecovery` conserva la pose local de partida en el vínculo físico y reutiliza su última salida como pose caída. Al iniciar la recuperación, los cambios posteriores en los cuerpos ya no alteran esa pose. Solo hace falta un búfer adicional de transformaciones locales para muestrear la animación de levantarse.
+
+El propietario decide cuándo iniciar la recuperación y aporta el tiempo de simulación. Las vistas son prestadas hasta el siguiente cambio de estado. Los errores invalidan la vista y permiten volver a intentar la operación. La raíz y el modelo conservan la transformación del inicio. Aún falta adaptar el apoyo al relieve y seguir el desplazamiento del animal.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

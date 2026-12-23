@@ -219,7 +219,7 @@ add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp phy
   physics/rigid-body.cpp physics/free-step.cpp
   physics/anchor-constraints.cpp physics/angular-constraints.cpp physics/articulated-step.cpp
   physics/prepare-contact.cpp physics/solve-contact.cpp
-  physics/terrain-plane.cpp physics/terrain-support.cpp)
+  physics/terrain-plane.cpp physics/terrain-support.cpp physics/fall.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp
@@ -230,7 +230,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
-  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test)
+  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test fall-test)
   foreach(test IN ITEMS animation-test clip-test recovery-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)

@@ -184,6 +184,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **98 · Animación para levantarse.** Pasaron 27 pruebas CTest y la comparación de 2 570 matrices locales en diez instantes para cada una de las cinco especies. La diferencia máxima por componente frente a la referencia fue de 2,64 × 10⁻⁷ redondeando al alza. El contador de `new` y `new[]` permaneció estable durante el muestreo. Las pruebas usan dos poses de locomoción como extremos controlados. Falta conectar la caída física y verificar el ajuste al terreno.
 
-**Siguiente lote.** Enlazar la caída con la animación para levantarse sin intercambiar matrices con JavaScript. Después siguen la corrección del apoyo, los obstáculos y el control de varias instancias en juego.
+**99 · De caída física a recuperación.** Pasaron 28 pruebas CTest y cinco recorridos con modelos reales. Cada recorrido enlazó 150 pasos de caída y 243 de recuperación a 60 Hz. Las matrices de piel coincidieron al cambiar de fase y al volver al instante inicial. Al terminar, la diferencia máxima respecto a la postura de pie fue inferior a 4,77 × 10⁻⁷ por componente. No se registraron llamadas a `new` ni `new[]` en el recorrido tras reservar los búferes. El ensayo usa un plano y evalúa las matrices en CPU.
+
+**Siguiente lote.** Ajustar la cadera al relieve y medir el apoyo al levantarse. Quedan la ropa, los obstáculos y el control de varias instancias en juego.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

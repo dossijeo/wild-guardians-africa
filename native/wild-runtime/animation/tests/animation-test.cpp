@@ -183,7 +183,8 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     const auto asset = readMotionAsset(bytes.data(), bytes.size());
     std::fill(bytes.begin(), bytes.end(), 0); // decoded data must survive input reuse
     checkMotionAsset(asset, reference);
-    checkRecovery(asset, reference.at("recovery"), directory, allocations);
+    const auto recovery = loadRecovery(asset, directory);
+    checkRecovery(asset, reference.at("recovery"), recovery, allocations);
     checkPlayback(asset, reference);
     checkActionStates(asset, reference.at("actions"));
     checkWalk(asset, reference.at("walk"));
@@ -192,7 +193,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     wild::physics::checkRagdoll(asset, reference.at("ragdoll"), allocations);
     wild::physics::checkBodies(asset, reference.at("bodies"), reference.at("launch"), allocations);
     wild::physics::checkColliders(name, reference.at("colliders"), allocations);
-    wild::physics::checkMovingColliders(asset, directory / (name + ".wgc1"), reference.at("moving"), reference.at("fitted"), allocations);
+    wild::physics::checkMovingColliders(asset, recovery, directory / (name + ".wgc1"), reference.at("moving"), reference.at("fitted"), allocations);
     checkPlaybackAllocations(asset);
     std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }

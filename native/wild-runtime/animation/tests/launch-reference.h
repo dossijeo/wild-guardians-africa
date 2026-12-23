@@ -7,9 +7,9 @@
 #include <limits>
 #include <stdexcept>
 namespace wild::physics {
-inline void checkLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &specs,
-                        const nlohmann::json &ref, const std::size_t &newCalls,
-                        const CollisionVolumes *volumes = nullptr) {
+inline FittedLaunch checkLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &specs,
+                                const nlohmann::json &ref, const std::size_t &newCalls,
+                                const CollisionVolumes *volumes = nullptr) {
     const LaunchInput input{{.6, .2, -.8}, {-1.4, .5, .4}, 1.3, 2.25, 1.15, .7};
     FittedLaunch fitted{};
     auto &data = fitted.launch;
@@ -96,5 +96,6 @@ inline void checkLaunch(const BodyFrame &frame, const Links &links, const LinkSp
     compareArray(data.torque, ref, "torque");
     std::cout << "parts=" << parts.size() << " hinges=" << hinges.size() << " maxLaunchError=" << worst
               << " launchNewCalls=0\n";
+    return fitted;
 }
 } // namespace wild::physics

@@ -2,15 +2,16 @@
 #include "../../motion/collider-pose.h"
 #include "ragdoll-data.h"
 #include "launch-reference.h"
+#include "fall-recovery-reference.h"
 #include <json.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 
 namespace wild::physics {
-inline void checkMovingColliders(const animation::MotionAsset &asset, const std::filesystem::path &path,
-                                 const nlohmann::json &ref, const nlohmann::json &fittedRef,
-                                 const std::size_t &newCalls) {
+inline void checkMovingColliders(const animation::MotionAsset &asset, const animation::RecoveryClip &recovery,
+                                 const std::filesystem::path &path, const nlohmann::json &ref,
+                                 const nlohmann::json &fittedRef, const std::size_t &newCalls) {
     auto require = [](bool ok, const char *why) {
         if (!ok)
             throw std::runtime_error(why);
@@ -47,7 +48,8 @@ inline void checkMovingColliders(const animation::MotionAsset &asset, const std:
     require(sampler.fit(world.data(), world.size(), origin, frame, out), "Moving fit");
     require(before == newCalls, "Moving fit allocated");
     std::cout << asset.species << " fitted ";
-    checkLaunch(frame, links, ragdollSpecs, fittedRef, newCalls, &out);
+    const auto launch = checkLaunch(frame, links, ragdollSpecs, fittedRef, newCalls, &out);
+    checkFallRecovery(asset, recovery, links, frame, launch, pose, newCalls);
     double worst = 0;
     auto compare = [&](double v, double want) {
         const double delta = std::abs(v - want);

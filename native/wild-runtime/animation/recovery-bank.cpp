@@ -131,7 +131,11 @@ RecoveryClip readRecovery(const std::string &manifestJson, const std::uint8_t *b
     }
     if (!found)
         throw std::runtime_error("Recovery species missing");
-    return {Clip(boneNames.size(), std::move(selected), std::move(timeline)), boneNames.size(), hip, endHip,
-            duration};
+    return {Clip(boneNames.size(), std::move(selected), std::move(timeline)),
+            boneNames.size(),
+            hip,
+            endHip,
+            duration,
+            species};
 }
 } // namespace wild::animation

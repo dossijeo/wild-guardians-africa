@@ -7,6 +7,7 @@ struct RecoveryClip {
     std::size_t bones, hip;
     std::array<double, 3> endHip;
     double duration;
+    std::string species;
 };
 RecoveryClip readRecovery(const std::string &manifestJson, const std::uint8_t *bytes, std::size_t size,
                           const std::string &species, const std::vector<std::string> &boneNames);

@@ -8,12 +8,14 @@
 #include <iostream>
 
 namespace wild::animation {
-inline void checkRecovery(const MotionAsset &asset, const nlohmann::json &ref,
-                          const std::filesystem::path &directory, const std::size_t &newCalls) {
+inline RecoveryClip loadRecovery(const MotionAsset &asset, const std::filesystem::path &directory) {
     const auto json = motion_file_detail::readBounded(directory / "recovery.json", 1u << 20);
     const auto bytes = motion_file_detail::readBounded(directory / "recovery.bin", 8u << 20);
-    const auto clip = readRecovery(std::string(json.begin(), json.end()), bytes.data(), bytes.size(),
-                                   asset.species, asset.boneNames);
+    return readRecovery(std::string(json.begin(), json.end()), bytes.data(), bytes.size(), asset.species,
+                        asset.boneNames);
+}
+inline void checkRecovery(const MotionAsset &asset, const nlohmann::json &ref, const RecoveryClip &clip,
+                          const std::size_t &newCalls) {
     const auto count = asset.boneNames.size();
     auto pose = [&](const auto &matrices) {
         if (!matrices.is_array() || matrices.size() != count)
