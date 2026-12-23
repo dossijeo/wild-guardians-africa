@@ -1,6 +1,8 @@
 #pragma once
 #include "pose.h"
 #include "../animation/wild-animation.h"
+#include <cmath>
+#include <limits>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -31,6 +33,20 @@ class PaletteBatch {
         entries_[size_] = {id, used_, count, {pose.root.v[0], pose.root.v[1], pose.root.v[2]}};
         ++size_;
         used_ += count;
+        return true;
+    }
+    // Elevate only an actor's palette; its separately stored origin is unchanged.
+    bool elevate(std::size_t i, double dy) noexcept {
+        if (i >= size_ || !std::isfinite(dy) || dy < 0) return false;
+        const auto start = entries_[i].offset, n = entries_[i].count;
+        if (start > used_ || n > used_ - start) return false;
+        const double limit = std::numeric_limits<float>::max();
+        for (std::size_t j = 0; j < n; ++j) {
+            const double value = static_cast<double>(matrices_[start+j].v[13]) + dy;
+            if (!std::isfinite(value) || value > limit || value < -limit) return false;
+        }
+        for (std::size_t j = 0; j < n; ++j)
+            matrices_[start+j].v[13] = static_cast<float>(static_cast<double>(matrices_[start+j].v[13]) + dy);
         return true;
     }
     std::size_t size() const noexcept { return size_; }

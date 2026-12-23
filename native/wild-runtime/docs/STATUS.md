@@ -150,6 +150,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **81 · Apoyo en el terreno.** Pasaron 11 pruebas CTest y 300 comparaciones de marcha y carrera con cinco especies, tres pendientes y distintas orientaciones. La mayor diferencia en la elevación calculada fue inferior a 1,47 × 10⁻⁸ m. Se comprobó que los paquetes de ambas exportaciones coinciden byte a byte. Falta aplicar la elevación a las matrices que recibe el dibujado y medir el coste en partida.
 
-**Siguiente lote.** Unir las duraciones de las acciones y el apoyo al lote de poses nativas. Siguen las reacciones físicas, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**82 · Poses con apoyo.** Las duraciones de las 31 animaciones coinciden con el catálogo original. Pasaron 12 pruebas CTest y 300 comparaciones con cinco especies sobre tres planos. El mayor error absoluto por elemento de matriz fue inferior a 2,31 × 10⁻⁷. El contador de `new` y `new[]` registró cero llamadas en el cálculo de las poses con apoyo tras preparar la memoria. La medición excluye la carga y el renderizado. La partida sigue usando su ruta anterior.
+
+**Siguiente lote.** Mostrar las poses con apoyo en el terreno del mundo en D3D12. Siguen las reacciones físicas, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

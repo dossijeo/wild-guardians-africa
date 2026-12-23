@@ -1,6 +1,8 @@
 #pragma once
 #include "../support.h"
 #include "../../motion/animal-playback.h"
+#include "../../motion/grounded-playback.h"
+#include "actions-data.h"
 #include "walk-data.h"
 #include <json.hpp>
 #include <filesystem>
@@ -9,7 +11,7 @@
 
 namespace wild::animation {
 inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
-                         const std::filesystem::path &path) {
+                         const std::filesystem::path &path, const std::size_t &newCalls) {
     auto require = [](bool ok, const char *message) {
         if (!ok)
             throw std::runtime_error(message);
@@ -27,7 +29,18 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
                 data.ground.size() == support.at("ground") && data.feet.size() == support.at("feet") &&
                 support.at("cases").size() == 60,
             "Support data mismatch");
-    const auto durations = ref.at("actions").at("durations").get<std::vector<double>>();
+    const auto &expected = ref.at("actions").at("durations");
+    require(expected.size() == asset.clipNames.size(), "Missing action durations");
+    std::vector<double> durations;
+    for (const auto &name : asset.clipNames) {
+        const double seconds = actionDuration(asset.species, name);
+        require(seconds > 0 && seconds == expected.at(durations.size()).get<double>(),
+                "Action duration mismatch");
+        durations.push_back(seconds);
+    }
+    require(actionDuration("unknown", "Running") == 0 && actionDuration(asset.species, "missing") == 0,
+            "Unknown action");
+    const SupportAsset *ptr = &data;
     motion::PoseArena arena(1, rig.boneCount());
     motion::PaletteBatch batch(1, rig.jointCount(), rig.nodeCount());
     std::vector<Matrix> local(rig.nodeCount());
@@ -39,7 +52,7 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
         const auto &p = *static_cast<const Plane *>(context);
         return 3.125 + p.slope * (x - p.x + 0.5 * (z - p.z));
     };
-    double worst = 0;
+    double worst = 0, matrixError = 0;
     int lifted = 0, supported = 0;
     for (const auto &test : support.at("cases")) {
         const auto status = test.at("status").get<std::string>();
@@ -62,13 +75,28 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
         require(measureLift(data, batch.data(), batch.used(), batch.origin(0), surface, &plane, lift),
                 "Support evaluation");
         require(std::isfinite(lift.ground) && std::isfinite(lift.terrain), "Nonfinite lift");
+        const auto start = newCalls;
+        require(motion::sampleGrounded(&actor, &ptr, 1, surface, &plane, arena, batch), "Grounded playback");
+        require(start == newCalls, "Allocation during grounded playback");
+        const auto &world = test.at("world");
+        require(batch.size() == 1 && batch.id(0) == actor.id && batch.count(0) == rig.jointCount() &&
+                    world.size() == batch.used() * 16,
+                "Grounded palette size");
+        const auto origin = batch.origin(0);
+        for (std::size_t k = 0; k < world.size(); ++k) {
+            const auto c = k % 16;
+            const double actual = batch.data()[k / 16].v[c] + (c >= 12 && c < 15 ? origin[c - 12] : 0.0);
+            const double error = std::abs(actual - world.at(k).get<double>());
+            require(std::isfinite(error), "Nonfinite world palette");
+            matrixError = std::max(matrixError, error);
+        }
         lifted += lift.ground > 1e-5;
         supported += lift.terrain > 1e-5;
         worst = std::max({worst, std::abs(lift.ground - test.at("groundLift").get<double>()),
                           std::abs(lift.terrain - test.at("terrainLift").get<double>())});
     }
     std::cout << asset.species << " ground=" << lifted << " terrain=" << supported
-              << " maxLiftError=" << worst << '\n';
-    require(worst <= 2e-5 && supported > 0, "Support comparison");
+              << " maxLiftError=" << worst << " groundedNewCalls=0 maxWorldError=" << matrixError << '\n';
+    require(worst <= 2e-5 && matrixError <= 2e-5 && lifted > 0 && supported > 0, "Support comparison");
 }
 } // namespace wild::animation

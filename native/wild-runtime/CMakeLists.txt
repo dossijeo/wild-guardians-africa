@@ -179,7 +179,13 @@ add_custom_command(OUTPUT ${WILD_MOTION_PACKS}
     "${WILD_ASSET_ROOT}/public/content/animal-actions.json" "${WILD_ASSET_ROOT}/src/rendering/actor-contact-masks.js"
     ${WILD_MOTION_INPUTS} ${WILD_ACTOR_SOURCES}
   VERBATIM)
-add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS})
+set(WILD_ACTIONS_HEADER "${CMAKE_CURRENT_BINARY_DIR}/actions-data.h")
+add_custom_command(OUTPUT "${WILD_ACTIONS_HEADER}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-actions.mjs"
+    "${WILD_ASSET_ROOT}" "${WILD_ACTIONS_HEADER}"
+  DEPENDS animation/export-actions.mjs "${WILD_ASSET_ROOT}/public/content/animal-actions.json"
+  VERBATIM)
+add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}")
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
@@ -188,7 +194,7 @@ target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation)
   find_package(Threads REQUIRED)
-  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test)
+  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test)
   foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${motion_tests})
     if(test IN_LIST motion_tests)
       add_executable(wild-${test} motion/${test}.cpp)
@@ -208,7 +214,7 @@ if(BUILD_TESTING)
       "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
     DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
     VERBATIM)
-  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}")
+  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")

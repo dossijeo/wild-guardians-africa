@@ -158,8 +158,11 @@ function supportReferences(asset, species) {
         const animal = {species, x: 23.75, z: -6.5, heading: 0.13 + i * 0.51, status};
         const surface = (x, z) => 3.125 + slope * (x - animal.x + 0.5 * (z - animal.z));
         const elapsed = config.animals[species].clips[name].duration * i / 10;
-        const {groundLift, terrainLift} = player.sample(animal, elapsed, surface);
-        cases.push({status, elapsed, x: animal.x, z: animal.z, yaw: animal.heading, slope, groundLift, terrainLift});
+        const {groundLift, terrainLift, palettes} = player.sample(animal, elapsed, surface);
+        cases.push({
+          status, elapsed, x: animal.x, z: animal.z, yaw: animal.heading, slope, groundLift, terrainLift,
+          world: Array.from(palettes[0]),
+        });
       }
     }
   }

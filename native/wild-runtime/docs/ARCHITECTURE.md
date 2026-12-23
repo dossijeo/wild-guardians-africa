@@ -308,6 +308,12 @@ El objetivo `wild-motion-packs` prepara un WGS1 por especie junto a WGM2. Cada m
 
 `measureLift` toma una vista de las matrices del animal y el origen mundial separado. Primero calcula la elevación necesaria para dejar 22 mm de margen local. Después evalúa el terreno bajo los pies con 10 mm de margen adicional sobre la superficie. Devuelve ambas correcciones sin escribir en las poses. La consulta de altura pertenece al llamador y puede ejecutarse sin dispositivo gráfico. Esta ruta cubre marcha y carrera a escala unitaria. Los impactos y la recuperación requieren sus propias transformaciones.
 
+### Duración y aplicación del apoyo
+
+El generador `export-actions.mjs` convierte las duraciones de `animal-actions.json` a constantes C++ de doble precisión. Al preparar el modelo se busca cada duración por especie y nombre del clip para conservar el orden del paquete. Esto evita que el último tiempo de una pista redondeado a precisión simple determine el reinicio del ciclo.
+
+`motion::sampleGrounded` usa el mismo almacén de poses y el mismo bloque de matrices que `samplePlayback`. Cada actor aporta una referencia a sus muestras de apoyo. El cálculo comprueba la especie y el número de articulaciones y aplica ambas elevaciones a la traslación vertical de cada matriz. El origen y las transformaciones locales permanecen intactos. Solo se puede publicar el lote después de una devolución satisfactoria. Un fallo vacía los dos contadores de salida y permite reutilizar la memoria en el siguiente intento.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
