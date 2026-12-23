@@ -294,6 +294,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **153 · Desvío de las articulaciones tras el impacto.** Sabana, jabalí 2599, 52 observaciones. Antes del primer paso el máximo entre articulaciones es 2,30 µm. A los tres pasos es 3,35 mm. La primera muestra de cadera por encima de 1 cm llega a los 21 pasos. La separación máxima entre articulaciones alcanza 2,31 m a los 6,36 s, cuando el original aún rueda y C++ se levanta. No se sustituye la física de campaña. Pasan 53 pruebas, 130 imágenes de referencia y la vista integrada.
 
-**Siguiente lote.** Incorporar a la dinámica nativa el contacto con obstáculos estáticos. No se atribuye el desvío observado a estos obstáculos.
+**154 · Contacto con obstáculos estáticos.** Wild Physics admite cajas opcionales durante el paso articulado sobre terreno. Pruebas de las seis caras, cápsula girada, casco asimétrico y reacción ante una pared con 14 cuerpos sintéticos. Las cajas desactivadas conservan el movimiento libre. Los datos inválidos y el exceso de contactos rechazan el paso sin modificar los cuerpos. Pasan 53 pruebas, 130 imágenes de referencia y vista integrada con la ruta habitual sin cajas.
+
+**Siguiente lote.** Descartar cajas lejanas antes de proyectar y medir el coste y la respuesta en las cinco especies.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

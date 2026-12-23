@@ -1,17 +1,30 @@
 #include "terrain-contact.h"
 #include "terrain-hull.h"
+#include "box-support.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace wild::physics {
 namespace {
 struct GroundContacts {
+    struct Boxes {
+        std::array<std::array<PlaneContact, 3>, std::tuple_size_v<Bodies>> rows{};
+        std::array<std::size_t, std::tuple_size_v<Bodies>> counts{};
+    };
     const FittedLaunch &fit;
     GroundPlane plane;
     const TerrainView *terrain = nullptr;
     const terrain_detail::TerrainHulls *hulls = nullptr;
     std::array<PlaneContact, std::tuple_size_v<Bodies>> rows{};
+    std::optional<Boxes> boxes{};
     bool prepare(const Bodies &next) noexcept {
+        if (terrain && terrain->solids.count && !terrain->solids.data)
+            return false;
+        if (terrain && terrain->solids.count && !boxes)
+            boxes.emplace();
+        if (boxes)
+            boxes->counts.fill(0);
         for (std::size_t i = 0; i < next.size(); ++i) {
             if (terrain) {
                 GroundPlane face{};
@@ -24,12 +37,34 @@ struct GroundContacts {
             } else if (!prepareContact(next[i], fit.launch.parts[i], fit.volumes[i], plane, rows[i],
                                        SolverStep::Contact))
                 return false;
+            if (terrain && boxes) {
+                box_detail::Extents bounds{};
+                if (!box_detail::project(next[i], fit.launch.parts[i], fit.volumes[i], bounds))
+                    return false;
+                for (std::size_t j = 0; j < terrain->solids.count; ++j) {
+                    GroundPlane face{};
+                    Point point{};
+                    bool touching = false;
+                    if (!box_detail::contact(bounds, terrain->solids.data[j], face, point, touching))
+                        return false;
+                    if (!touching)
+                        continue;
+                    auto &count = boxes->counts[i];
+                    if (count == boxes->rows[i].size() ||
+                        !prepareContactAt(next[i], point, face, boxes->rows[i][count], SolverStep::Contact))
+                        return false;
+                    ++count;
+                }
+            }
         }
         return true;
     }
     void solve(Bodies &next) noexcept {
         for (std::size_t i = 0; i < next.size(); ++i) {
             solveContact(next[i], rows[i]);
+            if (boxes)
+                for (std::size_t j = 0; j < boxes->counts[i]; ++j)
+                    solveContact(next[i], boxes->rows[i][j]);
         }
     }
     // With frozen orientations, a tree has a unique set of anchor-compatible

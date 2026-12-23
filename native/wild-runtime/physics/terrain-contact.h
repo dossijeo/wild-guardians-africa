@@ -1,5 +1,6 @@
 #pragma once
 #include "plane-contact.h"
+#include "contact-offset.h"
 #include <cstddef>
 
 namespace wild::physics {
@@ -11,6 +12,8 @@ struct TerrainTile {
 struct TerrainView {
     const TerrainTile *tiles = nullptr;
     std::size_t count = 0;
+    // Borrowed for the duration of a physics step, like the tile heights.
+    ContactList solids{};
 };
 bool terrainPlane(TerrainView, double x, double z, GroundPlane &) noexcept;
 bool terrainSupport(TerrainView, const RigidBody &, const PartSetup &, const CollisionVolume &, GroundPlane &,

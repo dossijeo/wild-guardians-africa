@@ -1,4 +1,6 @@
 #include "terrain-contact.h"
+#include "box-support-check.h"
+#include "box-step-check.h"
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -6,7 +8,7 @@
 
 int main() {
     using namespace wild::physics;
-    int failures = 0;
+    int failures = checkBoxSupport() + checkBoxStep();
     auto check = [&](bool ok, const char *s) {
         if (!ok) {
             std::fprintf(stderr, "FAIL %s\n", s);

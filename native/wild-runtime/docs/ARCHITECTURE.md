@@ -680,6 +680,10 @@ La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse.
 
 `animation/tests/impact-delta.h` obtiene el pivote de cada articulación resolviendo la transformación inversa de enlace y compara cada paleta con su propio origen. `maxRelative` descuenta el desplazamiento de la cadera. Los picos por fase se eligen por distancia mundial máxima a igualdad de instante, aunque las fases de los motores puedan diferir. El lector prepara los pivotes una vez. Los controles de las cinco especies comprueban desplazamientos conocidos, rechazo sin modificar la salida y ausencia de llamadas a `new` al comparar. La captura es de prueba y su cadencia no permite identificar por sí sola el primer paso físico divergente.
 
+### Obstáculos durante la caída y el giro
+
+`TerrainView.solids` presta al motor una lista de cajas alineadas con los ejes. Cada subpaso calcula los seis puntos extremos por cuerpo una vez y compara sus proyecciones con las cajas activas. La cara de mayor separación determina el contacto con un margen de 5 cm. El solucionador aplica hasta tres contactos de caja por cuerpo además del terreno. Si se supera el límite, se rechaza el paso entero. El almacenamiento tiene tamaño fijo y se inicializa solo al recibir cajas. La prueba por ejes puede anticipar contacto en esquinas. La corrección final de posición sigue dedicada al terreno y no se garantiza detección continua frente a paredes. Falta suministrar obstáculos de campaña y colisiones entre animales.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
