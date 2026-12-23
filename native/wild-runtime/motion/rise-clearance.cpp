@@ -1,13 +1,14 @@
-#include "rise-ground.h"
+#include "rise-cloth.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
 namespace wild::motion {
-bool riseClearance(const animation::SupportAsset &asset, const JointMatrix *palette, std::size_t count,
-                   const std::array<double, 3> &origin, animation::Surface surface, void *context,
-                   double &clearance) noexcept {
-    if (!palette || !surface || !count || count != asset.jointCount || asset.ground.empty())
+static bool lowestPoint(const animation::SupportAsset &asset, const std::vector<std::size_t> *indices,
+                        const JointMatrix *palette, std::size_t count, const ClothPoint &origin,
+                        animation::Surface surface, void *context, ClothPoint &lowest,
+                        double &clearance) noexcept {
+    if (asset.ground.empty() || !palette || !surface || !count || count != asset.jointCount)
         return false;
     for (double v : origin)
         if (!std::isfinite(v))
@@ -21,13 +22,20 @@ bool riseClearance(const animation::SupportAsset &asset, const JointMatrix *pale
             std::abs(m[15] - 1) > 1e-6)
             return false;
     }
-    double minimum = std::numeric_limits<double>::infinity();
+    double best = std::numeric_limits<double>::infinity();
+    ClothPoint bestPoint{};
     try {
-        for (const auto &p : asset.ground) {
+        const auto size = indices ? indices->size() : asset.ground.size();
+        for (std::size_t i = 0; i < size; ++i) {
+            const auto index = indices ? (*indices)[i] : i;
+            if (index >= asset.ground.size())
+                return false;
+            const auto &p = asset.ground[index];
             for (float v : p.position)
                 if (!std::isfinite(v))
                     return false;
-            double x = 0, y = 0, z = 0, total = 0;
+            ClothPoint point{};
+            double total = 0;
             for (int k = 0; k < 4; k++) {
                 const double w = p.weights[k];
                 const auto id = p.joints[k];
@@ -37,25 +45,42 @@ bool riseClearance(const animation::SupportAsset &asset, const JointMatrix *pale
                 if (w == 0)
                     continue;
                 const auto &m = palette[id].v;
-                const double a = p.position[0], b = p.position[1], c = p.position[2];
-                x += w * (m[0] * a + m[4] * b + m[8] * c + m[12] + origin[0]);
-                y += w * (m[1] * a + m[5] * b + m[9] * c + m[13] + origin[1]);
-                z += w * (m[2] * a + m[6] * b + m[10] * c + m[14] + origin[2]);
+                const double x = p.position[0], y = p.position[1], z = p.position[2];
+                for (int j = 0; j < 3; j++)
+                    point[j] += w * (m[j] * x + m[4 + j] * y + m[8 + j] * z + m[12 + j] + origin[j]);
             }
-            if (std::abs(total - 1) > .01 || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+            if (std::abs(total - 1) > .01)
                 return false;
-            const double ground = surface(context, x, z), d = y - ground;
-            if (!std::isfinite(ground) || !std::isfinite(d))
+            for (double v : point)
+                if (!std::isfinite(v))
+                    return false;
+            const double height = surface(context, point[0], point[2]), gap = point[1] - height;
+            if (!std::isfinite(height) || !std::isfinite(gap))
                 return false;
-            minimum = std::min(minimum, d);
+            if (gap < best) {
+                best = gap;
+                bestPoint = point;
+            }
         }
     } catch (...) {
         return false;
     }
-    if (!std::isfinite(minimum))
+    if (!std::isfinite(best))
         return false;
-    clearance = minimum;
+    lowest = bestPoint;
+    clearance = best;
     return true;
+}
+bool lowestCloth(const animation::SupportAsset &asset, const std::vector<std::size_t> &indices,
+                 const JointMatrix *palette, std::size_t count, const ClothPoint &origin,
+                 animation::Surface surface, void *context, ClothPoint &lowest, double &clearance) noexcept {
+    return lowestPoint(asset, &indices, palette, count, origin, surface, context, lowest, clearance);
+}
+bool riseClearance(const animation::SupportAsset &asset, const JointMatrix *palette, std::size_t count,
+                   const std::array<double, 3> &origin, animation::Surface surface, void *context,
+                   double &clearance) noexcept {
+    ClothPoint lowest{};
+    return lowestPoint(asset, nullptr, palette, count, origin, surface, context, lowest, clearance);
 }
 double riseTarget(double entryClearance, double age) noexcept {
     if (!std::isfinite(age))

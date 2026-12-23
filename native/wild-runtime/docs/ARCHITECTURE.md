@@ -424,6 +424,12 @@ El propietario decide cuándo iniciar la recuperación y aporta el tiempo de sim
 
 Se registra en tiempo cero el despeje mínimo inicial sin alterar la pose. En las muestras siguientes la pendiente se calcula a 60 cm a cada lado de la cadera. Su inclinación se limita a 0,35 radianes y se atenúa a lo largo de la animación. El objetivo de despeje converge a 1 cm en 650 ms, o en 150 ms si el animal empieza bajo la superficie. La corrección vertical se transforma al espacio local del padre. `view()` y `palette()` se prestan hasta la siguiente muestra o reinicio. Si falta altura válida, ambas salidas se invalidan y el consumidor puede reintentar sin perder el despeje inicial. La prueba sobre dos superficies usa el mismo medidor para comprobar el resultado, con un control sintético independiente de las transformaciones y el objetivo.
 
+### Contacto de tela al levantarse
+
+`bindCloth` clasifica las muestras del banco de recuperación al preparar el espacio de trabajo. Cada punto sigue el hueso de mayor peso y se incluye en todos sus antecesores de la cadena `ClothRear`. Las listas de cuerpo y tela son disjuntas. Las cadenas del león tienen 12 articulaciones y las del rinoceronte 15.
+
+`RiseGrounding` ajusta primero la cadera con las muestras del cuerpo. En dos pasadas, cada articulación gira hacia la posición que da 1,5 cm de margen al punto más bajo de su grupo. Cada giro se limita a 0,6 radianes y se atenúa a la entrada y salida. Al cambiar una rotación se reevalúa el esqueleto antes de procesar el grupo siguiente. El ajuste vertical final vuelve a medir el conjunto completo. Este mecanismo corrige la pose con los huesos existentes y no simula tejido libre.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -1,5 +1,5 @@
 #pragma once
-#include "rise-ground.h"
+#include "rise-cloth.h"
 #include "matrix.h"
 #include <algorithm>
 #include <cmath>
@@ -20,12 +20,62 @@ class RiseGrounding {
     std::vector<Matrix> world_;
     std::vector<JointMatrix> palette_;
     PoseView view_{};
+    ClothBinding cloth_;
+
+    // Each correction changes the skin seen by the next joint, including
+    // descendants sharing the same support point.
+    bool resolveCloth(const PoseView &result, const Matrix &parent, const ClothPoint &origin, double age,
+                      animation::Surface surface, void *context) noexcept {
+        if (cloth_.groups.empty() || cloth_.body.size() == support_.ground.size() || age >= 4.05)
+            return true;
+        const auto smooth = [](double t) {
+            t = std::clamp(t, 0., 1.);
+            return t * t * (3 - 2 * t);
+        };
+        const double weight = smooth(age / .65) * (1 - smooth((age - 3.75) / .30));
+        const auto lowest = [&](const auto &ids, ClothPoint &point, double &gap) {
+            return lowestCloth(support_, ids, palette_.data(), palette_.size(), origin, surface, context,
+                               point, gap);
+        };
+        ClothPoint point{};
+        double gap;
+        if (!cloth_.body.empty()) {
+            if (!lowest(cloth_.body, point, gap) || !liftRise(local_[hip_], parent, (.01 - gap) * weight) ||
+                !evaluate(result))
+                return false;
+        }
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const auto &group : cloth_.groups) {
+                if (group.samples.empty())
+                    continue;
+                if (!lowest(group.samples, point, gap))
+                    return false;
+                if (gap >= .015)
+                    continue;
+                const auto id = rig_.nodes()[group.node].parent;
+                const auto p =
+                    id < 0 ? multiply(compose(result.root, true), compose(result.model)) : world_[id];
+                auto &bone = local_[group.bone];
+                const auto before = bone.v;
+                if (!bendCloth(bone, p, world_[group.node], origin, point, .015 - gap, weight))
+                    return false;
+                if (bone.v != before && !evaluate(result))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool evaluate(const PoseView &result) noexcept {
+        return rig_.evaluate(result, world_.data(), world_.size(), palette_.data(), palette_.size());
+    }
 
   public:
     RiseGrounding(const animation::MotionAsset &asset, const animation::RecoveryClip &clip,
                   const animation::SupportAsset &support)
         : rig_(asset.rig), support_(support), hip_(clip.hip), node_(0), duration_(clip.duration),
-          local_(rig_.boneCount()), world_(rig_.nodeCount()), palette_(rig_.jointCount()) {
+          local_(rig_.boneCount()), world_(rig_.nodeCount()), palette_(rig_.jointCount()),
+          cloth_(bindCloth(asset, support)) {
         if (clip.species != asset.species || support.species != asset.species ||
             support.jointCount != palette_.size() || support.ground.empty() || !support.feet.empty() ||
             hip_ >= local_.size() || clip.bones != local_.size() || asset.boneNames.at(hip_) != "Hips")
@@ -43,6 +93,7 @@ class RiseGrounding {
         view_ = {};
         bound_ = false;
     }
+    const ClothBinding &cloth() const noexcept { return cloth_; }
     PoseView view() const noexcept { return view_; }
     const JointMatrix *palette() const noexcept { return view_.bones ? palette_.data() : nullptr; }
 
@@ -59,10 +110,7 @@ class RiseGrounding {
         std::copy_n(pose.bones, pose.count, local_.data());
         auto result = pose;
         result.bones = local_.data();
-        auto evaluate = [&] {
-            return rig_.evaluate(result, world_.data(), world_.size(), palette_.data(), palette_.size());
-        };
-        if (!evaluate())
+        if (!evaluate(result))
             return false;
         const auto id = rig_.nodes()[node_].parent;
         const auto parent = id < 0 ? multiply(compose(result.root, true), compose(result.model)) : world_[id];
@@ -70,7 +118,9 @@ class RiseGrounding {
             const auto prior = local_[hip_].v;
             if (!orientRise(local_[hip_], parent, world_[node_], origin, age, duration_, surface, context))
                 return false;
-            if (local_[hip_].v != prior && !evaluate())
+            if (local_[hip_].v != prior && !evaluate(result))
+                return false;
+            if (!resolveCloth(result, parent, origin, age, surface, context))
                 return false;
         }
         double clearance = 0;
@@ -83,7 +133,7 @@ class RiseGrounding {
             bound_ = true;
         } else {
             const double dy = riseTarget(entry_, age) - clearance;
-            if (!liftRise(local_[hip_], parent, dy) || !evaluate())
+            if (!liftRise(local_[hip_], parent, dy) || !evaluate(result))
                 return false;
         }
         view_ = result;

@@ -18,6 +18,21 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
     std::vector<motion::JointMatrix> palette(asset.rig.jointCount()), fallen(palette.size()),
         atZero(palette.size()), upright(palette.size());
     motion::RiseGrounding ground(asset, clip, support);
+    const auto &cloth = ground.cloth();
+    const std::size_t expected = asset.species == "lion" ? 12 : asset.species == "rhino" ? 15 : 0;
+    if (cloth.groups.size() != expected || cloth.body.empty() ||
+        (expected > 0) == (cloth.body.size() == support.ground.size()))
+        throw std::runtime_error("Recovery cloth binding mismatch");
+    std::vector<unsigned char> covered(support.ground.size(), 0);
+    for (const auto &g : cloth.groups)
+        for (auto i : g.samples)
+            covered.at(i) = 1;
+    for (auto i : cloth.body)
+        if (covered.at(i)++)
+            throw std::runtime_error("Body and cloth samples overlap");
+    if (std::find(covered.begin(), covered.end(), 0) != covered.end())
+        throw std::runtime_error("Missing recovery samples");
+    unsigned bends = 0;
     const auto mark = newCalls;
     if (player.sampleRise(0) || player.view().bones)
         throw std::runtime_error("Unbound recovery accepted");
@@ -120,6 +135,9 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
             if (!ground.sample(raw, age, surface, &terrain) || !ground.palette() ||
                 raw.bones[clip.hip].v != hip)
                 throw std::runtime_error("Grounded rise failed or mutated input");
+            for (const auto &g : cloth.groups)
+                if (ground.view().bones[g.bone].v != raw.bones[g.bone].v)
+                    ++bends;
             eval(ground.view(), palette);
             if (delta(palette, ground.palette()) != 0 || (!tick && delta(atZero, palette) != 0))
                 throw std::runtime_error("Grounded palette mismatch");
@@ -136,6 +154,8 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
             groundingError = std::max(groundingError, error);
         }
     }
+    if (expected && !bends)
+        throw std::runtime_error("No cloth bends on either surface");
     player.reset();
     if (player.view().bones || player.follow(bodies) || player.sampleRise(0))
         throw std::runtime_error("Stale pose after reset");
@@ -144,6 +164,7 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
     if (newCalls != mark)
         throw std::runtime_error("Fall recovery allocated");
     std::cout << "fallRecovery continuity=" << continuity << " standing=" << finalError
+              << " clothSamples=" << support.ground.size() - cloth.body.size() << " bentJoints=" << bends
               << " groundingError=" << groundingError << " timeJump=" << jumpError << " newCalls=0\n";
 }
 } // namespace wild::physics
