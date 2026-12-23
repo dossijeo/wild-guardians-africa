@@ -3,6 +3,7 @@
 #include "raid-batch-check.h"
 #include "count-new.h"
 #include "../../motion/scene-poses.h"
+#include "../../motion/impact-session.h"
 #include "../../motion/live-hit.h"
 #include <cmath>
 #include <iostream>
@@ -22,9 +23,12 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
     };
     require(!trace.active.empty() && hit.id && surface, "Invalid raid trace");
     auto owner = std::make_unique<motion::ConfirmedImpact>(asset, colliders, recovery, samples);
-    require(owner->start(hit.id, pose, hit.hit, heading, since), "Cannot start confirmed impact");
-    motion::ImpactGroup group;
-    require(group.attach(*owner), "Cannot attach impact");
+    const motion::ImpactSlot slots[] = {{asset.species, owner.get()}};
+    motion::ImpactSession session(slots, 1);
+    require(session.start(asset.species, hit.id, pose, hit.hit, heading, since),
+            "Cannot start confirmed impact");
+    const auto &group = session.group();
+    require(session.find(hit.id) == owner.get(), "Cannot attach impact");
     motion::AnimalSampler sampler(asset, support), reference(asset, support);
     const motion::AnimalSource source{asset.species, &sampler};
     motion::PaletteExchange exchange(32, 32 * asset.rig.jointCount());
@@ -47,7 +51,7 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
         do {
             const auto beforeTicks = owner->sequence().ticks();
             const auto allocations = allocation_test::calls;
-            const bool ok = group.update(observation.elapsed, 2, terrain, surface, context);
+            const bool ok = session.update(observation.elapsed, 2, terrain, surface, context);
             require(allocation_test::calls == allocations, "Allocation during group update");
             require(ok, "Group update failed");
             updates++;
@@ -87,8 +91,7 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             require(owner->sequence().complete(), "Release before native recovery completed");
             return process(row, true);
         }
-        require(decoded.targetOrdinary && group.detach(hit.id), "Missing ordinary target after release");
-        owner->release();
+        require(decoded.targetOrdinary && session.release(hit.id), "Missing ordinary target after release");
         return process(row, false);
     };
     bool targetOrdinary = finish(trace.released);
@@ -97,6 +100,17 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
         targetOrdinary = finish(row);
     }
     require(targetOrdinary, "Missing ordinary target");
+    require(!session.find(hit.id) && !owner->active() && group.size() == 0, "Released actor retained");
+    const auto allocationMark = allocation_test::calls;
+    const std::uint64_t replacementId = hit.id + 1;
+    require(replacementId > hit.id &&
+                session.start(asset.species, replacementId, pose, hit.hit, heading, lastElapsed),
+            "Released slot cannot be reused");
+    require(!session.find(hit.id) && session.find(replacementId) == owner.get() && group.size() == 1,
+            "Stale actor after slot reuse");
+    require(session.release(replacementId) && !session.find(replacementId) && group.size() == 0,
+            "Reused slot release failed");
+    require(allocation_test::calls == allocationMark, "Slot reuse allocated");
     std::cout << "RAID_EXIT observations=" << trace.exit.size()
               << " firstReleasedTuple=" << decodeRaid(trace.released, hit.id).targetTuple
               << " seconds=" << lastElapsed - trace.released.elapsed << '\n';

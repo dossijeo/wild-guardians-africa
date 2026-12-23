@@ -274,6 +274,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **143 · Recorrido real hasta la vuelta al movimiento.** El ensayo de Sabana reprodujo en C++ 497 pasos físicos y publicó 56 lotes a partir de las observaciones del proceso de campaña. En 55 se combinaron posturas normales y físicas. El siguiente incluyó al jabalí de nuevo como animal ordinario. Pasaron 53 CTest y los controles de 110 imágenes y la vista de incursión.
 
-**Siguiente lote.** Coordinar la reutilización de instancias de física por especie e identidad.
+**144 · Sesiones de impacto por especie.** Las cinco especies completan golpes consecutivos en caída y recuperación, conservan las matrices durante cada nuevo golpe y reutilizan la memoria reservada. Se corrigió el rechazo de la envolvente del búfalo al recibir otro impacto durante la incorporación. Pasaron 53 pruebas de Release y coinciden 110 capturas de referencia y la vista de incursión. Los contadores sin llamadas a `new` cubren las operaciones de sesión ensayadas. La aplicación completa sigue haciendo asignaciones.
+
+**Siguiente lote.** Enlazar la pose final con la marcha ordinaria, conservando la posición mundial de la cadera al girar.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -16,7 +16,7 @@ struct Edge {
     std::size_t a, b;
 };
 } // namespace
-static bool tryHull(const CollisionVolume &volume, HullMesh &out, bool refine) noexcept {
+static bool tryHull(const CollisionVolume &volume, HullMesh &out, double relativeBand) noexcept {
     if (volume.samples < 8)
         return false;
     const auto &p = volume.hull;
@@ -40,8 +40,8 @@ static bool tryHull(const CollisionVolume &volume, HullMesh &out, bool refine) n
     if (!(eps > 0) || !std::isfinite(eps))
         return false;
     // If the visibility band split a nearly coplanar patch, retry with a narrower band.
-    // Preserve the same support, orientation, degeneracy and manifold checks on both attempts.
-    const double visibility = refine ? scale * 1e-14 : eps;
+    // Preserve the same support, orientation, degeneracy and manifold checks on every attempt.
+    const double visibility = scale * relativeBand;
     std::size_t a = 0, b = 0, c = 0, d = 0;
     double best = 0;
     for (std::size_t i = 1; i < p.size(); i++) {
@@ -107,7 +107,7 @@ static bool tryHull(const CollisionVolume &volume, HullMesh &out, bool refine) n
         if (i == a || i == b || i == c || i == d)
             continue;
         // Directional support samples can repeat an extreme vertex many times.
-        if (refine && (p[i] == p[b] || p[i] == p[c] || p[i] == p[d] ||
+        if (visibility < eps && (p[i] == p[b] || p[i] == p[c] || p[i] == p[d] ||
                        std::find(p.begin(), p.begin() + i, p[i]) != p.begin() + i))
             continue;
         std::array<bool, 188> visible{};
@@ -188,6 +188,8 @@ static bool tryHull(const CollisionVolume &volume, HullMesh &out, bool refine) n
     return true;
 }
 bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
-    return tryHull(volume, out, false) || tryHull(volume, out, true);
+    // The buffalo can expose a nearly coplanar patch when hit during recovery.
+    // Reduce only the insertion band. The final support and closure thresholds stay fixed.
+    return tryHull(volume, out, 1e-12) || tryHull(volume, out, 1e-14) || tryHull(volume, out, 1e-15);
 }
 } // namespace wild::physics

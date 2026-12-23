@@ -3,11 +3,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 namespace wild::motion {
 // Visual diagnostics follow confirmed absolute time; no wall clock is sampled.
 class ConfirmedImpact {
     ImpactSequence sequence_;
+    std::string_view species_;
     double since_ = 0, lastElapsed_ = 0, lastHitConfirmation_ = 0;
     std::int64_t elapsedNs_ = 0;
     bool active_ = false;
@@ -36,7 +38,8 @@ class ConfirmedImpact {
   public:
     ConfirmedImpact(const animation::MotionAsset &asset, const physics::ColliderAsset &collider,
                     const animation::RecoveryClip &clip, const animation::SupportAsset &recovery)
-        : sequence_(asset, collider, clip, recovery) {}
+        : sequence_(asset, collider, clip, recovery), species_(asset.species) {}
+    std::string_view species() const noexcept { return species_; }
     ConfirmedImpact(const ConfirmedImpact &) = delete;
     ConfirmedImpact &operator=(const ConfirmedImpact &) = delete;
     bool start(std::uint64_t id, const PoseView &standing, const physics::Hit &hit, double heading,
