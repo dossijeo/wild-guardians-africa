@@ -400,6 +400,12 @@ La prueba de vuelo de cinco especies exige menos de 1 mm de deriva lineal y medi
 
 Al final del paso, el árbol de anclas fija las posiciones relativas dadas las orientaciones. Una traslación común conserva el centro de masa del conjunto. Si algún soporte atraviesa el plano físico, todo el conjunto se eleva lo justo a lo largo de la normal. La corrección posicional conserva las velocidades calculadas. Los controles de penetración y anclas miden el resultado después de esta corrección. Quedan fuera las colisiones entre animales, el reposo completo, la penetración entre muestras y la equivalencia de trayectoria con Rapier.
 
+### Contactos con el terreno
+
+`terrainStep` recibe una vista de solo lectura sobre alturas de parcelas de 49 × 49 muestras. El propietario mantiene vivos los datos durante el paso. La física interpola los dos triángulos de cada celda directamente, sin consultar la presentación. Una parcela ausente en cualquier muestra cancela el paso y deja intactos los cuerpos.
+
+Para cada segmento se elige el vértice con menor distancia vertical y se calcula el impulso con la normal del triángulo correspondiente. La cápsula alternativa aproxima el apoyo a partir de sus extremos. La corrección final se aplica en vertical para conservar las coordenadas horizontales. Un contacto por segmento no captura todas las intersecciones entre caras o aristas. La prueba con los seis biomas mide la separación entre anclas en cada paso y contrasta los vértices finales con una consulta independiente del terreno en el ejecutable de pruebas.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

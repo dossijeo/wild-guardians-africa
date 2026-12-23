@@ -9,6 +9,8 @@ struct PlaneContact {
     ConstraintRow normal{}, t1{}, t2{};
     double gap = 0, normalImpulse = 0, friction1 = 0, friction2 = 0, mu = 0;
 };
+bool prepareContactAt(const RigidBody &, const Point &, const GroundPlane &, PlaneContact &,
+                      SolverStep step = SolverStep::Tick) noexcept;
 bool prepareContact(const RigidBody &, const PartSetup &, const CollisionVolume &, const GroundPlane &,
                     PlaneContact &, SolverStep step = SolverStep::Tick) noexcept;
 void solveContact(RigidBody &, PlaneContact &) noexcept;

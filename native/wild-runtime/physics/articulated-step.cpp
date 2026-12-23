@@ -1,4 +1,4 @@
-#include "plane-contact.h"
+#include "terrain-contact.h"
 #include <algorithm>
 #include <cmath>
 
@@ -6,13 +6,23 @@ namespace wild::physics {
 namespace {
 struct GroundContacts {
     const FittedLaunch &fit;
-    const GroundPlane &plane;
+    GroundPlane plane;
+    const TerrainView *terrain = nullptr;
     std::array<PlaneContact, std::tuple_size_v<Bodies>> rows{};
     bool prepare(const Bodies &next) noexcept {
-        for (std::size_t i = 0; i < next.size(); ++i)
-            if (!prepareContact(next[i], fit.launch.parts[i], fit.volumes[i], plane, rows[i],
-                                SolverStep::Contact))
+        for (std::size_t i = 0; i < next.size(); ++i) {
+            if (terrain) {
+                GroundPlane face{};
+                Point point{};
+                double gap{};
+                if (!terrainSupport(*terrain, next[i], fit.launch.parts[i], fit.volumes[i], face, point,
+                                    gap) ||
+                    !prepareContactAt(next[i], point, face, rows[i], SolverStep::Contact))
+                    return false;
+            } else if (!prepareContact(next[i], fit.launch.parts[i], fit.volumes[i], plane, rows[i],
+                                       SolverStep::Contact))
                 return false;
+        }
         return true;
     }
     void solve(Bodies &next) noexcept {
@@ -54,6 +64,16 @@ struct GroundContacts {
                 next[i].pose.center[k] += shift[k];
             part.body = next[i].pose;
             Point support{};
+            // Use a single vertical correction on a height field. Sliding
+            // along a face normal could cross a triangle or tile boundary.
+            if (terrain) {
+                GroundPlane face{};
+                double gap{};
+                if (!terrainSupport(*terrain, next[i], part, fit.volumes[i], face, support, gap))
+                    return false;
+                lift = std::max(lift, -gap);
+                continue;
+            }
             if (!supportPoint(part, fit.volumes[i], down, support))
                 return false;
             double gap = -plane.height;
@@ -131,6 +151,11 @@ bool articulatedStep(Bodies &bodies, const Hinges &hinges, const Point &gravity)
 bool planeStep(Bodies &bodies, const FittedLaunch &fit, const GroundPlane &plane,
                const Point &gravity) noexcept {
     GroundContacts ground{fit, plane};
+    return advanceTick(bodies, fit.launch.hinges, gravity, &ground);
+}
+bool terrainStep(Bodies &bodies, const FittedLaunch &fit, TerrainView terrain,
+                 const Point &gravity) noexcept {
+    GroundContacts ground{fit, GroundPlane{}, &terrain};
     return advanceTick(bodies, fit.launch.hinges, gravity, &ground);
 }
 } // namespace wild::physics

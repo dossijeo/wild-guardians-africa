@@ -180,6 +180,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **96 · Contacto con un plano.** Pasaron 24 pruebas CTest y diez caídas de ocho segundos, con las cinco especies y márgenes de 0 y 5 cm. Al final de cada paso, después de corregir las posiciones, la penetración y la separación de anclas quedaron por debajo de 0,1 mm. La velocidad media de los segmentos en el último segundo llegó a 0,119 m/s. El contador de `new` y `new[]` permaneció estable. Sigue pendiente medir los movimientos residuales en pantalla y el coste por animal.
 
-**Siguiente lote.** Contacto con la topografía de los seis biomas. Después siguen la recuperación, SDL3 en web y mediciones de carga y jornada.
+**97 · Terreno nativo.** Pasaron 26 pruebas CTest y 30 caídas de tres segundos sobre terreno de la semilla 712. Se cruzaron las cinco especies con los seis biomas. En la última muestra de cada caída, `WorldFrame::heightAt` confirmó que ningún vértice medido quedó bajo el suelo. El contador de `new` y `new[]` permaneció estable durante los pasos. La media local por paso y animal pasó de 949 a 321 µs tras reutilizar la parcela durante cada consulta y calcular solo la normal del apoyo elegido. Estos tiempos incluyen comprobaciones del ensayo y excluyen la generación de terreno y el dibujo.
+
+**Siguiente lote.** Recuperar en C++ las animaciones de las bestias al levantarse. Quedan la estabilización, las colisiones con obstáculos, las pruebas con varios actores y la conexión al juego.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

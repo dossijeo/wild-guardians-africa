@@ -2,6 +2,7 @@
 #include "impulse-reference.h"
 #include "articulation-reference.h"
 #include "plane-reference.h"
+#include "terrain-reference.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -84,6 +85,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &launchRe
     }
     checkArticulation(launch, masses, newCalls);
     checkPlane(launch, masses, newCalls);
+    checkTerrainDrop(launch, masses, newCalls);
     impulses.report();
     std::cout << "geometryCOM=" << maxGeometryCom << " geometryRel=" << maxGeometryRel
               << " maxTraceError=" << maxTraceError << " rapierOutsideTolerance=" << divergent

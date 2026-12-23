@@ -13,7 +13,16 @@ bool finite(const Point &a) noexcept {
 } // namespace
 bool prepareContact(const RigidBody &body, const PartSetup &part, const CollisionVolume &volume,
                     const GroundPlane &plane, PlaneContact &out, SolverStep step) noexcept {
-    if (!finite(plane.normal) || std::abs(dot(plane.normal, plane.normal) - 1) > 1e-6 ||
+    PartSetup current = part;
+    current.body = body.pose;
+    Point point{}, direction{-plane.normal[0], -plane.normal[1], -plane.normal[2]};
+    if (!supportPoint(current, volume, direction, point))
+        return false;
+    return prepareContactAt(body, point, plane, out, step);
+}
+bool prepareContactAt(const RigidBody &body, const Point &point, const GroundPlane &plane, PlaneContact &out,
+                      SolverStep step) noexcept {
+    if (!finite(point) || !finite(plane.normal) || std::abs(dot(plane.normal, plane.normal) - 1) > 1e-6 ||
         !std::isfinite(plane.height) || !std::isfinite(plane.skin) || plane.skin < 0 ||
         !std::isfinite(plane.friction) || plane.friction < 0 || !std::isfinite(plane.restitution) ||
         plane.restitution < 0 || plane.restitution > 1 || !std::isfinite(body.inverseMass) ||
@@ -31,11 +40,6 @@ bool prepareContact(const RigidBody &body, const PartSetup &part, const Collisio
     for (double v : body.inverseInertia)
         if (!std::isfinite(v))
             return false;
-    PartSetup current = part;
-    current.body = body.pose;
-    Point point{}, direction{-plane.normal[0], -plane.normal[1], -plane.normal[2]};
-    if (!supportPoint(current, volume, direction, point))
-        return false;
     const auto center = worldCenter(body);
     Point r{};
     for (int i = 0; i < 3; i++)
