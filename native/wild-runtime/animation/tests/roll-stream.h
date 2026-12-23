@@ -12,10 +12,10 @@
 #include <vector>
 
 namespace wild::animation {
-template <class Consume>
+template <class Consume, class Finish>
 void streamRoll(const MotionAsset &asset, const std::filesystem::path &packs, const WorldFrame &frame,
                 float x, float z, const RecoveryLaunch &launch, const RecoveryClip &recovery,
-                const SupportAsset &samples, Consume consume) {
+                const SupportAsset &samples, Consume consume, Finish finish) {
     const auto *world = &frame;
     const auto data = motion_file_detail::readBounded(packs / (asset.species + ".wgc1"), 72 + 32 + 4096 * 36);
     const auto colliders = physics::readColliders(data.data(), data.size());
@@ -98,5 +98,13 @@ void streamRoll(const MotionAsset &asset, const std::filesystem::path &packs, co
     std::cout << asset.species << " fallTicks=" << cycle->fallTicks() << " rollTicks=" << cycle->rollTicks()
               << " totalTicks=" << cycle->ticks() << " step_publish_us=" << workUs
               << " callback_us=" << callbackUs << '\n';
+    finish(cycle->completedPose(), surface, &world);
+}
+template <class Consume>
+void streamRoll(const MotionAsset &asset, const std::filesystem::path &packs, const WorldFrame &frame,
+                float x, float z, const RecoveryLaunch &launch, const RecoveryClip &recovery,
+                const SupportAsset &samples, Consume consume) {
+    streamRoll(asset, packs, frame, x, z, launch, recovery, samples, consume,
+               [](const motion::PoseView &, Surface, void *) {});
 }
 } // namespace wild::animation

@@ -280,6 +280,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **146 · Salida física en la escena de incursión.** El control con el jabalí 2599 registra 64 publicaciones de poses y 497 pasos físicos. Conserva la última pose mientras falta el destino ordinario y enlaza con la marcha en 0,30 s desde que reaparece. Los contadores de actualización y publicación de poses no registraron llamadas a `new`. Pasaron 53 pruebas en Release y coinciden 110 capturas de referencia y la vista de incursión. La mezcla de salida aún requiere inspección visual en D3D12.
 
-**Siguiente lote.** Comprobar el enlace a la marcha en el renderizador de las cinco especies y medir el cambio de imagen en los dos extremos.
+**147 · La vuelta a la marcha en D3D12.** Veinte capturas nuevas a 640 × 360 cubren las cinco especies. En todas, la entrada coincide píxel a píxel con la recuperación terminada y la salida con la marcha ordinaria. La muestra intermedia cambia en ambos tramos y se repite idéntica. Pasaron 53 pruebas en Release, las 110 capturas anteriores y la vista de incursión. Los tiempos de primera carga y la fluidez de una campaña completa quedan por medir.
+
+**Siguiente lote.** Eliminar el doble muestreo de la animación ordinaria al publicar transiciones y conservar los resultados visuales.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

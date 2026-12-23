@@ -652,6 +652,10 @@ La prueba reconstruye los lotes con las filas de actores del proceso de campaña
 
 `publishScenePoses` acepta hasta tres transiciones muestreadas por el productor. Cada transición sustituye la paleta de una fila ordinaria válida sin cambiar su posición en el lote. Se comprueban identidad, especie, tiempo y número de matrices antes de entregar el conjunto al lector. La prueba de incursión espera a que vuelva la fila ordinaria, copia la pose completada y libera la plaza física antes de mezclar con un destino móvil. En la traza observada transcurren 0,15 s desde la liberación lógica hasta esa primera fila. El inicio de la mezcla se rige por la disponibilidad de datos de movimiento, sin consultar el estado de la GPU. El control opera en paralelo a la física de campaña. Sigue pendiente resolver diferencias de trayectoria y evitar el doble muestreo de la fila de salida.
 
+### Verificación visual del retorno a la marcha
+
+Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distintos, `wild-world-render-test --motion` continúa la recuperación real con un destino de prueba que gira y se desplaza 30 cm. Se comprueban cuatro imágenes por especie, visibilidad respecto al terreno, márgenes y repetibilidad. La prueba usa el mismo renderizador y la posición final del ciclo físico. Las capturas son puntos de control, no una medición de fluidez entre fotogramas.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

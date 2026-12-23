@@ -18,6 +18,8 @@
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
 #include "animation/tests/roll-stream.h"
+#include "animation/tests/exit-stream.h"
+#include "animation/tests/exit-images.h"
 #include "animation/tests/group-images.h"
 #include "animation/tests/group-stream.h"
 #include "animation/tests/roll-images.h"
@@ -778,6 +780,7 @@ bool checkRaidRender(Resources &r, const std::filesystem::path &packs, const std
 }
 
 #include "animation/tests/group-render.inl"
+#include "animation/tests/exit-render.inl"
 
 bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesystem::path& packs) {
     try {
@@ -793,6 +796,11 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
             return fail("roll capture directory must exist and be empty", rollFolder.u8string());
         if (rollOutput && output && fs::equivalent(rollFolder, folder))
             return fail("roll and motion capture directories must differ");
+        const char* exitOutput = SDL_getenv("WG_EXIT_CAPTURE_DIR");
+        const auto exitFolder = exitOutput ? fs::u8path(exitOutput) : fs::path{};
+        if (exitOutput && (!rollOutput || !fs::is_directory(exitFolder) || !fs::is_empty(exitFolder) ||
+                           fs::equivalent(exitFolder, rollFolder) || (output && fs::equivalent(exitFolder, folder))))
+            return fail("exit captures require roll output and a separate empty directory", exitFolder.u8string());
         WorldCamera close;
         close.x = frame.x + 23.f;
         close.z = frame.z;
@@ -1050,6 +1058,11 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                                           !capture(r, rollView, repeatTurn, 0.f, row.batch)))
                             throw std::runtime_error("Roll repeat capture failed");
                         ++next;
+                    },
+                    [&](const wild::motion::PoseView& pose, wild::animation::Surface surface, void* context) {
+                        if (exitOutput)
+                            captureExit(r, frame, rollView, actor, asset, support, pose, surface, context,
+                                        rollBare, images.back(), exitFolder);
                     });
                 if (next != labels.size()) throw std::runtime_error("Incomplete roll stream");
                 wild::animation::checkRollImages(asset.species, rollBare, images, repeatTurn);
