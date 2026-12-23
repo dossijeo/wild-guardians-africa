@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
+#include "animation/tests/count-new.h"
 #include "motion/campaign-animal.h"
 #include "motion/live-animal.h"
 #include "motion/animal-bank.h"
@@ -171,8 +172,9 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
     require(inputs.size() == 6, "six draw inputs");
     const auto original = inputs;
     // Only poll can install a finished job. The first draw polls before it requests the model.
-    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "first draw did not stay asynchronous");
-    for (const auto &actor : draw.actors())
+    require(draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
+            "first draw did not stay asynchronous");
+    for (const auto &actor : inputs)
         require(!actor.motionId && !actor.clip.empty(), "pending draw lost baked animation");
     const auto deadline = SDL_GetTicks() + 30000;
     while (!bank.request("warthog")) {
@@ -183,10 +185,12 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
     }
     require(draw.prepare(bank, frame, inputs), "resident preparation failed");
     const auto *batch = draw.batch();
-    require(batch && batch->size() == 6 && draw.actors().size() == inputs.size(), "resident batch size");
+    const auto *rows = draw.rows();
+    require(batch && batch->size() == 6 && rows && rows->valid(inputs), "resident batch size or rows");
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto &src = inputs[i];
-        const auto &out = draw.actors()[i];
+        auto out = src;
+        require(rows->apply(i, out), "cannot apply sample row");
         require(src.id == original[i].id && src.model == original[i].model && src.clip == original[i].clip &&
                     src.x == original[i].x && src.y == original[i].y && src.z == original[i].z &&
                     src.yaw == original[i].yaw && src.time == original[i].time &&
@@ -207,22 +211,91 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
             for (float v : batch->data()[j].v)
                 require(std::isfinite(v), "invalid palette matrix");
     }
+    const auto startCalls = allocation_test::calls;
+    for (unsigned i = 0; i < 256; ++i) {
+        require(draw.prepare(bank, frame, inputs) && draw.batch() && draw.batch()->size() == 6 &&
+                    draw.rows() && draw.rows()->valid(inputs),
+                "resident loop");
+    }
+    const auto calls = allocation_test::calls - startCalls;
+    std::cout << "Resident sample frames=256 actors=6 newCalls=" << calls << '\n';
+    require(!calls, "resident sampling allocated");
+    auto duplicate = inputs;
+    duplicate.back().sampleId = duplicate.front().sampleId;
+    require(!draw.prepare(bank, frame, duplicate) && !draw.batch() && !draw.rows(),
+            "partial batch after duplicate");
+    // Interleave a physical actor and a person: neither has a sampleId.
+    std::vector<WorldActor> mixed = inputs;
+    WorldActor physical = inputs[0];
+    physical.id = "physical-test";
+    physical.sampleId = 0;
+    physical.bones = {1.f, 2.f, 3.f};
+    WorldActor person = physical;
+    person.id = "worker-test";
+    person.model = "olderMale";
+    person.bones.clear();
+    mixed.insert(mixed.begin() + 1, physical);
+    mixed.insert(mixed.begin() + 4, person);
+    // A different species requests a not-yet-resident pack without changing the six pigs.
+    WorldActor pending = inputs[0];
+    pending.id = "pending-lion";
+    pending.model = "lion";
+    pending.sampleId = 999999;
+    mixed.insert(mixed.begin() + 2, pending);
+    const auto mixedOriginal = mixed;
+    require(draw.prepare(bank, frame, mixed), "mixed preparation failed");
+    rows = draw.rows();
+    batch = draw.batch();
+    require(rows && batch && rows->valid(mixed), "mixed row validation");
+    require(batch->size() == 6, "unresident actor was unexpectedly included");
+    for (std::size_t i = 0; i < mixed.size(); ++i) {
+        WorldActor copy = mixed[i];
+        require(rows->apply(i, copy), "mixed row application");
+        require(mixed[i].id == mixedOriginal[i].id && mixed[i].bones == mixedOriginal[i].bones &&
+                    mixed[i].sampleId == mixedOriginal[i].sampleId &&
+                    mixed[i].motionId == mixedOriginal[i].motionId,
+                "mixed source modified");
+        if (mixed[i].sampleId && mixed[i].id != "pending-lion") {
+            require(copy.motionId == mixed[i].sampleId && copy.motionIndex < batch->size() &&
+                        batch->id(copy.motionIndex) == mixed[i].sampleId,
+                    "mixed index or order");
+        } else {
+            require(copy.id == mixed[i].id && copy.model == mixed[i].model && copy.clip == mixed[i].clip &&
+                        copy.x == mixed[i].x && copy.y == mixed[i].y && copy.z == mixed[i].z &&
+                        copy.yaw == mixed[i].yaw && copy.time == mixed[i].time &&
+                        copy.scale == mixed[i].scale && copy.recoveryExit == mixed[i].recoveryExit &&
+                        copy.bones == mixed[i].bones && copy.sampleId == mixed[i].sampleId &&
+                        copy.motionId == mixed[i].motionId && copy.motionIndex == mixed[i].motionIndex,
+                    "unselected actor changed");
+        }
+    }
+    auto incompatible = mixed;
+    incompatible[0].sampleId += 1;
+    require(!rows->valid(incompatible), "changed source accepted");
+    WorldActor invalid = incompatible[0];
+    require(!rows->apply(0, invalid), "incompatible destination accepted");
+    // Another frame drops the former rows rather than retaining stale associations.
+    require(draw.prepare(bank, frame, inputs), "second frame preparation");
+    require(draw.rows() && draw.rows()->valid(inputs) && draw.batch() && draw.batch()->size() == 6,
+            "stale mixed rows in next frame");
     draw.clear();
     bank.close();
-    require(!draw.batch(), "closed draw retained palettes");
+    require(!draw.batch() && !draw.rows(), "closed draw retained palettes or rows");
     bank.open(directory);
-    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "new session inherited palettes");
+    require(draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
+            "new session inherited palettes");
     bank.close(); // Abandon an in-flight job and reopen with a different directory.
     bank.open(directory / "missing-pack-test");
-    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "cancelled load survived reopen");
+    require(draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
+            "cancelled load survived reopen");
     const auto end = SDL_GetTicks() + 5000;
     while (!bank.failed() && SDL_GetTicks() < end) {
         bank.poll();
         SDL_Delay(1);
     }
-    require(bank.failed() && !draw.prepare(bank, frame, inputs) && !draw.batch(),
+    require(bank.failed() && !draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
             "missing pack was not reported");
-    for (const auto &actor : draw.actors())
+    for (const auto &actor : inputs)
         require(!actor.motionId && !actor.clip.empty(), "unavailable pack lost baked animation");
     bank.close();
     bank.shutdown();

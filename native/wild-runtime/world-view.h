@@ -435,16 +435,17 @@ class WorldView {
                     renderer.tutorialFace(*sample);
 #endif
         }
-        const auto *actors = &live.actors();
+        const auto &actors = live.actors();
+        const wild::motion::SampleRows *rows = nullptr;
         const wild::motion::PaletteBatch *palettes = nullptr;
 #ifdef WILD_NATIVE_ANIMALS
         if (animalDraw) {
-            if (std::any_of(actors->begin(), actors->end(), [](const auto &a) { return a.sampleId != 0; })) {
-                if (!animalDraw->prepare(animalBank, *frame, *actors) && !animalWarning) {
+            if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
+                if (!animalDraw->prepare(animalBank, *frame, actors) && !animalWarning) {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
                     animalWarning = true;
                 }
-                actors = &animalDraw->actors();
+                rows = animalDraw->rows();
                 palettes = animalDraw->batch();
                 if (palettes && !firstAnimal) {
                     firstAnimal = true;
@@ -457,7 +458,7 @@ class WorldView {
             }
         }
 #endif
-        if (!renderer.update(*actors, frame->night, itemsChanged ? &frame->items : nullptr))
+        if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows))
             return false;
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))

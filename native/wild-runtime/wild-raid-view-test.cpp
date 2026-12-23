@@ -29,7 +29,7 @@ struct RaidViewProbe {
         view.controls.focusCenter(a->x, a->z, false);
     }
     static void hideAnimals(WorldView &view, SDL_GPUDevice *device, raid_test::RaidSurface &surface) {
-        auto remaining = view.animalDraw->actors();
+        auto remaining = view.live.actors();
         remaining.erase(std::remove_if(remaining.begin(), remaining.end(),
                                        [](const auto &actor) { return actor.sampleId != 0; }),
                         remaining.end());
@@ -60,7 +60,14 @@ struct RaidViewProbe {
             view.renderer.pendingActors() || view.renderer.assetWarning())
             return false;
         const auto &source = view.live.actors();
-        const auto &drawn = view.animalDraw->actors();
+        const auto *rows = view.animalDraw->rows();
+        if (!rows || !rows->valid(source))
+            return false;
+        // Test the same projection on independent copies, without retaining renderer state.
+        auto drawn = source;
+        for (std::size_t i = 0; i < drawn.size(); ++i)
+            if (!rows->apply(i, drawn[i]))
+                return false;
         const auto *batch = view.animalDraw->batch();
         if (!batch || source.size() != drawn.size())
             return false;

@@ -2,6 +2,7 @@
 #include "animal-bank.h"
 #include "live-animal.h"
 #include "palette-batch.h"
+#include "sample-rows.h"
 #include "../world-frame.h"
 #include <cmath>
 #include <cstddef>
@@ -9,81 +10,67 @@
 #include <vector>
 
 namespace wild::motion {
-// Single render-thread owner. The returned pointers/views expire at the next prepare or clear.
+// Single render-thread owner; batch and rows are borrowed until next prepare/clear.
 class AnimalDraw {
     static constexpr std::size_t maxActors = 128, maxJoints = 80;
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
-    std::vector<WorldActor> actors_;
+    SampleRows rows_{};
 
   public:
-    AnimalDraw() { actors_.reserve(maxActors); }
+    AnimalDraw() = default;
+    AnimalDraw(const AnimalDraw &) = delete;
+    AnimalDraw &operator=(const AnimalDraw &) = delete;
+    AnimalDraw(AnimalDraw &&) = delete;
+    AnimalDraw &operator=(AnimalDraw &&) = delete;
     bool prepare(AnimalBank &bank, const WorldFrame &frame, const std::vector<WorldActor> &source) {
-        actors_ = source;
-        batch_.reset();
+        clear();
         bank.poll();
-        bool valid = !bank.failed();
+        auto fail = [&]() noexcept {
+            clear();
+            return false;
+        };
         const auto *context = &frame;
         auto surface = [](void *context, double x, double z) -> double {
             return (*static_cast<const WorldFrame **>(context))
                 ->heightAt(static_cast<float>(x), static_cast<float>(z));
         };
-        for (auto &actor : actors_) {
+        for (std::size_t i = 0; i < source.size(); ++i) {
+            const auto &actor = source[i];
             if (!actor.sampleId)
                 continue;
             if (!std::isfinite(actor.x) || !std::isfinite(actor.z) || !std::isfinite(actor.yaw) ||
                 !std::isfinite(actor.time) || actor.time < 0 || actor.model.empty() || actor.clip.empty() ||
-                actor.motionId || !actor.bones.empty()) {
-                valid = false;
-                continue;
-            }
-            // Capacity overflow is a deliberate WGA fallback, never a partial palette.
+                actor.motionId || !actor.bones.empty())
+                return fail();
+            // Pending assets and capacity leave this actor on its existing WGA clip.
             if (batch_.size() >= maxActors)
                 continue;
             auto *sampler = bank.request(actor.model);
-            if (!sampler) {
-                if (bank.failed())
-                    valid = false;
+            if (!sampler)
                 continue;
-            }
             if (!sampler->sampleAction(actor.sampleId, actionName(actor.clip), actor.time, actor.x, actor.z,
-                                       actor.yaw, surface, &context)) {
-                valid = false;
-                continue;
-            }
+                                       actor.yaw, surface, &context))
+                return fail();
             const auto row = sampler->actorPalette();
-            if (!row.data || row.id != actor.sampleId || !row.count) {
-                valid = false;
-                continue;
-            }
+            if (!row.data || row.id != actor.sampleId || !row.count)
+                return fail();
             if (row.count > maxJoints || row.count > maxActors * maxJoints - batch_.used())
                 continue;
-            bool originOk = true;
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
-                    originOk = false;
-            if (!originOk) {
-                valid = false;
-                continue;
-            }
-            const auto index = batch_.size();
-            if (!batch_.appendPalette(row.id, row.origin, row.data, row.count)) {
-                valid = false;
-                continue;
-            }
-            actor.x = static_cast<float>(row.origin[0]);
-            actor.y = static_cast<float>(row.origin[1]);
-            actor.z = static_cast<float>(row.origin[2]);
-            actor.yaw = 0;
-            actor.motionId = row.id;
-            actor.motionIndex = static_cast<std::uint32_t>(index);
-            actor.clip.clear();
+                    return fail();
+            if (!batch_.appendPalette(row.id, row.origin, row.data, row.count) || !rows_.add(i, batch_))
+                return fail();
         }
-        return valid && !bank.failed();
+        // File failures leave the other species usable. A broken association invalidates the batch.
+        if (batch_.size() && !rows_.valid(source))
+            return fail();
+        return !bank.failed();
     }
-    const std::vector<WorldActor> &actors() const noexcept { return actors_; }
     const PaletteBatch *batch() const noexcept { return batch_.size() ? &batch_ : nullptr; }
+    const SampleRows *rows() const noexcept { return batch_.size() ? &rows_ : nullptr; }
     void clear() noexcept {
-        actors_.clear();
+        rows_.clear();
         batch_.reset();
     }
 };

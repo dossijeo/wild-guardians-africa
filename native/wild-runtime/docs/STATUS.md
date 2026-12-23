@@ -220,6 +220,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **116 · Incursión en WorldView.** En Windows se abrió el guardado real de Sabana del día 8 en un perfil temporal. El control salió del recorrido de cámara con movimiento reducido y pulsó G. La sesión entregó seis jabalíes al muestreador C++. Se verificaron sus seis paletas en memoria y la carga diferida de los modelos. El encuadre del primer objetivo muestra tres jabalíes. El cuadro repetido fue idéntico y retirar el grupo del dibujo cambió 8.538 píxeles. Pasaron 45 pruebas y se conservaron los hashes de las 75 capturas de referencia. Se comprobó el arranque con el reloj de simulación detenido, sin medir la fluidez de una partida en marcha.
 
-**Siguiente lote.** Evitar que AnimalDraw duplique la lista de presentación y las matrices físicas al preparar las poses ordinarias.
+**117 · Una copia menos por cuadro.** AnimalDraw ya no duplica el vector de actores ni las matrices físicas. El control de 256 preparaciones con seis jabalíes residentes registró cero llamadas a `new` y `new[]` en el hilo de muestreo. Cubre también actores intercalados, un león pendiente, rechazo de identidades incompatibles y descarte de una tanda parcial. Pasaron 45 pruebas. Se conservaron los hashes de las 75 capturas y del encuadre integrado. La medida excluye el renderer, los otros hilos y las reservas alineadas.
+
+**Siguiente lote.** Medir y reducir las asignaciones al validar actores en WorldRenderer::update.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

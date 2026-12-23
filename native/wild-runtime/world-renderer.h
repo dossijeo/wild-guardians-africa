@@ -6,7 +6,7 @@
 #include <filesystem>
 #include "world-frame.h"
 
-namespace wild::motion { class PaletteBatch; }
+namespace wild::motion { class PaletteBatch; class SampleRows; }
 
 // CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
 struct WorldPreparedAssets;
@@ -51,7 +51,8 @@ class WorldRenderer {
     const GuardianFaceUnit *tutorialFaceUnit() const;
     void tutorialFace(const GuardianFaceFrame &);
 #endif
-    bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr);
+    bool update(const std::vector<WorldActor> &, float night, const std::vector<WorldItem> *items = nullptr,
+                const wild::motion::SampleRows *rows = nullptr);
     // update() publishes only fully uploaded models. Missing resources never
     // delay the clock, camera or the actors that are already available.
     size_t pendingActors() const;

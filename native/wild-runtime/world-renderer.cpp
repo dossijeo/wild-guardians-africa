@@ -3,6 +3,7 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "world-shaders.h"
 #include "defense-effects.h"
@@ -2387,13 +2388,17 @@ bool WorldRenderer::assetWarning() const {
     return impl && impl->unavailable;
 }
 bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
-                           const std::vector<WorldItem> *items) {
+                           const std::vector<WorldItem> *items, const wild::motion::SampleRows *rows) {
     if (!impl || !impl->loaded) {
         error = "Mundo no cargado";
         return false;
     }
     if (!finite(night) || night < 0 || night > 1 || actors.size() > 10000) {
         error = "Estado de actores o noche inválido";
+        return false;
+    }
+    if (rows && !rows->valid(actors)) {
+        error = "Filas de paleta inválidas";
         return false;
     }
     static const std::unordered_set<std::string> models = {
@@ -2455,13 +2460,26 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
     }
     if (!impl->worldActors.empty() && impl->worldActors.back().id == "tutorial-guide")
         impl->worldActors.back().bones.swap(impl->pointingPalette);
-    if (!impl->pending)
+    if (!impl->pending) {
         impl->worldActors = actors;
-    else {
+        if (rows) {
+            for (size_t i = 0; i < actors.size(); ++i)
+                if (!rows->apply(i, impl->worldActors[i])) {
+                    error = "No se pudo aplicar la paleta de actor";
+                    return false;
+                }
+        }
+    } else {
         impl->worldActors.clear();
-        for (const auto &a : actors)
-            if (impl->actorAssets.count(a.model))
-                impl->worldActors.push_back(a);
+        for (size_t i = 0; i < actors.size(); ++i) {
+            const auto &a = actors[i];
+            if (!impl->actorAssets.count(a.model)) continue;
+            impl->worldActors.push_back(a);
+            if (rows && !rows->apply(i, impl->worldActors.back())) {
+                error = "No se pudo aplicar la paleta de actor";
+                return false;
+            }
+        }
     }
     impl->guide.bones.clear();
     if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {
