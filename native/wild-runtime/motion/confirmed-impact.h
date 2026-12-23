@@ -16,6 +16,23 @@ class ConfirmedImpact {
         return false;
     }
 
+    // The cue and confirmation can come from different clocks. Compare
+    // confirmation with update exactly, allowing roundoff only for the cue.
+    bool accepts(const physics::Hit &hit, double confirmedAt) const noexcept {
+        return active_ && std::isfinite(confirmedAt) && confirmedAt == lastElapsed_ &&
+               confirmedAt > lastHitConfirmation_ && hit.at > lastHitConfirmation_ &&
+               hit.at <= confirmedAt + 1e-8;
+    }
+    bool confirm(bool accepted, double confirmedAt) noexcept {
+        if (!accepted) {
+            if (sequence_.phase() == ImpactPhase::failed)
+                return invalidate();
+            return false;
+        }
+        lastHitConfirmation_ = confirmedAt;
+        return true;
+    }
+
   public:
     ConfirmedImpact(const animation::MotionAsset &asset, const physics::ColliderAsset &collider,
                     const animation::RecoveryClip &clip, const animation::SupportAsset &recovery)
@@ -57,19 +74,10 @@ class ConfirmedImpact {
         return true;
     }
     bool reimpulse(std::uint64_t id, const physics::Hit &hit, double confirmedAt) noexcept {
-        // Use the exact time from update. The cue and confirmation can come
-        // from separate clocks with small differences in accumulated rounding.
-        if (!active_ || !std::isfinite(confirmedAt) || confirmedAt != lastElapsed_ ||
-            confirmedAt <= lastHitConfirmation_ || hit.at <= lastHitConfirmation_ ||
-            hit.at > confirmedAt + 1e-8)
-            return false;
-        if (!sequence_.reimpulse(id, hit)) {
-            if (sequence_.phase() == ImpactPhase::failed)
-                return invalidate();
-            return false;
-        }
-        lastHitConfirmation_ = confirmedAt;
-        return true;
+        return accepts(hit, confirmedAt) && confirm(sequence_.reimpulse(id, hit), confirmedAt);
+    }
+    bool relaunch(std::uint64_t id, const physics::Hit &hit, double confirmedAt, double heading) noexcept {
+        return accepts(hit, confirmedAt) && confirm(sequence_.relaunch(id, hit, heading), confirmedAt);
     }
     void release() noexcept {
         sequence_.reset();

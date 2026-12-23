@@ -21,6 +21,8 @@
 #include "confirmed-impact-check.h"
 #include "reimpulse-check.h"
 #include "reimpact-roll-check.h"
+#include "relaunch-time-check.h"
+#include "relaunch-generic-check.h"
 #include "reimpact-time-check.h"
 #include <array>
 #include <cmath>
@@ -63,10 +65,14 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     const auto pose = sampler.launchPose();
     animation::checkLimbIK(asset, pose);
     // Actual terrain steps and joint drive reach the roll deadline on this launch.
-    if (asset.species == "lion")
-        animation::checkTimeout(asset, colliders, recovery, recoverySupport, pose, terrain,
-                                physics::Hit{0., {2.35, .7, 3.2}, {0., 0., -1.}, 0., 1.});
+    if (asset.species == "lion") {
+        const physics::Hit timeoutHit{0., {2.35, .7, 3.2}, {0., 0., -1.}, 0., 1.};
+        animation::checkTimeout(asset, colliders, recovery, recoverySupport, pose, terrain, timeoutHit);
+        animation::checkRelaunchGeneric(asset, colliders, recovery, recoverySupport, pose, timeoutHit,
+                                        terrain);
+    }
     const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
+    animation::checkRelaunchTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactRoll(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpulse(asset, colliders, recovery, pose, hit, terrain);

@@ -58,6 +58,31 @@ class ImpactSequence {
         phase_ = ImpactPhase::falling;
         return true;
     }
+    bool relaunch(std::uint64_t id, const physics::Hit &hit, double heading) noexcept {
+        if (!id || id != id_ || (phase_ != ImpactPhase::rising && phase_ != ImpactPhase::generic) ||
+            clock_.pending() != 0 || !std::isfinite(hit.at) || hit.at <= lastHitAt_ ||
+            !std::isfinite(heading) || !std::isfinite(hit.ground) || !std::isfinite(hit.intensity) ||
+            hit.intensity < 0)
+            return false;
+        for (double v : hit.point)
+            if (!std::isfinite(v))
+                return false;
+        for (double v : hit.direction)
+            if (!std::isfinite(v))
+                return false;
+        const PoseView standing = roll_.view();
+        if (!standing.bones)
+            return fail();
+        // roll_ owns this view independently. Once launch_ is reused the old
+        // roll session is no longer stepped; fall_.start copies the pose.
+        if (!launch_.prepare(standing, hit, heading) || !fall_.start(standing, launch_))
+            return fail();
+        lastHitAt_ = hit.at;
+        riseTicks_ = 0;
+        generic_ = false;
+        phase_ = ImpactPhase::falling;
+        return true;
+    }
     bool advance(std::chrono::nanoseconds dt, unsigned budget, physics::TerrainView terrain,
                  animation::Surface surface, void *context, bool blocked = false,
                  const RiseContacts *contacts = nullptr) noexcept {

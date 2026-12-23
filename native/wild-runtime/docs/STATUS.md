@@ -264,6 +264,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **138 · Otro golpe durante el giro.** Las cinco especies volvieron a caer sin cambiar una sola matriz en el instante del segundo golpe y completaron la recuperación. El reloj conservó la fracción de paso y dos cadencias produjeron la misma postura en caída. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
 
-**Siguiente lote.** Relanzar desde la recuperación normal y la alternativa con la postura actual.
+**139 · Nuevo golpe al levantarse.** En las cinco especies se mantuvieron exactamente las matrices durante un segundo golpe a mitad de recuperación. El león también conservó la pose tras agotar el tiempo de giro y entrar en la subida alternativa. Ambas vías llegaron al final. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
+
+**Siguiente lote.** Coordinar hasta tres animales con presupuesto de pasos compartido y publicar las poses al consumidor gráfico.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

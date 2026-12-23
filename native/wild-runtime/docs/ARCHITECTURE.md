@@ -616,6 +616,10 @@ El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::
 
 `ImpactSequence` toma los cuerpos de la fase activa, conserva los pasos acumulados y rechaza los golpes repetidos, de otro actor o anteriores al último impulso. Antes de aplicar el golpe, el llamador debe consumir los pasos pendientes. `ConfirmedImpact` exige que la hora de confirmación coincida con la última actualización y permite hasta 10 ns de redondeo en la hora del golpe. Una orden inválida mantiene la pose. Un retroceso del reloj de simulación en `update` sigue invalidándola. Son pruebas de secuencia independientes de la campaña.
 
+### Nuevo lanzamiento desde la postura de recuperación
+
+`relaunch` toma la postura de la recuperación en el paso de simulación confirmado. Reutiliza el espacio del lanzamiento anterior para ajustar las formas de colisión y vincula los cuerpos a la pose actual. Reinicia la subida y mantiene los pasos acumulados y el resto fraccionario. La operación se verifica con golpes controlados y sin llamadas observadas a `new` durante el ciclo. Los cambios siguen dentro del componente en pruebas. La campaña sigue resolviendo su propia física.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
