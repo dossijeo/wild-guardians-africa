@@ -1,12 +1,15 @@
 #pragma once
-#include "../../physics/body-mass.h"
+#include "impulse-reference.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
 namespace wild::physics {
-inline void checkMass(const FittedLaunch &launch, const nlohmann::json &ref, const std::size_t &newCalls) {
+inline void checkMass(const FittedLaunch &launch, const nlohmann::json &launchRef,
+                      const std::size_t &newCalls) {
+    const auto &ref = launchRef.at("masses");
+    ImpulseComparison impulses;
     if (!ref.is_array() || ref.size() != launch.volumes.size())
         throw std::runtime_error("Missing mass references");
     double maxTraceError = 0;
@@ -22,6 +25,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &ref, con
         }
         if (newCalls != mark)
             throw std::runtime_error("Body mass allocated");
+        impulses.check(launch.launch, i, props, launchRef, newCalls);
         const auto &expected = ref.at(i);
         if (!(std::abs(props.mass - expected.at("mass").get<double>()) <= 1e-5 * props.mass))
             throw std::runtime_error("Body mass mismatch");
@@ -74,6 +78,7 @@ inline void checkMass(const FittedLaunch &launch, const nlohmann::json &ref, con
             worstPart = i;
         maxRelative = std::max(maxRelative, rel);
     }
+    impulses.report();
     std::cout << "geometryCOM=" << maxGeometryCom << " geometryRel=" << maxGeometryRel
               << " maxTraceError=" << maxTraceError << " rapierOutsideTolerance=" << divergent
               << " worstPart=" << worstPart << " bodies=" << ref.size() << " maxCom=" << maxCom

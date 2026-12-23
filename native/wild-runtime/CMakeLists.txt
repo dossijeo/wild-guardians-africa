@@ -207,7 +207,8 @@ add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS
 add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp physics/ragdoll-frame.cpp
   physics/body-binding.cpp physics/body-snapshot.cpp physics/body-launch.cpp physics/body-hinges.cpp
   physics/collider-shape.cpp physics/collider-hull.cpp physics/collider-asset.cpp physics/collider-group.cpp
-  physics/fitted-launch.cpp physics/support-point.cpp physics/body-mass.cpp physics/convex-hull.cpp)
+  physics/fitted-launch.cpp physics/support-point.cpp physics/body-mass.cpp physics/convex-hull.cpp
+  physics/rigid-body.cpp physics/free-step.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
@@ -216,7 +217,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test)
-  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test)
+  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test)
   foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)

@@ -1,4 +1,5 @@
 import {colliderSamples, movingColliders} from './collider-samples.mjs';
+import {impulseSamples, geometricImpulses} from './impulse-samples.mjs';
 import {massSamples} from './mass-samples.mjs';
 import {launchSamples, fittedLaunchSamples} from './launch-samples.mjs';
 import {bodySamples} from './body-samples.mjs';
@@ -355,6 +356,8 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
   });
   const fitted = fittedLaunchSamples(asset, species, config, ref);
   fitted.masses = massSamples(fitted, ref);
+  fitted.impulses = impulseSamples(fitted, ref);
+  fitted.geometryImpulses = geometricImpulses(fitted);
   references.push({
     species, samples, clips,
     actions: actionReferences(asset, species),

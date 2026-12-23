@@ -20,7 +20,7 @@ inline void checkLaunch(const BodyFrame &frame, const Links &links, const LinkSp
     if (before != newCalls)
         throw std::runtime_error("Launch allocated");
     if (volumes)
-        checkMass(fitted, ref.at("masses"), newCalls);
+        checkMass(fitted, ref, newCalls);
     const auto &parts = ref.at("parts"), &hinges = ref.at("hinges");
     if (parts.size() != data.parts.size() || hinges.size() != data.hinges.size())
         throw std::runtime_error("Incomplete reference");

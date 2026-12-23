@@ -174,6 +174,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **93 · Masa e inercia.** Pasaron 21 pruebas CTest. En los 70 cuerpos de carrera, la integración nativa del tensor de inercia difirió menos de 3,26 × 10⁻⁸ en norma relativa de una integración independiente sobre los triángulos de Rapier. El contador de `new` y `new[]` permaneció estable durante el cálculo. La comparación directa con las propiedades efectivas de Rapier detectó 17 cuerpos fuera del umbral de centro o tensor, con una diferencia máxima del 31,07 % en el tensor de la pierna derecha del jabalí. Queda por comprobar cómo afectan esas diferencias a la dinámica.
 
-**Siguiente lote.** Inicializar velocidades e integrar el movimiento libre a 60 Hz. Después siguen restricciones, contactos, recuperación, SDL3 en web y mediciones de carga y jornada.
+**94 · Movimiento libre.** Pasaron 22 pruebas CTest y 4 200 pasos aislados de 70 cuerpos a 60 Hz. En el lanzamiento la velocidad angular de la cadera difirió menos de 4,79 × 10⁻⁷ en norma relativa respecto a Rapier. El contador de `new` y `new[]` permaneció estable. Solo la cadera recibe impulso angular al inicio, por lo que este contraste deja abierta la diferencia de inercia de la pierna del jabalí.
+
+**Siguiente lote.** Resolver anclas y límites entre cuerpos. Después siguen contactos, recuperación, SDL3 en web y mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

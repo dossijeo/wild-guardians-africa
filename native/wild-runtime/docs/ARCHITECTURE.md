@@ -382,6 +382,12 @@ El primer contraste directo con Rapier detectó discrepancias. Para determinar s
 
 Se conserva la comparación con `localCom` y `effectiveAngularInertia`. El control exige una distancia de centro de hasta 0,25 mm y un error de traza de hasta el 0,5 %. Además registra por separado los cuerpos que superan 10⁻⁵ m de distancia o 10⁻⁴ de diferencia relativa del tensor completo. En las cinco especies fueron 17 de 70. La distancia máxima fue de 0,1962 mm y el error máximo de traza del 0,145 %. La traza no detecta cambios de ejes. En el segmento 12 del jabalí, de `RightLeg` a `RightFoot`, la diferencia relativa del tensor completo alcanzó el 31,07 %. Se conserva el tensor geométrico y queda abierta la comparación de trayectorias bajo restricciones.
 
+### Cuerpos rígidos en movimiento libre
+
+`startBody` calcula la inercia inversa local una vez. La velocidad lineal pertenece al centro de masas y ambas velocidades se expresan en el espacio mundial. `freeStep` aplica gravedad y amortiguación a intervalos de 1/60 s. Después gira el cuerpo alrededor del centro de masas y reconstruye el origen del segmento. Los fallos conservan el estado anterior. El paso libre omite los efectos giroscópicos.
+
+El control compara las velocidades iniciales con Rapier antes del primer paso. También resuelve el impulso sobre el tensor geométrico mediante eliminación con pivoteo en una referencia de desarrollo independiente. El máximo relativo de la velocidad angular fue de 3,97 × 10⁻⁸ respecto al cálculo geométrico. El centro de masas inicial difirió hasta 0,197 mm del valor de Rapier. El avance de cada cuerpo durante un segundo se contrasta con la suma cerrada de las velocidades amortiguadas. Las trayectorias articuladas y los contactos requieren pruebas aparte.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
