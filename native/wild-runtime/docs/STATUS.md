@@ -172,6 +172,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **92 · Derribo con volúmenes ajustados.** C++ prepara el lanzamiento usando la forma de cada segmento en la postura de carrera y calcula su punto extremo en una dirección. Pasaron 20 pruebas CTest y el contraste de los 70 cuerpos de las cinco especies. La diferencia máxima en el lanzamiento ajustado fue inferior a 5,88 × 10⁻¹⁵, con los vértices comparados en la precisión de entrada de Rapier. El contador de `new` y `new[]` permaneció estable durante la preparación y la consulta de apoyo. Falta simular los contactos y la trayectoria.
 
-**Siguiente lote.** Calcular los centros de masas y los tensores de inercia. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**93 · Masa e inercia.** Pasaron 21 pruebas CTest. En los 70 cuerpos de carrera, la integración nativa del tensor de inercia difirió menos de 3,26 × 10⁻⁸ en norma relativa de una integración independiente sobre los triángulos de Rapier. El contador de `new` y `new[]` permaneció estable durante el cálculo. La comparación directa con las propiedades efectivas de Rapier detectó 17 cuerpos fuera del umbral de centro o tensor, con una diferencia máxima del 31,07 % en el tensor de la pierna derecha del jabalí. Queda por comprobar cómo afectan esas diferencias a la dinámica.
+
+**Siguiente lote.** Inicializar velocidades e integrar el movimiento libre a 60 Hz. Después siguen restricciones, contactos, recuperación, SDL3 en web y mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

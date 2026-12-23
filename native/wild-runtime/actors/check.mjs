@@ -1,4 +1,5 @@
 import {colliderSamples, movingColliders} from './collider-samples.mjs';
+import {massSamples} from './mass-samples.mjs';
 import {launchSamples, fittedLaunchSamples} from './launch-samples.mjs';
 import {bodySamples} from './body-samples.mjs';
 import {ragdollSamples} from './ragdoll-samples.mjs';
@@ -352,6 +353,8 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     };
     return {root, model, expected: palette(input)};
   });
+  const fitted = fittedLaunchSamples(asset, species, config, ref);
+  fitted.masses = massSamples(fitted, ref);
   references.push({
     species, samples, clips,
     actions: actionReferences(asset, species),
@@ -360,7 +363,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     ragdoll: ragdollSamples(asset, ref),
     bodies: bodySamples(asset, ref),
     launch: launchSamples(asset, ref),
-    fitted: fittedLaunchSamples(asset, species, config, ref),
+    fitted,
     colliders: colliderSamples(asset, species, config, ref),
     moving: movingColliders(asset, species, config, ref),
     impacts: impactReferences(species),

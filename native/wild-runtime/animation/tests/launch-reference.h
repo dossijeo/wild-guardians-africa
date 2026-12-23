@@ -1,5 +1,5 @@
 #pragma once
-#include "../../physics/fitted-launch.h"
+#include "mass-reference.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -19,6 +19,8 @@ inline void checkLaunch(const BodyFrame &frame, const Links &links, const LinkSp
         throw std::runtime_error("Rejected launch");
     if (before != newCalls)
         throw std::runtime_error("Launch allocated");
+    if (volumes)
+        checkMass(fitted, ref.at("masses"), newCalls);
     const auto &parts = ref.at("parts"), &hinges = ref.at("hinges");
     if (parts.size() != data.parts.size() || hinges.size() != data.hinges.size())
         throw std::runtime_error("Incomplete reference");

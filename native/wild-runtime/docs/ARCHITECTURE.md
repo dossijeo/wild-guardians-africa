@@ -374,6 +374,14 @@ El conversor WGC1 selecciona una vez los apoyos de cada malla en reposo y conser
 
 `supportPoint` transforma la dirección mundial al espacio local del cuerpo y devuelve el extremo en coordenadas mundiales. El control de desarrollo compara los vértices tras su conversión a Float32 con los enviados a un doble de Rapier. También contrasta la altura mínima con un recorrido completo de los puntos rotados. La prueba cubre la geometría de entrada y deja pendiente la construcción del sólido y la respuesta a los contactos.
 
+### Masa e inercia local de los segmentos
+
+`buildHull` triangula la envolvente de hasta 96 apoyos en memoria fija. Verifica contención, orientación y cierre de las caras. La visibilidad usa una tolerancia de 10⁻¹² de la diagonal del volumen. En las caras finales se admite cuatro veces esa distancia para absorber la deriva acumulada al incorporar puntos casi coplanares. La prueba incluye un sólido con las 188 caras posibles, duplicados y casos degenerados. `bodyMass` integra los momentos de los tetraedros desde una referencia interior y expresa el tensor en el centro de masas local. Las cápsulas tienen solución analítica. No se repite este cálculo en cada paso.
+
+El primer contraste directo con Rapier detectó discrepancias. Para determinar si procedían de la geometría, el control independiente aplica una cuadratura de cuatro puntos por tetraedro a las caras que devuelve el propio motor. Exige un error de centro de hasta 10⁻⁷ m y de tensor de hasta 10⁻⁶ en norma de Frobenius relativa. El máximo observado en la pose de carrera fue 1,33 × 10⁻⁸ m y 3,26 × 10⁻⁸ respectivamente.
+
+Se conserva la comparación con `localCom` y `effectiveAngularInertia`. El control exige una distancia de centro de hasta 0,25 mm y un error de traza de hasta el 0,5 %. Además registra por separado los cuerpos que superan 10⁻⁵ m de distancia o 10⁻⁴ de diferencia relativa del tensor completo. En las cinco especies fueron 17 de 70. La distancia máxima fue de 0,1962 mm y el error máximo de traza del 0,145 %. La traza no detecta cambios de ejes. En el segmento 12 del jabalí, de `RightLeg` a `RightFoot`, la diferencia relativa del tensor completo alcanzó el 31,07 %. Se conserva el tensor geométrico y queda abierta la comparación de trayectorias bajo restricciones.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
