@@ -1,6 +1,7 @@
 #pragma once
 #include "../../physics/body-binding.h"
 #include "ragdoll-data.h"
+#include "launch-reference.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -8,7 +9,7 @@
 #include <stdexcept>
 namespace wild::physics {
 inline void checkBodies(const animation::MotionAsset &asset, const nlohmann::json &ref,
-                        const std::size_t &newCalls) {
+                        const nlohmann::json &launch, const std::size_t &newCalls) {
     auto require = [](bool ok, const char *why) {
         if (!ok)
             throw std::runtime_error(why);
@@ -87,6 +88,8 @@ inline void checkBodies(const animation::MotionAsset &asset, const nlohmann::jso
     }
     std::cout << asset.species << " bodyWeights=3 change=" << movement << " maxBodyError=" << worst
               << " bodyNewCalls=0\n";
+    std::cout << asset.species << " ";
+    checkLaunch(frame, links, ragdollSpecs, launch, newCalls);
     require(worst <= 2e-5 && movement > 1e-4, "Body binding comparison");
 }
 } // namespace wild::physics

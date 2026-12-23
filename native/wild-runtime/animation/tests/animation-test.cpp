@@ -186,7 +186,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     checkSupport(asset, reference, directory / (name + ".wgs1"), allocations);
     wild::physics::checkImpact(name, reference.at("impacts"), allocations);
     wild::physics::checkRagdoll(asset, reference.at("ragdoll"), allocations);
-    wild::physics::checkBodies(asset, reference.at("bodies"), allocations);
+    wild::physics::checkBodies(asset, reference.at("bodies"), reference.at("launch"), allocations);
     checkPlaybackAllocations(asset);
     std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }

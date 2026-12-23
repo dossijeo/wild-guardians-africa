@@ -350,6 +350,12 @@ La compilación obtiene los 14 segmentos del catálogo de caídas. `bindLinks` r
 
 `apply` convierte la cadera al espacio local del padre, mezcla las rotaciones y recupera la postura de los huesos pasivos según el peso. `view()` presta el resultado hasta la próxima operación y queda vacía si falla la aplicación. Esta ruta es independiente de SDL y del dispositivo gráfico. La comparación de desarrollo usa capturas de marcha y carrera con el origen desplazado y mide las matrices de todo el esqueleto tras modificar la cadera y una orientación.
 
+### Preparación del derribo
+
+`prepareLaunch` toma una captura mundial y el impulso solicitado. Calcula la orientación desde el eje Y, dimensiones de cápsula, masa y amortiguación angular por segmento. `prepareHinges` usa la jerarquía del modelo para expresar las anclas y marcos de cada bisagra en los espacios locales del padre y del hijo. Los resultados ocupan arreglos de tamaño fijo. Los errores conservan la última salida válida.
+
+El control de desarrollo registra las llamadas del juego a un doble numérico de Rapier. Compara los parámetros de creación e impulso para una pose de marcha con origen desplazado, además de casos sintéticos de dirección vertical y entradas inválidas. La dinámica y los contactos quedan fuera de este control.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

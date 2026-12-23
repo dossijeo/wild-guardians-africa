@@ -164,6 +164,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **88 · Del esqueleto a los cuerpos y vuelta.** C++ calcula los centros y orientaciones de los 14 cuerpos y aplica su postura al esqueleto. Pasaron 16 pruebas CTest y el contraste de cinco especies con pesos 0, 0,35 y 1. El error máximo por componente fue inferior a 1,93 × 10⁻⁷. No aumentó el contador de `new` y `new[]` en la captura y aplicación medidas. Las pruebas alteran una postura de forma controlada. Aún falta calcular la trayectoria física de la caída en C++.
 
-**Siguiente lote.** Preparar los cuerpos, articulaciones e impulso inicial del derribo. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**89 · Inicio del derribo.** La preparación en C++ genera 14 cuerpos con sus cápsulas predeterminadas, 13 articulaciones, la velocidad de lanzamiento y el impulso angular. Pasaron 17 pruebas CTest. En las cinco especies la diferencia máxima respecto a los parámetros que el juego entrega a Rapier fue inferior a 2,21 × 10⁻¹⁴. El contador de `new` y `new[]` permaneció estable durante la preparación medida. El contraste termina antes del primer paso de simulación.
+
+**Siguiente lote.** Ajustar los volúmenes de colisión a la malla de cada animal. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
