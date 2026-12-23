@@ -474,6 +474,12 @@ El lector mantiene el préstamo de `PaletteExchange` hasta que termina `WorldRen
 
 El llamador mantiene las identidades estables dentro de cada sesión y entrega el mismo lote a `prepare`. El ensayo de recuperación comprueba que las seis imágenes solicitadas corresponden a la publicación más reciente. No mide cadencia de juego ni determina cuánto tarda en llegar el modelo.
 
+### Modelos en tránsito
+
+`AnimalSampler::actorPalette` presta una fila hasta la próxima llamada a `sample`, incluso si esa llamada falla. El productor puede publicar sin conocer la residencia del modelo. El dibujo sigue llamando a `update` durante la carga para recoger la finalización y proyectar el lote actual. Los modelos pendientes quedan fuera de la transferencia de huesos y conservan el marcador. Al hacerse residente el animal, los metadatos de `update` y la paleta de `prepare` deben pertenecer a la misma publicación.
+
+El control `--motion` cambia la fase mientras llega el archivo. La lectura de imagen de la primera aparición se compara con una segunda representación de esa fase mediante la ruta individual. El tiempo hasta la aparición incluye esa primera lectura y excluye las capturas posteriores de contraste.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

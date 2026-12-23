@@ -1,6 +1,7 @@
 #pragma once
 #include "../support.h"
 #include "impact-pose-reference.h"
+#include "animal-palette-reference.h"
 #include "../../motion/animal-playback.h"
 #include "../../motion/animal-sampler.h"
 #include "actions-data.h"
@@ -24,6 +25,7 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
     in.seekg(0);
     require(bool(in.read(reinterpret_cast<char *>(bytes.data()), size)), "Short WGS1");
     const auto data = readSupport(bytes.data(), bytes.size());
+    checkAnimalPaletteTransfer(asset, data, newCalls);
     checkImpactPoses(asset,data,ref.at("impactPoses"),newCalls);
     const auto &support = ref.at("support");
     const auto &rig = asset.rig;

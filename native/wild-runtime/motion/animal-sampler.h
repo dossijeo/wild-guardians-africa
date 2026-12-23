@@ -107,6 +107,11 @@ class AnimalSampler {
             return fail();
         }
     }
+    // Borrowed until the next sample (including a failed sample) or destruction.
+    ActorPalette actorPalette() const noexcept {
+        if (batch_.size() != 1 || !batch_.data() || !batch_.count(0)) return {};
+        return {batch_.id(0), batch_.origin(0), batch_.data() + batch_.offset(0), batch_.count(0)};
+    }
     const PaletteBatch &batch() const noexcept { return batch_; }
 };
 } // namespace wild::motion

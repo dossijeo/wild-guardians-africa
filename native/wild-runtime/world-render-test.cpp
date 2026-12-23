@@ -585,6 +585,100 @@ bool checkDigCapture(Resources &r, const fs::path &directory) {
     r.renderer.close();
     return true;
 }
+void checkMotionStreaming(Resources &r, const WorldFrame &frame, const WorldCamera &close,
+                          const wild::animation::MotionAsset &asset, wild::motion::AnimalSampler &sampler,
+                          const std::vector<uint8_t> &bare) {
+    const auto *id = asset.species.c_str();
+    const auto *context = &frame;
+    auto surface = [](void *context, double x, double z) -> double {
+        return (*static_cast<const WorldFrame **>(context))
+            ->heightAt(static_cast<float>(x), static_cast<float>(z));
+    };
+    wild::motion::PaletteExchange exchange(1, asset.rig.jointCount());
+    WorldActor actor{};
+    actor.id = std::string(id) + "-stream-direct";
+    actor.model = asset.species;
+    actor.motionId = 1;
+    actor.yaw = 0;
+    actor.scale = 1;
+    std::uint64_t sequence = 0, after = 0;
+    auto sample = [&](bool walking, double phase) {
+        wild::motion::AnimalState animal{};
+        animal.id = 1;
+        animal.status = walking ? "walking" : "entering";
+        animal.x = close.x;
+        animal.z = close.z;
+        animal.heading = 1.f;
+        const char *clip = walking ? "Walking" : "Running";
+        const double duration = wild::animation::actionDuration(asset.species, clip);
+        if (!std::isfinite(duration) || duration <= 0)
+            throw std::runtime_error("Invalid streaming action");
+        animal.motionPhase = phase * duration;
+        if (!sampler.sample(animal, 0, surface, &context))
+            throw std::runtime_error("Streaming sample failed");
+        const auto row = sampler.actorPalette();
+        if (!row.data || !row.count || !exchange.publish(++sequence, &row, 1))
+            throw std::runtime_error("Streaming publish failed");
+    };
+    std::vector<uint8_t> firstResident;
+    const auto start = Clock::now();
+    double worstUpdate = 0, worstFrame = 0;
+    int pendingFrames = 0;
+    double phase = .15;
+    for (;;) {
+        if (pendingFrames)
+            phase = std::fmod(.57 + .11 * (pendingFrames - 1), 1.0);
+        sample(pendingFrames == 0, phase);
+        const auto borrowed = exchange.acquire();
+        if (!borrowed.batch)
+            throw std::runtime_error("Streaming acquire failed");
+        struct Release {
+            wild::motion::PaletteExchange &e;
+            ~Release() { e.release(); }
+        } release{exchange};
+        if (borrowed.sequence != sequence || !wild::motion::projectPalette(borrowed, after, &actor, 1))
+            throw std::runtime_error("Streaming projection failed");
+        after = borrowed.sequence;
+        const auto begin = Clock::now();
+        if (!r.renderer.update({actor}, frame.night) || r.renderer.assetWarning())
+            throw std::runtime_error("Streaming renderer update failed");
+        worstUpdate = std::max(worstUpdate, elapsedMs(begin));
+        const auto pending = r.renderer.pendingActors();
+        auto view = close;
+        if (pending && pendingFrames)
+            view.yaw += .2f;
+        std::vector<uint8_t> pixels;
+        if (!capture(r, view, pixels, 0.f, borrowed.batch))
+            throw std::runtime_error("Streaming capture failed");
+        worstFrame = std::max(worstFrame, elapsedMs(begin));
+        if (!pending) {
+            if (!pendingFrames)
+                throw std::runtime_error("First use unexpectedly synchronous");
+            firstResident = std::move(pixels);
+            break;
+        }
+        if (pending != 1 || elapsedMs(start) > 10000)
+            throw std::runtime_error("Streaming pending timeout");
+        if (!pendingFrames && changed(bare, pixels) == 0)
+            throw std::runtime_error("Missing pending marker");
+        if (pendingFrames && changed(bare, pixels) < 200)
+            throw std::runtime_error("Streaming camera stalled");
+        ++pendingFrames;
+    }
+    const auto readyMs = elapsedMs(start);
+    auto running =
+        wild::animation::makeGroundedActor(sampler, id, frame, phase, close.x, close.z, 1.f, false);
+    auto walking = wild::animation::makeGroundedActor(sampler, id, frame, .15, close.x, close.z, 1.f, true);
+    std::vector<uint8_t> expected, oldPose;
+    if (!r.renderer.update({running}, frame.night) || !capture(r, close, expected, 0.f) ||
+        !r.renderer.update({walking}, frame.night) || !capture(r, close, oldPose, 0.f))
+        throw std::runtime_error("Streaming reference capture failed");
+    if (firstResident != expected || changed(firstResident, oldPose) == 0)
+        throw std::runtime_error("First resident pose is stale or differs");
+    std::printf("STREAM_DIRECT %s frames=%d max_update_ms=%.3f max_readback_frame_ms=%.3f ready_ms=%.2f\n",
+                id, pendingFrames, worstUpdate, worstFrame, readyMs);
+}
+
 bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesystem::path& packs) {
     try {
         const char* base = SDL_GetBasePath();
@@ -611,6 +705,7 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
             wild::animation::checkSkinOrder(asset, std::filesystem::u8path(base) / "world" / "actors" /
                                                      (std::string(id) + ".wga"));
             wild::motion::AnimalSampler sampler(asset, support);
+            checkMotionStreaming(r, frame, close, asset, sampler, bare);
             for (const std::string gait : {"raw", "walk", "run"}) {
                 const auto make = [&](double phase) {
                     if (gait == "raw")
@@ -620,7 +715,7 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                 };
                 const auto suffix = gait == "raw" ? std::string(id) : std::string(id) + "-" + gait;
                 const auto a = make(.15);
-                if (!reveal(r, close, a, frame.night, bare, first, gait == "raw")) return false;
+                if (!reveal(r, close, a, frame.night, bare, first, false)) return false;
                 const auto b = make(.57);
                 if (!r.renderer.update({b}, frame.night) || !capture(r, close, second))
                     return fail("motion second phase", r.renderer.error);

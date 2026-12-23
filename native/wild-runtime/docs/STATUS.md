@@ -204,6 +204,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **108 · De la física al dibujo en C++.** Cada una de las cinco especies publicó 395 poses durante la caída y la recuperación. El lector tomó seis por especie y las 30 imágenes de D3D12 coincidieron píxel a píxel con la referencia, sin usar el vector individual de huesos para el recorrido nuevo. Pasaron 39 pruebas de CTest y se conservaron los hashes de las 75 capturas. La prueba toma las muestras con los modelos ya residentes y fuera de la campaña.
 
-**Siguiente lote.** Comprobar la primera aparición con modelos que todavía estén cargando y poses de marcha y carrera producidas en C++.
+**109 · Primera aparición de animales en movimiento.** El ensayo D3D12 solicita el modelo caminando y cambia la fase de carrera mientras carga. En las cinco especies, la primera imagen visible coincidió con la última pose publicada y difirió de la inicial. Durante la espera se dibujaron entre 6 y 52 cuadros con marcador y cámara. La llamada de actualización más larga duró 0,066 ms. El búfalo tardó 784 ms en aparecer. Esta medición incluye lecturas de imagen y no representa el tiempo normal de un fotograma. Pasaron 39 pruebas y se conservaron los hashes de las 75 capturas.
+
+**Siguiente lote.** Leer en C++ el estado lógico de animales de incursiones reales y comprobar la selección y el tiempo de cada acción.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
