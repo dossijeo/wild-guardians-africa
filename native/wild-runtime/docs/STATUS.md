@@ -286,6 +286,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **149 · Cálculo parcial de la cadera.** En esta máquina la mediana del coste de una muestra de transición bajó entre un 26,8 % y un 35,9 % según la especie. Coincidieron las sumas de comprobación y los 280 nodos contrastados con el cálculo completo. Pasaron 53 pruebas en Release, 130 capturas de referencia y la vista de incursión. Los porcentajes corresponden solo a la mezcla de poses.
 
-**Siguiente lote.** Medir por etapa el coste de las 64 publicaciones del control de incursión y localizar los picos.
+**150 · Perfil de la incursión.** El control de seis animales registró 64 observaciones, 497 pasos y 287 llamadas de actualización. La observación de mayor coste acumuló 5,51 ms en las etapas medidas. De ellos, 5,34 ms fueron 15 pasos de actualización en ocho llamadas durante el giro. Pasaron 53 pruebas en Release, las dos del analizador, las 130 capturas y la vista de incursión. Los tiempos se agrupan por observación de campaña, no por cuadro presentado.
+
+**Siguiente lote.** Probar la eliminación de puntos de apoyo repetidos en los subpasos físicos y contrastar el resultado y su coste con este perfil.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

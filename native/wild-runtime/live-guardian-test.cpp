@@ -10,6 +10,7 @@
 #include "animation/tests/impact-trace.h"
 #include "animation/tests/raid-observations.h"
 #include "animation/tests/raid-stream.h"
+#include "animation/tests/raid-profile-check.h"
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
@@ -473,6 +474,7 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
 int main(int argc, char **argv) {
     try {
         check(argc == 3, "Usage: live-guardian-test <snapshot.json> <packs>");
+        wild::animation::checkRaidProfile();
         SDL_SetMainReady();
         check(SDL_Init(0), "SDL initialization failed");
         std::ifstream in(std::filesystem::u8path(argv[1]), std::ios::binary);

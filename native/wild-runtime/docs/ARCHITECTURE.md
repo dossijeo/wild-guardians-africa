@@ -664,6 +664,10 @@ Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distint
 
 `HipChain` guarda una vez los índices de los antecesores de la cadera. La transición recorre esa cadena para obtener el destino y el padre de la pose mezclada. Solo genera la paleta completa tras la corrección. La prueba `wild-impact-launch-test` con `WG_EXIT_BENCH=1` mide 15 lotes de 100 muestras intermedias por especie después de 20 de calentamiento. En una comparación local de Release contra b9564e933, la mediana en µs por muestra pasó de 8,51 a 6,23 en jabalí, de 30,48 a 19,54 en león, de 28,41 a 19,45 en rinoceronte, de 8,93 a 6,29 en hiena y de 24,33 a 16,04 en búfalo. El contador de `new` se mantuvo en cero. La prueba no mide la duración del cuadro del juego.
 
+### Coste por observación en la prueba de incursión
+
+`WG_RAID_COST=1` activa la medición de `wild-live-guardian-test`. El registro conserva hasta 256 observaciones y se imprime al final. `node animation/tests/raid-cost-summary.cjs ruta.log` agrupa los tiempos por fase al publicar, separando las transiciones. Suma el análisis de la fila, las actualizaciones necesarias para vaciar la deuda, la publicación y la adquisición del lote. Quedan fuera el inicio del impacto, la comunicación con el proceso de campaña, las verificaciones y el dibujo. En esta pasada local la mediana fue 1,25 ms y el percentil 95 fue 5,40 ms. El coste de actualización domina las observaciones más lentas, aunque falta aislar qué parte del cálculo físico lo explica.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
