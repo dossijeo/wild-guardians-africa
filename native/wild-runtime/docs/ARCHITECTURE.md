@@ -546,6 +546,12 @@ En la ruta opcional de animales, la campaña proyecta dirección, punto, suelo, 
 
 `ImpactLaunch` evalúa esa pose, captura los 14 segmentos y ajusta los volúmenes del modelo. Usa la dirección e intensidad del golpe, la masa de la especie, escala uniforme, orientación y velocidad previa cero. La preparación reutiliza el espacio reservado en el constructor. Solo se puede leer el resultado si `ready()` es verdadero. Debe permanecer sin cambios mientras una recuperación lo use. El ensayo parte de la última muestra observada antes del contacto, hasta 51 ms antes. Los pasos de física son un cálculo aparte y no corresponden uno a uno a las publicaciones de la campaña.
 
+### Ciclo físico con límite de trabajo
+
+`ImpactCycle` posee la preparación del impacto y el reproductor de recuperación. Recibe tiempo de simulación en nanosegundos y un máximo de pasos por llamada. A 60 Hz conserva el tiempo pendiente y admite llamadas con tiempo cero para terminar el trabajo atrasado. El último paso de caída muestra la pose inicial de la recuperación. El último paso de recuperación conserva la pose final y descarta el exceso de tiempo. Un error invalida la salida hasta reiniciar el ciclo. Los 150 pasos de caída del ensayo son un parámetro de comparación.
+
+La malla de colisión del búfalo andando al 23 % del clip produjo una arista dirigida duplicada. Si falla la construcción, el segundo intento omite vértices repetidos y reduce la tolerancia usada para detectar caras visibles. Ambos intentos exigen una envolvente cerrada, orientada y con planos de soporte válidos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

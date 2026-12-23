@@ -7,6 +7,10 @@
 #include "motion/live-animal.h"
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
+#include "motion/impact-cycle.h"
+#include "animation/tests/recovery-file.h"
+#include "animation/tests/count-new.h"
+#include <chrono>
 #include "animation/motion-file.h"
 #include "physics/fall.h"
 #include "world-frame.h"
@@ -111,6 +115,81 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
         }
     check(moved, "Native fall did not move");
     std::cout << "native_fall id=" << hit.id << " steps=23\n";
+    const auto recovery = animation::loadRecovery(asset, packs);
+    const auto recoverySupport = animation::loadSupportFile(packs / (actor.model + ".recovery.wgs1"));
+    motion::ImpactCycle regular(asset, colliders, recovery, recoverySupport);
+    motion::ImpactCycle irregular(asset, colliders, recovery, recoverySupport);
+    const std::size_t joints = asset.rig.jointCount();
+    std::vector<motion::JointMatrix> reference(394 * joints);
+    std::array<std::array<double, 3>, 394> origins{};
+    auto store = [&](std::size_t index, const motion::ActorPalette &pal) {
+        check(pal.id == hit.id && pal.data && pal.count == joints, "Invalid cycle palette");
+        for (int k = 0; k < 3; ++k) {
+            check(std::isfinite(pal.origin[k]), "Invalid cycle origin");
+            origins[index][k] = pal.origin[k];
+        }
+        for (std::size_t j = 0; j < joints; ++j)
+            for (std::size_t k = 0; k < 16; ++k) {
+                check(std::isfinite(pal.data[j].v[k]), "Invalid cycle matrix");
+                reference[index * joints + j].v[k] = pal.data[j].v[k];
+            }
+    };
+    auto compare = [&](std::size_t index, const motion::ActorPalette &pal) {
+        check(index < origins.size() && pal.id == hit.id && pal.data && pal.count == joints,
+              "Invalid comparison palette");
+        for (int k = 0; k < 3; ++k)
+            check(pal.origin[k] == origins[index][k], "Cycle origin differs");
+        for (std::size_t j = 0; j < joints; ++j)
+            for (std::size_t k = 0; k < 16; ++k)
+                check(std::isfinite(pal.data[j].v[k]) &&
+                          pal.data[j].v[k] == reference[index * joints + j].v[k],
+                      "Cycle palette differs");
+    };
+    const auto samplerPalette = sampler.actorPalette();
+    check(samplerPalette.id == hit.id && samplerPalette.count == joints, "Sampler continuity source missing");
+    const auto startCalls = allocation_test::calls;
+    check(regular.start(hit.id, pose, hit.hit, actor.yaw, 150), "Regular cycle start failed");
+    auto initial = regular.actorPalette();
+    check(initial.id == samplerPalette.id && initial.count == samplerPalette.count,
+          "Cycle continuity identity");
+    for (int k = 0; k < 3; ++k)
+        check(std::abs(initial.origin[k] - samplerPalette.origin[k]) < 1e-8, "Cycle initial origin");
+    for (std::size_t j = 0; j < joints; ++j)
+        for (int k = 0; k < 16; ++k)
+            check(std::abs(initial.data[j].v[k] - samplerPalette.data[j].v[k]) < 1e-5, "Cycle initial pose");
+    store(0, initial);
+    std::int64_t elapsedNs = 0;
+    for (std::uint64_t t = 1; t <= 393; ++t) {
+        const auto target = static_cast<std::int64_t>((t * 1000000000ull + 59) / 60);
+        check(regular.advance(std::chrono::nanoseconds(target - elapsedNs), 4, terrain, surface, &frame),
+              "Regular cycle step");
+        elapsedNs = target;
+        check(regular.ticks() == t && regular.pending() == 0, "Regular tick mismatch");
+        store(static_cast<std::size_t>(t), regular.actorPalette());
+    }
+    check(elapsedNs == 6550000000ll && regular.complete(), "Cycle duration");
+    check(irregular.start(hit.id, pose, hit.hit, actor.yaw, 150), "Irregular cycle start failed");
+    compare(0, irregular.actorPalette());
+    const std::int64_t segments[] = {83000000, 7000000, 41000000, 19000000};
+    elapsedNs = 0;
+    std::size_t turn = 0;
+    while (elapsedNs < 6550000000ll) {
+        const auto delta = std::min<std::int64_t>(segments[turn++ % 4], 6550000000ll - elapsedNs);
+        check(irregular.advance(std::chrono::nanoseconds(delta), 4, terrain, surface, &frame),
+              "Irregular cycle step");
+        elapsedNs += delta;
+        compare(static_cast<std::size_t>(irregular.ticks()), irregular.actorPalette());
+        while (irregular.pending()) {
+            const auto prior = irregular.pending();
+            check(irregular.advance(std::chrono::nanoseconds(0), 4, terrain, surface, &frame),
+                  "Debt drain failed");
+            check(irregular.pending() < prior, "Stalled debt");
+            compare(static_cast<std::size_t>(irregular.ticks()), irregular.actorPalette());
+        }
+    }
+    check(irregular.ticks() == 393 && irregular.complete() && irregular.pending() == 0, "Irregular duration");
+    check(allocation_test::calls == startCalls, "Cycle allocated on test thread");
+    std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
 int main(int argc, char **argv) {
     try {

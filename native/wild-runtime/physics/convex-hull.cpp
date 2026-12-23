@@ -16,7 +16,7 @@ struct Edge {
     std::size_t a, b;
 };
 } // namespace
-bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
+static bool tryHull(const CollisionVolume &volume, HullMesh &out, bool refine) noexcept {
     if (volume.samples < 8)
         return false;
     const auto &p = volume.hull;
@@ -39,6 +39,9 @@ bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
     const double eps = scale * 1e-12;
     if (!(eps > 0) || !std::isfinite(eps))
         return false;
+    // If the visibility band split a nearly coplanar patch, retry with a narrower band.
+    // Preserve the same support, orientation, degeneracy and manifold checks on both attempts.
+    const double visibility = refine ? scale * 1e-14 : eps;
     std::size_t a = 0, b = 0, c = 0, d = 0;
     double best = 0;
     for (std::size_t i = 1; i < p.size(); i++) {
@@ -103,6 +106,10 @@ bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
     for (std::size_t i = 0; i < p.size(); i++) {
         if (i == a || i == b || i == c || i == d)
             continue;
+        // Directional support samples can repeat an extreme vertex many times.
+        if (refine && (p[i] == p[b] || p[i] == p[c] || p[i] == p[d] ||
+                       std::find(p.begin(), p.begin() + i, p[i]) != p.begin() + i))
+            continue;
         std::array<bool, 188> visible{};
         std::size_t visibleCount = 0;
         for (std::size_t f = 0; f < mesh.count; f++) {
@@ -111,7 +118,7 @@ bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
             const double len = norm(n), dist = dot(n, sub(p[i], p[face.a]));
             if (!std::isfinite(len) || !std::isfinite(dist) || !(len > 0))
                 return false;
-            if (dist > eps * len) {
+            if (dist > visibility * len) {
                 visible[f] = true;
                 visibleCount++;
             }
@@ -179,5 +186,8 @@ bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
     }
     out = mesh;
     return true;
+}
+bool buildHull(const CollisionVolume &volume, HullMesh &out) noexcept {
+    return tryHull(volume, out, false) || tryHull(volume, out, true);
 }
 } // namespace wild::physics

@@ -1,6 +1,11 @@
 #include "../motion-file.h"
 #include "../../motion/animal-sampler.h"
 #include "../../motion/impact-launch.h"
+#include "../../motion/impact-cycle.h"
+#include "recovery-file.h"
+#include <chrono>
+#include <cstring>
+#include <memory>
 #include "../../physics/collider-asset.h"
 #include "count-new.h"
 #include <array>
@@ -19,6 +24,74 @@ static void require(bool value, const char *why) {
         throw std::runtime_error(why);
 }
 static double slope(void *, double x, double z) { return .015 * x - .01 * z; }
+static double flat(void *, double, double) { return 0.; }
+static void checkCycle(const fs::path &directory, const animation::MotionAsset &asset,
+                       const animation::SupportAsset &support, const physics::ColliderAsset &colliders) {
+    using namespace std::chrono;
+    const auto recovery = animation::loadRecovery(asset, directory);
+    const auto recoverySupport = animation::loadSupportFile(directory / (asset.species + ".recovery.wgs1"));
+    motion::AnimalSampler sampler(asset, support);
+    auto cycle = std::make_unique<motion::ImpactCycle>(asset, colliders, recovery, recoverySupport);
+    auto cadence = std::make_unique<motion::ImpactCycle>(asset, colliders, recovery, recoverySupport);
+    std::vector<std::array<float, 49 * 49>> heights(25);
+    std::vector<physics::TerrainTile> tiles;
+    tiles.reserve(25);
+    for (int z = -2; z <= 2; ++z)
+        for (int x = -2; x <= 2; ++x) {
+            auto &h = heights[tiles.size()];
+            h.fill(0.f);
+            tiles.push_back({x, z, h.data(), h.size()});
+        }
+    const physics::TerrainView terrain{tiles.data(), tiles.size()};
+    const double duration = animation::actionDuration(asset.species, "Walking");
+    require(sampler.sampleAction(71, "Walking", duration * .23, 2., 3., 0., flat, nullptr),
+            "cycle standing sample");
+    const auto pose = sampler.launchPose();
+    const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
+    const auto before = allocation_test::calls;
+    require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
+    require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
+    require(cycle->ticks() == 0 && !cycle->complete() && cycle->actorPalette().data, "initial palette");
+    require(cycle->advance(nanoseconds(0), 150, terrain, flat, nullptr) && cycle->ticks() == 0,
+            "pause advanced time");
+    require(cycle->advance(seconds(1), 0, terrain, flat, nullptr) && cycle->ticks() == 0 &&
+                cycle->pending() == 60,
+            "debt dropped");
+    require(cycle->advance(nanoseconds(0), 60, terrain, flat, nullptr) && cycle->ticks() == 60 &&
+                cycle->pending() == 0,
+            "debt not consumed");
+    require(cycle->advance(milliseconds(1500), 90, terrain, flat, nullptr) && cycle->ticks() == 150 &&
+                !cycle->complete() && cycle->actorPalette().data,
+            "missing age-zero recovery pose");
+    require(cycle->advance(milliseconds(4050), 243, terrain, flat, nullptr) && cycle->ticks() == 393 &&
+                cycle->complete() && cycle->actorPalette().data,
+            "recovery did not complete");
+    for (int i = 0; i < 393; ++i) {
+        const auto dt = nanoseconds((1000000000LL * (i + 1) + 59) / 60 - (1000000000LL * i + 59) / 60);
+        require(cadence->advance(dt, 1, terrain, flat, nullptr) && cadence->ticks() == std::uint64_t(i + 1),
+                "cadence step failed");
+    }
+    require(cadence->ticks() == 393 && cadence->complete(), "cadence not complete");
+    const auto a = cycle->actorPalette(), b = cadence->actorPalette();
+    require(a.id == b.id && a.origin == b.origin && a.count == b.count && a.data && b.data &&
+                std::memcmp(a.data, b.data, a.count * sizeof(motion::JointMatrix)) == 0,
+            "cadence changed final palette");
+    cycle->reset();
+    require(!cycle->actorPalette().data && !cycle->complete() && cycle->ticks() == 0 && cycle->pending() == 0,
+            "reset retained state");
+    require(cycle->start(71, pose, hit, 0.), "restart failed");
+    require(!cycle->advance(nanoseconds(-1), 1, terrain, flat, nullptr) && !cycle->actorPalette().data,
+            "negative time did not invalidate");
+    require(!cycle->advance(nanoseconds(0), 0, terrain, flat, nullptr) && !cycle->actorPalette().data,
+            "invalidated cycle published a pose");
+    require(cycle->start(71, pose, hit, 0.) && !cycle->advance(milliseconds(17), 1, {}, flat, nullptr) &&
+                cycle->ticks() == 0 && cycle->pending() == 1 && !cycle->actorPalette().data,
+            "missing terrain committed fall");
+    require(cycle->start(71, pose, hit, 0., 1) && cycle->advance(seconds(10), 500, terrain, flat, nullptr) &&
+                cycle->complete() && cycle->ticks() == 244 && !cycle->pending(),
+            "did not cap excess simulation time");
+    require(allocation_test::calls == before, "cycle tick allocated");
+}
 static void check(const fs::path &directory, const std::string &name) {
     const auto asset = animation::loadMotionFile(directory / (name + ".wgm2"));
     const auto support = animation::loadSupportFile(directory / (name + ".wgs1"));
@@ -62,6 +135,8 @@ static void check(const fs::path &directory, const std::string &name) {
             const auto &links = launch.links();
             const auto &frame = launch.frame();
             const auto &fitted = launch.fitted();
+            physics::Bodies bodies{};
+            require(physics::startFall(fitted, bodies), "cannot start articulated bodies from action");
             require(links.size() == 14 && frame.size() == 14 && fitted.volumes.size() == 14,
                     "wrong body count");
             for (std::size_t b = 0; b < 14; ++b) {
@@ -89,6 +164,7 @@ static void check(const fs::path &directory, const std::string &name) {
         require(!sampler.launchPose().bones, "impact retained standing pose");
     }
     require(allocation_test::calls == before, "allocation during launch loop");
+    checkCycle(directory, asset, support, colliders);
     std::cout << name << " launch pose and 14 bodies passed\n";
 }
 int main(int argc, char **argv) {

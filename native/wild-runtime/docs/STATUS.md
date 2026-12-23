@@ -234,6 +234,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **123 · De la pose al inicio de la caída.** En C++ se reconstruyó el lanzamiento de animal-2599 con la última acción recibida antes del contacto, el golpe aceptado y el terreno de Sabana. Los 14 cuerpos evolucionaron durante 23 pasos a 60 Hz en una prueba separada. No hay equivalencia demostrada con Rapier ni sustitución del control físico de campaña. Las cinco especies pasaron 80 comparaciones de pose al caminar y correr en pendiente y no se detectaron llamadas a new ordinario en ese bucle. Pasaron 49/49 CTest, las 75 comparaciones de imagen y la vista integrada.
 
-**Siguiente lote.** Enlazar ese lanzamiento con caída y recuperación en C++ y comprobar que el paso fijo produce las mismas poses con distintas cadencias de presentación.
+**124 · Caída y recuperación a paso fijo.** Desde el golpe real de Sabana, dos reproducciones C++ con cadencias distintas coincidieron en origen y matrices en cada corte comparado. El ensayo fijó la caída en 150 pasos y la recuperación en 243, sin llamadas a new ordinario en el hilo medido. Al probar los cinco modelos se detectó una arista duplicada al preparar un búfalo. La reconstrucción de la envolvente convexa ya supera ese caso y los 80 arranques de acción. Pasaron 49/49 CTest, 75 imágenes y vista integrada. La duración de caída se configuró para la prueba. Sigue pendiente decidir el reposo y girar físicamente antes de levantarse.
+
+**Siguiente lote.** Medir el reposo por cuerpo y obtener la orientación del giro conservando la dirección de la caída.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
