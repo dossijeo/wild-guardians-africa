@@ -394,6 +394,12 @@ El control compara las velocidades iniciales con Rapier antes del primer paso. T
 
 La prueba de vuelo de cinco especies exige menos de 1 mm de deriva lineal y medio grado de deriva angular durante el primer segundo. Mide la estabilidad interna de las restricciones. Aún falta comparar trayectorias con Rapier y medir el coste de varios animales en juego.
 
+### Caída contra un plano
+
+`planeStep` usa el mismo reloj de 60 Hz. Subdivide cada paso en cuatro para actualizar los puntos de apoyo de los 14 segmentos y resolver ocho veces las bisagras y los contactos en cada subpaso. El plano se define por una normal unitaria y una distancia firmada al origen. Cada segmento aporta un punto de apoyo de su envolvente o cápsula. El impulso normal se mantiene positivo o nulo y las dos componentes de fricción se limitan juntas en el disco de Coulomb. Los impulsos se acumulan dentro del subpaso.
+
+Al final del paso, el árbol de anclas fija las posiciones relativas dadas las orientaciones. Una traslación común conserva el centro de masa del conjunto. Si algún soporte atraviesa el plano físico, todo el conjunto se eleva lo justo a lo largo de la normal. La corrección posicional conserva las velocidades calculadas. Los controles de penetración y anclas miden el resultado después de esta corrección. Quedan fuera las colisiones entre animales, el reposo completo, la penetración entre muestras y la equivalencia de trayectoria con Rapier.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

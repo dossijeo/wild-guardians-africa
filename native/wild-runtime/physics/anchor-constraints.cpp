@@ -27,7 +27,8 @@ bool valid(const RigidBody &b) noexcept {
     return true;
 }
 } // namespace
-bool prepareAnchors(const RigidBody &a, const RigidBody &b, const HingeSetup &h, HingeRows &out) noexcept {
+bool prepareAnchors(const RigidBody &a, const RigidBody &b, const HingeSetup &h, HingeRows &out,
+                    SolverStep step) noexcept {
     if (!valid(a) || !valid(b) || !finite(h.a1) || !finite(h.a2))
         return false;
     const auto la = rotateVector(a.pose.orientation, h.a1), lb = rotateVector(b.pose.orientation, h.a2),
@@ -52,7 +53,7 @@ bool prepareAnchors(const RigidBody &a, const RigidBody &b, const HingeSetup &h,
         if (!std::isfinite(denominator) || denominator <= 0 || !finite(r.responseA) || !finite(r.responseB))
             return false;
         r.inverse = 1 / denominator;
-        r.target = -.2 * (pb[i] - pa[i]) / FixedStep::seconds;
+        r.target = -.2 * (pb[i] - pa[i]) / interval(step);
         if (!std::isfinite(r.inverse) || !std::isfinite(r.target))
             return false;
     }

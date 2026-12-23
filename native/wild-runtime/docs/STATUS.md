@@ -178,6 +178,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **95 · Articulaciones en vuelo.** Pasaron 23 pruebas CTest y los lanzamientos de las cinco especies durante un segundo a 60 Hz. En 3 900 observaciones de bisagras, la separación máxima entre anclas fue de 0,664 mm redondeando al alza. La desviación máxima de los ejes fue de 0,297° y el exceso de giro de 0,121°. El contador de `new` y `new[]` permaneció estable. Estos datos describen el movimiento en el aire. Falta medir la caída sobre el terreno.
 
-**Siguiente lote.** Resolver el contacto de los segmentos contra un plano con fricción. Después siguen el terreno real, la recuperación, SDL3 en web y mediciones de carga y jornada.
+**96 · Contacto con un plano.** Pasaron 24 pruebas CTest y diez caídas de ocho segundos, con las cinco especies y márgenes de 0 y 5 cm. Al final de cada paso, después de corregir las posiciones, la penetración y la separación de anclas quedaron por debajo de 0,1 mm. La velocidad media de los segmentos en el último segundo llegó a 0,119 m/s. El contador de `new` y `new[]` permaneció estable. Sigue pendiente medir los movimientos residuales en pantalla y el coste por animal.
+
+**Siguiente lote.** Contacto con la topografía de los seis biomas. Después siguen la recuperación, SDL3 en web y mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

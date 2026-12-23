@@ -9,7 +9,8 @@ bool finite(const Point &p) noexcept {
     return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
 }
 } // namespace
-bool prepareAngles(const RigidBody &a, const RigidBody &b, const HingeSetup &hinge, HingeRows &out) noexcept {
+bool prepareAngles(const RigidBody &a, const RigidBody &b, const HingeSetup &hinge, HingeRows &out,
+                   SolverStep step) noexcept {
     if (!std::isfinite(hinge.low) || !std::isfinite(hinge.high) || hinge.low > hinge.high)
         return false;
     Quaternion qa = a.pose.orientation, qb = b.pose.orientation, fa = hinge.f1, fb = hinge.f2;
@@ -50,13 +51,13 @@ bool prepareAngles(const RigidBody &a, const RigidBody &b, const HingeSetup &hin
             !(denom > 1e-15))
             return false;
         row.inverse = 1 / denom;
-        row.target = i == 1   ? -.2 * vy * factor / FixedStep::seconds
-                     : i == 2 ? -.2 * vz * factor / FixedStep::seconds
+        row.target = i == 1   ? -.2 * vy * factor / interval(step)
+                     : i == 2 ? -.2 * vz * factor / interval(step)
                               : 0;
         if (!std::isfinite(row.inverse) || !std::isfinite(row.target))
             return false;
     }
-    const double dt = FixedStep::seconds;
+    const double dt = interval(step);
     result.speedLow = (hinge.low - twist) / dt * (twist < hinge.low ? .2 : 1.0);
     result.speedHigh = (hinge.high - twist) / dt * (twist > hinge.high ? .2 : 1.0);
     if (!std::isfinite(result.speedLow) || !std::isfinite(result.speedHigh))
@@ -66,7 +67,7 @@ bool prepareAngles(const RigidBody &a, const RigidBody &b, const HingeSetup &hin
     out.speedHigh = result.speedHigh;
     return true;
 }
-void solveAngles(RigidBody &a, RigidBody &b, const HingeRows &rows, bool damp) noexcept {
+void solveAngles(RigidBody &a, RigidBody &b, const HingeRows &rows, bool damp, SolverStep step) noexcept {
     for (int i = 0; i < 3; i++) {
         const auto &row = rows.angles[i];
         Point rel{b.angular[0] - a.angular[0], b.angular[1] - a.angular[1], b.angular[2] - a.angular[2]};
@@ -75,8 +76,8 @@ void solveAngles(RigidBody &a, RigidBody &b, const HingeRows &rows, bool damp) n
         if (i == 0) {
             target = std::max(rows.speedLow, std::min(rows.speedHigh, speed));
             if (damp)
-                target = std::max(rows.speedLow,
-                                  std::min(rows.speedHigh, target / (1 + 2.5 * FixedStep::seconds)));
+                target =
+                    std::max(rows.speedLow, std::min(rows.speedHigh, target / (1 + 2.5 * interval(step))));
         }
         const double impulse = (target - speed) * row.inverse;
         for (int k = 0; k < 3; k++) {

@@ -1,11 +1,83 @@
-#include "hinge.h"
+#include "plane-contact.h"
+#include <algorithm>
 #include <cmath>
 
 namespace wild::physics {
-bool articulatedStep(Bodies &bodies, const Hinges &hinges, const Point &gravity) noexcept {
-    Bodies next = bodies;
+namespace {
+struct GroundContacts {
+    const FittedLaunch &fit;
+    const GroundPlane &plane;
+    std::array<PlaneContact, std::tuple_size_v<Bodies>> rows{};
+    bool prepare(const Bodies &next) noexcept {
+        for (std::size_t i = 0; i < next.size(); ++i)
+            if (!prepareContact(next[i], fit.launch.parts[i], fit.volumes[i], plane, rows[i],
+                                SolverStep::Contact))
+                return false;
+        return true;
+    }
+    void solve(Bodies &next) noexcept {
+        for (std::size_t i = 0; i < next.size(); ++i) {
+            solveContact(next[i], rows[i]);
+        }
+    }
+    // With frozen orientations, a tree has a unique set of anchor-compatible
+    // positions up to a common translation. Remove residual solver drift while
+    // preserving the system COM, except for actual floor intrusion.
+    bool stabilize(Bodies &next) const noexcept {
+        Point shift{};
+        double total = 0;
+        double lift = 0;
+        for (std::size_t i = 0; i < next.size(); ++i) {
+            auto &pose = next[i].pose;
+            const double mass = 1 / next[i].inverseMass;
+            total += mass;
+            if (i) {
+                const auto &h = fit.launch.hinges[i - 1];
+                const auto &parent = next[h.parent].pose;
+                const auto a = rotateVector(parent.orientation, h.a1),
+                           b = rotateVector(pose.orientation, h.a2);
+                for (int k = 0; k < 3; ++k) {
+                    const double target = parent.center[k] + a[k] - b[k];
+                    shift[k] += mass * (pose.center[k] - target);
+                    pose.center[k] = target;
+                }
+            }
+        }
+        if (!std::isfinite(total) || total <= 0)
+            return false;
+        for (double &v : shift)
+            v /= total;
+        Point down{-plane.normal[0], -plane.normal[1], -plane.normal[2]};
+        for (std::size_t i = 0; i < next.size(); ++i) {
+            auto part = fit.launch.parts[i];
+            for (int k = 0; k < 3; ++k)
+                next[i].pose.center[k] += shift[k];
+            part.body = next[i].pose;
+            Point support{};
+            if (!supportPoint(part, fit.volumes[i], down, support))
+                return false;
+            double gap = -plane.height;
+            for (int k = 0; k < 3; ++k)
+                gap += plane.normal[k] * support[k];
+            if (!std::isfinite(gap))
+                return false;
+            if (gap < 0)
+                lift = std::max(lift, -gap);
+        }
+        for (auto &body : next)
+            for (int k = 0; k < 3; ++k) {
+                body.pose.center[k] += lift * plane.normal[k];
+                if (!std::isfinite(body.pose.center[k]))
+                    return false;
+            }
+        return true;
+    }
+};
+
+bool solveStep(Bodies &next, const Hinges &hinges, const Point &gravity, GroundContacts *ground) noexcept {
+    const auto step = ground ? SolverStep::Contact : SolverStep::Tick;
     for (auto &body : next) {
-        if (!(body.inverseMass > 0) || !std::isfinite(body.inverseMass) || !accelerate(body, gravity))
+        if (!(body.inverseMass > 0) || !std::isfinite(body.inverseMass) || !accelerate(body, gravity, step))
             return false;
         for (double v : body.inverseInertia)
             if (!std::isfinite(v))
@@ -17,22 +89,48 @@ bool articulatedStep(Bodies &bodies, const Hinges &hinges, const Point &gravity)
         if (h.parent < 0 || static_cast<std::size_t>(h.parent) > i)
             return false;
         const auto &a = next[h.parent], &b = next[i + 1];
-        if (!prepareAnchors(a, b, h, rows[i]) || !prepareAngles(a, b, h, rows[i]))
+        if (!prepareAnchors(a, b, h, rows[i], step) || !prepareAngles(a, b, h, rows[i], step))
             return false;
     }
+    if (ground && !ground->prepare(next))
+        return false;
     // Alternate sweep direction to propagate impulses from root to limbs and back.
-    for (int pass = 0; pass < 12; ++pass) {
+    for (int pass = 0; pass < (ground ? 8 : 12); ++pass) {
         for (std::size_t k = 0; k < hinges.size(); ++k) {
             const auto i = pass % 2 ? hinges.size() - 1 - k : k;
             auto &a = next[hinges[i].parent], &b = next[i + 1];
             solveAnchors(a, b, rows[i]);
-            solveAngles(a, b, rows[i], pass == 0);
+            solveAngles(a, b, rows[i], pass == 0, step);
         }
+        if (ground)
+            ground->solve(next);
     }
     for (auto &body : next)
-        if (!advancePose(body))
+        if (!advancePose(body, step))
             return false;
+    return true;
+}
+
+bool advanceTick(Bodies &bodies, const Hinges &hinges, const Point &gravity,
+                 GroundContacts *ground) noexcept {
+    Bodies next = bodies;
+    for (int sub = 0; sub < (ground ? contactSubsteps : 1); ++sub)
+        if (!solveStep(next, hinges, gravity, ground))
+            return false;
+    if (ground && !ground->stabilize(next))
+        return false;
     bodies = next;
     return true;
+}
+} // namespace
+
+bool articulatedStep(Bodies &bodies, const Hinges &hinges, const Point &gravity) noexcept {
+    return advanceTick(bodies, hinges, gravity, nullptr);
+}
+
+bool planeStep(Bodies &bodies, const FittedLaunch &fit, const GroundPlane &plane,
+               const Point &gravity) noexcept {
+    GroundContacts ground{fit, plane};
+    return advanceTick(bodies, fit.launch.hinges, gravity, &ground);
 }
 } // namespace wild::physics

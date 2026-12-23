@@ -2,7 +2,7 @@
 #include <cmath>
 
 namespace wild::physics {
-bool accelerate(RigidBody &body, const Point &gravity) noexcept {
+bool accelerate(RigidBody &body, const Point &gravity, SolverStep step) noexcept {
     for (double v : gravity)
         if (!std::isfinite(v))
             return false;
@@ -23,7 +23,7 @@ bool accelerate(RigidBody &body, const Point &gravity) noexcept {
     RigidBody next = body;
     if (!impact_rotation_detail::normalize(next.pose.orientation))
         return false;
-    constexpr double dt = FixedStep::seconds;
+    const double dt = interval(step);
     const double linearDenom = 1 + .2 * dt, angularDenom = 1 + next.angularDamping * dt;
     if (!std::isfinite(angularDenom) || !(angularDenom > 0))
         return false;
@@ -36,12 +36,12 @@ bool accelerate(RigidBody &body, const Point &gravity) noexcept {
     body = next;
     return true;
 }
-bool advancePose(RigidBody &body) noexcept {
+bool advancePose(RigidBody &body, SolverStep step) noexcept {
     RigidBody next = body;
     if (!impact_rotation_detail::normalize(next.pose.orientation))
         return false;
     Point center = worldCenter(next);
-    constexpr double dt = FixedStep::seconds;
+    const double dt = interval(step);
     for (int k = 0; k < 3; k++) {
         center[k] += next.linear[k] * dt;
         if (!std::isfinite(next.linear[k]) || !std::isfinite(next.angular[k]) || !std::isfinite(center[k]))
