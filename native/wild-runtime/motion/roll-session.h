@@ -41,7 +41,7 @@ class RollSession {
         auto nextBodies = bodies_;
         auto nextDrive = drive_;
         if (!nextDrive.drive(nextBodies, launch_->fitted().launch.parts, blocked) ||
-            !physics::terrainStep(nextBodies, launch_->fitted(), terrain, {0, -9.81, 0}))
+            !launch_->terrainStep(nextBodies, terrain, {0, -9.81, 0}))
             return false;
         bodies_ = nextBodies;
         drive_ = nextDrive;

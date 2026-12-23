@@ -65,8 +65,8 @@ class ImpactFall {
         view_ = {};
         if (!active_ || !launch_ || rest_.reason() != physics::RollReason::none)
             return fail();
-        if (!physics::terrainStep(bodies_, launch_->fitted(), terrain, {0, -9.81, 0}) ||
-            !player_.follow(bodies_) || !evaluate(player_.view()) || !rest_.step(bodies_))
+        if (!launch_->terrainStep(bodies_, terrain, {0, -9.81, 0}) || !player_.follow(bodies_) ||
+            !evaluate(player_.view()) || !rest_.step(bodies_))
             return fail();
         view_ = player_.view();
         return true;

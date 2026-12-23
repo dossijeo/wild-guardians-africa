@@ -290,6 +290,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **151 · Contactos de terreno sin puntos repetidos.** En el mismo recorrido de 64 observaciones, la mediana de las etapas medidas pasó de 1,245 a 0,897 ms y el percentil 95 de 5,398 a 3,707 ms. Son dos ejecuciones locales, sin incluir dibujo ni tráfico de campaña. Se conservaron los pasos, fases, 130 imágenes y vista de incursión. Pasaron 53 pruebas en Release y dos del analizador.
 
-**Siguiente lote.** Medir si compensa conservar los índices de apoyo durante la vida de cada lanzamiento físico.
+**152 · Índices reutilizados entre pasos.** La caída y el giro conservan los índices de apoyo mientras la geometría del lanzamiento sea la misma. La comparación alternada de 190 pasos por especie redujo el coste mediano de un paso entre un 2,7 % y un 4,2 %. Coincidieron los campos de los cuerpos durante 30 pasos en dos poses diferentes de cada especie. Pasaron 53 pruebas en Release, las dos del analizador y 130 capturas más la vista de incursión.
+
+**Siguiente lote.** Separar el error de posición global del error de postura entre la referencia de campaña y el movimiento nativo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

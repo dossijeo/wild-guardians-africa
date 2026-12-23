@@ -672,6 +672,10 @@ Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distint
 
 La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse. En los lanzamientos de prueba, las cinco especies presentaron entre 458 y 534 puntos distintos por animal, sobre 1344 entradas repartidas en 14 cuerpos. `distinctHull` conserva la primera aparición de cada punto exacto. Los cuatro subpasos y la estabilización recorren esos índices en su orden original. Se compararon el punto, el plano y la separación contra el recorrido completo en los 70 cuerpos con tres orientaciones y dos terrenos. La mediana de actualización durante el giro bajó de 5,232 a 3,548 ms por observación en la traza medida. El percentil 95 de la suma de las etapas medidas sigue sin representar un tiempo de fotograma.
 
+### Vida de los índices de apoyo
+
+`ImpactLaunch` prepara los índices junto a la geometría y los conserva en un bloque fijo de aproximadamente 1,4 KiB. Al preparar otro lanzamiento se invalidan antes de recalcularlos. El terreno se sigue consultando en cada paso. `WG_TERRAIN_BENCH=1` en `wild-impact-launch-test` alterna el orden de las dos variantes y mide 19 lotes de diez pasos tras el calentamiento. Las medianas de la prueba local pasaron de 211,69–219,11 µs a 203,10–213,10 µs según la especie. No hubo llamadas a `new` durante los pasos medidos. El percentil 95 de la suma de etapas del control de incursión pasó de 3,707 a 3,652 ms en dos recorridos con idéntica secuencia de observaciones.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

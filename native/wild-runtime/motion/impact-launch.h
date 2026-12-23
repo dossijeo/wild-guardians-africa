@@ -1,6 +1,7 @@
 #pragma once
 #include "collider-pose.h"
 #include "../physics/fitted-launch.h"
+#include "../physics/terrain-hull.h"
 #include "impact-data.h"
 #include "ragdoll-data.h"
 #include <cmath>
@@ -16,6 +17,7 @@ class ImpactLaunch {
     std::vector<JointMatrix> palette_;
     physics::BodyFrame frame_{};
     physics::FittedLaunch fitted_{};
+    physics::terrain_detail::TerrainHulls hulls_{};
     bool ready_ = false;
 
   public:
@@ -60,12 +62,18 @@ class ImpactLaunch {
         if (!physics::prepareFittedLaunch(frame_, links_, physics::ragdollSpecs, input, fitted_.volumes,
                                           fitted_))
             return false;
+        if (!physics::terrain_detail::prepareTerrainHulls(fitted_, hulls_))
+            return false;
         ready_ = true;
         return true;
     }
     const physics::Links &links() const noexcept { return links_; }
     const physics::BodyFrame &frame() const noexcept { return frame_; }
     const physics::FittedLaunch &fitted() const noexcept { return fitted_; }
+    bool terrainStep(physics::Bodies &bodies, physics::TerrainView terrain,
+                     const physics::Point &gravity) const noexcept {
+        return ready_ && physics::terrain_detail::stepPrepared(bodies, fitted_, hulls_, terrain, gravity);
+    }
     bool ready() const noexcept { return ready_; }
 };
 } // namespace wild::motion

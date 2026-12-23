@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <tuple>
 
 namespace wild::physics::terrain_detail {
 struct TerrainHull {
@@ -55,6 +56,18 @@ inline bool distinctHull(const CollisionVolume &volume, TerrainHull &out) noexce
     out = result;
     return true;
 }
+using TerrainHulls = std::array<TerrainHull, std::tuple_size_v<Bodies>>;
+// Prepare transactionally; these indices are valid only for this unchanged fit.
+inline bool prepareTerrainHulls(const FittedLaunch &fit, TerrainHulls &out) noexcept {
+    TerrainHulls prepared{};
+    for (std::size_t i = 0; i < prepared.size(); ++i)
+        if (!distinctHull(fit.volumes[i], prepared[i]))
+            return false;
+    out = prepared;
+    return true;
+}
+bool stepPrepared(Bodies &, const FittedLaunch &, const TerrainHulls &, TerrainView,
+                  const Point &gravity) noexcept;
 } // namespace wild::physics::terrain_detail
 
 namespace wild::physics {

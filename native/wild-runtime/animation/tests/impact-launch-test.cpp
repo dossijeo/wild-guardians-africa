@@ -26,6 +26,8 @@
 #include "hip-chain-check.h"
 #include "distinct-hull-check.h"
 #include "terrain-hull-check.h"
+#include "prepared-terrain-check.h"
+#include "terrain-benchmark.h"
 #include "exit-transaction-check.h"
 #include "exit-projection-check.h"
 #include "exit-blend-check.h"
@@ -93,6 +95,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
         require(prepared->prepare(pose, hit, 0.), "terrain support test launch");
         animation::checkTerrainHull(asset, prepared->fitted(), terrain);
     }
+    animation::checkPreparedTerrain(asset, colliders, support, pose, hit, terrain);
+    animation::benchmarkTerrain(asset, colliders, pose, hit, terrain);
     animation::checkRelaunchTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactRoll(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
