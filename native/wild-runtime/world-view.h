@@ -441,7 +441,8 @@ class WorldView {
 #ifdef WILD_NATIVE_ANIMALS
         if (animalDraw) {
             if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
-                if (!animalDraw->prepare(animalBank, *frame, actors) && !animalWarning) {
+                if (!animalDraw->prepare(animalBank, *frame, actors, live.animalHits(), live.animalElapsed()) &&
+                    !animalWarning) {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
                     animalWarning = true;
                 }

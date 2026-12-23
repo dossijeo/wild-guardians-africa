@@ -1,20 +1,43 @@
 #pragma once
 #include "animal-bank.h"
 #include "live-animal.h"
+#include "live-hit.h"
 #include "palette-batch.h"
 #include "sample-rows.h"
 #include "../world-frame.h"
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <vector>
 
 namespace wild::motion {
-// Single render-thread owner; batch and rows are borrowed until next prepare/clear.
+// Single render-thread owner. Histories and palette rows belong to this draw instance.
 class AnimalDraw {
     static constexpr std::size_t maxActors = 128, maxJoints = 80;
+    struct Slot {
+        std::uint64_t id = 0;
+        unsigned species = 0;
+        void retire() noexcept { id = 0; }
+    };
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
     SampleRows rows_{};
+    // Keep ownership tags compact. Only touch the rotations of actors sampled this frame.
+    std::array<Slot, maxActors> slots_{};
+    std::unique_ptr<ImpactHistory[]> histories_ = std::make_unique<ImpactHistory[]>(maxActors);
+    static unsigned species(std::string_view s) noexcept {
+        return s == "warthog"   ? 1
+               : s == "lion"    ? 2
+               : s == "rhino"   ? 3
+               : s == "hyena"   ? 4
+               : s == "buffalo" ? 5
+                                : 0;
+    }
+    void resetFrame() noexcept {
+        rows_.clear();
+        batch_.reset();
+    }
 
   public:
     AnimalDraw() = default;
@@ -22,47 +45,119 @@ class AnimalDraw {
     AnimalDraw &operator=(const AnimalDraw &) = delete;
     AnimalDraw(AnimalDraw &&) = delete;
     AnimalDraw &operator=(AnimalDraw &&) = delete;
-    bool prepare(AnimalBank &bank, const WorldFrame &frame, const std::vector<WorldActor> &source) {
-        clear();
-        bank.poll();
+    bool prepare(AnimalBank &bank, const WorldFrame &frame, const std::vector<WorldActor> &source,
+                 const std::vector<LiveHit> &hits = {}, double elapsed = 0) {
+        resetFrame();
         auto fail = [&]() noexcept {
             clear();
             return false;
         };
+        if (!std::isfinite(elapsed) || elapsed < 0)
+            return fail();
+        for (std::size_t i = 0; i < source.size(); i++) {
+            const auto &a = source[i];
+            if (!a.sampleId)
+                continue;
+            if (!species(a.model) || !std::isfinite(a.x) || !std::isfinite(a.z) || !std::isfinite(a.yaw) ||
+                !std::isfinite(a.time) || a.time < 0 || a.clip.empty() || a.motionId || !a.bones.empty())
+                return fail();
+            for (std::size_t j = 0; j < i; j++)
+                if (source[j].sampleId == a.sampleId)
+                    return fail();
+        }
+        for (std::size_t i = 0; i < hits.size(); i++) {
+            const auto &h = hits[i];
+            if (!h.id || h.key < 0 || h.hit.at < 0 || h.hit.intensity < 0 || !std::isfinite(h.key) ||
+                !std::isfinite(h.radius) || h.radius <= 0 || !std::isfinite(h.hit.at) ||
+                !std::isfinite(h.hit.ground) || !std::isfinite(h.hit.intensity))
+                return fail();
+            for (double v : h.hit.point)
+                if (!std::isfinite(v))
+                    return fail();
+            for (double v : h.hit.direction)
+                if (!std::isfinite(v))
+                    return fail();
+            for (std::size_t j = 0; j < i; j++)
+                if (hits[j].id == h.id)
+                    return fail();
+        }
+        bank.poll();
+        // Retire missing owners, physical actors and species changes before reuse.
+        for (auto &slot : slots_)
+            if (slot.id) {
+                bool present = false;
+                std::size_t eligible = 0;
+                for (const auto &actor : source)
+                    if (actor.sampleId) {
+                        if (eligible++ >= maxActors)
+                            break;
+                        if (actor.sampleId == slot.id && species(actor.model) == slot.species) {
+                            present = true;
+                            break;
+                        }
+                    }
+                if (!present)
+                    slot.retire();
+            }
         const auto *context = &frame;
         auto surface = [](void *context, double x, double z) -> double {
             return (*static_cast<const WorldFrame **>(context))
                 ->heightAt(static_cast<float>(x), static_cast<float>(z));
         };
-        for (std::size_t i = 0; i < source.size(); ++i) {
+        std::size_t eligible = 0;
+        for (std::size_t i = 0; i < source.size(); i++) {
             const auto &actor = source[i];
             if (!actor.sampleId)
                 continue;
-            if (!std::isfinite(actor.x) || !std::isfinite(actor.z) || !std::isfinite(actor.yaw) ||
-                !std::isfinite(actor.time) || actor.time < 0 || actor.model.empty() || actor.clip.empty() ||
-                actor.motionId || !actor.bones.empty())
-                return fail();
-            // Pending assets and capacity leave this actor on its existing WGA clip.
-            if (batch_.size() >= maxActors)
+            if (eligible++ >= maxActors)
                 continue;
+            Slot *slot = nullptr;
+            for (auto &s : slots_)
+                if (s.id == actor.sampleId) {
+                    slot = &s;
+                    break;
+                }
             auto *sampler = bank.request(actor.model);
-            if (!sampler)
+            if (!sampler) {
+                if (slot)
+                    slot->retire();
                 continue;
+            }
+            if (!slot)
+                for (auto &s : slots_)
+                    if (!s.id) {
+                        slot = &s;
+                        histories_[slot - slots_.data()].reset();
+                        slot->id = actor.sampleId;
+                        slot->species = species(actor.model);
+                        break;
+                    }
+            if (!slot)
+                continue;
+            const LiveHit *hit = nullptr;
+            for (const auto &h : hits)
+                if (h.id == actor.sampleId) {
+                    hit = &h;
+                    break;
+                }
             if (!sampler->sampleAction(actor.sampleId, actionName(actor.clip), actor.time, actor.x, actor.z,
-                                       actor.yaw, surface, &context))
+                                       actor.yaw, surface, &context, &histories_[slot - slots_.data()],
+                                       hit ? &hit->hit : nullptr, elapsed, hit ? hit->radius : .7,
+                                       hit ? std::optional<double>(hit->key) : std::nullopt))
                 return fail();
             const auto row = sampler->actorPalette();
             if (!row.data || row.id != actor.sampleId || !row.count)
                 return fail();
-            if (row.count > maxJoints || row.count > maxActors * maxJoints - batch_.used())
+            if (row.count > maxJoints || row.count > maxActors * maxJoints - batch_.used()) {
+                slot->retire();
                 continue;
+            }
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
             if (!batch_.appendPalette(row.id, row.origin, row.data, row.count) || !rows_.add(i, batch_))
                 return fail();
         }
-        // File failures leave the other species usable. A broken association invalidates the batch.
         if (batch_.size() && !rows_.valid(source))
             return fail();
         return !bank.failed();
@@ -70,8 +165,9 @@ class AnimalDraw {
     const PaletteBatch *batch() const noexcept { return batch_.size() ? &batch_ : nullptr; }
     const SampleRows *rows() const noexcept { return batch_.size() ? &rows_ : nullptr; }
     void clear() noexcept {
-        rows_.clear();
-        batch_.reset();
+        resetFrame();
+        for (auto &slot : slots_)
+            slot.retire();
     }
 };
 } // namespace wild::motion

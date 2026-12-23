@@ -534,6 +534,12 @@ Con `WG_RAID_PROFILE=1`, la prueba integrada compara por identidad la fase, el d
 
 `readLiveHit` convierte la fila de campaña a valores propios. Conserva `magicImpact.at` como clave y usa `impactAt` para el comienzo visual, con `at` como valor en su ausencia. El estado físico `magicDown` excluye esta ruta. La lectura no cambia la salud, el reloj ni las órdenes.
 
+### Golpe y prioridad de la física en sesión
+
+En la ruta opcional de animales, la campaña proyecta dirección, punto, suelo, radio, intensidad y tiempos de los impactos. `LiveWorld` interpola el reloj visual de los animales junto con las posiciones, sin extrapolar. Un animal con `magicDown` o paleta física confirmada conserva la vía de tupla. No se aplica una reacción adicional a una pose física.
+
+`AnimalDraw` reserva una sola tabla de 128 historiales de rotación al abrirse, unos 645 KiB adicionales. Las etiquetas de identidad y especie se recorren por separado, sin copiar la tabla al preparar cada cuadro. Un error de preparación descarta el lote y sus etiquetas. La baja de un animal, el cambio de especie o la transferencia a física retiran la etiqueta, y el siguiente ocupante reinicia el historial al adquirirla. La espera de un recurso conserva la ruta de animación horneada.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

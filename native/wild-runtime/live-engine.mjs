@@ -68,7 +68,7 @@ function referenceActors(s){
  }
  for(const a of s.raid?.animals??[]){
   if(a.status==='gone')continue;
-  if(nativeAnimals&&!a.magicDown&&!a.magicImpact&&!palettes.some(p=>p[0]===a.id)){
+  if(nativeAnimals&&!a.magicDown&&!palettes.some(p=>p[0]===a.id)){
    if(a.path!=null&&!Array.isArray(a.path))throw Error('Invalid animal path');
    const path=a.path==null?null:a.path.length?[{x:a.path[0].x,z:a.path[0].z}]:[];
    // Only the logical fields used by the native sampler cross the session pipe.
@@ -77,6 +77,12 @@ function referenceActors(s){
    if(status==='attacking'){
     const {animation,attackId,attackDuration,attackRemaining}=a;
     Object.assign(row,{animation,attackId,attackDuration,attackRemaining});
+   }
+   if(a.magicImpact){
+    const {at,impactAt,point,direction,ground,intensity}=a.magicImpact;
+    row.radius=a.radius;
+    row.magicImpact={at,impactAt,point:{x:point.x,y:point.y,z:point.z},
+     direction:{x:direction.x,y:direction.y,z:direction.z},ground,intensity};
    }
    result.push(row);
   }else{

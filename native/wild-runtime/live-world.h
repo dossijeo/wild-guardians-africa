@@ -15,6 +15,7 @@
 #include "visual-publication.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/live-animal.h"
+#include "motion/live-hit.h"
 #endif
 #include <cstdlib>
 #include <json.hpp>
@@ -62,6 +63,9 @@ class LiveWorld {
     bool english = false, stopped = false;
 #ifdef WILD_NATIVE_ANIMALS
     bool nativeAnimals = false;
+    std::vector<wild::motion::LiveHit> animalHits_;
+    double animalBefore_ = 0;
+    bool animalClockReady_ = false;
 #endif
     bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
     TutorialFlow tutorialFlow;
@@ -309,6 +313,16 @@ class LiveWorld {
         if (!visualOnly)
             applyAudioEffects(j, controls.camera);
         const auto at = j.at("elapsed").get<double>();
+#ifdef WILD_NATIVE_ANIMALS
+        if (nativeAnimals) {
+            const double previousAnimalTime = animalClockReady_ ? animalElapsed() : at;
+            if (!std::isfinite(at) || at < 0 || (animalClockReady_ && at < previousAnimalTime))
+                throw std::runtime_error("Invalid animal clock");
+            animalBefore_ = previousAnimalTime;
+            animalClockReady_ = true;
+            animalHits_.clear();
+        }
+#endif
         period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
         elapsed = at;
         h.active = true;
@@ -327,6 +341,14 @@ class LiveWorld {
             if (a.is_object()) {
                 if (!nativeAnimals || !wild::motion::decodeLiveAnimal(a, at, actor))
                     throw std::runtime_error("Invalid native animal row");
+                if (a.contains("magicImpact")) {
+                    wild::motion::LiveHit hit{};
+                    if (!wild::motion::readLiveHit(a, actor.sampleId, hit) ||
+                        std::any_of(animalHits_.begin(), animalHits_.end(),
+                                    [&](const auto &prior) { return prior.id == hit.id; }))
+                        throw std::runtime_error("Invalid or duplicate animal impact");
+                    animalHits_.push_back(hit);
+                }
             } else
 #endif
             {
@@ -490,6 +512,10 @@ class LiveWorld {
   public:
 #ifdef WILD_NATIVE_ANIMALS
     void enableNativeAnimals(bool enabled) noexcept { nativeAnimals = enabled; }
+    const std::vector<wild::motion::LiveHit> &animalHits() const noexcept { return animalHits_; }
+    double animalElapsed() const noexcept {
+        return animalClockReady_ ? animalBefore_ + (elapsed - animalBefore_) * std::clamp(double(blend), 0.0, 1.0) : 0;
+    }
 #endif
     TutorialPresentation reading;
     // View identity must come from the same publication/session selected by the
@@ -506,6 +532,11 @@ class LiveWorld {
         if (session != projectedSession) {
             // Actor ids restart with each campaign. Never interpolate from an old world.
             visible.clear();
+#ifdef WILD_NATIVE_ANIMALS
+            animalHits_.clear();
+            animalBefore_ = 0;
+            animalClockReady_ = false;
+#endif
             elapsed = 0;
             countVillageUnits(frame);
         }
@@ -565,6 +596,9 @@ class LiveWorld {
     void close() {
 #ifdef WILD_NATIVE_ANIMALS
         nativeAnimals = false;
+        animalHits_.clear();
+        animalBefore_ = 0;
+        animalClockReady_ = false;
 #endif
         detach();
         starter.cancel();

@@ -7,6 +7,8 @@
 #include "motion/live-animal.h"
 #include "motion/animal-bank.h"
 #include "motion/animal-draw.h"
+#include "motion/live-hit.h"
+#include <cstring>
 #include "profile.h"
 #include "world-frame.h"
 #include "actions-data.h"
@@ -145,6 +147,123 @@ static void compare(const Json &oldView, const Json &nativeView, bool initial) {
     right.erase("nativeAnimals");
     require(left == right, "non-actor response changed");
 }
+struct SavedPalette {
+    std::uint64_t id = 0;
+    std::size_t count = 0;
+    std::array<wild::motion::JointMatrix, 80> matrices{};
+};
+static SavedPalette savePalette(const wild::motion::PaletteBatch &batch, std::uint64_t id) {
+    for (std::size_t i = 0; i < batch.size(); ++i) {
+        if (batch.id(i) != id)
+            continue;
+        SavedPalette out;
+        out.id = id;
+        out.count = batch.count(i);
+        require(out.count && out.count <= out.matrices.size() && batch.offset(i) + out.count <= batch.used(),
+                "invalid impact palette");
+        std::memcpy(out.matrices.data(), batch.data() + batch.offset(i),
+                    out.count * sizeof(wild::motion::JointMatrix));
+        return out;
+    }
+    throw std::runtime_error("impact palette missing");
+}
+static bool equalPalette(const SavedPalette &a, const SavedPalette &b) {
+    return a.id == b.id && a.count == b.count &&
+           std::memcmp(a.matrices.data(), b.matrices.data(), a.count * sizeof(wild::motion::JointMatrix)) ==
+               0;
+}
+static void checkHits(wild::motion::AnimalBank &bank, WorldFrame &frame,
+                      const std::vector<WorldActor> &actors) {
+    using wild::motion::LiveHit;
+    require(actors.size() == 6, "six hit actors required");
+    wild::motion::AnimalDraw draw;
+    std::vector<LiveHit> first, second;
+    first.reserve(6);
+    second.reserve(6);
+    for (const auto &actor : actors) {
+        require(actor.sampleId && std::isfinite(actor.y), "invalid hit actor");
+        LiveHit h{};
+        h.id = actor.sampleId;
+        h.hit = {10.1,
+                 {double(actor.x) + .38, double(actor.y) + .5, double(actor.z) + .24},
+                 {std::cos(actor.yaw) * .9682458366, -.25, -std::sin(actor.yaw) * .9682458366},
+                 actor.y,
+                 2.};
+        h.key = 10.1;
+        h.radius = .8;
+        first.push_back(h);
+        h.hit.at = 10.4;
+        h.key = 10.4;
+        second.push_back(h);
+    }
+    std::array<SavedPalette, 6> baseline{}, single{}, reacted{}, reordered{};
+    require(draw.prepare(bank, frame, actors, {}, 10.), "hit baseline");
+    for (std::size_t i = 0; i < actors.size(); ++i)
+        baseline[i] = savePalette(*draw.batch(), actors[i].sampleId);
+    std::vector<LiveHit> one{first.front()};
+    require(draw.prepare(bank, frame, actors, one, 10.195), "single hit");
+    for (std::size_t i = 0; i < actors.size(); ++i) {
+        single[i] = savePalette(*draw.batch(), actors[i].sampleId);
+        require(i ? equalPalette(single[i], baseline[i]) : !equalPalette(single[i], baseline[i]),
+                "single impact changed wrong actor or lacked reaction");
+    }
+    require(draw.prepare(bank, frame, actors, first, 10.195), "first six impacts");
+    require(draw.prepare(bank, frame, actors, second, 10.495), "second six impacts");
+    for (std::size_t i = 0; i < actors.size(); ++i) {
+        reacted[i] = savePalette(*draw.batch(), actors[i].sampleId);
+        require(!equalPalette(reacted[i], baseline[i]), "second hit lacked reaction");
+    }
+    auto reverseActors = actors;
+    auto reverseHits = second;
+    std::reverse(reverseActors.begin(), reverseActors.end());
+    std::reverse(reverseHits.begin(), reverseHits.end());
+    require(draw.prepare(bank, frame, reverseActors, reverseHits, 10.495), "reordered impacts");
+    for (std::size_t i = 0; i < actors.size(); ++i) {
+        reordered[i] = savePalette(*draw.batch(), actors[i].sampleId);
+        require(equalPalette(reacted[i], reordered[i]), "reaction followed index rather than id");
+    }
+    const auto start = allocation_test::calls;
+    for (unsigned i = 0; i < 32; ++i)
+        require(draw.prepare(bank, frame, reverseActors, reverseHits, 10.495), "hot impact prepare");
+    require(allocation_test::calls == start, "hot impact preparation allocated");
+    require(draw.prepare(bank, frame, actors, second, 12.), "expired impacts");
+    for (std::size_t i = 0; i < actors.size(); ++i)
+        require(equalPalette(baseline[i], savePalette(*draw.batch(), actors[i].sampleId)),
+                "expired impact changed pose");
+    auto fewer = actors;
+    fewer.erase(fewer.begin());
+    require(draw.prepare(bank, frame, fewer, {}, 12.) && draw.batch()->size() == 5,
+            "removed owner retained a palette");
+    // A returning owner must capture from rest, while its neighbours retain their own bases.
+    auto third = second;
+    for (auto &h : third) {
+        h.hit.at = 12.1;
+        h.key = 12.;
+    }
+    wild::motion::AnimalDraw fresh;
+    require(fresh.prepare(bank, frame, actors, third, 12.195) &&
+                draw.prepare(bank, frame, actors, third, 12.195),
+            "owner reacquisition");
+    for (std::size_t i = 0; i < actors.size(); ++i) {
+        const auto id = actors[i].sampleId;
+        require(equalPalette(savePalette(*draw.batch(), id), savePalette(*fresh.batch(), id)) == (i == 0),
+                "history was lost or assigned to a returning owner");
+    }
+    require(draw.prepare(bank, frame, actors, {}, 14.), "owner return");
+    require(equalPalette(baseline[0], savePalette(*draw.batch(), actors[0].sampleId)),
+            "returning owner retained reaction");
+    draw.clear();
+    require(!draw.batch() && !draw.rows(), "clear retained impact presentation");
+    require(draw.prepare(bank, frame, actors, third, 12.195), "post-clear capture");
+    for (const auto &actor : actors)
+        require(equalPalette(savePalette(*draw.batch(), actor.sampleId),
+                             savePalette(*fresh.batch(), actor.sampleId)),
+                "clear reused a prior base");
+    require(draw.prepare(bank, frame, actors, {}, 14.), "post-clear baseline");
+    for (std::size_t i = 0; i < actors.size(); ++i)
+        require(equalPalette(baseline[i], savePalette(*draw.batch(), actors[i].sampleId)),
+                "clear retained history");
+}
 static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &views,
                       const std::filesystem::path &directory) {
     const Json saved = Json::parse(snapshot);
@@ -220,6 +339,7 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
     const auto calls = allocation_test::calls - startCalls;
     std::cout << "Resident sample frames=256 actors=6 newCalls=" << calls << '\n';
     require(!calls, "resident sampling allocated");
+    checkHits(bank, frame, inputs);
     auto duplicate = inputs;
     duplicate.back().sampleId = duplicate.front().sampleId;
     require(!draw.prepare(bank, frame, duplicate) && !draw.batch() && !draw.rows(),

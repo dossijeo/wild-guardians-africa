@@ -230,6 +230,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **121 · Reacciones por identidad.** C++ comparte un muestreador por especie y separa los historiales de golpe. En cinco especies, dos actores intercalados coinciden bit a bit con instancias independientes, incluida la corrección del león al andar. Se verificaron la vía local, el rechazo tras fallar el suelo, el reintento, la caducidad y cero llamadas a new ordinario en el hilo de prueba durante el muestreo. El lector de impactos distingue la clave del ataque y la hora del contacto. Release, 47/47 CTest, 75 imágenes de referencia y vista integrada estables. El golpe en sesión aún usa la ruta anterior.
 
-**Siguiente lote.** Transportar los eventos lógicos de golpe en la opción de animales nativos y usar los historiales al dibujar, preservando la prioridad de las paletas físicas.
+**122 · Golpes en la sesión nativa opcional.** La campaña envía los datos de contacto y el reloj a C++ mientras el animal carezca de dueño físico. El muestreador usa un historial por identidad. Dos series sintéticas de impactos sobre seis jabalíes verificaron aislamiento, reordenación, expiración y recuperación de identidades. El muestreo en caliente no llamó a new ordinario en el hilo medido. Al atacar de verdad a animal-2599 desde el guardado de Sabana, la autoridad tomó el control al llegar el contacto. Las 23 publicaciones físicas coincidieron con la ruta estándar y ninguna aplicó una segunda reacción. La caída sigue dependiendo de la física anterior. Pasaron 48/48 CTest, las 75 comparaciones de imágenes y la vista integrada sin golpe.
+
+**Siguiente lote.** Construir el arranque de caída C++ desde la acción y el impacto reales usando las mallas del modelo. Contrastar la pose inicial y la evolución antes de cambiar quién controla el cuerpo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
