@@ -190,6 +190,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **101 · Contacto de tela en C++.** El control con los modelos reales identificó 259 puntos de tela en el león y 242 en el rinoceronte. Observó correcciones de rotación en ambos durante la recuperación. El jabalí, la hiena y el búfalo conservaron el comportamiento sin tela. Pasaron 30 pruebas de CTest y la prueba de las cinco especies sobre plano y pendiente. Error máximo de despeje inferior a 7,4 × 10⁻⁸ m, sin llamadas a `new` ni `new[]` en la secuencia medida. Queda por medir el coste de las reevaluaciones y comprobar el resultado visual.
 
-**Siguiente lote.** Resolver los desplazamientos horizontales por obstáculos y otras bestias, integrar sus límites espaciales y comprobar la secuencia completa en D3D12.
+**102 · Separación horizontal en C++.** Las 1536 muestras de 256 secuencias coincidieron con la referencia en desplazamiento y número de contactos pendientes. En 764 hubo desplazamiento y en dos quedaron contactos sin resolver, igual que en la referencia. El cálculo no llamó a `new` ni `new[]` en el control. Pasaron 32 pruebas de CTest y la prueba con las cinco especies. Este lote prueba el cálculo con cajas y la traslación de cadera por separado.
+
+**Siguiente lote.** Obtener las cajas de la malla animada, aplicar las correcciones durante la recuperación y volver a medir el terreno tras el desplazamiento.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

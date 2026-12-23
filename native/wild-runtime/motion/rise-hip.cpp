@@ -73,9 +73,12 @@ bool orientRise(Transform &hip, const Matrix &parent, const Matrix &worldHip,
     hip = next;
     return true;
 }
-bool liftRise(Transform &hip, const Matrix &parent, double dy) noexcept {
-    if (!valid(hip) || !std::isfinite(dy))
+bool shiftRise(Transform &hip, const Matrix &parent, const std::array<double, 3> &shift) noexcept {
+    if (!valid(hip))
         return false;
+    for (double v : shift)
+        if (!std::isfinite(v))
+            return false;
     for (double v : parent.v)
         if (!std::isfinite(v))
             return false;
@@ -87,13 +90,17 @@ bool liftRise(Transform &hip, const Matrix &parent, double dy) noexcept {
     const double det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
     if (!std::isfinite(det) || std::abs(det) < 1e-18)
         return false;
+    const double x = shift[0], y = shift[1], z = shift[2];
     Transform next = hip;
-    next.v[0] += (c * h - b * i) * dy / det;
-    next.v[1] += (a * i - c * g) * dy / det;
-    next.v[2] += (b * g - a * h) * dy / det;
+    next.v[0] += ((e * i - f * h) * x + (c * h - b * i) * y + (b * f - c * e) * z) / det;
+    next.v[1] += ((f * g - d * i) * x + (a * i - c * g) * y + (c * d - a * f) * z) / det;
+    next.v[2] += ((d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d) * z) / det;
     if (!valid(next))
         return false;
     hip = next;
     return true;
+}
+bool liftRise(Transform &hip, const Matrix &parent, double dy) noexcept {
+    return shiftRise(hip, parent, {0, dy, 0});
 }
 } // namespace wild::motion

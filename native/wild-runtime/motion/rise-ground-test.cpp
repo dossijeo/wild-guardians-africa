@@ -41,6 +41,9 @@ int main() {
     parent.v = {2 * c, 0, -2 * s, 0, 0, 2, 0, 0, 2 * s, 0, 2 * c, 0, 0, 0, 0, 1};
     Transform hip;
     check(liftRise(hip, parent, 2) && near(hip.v[1], 1), "world lift under parent scale");
+    check(shiftRise(hip, parent, {4, 2, -6}) && near(hip.v[0], 2 * c + 3 * s) && near(hip.v[1], 2) &&
+              near(hip.v[2], 2 * s - 3 * c),
+          "world shift under rotated scaled parent");
     const auto oldHip = hip.v;
     Matrix broken = parent;
     broken.v[5] = 0;

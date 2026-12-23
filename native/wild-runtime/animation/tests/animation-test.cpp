@@ -9,6 +9,7 @@
 #include "impact-reference.h"
 #include "ragdoll-reference.h"
 #include "body-reference.h"
+#include "contact-reference.h"
 #include "collider-reference.h"
 #include "moving-collider-reference.h"
 #include <filesystem>
@@ -199,6 +200,10 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
 }
 
 int main(int argc, char** argv) try {
+    if (argc == 3 && std::string(argv[1]) == "--contacts") {
+        wild::physics::checkContactOffsets(argv[2], allocations);
+        return 0;
+    }
     testClock();
     testLayout();
     require(argc <= 3, "Expected optional reference JSON and package directory");

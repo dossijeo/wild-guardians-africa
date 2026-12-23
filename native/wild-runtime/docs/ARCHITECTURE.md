@@ -430,6 +430,12 @@ Se registra en tiempo cero el despeje mínimo inicial sin alterar la pose. En la
 
 `RiseGrounding` ajusta primero la cadera con las muestras del cuerpo. En dos pasadas, cada articulación gira hacia la posición que da 1,5 cm de margen al punto más bajo de su grupo. Cada giro se limita a 0,6 radianes y se atenúa a la entrada y salida. Al cambiar una rotación se reevalúa el esqueleto antes de procesar el grupo siguiente. El ajuste vertical final vuelve a medir el conjunto completo. Este mecanismo corrige la pose con los huesos existentes y no simula tejido libre.
 
+### Separación durante la recuperación
+
+`physics/contact-offset.h` trabaja con listas prestadas de cajas alineadas con los ejes. `resolveOffset` añade un margen de 1,5 cm y hace cuatro pasadas, primero con los otros animales y luego con los sólidos. Una lista de animales vacía conserva el desplazamiento acumulado. El puntero nulo lo omite sin modificarlo. Si quedan contactos y hay otros animales, `clearOffset` busca el desplazamiento horizontal más corto entre caras candidatas, descartando los que atraviesan una barrera sólida desde fuera. La búsqueda exhaustiva en el peor caso tiene coste cúbico en el número de vecinos. Se deben entregar solo los obstáculos relevantes para el animal.
+
+El resultado separa los errores de entrada de los contactos que siguen sin resolverse. `shiftRise` transforma el desplazamiento mundial a los ejes locales de la cadera. CTest genera las secuencias de contraste con el módulo JavaScript de referencia fuera del juego.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

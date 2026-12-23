@@ -220,7 +220,8 @@ add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp phy
   physics/rigid-body.cpp physics/free-step.cpp
   physics/anchor-constraints.cpp physics/angular-constraints.cpp physics/articulated-step.cpp
   physics/prepare-contact.cpp physics/solve-contact.cpp
-  physics/terrain-plane.cpp physics/terrain-support.cpp physics/fall.cpp)
+  physics/terrain-plane.cpp physics/terrain-support.cpp physics/fall.cpp
+  physics/contact-offset.cpp physics/clear-offset.cpp)
 target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp
@@ -233,7 +234,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test rise-ground-test rise-cloth-test)
-  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test fall-test)
+  set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test fall-test contact-offset-test)
   foreach(test IN ITEMS animation-test clip-test recovery-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
       add_executable(wild-${test} physics/${test}.cpp)
@@ -270,5 +271,12 @@ if(BUILD_TESTING)
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
+  set(contact_data "${CMAKE_CURRENT_BINARY_DIR}/contact-reference.json")
+  add_custom_command(OUTPUT "${contact_data}"
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/contact-reference.mjs" "${contact_data}"
+    DEPENDS animation/tests/contact-reference.mjs actors/physics-contact-offset.mjs
+    VERBATIM)
+  target_sources(wild-animation-test PRIVATE "${contact_data}")
+  add_test(NAME wild-contact-reference-test COMMAND wild-animation-test --contacts "${contact_data}")
   target_link_libraries(wild-exchange-test PRIVATE Threads::Threads)
 endif()
