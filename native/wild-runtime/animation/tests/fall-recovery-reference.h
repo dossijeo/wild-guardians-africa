@@ -10,8 +10,8 @@
 
 namespace wild::physics {
 inline void checkFallRecovery(const animation::MotionAsset &asset, const animation::RecoveryClip &clip,
-                              const animation::SupportAsset &support, const Links &links,
-                              const BodyFrame &frame, const FittedLaunch &fitted,
+                              const animation::SupportAsset &support, const animation::SupportAsset &skin,
+                              const Links &links, const BodyFrame &frame, const FittedLaunch &fitted,
                               const motion::PoseView &standing, const std::size_t &newCalls) {
     motion::FallRecovery player(asset, links, clip);
     std::vector<motion::Matrix> scratch(asset.rig.nodeCount());
@@ -153,6 +153,67 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
                 throw std::runtime_error("Grounded clearance error " + std::to_string(error));
             groundingError = std::max(groundingError, error);
         }
+        // At the last frame the raw standing pose has no tilt or cloth blend.
+        // Overlap its right edge with a tall wall, then an animal. Moving
+        // horizontally must not break vertical support on the slope.
+        const auto raw = player.view();
+        const motion::ClothPoint origin{raw.root.v[0], raw.root.v[1], raw.root.v[2]};
+        auto envelope = [&](const animation::SupportAsset *extra) {
+            ContactBox box;
+            if (!motion::riseEnvelope(support, extra, ground.palette(), palette.size(), origin, box))
+                throw std::runtime_error("Recovery envelope failed");
+            return box;
+        };
+        auto barrier = [](double edge) { return ContactBox{{edge - .1, -100, -100}, {edge + 2, 100, 100}}; };
+        auto wall = barrier(envelope(&skin).max[0]);
+        motion::RiseContacts c{{wall.min[0] - 2, 0, 0}, {&wall, 1}, nullptr, nullptr};
+        if (ground.sample(raw, 4.05, surface, &terrain, &c) || ground.palette() || ground.contacts())
+            throw std::runtime_error("Missing contact skin accepted");
+        c.skin = &skin;
+        auto verify = [&] {
+            double gap;
+            if (!ground.sample(raw, 4.05, surface, &terrain, &c) || !ground.contacts() ||
+                ground.contacts()->unresolved || std::abs(ground.contacts()->shift.x + .11501) > 1e-4 ||
+                ground.contacts()->shift.z != 0 ||
+                !motion::riseClearance(support, ground.palette(), palette.size(), origin, surface, &terrain,
+                                       gap) ||
+                std::abs(gap - .01) > 1e-4)
+                throw std::runtime_error("Recovery shift lost clearance or separation");
+        };
+        verify();
+        if (envelope(&skin).max[0] >= wall.min[0])
+            throw std::runtime_error("Skin still overlaps wall");
+        if (!ground.sample(raw, 4.05, surface, &terrain))
+            throw std::runtime_error("Cannot restore pose");
+        auto peer = barrier(envelope(nullptr).max[0]);
+        ContactList neighbors{&peer, 1}, none{};
+        c = {{peer.min[0] - 2, 0, 0}, {}, &neighbors, nullptr};
+        struct Probe {
+            std::size_t remaining;
+            animation::Surface sample;
+            void *ctx;
+        };
+        Probe probe{support.ground.size(), surface, &terrain};
+        auto failAfterPrediction = [](void *ctx, double x, double z) {
+            auto &p = *static_cast<Probe *>(ctx);
+            if (!p.remaining)
+                return std::numeric_limits<double>::quiet_NaN();
+            --p.remaining;
+            return p.sample(p.ctx, x, z);
+        };
+        if (ground.sample(raw, 4.05, failAfterPrediction, &probe, &c) || probe.remaining ||
+            ground.contacts() || ground.view().bones)
+            throw std::runtime_error("Stale contact result");
+        c.peers = &none;
+        if (!ground.sample(raw, 4.05, surface, &terrain, &c) || !ground.contacts() ||
+            ground.contacts()->shift.x != 0)
+            throw std::runtime_error("Failed contact changed peer history");
+        c.peers = &neighbors;
+        verify();
+        if (envelope(nullptr).max[0] >= peer.min[0])
+            throw std::runtime_error("Peer overlap after correction");
+        c.peers = &none;
+        verify();
     }
     if (expected && !bends)
         throw std::runtime_error("No cloth bends on either surface");
@@ -165,6 +226,7 @@ inline void checkFallRecovery(const animation::MotionAsset &asset, const animati
         throw std::runtime_error("Fall recovery allocated");
     std::cout << "fallRecovery continuity=" << continuity << " standing=" << finalError
               << " clothSamples=" << support.ground.size() - cloth.body.size() << " bentJoints=" << bends
-              << " groundingError=" << groundingError << " timeJump=" << jumpError << " newCalls=0\n";
+              << " contactPoints=" << skin.ground.size() << " groundingError=" << groundingError
+              << " timeJump=" << jumpError << " newCalls=0\n";
 }
 } // namespace wild::physics

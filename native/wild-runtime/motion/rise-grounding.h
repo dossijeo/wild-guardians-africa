@@ -1,5 +1,6 @@
 #pragma once
 #include "rise-cloth.h"
+#include "rise-contacts.h"
 #include "matrix.h"
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,8 @@ class RiseGrounding {
     std::vector<Matrix> world_;
     std::vector<JointMatrix> palette_;
     PoseView view_{};
+    physics::ShiftXZ peerOffset_{};
+    physics::ContactResult contact_{};
     ClothBinding cloth_;
 
     // Each correction changes the skin seen by the next joint, including
@@ -92,14 +95,17 @@ class RiseGrounding {
     void reset() noexcept {
         view_ = {};
         bound_ = false;
+        peerOffset_ = {};
     }
     const ClothBinding &cloth() const noexcept { return cloth_; }
+    const physics::ContactResult *contacts() const noexcept { return view_.bones ? &contact_ : nullptr; }
     PoseView view() const noexcept { return view_; }
     const JointMatrix *palette() const noexcept { return view_.bones ? palette_.data() : nullptr; }
 
     // Bind clearance at age zero for each new fall. A failed sample never
     // publishes partially corrected matrices or replaces the entry clearance.
-    bool sample(const PoseView &pose, double age, animation::Surface surface, void *context) noexcept {
+    bool sample(const PoseView &pose, double age, animation::Surface surface, void *context,
+                const RiseContacts *obstacles = nullptr) noexcept {
         view_ = {};
         if (!surface || !std::isfinite(age) || age < 0 || !pose.bones || pose.bones == local_.data() ||
             pose.count != local_.size())
@@ -123,8 +129,39 @@ class RiseGrounding {
             if (!resolveCloth(result, parent, origin, age, surface, context))
                 return false;
         }
+        // Predict height only when another animal may overlap this pose. Stage
+        // the accumulated displacement until the final terrain query succeeds.
+        auto memory = age == 0 ? physics::ShiftXZ{} : peerOffset_;
+        physics::ContactResult contact{};
+        const double target = riseTarget(entry_, age);
         double clearance = 0;
-        if (!riseClearance(support_, palette_.data(), palette_.size(), origin, surface, context, clearance))
+        auto measure = [&] {
+            return riseClearance(support_, palette_.data(), palette_.size(), origin, surface, context,
+                                 clearance);
+        };
+        bool measured = false;
+        if (age > 0 && obstacles) {
+            const auto &c = *obstacles;
+            physics::ContactBox bounds;
+            if ((c.solids.count && !c.skin) ||
+                !riseEnvelope(support_, c.solids.count ? c.skin : nullptr, palette_.data(), palette_.size(),
+                              origin, bounds))
+                return false;
+            if (c.peers && c.peers->count) {
+                if (!measure())
+                    return false;
+                measured = true;
+            }
+            if (!separateRise(local_[hip_], parent, bounds, measured ? target - clearance : 0, c, memory,
+                              contact))
+                return false;
+            if (contact.shift.x != 0 || contact.shift.z != 0) {
+                if (!evaluate(result))
+                    return false;
+                measured = false;
+            }
+        }
+        if (!measured && !measure())
             return false;
         if (age == 0) {
             entry_ = clearance;
@@ -132,10 +169,12 @@ class RiseGrounding {
             model_ = pose.model;
             bound_ = true;
         } else {
-            const double dy = riseTarget(entry_, age) - clearance;
+            const double dy = target - clearance;
             if (!liftRise(local_[hip_], parent, dy) || !evaluate(result))
                 return false;
         }
+        contact_ = contact;
+        peerOffset_ = memory;
         view_ = result;
         return true;
     }

@@ -436,6 +436,12 @@ Se registra en tiempo cero el despeje mínimo inicial sin alterar la pose. En la
 
 El resultado separa los errores de entrada de los contactos que siguen sin resolverse. `shiftRise` transforma el desplazamiento mundial a los ejes locales de la cadera. CTest genera las secuencias de contraste con el módulo JavaScript de referencia fuera del juego.
 
+### Cajas de contacto de la malla animada
+
+`RiseGrounding::sample` acepta opcionalmente los contactos de la escena. La caja se calcula con las muestras de recuperación tras corregir la tela. Si se aportan sólidos, se exige además el banco de vértices representativos `<species>.contact.wgs1`. Contiene entre 10 385 y 11 568 puntos por especie. Las instancias pueden compartirlo. Sin sólidos se evita leerlo.
+
+Cuando hay vecinos se predice la altura de apoyo antes de separar las cajas. Tras un desplazamiento horizontal se recalcula la paleta y se vuelve a consultar el terreno. Solo se conserva la separación entre animales si toda la muestra tuvo éxito. `contacts()` expone el resultado mientras la pose siga disponible. El límite de cada obstáculo lo aporta el llamador y la corrección modifica la pose de presentación, sin escribir en la lógica de campaña.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

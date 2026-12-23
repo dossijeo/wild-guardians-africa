@@ -166,7 +166,7 @@ set(WILD_MOTION_PACKS)
 set(WILD_MOTION_INPUTS "${WILD_ASSET_ROOT}/package-lock.json")
 foreach(species warthog hyena buffalo lion rhino)
   list(APPEND WILD_MOTION_PACKS "${WILD_MOTION_DIR}/${species}.wgm2" "${WILD_MOTION_DIR}/${species}.wgs1" "${WILD_MOTION_DIR}/${species}.wgc1"
-    "${WILD_MOTION_DIR}/${species}.recovery.wgs1")
+    "${WILD_MOTION_DIR}/${species}.recovery.wgs1" "${WILD_MOTION_DIR}/${species}.contact.wgs1")
   list(APPEND WILD_MOTION_INPUTS
     "${WILD_ASSET_ROOT}/public/content/character-preview/${species}/preview.glb")
 endforeach()
@@ -227,13 +227,14 @@ add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp
   animation/recovery-bank.cpp animation/recovery-player.cpp
   motion/rise-hip.cpp motion/rise-clearance.cpp
-  motion/cloth-binding.cpp motion/cloth-bend.cpp)
+  motion/cloth-binding.cpp motion/cloth-bend.cpp
+  motion/rise-envelope.cpp motion/rise-contacts.cpp)
 target_include_directories(wild-animation PRIVATE "${WILD_JSON_DIR}")
 target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
-  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test rise-ground-test rise-cloth-test)
+  set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test rise-ground-test rise-cloth-test rise-contacts-test)
   set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test fall-test contact-offset-test)
   foreach(test IN ITEMS animation-test clip-test recovery-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
@@ -253,6 +254,7 @@ if(BUILD_TESTING)
     add_test(NAME wild-${test} COMMAND wild-${test})
     set_tests_properties(wild-${test} PROPERTIES TIMEOUT 20)
   endforeach()
+  target_link_libraries(wild-rise-contacts-test PRIVATE wild-physics)
   target_link_libraries(wild-body-test PRIVATE wild-animation)
   set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
   add_custom_command(OUTPUT "${WILD_WALK_HEADER}"

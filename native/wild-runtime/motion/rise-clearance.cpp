@@ -1,3 +1,4 @@
+#include "rise-point.h"
 #include "rise-cloth.h"
 #include <algorithm>
 #include <cmath>
@@ -10,18 +11,8 @@ static bool lowestPoint(const animation::SupportAsset &asset, const std::vector<
                         double &clearance) noexcept {
     if (asset.ground.empty() || !palette || !surface || !count || count != asset.jointCount)
         return false;
-    for (double v : origin)
-        if (!std::isfinite(v))
-            return false;
-    for (std::size_t i = 0; i < count; i++) {
-        const auto &m = palette[i].v;
-        for (float v : m)
-            if (!std::isfinite(v))
-                return false;
-        if (std::abs(m[3]) > 1e-6 || std::abs(m[7]) > 1e-6 || std::abs(m[11]) > 1e-6 ||
-            std::abs(m[15] - 1) > 1e-6)
-            return false;
-    }
+    if (!rise_detail::validPalette(palette, count, origin))
+        return false;
     double best = std::numeric_limits<double>::infinity();
     ClothPoint bestPoint{};
     try {
@@ -31,29 +22,9 @@ static bool lowestPoint(const animation::SupportAsset &asset, const std::vector<
             if (index >= asset.ground.size())
                 return false;
             const auto &p = asset.ground[index];
-            for (float v : p.position)
-                if (!std::isfinite(v))
-                    return false;
-            ClothPoint point{};
-            double total = 0;
-            for (int k = 0; k < 4; k++) {
-                const double w = p.weights[k];
-                const auto id = p.joints[k];
-                if (!std::isfinite(w) || w < 0 || id >= count)
-                    return false;
-                total += w;
-                if (w == 0)
-                    continue;
-                const auto &m = palette[id].v;
-                const double x = p.position[0], y = p.position[1], z = p.position[2];
-                for (int j = 0; j < 3; j++)
-                    point[j] += w * (m[j] * x + m[4 + j] * y + m[8 + j] * z + m[12 + j] + origin[j]);
-            }
-            if (std::abs(total - 1) > .01)
+            ClothPoint point;
+            if (!rise_detail::deform(p, palette, count, origin, point))
                 return false;
-            for (double v : point)
-                if (!std::isfinite(v))
-                    return false;
             const double height = surface(context, point[0], point[2]), gap = point[1] - height;
             if (!std::isfinite(height) || !std::isfinite(gap))
                 return false;

@@ -192,6 +192,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **102 · Separación horizontal en C++.** Las 1536 muestras de 256 secuencias coincidieron con la referencia en desplazamiento y número de contactos pendientes. En 764 hubo desplazamiento y en dos quedaron contactos sin resolver, igual que en la referencia. El cálculo no llamó a `new` ni `new[]` en el control. Pasaron 32 pruebas de CTest y la prueba con las cinco especies. Este lote prueba el cálculo con cajas y la traslación de cadera por separado.
 
-**Siguiente lote.** Obtener las cajas de la malla animada, aplicar las correcciones durante la recuperación y volver a medir el terreno tras el desplazamiento.
+**103 · Contactos durante la recuperación.** Las cinco especies se separaron de una pared y de la caja de otra bestia en el último fotograma de recuperación, sobre plano y pendiente. Se verificaron el apoyo tras el desplazamiento, la conservación de la separación al desaparecer el vecino y el reintento tras fallar una consulta de altura. Pasaron 33 pruebas de CTest y la prueba con los modelos reales. No se detectaron llamadas a `new` ni `new[]` en la secuencia medida. Los diez bancos de apoyo y recuperación previos conservaron sus hashes. Falta medir el coste con varias bestias y ver las poses en pantalla.
+
+**Siguiente lote.** Mostrar la caída y la recuperación de las cinco especies con las paletas nativas en D3D12 y revisar la continuidad visual.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

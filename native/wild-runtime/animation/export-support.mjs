@@ -107,4 +107,22 @@ for (const species of ['warthog', 'hyena', 'buffalo', 'lion', 'rhino']) {
   }
   writeSupport(collect(prepared.ground), collect(prepared.feet), '');
   writeSupport(collect(prepared.samples), [], '.recovery');
+  if (!Array.isArray(prepared.contacts) || prepared.contacts.length !== asset.meshes.length)
+    throw Error('Invalid contact lists');
+  const contactIndices = prepared.contacts.map((contact, m) => {
+    const count = asset.meshes[m].positions.length / 3;
+    if (!(contact?.indices instanceof Uint32Array) || !(contact.representatives instanceof Int32Array) ||
+        contact.representatives.length !== count)
+      throw Error('Invalid contact representatives');
+    let last = -1;
+    for (const index of contact.indices) {
+      if (index >= count || index <= last || contact.representatives[index] !== index)
+        throw Error('Invalid contact representative indices');
+      last = index;
+    }
+    for (const representative of contact.representatives)
+      if (representative < -1 || representative >= count) throw Error('Invalid contact representative');
+    return contact.indices;
+  });
+  writeSupport(collect(contactIndices), [], '.contact');
 }
