@@ -24,6 +24,7 @@ struct WorldActor {
     std::vector<float> bones; // column-major palette while the physics rig owns the pose
     uint64_t motionId = 0;
     uint32_t motionIndex = 0;
+    uint64_t sampleId = 0; // logical animal eligible for native sampling, even before asset residency
 };
 struct WorldEffect {
     std::string kind;

@@ -214,6 +214,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **113 · Estados lógicos de una sesión real.** Se abrieron dos sesiones desde la misma incursión del día 8, una con el protocolo habitual y otra con la opción de animales nativos. Para los seis jabalíes, las acciones, los tiempos, los rumbos y las posiciones coincidieron al abrir y tras tres avances de 20 ms. El resto de ambas respuestas fue idéntico. El reloj avanzó, aunque el motor no confirmó cuánto tiempo de entrada consumió. Pasaron 44 pruebas y las 75 capturas de referencia. La opción de sesión todavía no se activa en el juego.
 
-**Siguiente lote.** Convertir los estados lógicos a datos de presentación de C++ que sigan siendo válidos tras liberar el mensaje y admitan interpolación entre publicaciones.
+**114 · Datos de presentación de C++.** Los seis animales de las cuatro vistas en vivo conservaron identidad, acción, posición, rumbo y tiempo tras liberar el mensaje. El muestreo de acción con las coordenadas y ángulos originales de las 27 filas de referencia reprodujo las matrices individuales bit a bit sin nuevas llamadas a `new`. Los controles incluyen el tiempo final redondeado a flotante y el rechazo de acciones inválidas. Pasaron 44 pruebas y se conservaron los hashes de las 75 capturas. La comparación de matrices usa dobles y antecede a la interpolación del juego.
+
+**Siguiente lote.** Conectar el muestreo al dibujo de una sesión seleccionable, con carga en segundo plano de los recursos de animación por especie.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

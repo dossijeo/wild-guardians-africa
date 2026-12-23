@@ -3,6 +3,7 @@
 #include <SDL3/SDL_main.h>
 #include "live-pipe.h"
 #include "motion/campaign-animal.h"
+#include "motion/live-animal.h"
 #include "actions-data.h"
 #include <filesystem>
 #include <json.hpp>
@@ -49,7 +50,7 @@ static std::array<Json, 4> run(const std::string &snapshot, bool native) {
                     result[i].at(known ? "advanceAck" : "advanceUnconfirmed").at("requestId") == i,
                 "Lost advance identity");
         require(result[i].at("note") == "" &&
-                    result[i].at("elapsed").get<double>() > result[i-1].at("elapsed").get<double>(),
+                    result[i].at("elapsed").get<double>() > result[i - 1].at("elapsed").get<double>(),
                 "Raid clock failed to advance");
         if (native)
             std::cout << "raid tick=" << i << " receipt=" << (known ? "confirmed" : "unconfirmed") << '\n';
@@ -99,6 +100,37 @@ static void compare(const Json &oldView, const Json &nativeView, bool initial) {
         require(near(a[3].get<double>(), decoded.state.x) && near(a[4].get<double>(), decoded.state.z) &&
                     near(a[5].get<double>(), decoded.state.heading) && near(a[6].get<double>(), pose.time),
                 "animal pose values");
+        // Decode from a short-lived copy to detect borrowed string references.
+        WorldActor live;
+        {
+            Json row = b;
+            require(wild::motion::decodeLiveAnimal(row, nativeView.at("elapsed").get<double>(), live),
+                    "live animal decode");
+        }
+        auto nearFloat = [](double x, double y) {
+            return std::isfinite(x) && std::isfinite(y) && x == static_cast<float>(y);
+        };
+        require(live.id == a[0].get<std::string>() && live.model == a[1].get<std::string>() &&
+                    live.clip == a[2].get<std::string>() && nearFloat(live.x, a[3].get<double>()) &&
+                    nearFloat(live.z, a[4].get<double>()) && nearFloat(live.yaw, a[5].get<double>()) &&
+                    nearFloat(live.time, a[6].get<double>()),
+                "live actor differs from tuple");
+        require(live.sampleId == decoded.state.id && live.motionId == 0 && live.bones.empty(),
+                "live actor sample identity or palette");
+        const WorldActor before = live;
+        require(!wild::motion::decodeLiveAnimal(Json::object(), nativeView.at("elapsed").get<double>(), live),
+                "invalid animal accepted");
+        require(live.id == before.id && live.model == before.model && live.clip == before.clip &&
+                    live.x == before.x && live.y == before.y && live.z == before.z &&
+                    live.yaw == before.yaw && live.time == before.time && live.scale == before.scale &&
+                    live.recoveryExit == before.recoveryExit && live.sampleId == before.sampleId &&
+                    live.motionId == before.motionId && live.motionIndex == before.motionIndex &&
+                    live.bones == before.bones,
+                "failed decode changed output");
+        require(wild::motion::actionName("walk") == "Walking" &&
+                    wild::motion::actionName("run") == "Running" &&
+                    wild::motion::actionName("Attack") == "Attack",
+                "action name mapping");
         ++pigs;
     }
     require(pigs == 6, initial ? "initial six warthogs" : "missing moving warthogs");

@@ -103,6 +103,43 @@ inline void checkCampaignAnimals(const std::filesystem::path &jsonFile, const st
                 require(std::isfinite(v), "Nonfinite campaign origin");
             ExpectedRow saved{decoded, batch.origin(0), {}};
             saved.matrices.assign(batch.data(), batch.data() + batch.used());
+            // Mirror placeAnimal using the original doubles, before any render float conversion.
+            const auto &s = decoded.state;
+            const double heading = s.down && s.downHeading      ? *s.downHeading
+                                   : s.hasPath && s.hasWaypoint ? std::atan2(s.nextX - s.x, s.nextZ - s.z)
+                                                                : s.heading;
+            const auto actionMark = allocations;
+            require(bank.sampler.sampleAction(s.id, pose.name, pose.time, s.x, s.z, heading, flat, nullptr),
+                    "Campaign direct action failed");
+            const auto direct = bank.sampler.actorPalette();
+            require(direct.data && direct.id == s.id && direct.count == saved.matrices.size() &&
+                        direct.origin == saved.origin &&
+                        std::memcmp(direct.data, saved.matrices.data(),
+                                    direct.count * sizeof(motion::JointMatrix)) == 0,
+                    "Campaign direct action differs");
+            require(bank.sampler.sampleAction(s.id, pose.name, static_cast<float>(duration), s.x, s.z,
+                                              heading, flat, nullptr),
+                    "Float action endpoint rejected");
+            require(!bank.sampler.sampleAction(s.id, pose.name, duration + .01, s.x, s.z, heading, flat,
+                                               nullptr) &&
+                        !bank.sampler.actorPalette().data,
+                    "Beyond action endpoint");
+            require(!bank.sampler.sampleAction(s.id, pose.name, -1, s.x, s.z, heading, flat, nullptr) &&
+                        !bank.sampler.actorPalette().data,
+                    "Negative action time retained palette");
+            require(!bank.sampler.sampleAction(s.id, "invalid-action", pose.time, s.x, s.z, heading, flat,
+                                               nullptr) &&
+                        !bank.sampler.actorPalette().data,
+                    "Invalid action retained palette");
+            require(bank.sampler.sampleAction(s.id, pose.name, pose.time, s.x, s.z, heading, flat, nullptr),
+                    "Campaign action retry failed");
+            const auto retried = bank.sampler.actorPalette();
+            require(retried.data && retried.id == s.id && retried.count == saved.matrices.size() &&
+                        retried.origin == saved.origin &&
+                        std::memcmp(retried.data, saved.matrices.data(),
+                                    retried.count * sizeof(motion::JointMatrix)) == 0,
+                    "Campaign action retry differs");
+            require(actionMark == allocations, "Campaign action allocated");
             expectedRows.push_back(std::move(saved));
             ++statuses[status];
             ++ready;

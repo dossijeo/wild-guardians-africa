@@ -504,6 +504,12 @@ Con `nativeAnimals: 1` en la solicitud de inicio, el proceso de campaña conserv
 
 El control con `LivePipe` verifica que las dos sesiones conservan las mismas respuestas fuera de la representación de actores, incluido el tipo de acuse de avance y su identificador. El motor usado en este ensayo indicó `advanceUnconfirmed` en los tres avances. La prueba comprueba progreso, sin atribuir un consumo exacto a esos comandos.
 
+### Acción resuelta y vida del mensaje
+
+`decodeLiveAnimal` copia los campos necesarios a un `WorldActor` independiente del mensaje. `sampleId` indica qué animal admite muestreo nativo. `motionId` queda reservado para las matrices preparadas que llegan al renderer. El rumbo de la vista en vivo es el confirmado por la sesión, como en la tupla anterior. En las comparaciones de guardados se usa el ángulo del siguiente destino si existe.
+
+`sampleAction` recibe posición, rumbo y tiempo de una acción ya resuelta. Aplica la corrección de marcha y el apoyo sobre el suelo. Acepta el redondeo del extremo de la duración a precisión simple sin volver a iniciar el clip. Está destinado a las acciones ordinarias y no actualiza la historia de impactos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -6,6 +6,7 @@
 #include "actions-data.h"
 #include "walk-data.h"
 #include <cmath>
+#include <algorithm>
 #include <stdexcept>
 #include <vector>
 
@@ -107,9 +108,65 @@ class AnimalSampler {
             return fail();
         }
     }
+    // Ordinary action with already resolved canonical time. Does not touch impact history.
+    bool sampleAction(std::uint64_t id, std::string_view name, double time, double x, double z,
+                      double heading, animation::Surface surface, void *context) noexcept {
+        arena_.reset();
+        batch_.reset();
+        if (!id || name.empty() || !surface || !std::isfinite(time) || time < 0 || !std::isfinite(x) ||
+            !std::isfinite(z) || !std::isfinite(heading))
+            return false;
+        std::size_t index = asset_.clipNames.size();
+        for (std::size_t i = 0; i < asset_.clipNames.size(); ++i)
+            if (asset_.clipNames[i] == name) {
+                index = i;
+                break;
+            }
+        if (index == asset_.clipNames.size())
+            return false;
+        const double duration = durations_[index];
+        // The campaign stores the resolved time in a float. Permit only its rounded endpoint.
+        if (time > duration) {
+            if (time != static_cast<double>(static_cast<float>(duration)))
+                return false;
+            time = duration;
+        }
+        try {
+            const double y = surface(context, x, z);
+            AnimalState state{};
+            state.id = id;
+            state.x = x;
+            state.z = z;
+            state.heading = heading;
+            Transform root{};
+            if (!std::isfinite(y) || !placeAnimal(state, y, root))
+                return false;
+            Playback playback{};
+            playback.id = id;
+            playback.asset = &asset_;
+            playback.clip = index;
+            playback.time = time;
+            playback.root = root;
+            playback.model = Transform{};
+            if (asset_.species == "lion" && name == "Walking")
+                playback.walk = &lion_;
+            const animation::SupportAsset *supports[] = {&support_};
+            if (!sampleGrounded(&playback, supports, 1, surface, context, arena_, batch_)) {
+                arena_.reset();
+                batch_.reset();
+                return false;
+            }
+            return true;
+        } catch (...) {
+            arena_.reset();
+            batch_.reset();
+            return false;
+        }
+    }
     // Borrowed until the next sample (including a failed sample) or destruction.
     ActorPalette actorPalette() const noexcept {
-        if (batch_.size() != 1 || !batch_.data() || !batch_.count(0)) return {};
+        if (batch_.size() != 1 || !batch_.data() || !batch_.count(0))
+            return {};
         return {batch_.id(0), batch_.origin(0), batch_.data() + batch_.offset(0), batch_.count(0)};
     }
     std::string_view species() const noexcept { return asset_.species; }
