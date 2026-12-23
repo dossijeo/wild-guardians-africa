@@ -608,6 +608,10 @@ Al abrir una sesión de diagnóstico con `nativeAnimals:1` y `traceImpact:1`, el
 
 `wild-live-guardian-test` compara las mismas observaciones con dos presupuestos y frecuencias de lectura. Calcula la posición de la cadera al transformar el origen articular de la pose de enlace por la matriz de piel y sumar la traslación de cada actor. Comprueba la pose inicial antes del primer paso de física. Las diferencias de trayectoria y fase respecto a la campaña se registran para diagnóstico. La prueba cubre un solo impacto en Sabana y el primer instante observado sin propietario solo acota cuándo se liberó.
 
+### Impulso sobre cuerpos en movimiento
+
+El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::reimpulse` usa la masa del perfil, reemplaza la velocidad lineal de los 14 cuerpos y suma el impulso angular a la pelvis con la inercia en su orientación actual. Conserva el esqueleto y reinicia el contador de reposo. Se comprueba la entrada completa antes de aplicar cambios. La prueba rechaza tanto intensidad no finita como orientación inválida del último cuerpo y no registra llamadas a `new` tras construir la instancia. Es una prueba de componente con un segundo golpe controlado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

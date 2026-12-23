@@ -2,8 +2,7 @@
 #include <algorithm>
 #include <cmath>
 namespace wild::physics {
-bool prepareLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &specs,
-                   const LaunchInput &input, Launch &out) noexcept {
+bool prepareImpulse(const LaunchInput &input, LaunchImpulse &out) noexcept {
     if (!std::isfinite(input.intensity) || !std::isfinite(input.mass) || input.mass <= 0 ||
         !std::isfinite(input.scale) || input.scale <= 0 || !std::isfinite(input.heading))
         return false;
@@ -13,6 +12,28 @@ bool prepareLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &
     for (double v : input.velocity)
         if (!std::isfinite(v))
             return false;
+    LaunchImpulse value{};
+    const double horizontal = std::hypot(input.direction[0], input.direction[2]),
+                 h = horizontal == 0 ? 1 : horizontal,
+                 power = std::clamp(input.intensity, .2, 1.8) / std::sqrt(std::max(1.0, input.mass));
+    value.velocity = {input.direction[0] / h * 2.25 * power + std::clamp(input.velocity[0], -1.0, 1.0) * .3,
+                      std::max(.55, 1.65 * power + std::clamp(input.direction[1], -.8, .4)),
+                      input.direction[2] / h * 2.25 * power + std::clamp(input.velocity[2], -1.0, 1.0) * .3};
+    value.torque = {input.direction[2] * 3 * power, 0, -input.direction[0] * 3 * power};
+    for (double v : value.velocity)
+        if (!std::isfinite(v))
+            return false;
+    for (double v : value.torque)
+        if (!std::isfinite(v))
+            return false;
+    out = value;
+    return true;
+}
+bool prepareLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &specs,
+                   const LaunchInput &input, Launch &out) noexcept {
+    LaunchImpulse impulse{};
+    if (!prepareImpulse(input, impulse))
+        return false;
     Launch value{};
     for (std::size_t i = 0; i < 14; i++) {
         const auto &segment = frame[i];
@@ -54,19 +75,8 @@ bool prepareLaunch(const BodyFrame &frame, const Links &links, const LinkSpecs &
             if (!std::isfinite(v))
                 return false;
     }
-    const double horizontal = std::hypot(input.direction[0], input.direction[2]),
-                 h = horizontal == 0 ? 1 : horizontal,
-                 power = std::clamp(input.intensity, .2, 1.8) / std::sqrt(std::max(1.0, input.mass));
-    value.velocity = {input.direction[0] / h * 2.25 * power + std::clamp(input.velocity[0], -1.0, 1.0) * .3,
-                      std::max(.55, 1.65 * power + std::clamp(input.direction[1], -.8, .4)),
-                      input.direction[2] / h * 2.25 * power + std::clamp(input.velocity[2], -1.0, 1.0) * .3};
-    value.torque = {input.direction[2] * 3 * power, 0, -input.direction[0] * 3 * power};
-    for (double v : value.velocity)
-        if (!std::isfinite(v))
-            return false;
-    for (double v : value.torque)
-        if (!std::isfinite(v))
-            return false;
+    value.velocity = impulse.velocity;
+    value.torque = impulse.torque;
     if (!prepareHinges(frame, links, specs, value.parts, input.heading, value.hinges))
         return false;
     out = value;

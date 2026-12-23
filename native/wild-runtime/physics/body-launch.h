@@ -5,6 +5,10 @@ struct LaunchInput {
     Point direction{1, 0, 0}, velocity{};
     double intensity = 1, mass = 1, scale = 1, heading = 0;
 };
+struct LaunchImpulse {
+    Point velocity{}, torque{};
+};
+bool prepareImpulse(const LaunchInput &, LaunchImpulse &) noexcept;
 struct PartSetup {
     BodyState body;
     double radius, halfHeight, mass, angularDamping;

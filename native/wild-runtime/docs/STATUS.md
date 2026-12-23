@@ -260,6 +260,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **136 · Impacto con reloj confirmado.** Con el jabalí 2599 en Sabana, las dos cadencias de C++ produjeron matrices idénticas en los 18 cortes comunes. Frente al proceso de campaña, la distancia inicial entre caderas fue de 0,00000227 m. Alcanzó 1,1854 m durante el giro y la fase difería en 12 de 52 observaciones. La campaña conserva la autoridad física. Pasaron 53 CTest y las comprobaciones D3D12 de 105 imágenes y la vista de incursión.
 
-**Siguiente lote.** Aplicar otro impulso a cuerpos en movimiento sin reconstruir el esqueleto ni perder la postura.
+**137 · Segundo impulso en caída.** Las cinco especies recibieron un impulso de otra dirección después de 12 pasos. Conservaron las matrices y la posición de los 14 cuerpos en el instante del golpe y continuaron al paso siguiente. Pasaron 53 CTest y los 105 controles gráficos más la vista de incursión.
+
+**Siguiente lote.** Enlazar los golpes sucesivos con la secuencia de caída y giro y el reloj confirmado.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
