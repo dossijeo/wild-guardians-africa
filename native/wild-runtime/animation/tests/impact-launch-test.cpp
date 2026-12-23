@@ -3,6 +3,7 @@
 #include "../../motion/impact-launch.h"
 #include "../../motion/impact-cycle.h"
 #include "../../motion/roll-player.h"
+#include "../../motion/brace-pose.h"
 #include "../../motion/impact-sequence.h"
 #include "../../motion/roll-session.h"
 #include "../../physics/fall-rest.h"
@@ -12,6 +13,7 @@
 #include <memory>
 #include "../../physics/collider-asset.h"
 #include "count-new.h"
+#include "limb-ik-check.h"
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -51,6 +53,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(sampler.sampleAction(71, "Walking", duration * .23, 2., 3., 0., flat, nullptr),
             "cycle standing sample");
     const auto pose = sampler.launchPose();
+    animation::checkLimbIK(asset, pose);
     const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
     auto rollA = std::make_unique<motion::RollSession>(asset, recovery);
     auto rollB = std::make_unique<motion::RollSession>(asset, recovery);
@@ -60,6 +63,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     auto control = std::make_unique<motion::RollPlayer>(asset, recovery, recoverySupport, playerLinks);
     auto seq = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
     auto irregular = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
+    auto brace = std::make_unique<motion::BracePose>(asset, playerLinks);
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
@@ -149,6 +153,64 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
             "invalid terminal roll");
     require(!rollA->step(terrain) && sameBodies(rollA->bodies(), rollB->bodies()), "terminal roll advanced");
     require(player->start(pose, *launch, fallen) && control->start(pose, *launch, fallen), "player start");
+    // Brace works in local bone space with a shared parent. Keep explicit copies
+    // to check both input immutability and ownership of the bound transforms.
+    const auto fallenPose = player->view();
+    require(fallenPose.bones && fallenPose.count == pose.count && pose.count <= 80, "brace input pose");
+    std::array<motion::Transform, 80> standingBones{}, fallenBones{}, beforeStanding{}, beforeFallen{};
+    std::copy_n(pose.bones, pose.count, standingBones.data());
+    std::copy_n(fallenPose.bones, pose.count, fallenBones.data());
+    beforeStanding = standingBones;
+    beforeFallen = fallenBones;
+    motion::PoseView braceStanding{fallenPose.root, fallenPose.model, standingBones.data(), pose.count};
+    motion::PoseView braceFallen{fallenPose.root, fallenPose.model, fallenBones.data(), pose.count};
+    require(brace->bind(braceStanding, braceFallen), "brace bind failed");
+    require(
+        std::memcmp(standingBones.data(), beforeStanding.data(), pose.count * sizeof(motion::Transform)) ==
+                0 &&
+            std::memcmp(fallenBones.data(), beforeFallen.data(), pose.count * sizeof(motion::Transform)) == 0,
+        "brace mutated input");
+    standingBones[0].v[0] += 100.;
+    fallenBones[0].v[0] -= 100.;
+    auto nearTransform = [](const motion::Transform &a, const motion::Transform &b, double limit) {
+        double direct = 0., inverse = 0.;
+        for (std::size_t k = 0; k < 10; ++k) {
+            if (!std::isfinite(a.v[k]) || !std::isfinite(b.v[k]))
+                return false;
+            if (k >= 3 && k <= 6) {
+                direct += (a.v[k] - b.v[k]) * (a.v[k] - b.v[k]);
+                inverse += (a.v[k] + b.v[k]) * (a.v[k] + b.v[k]);
+            } else if (std::abs(a.v[k] - b.v[k]) > limit)
+                return false;
+        }
+        return std::min(direct, inverse) <= limit * limit * 4;
+    };
+    const auto startBrace = brace->sample(0.);
+    require(startBrace.bones && startBrace.count == pose.count, "brace start unavailable");
+    for (std::size_t i = 0; i < pose.count; ++i)
+        require(nearTransform(startBrace.bones[i], beforeFallen[i], 1e-6), "brace start not fallen");
+    std::array<motion::Transform, 80> left{}, middle{}, right{};
+    const double pivot = .42 * 1.9;
+    auto captureBrace = [&](double t, std::array<motion::Transform, 80> &out) {
+        const auto v = brace->sample(t);
+        require(v.bones && v.count == pose.count, "brace sample unavailable");
+        std::copy_n(v.bones, v.count, out.data());
+    };
+    captureBrace(pivot - 1e-6, left);
+    captureBrace(pivot, middle);
+    captureBrace(pivot + 1e-6, right);
+    bool different = false;
+    for (std::size_t i = 0; i < pose.count; ++i) {
+        require(nearTransform(left[i], middle[i], 1e-4) && nearTransform(right[i], middle[i], 1e-4),
+                "brace discontinuity at crouch");
+        different |= !nearTransform(middle[i], beforeFallen[i], 1e-5) &&
+                     !nearTransform(middle[i], beforeStanding[i], 1e-5);
+    }
+    require(different, "brace interpolation did not change");
+    const auto endBrace = brace->sample(1.9);
+    require(endBrace.bones && endBrace.count == pose.count, "brace end unavailable");
+    for (std::size_t i = 0; i < pose.count; ++i)
+        require(nearTransform(endBrace.bones[i], beforeStanding[i], 1e-6), "brace end not standing");
     require(seq->start(71, pose, hit, 0.) && irregular->start(71, pose, hit, 0.), "sequence start");
     // Invalidate the input borrow after both players have taken their own state.
     require(!sampler.sampleAction(71, "invalid-clip", 0., 2., 3., 0., flat, nullptr),

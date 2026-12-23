@@ -582,6 +582,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `ImpactSequence::project` permite situar el origen bajo la pelvis sin cambiar el reloj físico. Resta el desplazamiento del origen a cada traslación de la paleta. La prueba de Sabana midió hasta 2,6791 m de desplazamiento horizontal y exigió error inferior a 1e-5 en cada componente en mundo. Una zona temporal de matrices por productor basta para publicar en serie. `wild-world-render-test --motion <packs>` acepta `WG_ROLL_CAPTURE_DIR` apuntando a una carpeta vacía distinta de `WG_MOTION_CAPTURE_DIR`. Publica cada paso por `PaletteExchange`, lee seis poses por modelo y comprueba la repetición del giro. El coste registrado de avance y publicación excluye las capturas. La proyección aún no sustituye la presentación física normal de la campaña.
 
+### Postura alternativa y cadenas de dos segmentos
+
+`BracePose` copia las dos poses locales con la misma raíz y el mismo modelo. Flexiona el cuerpo y pliega la tela trasera hasta el 42 % de la duración, luego interpola hacia la pose de pie. `LimbIK` opera sobre índices de hueso y recibe objetivos absolutos en mundo. Comprueba la ascendencia de la cadena y solo publica los tres huesos después de resolver posición, peso y orientación. Las pruebas ejercitan brazos y piernas, peso cero y uno, objetivos alcanzables y rechazo de cadenas invertidas o fuera de rango. Quedan pendientes el cálculo de las metas sobre suelo y el enlace desde un giro vencido.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

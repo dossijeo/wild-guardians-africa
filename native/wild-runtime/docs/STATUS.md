@@ -248,6 +248,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **130 · Caída y giro en D3D12.** Los cinco modelos completaron el ciclo nativo en Sabana. Las 30 capturas contienen al animal sin tocar el borde y las repeticiones del giro coinciden byte a byte. Se detectó una sombra en el origen del golpe y se corrigió en la proyección nativa. Pasaron 53 CTest y los 75 hashes anteriores más la vista de incursión. Son capturas discretas de una prueba, sin medir la fluidez de campaña.
 
-**Siguiente lote.** Reproducir la postura agachada y la cinemática inversa de la recuperación alternativa de 1,9 s cuando el giro vence.
+**131 · Postura de apoyo y cinemática inversa.** Probadas por separado la interpolación de 1,9 s y las cuatro extremidades de cada una de las cinco especies. Con objetivos alcanzables y peso completo el error de posición quedó por debajo de 0,02 m y el valor absoluto del producto escalar de cuaterniones superó 0,999. Pasaron 53 CTest y los 75 + 30 hashes D3D12 más la vista de incursión. Los hashes cubren la ruta de giro alineado.
+
+**Siguiente lote.** Combinar las metas de manos y pies, el apoyo en terreno y la postura alternativa en 114 pasos.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
