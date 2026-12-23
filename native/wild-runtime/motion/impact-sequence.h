@@ -10,7 +10,7 @@
 #include <limits>
 
 namespace wild::motion {
-enum class ImpactPhase { empty, falling, rolling, rising, complete, timeout, failed };
+enum class ImpactPhase { empty, falling, rolling, rising, generic, complete, failed };
 // Visual test sequence; it does not advance or change game authority.
 class ImpactSequence {
     ImpactLaunch launch_;
@@ -18,6 +18,7 @@ class ImpactSequence {
     RollPlayer roll_;
     physics::FixedStep clock_{};
     ImpactPhase phase_ = ImpactPhase::empty;
+    bool generic_ = false;
     std::uint64_t id_ = 0, ticks_ = 0;
     unsigned fallTicks_ = 0, rollTicks_ = 0, riseTicks_ = 0;
     bool fail() noexcept {
@@ -44,13 +45,13 @@ class ImpactSequence {
                  animation::Surface surface, void *context, bool blocked = false) noexcept {
         if (phase_ == ImpactPhase::empty || phase_ == ImpactPhase::failed || dt.count() < 0 || !surface)
             return fail();
-        if (phase_ == ImpactPhase::complete || phase_ == ImpactPhase::timeout)
+        if (phase_ == ImpactPhase::complete)
             return true;
         if (!clock_.add(dt))
             return fail();
         bool ok = true;
         clock_.run(budget, [&](std::uint64_t, double) noexcept {
-            if (phase_ == ImpactPhase::complete || phase_ == ImpactPhase::timeout)
+            if (phase_ == ImpactPhase::complete)
                 return false;
             if (ticks_ == std::numeric_limits<std::uint64_t>::max()) {
                 ok = false;
@@ -75,21 +76,25 @@ class ImpactSequence {
                     return false;
                 }
                 const auto state = roll_.session().drive().clock().state();
-                if (state == physics::RollState::aligned) {
+                if (state == physics::RollState::aligned || state == physics::RollState::timeout) {
                     if (!roll_.beginRise(surface, context)) {
                         ok = false;
                         return false;
                     }
-                    phase_ = ImpactPhase::rising;
-                } else if (state == physics::RollState::timeout)
-                    phase_ = ImpactPhase::timeout;
+                    generic_ = roll_.generic();
+                    if (generic_ != (state == physics::RollState::timeout)) {
+                        ok = false;
+                        return false;
+                    }
+                    phase_ = generic_ ? ImpactPhase::generic : ImpactPhase::rising;
+                }
                 ++rollTicks_;
-            } else if (phase_ == ImpactPhase::rising) {
+            } else if (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic) {
                 if (!roll_.riseStep(surface, context)) {
                     ok = false;
                     return false;
                 }
-                if (++riseTicks_ == 243)
+                if (++riseTicks_ == (generic_ ? 114u : 243u))
                     phase_ = ImpactPhase::complete;
             } else {
                 ok = false;
@@ -100,7 +105,7 @@ class ImpactSequence {
         });
         if (!ok)
             return fail();
-        if (phase_ == ImpactPhase::complete || phase_ == ImpactPhase::timeout)
+        if (phase_ == ImpactPhase::complete)
             clock_ = physics::FixedStep{};
         return true;
     }
@@ -108,6 +113,7 @@ class ImpactSequence {
     std::uint64_t pending() const noexcept { return clock_.pending(); }
     bool complete() const noexcept { return phase_ == ImpactPhase::complete; }
     ImpactPhase phase() const noexcept { return phase_; }
+    bool generic() const noexcept { return generic_; }
     unsigned fallTicks() const noexcept { return fallTicks_; }
     unsigned rollTicks() const noexcept { return rollTicks_; }
     ActorPalette actorPalette() const noexcept {
@@ -116,7 +122,7 @@ class ImpactSequence {
         if (phase_ == ImpactPhase::falling)
             return fall_.actorPalette(id_);
         if (phase_ == ImpactPhase::rolling || phase_ == ImpactPhase::rising ||
-            phase_ == ImpactPhase::complete || phase_ == ImpactPhase::timeout)
+            phase_ == ImpactPhase::generic || phase_ == ImpactPhase::complete)
             return roll_.actorPalette(id_);
         return {};
     }
@@ -126,7 +132,8 @@ class ImpactSequence {
     ActorPalette project(animation::Surface surface, void *context, JointMatrix *scratch,
                          std::size_t capacity) const noexcept {
         const auto row = actorPalette();
-        if (!row.data || phase_ == ImpactPhase::rising || phase_ == ImpactPhase::complete)
+        if (!row.data || phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic ||
+            phase_ == ImpactPhase::complete)
             return row;
         if (!scratch || capacity < row.count || !surface)
             return {};
@@ -149,6 +156,7 @@ class ImpactSequence {
     void reset() noexcept {
         clock_ = physics::FixedStep{};
         phase_ = ImpactPhase::empty;
+        generic_ = false;
         id_ = ticks_ = 0;
         fallTicks_ = rollTicks_ = riseTicks_ = 0;
     }

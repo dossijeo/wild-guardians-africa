@@ -572,11 +572,11 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 ### Continuidad al terminar el giro
 
-`motion/roll-player.h` conserva la pose de pie y toma prestado el lanzamiento estable. Calcula la paleta con los cuerpos del giro y solo habilita la subida al alcanzar la alineación. `rollRoot` recupera el extremo de la pelvis desde el centro y la orientación del cuerpo, descuenta el desplazamiento horizontal de partida, consulta el terreno y aplica el giro al rumbo. Se vuelve a enlazar el esqueleto antes de muestrear la edad cero. La prueba suma el origen a la traslación de cada matriz y exige error inferior a 1e-5 en todos los componentes. Es una garantía en el instante de enlace, no una cota del desplazamiento entre pasos físicos. El vencimiento sin alineación todavía necesita la recuperación alternativa.
+`motion/roll-player.h` conserva la pose de pie y toma prestado el lanzamiento estable. Calcula la paleta con los cuerpos del giro y solo habilita la subida al alcanzar la alineación. `rollRoot` recupera el extremo de la pelvis desde el centro y la orientación del cuerpo, descuenta el desplazamiento horizontal de partida, consulta el terreno y aplica el giro al rumbo. Se vuelve a enlazar el esqueleto antes de muestrear la edad cero. La prueba suma el origen a la traslación de cada matriz y exige error inferior a 1e-5 en todos los componentes. Es una garantía en el instante de enlace, no una cota del desplazamiento entre pasos físicos. El vencimiento activa la recuperación alternativa descrita más abajo.
 
 ### Secuencia de impacto independiente del dibujo
 
-`motion/impact-sequence.h` conserva el lanzamiento y encadena caída, giro y subida con el reloj de simulación. El reposo o el límite de caída activan el giro. Al alinear se publica la subida a edad cero en ese mismo paso. El presupuesto por llamada conserva la deuda hasta un estado terminal. Si vence el giro se mantiene la última paleta y se devuelve `timeout`, distinto de `complete`. Esta ruta funciona en paralelo en pruebas y aún no reemplaza las decisiones de campaña. Los lectores de `PaletteExchange` pueden omitir entregas sin intervenir en el avance.
+`motion/impact-sequence.h` conserva el lanzamiento y encadena caída, giro y subida con el reloj de simulación. El reposo o el límite de caída activan el giro. Al alinear se publica la subida a edad cero en ese mismo paso. El presupuesto por llamada conserva la deuda hasta un estado terminal. Si vence el giro se pasa por `generic` antes de `complete`. Esta ruta funciona en paralelo en pruebas y aún no reemplaza las decisiones de campaña. Los lectores de `PaletteExchange` pueden omitir entregas sin intervenir en el avance.
 
 ### Proyección de la caída en SDL_GPU
 
@@ -584,11 +584,15 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 ### Postura alternativa y cadenas de dos segmentos
 
-`BracePose` copia las dos poses locales con la misma raíz y el mismo modelo. Flexiona el cuerpo y pliega la tela trasera hasta el 42 % de la duración, luego interpola hacia la pose de pie. `LimbIK` opera sobre índices de hueso y recibe objetivos absolutos en mundo. Comprueba la ascendencia de la cadena y solo publica los tres huesos después de resolver posición, peso y orientación. Las pruebas ejercitan brazos y piernas, peso cero y uno, objetivos alcanzables y rechazo de cadenas invertidas o fuera de rango. Quedan pendientes el cálculo de las metas sobre suelo y el enlace desde un giro vencido.
+`BracePose` copia las dos poses locales con la misma raíz y el mismo modelo. Flexiona el cuerpo y pliega la tela trasera hasta el 42 % de la duración, luego interpola hacia la pose de pie. `LimbIK` opera sobre índices de hueso y recibe objetivos absolutos en mundo. Comprueba la ascendencia de la cadena y solo publica los tres huesos después de resolver posición, peso y orientación. Las pruebas ejercitan brazos y piernas, peso cero y uno, objetivos alcanzables y rechazo de cadenas invertidas o fuera de rango. El cálculo de metas y el enlace se detallan a continuación.
 
 ### Recuperación con apoyo de las cuatro extremidades
 
 `GenericRise` copia las poses de inicio y destino y prepara los objetivos de apoyo con `BraceGoals`. Por paso interpola la postura, resuelve los cuatro miembros y aplica con `BraceGround` únicamente la elevación vertical necesaria en la cadera. Las referencias de skin corresponden a las muestras de recuperación de cada especie. Se requieren los cuatro miembros y ambos orígenes iguales. El contador de new ordinario permaneció estable durante el recorrido medido. Las pruebas aún no acreditan equivalencia visual con la recuperación web.
+
+### Giro sin alineación
+
+`RollPlayer` usa el resultado de `RollClock` para elegir la subida. Cuando se agota el tiempo, reconstruye la postura desde los cuerpos del último paso y llama a `GenericRise` con la raíz y el rumbo reconciliados. `ImpactSequence::generic()` conserva la elección al completar y se limpia al reiniciar. La prueba sobre plano con el león verifica cada paleta contra la ejecución por etapas y exige el mismo resultado final con presupuesto de dos pasos. El tiempo de esta prueba todavía no controla la duración de la caída en la campaña.
 
 ## Salida de Three.js en Windows y web
 

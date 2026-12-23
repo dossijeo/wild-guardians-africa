@@ -69,7 +69,7 @@ void streamRoll(const MotionAsset &asset, const std::filesystem::path &packs, co
         if (!cycle->advance(dt, 1, terrain, surface, &world))
             throw std::runtime_error("Roll fixed step failed");
         workUs += std::chrono::duration<double, std::micro>(Clock::now() - start).count();
-        if (cycle->phase() == motion::ImpactPhase::timeout)
+        if (cycle->phase() == motion::ImpactPhase::generic)
             throw std::runtime_error(asset.species + " roll timed out after " +
                                      std::to_string(cycle->rollTicks()) + " ticks");
         const char *label = nullptr;

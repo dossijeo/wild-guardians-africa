@@ -252,6 +252,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **132 · Recuperación alternativa.** Las cinco especies completan los 114 pasos sobre plano y pendiente suave. En las muestras de apoyo se exige un margen de 0,01 m con tolerancia de 1e-5. Un fallo de terreno deja el paso pendiente para reintento. Los 53 CTest y las comparaciones de 75 + 30 imágenes y vista de incursión pasaron. Esta ruta está probada por separado en CPU.
 
-**Siguiente lote.** Activar la recuperación alternativa al vencer el giro y comprobar una trayectoria física que lo provoque.
+**133 · Vencimiento de giro.** Un impacto sobre el león alcanzó el límite de giro sin forzar el reloj. Tras 301 pasos de caída y 210 de giro, la secuencia completó 114 de recuperación alternativa con dos cadencias. El mayor cambio al enlazar matrices mundiales fue 3,02e-6 o menor. Pasaron 53 CTest y las 105 referencias D3D12 más la vista de incursión. Los 30 PNG de giro cubren la vía alineada.
+
+**Siguiente lote.** Pasar los contactos a la subida posterior al giro y comprobar la corrección del origen del dibujo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
