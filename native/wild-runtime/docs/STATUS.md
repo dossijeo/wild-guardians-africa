@@ -196,6 +196,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **104 · Recuperación en D3D12.** El control optativo dibujó seis estados de cada especie sobre terreno de Sabana. La última imagen de la caída y la primera de la recuperación coincidieron byte por byte en los cinco casos. Repetir la muestra de 0,65 s también produjo la misma imagen. Se revisaron 25 capturas nuevas y las 50 anteriores conservaron sus hashes. Pasaron 33 pruebas de CTest y los controles con modelos reales. Este resultado cubre instantes concretos. Falta medir la reproducción continua con varios animales y el coste por fotograma.
 
-**Siguiente lote.** Medir el tiempo y las asignaciones al simular varias caídas y recuperaciones simultáneas sin renderizador.
+**105 · Caídas simultáneas.** En dos recorridos con diez animales, el percentil 95 del tiempo de CPU por paso para el grupo completo fue de 3,79–3,80 ms al caer y 2,83–2,87 ms al levantarse. El máximo observado fue de 4,37 ms. Tras la preparación no se registraron llamadas a `new` ni `new[]` en la secuencia medida. Pasaron 33 pruebas de CTest, el control con los modelos y la comparación de las 75 capturas de D3D12. La medición excluye la campaña, el dibujo y los contactos entre animales.
+
+**Siguiente lote.** Preparar la publicación de paletas nativas para varios animales, con memoria acotada y sin reevaluar los huesos al pasar al renderizador.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

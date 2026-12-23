@@ -2,6 +2,7 @@
 #include "clip-reference.h"
 #include "motion-asset-reference.h"
 #include "recovery-reference.h"
+#include "recovery-crowd.h"
 #include "playback-reference.h"
 #include "action-reference.h"
 #include "walk-reference.h"
@@ -31,9 +32,10 @@ using wild::motion::Transform;
 using wild::physics::FixedStep;
 using Json = nlohmann::json;
 
-static std::size_t allocations = 0;
+static std::size_t allocations = 0, requestedBytes = 0;
 void* operator new(std::size_t size) {
     ++allocations;
+    requestedBytes += size;
     if (void* p = std::malloc(size ? size : 1)) return p;
     throw std::bad_alloc();
 }
@@ -202,6 +204,10 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
 int main(int argc, char** argv) try {
     if (argc == 3 && std::string(argv[1]) == "--contacts") {
         wild::physics::checkContactOffsets(argv[2], allocations);
+        return 0;
+    }
+    if (argc == 3 && std::string(argv[1]) == "--crowd") {
+        checkRecoveryCrowd(argv[2], allocations, requestedBytes);
         return 0;
     }
     testClock();

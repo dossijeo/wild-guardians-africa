@@ -448,6 +448,14 @@ Cuando hay vecinos se predice la altura de apoyo antes de separar las cajas. Tra
 
 Con `WG_MOTION_CAPTURE_DIR` apuntando a una carpeta vacía, el control guarda cinco imágenes nuevas por especie además de las de marcha, carrera e impacto. El ensayo usa una cámara fija, un impulso de prueba y un animal cada vez. La lectura de píxeles sincroniza la GPU y no mide la fluidez de la partida. La postura de 0,65 s merece revisión en movimiento, en especial el apoyo del rinoceronte entre la hierba.
 
+### Instancias de caída y coste de CPU
+
+`motion/recovery-instance.h` conserva los cuerpos físicos y el espacio de trabajo hasta su reutilización. `fallStep` avanza un paso de física. La decisión de iniciar la recuperación corresponde al llamador. `beginRise` expone la edad cero y `riseStep` avanza a 60 Hz. Un fallo de superficie permite repetir la operación sin consumir ese paso. Un fallo del cálculo físico invalida la caída hasta un nuevo inicio. La pose y la paleta se prestan hasta la siguiente operación. Los recursos y el lanzamiento ajustado deben permanecer vivos mientras se usan.
+
+`wild-animation-test --crowd <directorio-de-motion-packs>` prepara cinco especies y dos instancias por especie sobre Sabana, semilla 712. Reproduce grupos de 1, 5, 10 y 10 animales en serie. Comprueba los resúmenes de los componentes de cada paleta en 393 pasos por instancia y exige que las dos copias de una especie tengan poses distintas. El reloj excluye esas comprobaciones. La primera muestra de recuperación incluye el inicio de la transición.
+
+En una ejecución Release, la preparación de diez instancias y sus lanzamientos solicitó en total 2 107 944 bytes al contador de `operator new`, incluidos temporales y excluidos los recursos comunes. Esta suma no mide memoria residente. Durante el recorrido no se observaron nuevas solicitudes en ese contador. El percentil 95 por paso para cinco animales fue de 2,05 ms en caída y 1,46 ms en recuperación. Con diez animales, ningún paso medido superó 16,667 ms. Estas cifras corresponden a un control de CPU aislado en este equipo. Queda medir la partida completa con la GPU en marcha.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

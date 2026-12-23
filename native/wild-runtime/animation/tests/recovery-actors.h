@@ -1,11 +1,8 @@
 #pragma once
 #include "recovery-launch.h"
-#include "motion-actor.h"
-#include "../recovery.h"
-#include "../../motion/fall-recovery.h"
-#include "../../motion/rise-grounding.h"
+#include <cstring>
+#include "../../motion/recovery-instance.h"
 #include <array>
-#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -19,47 +16,46 @@ inline RecoveryActors makeRecoveryActors(const MotionAsset &asset, const Recover
     for (const auto &chunk : frame.chunks)
         tiles.push_back({chunk.cx, chunk.cz, chunk.heights.data(), chunk.heights.size()});
     const physics::TerrainView terrain{tiles.data(), tiles.size()};
-    auto bodies = std::make_unique<physics::Bodies>();
-    if (!physics::startFall(launch.fitted, *bodies))
-        throw std::runtime_error("Cannot start recovery fall");
-    motion::FallRecovery player(asset, launch.links, clip);
-    if (!player.bind(launch.standing(), launch.frame))
-        throw std::runtime_error("Cannot bind recovery");
-    motion::RiseGrounding grounding(asset, clip, recovery);
-    motion::PaletteBatch batch(1, asset.rig.jointCount(), asset.rig.nodeCount());
+    motion::RecoveryInstance instance(asset, launch.links, clip, recovery);
     RecoveryActors actors;
-    auto record = [&](std::size_t index, const motion::PoseView &pose, const char *label) {
-        batch.reset();
-        if (!batch.append(1, asset.rig, pose))
-            throw std::runtime_error("Cannot evaluate recovery palette");
-        actors[index] = fromMotionBatch(batch, asset.species, label);
+    auto record = [&](std::size_t index, const char *label) {
+        const auto *palette = instance.palette();
+        if (!palette)
+            throw std::runtime_error("Missing native recovery palette");
+        const auto &root = instance.view().root.v;
+        auto &actor = actors[index];
+        actor.id = actor.model = asset.species;
+        actor.clip = label;
+        actor.x = float(root[0]);
+        actor.y = float(root[1]);
+        actor.z = float(root[2]);
+        actor.bones.resize(asset.rig.jointCount() * 16);
+        std::memcpy(actor.bones.data(), palette, actor.bones.size() * sizeof(float));
     };
-    record(0, launch.standing(), "Running");
-    for (int i = 0; i < 150; i++)
-        if (!physics::terrainStep(*bodies, launch.fitted, terrain, {0, -9.81, 0}))
+    if (!instance.start(launch.standing(), launch.frame, launch.fitted))
+        throw std::runtime_error("Cannot start recovery");
+    record(0, "Running");
+    for (int i = 0; i < 150; ++i)
+        if (!instance.fallStep(terrain))
             throw std::runtime_error("Recovery fall terrain step failed");
-    if (!player.follow(*bodies))
-        throw std::runtime_error("Cannot sample fallen pose");
-    record(1, player.view(), "Fall");
-    if (!player.beginRise(*bodies))
-        throw std::runtime_error("Cannot begin recovery");
+    record(1, "Fall");
     const auto *context = &frame;
     auto surface = [](void *context, double x, double z) -> double {
         return (*static_cast<const WorldFrame **>(context))
             ->heightAt(static_cast<float>(x), static_cast<float>(z));
     };
-    auto sample = [&](int step, std::size_t index, bool save) {
-        const double age = step / 60.0;
-        if (!player.sampleRise(age) || !grounding.sample(player.view(), age, surface, &context))
+    if (!instance.beginRise(surface, &context))
+        throw std::runtime_error("Cannot begin recovery");
+    record(2, "GetUp");
+    for (int step = 1; step <= 243; ++step) {
+        if (!instance.riseStep(surface, &context))
             throw std::runtime_error("Cannot ground recovery pose");
-        if (save)
-            record(index, grounding.view(), "GetUp");
-    };
-    sample(0, 2, true);
-    for (int step = 1; step <= 243; step++) {
-        const bool save = step == 39 || step == 132 || step == 243;
-        const std::size_t index = step == 39 ? 3 : step == 132 ? 4 : 5;
-        sample(step, index, save);
+        if (step == 39)
+            record(3, "GetUp");
+        else if (step == 132)
+            record(4, "GetUp");
+        else if (step == 243)
+            record(5, "GetUp");
     }
     return actors;
 }
