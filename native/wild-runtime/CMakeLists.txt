@@ -231,6 +231,22 @@ add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cp
   motion/rise-envelope.cpp motion/rise-contacts.cpp)
 target_include_directories(wild-animation PRIVATE "${WILD_JSON_DIR}")
 target_compile_features(wild-animation PUBLIC cxx_std_17)
+
+set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
+add_custom_command(OUTPUT "${WILD_WALK_HEADER}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-walk.mjs"
+    "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
+  DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
+  VERBATIM)
+function(enable_native_animals target)
+  target_compile_definitions(${target} PRIVATE WILD_NATIVE_ANIMALS=1)
+  target_sources(${target} PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
+  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/animation" "${CMAKE_CURRENT_SOURCE_DIR}/physics")
+  target_link_libraries(${target} PRIVATE wild-animation wild-physics)
+endfunction()
+enable_native_animals(wild-native)
+
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
@@ -256,12 +272,6 @@ if(BUILD_TESTING)
   endforeach()
   target_link_libraries(wild-rise-contacts-test PRIVATE wild-physics)
   target_link_libraries(wild-body-test PRIVATE wild-animation)
-  set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
-  add_custom_command(OUTPUT "${WILD_WALK_HEADER}"
-    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-walk.mjs"
-      "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
-    DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
-    VERBATIM)
   target_sources(wild-world-render-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}"
     "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
@@ -290,7 +300,9 @@ if(BUILD_TESTING)
   set_tests_properties(wild-raid-motion-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 60)
   add_executable(wild-live-animal-test live-animal-test.cpp "${WILD_ACTIONS_HEADER}" "${raid_snapshot}")
   target_include_directories(wild-live-animal-test PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
-  target_link_libraries(wild-live-animal-test PRIVATE wild-animation SDL3::SDL3-shared Threads::Threads)
+  enable_native_animals(wild-live-animal-test)
+  target_link_libraries(wild-live-animal-test PRIVATE wild-terrain SDL3::SDL3-shared Threads::Threads)
+  add_dependencies(wild-live-animal-test wild-motion-packs)
   set_target_properties(wild-live-animal-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
   add_dependencies(wild-live-animal-test wild-sdl wild-live)
   if(MSVC)
@@ -298,7 +310,7 @@ if(BUILD_TESTING)
   elseif(MINGW)
     target_link_options(wild-live-animal-test PRIVATE -static-libgcc -static-libstdc++)
   endif()
-  add_test(NAME wild-live-animal-test COMMAND wild-live-animal-test "${raid_snapshot}")
+  add_test(NAME wild-live-animal-test COMMAND wild-live-animal-test "${raid_snapshot}" "${WILD_MOTION_DIR}")
   set_tests_properties(wild-live-animal-test PROPERTIES TIMEOUT 90)
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"

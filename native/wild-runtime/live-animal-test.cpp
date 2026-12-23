@@ -4,6 +4,10 @@
 #include "live-pipe.h"
 #include "motion/campaign-animal.h"
 #include "motion/live-animal.h"
+#include "motion/animal-bank.h"
+#include "motion/animal-draw.h"
+#include "profile.h"
+#include "world-frame.h"
 #include "actions-data.h"
 #include <filesystem>
 #include <json.hpp>
@@ -140,10 +144,95 @@ static void compare(const Json &oldView, const Json &nativeView, bool initial) {
     right.erase("nativeAnimals");
     require(left == right, "non-actor response changed");
 }
+static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &views,
+                      const std::filesystem::path &directory) {
+    const Json saved = Json::parse(snapshot);
+    require(saved.at("seed") == "712" && saved.at("biome") == "sabana", "unexpected terrain fixture");
+    Campaign campaign;
+    campaign.seed = "712";
+    campaign.biome = 0;
+    campaign.culture = 0;
+    campaign.snapshot = snapshot;
+    WorldFrame frame = generateWorld(campaign);
+    wild::motion::AnimalBank bank;
+    wild::motion::AnimalDraw draw;
+    bank.open(directory);
+    std::vector<WorldActor> inputs;
+    for (const auto &row : views.front().at("actors")) {
+        if (!row.is_object())
+            continue;
+        WorldActor actor;
+        require(wild::motion::decodeLiveAnimal(row, views.front().at("elapsed").get<double>(), actor),
+                "draw input decode");
+        actor.y = frame.heightAt(actor.x, actor.z);
+        require(std::isfinite(actor.y), "animal outside terrain");
+        inputs.push_back(actor);
+    }
+    require(inputs.size() == 6, "six draw inputs");
+    const auto original = inputs;
+    // Only poll can install a finished job. The first draw polls before it requests the model.
+    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "first draw did not stay asynchronous");
+    for (const auto &actor : draw.actors())
+        require(!actor.motionId && !actor.clip.empty(), "pending draw lost baked animation");
+    const auto deadline = SDL_GetTicks() + 30000;
+    while (!bank.request("warthog")) {
+        require(!bank.failed(), "animal pack failed");
+        require(SDL_GetTicks() < deadline, "animal pack exceeded 30 seconds");
+        bank.poll();
+        SDL_Delay(1);
+    }
+    require(draw.prepare(bank, frame, inputs), "resident preparation failed");
+    const auto *batch = draw.batch();
+    require(batch && batch->size() == 6 && draw.actors().size() == inputs.size(), "resident batch size");
+    for (std::size_t i = 0; i < inputs.size(); ++i) {
+        const auto &src = inputs[i];
+        const auto &out = draw.actors()[i];
+        require(src.id == original[i].id && src.model == original[i].model && src.clip == original[i].clip &&
+                    src.x == original[i].x && src.y == original[i].y && src.z == original[i].z &&
+                    src.yaw == original[i].yaw && src.time == original[i].time &&
+                    src.sampleId == original[i].sampleId && src.motionId == original[i].motionId &&
+                    src.bones == original[i].bones,
+                "draw mutated input");
+        require(out.sampleId == src.sampleId && out.motionId == src.sampleId &&
+                    out.motionIndex < batch->size() && batch->id(out.motionIndex) == src.sampleId &&
+                    batch->count(out.motionIndex) > 0,
+                "sample identity or palette missing");
+        const auto origin = batch->origin(out.motionIndex);
+        require(std::abs(origin[0] - src.x) < 1e-4 && std::abs(origin[1] - src.y) < 1e-4 &&
+                    std::abs(origin[2] - src.z) < 1e-4,
+                "palette origin differs from ground");
+        const auto first = batch->offset(out.motionIndex), count = batch->count(out.motionIndex);
+        require(first + count <= batch->used(), "palette range");
+        for (std::size_t j = first; j < first + count; ++j)
+            for (float v : batch->data()[j].v)
+                require(std::isfinite(v), "invalid palette matrix");
+    }
+    draw.clear();
+    bank.close();
+    require(!draw.batch(), "closed draw retained palettes");
+    bank.open(directory);
+    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "new session inherited palettes");
+    bank.close(); // Abandon an in-flight job and reopen with a different directory.
+    bank.open(directory / "missing-pack-test");
+    require(draw.prepare(bank, frame, inputs) && !draw.batch(), "cancelled load survived reopen");
+    const auto end = SDL_GetTicks() + 5000;
+    while (!bank.failed() && SDL_GetTicks() < end) {
+        bank.poll();
+        SDL_Delay(1);
+    }
+    require(bank.failed() && !draw.prepare(bank, frame, inputs) && !draw.batch(),
+            "missing pack was not reported");
+    for (const auto &actor : draw.actors())
+        require(!actor.motionId && !actor.clip.empty(), "unavailable pack lost baked animation");
+    bank.close();
+    bank.shutdown();
+    std::cout << "Animal bank: " << "pending observed"
+              << ", six resident palettes and clean reopen\n";
+}
 int main(int argc, char **argv) {
     SDL_SetMainReady();
-    if (argc != 2) {
-        std::cerr << "Usage: live-animal-test snapshot.json\n";
+    if (argc != 3) {
+        std::cerr << "Usage: live-animal-test snapshot.json motion-packs-directory\n";
         return 1;
     }
     if (!SDL_Init(0)) {
@@ -158,6 +247,7 @@ int main(int argc, char **argv) {
         const auto ordinary = run(snapshot, false), native = run(snapshot, true);
         for (std::size_t i = 0; i < ordinary.size(); i++)
             compare(ordinary[i], native[i], i == 0);
+        checkDraw(snapshot, native, std::filesystem::u8path(argv[2]));
         std::cout << "Native animal projection: initial plus three advances matched\n";
         SDL_Quit();
         return 0;

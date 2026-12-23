@@ -6,6 +6,9 @@
 #include "world-ambient.h"
 #include "world-renderer.h"
 #include "live-world.h"
+#ifdef WILD_NATIVE_ANIMALS
+#include "motion/animal-draw.h"
+#endif
 #include "tutorial-routing.h"
 #include "tutorial-narrator.h"
 #ifdef WILD_VALIDATION_PROFILE_ONLY
@@ -25,6 +28,11 @@ class WorldView {
     unsigned uploadPolls = 0;
     WorldControls controls;
     LiveWorld live;
+#ifdef WILD_NATIVE_ANIMALS
+    wild::motion::AnimalBank animalBank;
+    std::unique_ptr<wild::motion::AnimalDraw> animalDraw;
+    bool animalWarning = false, firstAnimal = false;
+#endif
     BackgroundJob<std::unique_ptr<WorldAmbient>> soundReader;
     std::unique_ptr<WorldAmbient> ambient;
     CampaignView card;
@@ -198,6 +206,18 @@ class WorldView {
         card.active = false;
         controls.open(*frame, card.game, settings);
         live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live);
+#ifdef WILD_NATIVE_ANIMALS
+        if (const auto *dir = SDL_getenv("WG_NATIVE_MOTION_DIR"); dir && *dir) {
+            const auto directory = std::filesystem::u8path(dir);
+            if (directory.is_absolute()) {
+                animalBank.open(directory);
+                animalDraw = std::make_unique<wild::motion::AnimalDraw>();
+                live.enableNativeAnimals(true);
+            } else {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "WG_NATIVE_MOTION_DIR requires an absolute path");
+            }
+        }
+#endif
         const auto *base = SDL_GetBasePath();
         if (settings.sfx > 0 && base && controls.live.available) {
             try {
@@ -239,6 +259,9 @@ class WorldView {
 #endif
         worker.shutdown();
         soundReader.shutdown();
+#ifdef WILD_NATIVE_ANIMALS
+        animalBank.shutdown();
+#endif
     }
     void close() {
 #ifdef WILD_VALIDATION_PROFILE_ONLY
@@ -260,6 +283,11 @@ class WorldView {
             SDL_Log("WG_AMBIENT signal=%d", int(ambient->suppliedSignal()));
         ambient.reset();
         live.close();
+#ifdef WILD_NATIVE_ANIMALS
+        animalDraw.reset();
+        animalBank.close();
+        firstAnimal = animalWarning = false;
+#endif
         if (loadCancelled)
             loadCancelled->store(true, std::memory_order_relaxed);
         worker.cancel();
@@ -404,10 +432,32 @@ class WorldView {
                     renderer.tutorialFace(*sample);
 #endif
         }
-        if (!renderer.update(live.actors(), frame->night, itemsChanged ? &frame->items : nullptr))
+        const auto *actors = &live.actors();
+        const wild::motion::PaletteBatch *palettes = nullptr;
+#ifdef WILD_NATIVE_ANIMALS
+        if (animalDraw) {
+            if (std::any_of(actors->begin(), actors->end(), [](const auto &a) { return a.sampleId != 0; })) {
+                if (!animalDraw->prepare(animalBank, *frame, *actors) && !animalWarning) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
+                    animalWarning = true;
+                }
+                actors = &animalDraw->actors();
+                palettes = animalDraw->batch();
+                if (palettes && !firstAnimal) {
+                    firstAnimal = true;
+                    if (SDL_getenv("WG_FRAME_TRACE"))
+                        SDL_Log("WG_NATIVE_ANIMALS sampled=%zu joints=%zu", palettes->size(), palettes->used());
+                }
+            } else {
+                animalBank.poll();
+                animalDraw->clear();
+            }
+        }
+#endif
+        if (!renderer.update(*actors, frame->night, itemsChanged ? &frame->items : nullptr))
             return false;
         itemsChanged = false;
-        if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed))
+        if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))
             return false;
         if (reveal.moving())
             return true;

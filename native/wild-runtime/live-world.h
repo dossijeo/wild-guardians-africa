@@ -13,6 +13,9 @@
 #include "guide-query.h"
 #include "session-command-adapter.h"
 #include "visual-publication.h"
+#ifdef WILD_NATIVE_ANIMALS
+#include "motion/live-animal.h"
+#endif
 #include <cstdlib>
 #include <json.hpp>
 #include <optional>
@@ -57,6 +60,9 @@ class LiveWorld {
     double elapsed = 0, accumulated = 0;
     float blend = 1, period = .05f, notice = 0;
     bool english = false, stopped = false;
+#ifdef WILD_NATIVE_ANIMALS
+    bool nativeAnimals = false;
+#endif
     bool tutorialEnabled = false, authorityPaused = false, guidePaused = false;
     TutorialFlow tutorialFlow;
     GuideQuery guide;
@@ -308,23 +314,38 @@ class LiveWorld {
         h.active = true;
         if (!visualOnly)
             applyResultEffects(controls, j, note);
+#ifdef WILD_NATIVE_ANIMALS
+        if (nativeAnimals ? (!j.contains("nativeAnimals") || j.at("nativeAnimals") != 1)
+                          : j.contains("nativeAnimals"))
+            throw std::runtime_error("Invalid native animal marker");
+#endif
         before = visible;
         after.clear();
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
-            actor.id = a.at(0);
-            actor.model = a.at(1);
-            actor.clip = a.at(2);
-            actor.x = a.at(3);
-            actor.z = a.at(4);
-            actor.yaw = a.at(5);
-            actor.time = a.at(6);
-            if (a.size() > 7)
-                actor.recoveryExit = a.at(7);
+#ifdef WILD_NATIVE_ANIMALS
+            if (a.is_object()) {
+                if (!nativeAnimals || !wild::motion::decodeLiveAnimal(a, at, actor))
+                    throw std::runtime_error("Invalid native animal row");
+            } else
+#endif
+            {
+                actor.id = a.at(0);
+                actor.model = a.at(1);
+                actor.clip = a.at(2);
+                actor.x = a.at(3);
+                actor.z = a.at(4);
+                actor.yaw = a.at(5);
+                actor.time = a.at(6);
+                if (a.size() > 7)
+                    actor.recoveryExit = a.at(7);
+            }
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
             for (const auto &pose : j.at("palettes")) {
                 if (pose.at(0) != actor.id)
                     continue;
+                if (actor.sampleId)
+                    throw std::runtime_error("Conflicting animal pose sources");
                 actor.x = pose.at(1);
                 actor.y = pose.at(2);
                 actor.z = pose.at(3);
@@ -376,6 +397,10 @@ class LiveWorld {
         for (auto &a : visible) {
             auto prev =
                 std::find_if(before.begin(), before.end(), [&](const auto &b) { return a.id == b.id; });
+#ifdef WILD_NATIVE_ANIMALS
+            if (prev != before.end() && a.sampleId != prev->sampleId)
+                continue;
+#endif
             if (prev == before.end() || a.model == "guardian" || !a.bones.empty() || !prev->bones.empty() ||
                 std::hypot(a.x - prev->x, a.z - prev->z) > 4)
                 continue;
@@ -463,6 +488,9 @@ class LiveWorld {
     }
 
   public:
+#ifdef WILD_NATIVE_ANIMALS
+    void enableNativeAnimals(bool enabled) noexcept { nativeAnimals = enabled; }
+#endif
     TutorialPresentation reading;
     // View identity must come from the same publication/session selected by the
     // caller. This consumes no ordered effects and ignores duplicate/older views.
@@ -535,6 +563,9 @@ class LiveWorld {
         water.reset();
     }
     void close() {
+#ifdef WILD_NATIVE_ANIMALS
+        nativeAnimals = false;
+#endif
         detach();
         starter.cancel();
         startingPipe = false;
@@ -614,6 +645,9 @@ class LiveWorld {
                 h.busy = true;
                 const auto started = SDL_GetTicksNS();
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
+#ifdef WILD_NATIVE_ANIMALS
+                if (nativeAnimals) request["nativeAnimals"] = 1;
+#endif
                 if (tutorialEnabled) {
                     std::vector<std::string> seen;
                     try {

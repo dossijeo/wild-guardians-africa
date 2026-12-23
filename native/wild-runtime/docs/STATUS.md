@@ -216,6 +216,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **114 · Datos de presentación de C++.** Los seis animales de las cuatro vistas en vivo conservaron identidad, acción, posición, rumbo y tiempo tras liberar el mensaje. El muestreo de acción con las coordenadas y ángulos originales de las 27 filas de referencia reprodujo las matrices individuales bit a bit sin nuevas llamadas a `new`. Los controles incluyen el tiempo final redondeado a flotante y el rechazo de acciones inválidas. Pasaron 44 pruebas y se conservaron los hashes de las 75 capturas. La comparación de matrices usa dobles y antecede a la interpolación del juego.
 
-**Siguiente lote.** Conectar el muestreo al dibujo de una sesión seleccionable, con carga en segundo plano de los recursos de animación por especie.
+**115 · Muestreo nativo opcional en WorldView.** En Windows, `WG_NATIVE_MOTION_DIR` apunta al directorio absoluto de `wild-motion-packs` de la configuración elegida. Sin esa variable se conserva el recorrido habitual. El control de sesión con seis jabalíes verificó la espera sin bloquear el dibujo, las seis paletas residentes y la vuelta a clips al reabrir sin recursos. Pasaron 44 pruebas y las 75 capturas de referencia conservaron sus hashes. Las pruebas de sesión y de imagen se ejecutaron por separado.
+
+**Siguiente lote.** Recorrer una incursión guardada en WorldView desde el arranque del motor hasta el dibujo D3D12 con el muestreo nativo activo y un perfil temporal.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

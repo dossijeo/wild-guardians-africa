@@ -510,6 +510,12 @@ El control con `LivePipe` verifica que las dos sesiones conservan las mismas res
 
 `sampleAction` recibe posición, rumbo y tiempo de una acción ya resuelta. Aplica la corrección de marcha y el apoyo sobre el suelo. Acepta el redondeo del extremo de la duración a precisión simple sin volver a iniciar el clip. Está destinado a las acciones ordinarias y no actualiza la historia de impactos.
 
+### Animación de animales en sesión
+
+En `wild-native`, `WG_NATIVE_MOTION_DIR` debe indicar una ruta absoluta, por ejemplo el directorio `motion-packs/Release` del build. Generar los paquetes con el objetivo `wild-motion-packs`. La opción se lee al abrir el mundo. Al jugar, LiveWorld pide al motor los campos lógicos de los animales ordinarios. Comprueba el marcador de la respuesta, conserva los datos de cada actor y corta la interpolación al cambiar de fuente de pose. La campaña sigue enviando tuplas para trabajadores y animales con impactos o física.
+
+AnimalBank lee WGM2 y WGS1 por especie en segundo plano, con una carga en curso como máximo. AnimalDraw evalúa la acción tras interpolar y presta una única tanda de matrices al renderer hasta terminar la preparación del cuadro. El límite es de 128 paletas de hasta 80 articulaciones. Cada actor conserva su clip WGA mientras espera, si falla su paquete o si supera la capacidad. La simulación no consulta la disponibilidad gráfica. Cerrar el mundo descarta los datos pendientes y la sesión siguiente crea un lote vacío. La ruta aún copia la lista de presentación. Esta integración no demuestra una mejora de memoria o de tiempos de cuadro.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
