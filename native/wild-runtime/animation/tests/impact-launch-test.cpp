@@ -2,6 +2,8 @@
 #include "../../motion/animal-sampler.h"
 #include "../../motion/impact-launch.h"
 #include "../../motion/impact-cycle.h"
+#include "../../motion/roll-session.h"
+#include "../../physics/fall-rest.h"
 #include "recovery-file.h"
 #include <chrono>
 #include <cstring>
@@ -48,6 +50,9 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
             "cycle standing sample");
     const auto pose = sampler.launchPose();
     const physics::Hit hit{10.1, {2.38, .5, 3.24}, {.9682458366, -.25, 0.}, 0., 2.};
+    auto rollA = std::make_unique<motion::RollSession>(asset, recovery);
+    auto rollB = std::make_unique<motion::RollSession>(asset, recovery);
+    auto launch = std::make_unique<motion::ImpactLaunch>(asset, colliders);
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
@@ -90,7 +95,56 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(cycle->start(71, pose, hit, 0., 1) && cycle->advance(seconds(10), 500, terrain, flat, nullptr) &&
                 cycle->complete() && cycle->ticks() == 244 && !cycle->pending(),
             "did not cap excess simulation time");
+    require(launch->prepare(pose, hit, 0.) && launch->ready(), "roll launch failed");
+    physics::Bodies fallen{};
+    require(physics::startFall(launch->fitted(), fallen), "roll fall start");
+    physics::FallRest rest;
+    while (rest.reason() == physics::RollReason::none && rest.ticks() <= 301) {
+        require(physics::terrainStep(fallen, launch->fitted(), terrain, {0., -9.81, 0.}),
+                "roll fall terrain");
+        require(rest.step(fallen), "fall rest step");
+    }
+    require(rest.reason() != physics::RollReason::none, "fall never settled or timed out");
+    require(rollA->start(pose, *launch, fallen) && rollB->start(pose, *launch, fallen), "roll start");
+    const auto target = rollA->target().target;
+    const double norm = std::hypot(std::hypot(target[0], target[1]), std::hypot(target[2], target[3]));
+    require(std::isfinite(norm) && std::abs(norm - 1.) < 1e-8, "roll target not normalized");
+    auto sameBodies = [](const physics::Bodies &left, const physics::Bodies &right) {
+        for (std::size_t i = 0; i < left.size(); ++i)
+            if (left[i].pose.center != right[i].pose.center ||
+                left[i].pose.orientation != right[i].pose.orientation || left[i].linear != right[i].linear ||
+                left[i].angular != right[i].angular)
+                return false;
+        return true;
+    };
+    const auto beforeInvalid = rollB->bodies();
+    const auto clockBefore = rollB->drive().clock().ticks();
+    require(!rollB->step({}, false) && rollB->drive().clock().ticks() == clockBefore &&
+                sameBodies(beforeInvalid, rollB->bodies()),
+            "invalid terrain changed roll state");
+    unsigned rollTicks = 0;
+    while (rollA->drive().clock().state() == physics::RollState::running && rollTicks < 451) {
+        require(rollA->step(terrain) && rollB->step(terrain), "roll step failed");
+        require(rollA->drive().clock().ticks() == rollB->drive().clock().ticks() &&
+                    rollA->drive().clock().state() == rollB->drive().clock().state() &&
+                    sameBodies(rollA->bodies(), rollB->bodies()),
+                "invalid step changed subsequent roll");
+        ++rollTicks;
+    }
+    const auto rollState = rollA->drive().clock().state();
+    require(rollState == physics::RollState::aligned || rollState == physics::RollState::timeout,
+            "roll did not finish");
+    const double rollError = rollA->drive().error();
+    require(std::isfinite(rollError), "invalid final roll error");
+    require(rollState == physics::RollState::aligned
+                ? (rollError < .45 && rollA->drive().speed() < .65 && rollA->drive().clock().quiet() >= 9)
+                : (rollTicks >= 210 && rollTicks <= 300),
+            "invalid terminal roll");
+    require(!rollA->step(terrain) && sameBodies(rollA->bodies(), rollB->bodies()), "terminal roll advanced");
     require(allocation_test::calls == before, "cycle tick allocated");
+    std::cout << asset.species << " fallReason=" << int(rest.reason())
+              << " roll=" << (rollState == physics::RollState::aligned ? "aligned" : "timeout")
+              << " ticks=" << rollTicks << " error=" << rollError << "\n";
 }
 static void check(const fs::path &directory, const std::string &name) {
     const auto asset = animation::loadMotionFile(directory / (name + ".wgm2"));

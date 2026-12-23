@@ -564,6 +564,12 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `RollClock` exige nueve pasos consecutivos por debajo de 0,45 radianes y 0,65 radianes por segundo. El plazo ordinario de 210 pasos se amplía hasta 150 por contactos confirmados con otros cuerpos en recuperación y hasta 90 por progreso reciente. La entrada de contacto la proporciona el simulador. Agotar el plazo se registra como un resultado distinto de la alineación.
 
+### Giro sobre el terreno
+
+`RollTarget` evalúa el clip de recuperación al terminar su entrada de 0,65 s. Reconstruye la orientación del segmento raíz a partir de las matrices del esqueleto y las relaciones capturadas en el impacto. La orientación final conserva la dirección de la caída en el plano horizontal cuando se puede determinar.
+
+`RollSession` parte de los cuerpos en reposo y conserva un préstamo del lanzamiento. Cada paso confirma juntos el impulso, el avance de los cuerpos, los contactos con el terreno y el reloj. Un fallo de terreno permite reintentar el mismo paso. Los ensayos usaron un animal cada vez, sin contacto con otros cuerpos en recuperación.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -240,6 +240,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **126 · Control de giro.** C++ calcula un impulso angular para cada segmento y distingue alineación y fin del plazo. Se verificaron por separado los efectos de la inercia, el apoyo, la acumulación de corrección cerca del reposo y las ventanas temporales. Pasaron 53/53 CTest, 75 imágenes y vista integrada. Pruebas sobre cuerpos sintéticos. Falta integrar los segmentos con el terreno y el objetivo de los clips reales.
 
-**Siguiente lote.** Probar el giro físico de las cinco especies y el golpe de Sabana. Registrar por separado los casos en que se agota el plazo.
+**127 · Giro en terreno.** En el ensayo físico con el golpe de Sabana el jabalí entró en reposo en el paso 149 y se alineó en otros 105 pasos, con error angular de 0,3402 radianes. Las cinco especies se alinearon en plano en 51–97 pasos. El recorrido con un paso inválido intercalado y el control dieron los mismos cuerpos. Pasaron 53/53 CTest, 75 imágenes y vista integrada. Es un ensayo C++ independiente. Las imágenes de control todavía no muestran este giro.
+
+**Siguiente lote.** Publicar las poses durante el giro y enlazar la recuperación con la última pose física sin perder la orientación ni desplazar el cuerpo al cambiar de fase.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

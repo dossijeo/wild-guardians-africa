@@ -8,6 +8,7 @@
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
+#include "motion/roll-session.h"
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/count-new.h"
 #include <chrono>
@@ -103,8 +104,9 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     const physics::TerrainView terrain{tiles.data(), tiles.size()};
     physics::BodySnapshot first{}, last{};
     check(physics::fallSnapshot(bodies, first), "Initial native fall snapshot failed");
+    physics::FallRest fallRest;
     for (int i = 0; i < 23; ++i)
-        check(physics::terrainStep(bodies, launch.fitted(), terrain, {0, -9.81, 0}),
+        check(physics::terrainStep(bodies, launch.fitted(), terrain, {0, -9.81, 0}) && fallRest.step(bodies),
               "Native fall step failed");
     check(physics::fallSnapshot(bodies, last), "Final native fall snapshot failed");
     bool moved = false;
@@ -236,6 +238,40 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
           "Rest observation ended early");
     std::cout << "native_rest ticks=" << restRun.rest().ticks() << " quiet=" << restRun.rest().quietTicks()
               << " speed=" << restRun.rest().speed() << " reason=" << static_cast<int>(reason) << '\n';
+    const auto observerCalls = allocation_test::calls;
+    while (fallRest.reason() == physics::RollReason::none && fallRest.ticks() < 301) {
+        check(physics::terrainStep(bodies, launch.fitted(), terrain, {0, -9.81, 0}) && fallRest.step(bodies),
+              "Extended fall failed");
+    }
+    check(fallRest.reason() != physics::RollReason::none && fallRest.ticks() == restRun.rest().ticks() &&
+              fallRest.reason() == restRun.rest().reason(),
+          "Rest transition differs from cycle");
+    check(allocation_test::calls == observerCalls, "Fall observation allocated");
+    motion::RollSession roll(asset, recovery);
+    const auto rollCalls = allocation_test::calls;
+    check(roll.start(pose, launch, bodies), "Roll start failed");
+    while (roll.drive().clock().state() == physics::RollState::running) {
+        const auto prior = roll.drive().clock().ticks();
+        check(prior < 450, "Roll exceeded limit");
+        check(roll.step(terrain, false), "Roll step failed");
+        const auto &drive = roll.drive();
+        check(drive.clock().ticks() == prior + 1 && std::isfinite(drive.error()) && drive.error() >= 0 &&
+                  std::isfinite(drive.speed()) && drive.speed() >= 0,
+              "Invalid roll observation");
+        physics::BodySnapshot rolling{};
+        check(physics::fallSnapshot(roll.bodies(), rolling), "Invalid rolling pose");
+    }
+    const auto &drive = roll.drive();
+    const auto result = drive.clock().state();
+    check(result == physics::RollState::aligned || result == physics::RollState::timeout,
+          "Missing roll result");
+    if (result == physics::RollState::aligned)
+        check(drive.clock().quiet() >= 9 && drive.error() < .45 && drive.speed() < .65, "Invalid alignment");
+    else
+        check(drive.clock().ticks() >= 210, "Premature roll timeout");
+    check(allocation_test::calls == rollCalls, "Roll allocated on test thread");
+    std::cout << "native_roll result=" << (result == physics::RollState::aligned ? "aligned" : "timeout")
+              << " ticks=" << drive.clock().ticks() << " error=" << drive.error() << '\n';
     std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
 int main(int argc, char **argv) {
