@@ -25,7 +25,9 @@ class ExitBlend {
     physics::Quaternion initialRotation_{};
     std::uint64_t id_ = 0;
     double since_ = 0, duration_ = 0, last_ = 0;
-    bool active_ = false, complete_ = false;
+    bool active_ = false, complete_ = false, pending_ = false, stagedComplete_ = false;
+    Transform stagedRoot_{}, stagedModel_{};
+    double stagedElapsed_ = 0;
     static bool valid(const Transform &t) noexcept {
         for (double v : t.v)
             if (!std::isfinite(v))
@@ -139,8 +141,8 @@ class ExitBlend {
         complete_ = false;
         return true;
     }
-    bool sample(std::uint64_t id, const PoseView &target, double elapsed) noexcept {
-        if (!active_ || complete_ || id != id_ || !std::isfinite(elapsed) || elapsed < last_ ||
+    bool stage(std::uint64_t id, const PoseView &target, double elapsed) noexcept {
+        if (pending_ || !active_ || complete_ || id != id_ || !std::isfinite(elapsed) || elapsed < last_ ||
             !validPose(target))
             return false;
         const double t = elapsed >= since_ + duration_ ? 1. : (elapsed - since_) / duration_,
@@ -189,15 +191,40 @@ class ExitBlend {
         const PoseView next{nextRoot, nextModel, working_.data(), working_.size()};
         if (!evaluate(next))
             return false;
+        stagedRoot_ = nextRoot;
+        stagedModel_ = nextModel;
+        stagedElapsed_ = elapsed;
+        stagedComplete_ = t >= 1;
+        pending_ = true;
+        return true;
+    }
+    ActorPalette stagedPalette() const noexcept {
+        return pending_ ? ActorPalette{id_,
+                                       {stagedRoot_.v[0], stagedRoot_.v[1], stagedRoot_.v[2]},
+                                       workingPalette_.data(),
+                                       workingPalette_.size()}
+                        : ActorPalette{};
+    }
+    void commit() noexcept {
+        if (!pending_)
+            return;
         published_.swap(working_);
         publishedPalette_.swap(workingPalette_);
-        root_ = nextRoot;
-        model_ = nextModel;
-        last_ = elapsed;
-        complete_ = t >= 1;
+        root_ = stagedRoot_;
+        model_ = stagedModel_;
+        last_ = stagedElapsed_;
+        complete_ = stagedComplete_;
+        pending_ = false;
+    }
+    void cancel() noexcept { pending_ = false; }
+    bool sample(std::uint64_t id, const PoseView &target, double elapsed) noexcept {
+        if (!stage(id, target, elapsed))
+            return false;
+        commit();
         return true;
     }
     void reset() noexcept {
+        pending_ = false;
         active_ = complete_ = false;
         id_ = 0;
         since_ = last_ = duration_ = 0;

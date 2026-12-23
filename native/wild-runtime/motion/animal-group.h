@@ -30,7 +30,9 @@ inline bool validAnimalSources(const AnimalSource *sources, std::size_t sourceCo
 // the next sample. Dedicated samplers are for ordinary actors without hit history.
 inline ActorPalette sampleAnimalRow(const CampaignAnimal &row, const AnimalSource *sources,
                                     std::size_t sourceCount, double elapsed, animation::Surface surface,
-                                    void *context) noexcept {
+                                    void *context, const AnimalSampler **sampled = nullptr) noexcept {
+    if (sampled)
+        *sampled = nullptr;
     AnimalSampler *sampler = nullptr;
     for (std::size_t j = 0; j < sourceCount; ++j)
         if (sources[j].species == row.species) {
@@ -44,6 +46,8 @@ inline ActorPalette sampleAnimalRow(const CampaignAnimal &row, const AnimalSourc
         !std::isfinite(palette.origin[1]) || !std::isfinite(palette.origin[2]) ||
         palette.origin[0] != row.state.x || palette.origin[2] != row.state.z)
         return {};
+    if (sampled)
+        *sampled = sampler;
     return palette;
 }
 inline bool publishAnimals(PaletteExchange &exchange, std::uint64_t sequence, const CampaignAnimal *rows,

@@ -30,11 +30,10 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             "Cannot start confirmed impact");
     const auto &group = session.group();
     require(session.find(hit.id) == owner.get(), "Cannot attach impact");
-    motion::AnimalSampler sampler(asset, support), reference(asset, support), exitSampler(asset, support);
+    motion::AnimalSampler sampler(asset, support), reference(asset, support);
     motion::ExitBlend exitBlend(asset);
     bool exitStarted = false, exitDone = false, intermediate = false, returned = false;
     double exitSince = 0, exitUntil = 0;
-    const motion::AnimalSource exitSource{asset.species, &exitSampler};
     const motion::AnimalSource source{asset.species, &sampler};
     motion::PaletteExchange exchange(32, 32 * asset.rig.jointCount());
     std::vector<motion::JointMatrix> scratch(asset.rig.jointCount());
@@ -65,7 +64,7 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
             totalSteps += afterTicks - beforeTicks;
             require(++attempts <= 4096, "Group debt did not drain");
         } while (!group.ready());
-        const motion::ExitBlend *transition = nullptr;
+        motion::ExitBlend *transition = nullptr;
         if (exitStarted && !exitDone) {
             const motion::CampaignAnimal *target = nullptr;
             for (std::size_t i = 0; i < rows.count; ++i)
@@ -73,31 +72,29 @@ inline void checkRaidStream(const RaidObservations &trace, const MotionAsset &as
                     target = &rows.rows[i];
             require(!active && rows.targetOrdinary && !rows.targetTuple && target,
                     "Exit ordinary target missing");
-            const auto beforeExit = allocation_test::calls;
-            const auto sampled =
-                motion::sampleAnimalRow(*target, &exitSource, 1, observation.elapsed, surface, context);
-            require(sampled.id == hit.id && sampled.data && exitSampler.launchPose().bones &&
-                        exitBlend.sample(hit.id, exitSampler.launchPose(), observation.elapsed),
-                    "Exit sample failed");
-            require(allocation_test::calls == beforeExit, "Exit sample allocated");
             transition = &exitBlend;
+        } else if (exitStarted && exitDone) {
+            require(!active && rows.targetOrdinary && !rows.targetTuple, "Physical tuple after reentry");
+            returned = true;
+        }
+        const auto allocations = allocation_test::calls;
+        const bool ok = motion::sampleAndPublishScenePoses(
+            exchange, observation.seq, rows.rows.data(), rows.count, &source, 1, observation.elapsed, group,
+            surface, context, scratch.data(), scratch.size(), transition ? &transition : nullptr,
+            transition ? 1 : 0);
+        require(allocation_test::calls == allocations, "Allocation during scene publication");
+        require(ok, "Scene publication failed");
+        if (transition) {
+            require(exitBlend.elapsed() == observation.elapsed && exitBlend.actorPalette().id == hit.id &&
+                        exitBlend.actorPalette().data,
+                    "Exit sample failed");
             if (observation.elapsed > exitSince && !exitBlend.complete())
                 intermediate = true;
             if (exitBlend.complete()) {
                 exitUntil = observation.elapsed;
                 exitDone = true;
             }
-        } else if (exitStarted && exitDone) {
-            require(!active && rows.targetOrdinary && !rows.targetTuple, "Physical tuple after reentry");
-            returned = true;
         }
-        const auto allocations = allocation_test::calls;
-        const bool ok =
-            motion::publishScenePoses(exchange, observation.seq, rows.rows.data(), rows.count, &source, 1,
-                                      observation.elapsed, group, surface, context, scratch.data(),
-                                      scratch.size(), transition ? &transition : nullptr, transition ? 1 : 0);
-        require(allocation_test::calls == allocations, "Allocation during scene publication");
-        require(ok, "Scene publication failed");
         publications++;
         auto borrowed = exchange.acquire();
         require(borrowed.batch && borrowed.sequence == observation.seq, "Scene acquisition failed");

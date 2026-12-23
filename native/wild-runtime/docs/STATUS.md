@@ -282,6 +282,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **147 · La vuelta a la marcha en D3D12.** Veinte capturas nuevas a 640 × 360 cubren las cinco especies. En todas, la entrada coincide píxel a píxel con la recuperación terminada y la salida con la marcha ordinaria. La muestra intermedia cambia en ambos tramos y se repite idéntica. Pasaron 53 pruebas en Release, las 110 capturas anteriores y la vista de incursión. Los tiempos de primera carga y la fluidez de una campaña completa quedan por medir.
 
-**Siguiente lote.** Eliminar el doble muestreo de la animación ordinaria al publicar transiciones y conservar los resultados visuales.
+**148 · Una muestra por animal durante el retorno.** Se elimina el segundo muestreo de locomoción y su espacio de trabajo en la ruta conjunta. Si se rechaza una fila, las transiciones conservan el tiempo y la pose publicados. Pasaron 53 pruebas en Release, 130 capturas de referencia y la vista de incursión. Los 64 lotes de la prueba de incursión mantienen el enlace de 0,30 s. La mejora del tiempo total de cuadro sigue sin cuantificar.
+
+**Siguiente lote.** Medir y reducir el trabajo de cálculo de matrices para la cadera durante la transición.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

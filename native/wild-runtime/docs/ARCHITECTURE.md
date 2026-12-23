@@ -656,6 +656,10 @@ La prueba reconstruye los lotes con las filas de actores del proceso de campaña
 
 Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distintos, `wild-world-render-test --motion` continúa la recuperación real con un destino de prueba que gira y se desplaza 30 cm. Se comprueban cuatro imágenes por especie, visibilidad respecto al terreno, márgenes y repetibilidad. La prueba usa el mismo renderizador y la posición final del ciclo físico. Las capturas son puntos de control, no una medición de fluidez entre fotogramas.
 
+### Muestreo y entrega de un cuadro completo
+
+`sampleAndPublishScenePoses` obtiene la pose local del mismo muestreador que validó la fila ordinaria. Cada `ExitBlend` prepara el resultado en sus buffers de trabajo. El productor confirma los cambios al entregar el lote al intercambio de paletas y los cancela si se rechaza una fila. Una preparación ajena se conserva. El lector solo consume la copia del lote. La prueba compara el número de consultas de altura para dos transiciones y un animal ordinario con el de tres muestras individuales, incluida la recuperación tras un fallo de la última fila.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
