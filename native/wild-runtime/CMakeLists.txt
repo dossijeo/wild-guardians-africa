@@ -288,6 +288,18 @@ if(BUILD_TESTING)
   add_test(NAME wild-raid-motion-test COMMAND wild-world-render-test --raid-motion
     "${WILD_MOTION_DIR}" "${raid_snapshot}")
   set_tests_properties(wild-raid-motion-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 60)
+  add_executable(wild-live-animal-test live-animal-test.cpp "${WILD_ACTIONS_HEADER}" "${raid_snapshot}")
+  target_include_directories(wild-live-animal-test PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+  target_link_libraries(wild-live-animal-test PRIVATE wild-animation SDL3::SDL3-shared Threads::Threads)
+  set_target_properties(wild-live-animal-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  add_dependencies(wild-live-animal-test wild-sdl wild-live)
+  if(MSVC)
+    target_compile_options(wild-live-animal-test PRIVATE /utf-8)
+  elseif(MINGW)
+    target_link_options(wild-live-animal-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-live-animal-test COMMAND wild-live-animal-test "${raid_snapshot}")
+  set_tests_properties(wild-live-animal-test PROPERTIES TIMEOUT 90)
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"

@@ -498,6 +498,12 @@ Este uso compartido es válido para acciones ordinarias sin historial de impacto
 
 Para conservar las dos capturas se puede añadir un directorio existente como último argumento de `wild-world-render-test --raid-motion <packs> <snapshot.json> [directorio]`. Las lecturas síncronas de la GPU sirven para comparar imágenes. No miden la cadencia normal del juego.
 
+### Transporte opcional de animales ordinarios
+
+Con `nativeAnimals: 1` en la solicitud de inicio, el proceso de campaña conserva el orden de `actors` y entrega objetos con los campos lógicos que consume el lector de C++. De cada ruta envía como máximo el primer punto. El motor de campaña deja de calcular la pose visual de esos animales. Se conservan las tuplas de trabajadores y de animales con caída, impacto o paleta física. La opción no es compatible con el prototipo anterior `--wild-actors`.
+
+El control con `LivePipe` verifica que las dos sesiones conservan las mismas respuestas fuera de la representación de actores, incluido el tipo de acuse de avance y su identificador. El motor usado en este ensayo indicó `advanceUnconfirmed` en los tres avances. La prueba comprueba progreso, sin atribuir un consumo exacto a esos comandos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

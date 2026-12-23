@@ -212,6 +212,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **112 · Incursión nocturna en D3D12.** El guardado del día 8 en Sabana aportó el terreno, el poblado y seis jabalíes. Las dos vistas del grupo calculado en C++ coincidieron píxel a píxel con las paletas individuales. Al excluir cada animal por separado cambiaron entre 3 025 y 9 235 píxeles de su vista, con el modelo ya cargado. Pasaron 42 pruebas y se conservaron los hashes de las 75 capturas anteriores. Son dos instantes de cámara sobre un mismo estado guardado. Sigue pendiente conectar esta ruta a una partida en marcha.
 
-**Siguiente lote.** Preparar la entrada de datos lógicos compactos de la campaña para el movimiento ordinario en la variante nativa.
+**113 · Estados lógicos de una sesión real.** Se abrieron dos sesiones desde la misma incursión del día 8, una con el protocolo habitual y otra con la opción de animales nativos. Para los seis jabalíes, las acciones, los tiempos, los rumbos y las posiciones coincidieron al abrir y tras tres avances de 20 ms. El resto de ambas respuestas fue idéntico. El reloj avanzó, aunque el motor no confirmó cuánto tiempo de entrada consumió. Pasaron 44 pruebas y las 75 capturas de referencia. La opción de sesión todavía no se activa en el juego.
+
+**Siguiente lote.** Convertir los estados lógicos a datos de presentación de C++ que sigan siendo válidos tras liberar el mensaje y admitan interpolación entre publicaciones.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

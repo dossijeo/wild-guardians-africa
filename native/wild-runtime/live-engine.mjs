@@ -48,6 +48,7 @@ globalThis.fetch=async name=>{
 const session=randomUUID();
 // Eliminated by esbuild in the ordinary host. The experimental projection
 // reads only the same local immutable preview resources as the authority.
+const wildActors=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__);
 const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? require('./actors/live-projection.mjs').createLiveProjection({
  readPreview:species=>readFileSync(join(__dirname,'content','character-preview',species,'preview.glb')),
  decoder:require('meshoptimizer/decoder').MeshoptDecoder
@@ -55,7 +56,7 @@ const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? r
 const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
 const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
-let game, authority, sequence=0;
+let game, authority, sequence=0, nativeAnimals=false;
 function referenceActors(s){
  const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
  for(const w of s.workers){
@@ -67,9 +68,22 @@ function referenceActors(s){
  }
  for(const a of s.raid?.animals??[]){
   if(a.status==='gone')continue;
-  const pose=animalPose(a,s.elapsed);
-  result.push([a.id,a.species,pose.name==='Walking'?'walk':pose.name==='Running'?'run':pose.name,
-   a.x,a.z,a.heading||0,pose.time]);
+  if(nativeAnimals&&!a.magicDown&&!a.magicImpact&&!palettes.some(p=>p[0]===a.id)){
+   if(a.path!=null&&!Array.isArray(a.path))throw Error('Invalid animal path');
+   const path=a.path==null?null:a.path.length?[{x:a.path[0].x,z:a.path[0].z}]:[];
+   // Only the logical fields used by the native sampler cross the session pipe.
+   const {id,species,status,x,z,heading,motionPhase}=a;
+   const row={id,species,status,x,z,heading,motionPhase,path};
+   if(status==='attacking'){
+    const {animation,attackId,attackDuration,attackRemaining}=a;
+    Object.assign(row,{animation,attackId,attackDuration,attackRemaining});
+   }
+   result.push(row);
+  }else{
+   const pose=animalPose(a,s.elapsed);
+   result.push([a.id,a.species,pose.name==='Walking'?'walk':pose.name==='Running'?'run':pose.name,
+    a.x,a.z,a.heading||0,pose.time]);
+  }
  }
  return result;
 }
@@ -147,10 +161,11 @@ function view(note='',extra={}){
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
-  defense:defenseView(s),palettes,gesture,...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
+  defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
+ if(input.nativeAnimals!==undefined&&(action!=='start'||input.nativeAnimals!==1||wildActors))throw Error('Invalid nativeAnimals option');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
     !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
@@ -159,6 +174,7 @@ async function submit(input){
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
+  nativeAnimals=input.nativeAnimals===1;
   waterProjection.reset();
   sowProjection.reset();
   harvestProjection.reset();
