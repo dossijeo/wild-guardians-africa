@@ -16,6 +16,7 @@
 #include "world-view.h"
 #include "animation/tests/raid-campaign.h"
 #include "animation/tests/raid-surface.h"
+#include "animation/tests/count-new.h"
 
 struct RaidViewProbe {
     // Same camera operation as choosing a threat. Keep the saved attack in view.
@@ -27,6 +28,64 @@ struct RaidViewProbe {
         if (a == actors.end())
             throw std::runtime_error("Missing threat");
         view.controls.focusCenter(a->x, a->z, false);
+    }
+    static void measureUpdate(WorldView &view) {
+        const auto &actors = view.live.actors();
+        const auto *rows = view.animalDraw->rows();
+        if (!rows || !rows->valid(actors) || !view.animalDraw->batch() ||
+            view.animalDraw->batch()->size() != 6)
+            throw std::runtime_error("Measurement requires six resident animals");
+        if (!view.renderer.update(actors, view.frame->night, nullptr, rows))
+            throw std::runtime_error("Warmup update failed: " + view.renderer.error);
+        const auto calls = allocation_test::calls;
+        const auto bytes = allocation_test::bytes;
+        const auto start = std::chrono::steady_clock::now();
+        bool ok = true;
+        for (unsigned i = 0; i < 256; ++i)
+            if (!view.renderer.update(actors, view.frame->night, nullptr, rows)) {
+                ok = false;
+                break;
+            }
+        const auto end = std::chrono::steady_clock::now();
+        const auto measuredCalls = allocation_test::calls - calls;
+        const auto measuredBytes = allocation_test::bytes - bytes;
+        if (!ok)
+            throw std::runtime_error("Measured update failed: " + view.renderer.error);
+        const double ms = std::chrono::duration<double, std::milli>(end - start).count();
+        std::printf("RAID_UPDATE repeats=256 calls=%zu bytes=%zu elapsed_ms=%.3f\n",
+                    measuredCalls, measuredBytes, ms);
+        if (measuredCalls != 0)
+            throw std::runtime_error("Resident actor updates allocated");
+    }
+    static void invalidUpdates(WorldView &view) {
+        const auto &actors = view.live.actors();
+        const auto *rows = view.animalDraw->rows();
+        if (actors.size() < 3 || !rows || !rows->valid(actors))
+            throw std::runtime_error("Invalid-update fixture unavailable");
+        auto rejected = [&](const std::vector<WorldActor> &bad, const char *why) {
+            // No rows: test the renderer's actor validation, not row identity validation.
+            if (view.renderer.update(bad, view.frame->night, nullptr, nullptr))
+                throw std::runtime_error(why);
+            if (!view.renderer.update(actors, view.frame->night, nullptr, rows))
+                throw std::runtime_error("Valid update failed after rejection: " + view.renderer.error);
+        };
+        auto bad = actors;
+        bad[0].id.clear();
+        rejected(bad, "Empty actor id accepted");
+        bad = actors;
+        bad.back().id = bad.front().id;
+        rejected(bad, "Noncontiguous duplicate id accepted");
+        bad = actors;
+        bad[0].model = "invalid-model-test";
+        rejected(bad, "Invalid model name accepted");
+        bad = actors;
+        bad[0].clip.clear();
+        bad[0].bones.clear();
+        bad[0].motionId = 0;
+        rejected(bad, "Empty clip name accepted");
+        bad = actors;
+        bad[0].clip = "invalid-clip-test";
+        rejected(bad, "Unknown clip name accepted");
     }
     static void hideAnimals(WorldView &view, SDL_GPUDevice *device, raid_test::RaidSurface &surface) {
         auto remaining = view.live.actors();
@@ -227,6 +286,8 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     render();
     if (!RaidViewProbe::ready(view) || data != surface.pixels())
         throw std::runtime_error("Unstable frozen raid");
+    RaidViewProbe::measureUpdate(view);
+    RaidViewProbe::invalidUpdates(view);
     // Omit the six sampled actors from presentation only, keeping camera, items, lighting and clock.
     RaidViewProbe::hideAnimals(view, device, surface);
     const auto empty = surface.pixels();

@@ -222,6 +222,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **117 · Una copia menos por cuadro.** AnimalDraw ya no duplica el vector de actores ni las matrices físicas. El control de 256 preparaciones con seis jabalíes residentes registró cero llamadas a `new` y `new[]` en el hilo de muestreo. Cubre también actores intercalados, un león pendiente, rechazo de identidades incompatibles y descarte de una tanda parcial. Pasaron 45 pruebas. Se conservaron los hashes de las 75 capturas y del encuadre integrado. La medida excluye el renderer, los otros hilos y las reservas alineadas.
 
-**Siguiente lote.** Medir y reducir las asignaciones al validar actores en WorldRenderer::update.
+**118 · Validación de actores residentes.** En el guardado de seis jabalíes, 256 llamadas consecutivas a `WorldRenderer::update` pasaron de 2.304 reservas y 98.304 bytes solicitados a cero en el contador del hilo. Se probaron identificadores vacíos y duplicados, modelo y clips inválidos y recuperación tras cada rechazo. Pasaron 45 pruebas. Las 75 capturas de referencia y el encuadre integrado conservaron sus hashes. Se midió el método tras calentar los recursos, con la misma entrada, sin incluir el resto del cuadro, la memoria de GPU ni la carga inicial.
+
+**Siguiente lote.** Observar en la incursión integrada los cambios del reloj, las matrices y la imagen al avanzar la campaña.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

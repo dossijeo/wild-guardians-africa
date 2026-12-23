@@ -31,8 +31,8 @@
 #include <iterator>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -660,6 +660,7 @@ struct WorldPreparedAssets {
 };
 
 struct WorldRenderer::Impl {
+    std::vector<size_t> actorIdScratch;
     struct ResourceSizes {
         Uint32 vertices, indices, terrain, terrainIndices, water;
     } resourceSizes{};
@@ -2401,16 +2402,26 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = "Filas de paleta inválidas";
         return false;
     }
-    static const std::unordered_set<std::string> models = {
+    static constexpr std::array<std::string_view, 10> models = {
         "olderMale", "olderFemale", "youngMale", "youngFemale", "warthog",
         "lion",      "rhino",       "hyena",     "buffalo",     "guardian"};
-    std::unordered_set<std::string> ids;
     for (const auto &a : actors)
-        if (a.id.empty() || !ids.insert(a.id).second || !models.count(a.model) ||
+        if (a.id.empty() || std::find(models.begin(), models.end(), std::string_view(a.model)) == models.end() ||
             (a.clip.empty() && a.bones.empty() && !a.motionId) ||
             (a.motionId && !wild::motion::isPaletteAnimal(a)) || !finite(a.x) || !finite(a.y) || !finite(a.z) ||
             !finite(a.yaw) || !finite(a.time) || a.time < 0 || !finite(a.scale) || a.scale <= 0 ||
             !finite(a.recoveryExit) || a.recoveryExit < 0 || a.recoveryExit > 1) {
+            error = "Actor de mundo inválido";
+            return false;
+        }
+    auto &idOrder = impl->actorIdScratch;
+    idOrder.resize(actors.size());
+    // Sort only indices. Keep no borrowed IDs when the caller releases its view.
+    for (size_t i = 0; i < idOrder.size(); ++i)
+        idOrder[i] = i;
+    std::sort(idOrder.begin(), idOrder.end(), [&](size_t a, size_t b) { return actors[a].id < actors[b].id; });
+    for (size_t i = 1; i < idOrder.size(); ++i)
+        if (actors[idOrder[i - 1]].id == actors[idOrder[i]].id) {
             error = "Actor de mundo inválido";
             return false;
         }
