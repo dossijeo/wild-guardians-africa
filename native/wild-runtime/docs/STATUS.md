@@ -238,6 +238,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **125 · Detección del reposo y orientación de giro.** En el ensayo C++ del golpe de Sabana el jabalí cumplió el criterio de reposo en el paso 149, con 35 pasos consecutivos bajo el umbral. La trayectoria de prueba de 393 pasos sigue usando el corte fijo. Las observaciones de velocidad y reposo coincidieron con distintas cadencias. El cálculo de orientación se verificó por separado. Pasaron 51/51 CTest, 75 imágenes y vista integrada.
 
-**Siguiente lote.** Implementar el impulso de giro, la estabilización y la distinción entre alineación y agotamiento del plazo.
+**126 · Control de giro.** C++ calcula un impulso angular para cada segmento y distingue alineación y fin del plazo. Se verificaron por separado los efectos de la inercia, el apoyo, la acumulación de corrección cerca del reposo y las ventanas temporales. Pasaron 53/53 CTest, 75 imágenes y vista integrada. Pruebas sobre cuerpos sintéticos. Falta integrar los segmentos con el terreno y el objetivo de los clips reales.
+
+**Siguiente lote.** Probar el giro físico de las cinco especies y el golpe de Sabana. Registrar por separado los casos en que se agota el plazo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

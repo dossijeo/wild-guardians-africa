@@ -558,6 +558,12 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `rollOrientation` compara los ejes Y del segmento caído y la orientación de entrada al levantamiento. Si ambas proyecciones horizontales superan 0,25, devuelve la corrección de rumbo del objetivo. El resultado representa la orientación deseada. La rotación física requiere un controlador separado.
 
+### Control de giro a 60 Hz
+
+`RollDrive` conserva la relación inicial entre segmentos al orientar el conjunto hacia el objetivo. Aplica la aceleración angular limitada y convierte los pares de apoyo y corrección con el tensor inverso de inercia en coordenadas mundiales. Confirma los 14 cambios de velocidad juntos antes de integrar la física. Para el criterio de alineación mide el peor ángulo y la mayor rapidez angular de los dos primeros segmentos antes del impulso.
+
+`RollClock` exige nueve pasos consecutivos por debajo de 0,45 radianes y 0,65 radianes por segundo. El plazo ordinario de 210 pasos se amplía hasta 150 por contactos confirmados con otros cuerpos en recuperación y hasta 90 por progreso reciente. La entrada de contacto la proporciona el simulador. Agotar el plazo se registra como un resultado distinto de la alineación.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
