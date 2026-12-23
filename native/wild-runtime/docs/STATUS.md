@@ -246,6 +246,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **129 · Secuencia física a 60 Hz.** El ensayo paralelo del golpe de Sabana recorrió 149 pasos de caída, 105 de giro y 243 de subida. Los 497 pasos dieron matrices idénticas con y sin lectura intermitente, sin llamadas a new ordinario en el hilo medido. Las cinco especies llegaron a la misma pose con entregas temporales regulares y agrupadas. Pasaron 53 CTest y las comprobaciones D3D12 anteriores.
 
-**Siguiente lote.** Verificar la secuencia completa por paletas prestadas y capturas D3D12 en las cinco especies.
+**130 · Caída y giro en D3D12.** Los cinco modelos completaron el ciclo nativo en Sabana. Las 30 capturas contienen al animal sin tocar el borde y las repeticiones del giro coinciden byte a byte. Se detectó una sombra en el origen del golpe y se corrigió en la proyección nativa. Pasaron 53 CTest y los 75 hashes anteriores más la vista de incursión. Son capturas discretas de una prueba, sin medir la fluidez de campaña.
+
+**Siguiente lote.** Reproducir la postura agachada y la cinemática inversa de la recuperación alternativa de 1,9 s cuando el giro vence.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

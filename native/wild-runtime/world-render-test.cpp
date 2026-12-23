@@ -17,6 +17,8 @@
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
+#include "animation/tests/roll-stream.h"
+#include "animation/tests/roll-images.h"
 #include "motion/project-palette.h"
 #include "animation/tests/raid-poses.h"
 #include "tutorial-guardian-gestures.h"
@@ -781,6 +783,12 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
         const auto folder = output ? std::filesystem::u8path(output) : std::filesystem::path{};
         if (output && !std::filesystem::is_directory(folder))
             return fail("motion capture directory missing", folder.u8string());
+        const char *rollOutput = SDL_getenv("WG_ROLL_CAPTURE_DIR");
+        const auto rollFolder = rollOutput ? fs::u8path(rollOutput) : fs::path{};
+        if (rollOutput && (!fs::is_directory(rollFolder) || !fs::is_empty(rollFolder)))
+            return fail("roll capture directory must exist and be empty", rollFolder.u8string());
+        if (rollOutput && output && fs::equivalent(rollFolder, folder))
+            return fail("roll and motion capture directories must differ");
         WorldCamera close;
         close.x = frame.x + 23.f;
         close.z = frame.z;
@@ -792,6 +800,12 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
         if (!r.renderer.update({}, frame.night)) return fail("motion bare update", r.renderer.error);
         std::vector<uint8_t> bare, first, second, repeat;
         if (!capture(r, close, bare)) return false;
+        // Keep a fixed, wider view so the displacement during roll stays in frame.
+        WorldCamera rollView = close;
+        rollView.distance = 12.5f;
+        rollView.y -= .5f;
+        std::vector<uint8_t> rollBare;
+        if (rollOutput && !capture(r, rollView, rollBare)) return false;
         for (const char* id : {"buffalo", "rhino", "hyena", "lion", "warthog"}) {
             const auto asset = wild::animation::loadMotionFile(packs / (std::string(id) + ".wgm2"));
             const auto support = wild::animation::loadSupportFile(packs / (std::string(id) + ".wgs1"));
@@ -1005,6 +1019,39 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                                 static_cast<unsigned long long>(sequence));
                 }
                 std::printf("PALETTE %s six poses, reversed pair and mixed pair identical\n", id);
+            }
+            if (rollOutput) {
+                std::array<std::vector<uint8_t>, 6> images;
+                std::vector<uint8_t> repeatTurn;
+                const std::array<const char *, 6> labels{"start", "fallen", "turn", "rise", "mid", "end"};
+                std::size_t next = 0;
+                std::uint64_t last = 0;
+                WorldActor actor{};
+                actor.id = std::string(id) + "-roll";
+                actor.model = asset.species;
+                actor.motionId = 1;
+                actor.yaw = 0;
+                actor.scale = 1;
+                wild::animation::streamRoll(asset, packs, frame, close.x, close.z, launch, recovery, samples,
+                    [&](const char *label, const wild::motion::PaletteFrame &row) {
+                        if (next >= labels.size() || std::strcmp(label, labels[next]) != 0 || !row.batch ||
+                            row.batch->size() != 1 || row.batch->id(0) != 1 ||
+                            !wild::motion::projectPalette(row, last, &actor, 1))
+                            throw std::runtime_error("Invalid roll stream sequence or projection");
+                        last = row.sequence;
+                        if (!actor.bones.empty() || !r.renderer.update({actor}, frame.night) ||
+                            r.renderer.assetWarning() || !capture(r, rollView, images[next], 0.f, row.batch))
+                            throw std::runtime_error("Roll capture failed");
+                        if (next == 2 && (!r.renderer.update({actor}, frame.night) ||
+                                          !capture(r, rollView, repeatTurn, 0.f, row.batch)))
+                            throw std::runtime_error("Roll repeat capture failed");
+                        ++next;
+                    });
+                if (next != labels.size()) throw std::runtime_error("Incomplete roll stream");
+                wild::animation::checkRollImages(asset.species, rollBare, images, repeatTurn);
+                for (std::size_t i = 0; i < labels.size(); ++i)
+                    if (!saveParityPng(rollFolder, std::string(id) + "-roll-" + labels[i] + ".png", images[i]))
+                        throw std::runtime_error("Roll PNG failed");
             }
         }
         return true;

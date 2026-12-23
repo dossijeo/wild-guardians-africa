@@ -578,6 +578,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `motion/impact-sequence.h` conserva el lanzamiento y encadena caída, giro y subida con el reloj de simulación. El reposo o el límite de caída activan el giro. Al alinear se publica la subida a edad cero en ese mismo paso. El presupuesto por llamada conserva la deuda hasta un estado terminal. Si vence el giro se mantiene la última paleta y se devuelve `timeout`, distinto de `complete`. Esta ruta funciona en paralelo en pruebas y aún no reemplaza las decisiones de campaña. Los lectores de `PaletteExchange` pueden omitir entregas sin intervenir en el avance.
 
+### Proyección de la caída en SDL_GPU
+
+`ImpactSequence::project` permite situar el origen bajo la pelvis sin cambiar el reloj físico. Resta el desplazamiento del origen a cada traslación de la paleta. La prueba de Sabana midió hasta 2,6791 m de desplazamiento horizontal y exigió error inferior a 1e-5 en cada componente en mundo. Una zona temporal de matrices por productor basta para publicar en serie. `wild-world-render-test --motion <packs>` acepta `WG_ROLL_CAPTURE_DIR` apuntando a una carpeta vacía distinta de `WG_MOTION_CAPTURE_DIR`. Publica cada paso por `PaletteExchange`, lee seis poses por modelo y comprueba la repetición del giro. El coste registrado de avance y publicación excluye las capturas. La proyección aún no sustituye la presentación física normal de la campaña.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

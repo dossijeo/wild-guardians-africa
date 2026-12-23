@@ -3,6 +3,8 @@
 #include "impact-fall.h"
 #include "roll-player.h"
 #include "../physics/fixed-step.h"
+#include <array>
+#include <cmath>
 #include <chrono>
 #include <cstdint>
 #include <limits>
@@ -117,6 +119,32 @@ class ImpactSequence {
             phase_ == ImpactPhase::complete || phase_ == ImpactPhase::timeout)
             return roll_.actorPalette(id_);
         return {};
+    }
+    // For publication only. Track the displaced pelvis so visibility and the contact
+    // shadow follow the body without changing its world pose or physical origin.
+    // Reuse one non-overlapping scratch span across serially published actors.
+    ActorPalette project(animation::Surface surface, void *context, JointMatrix *scratch,
+                         std::size_t capacity) const noexcept {
+        const auto row = actorPalette();
+        if (!row.data || phase_ == ImpactPhase::rising || phase_ == ImpactPhase::complete)
+            return row;
+        if (!scratch || capacity < row.count || !surface)
+            return {};
+        const auto &bodies = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
+        Transform root{};
+        if (!rollRoot(fall_.standing(), launch_.frame(), bodies[0].pose, 0., surface, context, root))
+            return {};
+        const std::array<double, 3> origin{root.v[0], root.v[1], root.v[2]};
+        for (std::size_t i = 0; i < row.count; ++i) {
+            scratch[i] = row.data[i];
+            for (int k = 0; k < 3; ++k) {
+                const double value = row.data[i].v[12 + k] + (row.origin[k] - origin[k]);
+                if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max())
+                    return {};
+                scratch[i].v[12 + k] = static_cast<float>(value);
+            }
+        }
+        return {row.id, origin, scratch, row.count};
     }
     void reset() noexcept {
         clock_ = physics::FixedStep{};

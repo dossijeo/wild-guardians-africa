@@ -286,6 +286,12 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     check(sequenceA->start(hit.id, pose, hit.hit, actor.yaw) &&
               sequenceB->start(hit.id, pose, hit.hit, actor.yaw),
           "Impact sequence start failed");
+    std::vector<motion::JointMatrix> shadowScratch(joints);
+    check(!sequenceA->project(surface, &frame, shadowScratch.data(), joints - 1).data,
+          "Short scratch accepted");
+    check(!sequenceA->project(nullptr, &frame, shadowScratch.data(), joints).data,
+          "Missing surface accepted");
+    double maxShift = 0;
     std::uint64_t sequenceTick = 0;
     std::int64_t sequenceNs = 0;
     auto advanceSequences = [&] {
@@ -304,6 +310,24 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
               "Impact sequence palette missing");
         check(a.origin == b.origin && std::memcmp(a.data, b.data, joints * sizeof(motion::JointMatrix)) == 0,
               "Reader timing changed pose");
+        const auto projected = sequenceA->project(surface, &frame, shadowScratch.data(), joints);
+        check(projected.data && projected.count == joints && projected.id == a.id,
+              "Missing projected palette");
+        if (sequenceA->phase() == motion::ImpactPhase::rolling ||
+            sequenceA->phase() == motion::ImpactPhase::falling) {
+            check(std::abs(projected.origin[1] - surface(&frame, projected.origin[0], projected.origin[2])) <
+                      1e-6,
+                  "Detached ground anchor");
+            maxShift = std::max(
+                maxShift, std::hypot(projected.origin[0] - a.origin[0], projected.origin[2] - a.origin[2]));
+        }
+        for (std::size_t j = 0; j < joints; ++j)
+            for (int k = 0; k < 16; ++k) {
+                const bool position = k >= 12 && k <= 14;
+                const double original = a.data[j].v[k] + (position ? a.origin[k - 12] : 0.);
+                const double shifted = projected.data[j].v[k] + (position ? projected.origin[k - 12] : 0.);
+                check(std::abs(original - shifted) < 1e-5, "Projection moved world pose");
+            }
         check(exchangeA.publish(sequenceTick, &a, 1), "Unconsumed exchange publication failed");
         check(exchangeB.publish(sequenceTick, &b, 1), "Intermittent exchange publication failed");
         if (sequenceTick % 7 == 0) {
@@ -430,6 +454,8 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     check(sequenceA->phase() == motion::ImpactPhase::complete &&
               sequenceB->phase() == motion::ImpactPhase::complete && sequenceTick == 149 + 105 + 243,
           "Sequence completion mismatch");
+    check(maxShift > .01, "Anchor stayed at launch");
+    std::cout << "impact_anchor_max_shift=" << maxShift << '\n';
     std::cout << "impact_sequence ticks=" << sequenceTick << " newCalls=0\n";
     std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
