@@ -468,6 +468,12 @@ Un animal puede indicar una fila de la paleta mediante `WorldActor::motionIndex`
 
 El lector mantiene el préstamo de `PaletteExchange` hasta que termina `WorldRenderer::prepare`. El renderer no guarda el puntero. Copia el lote completo una vez al principio del búfer mapeado y coloca después las paletas individuales y la del guía. Los desplazamientos del shader se expresan en unidades de cuatro flotantes. La capacidad conjunta se limita a 64 MiB. La ruta es optativa y aún requiere que quien llama sincronice los metadatos de los actores y la secuencia del lote.
 
+### Lectura de poses con saltos de secuencia
+
+`RecoveryInstance::actorPalette` presta las matrices, su identidad y su origen hasta la siguiente actualización. La física no conoce SDL ni espera confirmación del lector. `PaletteExchange` copia los datos a una de sus tres reservas. El lector llama a `projectPalette` con la última secuencia que aceptó y actores que ya tienen asignada su identidad. Solo se modifican las coordenadas y el índice de fila. Se admiten saltos de secuencia y filas adicionales. Una secuencia antigua, un actor requerido ausente, una identidad repetida o una posición que no cabe en un flotante se rechazan antes de modificar el primer actor.
+
+El llamador mantiene las identidades estables dentro de cada sesión y entrega el mismo lote a `prepare`. El ensayo de recuperación comprueba que las seis imágenes solicitadas corresponden a la publicación más reciente. No mide cadencia de juego ni determina cuánto tarda en llegar el modelo.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

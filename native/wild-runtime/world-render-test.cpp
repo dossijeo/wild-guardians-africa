@@ -17,7 +17,7 @@
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
-#include "motion/palette-exchange.h"
+#include "motion/project-palette.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -747,6 +747,74 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                 pair[0].x -= 1.f;
                 pair[1].x += 1.f;
                 verifyExternal(pair, true);
+                // Publish every physical step. The reader samples only the six reference poses.
+                {
+                    std::vector<wild::physics::TerrainTile> tiles;
+                    tiles.reserve(frame.chunks.size());
+                    for (const auto &chunk : frame.chunks)
+                        tiles.push_back({chunk.cx, chunk.cz, chunk.heights.data(), chunk.heights.size()});
+                    const wild::physics::TerrainView terrain{tiles.data(), tiles.size()};
+                    wild::motion::RecoveryInstance instance(asset, launch.links, recovery, samples);
+                    wild::motion::PaletteExchange exchange(1, asset.rig.jointCount());
+                    WorldActor actor{};
+                    actor.id = std::string(id) + "-direct";
+                    actor.model = asset.species;
+                    actor.motionId = 1;
+                    actor.yaw = 0;
+                    actor.scale = 1;
+                    const auto *context = &frame;
+                    auto surface = [](void *context, double x, double z) -> double {
+                        return (*static_cast<const WorldFrame **>(context))
+                            ->heightAt(static_cast<float>(x), static_cast<float>(z));
+                    };
+                    std::uint64_t sequence = 0, after = 0;
+                    auto publish = [&](int image) {
+                        const auto row = instance.actorPalette(actor.motionId);
+                        if (!row.data || !row.count || !exchange.publish(++sequence, &row, 1))
+                            throw std::runtime_error("Direct recovery palette publish failed");
+                        if (image < 0)
+                            return;
+                        const auto borrowed = exchange.acquire();
+                        if (!borrowed.batch)
+                            throw std::runtime_error("Direct recovery palette acquire failed");
+                        struct Release {
+                            wild::motion::PaletteExchange &e;
+                            ~Release() { e.release(); }
+                        } release{exchange};
+                        if (borrowed.sequence != sequence || !wild::motion::projectPalette(borrowed, after, &actor, 1))
+                            throw std::runtime_error("Direct recovery projection failed");
+                        after = borrowed.sequence;
+                        std::vector<uint8_t> pixels;
+                        if (!r.renderer.update({actor}, frame.night) || r.renderer.assetWarning() || !actor.bones.empty() ||
+                            !capture(r, close, pixels, 0.f, borrowed.batch) || pixels != images[image])
+                            throw std::runtime_error("Direct recovery capture differs");
+                    };
+                    if (instance.actorPalette(1).data)
+                        throw std::runtime_error("Inactive recovery published a palette");
+                    if (!instance.start(launch.standing(), launch.frame, launch.fitted))
+                        throw std::runtime_error("Direct recovery start failed");
+                    if (instance.actorPalette(0).data)
+                        throw std::runtime_error("Recovery accepted a zero ID");
+                    publish(0);
+                    for (int step = 1; step <= 150; ++step) {
+                        if (!instance.fallStep(terrain))
+                            throw std::runtime_error("Direct recovery fall failed");
+                        publish(step == 150 ? 1 : -1);
+                    }
+                    if (!instance.beginRise(surface, &context))
+                        throw std::runtime_error("Direct recovery begin rise failed");
+                    publish(2);
+                    for (int step = 1; step <= 243; ++step) {
+                        if (!instance.riseStep(surface, &context))
+                            throw std::runtime_error("Direct recovery rise failed");
+                        publish(step == 39 ? 3 : step == 132 ? 4 : step == 243 ? 5 : -1);
+                    }
+                    instance.reset();
+                    if (instance.actorPalette(1).data)
+                        throw std::runtime_error("Stale recovery after reset");
+                    std::printf("DIRECT %s published=%llu poses=6 identical\n", id,
+                                static_cast<unsigned long long>(sequence));
+                }
                 std::printf("PALETTE %s six poses, reversed pair and mixed pair identical\n", id);
             }
         }

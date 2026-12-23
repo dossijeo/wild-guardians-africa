@@ -72,6 +72,12 @@ class RecoveryInstance {
             return nullptr;
         return state_ == State::rising ? ground_.palette() : palette_.data();
     }
+    // Borrowed matrices remain valid only until the next operation or reset.
+    ActorPalette actorPalette(std::uint64_t id) const noexcept {
+        const auto *data = palette();
+        if (!id || !view_.bones || !data || !rig_.jointCount()) return {};
+        return {id, {view_.root.v[0], view_.root.v[1], view_.root.v[2]}, data, rig_.jointCount()};
+    }
     void reset() noexcept {
         player_.reset();
         ground_.reset();

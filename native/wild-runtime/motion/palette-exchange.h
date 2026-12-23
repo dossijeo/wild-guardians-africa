@@ -6,12 +6,6 @@
 #include <cstdint>
 
 namespace wild::motion {
-struct ActorPalette {
-    std::uint64_t id;
-    std::array<double, 3> origin;
-    const JointMatrix *data;
-    std::size_t count;
-};
 struct PaletteFrame {
     std::uint64_t sequence = 0;
     const PaletteBatch *batch = nullptr;

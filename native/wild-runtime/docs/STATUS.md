@@ -202,6 +202,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **107 · Paletas directamente a SDL_GPU.** El renderer puede recibir en C++ las matrices de varios animales en una sola copia al búfer de transferencia. En D3D12, las seis poses de cada una de las cinco especies dieron exactamente los mismos píxeles que con paletas individuales. También coincidieron las parejas con filas invertidas y las que mezclaban ambas rutas. Pasaron 38 pruebas de CTest, incluidos el arranque y la entrada del ejecutable, y se conservaron los hashes de 75 capturas. El ensayo prepara los datos a partir de poses de referencia. La campaña sigue usando su ruta habitual.
 
-**Siguiente lote.** Publicar las poses directamente desde la recuperación física de C++ y comprobar que el dibujo conserva su identidad al saltar fotogramas o esperar un modelo.
+**108 · De la física al dibujo en C++.** Cada una de las cinco especies publicó 395 poses durante la caída y la recuperación. El lector tomó seis por especie y las 30 imágenes de D3D12 coincidieron píxel a píxel con la referencia, sin usar el vector individual de huesos para el recorrido nuevo. Pasaron 39 pruebas de CTest y se conservaron los hashes de las 75 capturas. La prueba toma las muestras con los modelos ya residentes y fuera de la campaña.
+
+**Siguiente lote.** Comprobar la primera aparición con modelos que todavía estén cargando y poses de marcha y carrera producidas en C++.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
