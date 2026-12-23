@@ -456,6 +456,12 @@ Con `WG_MOTION_CAPTURE_DIR` apuntando a una carpeta vacía, el control guarda ci
 
 En una ejecución Release, la preparación de diez instancias y sus lanzamientos solicitó en total 2 107 944 bytes al contador de `operator new`, incluidos temporales y excluidos los recursos comunes. Esta suma no mide memoria residente. Durante el recorrido no se observaron nuevas solicitudes en ese contador. El percentil 95 por paso para cinco animales fue de 2,05 ms en caída y 1,46 ms en recuperación. Con diez animales, ningún paso medido superó 16,667 ms. Estas cifras corresponden a un control de CPU aislado en este equipo. Queda medir la partida completa con la GPU en marcha.
 
+### Publicación de poses independientes del dibujo
+
+`motion/palette-exchange.h` reserva tres lotes para un productor y un consumidor. Cada publicación agrupa identificadores, orígenes y matrices de articulaciones ya calculadas. Las secuencias son crecientes. Un fallo de validación cancela el lote completo y permite reintentar la misma secuencia. Un lote válido sin actores comunica una escena vacía. El lector adquiere el último lote completo y lo mantiene hasta `release()`. Se pueden descartar poses intermedias sin descartar pasos del reloj físico. Este canal transporta poses, nunca órdenes de campaña.
+
+En el control `--crowd` cada lote de diez animales contiene 32 896 bytes de matrices. El intercambio, la copia de destino y la instrumentación solicitaron en conjunto 140 216 bytes durante la preparación. El control de frecuencia de lectura usa un solo hilo para reproducir los retrasos de forma determinista. Compara los resúmenes de cada paso contra la ejecución sin publicación. Una prueba separada usa dos hilos y valida la integridad de cada lote adquirido y la llegada de la última secuencia.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

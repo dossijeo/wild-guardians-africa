@@ -198,6 +198,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **105 · Caídas simultáneas.** En dos recorridos con diez animales, el percentil 95 del tiempo de CPU por paso para el grupo completo fue de 3,79–3,80 ms al caer y 2,83–2,87 ms al levantarse. El máximo observado fue de 4,37 ms. Tras la preparación no se registraron llamadas a `new` ni `new[]` en la secuencia medida. Pasaron 33 pruebas de CTest, el control con los modelos y la comparación de las 75 capturas de D3D12. La medición excluye la campaña, el dibujo y los contactos entre animales.
 
-**Siguiente lote.** Preparar la publicación de paletas nativas para varios animales, con memoria acotada y sin reevaluar los huesos al pasar al renderizador.
+**106 · Entrega de poses a un lector independiente.** Los diez animales produjeron las mismas paletas en los 393 pasos con el lector ausente hasta el final, leyendo cada siete pasos o leyendo siempre. El intercambio no hizo llamadas a `new` ni `new[]` durante las secuencias medidas. Con lectura continua, el percentil 95 fue de 5,2 µs para publicar el grupo y 1,9 µs para adquirirlo y copiarlo en CPU. Pasaron 35 pruebas de CTest, incluido el control concurrente de 30 000 publicaciones, y se conservaron los hashes de las 75 capturas. La transferencia medida aún no incluye la GPU.
+
+**Siguiente lote.** Entregar el lote de matrices directamente al búfer de transferencia de SDL y comparar el resultado con la ruta de paletas individuales en D3D12.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

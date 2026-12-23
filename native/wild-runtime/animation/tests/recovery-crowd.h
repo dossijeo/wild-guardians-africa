@@ -2,6 +2,7 @@
 #include "recovery-file.h"
 #include "recovery-lifecycle.h"
 #include "recovery-profile.h"
+#include "recovery-transfer.h"
 #include <json.hpp>
 #include <array>
 #include <chrono>
@@ -83,7 +84,20 @@ inline void checkRecoveryCrowd(const std::filesystem::path &packs, const std::si
     // Replay the same instances in differently sized batches. A change to an
     // earlier actor's pose indicates stale state or shared writable scratch.
     std::array<std::array<std::uint64_t, 10>, 393> reference{};
-    for (int count : {1, 5, 10, 10}) {
+    std::size_t joints = 0;
+    for (const auto &a : actors)
+        joints += a->shared.asset.rig.jointCount();
+    // -1 measures without publishing, 0 consumes only the last pose.
+    struct Run {
+        int count, period;
+    };
+    for (const auto [count, period] :
+         std::array<Run, 6>{{{1, -1}, {5, -1}, {10, -1}, {10, 0}, {10, 7}, {10, 1}}}) {
+        const auto exchangeStart = bytes;
+        std::unique_ptr<TransferProbe> transfer;
+        if (period >= 0)
+            transfer = std::make_unique<TransferProbe>(joints);
+        const auto exchangeBytes = bytes - exchangeStart;
         RecoveryProfile timings(count);
         const auto mark = calls;
         for (int i = 0; i < count; ++i) {
@@ -103,6 +117,8 @@ inline void checkRecoveryCrowd(const std::filesystem::path &packs, const std::si
                     throw std::runtime_error("Crowd step failed");
             }
             const auto end = Clock::now();
+            if (transfer)
+                transfer->step(actors, tick, period);
             timings.add(tick >= 150, std::chrono::duration<double, std::micro>(end - start).count());
             for (int i = 0; i < count; ++i) {
                 const auto hash = digest(*actors[i]);
@@ -120,6 +136,10 @@ inline void checkRecoveryCrowd(const std::filesystem::path &packs, const std::si
         if (mark != calls)
             throw std::runtime_error("Crowd step allocated");
         timings.report();
+        if (transfer) {
+            std::cout << "probeRequestedBytes=" << exchangeBytes << " ";
+            transfer->report(period);
+        }
         std::cout << "crowd actors=" << count << " ticks=393 newCalls=0\n";
     }
 }
