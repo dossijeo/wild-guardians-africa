@@ -190,7 +190,7 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
     wild::physics::checkRagdoll(asset, reference.at("ragdoll"), allocations);
     wild::physics::checkBodies(asset, reference.at("bodies"), reference.at("launch"), allocations);
     wild::physics::checkColliders(name, reference.at("colliders"), allocations);
-    wild::physics::checkMovingColliders(asset, directory / (name + ".wgc1"), reference.at("moving"), allocations);
+    wild::physics::checkMovingColliders(asset, directory / (name + ".wgc1"), reference.at("moving"), reference.at("fitted"), allocations);
     checkPlaybackAllocations(asset);
     std::cout << name << " walk=" << reference.at("walk").size() << " actions=24 playbackNewCalls=0 poses=3000 WGM2 bytes=" << size << " clips=" << asset.clips.size() << '\n';
 }

@@ -6,13 +6,7 @@
 #include <cmath>
 #include <stdexcept>
 namespace wild::motion {
-struct CollisionVolume {
-    physics::Point offset{};
-    double radius = 0, halfHeight = 0;
-    std::array<physics::Point, 96> hull{};
-    std::size_t samples = 0;
-};
-using CollisionVolumes = std::array<CollisionVolume, 14>;
+using physics::CollisionVolumes;
 
 // One workspace per concurrent fit. Both immutable assets must outlive the workspace.
 class ColliderPose {

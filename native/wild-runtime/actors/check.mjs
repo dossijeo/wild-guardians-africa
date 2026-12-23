@@ -1,5 +1,5 @@
 import {colliderSamples, movingColliders} from './collider-samples.mjs';
-import {launchSamples} from './launch-samples.mjs';
+import {launchSamples, fittedLaunchSamples} from './launch-samples.mjs';
 import {bodySamples} from './body-samples.mjs';
 import {ragdollSamples} from './ragdoll-samples.mjs';
 import {impactSamples} from './impact-samples.mjs';
@@ -360,6 +360,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     ragdoll: ragdollSamples(asset, ref),
     bodies: bodySamples(asset, ref),
     launch: launchSamples(asset, ref),
+    fitted: fittedLaunchSamples(asset, species, config, ref),
     colliders: colliderSamples(asset, species, config, ref),
     moving: movingColliders(asset, species, config, ref),
     impacts: impactReferences(species),

@@ -1,5 +1,8 @@
 import {createPhysicsPlayer} from './physics-player.mjs';
 import {createRagdollCapture} from './physics-ragdoll-capture.mjs';
+import {prepareAnimalBase} from './physics-base-source.mjs';
+import {createPhysicsPalette} from './physics-palette.mjs';
+import {createColliderFit} from './physics-collider-fit.mjs';
 
 // The solver itself computes all physics parameters; the injected double only records calls.
 export function launchSamples(asset, ref) {
@@ -16,6 +19,9 @@ export function launchSamples(asset, ref) {
     root = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 2, -4, 1]);
   const capture = createRagdollCapture(asset, ref.RAGDOLL_LINKS, rest),
     pose = capture.capture(player.sample(clips[0], 0.1, root)).pose;
+  return recordLaunch(pose, ref, null, false);
+}
+function recordLaunch(pose, ref, fits, fitted) {
   const bodies = [],
     colliders = [],
     hinges = [];
@@ -128,8 +134,11 @@ export function launchSamples(asset, ref) {
     RigidBodyDesc: {dynamic: bodyDescriptor},
     ColliderDesc: {
       capsule: colliderDescriptor,
-      convexHull() {
-        return null;
+      convexHull(vertices) {
+        if (!fitted) return null;
+        const descriptor = colliderDescriptor(undefined, undefined);
+        descriptor.hull = Array.from(vertices);
+        return descriptor;
       },
     },
     JointData: {
@@ -142,6 +151,7 @@ export function launchSamples(asset, ref) {
   try {
     const actor = solver.add('launch', {
       pose,
+      colliders: fits,
       direction: {x: 0.6, y: 0.2, z: -0.8},
       velocity: {x: -1.4, y: 0.5, z: 0.4},
       intensity: 1.3,
@@ -161,8 +171,9 @@ export function launchSamples(asset, ref) {
     const parts = bodies.map((b, i) => ({
       center: b.descriptor.center.slice(),
       orientation: b.descriptor.rotation.slice(),
-      radius: colliders[i].radius,
-      halfHeight: colliders[i].halfHeight,
+      radius: fitted ? actor.parts[i].radius : colliders[i].radius,
+      halfHeight: fitted && colliders[i].hull ? null : colliders[i].halfHeight,
+      ...(fitted ? {hull: colliders[i].hull ?? null} : {}),
       mass: colliders[i].mass,
       angularDamping: b.descriptor.angularDamping,
     }));
@@ -183,4 +194,29 @@ export function launchSamples(asset, ref) {
   } finally {
     solver.dispose();
   }
+}
+
+// Moving fit reuses support indices selected in standing rest pose.
+export function fittedLaunchSamples(asset, species, config, ref) {
+  if (
+    !asset ||
+    !config?.animals?.[species] ||
+    !ref?.ACTOR_CONTACT_MASKS ||
+    !Array.isArray(ref.RAGDOLL_LINKS) ||
+    typeof ref.BeastRagdollSolver !== 'function'
+  )
+    throw TypeError('Invalid fitted launch input');
+  const prepared = prepareAnimalBase(asset, species, config.animals, ref.ACTOR_CONTACT_MASKS);
+  const player = createPhysicsPlayer(asset),
+    palette = createPhysicsPalette(asset);
+  const rest = player.sample(null, 0).map((m) => m.slice());
+  const fitter = createColliderFit(prepared, ref.RAGDOLL_LINKS, rest);
+  fitter.fit(rest, palette.update(rest));
+  const clips = asset.clips.filter((c) => c.name === 'Running');
+  if (clips.length !== 1) throw Error('Missing unique Running clip');
+  const root = new Float64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 2, -4, 1]);
+  const world = player.sample(clips[0], 0.23, root);
+  const fits = fitter.fit(world, palette.update(world), {refit: false});
+  const pose = createRagdollCapture(asset, ref.RAGDOLL_LINKS, rest).capture(world).pose;
+  return recordLaunch(pose, ref, fits, true);
 }

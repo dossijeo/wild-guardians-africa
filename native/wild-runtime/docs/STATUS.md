@@ -170,6 +170,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **91 · Colisiones en movimiento.** Los cinco modelos conservan 2 980 muestras en paquetes WGC1 que suman 107 668 bytes. Dos exportaciones coincidieron byte por byte. Pasaron 19 pruebas CTest y 70 ajustes de carrera a 0,23 s con la raíz desplazada. El error máximo contra el ajuste con selección reducida del juego fue inferior a 3,42 × 10⁻¹⁵. El contador de `new` y `new[]` permaneció estable durante el muestreo y el ajuste. Los tamaños corresponden a los archivos de colisión. El consumo total y los tirones en partida siguen pendientes de medición.
 
-**Siguiente lote.** Usar las formas ajustadas en el lanzamiento y calcular el punto de contacto extremo de cada cuerpo. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**92 · Derribo con volúmenes ajustados.** C++ prepara el lanzamiento usando la forma de cada segmento en la postura de carrera y calcula su punto extremo en una dirección. Pasaron 20 pruebas CTest y el contraste de los 70 cuerpos de las cinco especies. La diferencia máxima en el lanzamiento ajustado fue inferior a 5,88 × 10⁻¹⁵, con los vértices comparados en la precisión de entrada de Rapier. El contador de `new` y `new[]` permaneció estable durante la preparación y la consulta de apoyo. Falta simular los contactos y la trayectoria.
+
+**Siguiente lote.** Calcular los centros de masas y los tensores de inercia. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

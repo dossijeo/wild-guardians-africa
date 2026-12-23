@@ -368,6 +368,12 @@ El conversor WGC1 selecciona una vez los apoyos de cada malla en reposo y conser
 
 `ColliderPose` conserva referencias a los dos recursos de modelo y reserva al construirse el espacio necesario para la paleta y el grupo más numeroso. Combina las matrices de nodos con las matrices inversas de enlace en doble precisión y aplica una vez el origen. Transforma los puntos al sistema de cada segmento y copia los extremos a la salida del llamador. Si falla el ajuste se descarta la salida completa. El control de carrera reproduce la selección reducida de la referencia. La comparación con un ajuste que vuelve a recorrer toda la malla en cada postura queda fuera de esta prueba.
 
+### Lanzamiento con volúmenes ajustados
+
+`prepareFittedLaunch` conserva los extremos locales de cada segmento y sus dimensiones ajustadas. Los grupos sin muestras usan la cápsula predeterminada. El ajuste ya incorpora la escala y las coordenadas de la envolvente ya están referidas al centro del segmento. El desplazamiento de la cápsula ajustada se guarda por separado.
+
+`supportPoint` transforma la dirección mundial al espacio local del cuerpo y devuelve el extremo en coordenadas mundiales. El control de desarrollo compara los vértices tras su conversión a Float32 con los enviados a un doble de Rapier. También contrasta la altura mínima con un recorrido completo de los puntos rotados. La prueba cubre la geometría de entrada y deja pendiente la construcción del sólido y la respuesta a los contactos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
