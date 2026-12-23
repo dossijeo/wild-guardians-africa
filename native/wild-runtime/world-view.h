@@ -113,6 +113,9 @@ class WorldView {
     float gardenOpacity() const { return reveal.gardenOpacity(); }
     bool fresh() const { return card.fresh; }
     bool ready() const { return bool(frame); }
+#ifdef WILD_RAID_VIEW_TEST
+    friend struct RaidViewProbe;
+#endif
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     void prepareMusic() {
         try {

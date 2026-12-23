@@ -516,6 +516,12 @@ En `wild-native`, `WG_NATIVE_MOTION_DIR` debe indicar una ruta absoluta, por eje
 
 AnimalBank lee WGM2 y WGS1 por especie en segundo plano, con una carga en curso como máximo. AnimalDraw evalúa la acción tras interpolar y presta una única tanda de matrices al renderer hasta terminar la preparación del cuadro. El límite es de 128 paletas de hasta 80 articulaciones. Cada actor conserva su clip WGA mientras espera, si falla su paquete o si supera la capacidad. La simulación no consulta la disponibilidad gráfica. Cerrar el mundo descarta los datos pendientes y la sesión siguiente crea un lote vacío. La ruta aún copia la lista de presentación. Esta integración no demuestra una mejora de memoria o de tiempos de cuadro.
 
+### Prueba integrada de una incursión
+
+`wild-raid-view-test` usa el mismo WorldView que el juego, el proceso de campaña local, el terreno y el renderer D3D12 con salida de 640 × 360 fuera de pantalla. CTest proporciona el guardado, la ruta de paquetes y un dispositivo de audio simulado. Para guardar una captura se puede añadir al ejecutable una ruta PNG libre tras el argumento del guardado. La prueba genera los vértices del HUD y captura únicamente la escena 3D.
+
+La transición inicial consume entradas incluso con movimiento reducido. La prueba deja avanzar el reloj de presentación antes de enviar G y mantiene a cero el delta de campaña. Tras recibir el estado inicial y completar los recursos, centra la cámara en el primer animal. Compara dos lecturas del mismo cuadro y una tercera con los animales muestreados omitidos solo del dibujo. Esa diferencia acredita la contribución del grupo al encuadre. El control de dos cámaras de `wild-raid-motion-test` verifica la contribución individual de los seis actores por separado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

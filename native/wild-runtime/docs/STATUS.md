@@ -218,6 +218,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **115 · Muestreo nativo opcional en WorldView.** En Windows, `WG_NATIVE_MOTION_DIR` apunta al directorio absoluto de `wild-motion-packs` de la configuración elegida. Sin esa variable se conserva el recorrido habitual. El control de sesión con seis jabalíes verificó la espera sin bloquear el dibujo, las seis paletas residentes y la vuelta a clips al reabrir sin recursos. Pasaron 44 pruebas y las 75 capturas de referencia conservaron sus hashes. Las pruebas de sesión y de imagen se ejecutaron por separado.
 
-**Siguiente lote.** Recorrer una incursión guardada en WorldView desde el arranque del motor hasta el dibujo D3D12 con el muestreo nativo activo y un perfil temporal.
+**116 · Incursión en WorldView.** En Windows se abrió el guardado real de Sabana del día 8 en un perfil temporal. El control salió del recorrido de cámara con movimiento reducido y pulsó G. La sesión entregó seis jabalíes al muestreador C++. Se verificaron sus seis paletas en memoria y la carga diferida de los modelos. El encuadre del primer objetivo muestra tres jabalíes. El cuadro repetido fue idéntico y retirar el grupo del dibujo cambió 8.538 píxeles. Pasaron 45 pruebas y se conservaron los hashes de las 75 capturas de referencia. Se comprobó el arranque con el reloj de simulación detenido, sin medir la fluidez de una partida en marcha.
+
+**Siguiente lote.** Evitar que AnimalDraw duplique la lista de presentación y las matrices físicas al preparar las poses ordinarias.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

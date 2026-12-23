@@ -312,6 +312,24 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME wild-live-animal-test COMMAND wild-live-animal-test "${raid_snapshot}" "${WILD_MOTION_DIR}")
   set_tests_properties(wild-live-animal-test PROPERTIES TIMEOUT 90)
+  add_executable(wild-raid-view-test wild-raid-view-test.cpp defense-sound.cpp water-sound.cpp
+    world-ambient.cpp "${raid_snapshot}")
+  enable_native_animals(wild-raid-view-test)
+  target_compile_definitions(wild-raid-view-test PRIVATE WILD_RAID_VIEW_TEST=1)
+  target_include_directories(wild-raid-view-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-raid-view-test PRIVATE wild-viewers wild-terrain wild-profile
+    wild-narration SDL3::SDL3-shared Threads::Threads)
+  set_target_properties(wild-raid-view-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  add_dependencies(wild-raid-view-test wild-sdl wild-assets wild-motion-packs wild-live wild-library
+    convert-world convert-villages convert-sky wild-tutorial-assets)
+  if(MSVC)
+    target_compile_options(wild-raid-view-test PRIVATE /utf-8 /bigobj)
+  elseif(MINGW)
+    target_link_options(wild-raid-view-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-raid-view-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  set_tests_properties(wild-raid-view-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 90
+    ENVIRONMENT "WG_NATIVE_MOTION_DIR=${WILD_MOTION_DIR};SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"
