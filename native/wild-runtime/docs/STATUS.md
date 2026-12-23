@@ -210,6 +210,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **111 · Grupos de incursión en C++.** Los cuatro grupos de los guardados, el mayor de 16 animales, generaron las mismas matrices bit a bit que el cálculo individual. Se usó un muestreador por especie. Las publicaciones y la lectura medidas, con memoria ya preparada, no llamaron a `new` ni `new[]`. La prueba cubre saltos de secuencia, inversión de orden, fallo en una fila y reintento sin exponer grupos incompletos. Pasaron 41 pruebas y se conservaron los hashes de las 75 capturas. Las caídas y las reacciones a golpes necesitan su propio historial por actor.
 
-**Siguiente lote.** Dibujar el grupo de una incursión sobre el terreno de su guardado y contrastar el resultado con las poses individuales en D3D12.
+**112 · Incursión nocturna en D3D12.** El guardado del día 8 en Sabana aportó el terreno, el poblado y seis jabalíes. Las dos vistas del grupo calculado en C++ coincidieron píxel a píxel con las paletas individuales. Al excluir cada animal por separado cambiaron entre 3 025 y 9 235 píxeles de su vista, con el modelo ya cargado. Pasaron 42 pruebas y se conservaron los hashes de las 75 capturas anteriores. Son dos instantes de cámara sobre un mismo estado guardado. Sigue pendiente conectar esta ruta a una partida en marcha.
+
+**Siguiente lote.** Preparar la entrada de datos lógicos compactos de la campaña para el movimiento ordinario en la variante nativa.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

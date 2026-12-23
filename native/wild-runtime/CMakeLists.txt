@@ -275,6 +275,19 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
   target_include_directories(wild-campaign-animal-test PRIVATE "${WILD_JSON_DIR}")
+  set(raid_source "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-blessed-millet.json.gz")
+  set(raid_snapshot "${CMAKE_CURRENT_BINARY_DIR}/raid-motion.json")
+  add_custom_command(OUTPUT "${raid_snapshot}"
+    COMMAND "${NODE_EXECUTABLE}" -e
+      "const fs=require('node:fs');fs.writeFileSync(process.argv[2],require('node:zlib').gunzipSync(fs.readFileSync(process.argv[1])))"
+      "${raid_source}" "${raid_snapshot}"
+    DEPENDS "${raid_source}"
+    VERBATIM)
+  target_sources(wild-world-render-test PRIVATE "${raid_snapshot}")
+  add_dependencies(wild-world-render-test wild-motion-packs)
+  add_test(NAME wild-raid-motion-test COMMAND wild-world-render-test --raid-motion
+    "${WILD_MOTION_DIR}" "${raid_snapshot}")
+  set_tests_properties(wild-raid-motion-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 60)
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"

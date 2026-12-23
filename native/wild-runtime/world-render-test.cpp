@@ -18,6 +18,7 @@
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
 #include "motion/project-palette.h"
+#include "animation/tests/raid-poses.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -679,6 +680,99 @@ void checkMotionStreaming(Resources &r, const WorldFrame &frame, const WorldCame
                 id, pendingFrames, worstUpdate, worstFrame, readyMs);
 }
 
+bool checkRaidRender(Resources &r, const std::filesystem::path &packs, const std::filesystem::path &snapshot,
+                     const std::filesystem::path &dir) {
+    try {
+        auto scene = wild::animation::loadRaidScene(snapshot);
+        wild::animation::RaidPoses poses(scene, packs);
+        if (poses.actors.size() != 6 || poses.reference.size() != 6)
+            return fail("raid expected six animals");
+        if (!dir.empty() && !std::filesystem::is_directory(dir))
+            return fail("raid capture directory missing", dir.u8string());
+        if (!r.renderer.load(scene.frame))
+            return fail("raid load", r.renderer.error);
+        std::uint64_t sequence = 0, after = 0;
+        for (int group = 0; group < 2; ++group) {
+            WorldCamera camera{};
+            camera.x = group == 0 ? 80.f : 78.5f;
+            camera.z = group == 0 ? 15.f : 33.f;
+            const float ground = scene.frame.heightAt(camera.x, camera.z);
+            if (!std::isfinite(ground))
+                return fail("raid camera outside terrain");
+            camera.y = ground + 1.3f;
+            camera.yaw = group == 0 ? .24f : -.21f;
+            camera.pitch = group == 0 ? .55f : .76f;
+            camera.distance = group == 0 ? 10.5f : 15.f;
+            std::vector<uint8_t> bare, direct, reference;
+            if (!r.renderer.update({}, scene.frame.night) || !capture(r, camera, bare, 0.f))
+                return fail("raid bare capture", r.renderer.error);
+            int pendingFrames = 0;
+            const auto start = Clock::now();
+            for (;;) {
+                if (!poses.publish(++sequence, true))
+                    return fail("raid palette publish");
+                const auto borrowed = poses.exchange.acquire();
+                if (!borrowed.batch)
+                    return fail("raid palette acquire");
+                struct Release {
+                    wild::motion::PaletteExchange &e;
+                    ~Release() { e.release(); }
+                } release{poses.exchange};
+                if (!wild::motion::projectPalette(borrowed, after, poses.actors.data(), poses.actors.size()))
+                    return fail("raid palette projection");
+                after = borrowed.sequence;
+                if (!r.renderer.update(poses.actors, scene.frame.night) || r.renderer.assetWarning())
+                    return fail("raid actor update", r.renderer.error);
+                const auto pending = r.renderer.pendingActors();
+                if (!capture(r, camera, direct, 0.f, borrowed.batch))
+                    return false;
+                if (!pending) {
+                    // With all models resident, isolate each actor's contribution in its own view.
+                    std::vector<uint8_t> pixels;
+                    for (std::size_t i = 0; i < poses.actors.size(); ++i) {
+                        const auto &row = scene.snapshot.at("raid").at("animals").at(i);
+                        if (row.at("status") != (group == 0 ? "attacking" : "entering"))
+                            continue;
+                        auto reduced = poses.actors;
+                        reduced.erase(reduced.begin() + i);
+                        if (!r.renderer.update(reduced, scene.frame.night) || r.renderer.pendingActors() ||
+                            r.renderer.assetWarning() || !capture(r, camera, pixels, 0.f, borrowed.batch))
+                            return fail("raid actor exclusion", r.renderer.error);
+                        const auto contribution = changed(direct, pixels);
+                        std::printf("RAID_ACTOR %s pixels=%zu\n", poses.actors[i].id.c_str(), contribution);
+                        if (!contribution)
+                            return fail("raid actor hidden", poses.actors[i].id);
+                    }
+                    if (!r.renderer.update(poses.actors, scene.frame.night) || r.renderer.pendingActors() ||
+                        r.renderer.assetWarning() || !capture(r, camera, pixels, 0.f, borrowed.batch) ||
+                        pixels != direct)
+                        return fail("raid capture unstable");
+                    break;
+                }
+                if (elapsedMs(start) > 10000)
+                    return fail("raid pending timeout");
+                if (pendingFrames == 0 && changed(bare, direct) == 0)
+                    return fail("raid marker absent");
+                ++pendingFrames;
+            }
+            if (!r.renderer.update(poses.reference, scene.frame.night) || r.renderer.pendingActors() ||
+                r.renderer.assetWarning() || !capture(r, camera, reference, 0.f))
+                return fail("raid reference capture", r.renderer.error);
+            const auto visible = changed(bare, direct);
+            if (direct != reference || visible < 100)
+                return fail("raid palette mismatch or invisible");
+            std::printf("RAID_DIRECT group=%d pending=%d visible=%zu identical=1\n", group, pendingFrames,
+                        static_cast<std::size_t>(visible));
+            if (!dir.empty() &&
+                !saveParityPng(dir, group == 0 ? "raid-attacking.png" : "raid-entering.png", direct))
+                return false;
+        }
+        return true;
+    } catch (const std::exception &error) {
+        return fail("raid render exception", error.what());
+    }
+}
+
 bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesystem::path& packs) {
     try {
         const char* base = SDL_GetBasePath();
@@ -963,6 +1057,16 @@ int main(int argc, char **argv) {
         if (!r.readback) {
             fail("readback");
             return 1;
+        }
+        if (argc >= 2 && std::strcmp(argv[1], "--raid-motion") == 0) {
+            if (argc != 4 && argc != 5)
+                return 1;
+            const auto directory = argc == 5 ? fs::u8path(argv[4]) : fs::path{};
+            if (!directory.empty() && !fs::is_directory(directory))
+                return 1;
+            const bool ok = checkRaidRender(r, fs::u8path(argv[2]), fs::u8path(argv[3]), directory);
+            r.renderer.close();
+            return ok ? 0 : 1;
         }
         if (const char *digDir = SDL_getenv("WG_DIG_CAPTURE_DIR")) {
             if (!*digDir || !checkDigCapture(r, fs::u8path(digDir))) return 1;

@@ -492,6 +492,12 @@ La prueba `wild-campaign-reference-test` usa `animalPose` de la web como referen
 
 Este uso compartido es válido para acciones ordinarias sin historial de impacto. Los animales con reacciones o caídas conservan su propio estado. El control de memoria cubre la ruta caliente de publicación y lectura, con los activos, los muestreadores y las tres reservas del intercambio ya creados.
 
+### Control de incursión sobre el terreno guardado
+
+`wild-raid-motion-test` descomprime el guardado de prueba `sabana712-blessed-millet` en la compilación. Reconstruye el terreno y las construcciones, usa el reloj del guardado y muestrea las poses a la altura de cada animal. El primer encuadre cubre tres ataques y el segundo tres entradas. El control de exclusión empieza cuando el renderer confirma la residencia. Repite la toma completa para comprobar estabilidad y exige que cada animal contribuya a la imagen. Se comparan las paletas de grupo en orden invertido con las individuales calculadas en C++.
+
+Para conservar las dos capturas se puede añadir un directorio existente como último argumento de `wild-world-render-test --raid-motion <packs> <snapshot.json> [directorio]`. Las lecturas síncronas de la GPU sirven para comparar imágenes. No miden la cadencia normal del juego.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
