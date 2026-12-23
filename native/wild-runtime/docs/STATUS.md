@@ -166,6 +166,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **89 · Inicio del derribo.** La preparación en C++ genera 14 cuerpos con sus cápsulas predeterminadas, 13 articulaciones, la velocidad de lanzamiento y el impulso angular. Pasaron 17 pruebas CTest. En las cinco especies la diferencia máxima respecto a los parámetros que el juego entrega a Rapier fue inferior a 2,21 × 10⁻¹⁴. El contador de `new` y `new[]` permaneció estable durante la preparación medida. El contraste termina antes del primer paso de simulación.
 
-**Siguiente lote.** Ajustar los volúmenes de colisión a la malla de cada animal. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
+**90 · Ajuste de colisiones.** Pasaron 18 pruebas CTest y los 70 ajustes de las cinco especies en reposo. El contraste procesó 137 093 muestras de las mallas reales. La diferencia máxima de geometría fue inferior a 1,12 × 10⁻¹⁶ y el contador de `new` y `new[]` permaneció estable durante el ajuste. El grupo mayor usó 100 256 bytes para el cálculo de cuantiles. Los grupos locales proceden de la referencia de desarrollo.
+
+**Siguiente lote.** Preparar los puntos de apoyo por modelo y deformarlos en C++ para ajustar las colisiones en movimiento. Después siguen la dinámica y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

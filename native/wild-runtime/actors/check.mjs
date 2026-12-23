@@ -1,3 +1,4 @@
+import {colliderSamples} from './collider-samples.mjs';
 import {launchSamples} from './launch-samples.mjs';
 import {bodySamples} from './body-samples.mjs';
 import {ragdollSamples} from './ragdoll-samples.mjs';
@@ -359,6 +360,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     ragdoll: ragdollSamples(asset, ref),
     bodies: bodySamples(asset, ref),
     launch: launchSamples(asset, ref),
+    colliders: colliderSamples(asset, species, config, ref),
     impacts: impactReferences(species),
     impactPoses: impactSamples(asset, species, config, ref),
     boneNames: bones.map((node) => nodes[node].name),

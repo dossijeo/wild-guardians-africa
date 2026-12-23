@@ -356,6 +356,12 @@ La compilación obtiene los 14 segmentos del catálogo de caídas. `bindLinks` r
 
 El control de desarrollo registra las llamadas del juego a un doble numérico de Rapier. Compara los parámetros de creación e impulso para una pose de marcha con origen desplazado, además de casos sintéticos de dirección vertical y entradas inválidas. La dinámica y los contactos quedan fuera de este control.
 
+### Ajuste de volúmenes de colisión
+
+`fitCollider` recibe puntos locales de un segmento y un espacio de trabajo reutilizable de un `double` por muestra. Calcula el centro y las dimensiones de la cápsula por cuantiles. Si hay menos de ocho puntos devuelve una forma vacía para conservar la cápsula predeterminada. `selectHull` identifica los puntos extremos en 96 direcciones precalculadas y conserva el primer índice en caso de empate. En grupos de 128 puntos o más comparte las cotas de cada bloque de 32 entre todas las direcciones.
+
+Los índices resultantes se refieren al grupo de entrada. Hay que copiar las coordenadas elegidas antes de reutilizar ese grupo. El contraste incluye selección exhaustiva en grupos sintéticos y comparación con las coordenadas de la referencia de desarrollo en las cinco mallas en reposo. El tamaño del espacio de cuantiles excluye los puntos de entrada y la geometría de salida.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
