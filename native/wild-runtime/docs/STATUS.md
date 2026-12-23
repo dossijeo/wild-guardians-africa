@@ -266,6 +266,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **139 · Nuevo golpe al levantarse.** En las cinco especies se mantuvieron exactamente las matrices durante un segundo golpe a mitad de recuperación. El león también conservó la pose tras agotar el tiempo de giro y entrar en la subida alternativa. Ambas vías llegaron al final. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
 
-**Siguiente lote.** Coordinar hasta tres animales con presupuesto de pasos compartido y publicar las poses al consumidor gráfico.
+**140 · Presupuesto compartido de física.** En cada especie, tres instancias se turnaron para consumir 18 pasos con un límite de uno por llamada. Al terminar tenían las mismas matrices que el control sin esa restricción. Se rechazó publicar con pasos pendientes y el lector conservó sus datos durante otras publicaciones. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
+
+**Siguiente lote.** Verificar en D3D12 tres especies simultáneas y un nuevo impacto.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

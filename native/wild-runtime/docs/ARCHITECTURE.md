@@ -620,6 +620,10 @@ El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::
 
 `relaunch` toma la postura de la recuperación en el paso de simulación confirmado. Reutiliza el espacio del lanzamiento anterior para ajustar las formas de colisión y vincula los cuerpos a la pose actual. Reinicia la subida y mantiene los pasos acumulados y el resto fraccionario. La operación se verifica con golpes controlados y sin llamadas observadas a `new` durante el ciclo. Los cambios siguen dentro del componente en pruebas. La campaña sigue resolviendo su propia física.
 
+### Planificación de tres impactos independientes
+
+`ImpactGroup` toma prestadas hasta tres instancias ya preparadas. Un solo productor distribuye los pasos a 60 Hz por turnos y conserva la deuda. `publishImpacts` solo publica instancias válidas y sincronizadas con el mismo tiempo confirmado. Reutiliza una zona temporal para la proyección y copia cada fila al espacio libre de `PaletteExchange`. El consumidor conserva su préstamo sin que la física consulte el estado de la GPU. Las pruebas no detectaron llamadas a `new` tras la preparación. El presupuesto limita pasos, no fija el coste en milisegundos. Todavía no hay colisiones físicas entre las instancias.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

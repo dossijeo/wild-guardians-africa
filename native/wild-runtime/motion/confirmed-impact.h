@@ -85,6 +85,7 @@ class ConfirmedImpact {
         since_ = lastElapsed_ = lastHitConfirmation_ = 0;
         elapsedNs_ = 0;
     }
+    double confirmedAt() const noexcept { return lastElapsed_; }
     bool active() const noexcept { return active_; }
     const ImpactSequence &sequence() const noexcept { return sequence_; }
 };
