@@ -630,6 +630,10 @@ El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::
 
 En una ejecución de Windows Release se procesaron 1 603 pasos en 1 137 llamadas de hasta dos pasos. El percentil 95 de `ImpactGroup::update` fue 0,801 ms y el máximo 1,253 ms. La medición excluye preparar recursos, publicar, dibujar y leer píxeles. Los objetos directos ocupaban 156 208 bytes como mínimo, sin contar almacenamiento dinámico ni GPU. Estas cifras no miden el tiempo de cuadro ni la memoria de una partida.
 
+### Publicación conjunta de animación y física
+
+`publishScenePoses` toma filas de campaña y un grupo de impactos sincronizado. Copia la postura de cada animal antes de reutilizar el muestreador de su especie. Después proyecta los cuerpos con la misma zona temporal. El lote se publica en una sola operación. Si falta espacio, hay identidades repetidas o quedan pasos pendientes, se conserva la publicación anterior y se puede reintentar sin consumir la secuencia. Las pruebas no detectaron llamadas a `new` durante la publicación tras preparar los recursos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -21,6 +21,8 @@
 #include "confirmed-impact-check.h"
 #include "reimpulse-check.h"
 #include "impact-group-check.h"
+#include "scene-poses-check.h"
+#include "scene-cancel-check.h"
 #include "impact-publish-check.h"
 #include "reimpact-roll-check.h"
 #include "relaunch-time-check.h"
@@ -77,6 +79,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     animation::checkRelaunchTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactRoll(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpactTime(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
+    animation::checkScenePoses(asset, colliders, recovery, recoverySupport, support, pose, hit, terrain);
+    animation::checkSceneCancel(asset, colliders, recovery, recoverySupport, support, pose, hit, terrain);
     animation::checkImpactGroup(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkImpactPublish(asset, colliders, recovery, recoverySupport, pose, hit, terrain);
     animation::checkReimpulse(asset, colliders, recovery, pose, hit, terrain);
