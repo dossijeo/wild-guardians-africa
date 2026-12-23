@@ -17,6 +17,7 @@
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/recovery-actors.h"
 #include "animation/tests/recovery-continuity.h"
+#include "motion/palette-exchange.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -103,13 +104,14 @@ bool fail(const char *where, const std::string &detail = {}) {
     std::fprintf(stderr, "ERROR %s: %s\n", where, detail.empty() ? SDL_GetError() : detail.c_str());
     return false;
 }
-SDL_GPUCommandBuffer *render(Resources &r, const WorldCamera &camera, float seconds) {
+SDL_GPUCommandBuffer *render(Resources &r, const WorldCamera &camera, float seconds,
+                             const wild::motion::PaletteBatch *poses = nullptr) {
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(r.gpu);
     if (!cmd) {
         fail("command buffer");
         return nullptr;
     }
-    if (!r.renderer.prepare(cmd, camera, int(W), int(H), seconds)) {
+    if (!r.renderer.prepare(cmd, camera, int(W), int(H), seconds, poses)) {
         SDL_CancelGPUCommandBuffer(cmd);
         fail("prepare mundo", r.renderer.error);
         return nullptr;
@@ -192,8 +194,9 @@ bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
                 size_t(times.end() - std::upper_bound(times.begin(), times.end(), 1000. / 30)));
     return true;
 }
-bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f) {
-    auto *cmd = render(r, camera, seconds);
+bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f,
+             const wild::motion::PaletteBatch *poses = nullptr) {
+    auto *cmd = render(r, camera, seconds, poses);
     if (!cmd)
         return false;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
@@ -689,6 +692,62 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                         if (!saveParityPng(folder, std::string(id) + "-recovery-" + names[i] + ".png", images[i]))
                             throw std::runtime_error(std::string("Recovery PNG failed: ") + id);
                 }
+                // Reorder the second batch to catch confusion between actor and joint offsets.
+                auto verifyExternal = [&](const auto &source, bool pair) {
+                    const auto joints = asset.rig.jointCount();
+                    const auto count = source.size();
+                    auto external = source;
+                    std::vector<wild::motion::ActorPalette> rows(count);
+                    std::vector<wild::motion::JointMatrix> storage(count * joints);
+                    for (size_t i = 0; i < count; ++i) {
+                        const auto &src = source[i];
+                        if (src.bones.size() != joints * 16)
+                            throw std::runtime_error("Invalid source palette");
+                        auto *matrices = storage.data() + i * joints;
+                        std::memcpy(matrices, src.bones.data(), joints * sizeof(*matrices));
+                        const auto index = pair ? count - 1 - i : i;
+                        rows[index] = {100 + i, {src.x, src.y, src.z}, matrices, joints};
+                        external[i].bones.clear();
+                        external[i].clip.clear();
+                        external[i].motionId = 100 + i;
+                        external[i].motionIndex = Uint32(index);
+                    }
+                    wild::motion::PaletteExchange exchange(count, count * joints);
+                    if (!exchange.publish(1, rows.data(), count))
+                        throw std::runtime_error("Palette publish failed");
+                    const auto borrowed = exchange.acquire();
+                    if (!borrowed.batch || borrowed.sequence != 1)
+                        throw std::runtime_error("Palette acquire failed");
+                    struct Release {
+                        wild::motion::PaletteExchange &e;
+                        ~Release() { e.release(); }
+                    } release{exchange};
+                    std::vector<uint8_t> pixels;
+                    if (pair) {
+                        std::vector<uint8_t> expected;
+                        if (!r.renderer.update({source[0], source[1]}, frame.night) ||
+                            !capture(r, close, expected))
+                            throw std::runtime_error("Two-actor reference capture failed");
+                        for (const auto *second : std::array<const WorldActor *, 2>{&external[1], &source[1]}) {
+                            if (!r.renderer.update({external[0], *second}, frame.night) ||
+                                !capture(r, close, pixels, 0.f, borrowed.batch) || pixels != expected)
+                                throw std::runtime_error("External pair or mixed palette differs");
+                        }
+                    } else {
+                        for (size_t i = 0; i < count; ++i)
+                            if (!r.renderer.update({external[i]}, frame.night) ||
+                                !capture(r, close, pixels, 0.f, borrowed.batch) || pixels != images[i])
+                                throw std::runtime_error("External recovery palette differs");
+                    }
+                };
+                verifyExternal(recoveryActors, false);
+                std::array<WorldActor, 2> pair{recoveryActors[1], recoveryActors[4]};
+                pair[0].id += "-a";
+                pair[1].id += "-b";
+                pair[0].x -= 1.f;
+                pair[1].x += 1.f;
+                verifyExternal(pair, true);
+                std::printf("PALETTE %s six poses, reversed pair and mixed pair identical\n", id);
             }
         }
         return true;

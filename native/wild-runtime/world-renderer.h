@@ -6,6 +6,8 @@
 #include <filesystem>
 #include "world-frame.h"
 
+namespace wild::motion { class PaletteBatch; }
+
 // CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
 struct WorldPreparedAssets;
 class GuardianGestureBank;
@@ -55,7 +57,8 @@ class WorldRenderer {
     size_t pendingActors() const;
     bool assetWarning() const;
     void effects(const std::vector<WorldEffect> &);
-    bool prepare(SDL_GPUCommandBuffer *, const WorldCamera &, int w, int h, float elapsed);
+    bool prepare(SDL_GPUCommandBuffer *, const WorldCamera &, int w, int h, float elapsed,
+                 const wild::motion::PaletteBatch* poses = nullptr);
     void draw(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, int w, int h);
     void close();
     void release();

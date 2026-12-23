@@ -22,6 +22,8 @@ struct WorldActor {
     std::string id, model, clip;
     float x = 0, y = 0, z = 0, yaw = 0, time = 0, scale = 1, recoveryExit = 0;
     std::vector<float> bones; // column-major palette while the physics rig owns the pose
+    uint64_t motionId = 0;
+    uint32_t motionIndex = 0;
 };
 struct WorldEffect {
     std::string kind;

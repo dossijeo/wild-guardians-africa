@@ -3,6 +3,7 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "motion/render-palette.h"
 #include "world-shaders.h"
 #include "defense-effects.h"
 #include "vortex-shaders.h"
@@ -742,7 +743,7 @@ struct WorldRenderer::Impl {
     SDL_GPUTransferBuffer *liveBonesTransfer = nullptr;
     Uint32 liveBonesCapacity = 0;
     std::vector<Uint32> liveBonesOffsets;
-    bool prepareLiveBones(SDL_GPUCommandBuffer *);
+    bool prepareLiveBones(SDL_GPUCommandBuffer *, const wild::motion::PaletteBatch *);
     std::vector<size_t> visibleActors;
     WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
     SDL_GPUViewport guideViewport{};
@@ -2401,7 +2402,8 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
     std::unordered_set<std::string> ids;
     for (const auto &a : actors)
         if (a.id.empty() || !ids.insert(a.id).second || !models.count(a.model) ||
-            (a.clip.empty() && a.bones.empty()) || !finite(a.x) || !finite(a.y) || !finite(a.z) ||
+            (a.clip.empty() && a.bones.empty() && !a.motionId) ||
+            (a.motionId && !wild::motion::isPaletteAnimal(a)) || !finite(a.x) || !finite(a.y) || !finite(a.z) ||
             !finite(a.yaw) || !finite(a.time) || a.time < 0 || !finite(a.scale) || a.scale <= 0 ||
             !finite(a.recoveryExit) || a.recoveryExit < 0 || a.recoveryExit > 1) {
             error = "Actor de mundo inválido";
@@ -2413,7 +2415,8 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         if (asset == impl->actorAssets.end())
             continue;
         const auto &package = asset->second->data;
-        const auto *selected = a.bones.empty() ? actorClip(package, a.model, a.clip) : &package.clips.front();
+        const auto *selected = (a.bones.empty() && !a.motionId) ? actorClip(package, a.model, a.clip)
+                                                               : &package.clips.front();
         if (!selected) {
             error = "Animación no disponible: " + a.model + "/" + a.clip;
             return false;
@@ -2495,11 +2498,26 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
     error.clear();
     return true;
 }
-bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd) {
+bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild::motion::PaletteBatch *poses) {
     liveBonesOffsets.assign(worldActors.size(), 0);
-    uint64_t total = 0;
+    bool external = false;
     for (size_t i = 0; i < worldActors.size(); ++i) {
-        liveBonesOffsets[i] = Uint32(total / 4);
+        const auto &a = worldActors[i];
+        if (!a.motionId) continue;
+        const auto found = actorAssets.find(a.model);
+        if (found == actorAssets.end()) continue;
+        const auto &clips = found->second->data.clips;
+        std::uint32_t offset = 0;
+        if (clips.empty() || !wild::motion::resolveRenderPalette(a, poses, clips.front().bones.size(), offset))
+            return SDL_SetError("Paleta externa de animal inválida");
+        liveBonesOffsets[i] = offset;
+        external = true;
+    }
+    if (external && (!poses || poses->used() > 1024ull * 1024))
+        return SDL_SetError("Paletas físicas demasiado grandes");
+    uint64_t total = external ? uint64_t(poses->used()) * 16 : 0;
+    for (size_t i = 0; i < worldActors.size(); ++i) {
+        if (!worldActors[i].motionId) liveBonesOffsets[i] = Uint32(total / 4);
         total += worldActors[i].bones.size();
     }
     portraitOffset = Uint32(total / 4);
@@ -2536,6 +2554,10 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd) {
     if (!mapped)
         return false;
     size_t at = 0;
+    if (external) {
+        std::memcpy(mapped, poses->data(), poses->used() * sizeof(wild::motion::JointMatrix));
+        at = poses->used() * 16;
+    }
     for (const auto &a : worldActors) {
         if (!a.bones.empty()) {
             std::memcpy(mapped + at, a.bones.data(), a.bones.size() * sizeof(float));
@@ -2628,8 +2650,8 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             const size_t actorIndex = portrait ? 0 : visibleActors[i];
             const auto &entity = portrait ? guide : worldActors[actorIndex];
             auto &asset = *actorAssets.at(entity.model);
-            const auto *clip = entity.bones.empty() ? actorClip(asset.data, entity.model, entity.clip)
-                                                    : &asset.data.clips.front();
+            const bool live = entity.motionId || !entity.bones.empty();
+            const auto *clip = live ? &asset.data.clips.front() : actorClip(asset.data, entity.model, entity.clip);
             const bool person = entity.model == "olderMale" || entity.model == "olderFemale" ||
                                 entity.model == "youngMale" || entity.model == "youngFemale";
             double time = entity.clip == "idle" && !person ? 0 : double(entity.time);
@@ -2646,7 +2668,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             const double span = clip->times[b] - clip->times[a];
             const float fraction = float(std::clamp((time - clip->times[a]) / span, 0.0, 1.0));
             const Uint32 stride = Uint32((clip->bones.size() + clip->attachments.size()) * 4);
-            SDL_GPUBuffer *palette = entity.bones.empty() ? asset.matrices : liveBones;
+            SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK
             const bool talking = facialSample && asset.face && (portrait || entity.id == "tutorial-guide");
             if (talking) {
@@ -2662,7 +2684,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     continue;
                 Uint32 attachment = 0;
                 if (!mesh.rigged) {
-                    if (!entity.bones.empty())
+                    if (live)
                         continue; // la paleta física de animales no incluye accesorios
                     auto found =
                         std::find(clip->attachments.begin(), clip->attachments.end(), mesh.attachment);
@@ -2689,7 +2711,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 pose.offsets[3] = attachment;
                 pose.offsets2[0] = clip->baseFloat4 + (hi * clip->frames + Uint32(a)) * stride;
                 pose.offsets2[1] = clip->baseFloat4 + (hi * clip->frames + Uint32(b)) * stride;
-                if (!entity.bones.empty()) {
+                if (live) {
                     pose.timing[1] = pose.timing[2] = 0;
                     const auto offset = portrait ? portraitOffset : liveBonesOffsets[actorIndex];
                     pose.offsets[0] = pose.offsets[1] = offset;
@@ -2789,7 +2811,8 @@ void WorldRenderer::release() {
     }
 }
 
-bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, int w, int h, float elapsed) {
+bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, int w, int h, float elapsed,
+                            const wild::motion::PaletteBatch *poses) {
     if (!impl || !impl->loaded || !cmd || w <= 0 || h <= 0 || !finite(elapsed) || !finite(cam.x) ||
         !finite(cam.y) || !finite(cam.z) || !finite(cam.yaw) || !finite(cam.pitch) || !finite(cam.distance) ||
         cam.distance <= 0) {
@@ -2812,7 +2835,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    if (!p.defensePrepare(cmd) || !p.prepareLiveBones(cmd)) {
+    if (!p.defensePrepare(cmd) || !p.prepareLiveBones(cmd, poses)) {
         error = SDL_GetError();
         return false;
     }

@@ -462,6 +462,12 @@ En una ejecución Release, la preparación de diez instancias y sus lanzamientos
 
 En el control `--crowd` cada lote de diez animales contiene 32 896 bytes de matrices. El intercambio, la copia de destino y la instrumentación solicitaron en conjunto 140 216 bytes durante la preparación. El control de frecuencia de lectura usa un solo hilo para reproducir los retrasos de forma determinista. Compara los resúmenes de cada paso contra la ejecución sin publicación. Una prueba separada usa dos hilos y valida la integridad de cada lote adquirido y la llegada de la última secuencia.
 
+### Entrega de matrices a SDL_GPU
+
+Un animal puede indicar una fila de la paleta mediante `WorldActor::motionIndex` y una identidad no nula en `motionId`. La posición se expresa en el origen de la fila, con escala unidad y giro ya incorporado en las matrices. El actor deja `bones` vacío. Para cada modelo residente, `prepare` comprueba identidad, índice, origen y número de articulaciones antes de copiar matrices. Si aún no hay modelos residentes que usen la paleta, omite esa copia.
+
+El lector mantiene el préstamo de `PaletteExchange` hasta que termina `WorldRenderer::prepare`. El renderer no guarda el puntero. Copia el lote completo una vez al principio del búfer mapeado y coloca después las paletas individuales y la del guía. Los desplazamientos del shader se expresan en unidades de cuatro flotantes. La capacidad conjunta se limita a 64 MiB. La ruta es optativa y aún requiere que quien llama sincronice los metadatos de los actores y la secuencia del lote.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

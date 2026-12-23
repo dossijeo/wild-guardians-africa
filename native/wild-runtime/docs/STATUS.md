@@ -200,6 +200,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **106 · Entrega de poses a un lector independiente.** Los diez animales produjeron las mismas paletas en los 393 pasos con el lector ausente hasta el final, leyendo cada siete pasos o leyendo siempre. El intercambio no hizo llamadas a `new` ni `new[]` durante las secuencias medidas. Con lectura continua, el percentil 95 fue de 5,2 µs para publicar el grupo y 1,9 µs para adquirirlo y copiarlo en CPU. Pasaron 35 pruebas de CTest, incluido el control concurrente de 30 000 publicaciones, y se conservaron los hashes de las 75 capturas. La transferencia medida aún no incluye la GPU.
 
-**Siguiente lote.** Entregar el lote de matrices directamente al búfer de transferencia de SDL y comparar el resultado con la ruta de paletas individuales en D3D12.
+**107 · Paletas directamente a SDL_GPU.** El renderer puede recibir en C++ las matrices de varios animales en una sola copia al búfer de transferencia. En D3D12, las seis poses de cada una de las cinco especies dieron exactamente los mismos píxeles que con paletas individuales. También coincidieron las parejas con filas invertidas y las que mezclaban ambas rutas. Pasaron 38 pruebas de CTest, incluidos el arranque y la entrada del ejecutable, y se conservaron los hashes de 75 capturas. El ensayo prepara los datos a partir de poses de referencia. La campaña sigue usando su ruta habitual.
+
+**Siguiente lote.** Publicar las poses directamente desde la recuperación física de C++ y comprobar que el dibujo conserva su identidad al saltar fotogramas o esperar un modelo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
