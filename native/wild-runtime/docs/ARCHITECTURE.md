@@ -660,6 +660,10 @@ Con `WG_ROLL_CAPTURE_DIR` y `WG_EXIT_CAPTURE_DIR` en directorios vacíos distint
 
 `sampleAndPublishScenePoses` obtiene la pose local del mismo muestreador que validó la fila ordinaria. Cada `ExitBlend` prepara el resultado en sus buffers de trabajo. El productor confirma los cambios al entregar el lote al intercambio de paletas y los cancela si se rechaza una fila. Una preparación ajena se conserva. El lector solo consume la copia del lote. La prueba compara el número de consultas de altura para dos transiciones y un animal ordinario con el de tres muestras individuales, incluida la recuperación tras un fallo de la última fila.
 
+### Cálculo de la cadena hasta la cadera
+
+`HipChain` guarda una vez los índices de los antecesores de la cadera. La transición recorre esa cadena para obtener el destino y el padre de la pose mezclada. Solo genera la paleta completa tras la corrección. La prueba `wild-impact-launch-test` con `WG_EXIT_BENCH=1` mide 15 lotes de 100 muestras intermedias por especie después de 20 de calentamiento. En una comparación local de Release contra b9564e933, la mediana en µs por muestra pasó de 8,51 a 6,23 en jabalí, de 30,48 a 19,54 en león, de 28,41 a 19,45 en rinoceronte, de 8,93 a 6,29 en hiena y de 24,33 a 16,04 en búfalo. El contador de `new` se mantuvo en cero. La prueba no mide la duración del cuadro del juego.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

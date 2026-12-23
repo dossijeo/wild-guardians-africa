@@ -284,6 +284,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **148 · Una muestra por animal durante el retorno.** Se elimina el segundo muestreo de locomoción y su espacio de trabajo en la ruta conjunta. Si se rechaza una fila, las transiciones conservan el tiempo y la pose publicados. Pasaron 53 pruebas en Release, 130 capturas de referencia y la vista de incursión. Los 64 lotes de la prueba de incursión mantienen el enlace de 0,30 s. La mejora del tiempo total de cuadro sigue sin cuantificar.
 
-**Siguiente lote.** Medir y reducir el trabajo de cálculo de matrices para la cadera durante la transición.
+**149 · Cálculo parcial de la cadera.** En esta máquina la mediana del coste de una muestra de transición bajó entre un 26,8 % y un 35,9 % según la especie. Coincidieron las sumas de comprobación y los 280 nodos contrastados con el cálculo completo. Pasaron 53 pruebas en Release, 130 capturas de referencia y la vista de incursión. Los porcentajes corresponden solo a la mezcla de poses.
+
+**Siguiente lote.** Medir por etapa el coste de las 64 publicaciones del control de incursión y localizar los picos.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

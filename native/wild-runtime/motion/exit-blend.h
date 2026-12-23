@@ -2,6 +2,7 @@
 #include "../animation/motion-asset.h"
 #include "../physics/impact-rotation.h"
 #include "local-rotation.h"
+#include "hip-chain.h"
 #include "matrix.h"
 #include <algorithm>
 #include <array>
@@ -16,7 +17,8 @@ namespace wild::motion {
 class ExitBlend {
     const animation::Rig &rig_;
     std::string_view species_;
-    std::size_t hip_ = 0, node_ = 0;
+    std::size_t hip_, node_;
+    HipChain chain_;
     std::vector<Transform> source_, working_, published_;
     std::vector<Matrix> world_;
     std::vector<JointMatrix> workingPalette_, publishedPalette_;
@@ -86,32 +88,33 @@ class ExitBlend {
         return true;
     }
 
-  public:
-    explicit ExitBlend(const animation::MotionAsset &asset)
-        : rig_(asset.rig), species_(asset.species), source_(rig_.boneCount()), working_(rig_.boneCount()),
-          published_(rig_.boneCount()), world_(rig_.nodeCount()), workingPalette_(rig_.jointCount()),
-          publishedPalette_(rig_.jointCount()) {
-        std::size_t found = 0;
-        for (std::size_t i = 0; i < asset.boneNames.size(); i++) {
+    static std::size_t findHip(const animation::MotionAsset &asset) {
+        std::size_t found = 0, index = 0;
+        for (std::size_t i = 0; i < asset.boneNames.size(); ++i) {
             std::string_view n = asset.boneNames[i];
             if (n == "Hips" || n == "mixamorigHips" || n == "mixamorig:Hips" || n == "mixamorig_Hips") {
-                hip_ = i;
-                found++;
+                index = i;
+                ++found;
             }
         }
-        if (found != 1 || hip_ >= source_.size())
+        if (found != 1 || index >= asset.rig.boneCount())
             throw std::invalid_argument("Missing exit hip");
-        std::size_t b = 0;
-        bool located = false;
-        for (std::size_t i = 0; i < rig_.nodes().size(); i++)
-            if (rig_.nodes()[i].bone && b++ == hip_) {
-                node_ = i;
-                located = true;
-                break;
-            }
-        if (!located)
-            throw std::invalid_argument("Missing exit hip node");
+        return index;
     }
+    static std::size_t findNode(const animation::Rig &rig, std::size_t hip) {
+        std::size_t bone = 0;
+        for (std::size_t i = 0; i < rig.nodes().size(); ++i)
+            if (rig.nodes()[i].bone && bone++ == hip)
+                return i;
+        throw std::invalid_argument("Missing exit hip node");
+    }
+
+  public:
+    explicit ExitBlend(const animation::MotionAsset &asset)
+        : rig_(asset.rig), species_(asset.species), hip_(findHip(asset)), node_(findNode(rig_, hip_)),
+          chain_(rig_, node_), source_(rig_.boneCount()), working_(rig_.boneCount()),
+          published_(rig_.boneCount()), world_(rig_.nodeCount()), workingPalette_(rig_.jointCount()),
+          publishedPalette_(rig_.jointCount()) {}
     ExitBlend(const ExitBlend &) = delete;
     ExitBlend &operator=(const ExitBlend &) = delete;
     bool start(std::uint64_t id, const PoseView &source, double since, double duration = .3) noexcept {
@@ -152,13 +155,14 @@ class ExitBlend {
             !blend(sourceModel_, target.model, weight, nextModel))
             return false;
         if (t > 0 && t < 1) {
-            if (!evaluate(target))
+            Matrix targetParent{}, targetWorld{};
+            if (!chain_.evaluate(target, targetParent, targetWorld))
                 return false;
-            const auto &m = world_[node_].v;
+            const auto &m = targetWorld.v;
             const physics::Point targetHip{m[12] + target.root.v[0], m[13] + target.root.v[1],
                                            m[14] + target.root.v[2]};
             physics::Quaternion targetQ{}, worldQ{};
-            if (!localRotation(world_[node_], targetQ) ||
+            if (!localRotation(targetWorld, targetQ) ||
                 !physics::impact_rotation_detail::slerp(initialRotation_, targetQ, weight, worldQ))
                 return false;
             physics::Point hip{};
@@ -168,11 +172,9 @@ class ExitBlend {
                 if (!blend(source_[i], target.bones[i], weight, working_[i]))
                     return false;
             PoseView blended{nextRoot, nextModel, working_.data(), working_.size()};
-            if (!evaluate(blended))
+            Matrix parentWorld{}, blendedWorld{};
+            if (!chain_.evaluate(blended, parentWorld, blendedWorld))
                 return false;
-            const int parent = rig_.nodes()[node_].parent;
-            const Matrix parentWorld = parent < 0 ? multiply(compose(nextRoot, true), compose(nextModel))
-                                                  : world_[std::size_t(parent)];
             physics::Point relative{hip[0] - nextRoot.v[0], hip[1] - nextRoot.v[1], hip[2] - nextRoot.v[2]},
                 local{};
             physics::Quaternion parentQ{};
