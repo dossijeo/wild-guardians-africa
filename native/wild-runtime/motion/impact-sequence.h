@@ -19,6 +19,7 @@ class ImpactSequence {
     physics::FixedStep clock_{};
     ImpactPhase phase_ = ImpactPhase::empty;
     bool generic_ = false;
+    double lastHitAt_ = 0;
     std::uint64_t id_ = 0, ticks_ = 0;
     unsigned fallTicks_ = 0, rollTicks_ = 0, riseTicks_ = 0;
     bool fail() noexcept {
@@ -37,7 +38,23 @@ class ImpactSequence {
         reset();
         if (!id || !launch_.prepare(standing, hit, heading) || !fall_.start(standing, launch_))
             return fail();
+        lastHitAt_ = hit.at;
         id_ = id;
+        phase_ = ImpactPhase::falling;
+        return true;
+    }
+    bool reimpulse(std::uint64_t id, const physics::Hit &hit) noexcept {
+        if (!id || id != id_ || (phase_ != ImpactPhase::falling && phase_ != ImpactPhase::rolling) ||
+            clock_.pending() != 0 || !std::isfinite(hit.at) || hit.at <= lastHitAt_)
+            return false;
+        const auto &source = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
+        if (!fall_.reimpulse(source, hit)) {
+            // A data rejection keeps the existing view; internal failures clear it.
+            if (!fall_.standing().bones)
+                return fail();
+            return false;
+        }
+        lastHitAt_ = hit.at;
         phase_ = ImpactPhase::falling;
         return true;
     }
@@ -184,6 +201,7 @@ class ImpactSequence {
         clock_ = physics::FixedStep{};
         phase_ = ImpactPhase::empty;
         generic_ = false;
+        lastHitAt_ = 0;
         id_ = ticks_ = 0;
         fallTicks_ = rollTicks_ = riseTicks_ = 0;
     }

@@ -262,6 +262,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **137 · Segundo impulso en caída.** Las cinco especies recibieron un impulso de otra dirección después de 12 pasos. Conservaron las matrices y la posición de los 14 cuerpos en el instante del golpe y continuaron al paso siguiente. Pasaron 53 CTest y los 105 controles gráficos más la vista de incursión.
 
-**Siguiente lote.** Enlazar los golpes sucesivos con la secuencia de caída y giro y el reloj confirmado.
+**138 · Otro golpe durante el giro.** Las cinco especies volvieron a caer sin cambiar una sola matriz en el instante del segundo golpe y completaron la recuperación. El reloj conservó la fracción de paso y dos cadencias produjeron la misma postura en caída. Pasaron 53 CTest y los controles de 105 imágenes y la vista de incursión.
+
+**Siguiente lote.** Relanzar desde la recuperación normal y la alternativa con la postura actual.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

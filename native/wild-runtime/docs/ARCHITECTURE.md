@@ -612,6 +612,10 @@ Al abrir una sesión de diagnóstico con `nativeAnimals:1` y `traceImpact:1`, el
 
 El primer lanzamiento y los siguientes comparten `prepareImpulse`. `ImpactFall::reimpulse` usa la masa del perfil, reemplaza la velocidad lineal de los 14 cuerpos y suma el impulso angular a la pelvis con la inercia en su orientación actual. Conserva el esqueleto y reinicia el contador de reposo. Se comprueba la entrada completa antes de aplicar cambios. La prueba rechaza tanto intensidad no finita como orientación inválida del último cuerpo y no registra llamadas a `new` tras construir la instancia. Es una prueba de componente con un segundo golpe controlado.
 
+### Golpes sucesivos en una secuencia física
+
+`ImpactSequence` toma los cuerpos de la fase activa, conserva los pasos acumulados y rechaza los golpes repetidos, de otro actor o anteriores al último impulso. Antes de aplicar el golpe, el llamador debe consumir los pasos pendientes. `ConfirmedImpact` exige que la hora de confirmación coincida con la última actualización y permite hasta 10 ns de redondeo en la hora del golpe. Una orden inválida mantiene la pose. Un retroceso del reloj de simulación en `update` sigue invalidándola. Son pruebas de secuencia independientes de la campaña.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

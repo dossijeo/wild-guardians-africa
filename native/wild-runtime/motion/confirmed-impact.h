@@ -8,7 +8,7 @@ namespace wild::motion {
 // Visual diagnostics follow confirmed absolute time; no wall clock is sampled.
 class ConfirmedImpact {
     ImpactSequence sequence_;
-    double since_ = 0, lastElapsed_ = 0;
+    double since_ = 0, lastElapsed_ = 0, lastHitConfirmation_ = 0;
     std::int64_t elapsedNs_ = 0;
     bool active_ = false;
     bool invalidate() noexcept {
@@ -30,7 +30,7 @@ class ConfirmedImpact {
         if (!id || !std::isfinite(since) || since < 0 || !std::isfinite(heading) ||
             !sequence_.start(id, standing, hit, heading))
             return invalidate();
-        since_ = lastElapsed_ = since;
+        since_ = lastElapsed_ = lastHitConfirmation_ = since;
         elapsedNs_ = 0;
         active_ = true;
         return true;
@@ -56,10 +56,25 @@ class ConfirmedImpact {
         lastElapsed_ = elapsed;
         return true;
     }
+    bool reimpulse(std::uint64_t id, const physics::Hit &hit, double confirmedAt) noexcept {
+        // Use the exact time from update. The cue and confirmation can come
+        // from separate clocks with small differences in accumulated rounding.
+        if (!active_ || !std::isfinite(confirmedAt) || confirmedAt != lastElapsed_ ||
+            confirmedAt <= lastHitConfirmation_ || hit.at <= lastHitConfirmation_ ||
+            hit.at > confirmedAt + 1e-8)
+            return false;
+        if (!sequence_.reimpulse(id, hit)) {
+            if (sequence_.phase() == ImpactPhase::failed)
+                return invalidate();
+            return false;
+        }
+        lastHitConfirmation_ = confirmedAt;
+        return true;
+    }
     void release() noexcept {
         sequence_.reset();
         active_ = false;
-        since_ = lastElapsed_ = 0;
+        since_ = lastElapsed_ = lastHitConfirmation_ = 0;
         elapsedNs_ = 0;
     }
     bool active() const noexcept { return active_; }
