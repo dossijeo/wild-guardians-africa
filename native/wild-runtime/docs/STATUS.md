@@ -194,6 +194,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **103 · Contactos durante la recuperación.** Las cinco especies se separaron de una pared y de la caja de otra bestia en el último fotograma de recuperación, sobre plano y pendiente. Se verificaron el apoyo tras el desplazamiento, la conservación de la separación al desaparecer el vecino y el reintento tras fallar una consulta de altura. Pasaron 33 pruebas de CTest y la prueba con los modelos reales. No se detectaron llamadas a `new` ni `new[]` en la secuencia medida. Los diez bancos de apoyo y recuperación previos conservaron sus hashes. Falta medir el coste con varias bestias y ver las poses en pantalla.
 
-**Siguiente lote.** Mostrar la caída y la recuperación de las cinco especies con las paletas nativas en D3D12 y revisar la continuidad visual.
+**104 · Recuperación en D3D12.** El control optativo dibujó seis estados de cada especie sobre terreno de Sabana. La última imagen de la caída y la primera de la recuperación coincidieron byte por byte en los cinco casos. Repetir la muestra de 0,65 s también produjo la misma imagen. Se revisaron 25 capturas nuevas y las 50 anteriores conservaron sus hashes. Pasaron 33 pruebas de CTest y los controles con modelos reales. Este resultado cubre instantes concretos. Falta medir la reproducción continua con varios animales y el coste por fotograma.
+
+**Siguiente lote.** Medir el tiempo y las asignaciones al simular varias caídas y recuperaciones simultáneas sin renderizador.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

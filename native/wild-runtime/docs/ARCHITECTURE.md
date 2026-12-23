@@ -442,6 +442,12 @@ El resultado separa los errores de entrada de los contactos que siguen sin resol
 
 Cuando hay vecinos se predice la altura de apoyo antes de separar las cajas. Tras un desplazamiento horizontal se recalcula la paleta y se vuelve a consultar el terreno. Solo se conserva la separación entre animales si toda la muestra tuvo éxito. `contacts()` expone el resultado mientras la pose siga disponible. El límite de cada obstáculo lo aporta el llamador y la corrección modifica la pose de presentación, sin escribir en la lógica de campaña.
 
+### Control de recuperación en D3D12
+
+`wild-world-render-test --motion <directorio-de-motion-packs>` usa el terreno de la escena y registra seis poses por especie. Parte de una muestra de carrera, avanza 150 pasos de física y después 243 pasos de recuperación a 60 Hz. Comprueba que las rotaciones y escalas finales coinciden con la postura inicial, permitiendo el ajuste vertical. Compara los píxeles de la caída y el inicio de la recuperación y vuelve a dibujar el instante de 0,65 s después de los demás. El reloj visual se fija a cero para aislar los cambios del esqueleto.
+
+Con `WG_MOTION_CAPTURE_DIR` apuntando a una carpeta vacía, el control guarda cinco imágenes nuevas por especie además de las de marcha, carrera e impacto. El ensayo usa una cámara fija, un impulso de prueba y un animal cada vez. La lectura de píxeles sincroniza la GPU y no mide la fluidez de la partida. La postura de 0,65 s merece revisión en movimiento, en especial el apoyo del rinoceronte entre la hierba.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

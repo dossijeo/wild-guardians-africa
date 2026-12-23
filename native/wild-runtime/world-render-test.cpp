@@ -14,6 +14,9 @@
 #include "animation/tests/motion-skin.h"
 #include "animation/tests/motion-actor.h"
 #include "animation/tests/impact-actor.h"
+#include "animation/tests/recovery-file.h"
+#include "animation/tests/recovery-actors.h"
+#include "animation/tests/recovery-continuity.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -652,6 +655,40 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                                 id, gait, visible, delta);
                 if (output && (!saveParityPng(folder, std::string(id) + "-" + gait + "-baseline.png", baseline) ||
                                !saveParityPng(folder, std::string(id) + "-" + gait + "-hit.png", hit))) return false;
+            }
+            const auto launch = wild::animation::recoveryLaunch(asset, packs, frame, close.x, close.z, 1.f);
+            const auto recovery = wild::animation::loadRecovery(asset, packs);
+            const auto samples = wild::animation::loadSupportFile(packs / (std::string(id) + ".recovery.wgs1"));
+            const auto recoveryActors = wild::animation::makeRecoveryActors(asset, launch, recovery, samples, frame);
+            wild::animation::checkRecoveryContinuity(recoveryActors, asset);
+            {
+                std::array<std::vector<uint8_t>, 6> images;
+                auto captureRecovery = [&](std::size_t index, std::vector<uint8_t> &pixels) {
+                    if (!r.renderer.update({recoveryActors[index]}, frame.night) || r.renderer.assetWarning() ||
+                        !capture(r, close, pixels, 0.f))
+                        throw std::runtime_error(std::string("Recovery capture failed: ") + id);
+                };
+                for (std::size_t i = 0; i < images.size(); ++i) {
+                    captureRecovery(i, images[i]);
+                    if (changed(bare, images[i]) < 100)
+                        throw std::runtime_error(std::string("Recovery actor not visible: ") + id);
+                }
+                std::vector<uint8_t> repeatRecovery;
+                captureRecovery(3, repeatRecovery);
+                const auto transition = changed(images[1], images[2]);
+                const auto repeated = changed(images[3], repeatRecovery);
+                const auto rise = changed(images[1], images[4]);
+                if (images[1] != images[2] || images[3] != repeatRecovery || rise < 30)
+                    throw std::runtime_error(std::string("Recovery frame comparison failed: ") + id);
+                std::printf("%s recovery visible=%zu fall-zero=%zu repeat065=%zu rise=%zu\n", id,
+                            static_cast<std::size_t>(changed(bare, images[1])), static_cast<std::size_t>(transition),
+                            static_cast<std::size_t>(repeated), static_cast<std::size_t>(rise));
+                if (output) {
+                    const char *names[] = {"running", "fallen", "zero", "065", "220", "405"};
+                    for (std::size_t i : {std::size_t(0), std::size_t(1), std::size_t(3), std::size_t(4), std::size_t(5)})
+                        if (!saveParityPng(folder, std::string(id) + "-recovery-" + names[i] + ".png", images[i]))
+                            throw std::runtime_error(std::string("Recovery PNG failed: ") + id);
+                }
             }
         }
         return true;
