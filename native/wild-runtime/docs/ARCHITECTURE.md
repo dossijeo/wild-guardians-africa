@@ -314,6 +314,12 @@ El generador `export-actions.mjs` convierte las duraciones de `animal-actions.js
 
 `motion::sampleGrounded` usa el mismo almacén de poses y el mismo bloque de matrices que `samplePlayback`. Cada actor aporta una referencia a sus muestras de apoyo. El cálculo comprueba la especie y el número de articulaciones y aplica ambas elevaciones a la traslación vertical de cada matriz. El origen y las transformaciones locales permanecen intactos. Solo se puede publicar el lote después de una devolución satisfactoria. Un fallo vacía los dos contadores de salida y permite reutilizar la memoria en el siguiente intento.
 
+### Muestreo con terreno y prueba de dibujo
+
+`motion::AnimalSampler` conserva referencias a WGM2 y WGS1 ya descodificados. Reserva al construirse el espacio de una pose y las duraciones de las acciones. Solo el león necesita matrices auxiliares para la corrección de marcha. Cada llamada consulta el suelo bajo el actor, elige el clip y calcula la paleta con apoyo. La siguiente llamada invalida la vista anterior incluso si falla. El productor debe consumir el resultado antes de reutilizar el muestreador.
+
+`wild-world-render-test --motion <directorio>` lee los paquetes, coteja el orden de los huesos con WGA y usa la altura del mundo bajo cada punto de apoyo. Con `WG_MOTION_CAPTURE_DIR` en una carpeta vacía guarda dos imágenes por especie y recorrido. Los sufijos `walk` y `run` indican apoyo activo. Las capturas sin sufijo conservan la carrera de control. El adaptador de prueba copia la paleta a `WorldActor::bones` y hace lecturas de GPU para comparar fotogramas. Esas operaciones quedan fuera de la medición de asignaciones del muestreador.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

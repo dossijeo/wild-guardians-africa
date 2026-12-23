@@ -214,6 +214,9 @@ if(BUILD_TESTING)
       "${WILD_ASSET_ROOT}" "${WILD_WALK_HEADER}"
     DEPENDS animation/export-walk.mjs ${WILD_ACTOR_SOURCES} ${WILD_MOTION_INPUTS}
     VERBATIM)
+  target_sources(wild-world-render-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
+  target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")

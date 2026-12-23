@@ -152,6 +152,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **82 · Poses con apoyo.** Las duraciones de las 31 animaciones coinciden con el catálogo original. Pasaron 12 pruebas CTest y 300 comparaciones con cinco especies sobre tres planos. El mayor error absoluto por elemento de matriz fue inferior a 2,31 × 10⁻⁷. El contador de `new` y `new[]` registró cero llamadas en el cálculo de las poses con apoyo tras preparar la memoria. La medición excluye la carga y el renderizado. La partida sigue usando su ruta anterior.
 
-**Siguiente lote.** Mostrar las poses con apoyo en el terreno del mundo en D3D12. Siguen las reacciones físicas, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**83 · Apoyo en el mundo D3D12.** El ensayo opcional mostró las cinco especies en marcha y carrera con apoyo sobre el terreno de Sabana. Las 15 secuencias, incluidas las cinco originales de control, reprodujeron el mismo fotograma al volver a la fase inicial. Las diez capturas de control conservan los hashes del lote 78. El muestreador reutilizable pasó las 300 comparaciones de matrices sin llamadas detectadas a `new` o `new[]` durante la evaluación. Falta integrar la ruta en campaña. La primera aparición del búfalo tardó 807 ms en este ensayo con lectura de GPU. Queda por medir la carga en partida.
+
+**Siguiente lote.** Calcular la respuesta a los impactos del guardián en C++. Siguen la deformación, las caídas y la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

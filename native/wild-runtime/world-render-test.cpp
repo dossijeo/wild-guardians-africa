@@ -599,23 +599,35 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
         if (!capture(r, close, bare)) return false;
         for (const char* id : {"buffalo", "rhino", "hyena", "lion", "warthog"}) {
             const auto asset = wild::animation::loadMotionFile(packs / (std::string(id) + ".wgm2"));
+            const auto support = wild::animation::loadSupportFile(packs / (std::string(id) + ".wgs1"));
             if (asset.species != id) return fail("motion species mismatch", id);
             wild::animation::checkSkinOrder(asset, std::filesystem::u8path(base) / "world" / "actors" /
                                                      (std::string(id) + ".wga"));
-            const auto a = wild::animation::makeMotionActor(asset, .15, close.x, y + .025f, close.z, 1.f);
-            const auto b = wild::animation::makeMotionActor(asset, .57, close.x, y + .025f, close.z, 1.f);
-            if (!reveal(r, close, a, frame.night, bare, first, true)) return false;
-            if (!r.renderer.update({b}, frame.night) || !capture(r, close, second))
-                return fail("motion second phase", r.renderer.error);
-            if (!r.renderer.update({a}, frame.night) || !capture(r, close, repeat))
-                return fail("motion repeated phase", r.renderer.error);
-            if (changed(bare, first) < 100) return fail("motion actor not visible", id);
-            if (changed(first, second) < 30) return fail("motion phases indistinguishable", id);
-            if (first != repeat) return fail("motion first phase not deterministic", id);
-            std::printf("MOTION %s joints=%zu visible=%zu movement=%zu repeat=identical\n", id,
-                        asset.jointNames.size(), changed(bare, first), changed(first, second));
-            if (output && (!saveParityPng(folder, std::string(id) + "-15.png", first) ||
-                           !saveParityPng(folder, std::string(id) + "-57.png", second))) return false;
+            wild::motion::AnimalSampler sampler(asset, support);
+            for (const std::string gait : {"raw", "walk", "run"}) {
+                const auto make = [&](double phase) {
+                    if (gait == "raw")
+                        return wild::animation::makeMotionActor(asset, phase, close.x, y + .025f, close.z, 1.f);
+                    return wild::animation::makeGroundedActor(sampler, id, frame, phase, close.x, close.z,
+                                                              1.f, gait == "walk");
+                };
+                const auto suffix = gait == "raw" ? std::string(id) : std::string(id) + "-" + gait;
+                const auto a = make(.15);
+                if (!reveal(r, close, a, frame.night, bare, first, gait == "raw")) return false;
+                const auto b = make(.57);
+                if (!r.renderer.update({b}, frame.night) || !capture(r, close, second))
+                    return fail("motion second phase", r.renderer.error);
+                const auto again = make(.15);
+                if (!r.renderer.update({again}, frame.night) || !capture(r, close, repeat))
+                    return fail("motion repeated phase", r.renderer.error);
+                if (changed(bare, first) < 100) return fail("motion actor not visible", id);
+                if (changed(first, second) < 30) return fail("motion phases indistinguishable", id);
+                if (first != repeat) return fail("motion first phase not deterministic", id);
+                std::printf("MOTION %s %s joints=%zu visible=%zu movement=%zu repeat=identical\n", id,
+                            gait.c_str(), asset.jointNames.size(), changed(bare, first), changed(first, second));
+                if (output && (!saveParityPng(folder, suffix + "-15.png", first) ||
+                               !saveParityPng(folder, suffix + "-57.png", second))) return false;
+            }
         }
         return true;
     } catch (const std::exception& e) {

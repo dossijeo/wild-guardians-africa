@@ -1,7 +1,7 @@
 #pragma once
 #include "../support.h"
 #include "../../motion/animal-playback.h"
-#include "../../motion/grounded-playback.h"
+#include "../../motion/animal-sampler.h"
 #include "actions-data.h"
 #include "walk-data.h"
 #include <json.hpp>
@@ -40,7 +40,7 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
     }
     require(actionDuration("unknown", "Running") == 0 && actionDuration(asset.species, "missing") == 0,
             "Unknown action");
-    const SupportAsset *ptr = &data;
+    motion::AnimalSampler sampler(asset, data);
     motion::PoseArena arena(1, rig.boneCount());
     motion::PaletteBatch batch(1, rig.jointCount(), rig.nodeCount());
     std::vector<Matrix> local(rig.nodeCount());
@@ -75,20 +75,27 @@ inline void checkSupport(const MotionAsset &asset, const nlohmann::json &ref,
         require(measureLift(data, batch.data(), batch.used(), batch.origin(0), surface, &plane, lift),
                 "Support evaluation");
         require(std::isfinite(lift.ground) && std::isfinite(lift.terrain), "Nonfinite lift");
+        const auto elapsed = test.at("elapsed").get<double>();
         const auto start = newCalls;
-        require(motion::sampleGrounded(&actor, &ptr, 1, surface, &plane, arena, batch), "Grounded playback");
+        require(sampler.sample(animal, elapsed, surface, &plane), "Grounded playback");
         require(start == newCalls, "Allocation during grounded playback");
+        const auto &grounded = sampler.batch();
         const auto &world = test.at("world");
-        require(batch.size() == 1 && batch.id(0) == actor.id && batch.count(0) == rig.jointCount() &&
-                    world.size() == batch.used() * 16,
+        require(grounded.size() == 1 && grounded.id(0) == actor.id && grounded.count(0) == rig.jointCount() &&
+                    world.size() == grounded.used() * 16,
                 "Grounded palette size");
-        const auto origin = batch.origin(0);
+        const auto origin = grounded.origin(0);
         for (std::size_t k = 0; k < world.size(); ++k) {
             const auto c = k % 16;
-            const double actual = batch.data()[k / 16].v[c] + (c >= 12 && c < 15 ? origin[c - 12] : 0.0);
+            const double actual = grounded.data()[k / 16].v[c] + (c >= 12 && c < 15 ? origin[c - 12] : 0.0);
             const double error = std::abs(actual - world.at(k).get<double>());
             require(std::isfinite(error), "Nonfinite world palette");
             matrixError = std::max(matrixError, error);
+        }
+        if (!lifted) {
+            animal.id = 0;
+            require(!sampler.sample(animal, elapsed, surface, &plane) && sampler.batch().size() == 0,
+                    "Stale grounded output");
         }
         lifted += lift.ground > 1e-5;
         supported += lift.terrain > 1e-5;
