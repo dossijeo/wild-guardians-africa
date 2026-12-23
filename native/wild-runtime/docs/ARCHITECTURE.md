@@ -634,6 +634,12 @@ En una ejecución de Windows Release se procesaron 1 603 pasos en 1 137 llamadas
 
 `publishScenePoses` toma filas de campaña y un grupo de impactos sincronizado. Copia la postura de cada animal antes de reutilizar el muestreador de su especie. Después proyecta los cuerpos con la misma zona temporal. El lote se publica en una sola operación. Si falta espacio, hay identidades repetidas o quedan pasos pendientes, se conserva la publicación anterior y se puede reintentar sin consumir la secuencia. Las pruebas no detectaron llamadas a `new` durante la publicación tras preparar los recursos.
 
+### Separación de la liberación lógica y visual
+
+El primer registro ordinario apareció 0,15 s después de observar la liberación lógica. Todavía incluía el golpe anterior. El seguimiento reconoce ese golpe solo si coinciden el propietario ya liberado, la especie, las marcas de tiempo y los parámetros originales. Se rechazaron tanto una intensidad alterada como el mismo golpe sin historial. La prueba mantiene la última postura nativa hasta la reaparición de la fila ordinaria. Falta mezclar la salida de la recuperación.
+
+La prueba reconstruye los lotes con las filas de actores del proceso de campaña sin leer sus matrices como entrada. No registró llamadas a `new` durante las actualizaciones del grupo ni al publicar. La captura de JSON, el resto del proceso y la comparación independiente quedan fuera de ese contador. La autoridad de juego sigue sin cambios.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

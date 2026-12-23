@@ -272,6 +272,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **142 · Una sola publicación de animales.** Dos animales con animación normal y uno en caída compartieron el mismo lote de matrices. En las cinco especies el resultado coincidió con las publicaciones separadas, incluso al volver a tres animales ordinarios. Pasaron 53 CTest y los controles de 110 imágenes y la vista de incursión.
 
-**Siguiente lote.** Verificar la publicación mixta en el recorrido del jabalí 2599 con el proceso real de campaña.
+**143 · Recorrido real hasta la vuelta al movimiento.** El ensayo de Sabana reprodujo en C++ 497 pasos físicos y publicó 56 lotes a partir de las observaciones del proceso de campaña. En 55 se combinaron posturas normales y físicas. El siguiente incluyó al jabalí de nuevo como animal ordinario. Pasaron 53 CTest y los controles de 110 imágenes y la vista de incursión.
+
+**Siguiente lote.** Coordinar la reutilización de instancias de física por especie e identidad.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

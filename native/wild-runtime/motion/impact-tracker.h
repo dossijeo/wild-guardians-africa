@@ -14,6 +14,8 @@ class ImpactTracker {
     nlohmann::json source_;
     std::string session_, sourceSpecies_;
     ImpactOwner owner_{};
+    LiveHit releasedHit_{};
+    std::string releasedSpecies_;
     std::uint64_t lastSeq_ = 0, sourceSeq_ = 0, trackedId_ = 0;
     double sourceTime_ = 0, sourceKey_ = 0, sourceImpactAt_ = 0;
     double lastElapsed_ = 0;
@@ -48,6 +50,7 @@ class ImpactTracker {
                     return OwnerEvent::invalid;
                 const nlohmann::json *found = nullptr;
                 LiveHit foundHit{};
+                bool seen = false;
                 std::string foundSpecies;
                 for (const auto &row : actors)
                     if (row.is_object() && row.contains("magicImpact")) {
@@ -57,8 +60,21 @@ class ImpactTracker {
                         CampaignAnimal a{};
                         if (readCampaignAnimal(row, a) != AnimalRead::ready || a.state.id != id)
                             return OwnerEvent::invalid;
-                        if (found || h.key > elapsed || h.hit.at < elapsed)
+                        if (seen || h.key > elapsed)
                             return OwnerEvent::invalid;
+                        seen = true;
+                        // The first ordinary row after recovery can still carry the
+                        // resolved hit. It cannot seed a new physical launch.
+                        if (h.hit.at < elapsed) {
+                            if (releasedHit_.id != h.id || releasedSpecies_ != a.species ||
+                                releasedHit_.key != h.key || releasedHit_.radius != h.radius ||
+                                releasedHit_.hit.at != h.hit.at || releasedHit_.hit.point != h.hit.point ||
+                                releasedHit_.hit.direction != h.hit.direction ||
+                                releasedHit_.hit.ground != h.hit.ground ||
+                                releasedHit_.hit.intensity != h.hit.intensity)
+                                return OwnerEvent::invalid;
+                            continue;
+                        }
                         found = &row;
                         foundHit = h;
                         foundSpecies = std::string(a.species);
@@ -85,6 +101,10 @@ class ImpactTracker {
             trackedId_ = id;
             if (state == OwnerRead::absent) {
                 if (owns_) {
+                    releasedHit_ = {};
+                    releasedSpecies_.clear();
+                    if (matched_ && readLiveHit(source_, id, releasedHit_))
+                        releasedSpecies_ = std::move(sourceSpecies_);
                     owns_ = false;
                     matched_ = false;
                     source_ = nullptr;
@@ -130,6 +150,8 @@ class ImpactTracker {
         session_.clear();
         sourceSpecies_.clear();
         owner_ = ImpactOwner{};
+        releasedHit_ = {};
+        releasedSpecies_.clear();
         lastElapsed_ = 0;
         lastSeq_ = sourceSeq_ = trackedId_ = 0;
         sourceTime_ = sourceKey_ = sourceImpactAt_ = 0;

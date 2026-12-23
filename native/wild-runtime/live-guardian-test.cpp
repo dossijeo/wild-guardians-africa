@@ -8,6 +8,8 @@
 #include "motion/impact-owner.h"
 #include "motion/impact-tracker.h"
 #include "animation/tests/impact-trace.h"
+#include "animation/tests/raid-observations.h"
+#include "animation/tests/raid-stream.h"
 #include "motion/animal-sampler.h"
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
@@ -76,7 +78,8 @@ static std::uint64_t numericId(const std::string &id) {
 }
 static void checkNativeLaunch(const std::string &snapshot, const std::filesystem::path &packs,
                               const Json &row, double at, const wild::motion::LiveHit &hit,
-                              const wild::animation::ImpactTrace &trace) {
+                              const wild::animation::ImpactTrace &trace,
+                              const wild::animation::RaidObservations &raidTrace) {
     using namespace wild;
     WorldActor actor;
     check(motion::decodeLiveAnimal(row, at, actor) && actor.sampleId == hit.id, "Native launch identity");
@@ -131,6 +134,8 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     const auto recoverySupport = animation::loadSupportFile(packs / (actor.model + ".recovery.wgs1"));
     animation::checkImpactTrace(trace, asset, colliders, recovery, recoverySupport, pose, hit, actor.yaw,
                                 terrain, surface, &frame);
+    animation::checkRaidStream(raidTrace, asset, colliders, recovery, recoverySupport, support, pose, hit,
+                               actor.yaw, trace.since, terrain, surface, &frame);
     motion::ImpactCycle regular(asset, colliders, recovery, recoverySupport);
     motion::ImpactCycle irregular(asset, colliders, recovery, recoverySupport);
     const std::size_t joints = asset.rig.jointCount();
@@ -498,6 +503,7 @@ int main(int argc, char **argv) {
         double lastBeforeTime = b.at("elapsed").get<double>();
         wild::motion::ImpactTracker tracker;
         wild::animation::ImpactTrace impactTrace;
+        wild::animation::RaidObservations raidTrace;
         int entered = 0, active = 0, released = 0;
         Json firstOwnerView;
         double firstOwnerTime = 0., ownerSince = 0., ownerAt = 0., ownerImpactAt = 0., sourceAt = 0.;
@@ -526,9 +532,11 @@ int main(int argc, char **argv) {
             else if (event == Event::released) {
                 ++released;
                 impactTrace.releasedAt = traced.at("elapsed").get<double>();
+                raidTrace.released = wild::animation::observeRaid(traced);
             }
             if (event == Event::entered || event == Event::active) {
                 const auto &owner = tracker.owner();
+                raidTrace.active.push_back(wild::animation::observeRaid(traced));
                 check(owner.id == id && owner.palette, "Observed owner lacks palette");
                 if (event == Event::entered)
                     impactTrace.since = owner.since;
@@ -656,6 +664,9 @@ int main(int argc, char **argv) {
                   impactTrace.since == ownerSince &&
                   impactTrace.releasedAt >= impactTrace.rows.back().elapsed,
               "Impact trace lost observations");
+        check(raidTrace.active.size() == impactTrace.rows.size() &&
+                  raidTrace.released.elapsed == impactTrace.releasedAt,
+              "Raid observations lost");
         check(entered == 1 && !firstOwnerView.is_null(), "owner takeover not observed exactly once");
         wild::motion::ImpactTracker emptyTracker;
         check(emptyTracker.observe(firstOwnerView, id) == wild::motion::OwnerEvent::unmatched,
@@ -686,12 +697,52 @@ int main(int argc, char **argv) {
                   << " released_observed=" << released << "\n";
         std::cout << "physical=" << physical << " reactive=" << reactive << "\n";
         check(before && during && after && physical > 0 && reactive == 0, "Did not observe all three phases");
-        std::cout << "PASS live guardian target=" << target << " at=" << hit.key << " cue=" << hit.hit.at
-                  << " final=" << b.at("elapsed") << '\n';
+        // Logical release can precede the end of the visible get-up.
+        bool verifiedStale = false;
+        auto targetState = wild::animation::decodeRaid(raidTrace.released, id);
+        for (int i = 0; targetState.targetTuple && i < 24; ++i) {
+            const Json advance = {{"action", "advance"}, {"seconds", .05}, {"requestId", 101 + i}};
+            a = request(standard, advance);
+            b = request(native, advance);
+            check(std::abs(a.at("elapsed").get<double>() - b.at("elapsed").get<double>()) < 1e-8 &&
+                      a.at("palettes") == b.at("palettes"),
+                  "Trace changed recovery exit");
+            for (const auto &actor : b.at("actors")) {
+                if (!actor.is_object() || actor.at("id") != target || !actor.contains("magicImpact"))
+                    continue;
+                Json changed = b;
+                for (auto &candidate : changed.at("actors"))
+                    if (candidate.is_object() && candidate.at("id") == target)
+                        candidate["magicImpact"]["intensity"] = hit.hit.intensity + .1;
+                check(tracker.observe(changed, id) == wild::motion::OwnerEvent::invalid,
+                      "Changed stale hit accepted");
+                wild::motion::ImpactTracker fresh;
+                check(fresh.observe(b, id) == wild::motion::OwnerEvent::invalid,
+                      "Unmatched stale hit accepted");
+                verifiedStale = true;
+            }
+            const auto exitEvent = tracker.observe(b, id);
+            if (exitEvent != wild::motion::OwnerEvent::waiting) {
+                std::cerr << "exit phase observation=" << i << " event=" << int(exitEvent)
+                          << " time=" << b.at("elapsed") << " meta=" << b.at("impactOwners") << "\n";
+                for (const auto &actor : b.at("actors"))
+                    if ((actor.is_array() && actor.at(0) == target) ||
+                        (actor.is_object() && actor.at("id") == target))
+                        std::cerr << "exit target=" << actor << "\n";
+                throw std::runtime_error("Invalid tracker event during recovery exit");
+            }
+            check(tracker.source().is_null(), "Resolved hit seeded another launch");
+            raidTrace.exit.push_back(wild::animation::observeRaid(b));
+            targetState = wild::animation::decodeRaid(raidTrace.exit.back(), id);
+        }
+        check(verifiedStale, "Missing residual hit after recovery");
+        check(targetState.targetOrdinary, "Target failed to resume ordinary motion");
         standard.close();
         native.close();
         checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit,
-                          impactTrace);
+                          impactTrace, raidTrace);
+        std::cout << "PASS live guardian target=" << target << " at=" << hit.key << " cue=" << hit.hit.at
+                  << " final=" << b.at("elapsed") << '\n';
         SDL_Quit();
         return 0;
     } catch (const std::exception &error) {
