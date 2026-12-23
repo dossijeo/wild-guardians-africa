@@ -154,6 +154,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **83 · Apoyo en el mundo D3D12.** El ensayo opcional mostró las cinco especies en marcha y carrera con apoyo sobre el terreno de Sabana. Las 15 secuencias, incluidas las cinco originales de control, reprodujeron el mismo fotograma al volver a la fase inicial. Las diez capturas de control conservan los hashes del lote 78. El muestreador reutilizable pasó las 300 comparaciones de matrices sin llamadas detectadas a `new` o `new[]` durante la evaluación. Falta integrar la ruta en campaña. La primera aparición del búfalo tardó 807 ms en este ensayo con lectura de GPU. Queda por medir la carga en partida.
 
-**Siguiente lote.** Calcular la respuesta a los impactos del guardián en C++. Siguen la deformación, las caídas y la recuperación, el ensayo web de SDL3, el coste inicial de los pipelines y la medición de jornada.
+**84 · Respuesta al impacto.** La biblioteca C++ de física calcula la reacción amortiguada de cada especie y las rotaciones del modelo y sus articulaciones. Pasaron 13 pruebas CTest y 150 comparaciones con el código original de impacto. El error absoluto máximo por componente fue inferior a 4,45 × 10⁻¹⁶, sin llamadas detectadas a `new` o `new[]` en el cálculo. La comparación usa dos articulaciones de prueba y los cinco perfiles reales. Aún falta comprobar el esqueleto completo.
+
+**Siguiente lote.** Capturar la pose anterior y aplicar la respuesta sobre los modelos reales, conservando el apoyo en el terreno. Siguen las caídas, la recuperación, la prueba web de SDL3 y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

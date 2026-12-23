@@ -320,6 +320,12 @@ El generador `export-actions.mjs` convierte las duraciones de `animal-actions.js
 
 `wild-world-render-test --motion <directorio>` lee los paquetes, coteja el orden de los huesos con WGA y usa la altura del mundo bajo cada punto de apoyo. Con `WG_MOTION_CAPTURE_DIR` en una carpeta vacía guarda dos imágenes por especie y recorrido. Los sufijos `walk` y `run` indican apoyo activo. Las capturas sin sufijo conservan la carrera de control. El adaptador de prueba copia la paleta a `WorldActor::bones` y hace lecturas de GPU para comparar fotogramas. Esas operaciones quedan fuera de la medición de asignaciones del muestreador.
 
+### Respuesta física a los golpes del guardián
+
+`wild-physics` recibe el instante efectivo del impacto, el punto y la dirección en coordenadas mundiales, la altura del suelo, la intensidad y el perfil de la especie. El generador de perfiles toma masa y reacción del catálogo de campaña durante la compilación. La respuesta se evalúa en función de la edad del impacto durante 1,1 segundos. Solo un resultado activo modifica la salida. Esta fórmula puede evaluarse directamente sin integrar fotogramas intermedios.
+
+La transición desde la orientación capturada hasta la animación en curso dura 160 ms. Las articulaciones reactivas reciben un giro local y el modelo recibe una rotación alrededor de los ejes mundiales. Los cálculos conservan posición y escala y operan sobre transformaciones C++ del motor. El ensayo compara ambas rotaciones y una articulación pasiva con la implementación web original, incluida la equivalencia de signo en los cuaterniones.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

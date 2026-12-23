@@ -73,7 +73,7 @@ const oracle = await build({
   export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js';
   export {loadWorkerPhysicsClips} from './src/simulation/worker-physics-clips.js';
   export {poseSkinSampler} from './src/rendering/pose-skin-sampler.js';
-  export {Group,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete,Vector3,Box3,Quaternion,Matrix4} from 'three';
+  export {Group,Bone,AnimationMixer,LoopOnce,PropertyBinding,InterpolateDiscrete,Vector3,Box3,Quaternion,Matrix4} from 'three';
   export {ACTOR_CONTACT_MASKS} from './src/rendering/actor-contact-masks.js';
   export {isTailContactVertex} from './src/rendering/beast-ground-contact.js';
   export {skinContactIndices,skinContactRepresentatives} from './src/rendering/skin-contact-indices.js';
@@ -145,6 +145,42 @@ function compareRows() {
   Object.assign(w, {fallRemaining: 1, heading: 1, downHeading: 0});
   assert.deepEqual(project(state)[0].slice(2, 6), ['fall', 1, 2, 0]);
   assert.deepEqual(project(structuredClone(state)), project(state));
+}
+
+// Exercise the original impact code with a reactive joint and a passive one.
+// Keep the captured pose distinct from the pose at the next simulation sample.
+function impactReferences(species) {
+  const cases = [];
+  for (const [heading, radius, intensity] of [[-1.42, 0.4, 2.4], [0.85, 1.2, 0.6], [2.4, 0.7, 1]]) {
+    const at = 0.0, x = -7.25, z = 2.5;
+    const point = [x - heading, 0.4 + heading, z + radius];
+    const direction = [0.36, -0.8, 0.48];
+    const xyz = ([x, y, z]) => ({x, y, z});
+    const hit = {at, point: xyz(point), direction: xyz(direction), ground: 0.3, intensity};
+    const animal = {species, x, z, heading, radius, magicImpact: hit};
+    for (const elapsed of [0, 0.012, 0.063, 0.12, 0.159999, 0.16, 0.25, 0.43, 0.85, 1.1]) {
+      const model = new ref.Group(), joint = new ref.Bone(), passive = new ref.Bone();
+      joint.name = 'Chest';
+      passive.name = 'Arm';
+      model.add(joint, passive);
+      model.rotation.set(0.13, heading, -0.8);
+      joint.rotation.set(heading, 0.4, -0.75);
+      passive.quaternion.copy(joint.quaternion);
+      const data = {model}, captured = joint.quaternion.toArray();
+      ref.captureAnimalImpact(data, animal, at);
+      joint.rotation.set(-0.2, -heading, elapsed);
+      passive.quaternion.copy(joint.quaternion);
+      const base = joint.quaternion.toArray(), root = model.quaternion.toArray();
+      const response = ref.impactResponse(animal, elapsed);
+      ref.applyAnimalImpact(data, animal, elapsed);
+      cases.push({
+        at, x, z, elapsed, heading, radius, point, direction, ground: hit.ground, intensity, response,
+        captured, base, root, joint: joint.quaternion.toArray(), passive: passive.quaternion.toArray(),
+        model: model.quaternion.toArray(),
+      });
+    }
+  }
+  return cases;
 }
 
 function supportReferences(asset, species) {
@@ -316,6 +352,7 @@ async function exportRig(species, bytes, parent, base, skin, pose, names) {
     actions: actionReferences(asset, species),
     walk: walkReferences(asset, species),
     support: supportReferences(asset, species),
+    impacts: impactReferences(species),
     boneNames: bones.map((node) => nodes[node].name),
     nodes: order.map((id) => ({
       parent: order.indexOf(nodes[id].parent), bone: joints.has(id), local: Array.from(nodes[id].local),

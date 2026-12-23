@@ -185,9 +185,17 @@ add_custom_command(OUTPUT "${WILD_ACTIONS_HEADER}"
     "${WILD_ASSET_ROOT}" "${WILD_ACTIONS_HEADER}"
   DEPENDS animation/export-actions.mjs "${WILD_ASSET_ROOT}/public/content/animal-actions.json"
   VERBATIM)
-add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}")
+set(WILD_IMPACT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/impact-data.h")
+add_custom_command(OUTPUT "${WILD_IMPACT_HEADER}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-impact.mjs"
+    "${WILD_ASSET_ROOT}" "${WILD_IMPACT_HEADER}"
+  DEPENDS animation/export-impact.mjs "${WILD_ASSET_ROOT}/src/simulation/balance.js"
+  VERBATIM)
+add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
+add_library(wild-physics STATIC physics/impact.cpp)
+target_compile_features(wild-physics PUBLIC cxx_std_17)
 add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
   animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp)
 target_compile_features(wild-animation PUBLIC cxx_std_17)
@@ -195,13 +203,18 @@ if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation)
   find_package(Threads REQUIRED)
   set(motion_tests motion-test exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test)
-  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test ${motion_tests})
-    if(test IN_LIST motion_tests)
+  foreach(test IN ITEMS animation-test clip-test motion-asset-test walk-test support-test impact-test ${motion_tests})
+    if(test STREQUAL "impact-test")
+      add_executable(wild-${test} physics/${test}.cpp)
+      target_link_libraries(wild-${test} PRIVATE wild-physics)
+    elseif(test IN_LIST motion_tests)
       add_executable(wild-${test} motion/${test}.cpp)
     else()
       add_executable(wild-${test} animation/tests/${test}.cpp)
     endif()
-    target_link_libraries(wild-${test} PRIVATE wild-animation)
+    if(NOT test STREQUAL "impact-test")
+      target_link_libraries(wild-${test} PRIVATE wild-animation)
+    endif()
     if(MINGW)
       target_link_options(wild-${test} PRIVATE -static-libgcc -static-libstdc++)
     endif()
@@ -217,7 +230,9 @@ if(BUILD_TESTING)
   target_sources(wild-world-render-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
-  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}")
+  target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}" "${WILD_IMPACT_HEADER}")
+  target_link_libraries(wild-animation-test PRIVATE wild-physics)
+  target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
