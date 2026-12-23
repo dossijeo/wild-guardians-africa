@@ -234,7 +234,7 @@ target_compile_features(wild-animation PUBLIC cxx_std_17)
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
   find_package(Threads REQUIRED)
-  set(motion_tests motion-test project-palette-test render-palette-test exchange-test palette-stream-test palette-exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test rise-ground-test rise-cloth-test rise-contacts-test)
+  set(motion_tests motion-test campaign-animal-test project-palette-test render-palette-test exchange-test palette-stream-test palette-exchange-test playback-test palette-upload-test animal-state-test grounded-playback-test impact-pose-test rise-ground-test rise-cloth-test rise-contacts-test)
   set(physics_tests impact-test ragdoll-test body-test launch-test collider-shape-test collider-asset-test fitted-launch-test body-mass-test rigid-body-test hinge-test plane-contact-test terrain-contact-test fall-test contact-offset-test)
   foreach(test IN ITEMS animation-test clip-test recovery-test motion-asset-test walk-test support-test ${physics_tests} ${motion_tests})
     if(test IN_LIST physics_tests)
@@ -274,6 +274,18 @@ if(BUILD_TESTING)
   target_include_directories(wild-animation-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
   target_include_directories(wild-animation-test PRIVATE "${WILD_JSON_DIR}")
+  target_include_directories(wild-campaign-animal-test PRIVATE "${WILD_JSON_DIR}")
+  set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
+  add_custom_command(OUTPUT "${campaign_data}"
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"
+      "${WILD_ASSET_ROOT}" "${campaign_data}"
+    DEPENDS animation/tests/campaign-reference.cjs
+    DEPFILE "${campaign_data}.d"
+    VERBATIM)
+  target_sources(wild-animation-test PRIVATE "${campaign_data}")
+  add_dependencies(wild-animation-test wild-motion-packs)
+  add_test(NAME wild-campaign-reference-test COMMAND wild-animation-test --campaign
+    "${campaign_data}" "${WILD_MOTION_DIR}")
   set(contact_data "${CMAKE_CURRENT_BINARY_DIR}/contact-reference.json")
   add_custom_command(OUTPUT "${contact_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/contact-reference.mjs" "${contact_data}"

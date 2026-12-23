@@ -7,6 +7,7 @@
 #include "action-reference.h"
 #include "walk-reference.h"
 #include "support-reference.h"
+#include "campaign-reference.h"
 #include "impact-reference.h"
 #include "ragdoll-reference.h"
 #include "body-reference.h"
@@ -202,6 +203,10 @@ static void comparePackage(const Json& reference, const std::filesystem::path& d
 }
 
 int main(int argc, char** argv) try {
+    if (argc == 4 && std::string(argv[1]) == "--campaign") {
+        checkCampaignAnimals(argv[2], argv[3], allocations);
+        return 0;
+    }
     if (argc == 3 && std::string(argv[1]) == "--contacts") {
         wild::physics::checkContactOffsets(argv[2], allocations);
         return 0;

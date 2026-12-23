@@ -206,6 +206,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **109 · Primera aparición de animales en movimiento.** El ensayo D3D12 solicita el modelo caminando y cambia la fase de carrera mientras carga. En las cinco especies, la primera imagen visible coincidió con la última pose publicada y difirió de la inicial. Durante la espera se dibujaron entre 6 y 52 cuadros con marcador y cámara. La llamada de actualización más larga duró 0,066 ms. El búfalo tardó 784 ms en aparecer. Esta medición incluye lecturas de imagen y no representa el tiempo normal de un fotograma. Pasaron 39 pruebas y se conservaron los hashes de las 75 capturas.
 
-**Siguiente lote.** Leer en C++ el estado lógico de animales de incursiones reales y comprobar la selección y el tiempo de cada acción.
+**110 · Lectura de incursiones en C++.** En cuatro guardados reales se leyeron 37 filas de animales. Diez ya se habían marchado. Los 27 restantes coincidieron con la referencia web de acción, clave, repetición y tiempo. Incluyen tres ataques, trece entradas, dos retiradas, siete esperas y dos marchas. Las paletas se calcularon sobre una superficie plana de control. Pasaron 41 pruebas y se conservaron los hashes de las 75 capturas. Esta muestra cubre tres especies y ninguna caída física real.
+
+**Siguiente lote.** Publicar las poses de grupos completos a partir de esos guardados con los recursos de cada especie compartidos y memoria reutilizable.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

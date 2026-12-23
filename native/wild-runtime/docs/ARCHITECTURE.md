@@ -480,6 +480,12 @@ El llamador mantiene las identidades estables dentro de cada sesión y entrega e
 
 El control `--motion` cambia la fase mientras llega el archivo. La lectura de imagen de la primera aparición se compara con una segunda representación de esa fase mediante la ruta individual. El tiempo hasta la aparición incluye esa primera lectura y excluye las capturas posteriores de contraste.
 
+### Estado lógico de campaña
+
+`readCampaignAnimal` toma una fila ya deserializada de `raid.animals`. Extrae el identificador numérico y conserva vistas de las cadenas de la fila. El productor debe consumirlas antes de cambiar o liberar ese almacenamiento. Se distinguen animales ordinarios, ausentes, bajo control físico y filas inválidas. Solo el primer caso escribe el resultado. Una ruta vacía conserva la diferencia entre camino presente y ausente al calcular la fase de espera.
+
+La prueba `wild-campaign-reference-test` usa `animalPose` de la web como referencia fuera de la partida. Mide las llamadas a `new` durante la lectura de la fila ya construida, sin incluir el análisis del JSON. Comprueba los tiempos con una tolerancia de 10⁻⁸ s y verifica la identidad y finitud de las paletas. No compara el apoyo sobre el terreno, el rumbo de los recorridos ni las matrices contra Three.js. El canal de campaña jugable sigue intacto.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.
