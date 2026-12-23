@@ -244,6 +244,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **128 · Giro y levantamiento enlazados.** En CPU la diferencia máxima por componente de las matrices en espacio mundial entre el último instante de giro y la subida a edad cero fue 3,26e-7 o menor en los cinco modelos y 1,295e-7 en el golpe de Sabana. Las cinco pruebas completaron 243 pasos de subida sin nuevas llamadas a new ordinario en el hilo medido. 53 CTest y 75 imágenes D3D12 previas más vista de incursión sin cambios. Estas imágenes aún no ejercitan el giro nuevo.
 
-**Siguiente lote.** Unificar reloj, reposo, giro y subida en una secuencia C++ que permita publicar sin depender del consumidor.
+**129 · Secuencia física a 60 Hz.** El ensayo paralelo del golpe de Sabana recorrió 149 pasos de caída, 105 de giro y 243 de subida. Los 497 pasos dieron matrices idénticas con y sin lectura intermitente, sin llamadas a new ordinario en el hilo medido. Las cinco especies llegaron a la misma pose con entregas temporales regulares y agrupadas. Pasaron 53 CTest y las comprobaciones D3D12 anteriores.
+
+**Siguiente lote.** Verificar la secuencia completa por paletas prestadas y capturas D3D12 en las cinco especies.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

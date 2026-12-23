@@ -10,6 +10,10 @@
 #include "motion/impact-cycle.h"
 #include "motion/roll-session.h"
 #include "motion/roll-player.h"
+#include "motion/impact-sequence.h"
+#include "motion/palette-exchange.h"
+#include <memory>
+#include <cstring>
 #include "motion/roll-root.h"
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/count-new.h"
@@ -276,11 +280,76 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
               << " ticks=" << drive.clock().ticks() << " error=" << drive.error() << '\n';
     motion::RollPlayer player(asset, recovery, recoverySupport, launch.links());
     check(player.start(pose, launch, bodies), "Roll player start failed");
+    auto sequenceA = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
+    auto sequenceB = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
+    motion::PaletteExchange exchangeA(1, joints), exchangeB(1, joints);
+    check(sequenceA->start(hit.id, pose, hit.hit, actor.yaw) &&
+              sequenceB->start(hit.id, pose, hit.hit, actor.yaw),
+          "Impact sequence start failed");
+    std::uint64_t sequenceTick = 0;
+    std::int64_t sequenceNs = 0;
+    auto advanceSequences = [&] {
+        const auto next = static_cast<std::int64_t>(((sequenceTick + 1) * 1000000000ull + 59) / 60);
+        const auto dt = std::chrono::nanoseconds(next - sequenceNs);
+        check(sequenceA->advance(dt, 1, terrain, surface, &frame, false) &&
+                  sequenceB->advance(dt, 1, terrain, surface, &frame, false),
+              "Impact sequence step failed");
+        sequenceNs = next;
+        ++sequenceTick;
+        check(sequenceA->ticks() == sequenceTick && sequenceB->ticks() == sequenceTick &&
+                  sequenceA->phase() == sequenceB->phase(),
+              "Impact sequence clocks diverged");
+        const auto a = sequenceA->actorPalette(), b = sequenceB->actorPalette();
+        check(a.id == hit.id && b.id == hit.id && a.data && b.data && a.count == joints && b.count == joints,
+              "Impact sequence palette missing");
+        check(a.origin == b.origin && std::memcmp(a.data, b.data, joints * sizeof(motion::JointMatrix)) == 0,
+              "Reader timing changed pose");
+        check(exchangeA.publish(sequenceTick, &a, 1), "Unconsumed exchange publication failed");
+        check(exchangeB.publish(sequenceTick, &b, 1), "Intermittent exchange publication failed");
+        if (sequenceTick % 7 == 0) {
+            const auto frameB = exchangeB.acquire();
+            check(frameB.batch && frameB.sequence == sequenceTick && frameB.batch->size() == 1 &&
+                      frameB.batch->id(0) == hit.id && frameB.batch->count(0) == joints &&
+                      frameB.batch->origin(0) == b.origin &&
+                      std::memcmp(frameB.batch->data(), b.data, joints * sizeof(motion::JointMatrix)) == 0,
+                  "Intermittent exchange read failed");
+            exchangeB.release();
+        }
+    };
+    auto compareSequence = [&](const motion::ActorPalette &expected) {
+        const auto a = sequenceA->actorPalette(), b = sequenceB->actorPalette();
+        check(expected.data && expected.id == hit.id && expected.count == joints && a.count == joints &&
+                  b.count == joints,
+              "Sequence comparison missing");
+        for (int k = 0; k < 3; ++k)
+            check(std::abs(a.origin[k] - expected.origin[k]) < 1e-8 &&
+                      std::abs(b.origin[k] - expected.origin[k]) < 1e-8,
+                  "Sequence origin mismatch");
+        for (std::size_t j = 0; j < joints; ++j)
+            for (int k = 0; k < 16; ++k)
+                check(std::abs(a.data[j].v[k] - expected.data[j].v[k]) < 1e-5 &&
+                          std::abs(b.data[j].v[k] - expected.data[j].v[k]) < 1e-5,
+                      "Sequence pose mismatch");
+    };
+    const auto fallCalls = allocation_test::calls;
+    for (unsigned i = 0; i < 149; ++i) {
+        advanceSequences();
+        if (i < 148)
+            check(sequenceA->phase() == motion::ImpactPhase::falling, "Early roll");
+    }
+    check(sequenceA->phase() == motion::ImpactPhase::rolling && sequenceA->fallTicks() == 149,
+          "Fall transition mismatch");
+    check(fallCalls == allocation_test::calls, "Fall sequence allocated");
+    compareSequence(player.actorPalette(hit.id));
     const auto playerCalls = allocation_test::calls;
     while (player.session().drive().clock().state() == physics::RollState::running) {
         const auto prior = player.session().drive().clock().ticks();
         check(prior < 450 && player.step(terrain, false), "Roll player step failed");
+        advanceSequences();
         const auto palette = player.actorPalette(hit.id);
+        // The aligned step immediately rebases the sequence. Compare it below at rise age zero.
+        if (sequenceA->phase() == motion::ImpactPhase::rolling)
+            compareSequence(palette);
         check(palette.id == hit.id && palette.data && palette.count == joints,
               "Roll player palette unavailable");
         for (double v : palette.origin)
@@ -290,6 +359,8 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
                 check(std::isfinite(v), "Invalid roll matrix");
         check(player.session().drive().clock().ticks() == prior + 1, "Roll player tick mismatch");
     }
+    check(sequenceA->phase() == motion::ImpactPhase::rising && sequenceA->rollTicks() == 105,
+          "Roll transition mismatch");
     const auto &playerDrive = player.session().drive();
     check(result == physics::RollState::aligned && playerDrive.clock().state() == result &&
               playerDrive.clock().ticks() == drive.clock().ticks() &&
@@ -329,6 +400,7 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     std::cout << "rise_hip_jump=" << hipJump << '\n';
     check(std::isfinite(hipJump) && hipJump < 1e-4, "Hip discontinuity at rise");
     const auto afterPalette = player.actorPalette(hit.id);
+    compareSequence(afterPalette);
     check(afterPalette.data && afterPalette.count == joints && afterPalette.id == hit.id,
           "Rise palette missing");
     double maxJump = 0;
@@ -344,7 +416,9 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     std::cout << "rise_max_world_matrix_jump=" << maxJump << '\n';
     for (int i = 0; i < 243; ++i) {
         check(player.riseStep(surface, &frame), "Roll player rise step failed");
+        advanceSequences();
         const auto current = player.actorPalette(hit.id);
+        compareSequence(current);
         check(current.id == hit.id && current.data && current.count == joints, "Rise palette invalid");
         for (double v : current.origin)
             check(std::isfinite(v), "Invalid rise origin");
@@ -353,6 +427,10 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
                 check(std::isfinite(v), "Invalid rise matrix");
     }
     check(allocation_test::calls == riseCalls, "Rise allocated per step");
+    check(sequenceA->phase() == motion::ImpactPhase::complete &&
+              sequenceB->phase() == motion::ImpactPhase::complete && sequenceTick == 149 + 105 + 243,
+          "Sequence completion mismatch");
+    std::cout << "impact_sequence ticks=" << sequenceTick << " newCalls=0\n";
     std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
 int main(int argc, char **argv) {

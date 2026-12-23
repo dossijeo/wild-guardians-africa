@@ -574,6 +574,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `motion/roll-player.h` conserva la pose de pie y toma prestado el lanzamiento estable. Calcula la paleta con los cuerpos del giro y solo habilita la subida al alcanzar la alineación. `rollRoot` recupera el extremo de la pelvis desde el centro y la orientación del cuerpo, descuenta el desplazamiento horizontal de partida, consulta el terreno y aplica el giro al rumbo. Se vuelve a enlazar el esqueleto antes de muestrear la edad cero. La prueba suma el origen a la traslación de cada matriz y exige error inferior a 1e-5 en todos los componentes. Es una garantía en el instante de enlace, no una cota del desplazamiento entre pasos físicos. El vencimiento sin alineación todavía necesita la recuperación alternativa.
 
+### Secuencia de impacto independiente del dibujo
+
+`motion/impact-sequence.h` conserva el lanzamiento y encadena caída, giro y subida con el reloj de simulación. El reposo o el límite de caída activan el giro. Al alinear se publica la subida a edad cero en ese mismo paso. El presupuesto por llamada conserva la deuda hasta un estado terminal. Si vence el giro se mantiene la última paleta y se devuelve `timeout`, distinto de `complete`. Esta ruta funciona en paralelo en pruebas y aún no reemplaza las decisiones de campaña. Los lectores de `PaletteExchange` pueden omitir entregas sin intervenir en el avance.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

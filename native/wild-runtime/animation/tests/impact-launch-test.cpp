@@ -3,6 +3,7 @@
 #include "../../motion/impact-launch.h"
 #include "../../motion/impact-cycle.h"
 #include "../../motion/roll-player.h"
+#include "../../motion/impact-sequence.h"
 #include "../../motion/roll-session.h"
 #include "../../physics/fall-rest.h"
 #include "recovery-file.h"
@@ -57,6 +58,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     const auto playerLinks = physics::bindLinks(asset, physics::ragdollSpecs);
     auto player = std::make_unique<motion::RollPlayer>(asset, recovery, recoverySupport, playerLinks);
     auto control = std::make_unique<motion::RollPlayer>(asset, recovery, recoverySupport, playerLinks);
+    auto seq = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
+    auto irregular = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
@@ -146,6 +149,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
             "invalid terminal roll");
     require(!rollA->step(terrain) && sameBodies(rollA->bodies(), rollB->bodies()), "terminal roll advanced");
     require(player->start(pose, *launch, fallen) && control->start(pose, *launch, fallen), "player start");
+    require(seq->start(71, pose, hit, 0.) && irregular->start(71, pose, hit, 0.), "sequence start");
     // Invalidate the input borrow after both players have taken their own state.
     require(!sampler.sampleAction(71, "invalid-clip", 0., 2., 3., 0., flat, nullptr),
             "borrow invalidation fixture");
@@ -195,6 +199,10 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(player->beginRise(flat, nullptr) && control->beginRise(flat, nullptr), "begin rise failed");
     samplePlayers(true);
     const auto now = player->actorPalette(71);
+    const auto riseOrigin = now.origin;
+    std::array<motion::JointMatrix, 80> riseReference{};
+    require(now.count <= riseReference.size(), "rise palette too large");
+    std::copy_n(now.data, now.count, riseReference.data());
     require(old.count == now.count, "joint count changed on transition");
     double matrixJump = 0;
     for (std::size_t j = 0; j < now.count; ++j)
@@ -211,7 +219,58 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
         require(player->riseStep(flat, nullptr) && control->riseStep(flat, nullptr), "rise step failed");
         samplePlayers(false);
     }
+    require(seq->advance(nanoseconds(0), 0, terrain, flat, nullptr) && seq->ticks() == 0,
+            "sequence pause changed clock");
+    bool checkedRise = false;
+    unsigned ticks = 0;
+    while (!seq->complete() && ticks < 1500) {
+        for (unsigned j = 0; j < 6 && !seq->complete(); ++j) {
+            const auto dt =
+                nanoseconds((1000000000LL * (ticks + 1) + 59) / 60 - (1000000000LL * ticks + 59) / 60);
+            require(seq->advance(dt, 1, terrain, flat, nullptr), "sequence tick failed");
+            ++ticks;
+            if (!checkedRise && seq->phase() == motion::ImpactPhase::rising) {
+                const auto p = seq->actorPalette();
+                require(
+                    p.id == 71 && p.data && p.count == now.count && p.origin == riseOrigin &&
+                        std::memcmp(p.data, riseReference.data(), p.count * sizeof(motion::JointMatrix)) == 0,
+                    "sequence differs from reference rise start");
+                checkedRise = true;
+            }
+        }
+        require(irregular->advance(milliseconds(100), 2, terrain, flat, nullptr), "irregular advance failed");
+        while (irregular->pending() && !irregular->complete())
+            require(irregular->advance(nanoseconds(0), 2, terrain, flat, nullptr), "debt drain failed");
+        require(seq->ticks() == irregular->ticks() && seq->phase() == irregular->phase() &&
+                    seq->fallTicks() == irregular->fallTicks() && seq->rollTicks() == irregular->rollTicks(),
+                "cadence changed sequence state");
+        const auto one = seq->actorPalette(), two = irregular->actorPalette();
+        require(one.id == two.id && one.data && two.data && one.count == two.count &&
+                    one.origin == two.origin &&
+                    std::memcmp(one.data, two.data, one.count * sizeof(motion::JointMatrix)) == 0,
+                "cadence changed sequence palette");
+    }
+    require(seq->complete() && checkedRise && seq->phase() == motion::ImpactPhase::complete &&
+                seq->fallTicks() == rest.ticks() && seq->rollTicks() == playerTicks,
+            "sequence did not match fall and roll reference");
+    const auto final = seq->actorPalette(), playerFinal = player->actorPalette(71);
+    require(final.id == playerFinal.id && final.data && playerFinal.data &&
+                final.count == playerFinal.count && final.origin == playerFinal.origin &&
+                std::memcmp(final.data, playerFinal.data, final.count * sizeof(motion::JointMatrix)) == 0,
+            "sequence differs from reference recovery");
     require(!player->riseStep(flat, nullptr), "rise exceeded 243 steps");
+    seq->reset();
+    require(seq->phase() == motion::ImpactPhase::empty && !seq->actorPalette().data && !seq->ticks(),
+            "sequence reset retained state");
+    require(sampler.sampleAction(71, "Walking", duration * .23, 2., 3., 0., flat, nullptr),
+            "sequence restart standing sample");
+    const auto restartPose = sampler.launchPose();
+    require(seq->start(71, restartPose, hit, 0.), "sequence restart failed");
+    require(!seq->advance(nanoseconds(-1), 1, terrain, flat, nullptr) &&
+                seq->phase() == motion::ImpactPhase::failed && !seq->actorPalette().data,
+            "sequence invalid time was not rejected");
+    require(seq->start(71, restartPose, hit, 0.) && seq->phase() == motion::ImpactPhase::falling,
+            "sequence did not restart after error");
     require(allocation_test::calls == before, "cycle tick allocated");
     std::cout << asset.species << " player_roll_ticks=" << playerTicks << " max_world_joint_jump=" << maxJump
               << " world_matrix_transition=" << matrixJump << " hips_transition=" << hipJump << "\n";
