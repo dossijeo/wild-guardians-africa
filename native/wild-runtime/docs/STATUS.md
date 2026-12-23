@@ -226,6 +226,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **119 · Movimiento de una incursión.** Tras restaurar el encuadre inicial, el control dejó avanzar el día 8 desde 500,262561 hasta 500,429227 segundos en dos actualizaciones de campaña observadas. Se mantuvieron las seis identidades, cambiaron las matrices de cinco jabalíes y 2.458 píxeles variaron al menos cuatro niveles en algún canal RGB. El sexto actor requiere contraste por acción y fase. Pasaron 45 pruebas y se conservaron las 76 imágenes de referencia. El tramo breve usa deltas fijos y lectura de GPU. No permite estimar la cadencia jugable ni el tiempo exacto consumido por cada orden.
 
-**Siguiente lote.** Contrastar las seis acciones durante un tramo continuo, distinguir pausas de animación de fallos de muestreo y medir por separado el coste de presentar y el de recibir novedades de la campaña.
+**120 · Perfil de la incursión.** El jabalí 2603 mantuvo posición y fase cero en las primeras dos publicaciones. En el recorrido ampliado cambió de fase 80 veces y avanzó hasta 5,26 m desde su posición inicial. Las seis paletas se animaron. En 87 cuadros adicionales, los 44 con avance del reloj registraron 32.548 llamadas a `new` o `new[]` dentro de `advance`, frente a 697 en los otros 43. El p95 de `prepare` fue de 1,12 y 1,09 ms respectivamente. La prueba es corta y fuera de pantalla. No mide cadencia real, memoria gráfica ni atribuye las reservas a una función interna. Pasaron 45 pruebas y se conservaron las 76 capturas.
+
+**Siguiente lote.** Conservar en C++ la historia de impactos por animal al compartir el muestreador por especie. Mantener el perfil para acotar y reducir después las asignaciones al recibir el estado.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -524,6 +524,10 @@ La transición inicial consume entradas incluso con movimiento reducido. La prue
 
 Tras comprobar la restauración exacta de la imagen, el control integrado alimenta el mundo con deltas de 1/60 s. Exige avance en dos publicaciones, al menos 0,08 s en el reloj del juego, identidad y tamaño de las seis paletas, variación de matrices y un cambio visible en el conjunto de la escena. El PNG opcional sigue correspondiendo al cuadro inicial.
 
+### Perfil opcional de la incursión
+
+Con `WG_RAID_PROFILE=1`, la prueba integrada compara por identidad la fase, el desplazamiento y la mayor variación de las matrices desde la pose inicial. Tras las lecturas de imagen, prolonga el recorrido hasta 1,5 s de campaña, 180 cuadros o la pérdida de la muestra de seis animales. Registra por separado el tiempo del hilo en `advance`, `prepare` y el envío de la escena. La clasificación distingue cuadros con y sin cambio observado del reloj. Las esperas de prueba y la lectura de la textura quedan fuera de esas medidas. El contador de reservas solo observa `new` y `new[]` ordinarios en ese hilo.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

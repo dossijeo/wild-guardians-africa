@@ -11,6 +11,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include "wild-ui.h"
 #include "wild-menu.h"
 #include "world-view.h"
@@ -18,6 +19,8 @@
 #include "animation/tests/raid-surface.h"
 #include "animation/tests/count-new.h"
 #include "animation/tests/raid-motion-check.h"
+#include "animation/tests/raid-pose-trace.h"
+#include "animation/tests/raid-cost-trace.h"
 
 struct RaidViewProbe {
     // Same camera operation as choosing a threat. Keep the saved attack in view.
@@ -115,6 +118,12 @@ struct RaidViewProbe {
     static void observeMotion(const WorldView &view, raid_test::MotionCheck &check) {
         if (ready(view))
             check.observe(*view.animalDraw->batch());
+    }
+    static bool samplePose(const WorldView &view, raid_test::PoseTrace &trace) {
+        if (!ready(view))
+            return false;
+        trace.observe(campaignTime(view), view.live.actors(), *view.animalDraw->batch());
+        return true;
     }
     static bool revealing(const WorldView &view) { return view.reveal.moving(); }
     static void report(const WorldView &view) {
@@ -252,7 +261,11 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     // Inspect the start publication. Do not accumulate simulation time while
     // waiting for assets. Only the test controls the supplied delta.
     unsigned frames = 0;
-    auto render = [&](float delta = 0) {
+    using Clock = std::chrono::steady_clock;
+    const auto micros = [](auto end, auto begin) {
+        return std::chrono::duration<double, std::micro>(end - begin).count();
+    };
+    auto render = [&](float delta = 0, raid_test::CostTrace *cost = nullptr) {
         if (SDL_GetTicks() >= deadline) {
             RaidViewProbe::report(view);
             throw std::runtime_error("Raid not ready");
@@ -262,13 +275,20 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             view.event(play, 640, 360);
             sent = true;
         }
+        const auto dayTime = RaidViewProbe::campaignTime(view);
+        const auto calls0 = allocation_test::calls;
+        const auto advanceStart = Clock::now();
         view.advance(delta);
+        const auto advanceEnd = Clock::now();
+        const auto advanceCalls = allocation_test::calls - calls0;
         if (auto problem = RaidViewProbe::problem(view); !problem.empty())
             throw std::runtime_error(problem);
         ui.begin();
         auto *cmd = SDL_AcquireGPUCommandBuffer(device);
         if (!cmd)
             throw std::runtime_error(SDL_GetError());
+        const auto calls1 = allocation_test::calls;
+        const auto prepareStart = Clock::now();
         bool ok = false;
         try {
             ok = view.prepare(cmd, ui, menu, 640, 360, 1.f / 60);
@@ -280,7 +300,15 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             SDL_CancelGPUCommandBuffer(cmd);
             throw std::runtime_error(view.renderer.error);
         }
+        const auto prepareEnd = Clock::now();
+        const auto calls2 = allocation_test::calls;
         surface.submit(cmd, view.renderer);
+        const auto submitEnd = Clock::now();
+        const auto submitCalls = allocation_test::calls - calls2;
+        if (cost)
+            cost->push(dayTime != RaidViewProbe::campaignTime(view), micros(advanceEnd, advanceStart),
+                       micros(prepareEnd, prepareStart), micros(submitEnd, prepareEnd), advanceCalls,
+                       calls2 - calls1, submitCalls);
         ++frames;
         if (frames == 100)
             RaidViewProbe::report(view);
@@ -329,6 +357,11 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     RaidViewProbe::startMotion(view, motion, data);
     const int initialDay = RaidViewProbe::campaignDay(view);
     const double initialTime = RaidViewProbe::campaignTime(view);
+    const auto *flag = SDL_getenv("WG_RAID_PROFILE");
+    const bool profiling = flag && std::string_view(flag) == "1";
+    raid_test::PoseTrace poses;
+    if (profiling)
+        RaidViewProbe::samplePose(view, poses);
     double previous = initialTime;
     unsigned increments = 0, motionFrames = 0;
     while (true) {
@@ -343,12 +376,36 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             ++increments;
         previous = current;
         RaidViewProbe::observeMotion(view, motion);
+        if (profiling)
+            RaidViewProbe::samplePose(view, poses);
         if (current - initialTime >= .08 && increments >= 2 && RaidViewProbe::ready(view) && motion.changed())
             break;
     }
     motion.finish(surface.pixels());
     std::printf("RAID_MOTION day=%d initial=%.6f final=%.6f increments=%u frames=%u\n", initialDay,
                 initialTime, previous, increments, motionFrames);
+    if (profiling) {
+        std::puts("RAID_PROFILE initial motion");
+        poses.report();
+        raid_test::CostTrace costs;
+        double began = previous;
+        unsigned extra = 0;
+        while (extra < 180 && previous - began < 1.5) {
+            render(1.f / 60, &costs);
+            ++extra;
+            const auto time = RaidViewProbe::campaignTime(view);
+            if (!std::isfinite(time) || time < previous || RaidViewProbe::campaignDay(view) != initialDay)
+                throw std::runtime_error("Invalid campaign clock during profile");
+            previous = time;
+            if (!RaidViewProbe::samplePose(view, poses)) {
+                std::puts("RAID_PROFILE six-actor sample no longer available");
+                break;
+            }
+        }
+        std::printf("RAID_PROFILE extra=%u seconds=%.6f\n", extra, previous - began);
+        poses.report();
+        costs.report();
+    }
     std::printf("RAID_VIEW frames=%u sampled=6 different=%u hud=%zu\n", frames, different,
                 ui.vertices.size());
 }
