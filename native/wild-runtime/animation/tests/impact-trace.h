@@ -1,5 +1,6 @@
 #pragma once
 #include "../motion-asset.h"
+#include "impact-delta.h"
 #include "../../motion/confirmed-impact.h"
 #include "../../motion/live-hit.h"
 #include <algorithm>
@@ -85,6 +86,16 @@ inline void checkImpactTrace(const ImpactTrace &trace, const MotionAsset &asset,
         double hip = 0, matrix = 0, first = 0, last = 0, peakAt = 0;
     };
     std::map<std::string, Stats> phases;
+    ImpactDeltaReader deltaReader(asset);
+    struct DeltaPeak {
+        ImpactDelta value{};
+        double age = 0;
+        std::uint64_t ticks = 0;
+        const char *native = "";
+        bool set = false;
+    };
+    std::map<std::string, DeltaPeak> deltaPeaks;
+    bool firstDivergence = false;
     double previous = trace.since;
     for (std::size_t i = 0; i < trace.rows.size(); ++i) {
         const auto &row = trace.rows[i];
@@ -129,6 +140,36 @@ inline void checkImpactTrace(const ImpactTrace &trace, const MotionAsset &asset,
         }
         require(std::isfinite(d2), "Invalid hip distance");
         stats.last = std::sqrt(d2);
+        ImpactDelta delta{};
+        require(deltaReader.compare(native, row.origin, row.matrices.data(), row.matrices.size(), delta),
+                "Impact delta calculation failed");
+        require(std::isfinite(delta.hip) && std::abs(delta.hip - stats.last) <= 1e-8 &&
+                    delta.worst < asset.jointNames.size(),
+                "Impact delta hip differs from original calculation");
+        const char *nativeDetail = phase == Phase::falling    ? "falling"
+                                   : phase == Phase::rolling  ? "rolling"
+                                   : phase == Phase::rising   ? "rising"
+                                   : phase == Phase::generic  ? "generic"
+                                   : phase == Phase::complete ? "complete"
+                                                              : "other";
+        const auto printDelta = [&](const char *kind, const ImpactDelta &value, double age,
+                                    std::uint64_t ticks, const char *nativeName) {
+            std::cout << "IMPACT_DELTA kind=" << kind << " age=" << age << " ticks=" << ticks
+                      << " web=" << row.phase << " native=" << nativeName
+                      << " joint=" << asset.jointNames[value.worst] << " hip=" << value.hip
+                      << " horizontal=" << value.horizontal << " vertical=" << value.vertical
+                      << " maxJoint=" << value.maxJoint << " maxRelative=" << value.maxRelative << '\n';
+        };
+        if (i < 6)
+            printDelta("first", delta, row.elapsed - trace.since, dense.sequence().ticks(), nativeDetail);
+        if (!firstDivergence && delta.hip > .01) {
+            printDelta("first-over-001", delta, row.elapsed - trace.since, dense.sequence().ticks(),
+                       nativeDetail);
+            firstDivergence = true;
+        }
+        auto &peak = deltaPeaks[row.phase];
+        if (!peak.set || delta.maxJoint > peak.value.maxJoint)
+            peak = {delta, row.elapsed - trace.since, dense.sequence().ticks(), nativeDetail, true};
         if (i == 0) {
             require(dense.sequence().ticks() == 0 && row.phase == "falling" && phase == Phase::falling,
                     "Expected the first observation before the first physics tick");
@@ -156,6 +197,14 @@ inline void checkImpactTrace(const ImpactTrace &trace, const MotionAsset &asset,
         }
     }
     require(trace.releasedAt >= previous, "Invalid observed release time");
+    for (const auto &item : deltaPeaks) {
+        const auto &peak = item.second;
+        std::cout << "IMPACT_DELTA kind=phase-peak age=" << peak.age << " ticks=" << peak.ticks
+                  << " web=" << item.first << " native=" << peak.native
+                  << " joint=" << asset.jointNames[peak.value.worst] << " hip=" << peak.value.hip
+                  << " horizontal=" << peak.value.horizontal << " vertical=" << peak.value.vertical
+                  << " maxJoint=" << peak.value.maxJoint << " maxRelative=" << peak.value.maxRelative << '\n';
+    }
     for (const auto &item : phases)
         std::cout << "IMPACT_PHASE " << item.first << " observations=" << item.second.count
                   << " phaseMismatch=" << item.second.mismatches << " firstHip=" << item.second.first

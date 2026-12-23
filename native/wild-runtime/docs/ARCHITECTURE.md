@@ -676,6 +676,10 @@ La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse.
 
 `ImpactLaunch` prepara los índices junto a la geometría y los conserva en un bloque fijo de aproximadamente 1,4 KiB. Al preparar otro lanzamiento se invalidan antes de recalcularlos. El terreno se sigue consultando en cada paso. `WG_TERRAIN_BENCH=1` en `wild-impact-launch-test` alterna el orden de las dos variantes y mide 19 lotes de diez pasos tras el calentamiento. Las medianas de la prueba local pasaron de 211,69–219,11 µs a 203,10–213,10 µs según la especie. No hubo llamadas a `new` durante los pasos medidos. El percentil 95 de la suma de etapas del control de incursión pasó de 3,707 a 3,652 ms en dos recorridos con idéntica secuencia de observaciones.
 
+### Comparación de articulaciones en coordenadas mundiales
+
+`animation/tests/impact-delta.h` obtiene el pivote de cada articulación resolviendo la transformación inversa de enlace y compara cada paleta con su propio origen. `maxRelative` descuenta el desplazamiento de la cadera. Los picos por fase se eligen por distancia mundial máxima a igualdad de instante, aunque las fases de los motores puedan diferir. El lector prepara los pivotes una vez. Los controles de las cinco especies comprueban desplazamientos conocidos, rechazo sin modificar la salida y ausencia de llamadas a `new` al comparar. La captura es de prueba y su cadencia no permite identificar por sí sola el primer paso físico divergente.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

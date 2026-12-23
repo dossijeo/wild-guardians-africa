@@ -15,6 +15,7 @@
 #include <memory>
 #include "../../physics/collider-asset.h"
 #include "count-new.h"
+#include "impact-delta-check.h"
 #include "limb-ik-check.h"
 #include "timeout-check.h"
 #include "sequence-contact-check.h"
@@ -81,6 +82,7 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(sampler.sampleAction(71, "Walking", duration * .23, 2., 3., 0., flat, nullptr),
             "cycle standing sample");
     const auto pose = sampler.launchPose();
+    animation::checkImpactDelta(asset, pose);
     animation::checkLimbIK(asset, pose);
     // Actual terrain steps and joint drive reach the roll deadline on this launch.
     if (asset.species == "lion") {
