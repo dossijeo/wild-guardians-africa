@@ -76,6 +76,7 @@ class ImpactCycle {
         }
         return true;
     }
+    const physics::FallRest &rest() const noexcept { return recovery_.rest(); }
     std::uint64_t ticks() const noexcept { return ticks_; }
     std::uint64_t pending() const noexcept { return clock_.pending(); }
     bool complete() const noexcept { return state_ == State::complete; }

@@ -147,6 +147,16 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     };
     const auto samplerPalette = sampler.actorPalette();
     check(samplerPalette.id == hit.id && samplerPalette.count == joints, "Sampler continuity source missing");
+    struct RestRecord {
+        std::uint64_t ticks, quiet;
+        double speed;
+        bool settled;
+        physics::RollReason reason;
+    };
+    std::array<RestRecord, 394> restReference{};
+    auto restRecord = [](const physics::FallRest &r) {
+        return RestRecord{r.ticks(), r.quietTicks(), r.speed(), r.settled(), r.reason()};
+    };
     const auto startCalls = allocation_test::calls;
     check(regular.start(hit.id, pose, hit.hit, actor.yaw, 150), "Regular cycle start failed");
     auto initial = regular.actorPalette();
@@ -158,6 +168,8 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
         for (int k = 0; k < 16; ++k)
             check(std::abs(initial.data[j].v[k] - samplerPalette.data[j].v[k]) < 1e-5, "Cycle initial pose");
     store(0, initial);
+    restReference[0] = restRecord(regular.rest());
+    check(regular.rest().ticks() == 0, "Rest not reset");
     std::int64_t elapsedNs = 0;
     for (std::uint64_t t = 1; t <= 393; ++t) {
         const auto target = static_cast<std::int64_t>((t * 1000000000ull + 59) / 60);
@@ -166,10 +178,23 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
         elapsedNs = target;
         check(regular.ticks() == t && regular.pending() == 0, "Regular tick mismatch");
         store(static_cast<std::size_t>(t), regular.actorPalette());
+        const auto rr = restRecord(regular.rest());
+        check(rr.ticks == std::min<std::uint64_t>(t, 150) && rr.quiet <= rr.ticks &&
+                  std::isfinite(rr.speed) && rr.speed >= 0,
+              "Invalid rest observation");
+        restReference[static_cast<std::size_t>(t)] = rr;
     }
     check(elapsedNs == 6550000000ll && regular.complete(), "Cycle duration");
     check(irregular.start(hit.id, pose, hit.hit, actor.yaw, 150), "Irregular cycle start failed");
+    auto compareRest = [&](std::size_t tick) {
+        const auto &want = restReference[tick];
+        const auto got = restRecord(irregular.rest());
+        check(got.ticks == want.ticks && got.quiet == want.quiet && got.settled == want.settled &&
+                  got.reason == want.reason && std::abs(got.speed - want.speed) < 1e-10,
+              "Rest cadence differs");
+    };
     compare(0, irregular.actorPalette());
+    compareRest(0);
     const std::int64_t segments[] = {83000000, 7000000, 41000000, 19000000};
     elapsedNs = 0;
     std::size_t turn = 0;
@@ -179,16 +204,38 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
               "Irregular cycle step");
         elapsedNs += delta;
         compare(static_cast<std::size_t>(irregular.ticks()), irregular.actorPalette());
+        compareRest(static_cast<std::size_t>(irregular.ticks()));
         while (irregular.pending()) {
             const auto prior = irregular.pending();
             check(irregular.advance(std::chrono::nanoseconds(0), 4, terrain, surface, &frame),
                   "Debt drain failed");
             check(irregular.pending() < prior, "Stalled debt");
             compare(static_cast<std::size_t>(irregular.ticks()), irregular.actorPalette());
+            compareRest(static_cast<std::size_t>(irregular.ticks()));
         }
     }
     check(irregular.ticks() == 393 && irregular.complete() && irregular.pending() == 0, "Irregular duration");
     check(allocation_test::calls == startCalls, "Cycle allocated on test thread");
+    motion::ImpactCycle restRun(asset, colliders, recovery, recoverySupport);
+    check(restRun.start(hit.id, pose, hit.hit, actor.yaw, 302), "Rest cycle start failed");
+    std::int64_t restNs = 0;
+    while (restRun.ticks() < 301 && restRun.rest().reason() == physics::RollReason::none) {
+        const auto prior = restRun.ticks();
+        const auto target = static_cast<std::int64_t>(((restRun.ticks() + 1) * 1000000000ull + 59) / 60);
+        check(restRun.advance(std::chrono::nanoseconds(target - restNs), 4, terrain, surface, &frame),
+              "Rest cycle step failed");
+        restNs = target;
+        const auto &r = restRun.rest();
+        check(restRun.ticks() == prior + 1 && r.ticks() == restRun.ticks() && r.quietTicks() <= r.ticks() &&
+                  std::isfinite(r.speed()) && r.speed() >= 0,
+              "Invalid extended rest state");
+    }
+    const auto reason = restRun.rest().reason();
+    check((reason == physics::RollReason::settled && restRun.ticks() >= 56 && restRun.rest().settled()) ||
+              (reason == physics::RollReason::timeout && restRun.ticks() == 301),
+          "Rest observation ended early");
+    std::cout << "native_rest ticks=" << restRun.rest().ticks() << " quiet=" << restRun.rest().quietTicks()
+              << " speed=" << restRun.rest().speed() << " reason=" << static_cast<int>(reason) << '\n';
     std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
 int main(int argc, char **argv) {

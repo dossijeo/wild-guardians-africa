@@ -552,6 +552,12 @@ En la ruta opcional de animales, la campaña proyecta dirección, punto, suelo, 
 
 La malla de colisión del búfalo andando al 23 % del clip produjo una arista dirigida duplicada. Si falla la construcción, el segundo intento omite vértices repetidos y reduce la tolerancia usada para detectar caras visibles. Ambos intentos exigen una envolvente cerrada, orientada y con planos de soporte válidos.
 
+### Observación del reposo
+
+Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular de cada uno de los 14 cuerpos y conserva el máximo. A 60 Hz se exige una edad superior a 36 pasos y más de 15 pasos seguidos por debajo de 0,28. La preparación del giro requiere otros 19 pasos continuos de reposo o superar los 300 pasos de caída. Los límites se evalúan con enteros para evitar la acumulación de errores al sumar segundos.
+
+`rollOrientation` compara los ejes Y del segmento caído y la orientación de entrada al levantamiento. Si ambas proyecciones horizontales superan 0,25, devuelve la corrección de rumbo del objetivo. El resultado representa la orientación deseada. La rotación física requiere un controlador separado.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

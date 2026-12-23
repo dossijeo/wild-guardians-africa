@@ -1,6 +1,7 @@
 #pragma once
 #include "fall-recovery.h"
 #include "rise-grounding.h"
+#include "../physics/fall-rest.h"
 #include <vector>
 
 namespace wild::motion {
@@ -33,7 +34,7 @@ class RecoveryInstance {
         if (state_ != State::falling || !fitted_)
             return false;
         if (!physics::terrainStep(bodies_, *fitted_, terrain, {0, -9.81, 0}) || !player_.follow(bodies_) ||
-            !evaluate(player_.view()))
+            !evaluate(player_.view()) || !rest_.step(bodies_))
             return fail();
         view_ = player_.view();
         return true;
@@ -66,6 +67,7 @@ class RecoveryInstance {
     const physics::ContactResult *contacts() const noexcept {
         return view_.bones && state_ == State::rising ? ground_.contacts() : nullptr;
     }
+    const physics::FallRest &rest() const noexcept { return rest_; }
     PoseView view() const noexcept { return view_; }
     const JointMatrix *palette() const noexcept {
         if (!view_.bones)
@@ -75,10 +77,12 @@ class RecoveryInstance {
     // Borrowed matrices remain valid only until the next operation or reset.
     ActorPalette actorPalette(std::uint64_t id) const noexcept {
         const auto *data = palette();
-        if (!id || !view_.bones || !data || !rig_.jointCount()) return {};
+        if (!id || !view_.bones || !data || !rig_.jointCount())
+            return {};
         return {id, {view_.root.v[0], view_.root.v[1], view_.root.v[2]}, data, rig_.jointCount()};
     }
     void reset() noexcept {
+        rest_.reset();
         player_.reset();
         ground_.reset();
         fitted_ = nullptr;
@@ -111,6 +115,7 @@ class RecoveryInstance {
     std::vector<Matrix> matrices_;
     std::vector<JointMatrix> palette_;
     physics::Bodies bodies_{};
+    physics::FallRest rest_{};
     const physics::FittedLaunch *fitted_ = nullptr;
     PoseView view_{};
     int tick_ = 0;

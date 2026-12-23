@@ -236,6 +236,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **124 · Caída y recuperación a paso fijo.** Desde el golpe real de Sabana, dos reproducciones C++ con cadencias distintas coincidieron en origen y matrices en cada corte comparado. El ensayo fijó la caída en 150 pasos y la recuperación en 243, sin llamadas a new ordinario en el hilo medido. Al probar los cinco modelos se detectó una arista duplicada al preparar un búfalo. La reconstrucción de la envolvente convexa ya supera ese caso y los 80 arranques de acción. Pasaron 49/49 CTest, 75 imágenes y vista integrada. La duración de caída se configuró para la prueba. Sigue pendiente decidir el reposo y girar físicamente antes de levantarse.
 
-**Siguiente lote.** Medir el reposo por cuerpo y obtener la orientación del giro conservando la dirección de la caída.
+**125 · Detección del reposo y orientación de giro.** En el ensayo C++ del golpe de Sabana el jabalí cumplió el criterio de reposo en el paso 149, con 35 pasos consecutivos bajo el umbral. La trayectoria de prueba de 393 pasos sigue usando el corte fijo. Las observaciones de velocidad y reposo coincidieron con distintas cadencias. El cálculo de orientación se verificó por separado. Pasaron 51/51 CTest, 75 imágenes y vista integrada.
+
+**Siguiente lote.** Implementar el impulso de giro, la estabilización y la distinción entre alineación y agotamiento del plazo.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
