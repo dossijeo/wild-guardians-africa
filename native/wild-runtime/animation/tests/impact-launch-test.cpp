@@ -2,6 +2,7 @@
 #include "../../motion/animal-sampler.h"
 #include "../../motion/impact-launch.h"
 #include "../../motion/impact-cycle.h"
+#include "../../motion/roll-player.h"
 #include "../../motion/roll-session.h"
 #include "../../physics/fall-rest.h"
 #include "recovery-file.h"
@@ -53,6 +54,9 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     auto rollA = std::make_unique<motion::RollSession>(asset, recovery);
     auto rollB = std::make_unique<motion::RollSession>(asset, recovery);
     auto launch = std::make_unique<motion::ImpactLaunch>(asset, colliders);
+    const auto playerLinks = physics::bindLinks(asset, physics::ragdollSpecs);
+    auto player = std::make_unique<motion::RollPlayer>(asset, recovery, recoverySupport, playerLinks);
+    auto control = std::make_unique<motion::RollPlayer>(asset, recovery, recoverySupport, playerLinks);
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
@@ -141,7 +145,76 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
                 : (rollTicks >= 210 && rollTicks <= 300),
             "invalid terminal roll");
     require(!rollA->step(terrain) && sameBodies(rollA->bodies(), rollB->bodies()), "terminal roll advanced");
+    require(player->start(pose, *launch, fallen) && control->start(pose, *launch, fallen), "player start");
+    // Invalidate the input borrow after both players have taken their own state.
+    require(!sampler.sampleAction(71, "invalid-clip", 0., 2., 3., 0., flat, nullptr),
+            "borrow invalidation fixture");
+    require(!sampler.launchPose().bones, "original pose remains borrowed");
+    const auto hipIt = std::find(asset.jointNames.begin(), asset.jointNames.end(), "Hips");
+    require(hipIt != asset.jointNames.end(), "Hips joint missing");
+    const auto hip = static_cast<std::size_t>(hipIt - asset.jointNames.begin());
+    std::array<std::array<double, 3>, 80> previous{};
+    std::size_t joints = 0;
+    double maxJump = 0., hipJump = 0.;
+    auto samplePlayers = [&](bool transition) {
+        const auto a = player->actorPalette(71), b = control->actorPalette(71);
+        require(a.id == 71 && b.id == 71 && a.data && b.data && a.count == b.count &&
+                    a.count <= previous.size() && hip < a.count && a.origin == b.origin &&
+                    std::memcmp(a.data, b.data, a.count * sizeof(motion::JointMatrix)) == 0,
+                "borrow affected player palette");
+        for (std::size_t i = 0; i < a.count; ++i) {
+            std::array<double, 3> point{};
+            for (std::size_t k = 0; k < 3; ++k) {
+                point[k] = a.origin[k] + a.data[i].v[12 + k];
+                require(std::isfinite(point[k]), "nonfinite world joint");
+            }
+            if (joints) {
+                const double distance = std::hypot(point[0] - previous[i][0], point[1] - previous[i][1],
+                                                   point[2] - previous[i][2]);
+                maxJump = std::max(maxJump, distance);
+                if (transition && i == hip)
+                    hipJump = distance;
+            }
+            previous[i] = point;
+        }
+        joints = a.count;
+    };
+    samplePlayers(false);
+    unsigned playerTicks = 0;
+    while (player->session().drive().clock().state() == physics::RollState::running && playerTicks < 451) {
+        require(player->step(terrain) && control->step(terrain), "player roll step failed");
+        samplePlayers(false);
+        ++playerTicks;
+    }
+    require(player->session().drive().clock().state() == physics::RollState::aligned &&
+                control->session().drive().clock().state() == physics::RollState::aligned,
+            "player roll did not align");
+    const auto old = player->actorPalette(71);
+    std::array<motion::JointMatrix, 80> beforeRise{};
+    std::copy_n(old.data, old.count, beforeRise.data());
+    require(player->beginRise(flat, nullptr) && control->beginRise(flat, nullptr), "begin rise failed");
+    samplePlayers(true);
+    const auto now = player->actorPalette(71);
+    require(old.count == now.count, "joint count changed on transition");
+    double matrixJump = 0;
+    for (std::size_t j = 0; j < now.count; ++j)
+        for (int k = 0; k < 16; ++k) {
+            const bool position = k >= 12 && k <= 14;
+            const double a = beforeRise[j].v[k] + (position ? old.origin[k - 12] : 0.);
+            const double b = now.data[j].v[k] + (position ? now.origin[k - 12] : 0.);
+            require(std::isfinite(a) && std::isfinite(b), "invalid transition");
+            matrixJump = std::max(matrixJump, std::abs(a - b));
+        }
+    require(matrixJump < 1e-5, "world palette discontinuity on rise");
+    require(hipJump < 1e-5, "Hips discontinuity at rise transition");
+    for (unsigned i = 0; i < 243; ++i) {
+        require(player->riseStep(flat, nullptr) && control->riseStep(flat, nullptr), "rise step failed");
+        samplePlayers(false);
+    }
+    require(!player->riseStep(flat, nullptr), "rise exceeded 243 steps");
     require(allocation_test::calls == before, "cycle tick allocated");
+    std::cout << asset.species << " player_roll_ticks=" << playerTicks << " max_world_joint_jump=" << maxJump
+              << " world_matrix_transition=" << matrixJump << " hips_transition=" << hipJump << "\n";
     std::cout << asset.species << " fallReason=" << int(rest.reason())
               << " roll=" << (rollState == physics::RollState::aligned ? "aligned" : "timeout")
               << " ticks=" << rollTicks << " error=" << rollError << "\n";

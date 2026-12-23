@@ -9,6 +9,8 @@
 #include "motion/impact-launch.h"
 #include "motion/impact-cycle.h"
 #include "motion/roll-session.h"
+#include "motion/roll-player.h"
+#include "motion/roll-root.h"
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/count-new.h"
 #include <chrono>
@@ -272,6 +274,85 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     check(allocation_test::calls == rollCalls, "Roll allocated on test thread");
     std::cout << "native_roll result=" << (result == physics::RollState::aligned ? "aligned" : "timeout")
               << " ticks=" << drive.clock().ticks() << " error=" << drive.error() << '\n';
+    motion::RollPlayer player(asset, recovery, recoverySupport, launch.links());
+    check(player.start(pose, launch, bodies), "Roll player start failed");
+    const auto playerCalls = allocation_test::calls;
+    while (player.session().drive().clock().state() == physics::RollState::running) {
+        const auto prior = player.session().drive().clock().ticks();
+        check(prior < 450 && player.step(terrain, false), "Roll player step failed");
+        const auto palette = player.actorPalette(hit.id);
+        check(palette.id == hit.id && palette.data && palette.count == joints,
+              "Roll player palette unavailable");
+        for (double v : palette.origin)
+            check(std::isfinite(v), "Invalid roll origin");
+        for (std::size_t j = 0; j < joints; ++j)
+            for (float v : palette.data[j].v)
+                check(std::isfinite(v), "Invalid roll matrix");
+        check(player.session().drive().clock().ticks() == prior + 1, "Roll player tick mismatch");
+    }
+    const auto &playerDrive = player.session().drive();
+    check(result == physics::RollState::aligned && playerDrive.clock().state() == result &&
+              playerDrive.clock().ticks() == drive.clock().ticks() &&
+              std::abs(playerDrive.error() - drive.error()) < 1e-10,
+          "Roll player differs from aligned session");
+    check(allocation_test::calls == playerCalls, "Roll player allocated per step");
+    const auto oldPalette = player.actorPalette(hit.id);
+    std::vector<motion::JointMatrix> beforeRise(oldPalette.data, oldPalette.data + oldPalette.count);
+    const auto beforeOrigin = oldPalette.origin;
+    const auto pelvis = player.session().bodies()[0].pose;
+    motion::Transform expectedRoot{};
+    check(motion::rollRoot(pose, launch.frame(), pelvis, player.session().target().yaw, surface, &frame,
+                           expectedRoot),
+          "Expected rise root failed");
+    std::vector<motion::Matrix> beforeWorld(asset.rig.nodeCount()), afterWorld(asset.rig.nodeCount());
+    std::vector<motion::JointMatrix> scratch(asset.rig.jointCount());
+    check(asset.rig.evaluate(player.view(), beforeWorld.data(), beforeWorld.size(), scratch.data(),
+                             scratch.size()),
+          "Pre-rise world failed");
+    const auto preView = player.view();
+    const std::array<double, 3> preOrigin{preView.root.v[0], preView.root.v[1], preView.root.v[2]};
+    const auto riseCalls = allocation_test::calls;
+    check(player.beginRise(surface, &frame), "Roll player begin rise failed");
+    const auto riseView = player.view();
+    for (std::size_t k = 0; k < 10; ++k)
+        check(std::abs(riseView.root.v[k] - expectedRoot.v[k]) < 1e-8, "Rise root or heading differs");
+    check(asset.rig.evaluate(riseView, afterWorld.data(), afterWorld.size(), scratch.data(), scratch.size()),
+          "Post-rise world failed");
+    const auto hipNode = launch.links()[0].bone;
+    check(hipNode < beforeWorld.size(), "Missing hip node");
+    double hipJump = 0;
+    for (int k = 0; k < 3; ++k) {
+        const double a = beforeWorld[hipNode].v[12 + k] + preOrigin[k];
+        const double b = afterWorld[hipNode].v[12 + k] + riseView.root.v[k];
+        hipJump = std::max(hipJump, std::abs(a - b));
+    }
+    std::cout << "rise_hip_jump=" << hipJump << '\n';
+    check(std::isfinite(hipJump) && hipJump < 1e-4, "Hip discontinuity at rise");
+    const auto afterPalette = player.actorPalette(hit.id);
+    check(afterPalette.data && afterPalette.count == joints && afterPalette.id == hit.id,
+          "Rise palette missing");
+    double maxJump = 0;
+    for (std::size_t j = 0; j < joints; ++j)
+        for (int k = 0; k < 16; ++k) {
+            const int axis = k >= 12 && k <= 14 ? k - 12 : -1;
+            const double a = beforeRise[j].v[k] + (axis >= 0 ? beforeOrigin[axis] : 0);
+            const double b = afterPalette.data[j].v[k] + (axis >= 0 ? afterPalette.origin[axis] : 0);
+            check(std::isfinite(a) && std::isfinite(b), "Invalid rise transition matrix");
+            maxJump = std::max(maxJump, std::abs(a - b));
+        }
+    check(maxJump < 1e-5, "Discontinuity in world matrices at rise");
+    std::cout << "rise_max_world_matrix_jump=" << maxJump << '\n';
+    for (int i = 0; i < 243; ++i) {
+        check(player.riseStep(surface, &frame), "Roll player rise step failed");
+        const auto current = player.actorPalette(hit.id);
+        check(current.id == hit.id && current.data && current.count == joints, "Rise palette invalid");
+        for (double v : current.origin)
+            check(std::isfinite(v), "Invalid rise origin");
+        for (std::size_t j = 0; j < joints; ++j)
+            for (float v : current.data[j].v)
+                check(std::isfinite(v), "Invalid rise matrix");
+    }
+    check(allocation_test::calls == riseCalls, "Rise allocated per step");
     std::cout << "native_cycle ticks=393 duration_ms=6550 newCalls=0\n";
 }
 int main(int argc, char **argv) {

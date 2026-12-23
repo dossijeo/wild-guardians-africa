@@ -570,6 +570,10 @@ Cada paso válido de caída mide la velocidad lineal más 0,12 veces la angular 
 
 `RollSession` parte de los cuerpos en reposo y conserva un préstamo del lanzamiento. Cada paso confirma juntos el impulso, el avance de los cuerpos, los contactos con el terreno y el reloj. Un fallo de terreno permite reintentar el mismo paso. Los ensayos usaron un animal cada vez, sin contacto con otros cuerpos en recuperación.
 
+### Continuidad al terminar el giro
+
+`motion/roll-player.h` conserva la pose de pie y toma prestado el lanzamiento estable. Calcula la paleta con los cuerpos del giro y solo habilita la subida al alcanzar la alineación. `rollRoot` recupera el extremo de la pelvis desde el centro y la orientación del cuerpo, descuenta el desplazamiento horizontal de partida, consulta el terreno y aplica el giro al rumbo. Se vuelve a enlazar el esqueleto antes de muestrear la edad cero. La prueba suma el origen a la traslación de cada matriz y exige error inferior a 1e-5 en todos los componentes. Es una garantía en el instante de enlace, no una cota del desplazamiento entre pasos físicos. El vencimiento sin alineación todavía necesita la recuperación alternativa.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

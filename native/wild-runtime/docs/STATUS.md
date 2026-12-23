@@ -242,6 +242,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **127 · Giro en terreno.** En el ensayo físico con el golpe de Sabana el jabalí entró en reposo en el paso 149 y se alineó en otros 105 pasos, con error angular de 0,3402 radianes. Las cinco especies se alinearon en plano en 51–97 pasos. El recorrido con un paso inválido intercalado y el control dieron los mismos cuerpos. Pasaron 53/53 CTest, 75 imágenes y vista integrada. Es un ensayo C++ independiente. Las imágenes de control todavía no muestran este giro.
 
-**Siguiente lote.** Publicar las poses durante el giro y enlazar la recuperación con la última pose física sin perder la orientación ni desplazar el cuerpo al cambiar de fase.
+**128 · Giro y levantamiento enlazados.** En CPU la diferencia máxima por componente de las matrices en espacio mundial entre el último instante de giro y la subida a edad cero fue 3,26e-7 o menor en los cinco modelos y 1,295e-7 en el golpe de Sabana. Las cinco pruebas completaron 243 pasos de subida sin nuevas llamadas a new ordinario en el hilo medido. 53 CTest y 75 imágenes D3D12 previas más vista de incursión sin cambios. Estas imágenes aún no ejercitan el giro nuevo.
+
+**Siguiente lote.** Unificar reloj, reposo, giro y subida en una secuencia C++ que permita publicar sin depender del consumidor.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
