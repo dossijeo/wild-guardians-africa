@@ -334,6 +334,10 @@ Cada actor en seguimiento continuo necesita su propio `AnimalSampler`. Con un id
 
 El cálculo usa la separación del suelo de la pose original y comprueba el terreno bajo los pies una vez aplicada la reacción. La corrección de columna del león entra en la pose capturada y se aplica una sola vez. Las pruebas comparan las matrices finales, incluido el origen, con la referencia de desarrollo. Esta ruta cubre golpes sin derribo.
 
+### Control de impacto visible
+
+La prueba `--motion` mantiene también una fase de marcha o carrera fija al 35 % del ciclo. El mismo modelo recibe un golpe lateral y se captura a los 95 ms. Los archivos `-baseline.png` y `-hit.png` permiten comparar la reacción sin que cambien la postura de origen, la cámara ni el suelo. Se exige que la repetición produzca la misma imagen y que la muestra posterior a la expiración coincida tanto con la referencia inicial como con una instancia independiente sin historial. La prueba comprueba la pose sobre el terreno. No mide la fluidez de una secuencia ni incluye derribos.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

@@ -158,6 +158,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **85 · Impactos sobre esqueletos reales.** Pasaron 14 pruebas CTest y 100 comparaciones de poses con la referencia de desarrollo de las cinco especies. Se cubrieron dos golpes durante marcha y carrera y 60 rechazos de terreno seguidos de reintento. El error máximo por componente de matriz fue inferior a 1,19 × 10⁻⁶. El contador de `new` y `new[]` permaneció estable en las evaluaciones válidas. Aún falta ver la reacción en el mundo y conectarla con la campaña.
 
-**Siguiente lote.** Contrastar las reacciones en el ensayo D3D12 con y sin golpe. Después siguen las caídas y recuperaciones, SDL3 en web y la medición de memoria y tiempos en partida.
+**86 · Impactos en D3D12.** El ensayo de mundo de Sabana mostró las reacciones en cinco especies, caminando y corriendo. Las diez comparaciones a fase fija detectaron entre 3.270 y 9.951 píxeles distintos en 640 × 360. Repetir la muestra dio la misma imagen. Al expirar el golpe se recuperó la imagen sin impacto. Las 30 capturas de control anteriores conservaron sus hashes. Esta prueba usa el renderer nativo fuera de la campaña y hace lecturas de GPU. La primera aparición del búfalo tardó 806 ms, una latencia que conviene estudiar por separado.
+
+**Siguiente lote.** Asociar los 14 segmentos físicos de caída a los esqueletos reales. Quedan la simulación de caída y recuperación, SDL3 en web y las mediciones de carga y jornada.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

@@ -13,6 +13,7 @@
 #include "animation/tests/motion-file.h"
 #include "animation/tests/motion-skin.h"
 #include "animation/tests/motion-actor.h"
+#include "animation/tests/impact-actor.h"
 #include "tutorial-guardian-gestures.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-sample.h"
@@ -627,6 +628,30 @@ bool checkMotionRender(Resources& r, const WorldFrame& frame, const std::filesys
                             gait.c_str(), asset.jointNames.size(), changed(bare, first), changed(first, second));
                 if (output && (!saveParityPng(folder, suffix + "-15.png", first) ||
                                !saveParityPng(folder, suffix + "-57.png", second))) return false;
+            }
+            for (const bool walking : {true, false}) {
+                const char* gait = walking ? "walk" : "run";
+                const auto impact = wild::animation::makeImpactActors(asset, support, frame, close.x, close.z,
+                                                                       1.f, walking);
+                std::vector<uint8_t> baseline, hit, hitRepeat, expired, clean;
+                auto grab = [&](const WorldActor& actor, std::vector<uint8_t>& pixels) {
+                    if (!r.renderer.update({actor}, frame.night) || r.renderer.assetWarning())
+                        return fail("impact actor update", r.renderer.error);
+                    return capture(r, close, pixels);
+                };
+                if (!grab(impact.baseline, baseline) || !grab(impact.hit, hit) ||
+                    !grab(impact.repeat, hitRepeat) || !grab(impact.expired, expired) ||
+                    !grab(impact.clean, clean)) return false;
+                const auto visible = changed(bare, baseline), delta = changed(baseline, hit);
+                if (visible < 100 || changed(bare, hit) < 100) return fail("impact actor not visible", id);
+                if (delta < 30) return fail("impact pose indistinguishable", id);
+                if (hit != hitRepeat) return fail("impact pose not deterministic", id);
+                if (expired != clean || clean != baseline) return fail("impact residue after expiry", id);
+                if (SDL_getenv("WG_WORLD_PROFILE"))
+                    std::printf("IMPACT %s %s visible=%zu changed=%zu repeat=identical expired=clean\n",
+                                id, gait, visible, delta);
+                if (output && (!saveParityPng(folder, std::string(id) + "-" + gait + "-baseline.png", baseline) ||
+                               !saveParityPng(folder, std::string(id) + "-" + gait + "-hit.png", hit))) return false;
             }
         }
         return true;
