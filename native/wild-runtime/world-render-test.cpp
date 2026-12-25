@@ -153,13 +153,8 @@ void reportMemory(const char *phase, double ms) {
     std::printf("PROFILE %s ms=%.2f private_MiB=%.2f peak_commit_MiB=%.2f peak_rss_MiB=%.2f\n", phase, ms,
                 m.PrivateUsage / 1048576., m.PeakPagefileUsage / 1048576., m.PeakWorkingSetSize / 1048576.);
 }
-bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
-    std::vector<WorldActor> actors;
-    for (const char *name : {"youngMale", "olderFemale", "buffalo", "lion"}) {
-        const float x = camera.x + 2.5f * float(actors.size()) - 3.75f;
-        actors.push_back({name, name, "walk", x, frame.heightAt(x, camera.z) + .025f, camera.z,
-                          1.f, 0.f, 1.f, 0.f, {}});
-    }
+template<class Update>
+bool profileFrames(Resources &r, WorldCamera camera, const char *label, Update update) {
     struct Queue {
         SDL_GPUDevice *gpu;
         SDL_GPUFence *pending[2]{};
@@ -177,30 +172,40 @@ bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
         auto &f = queue.pending[i % 2];
         if (f) {
             if (!SDL_WaitForGPUFences(r.gpu, true, &f, 1))
-                return fail("orbit wait");
+                return fail("profile wait");
             SDL_ReleaseGPUFence(r.gpu, f);
             f = nullptr;
         }
         const float time = i / 60.f;
-        camera.yaw = .5f + float(i - 30) * .01745329252f;
-        for (auto &a : actors)
-            a.time = time;
-        if (!r.renderer.update(actors, frame.night, &frame.items))
-            return fail("orbit update", r.renderer.error);
+        if (!update(camera, i, time))
+            return fail("profile update", r.renderer.error);
         auto *cmd = render(r, camera, time);
         if (!cmd || !(f = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd)))
-            return fail("orbit submit");
+            return fail("profile submit");
         if (i >= 30)
             times.push_back(elapsedMs(start));
     }
     if (!SDL_WaitForGPUIdle(r.gpu))
-        return fail("orbit drain");
+        return fail("profile drain");
     std::sort(times.begin(), times.end());
-    std::printf("PROFILE orbit frames=%zu p50=%.3f p95=%.3f p99=%.3f max=%.3f over16=%zu over33=%zu\n",
-                times.size(), times[179], times[341], times[356], times.back(),
+    std::printf("PROFILE %s frames=%zu p50=%.3f p95=%.3f p99=%.3f max=%.3f over16=%zu over33=%zu\n",
+                label, times.size(), times[179], times[341], times[356], times.back(),
                 size_t(times.end() - std::upper_bound(times.begin(), times.end(), 1000. / 60)),
                 size_t(times.end() - std::upper_bound(times.begin(), times.end(), 1000. / 30)));
     return true;
+}
+bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
+    std::vector<WorldActor> actors;
+    for (const char *name : {"youngMale", "olderFemale", "buffalo", "lion"}) {
+        const float x = camera.x + 2.5f * float(actors.size()) - 3.75f;
+        actors.push_back({name, name, "walk", x, frame.heightAt(x, camera.z) + .025f, camera.z,
+                          1.f, 0.f, 1.f, 0.f, {}});
+    }
+    return profileFrames(r, camera, "orbit", [&](WorldCamera &view, int i, float time) {
+        view.yaw = .5f + float(i - 30) * .01745329252f;
+        for (auto &a : actors) a.time = time;
+        return r.renderer.update(actors, frame.night, &frame.items);
+    });
 }
 bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f,
              const wild::motion::PaletteBatch *poses = nullptr) {
@@ -1127,7 +1132,8 @@ int main(int argc, char **argv) {
             return 1;
         }
         const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
-        if (argc == 4 && (field || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
+        if (argc == 4 && (field || crowd || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1157,7 +1163,7 @@ int main(int argc, char **argv) {
                 views.publish(1, ++sequence, std::move(text));
                 if (!live.projectPublished(game, frame, controls, views, views.read(1), 1))
                     throw std::runtime_error("campaign projection failed");
-                live.interpolatePublished(frame, .25f);
+                live.interpolatePublished(frame, controls.live.speed == 5 ? 1.f/60.f : .25f);
                 return response;
             };
             auto center = J::parse(game.snapshot).at("villages").at(0).at("center");
@@ -1169,8 +1175,17 @@ int main(int argc, char **argv) {
                 reply = send({{"action","plant"},{"crop",0},{"x",x+5.f*std::sin(angle)},{"z",z+5.f*std::cos(angle)}});
             }
             if (!reply.at("hiring").get<bool>()) throw std::runtime_error("no planting site");
-            reply = send({{"action","hire"},{"crew",{1,1,0,0}}});
-            const auto target = reply.at("defense").at("crops").at(0);
+            reply = send({{"action","hire"},{"crew",crowd ? J::array({3,3,3,3}) : J::array({1,1,0,0})}});
+            if (crowd) {
+                if (game.workers != 12) throw std::runtime_error("Crowd hire: " + reply["note"].dump());
+                for (int i = 1; i <= 12; ++i) {
+                    const float angle = i * .5f;
+                    reply = send({{"action","plant"},{"crop",0},{"x",x+5.f*std::sin(angle)},
+                                  {"z",z+5.f*std::cos(angle)}});
+                }
+                std::printf("Crowd workers=%d plants=%d\n", game.workers, game.plants);
+            }
+            auto target = reply.at("defense").at("crops").at(0);
             WorldCamera camera;
             camera.x=target.at(1); camera.z=target.at(2);
             camera.y=frame.heightAt(camera.x,camera.z)+1.15f;
@@ -1180,7 +1195,7 @@ int main(int argc, char **argv) {
                 const auto deadline=SDL_GetTicks()+15000;
                 std::vector<uint8_t> image;
                 for (bool wide : {false,true}) {
-                    camera.distance=wide?24.f:9.f; camera.pitch=wide?.72f:.36f;
+                    camera.distance=wide?24.f:9.f; camera.pitch=wide?(crowd ? 1.1f : .72f):.36f;
                     do {
                         if (!r.renderer.update(live.actors(),frame.night,&frame.items) || !capture(r,camera,image))
                             throw std::runtime_error(r.renderer.error);
@@ -1191,8 +1206,17 @@ int main(int argc, char **argv) {
                 std::printf("%s elapsed=%.2f actors=%s gesture=%s\n",label.c_str(),game.time,reply["actors"].dump().c_str(),reply["gesture"].dump().c_str());
             };
             bool mature = false;
-            for(int i=0;i<(field ? 1800 : 360);++i){
+            auto nearby = [&] {
+                return std::count_if(live.actors().begin(), live.actors().end(), [&](const auto &a) {
+                    return a.id.rfind("worker-", 0) == 0 && std::hypot(a.x-camera.x,a.z-camera.z) < 11.f;
+                });
+            };
+            for(int i=0;i<(field || crowd ? 1800 : 360);++i){
                 reply=send({{"action","advance"},{"seconds",.15}});
+                if (crowd) {
+                    if (nearby() >= 8) break;
+                    continue;
+                }
                 if (field) {
                     for (const auto &item : frame.items) {
                         if (item.mesh.rfind("crop:", 0) == 0 && item.mesh.back() >= '4' &&
@@ -1210,14 +1234,22 @@ int main(int argc, char **argv) {
                 }))break;
             }
             if (field && !mature) throw std::runtime_error("No late-stage crop: " + reply["placed"]["plants"].dump());
+            if (crowd) {
+                if (nearby() < 8) throw std::runtime_error("Workers did not reach the field");
+                // The first planting may already have been harvested by the time the crew arrives.
+                target = reply.at("defense").at("crops").at(0);
+                camera.x = target.at(1); camera.z = target.at(2);
+                camera.y = frame.heightAt(camera.x,camera.z) + 1.15f;
+            }
             record("before");
+            if (crowd) controls.live.speed = 5;
             bool glanced=false;
             reply=send({{"action","growth"},{"targetId",target.at(0)}});
             if(reply["gesture"].is_null())throw std::runtime_error("Grow rejected: "+reply["note"].dump());
             record("cast");
             const auto cast = reply.at("gesture");
-            for(int i=1;i<=16;i++){
-                reply=send({{"action","advance"},{"seconds",.15}});
+            for(int i=1;i<=(crowd ? 30 : 16);i++){
+                reply=send({{"action","advance"},{"seconds",crowd ? controls.live.speed / 60. : .15}});
                 if (field && i == 2) {
                     const auto count = reply.at("placed").at("plants").size();
                     for (int site = 1; site <= 16; ++site) {
@@ -1237,7 +1269,31 @@ int main(int argc, char **argv) {
                 }
                 if(watching>1)throw std::runtime_error("Synchronized Grow observers");
                 glanced |= watching==1;
-                if(i==2||i==5||i==8||i==16)record("step-"+std::to_string(i));
+                if (crowd && i == 9) {
+                    record("peak");
+                    // Pair the exact same campaign poses with and without the visual cast.
+                    auto plain = live.actors();
+                    plain.erase(std::remove_if(plain.begin(), plain.end(), [](const auto &a) {
+                        return a.id == "summoned-guardian";
+                    }), plain.end());
+                    for (auto &a : plain) a.glance = a.lift = 0;
+                    std::printf("Crowd nearby=%d plants=%d speed=%d\n", int(nearby()), game.plants, controls.live.speed);
+                    if (nearby() < 8 || live.actors().size() != plain.size()+1 || game.plants < 3)
+                        throw std::runtime_error("Crowd scenario did not reach target load");
+                    for (bool active : {false, true}) {
+                        const auto &actors = active ? live.actors() : plain;
+                        const char *label = active ? "grow-on" : "grow-off";
+                        if (active) r.renderer.effects(live.worldEffects());
+                        else r.renderer.effects({});
+                        const auto begin = Clock::now();
+                        if (!profileFrames(r, camera, label, [&](WorldCamera &, int, float) {
+                            return r.renderer.update(actors, frame.night, &frame.items);
+                        })) return 1;
+                        reportMemory(label, elapsedMs(begin));
+                    }
+                }
+                if (crowd ? (i==4 || i==15 || i==30) : (i==2 || i==5 || i==8 || i==16))
+                    record("step-"+std::to_string(i));
             }
             std::printf("Grow observer: %s\n",glanced?"yes":"none available");
             if (!reply.at("gesture").is_null() || std::any_of(live.actors().begin(), live.actors().end(),

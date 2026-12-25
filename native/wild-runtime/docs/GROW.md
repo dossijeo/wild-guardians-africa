@@ -2,6 +2,19 @@
 
 Estado: **en ejecución**.
 
+## Tercer incremento · población y velocidad 5×
+
+Desde `d9c44c840`, ejecutar `wild-world-render-test.exe --grow-crowd 0 <directorio-vacío>` y repetir con 1. La campaña contrata 12 personas de cuatro perfiles y siembra 13 plantas. El ensayo espera a que ocho trabajadores estén a menos de 11 m; en una primera toma descartada diez aún coincidían en el punto de llegada. Al lanzar, la proyección pasa a velocidad 5 y recibe 30 avances de 5/60 s con interpolación de 1/60 s. En ambos biomas se observó una sola mirada a la vez, y a +2,5 s ya no quedaban gesto ni mirada. Se revisaron las vistas estratégicas `.cache/crowd-c-{0,1}/peak-wide.png` y la cercana del 0. Registros `.cache/crowd-c-{0,1}.log`. Pasaron CTest `wild-world-render-test` y `wild-visual-view-test`.
+
+GTX 1660, D3D12, Release 640×360. `profileFrames` reutiliza las dos vallas de la órbita. A +0,75 s se conservan las poses y la cámara de 24 m y se compara primero sin guardián, mirada ni efectos y después con ellos, 30 cuadros de calentamiento + 360 medidos por pasada, sin leer píxeles. Las cifras incluyen actualización y envío con espera de valla. No miden entrada, Node, carga inicial ni FPS interactivos.
+
+| Bioma | Cercanos / plantas | p50 ms sin → con | p95 ms sin → con | MiB privados al final sin → con |
+|---|---|---|---|---|
+| 0 | 8 / 9 | 3,625 → 3,676 | 3,928 → 4,007 | 992,99 → 979,01 |
+| 1 | 8 / 10 | 3,349 → 3,396 | 3,674 → 3,752 | 977,26 → 963,04 |
+
+Ningún cuadro medido superó 16,67 ms. Una pareja de pasadas por bioma con recursos ya residentes; la bajada de memoria del proceso no demuestra ahorro por la magia.
+
 ## Segundo incremento · parcela avanzada y orden concurrente
 
 Desde `fecbed999`, `guardianBeams` ajusta el grosor de Grow según la distancia de cámara (factor 1,15–3) y añade cinco trazos breves en el contacto confirmado al llegar las cintas. Comparativas revisadas en `.cache/grow-comparison/field-0.png` y `field-1.png`: izquierda presentación anterior, derecha nueva, arriba 9 m y abajo 24 m, a +0,75 s. A distancia se distingue mejor el recorrido; la hierba y los cuerpos aún pueden ocultar la base del destello.
@@ -16,7 +29,7 @@ La campaña emite `SpellActivated` en `live-engine.mjs`; `defenseView` conserva 
 
 Release local `.cache/grow-build/bin/Release`, SDL3 D3D12, GTX 1660. Pasaron `wild-visual-view-test` y `wild-world-render-test` (seis biomas). Para repetir el lanzamiento usar `wild-world-render-test.exe --grow 0 <directorio-vacío>` y repetir con 1. Usa `LivePipe`, centro, siembra y contratación reales, pasos de 0,15 s, dos trabajadores y un cultivo. Las capturas a 640×360 usan cámaras fijas de prueba a 9 y 24 m. En los dos biomas se observó un trabajador en reposo y otro caminando; el gesto se retiró antes de la muestra de 2,4 s. Comparativas locales `.cache/grow-comparison/biome-0.png` y `biome-1.png`, antes a la izquierda y ahora a la derecha, en el mismo instante 0,75 s. La referencia usa los fuentes de presentación `b553ba1e9` con el mismo arnés, recursos y estructura de actor ampliada. El render es fuera de pantalla, no valida la interfaz.
 
-Siguiente: mayor población, cámara interactiva y velocidad alta, medir Grow sin readback y memoria. Revisar la máscara de mirada por perfil y sustituirla por huesos si es posible. No dar por terminada la aldea viva. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
+Siguiente: comprobar entrada y cámara durante Grow, repetición en campaña y continuidad de tareas en secuencia cercana. Revisar la máscara de mirada por perfil y sustituirla por huesos si es posible. No dar por terminada la aldea viva. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
 
 Encargo de Gabriel: `Wild_Guardians.md` en `Wild Guardians Referencias.zip` de la raíz. Base `codex/wild-native` en `b553ba1e9`. Las tres hojas se consultaron en orden y están en `.cache/grow-reference`. La presentación es SDL3/SDL_GPU (D3D12 en Windows). La simulación de campaña conserva la autoridad.
 
