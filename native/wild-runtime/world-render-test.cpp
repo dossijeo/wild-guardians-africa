@@ -1190,6 +1190,8 @@ int main(int argc, char **argv) {
             auto reply = send({{"action","start"},{"snapshot",game.snapshot}});
             if (raidLife) {
                 const std::string mode = argc == 5 ? argv[4] : "observe";
+                const bool cycle = mode == "cycle";
+                bool evacuated = false, cleared = false, hired = false, resumed = false;
                 std::unordered_set<std::string> seen;
                 const auto base = reply.at("placed").at("structures").at(0);
                 if (mode == "shield")
@@ -1198,7 +1200,7 @@ int main(int argc, char **argv) {
                     reply = send({{"action","shield"},{"x",base.at("x")},{"z",base.at("z").get<float>()+1}});
                     if (reply.at("note") != "") throw std::runtime_error("Shield rejected");
                 }
-                for (int tick = 0; tick < 400; ++tick) {
+                for (int tick = 0; tick < (cycle ? 2900 : 400); ++tick) {
                     if (tick == 6 && mode == "defend") {
                         reply = send({{"action","attack"},{"targetId",reply.at("defense").at("beasts").at(0).at(0)}});
                         if (reply.at("note") != "") throw std::runtime_error("Attack rejected");
@@ -1209,6 +1211,33 @@ int main(int argc, char **argv) {
                     if (reply.at("raid").get<bool>())
                         for (const auto &a : live.actors())
                             if (a.lift || a.glance) throw std::runtime_error("Raid glance");
+                    if (cycle) {
+                        const bool raid = reply.at("raid");
+                        if (raid && seen.count("village-drop")) evacuated = true;
+                        if (evacuated && !raid && !cleared) {
+                            cleared = true;
+                            std::printf("Raid ended day=%d time=%.2f\n",game.day,game.time);
+                        }
+                        if (cleared && !hired && reply.at("hiring").get<bool>()) {
+                            reply = send({{"action","hire"},{"crew",{1,1,1,1}}});
+                            if (reply.at("note") != "" || reply.at("hiring").get<bool>())
+                                throw std::runtime_error("Dawn hiring rejected: "+reply.at("note").dump());
+                            hired = true;
+                            std::printf("Dawn hiring day=%d time=%.2f\n",game.day,game.time);
+                        }
+                        if (hired && !raid) {
+                            for (const auto &e : live.worldEffects())
+                                if (e.kind == "village-drop" || e.kind == "village-impact" || e.kind == "village-rush")
+                                    throw std::runtime_error("Stale raid feedback after dawn");
+                            for (const auto &a : live.actors()) {
+                                if (a.clip != "plant" && a.clip != "water" && a.clip != "harvest" && a.clip != "carry") continue;
+                                if (a.lift || a.glance || frame.night > .01f) throw std::runtime_error("Invalid return to work");
+                                std::printf("Work resumed day=%d time=%.2f clip=%s\n",game.day,game.time,a.clip.c_str());
+                                resumed = true;
+                                break;
+                            }
+                        }
+                    }
                     for (const auto &e : live.worldEffects()) {
                         if (e.kind != "shield" && e.kind != "attack" && e.kind.rfind("village-",0)) continue;
                         if (e.age < (e.kind == "shield" ? .8f : .12f) || seen.count(e.kind)) continue;
@@ -1238,9 +1267,11 @@ int main(int argc, char **argv) {
                             throw std::runtime_error("Raid PNG");
                     }
                     if (mode == "shield" && seen.count("village-block")) break;
+                    if (resumed) break;
                     if (reply.at("result") != nullptr || !reply.at("pauses").empty()) break;
                 }
                 if (mode == "shield" && !seen.count("village-block")) throw std::runtime_error("Missing block");
+                if (cycle && !resumed) throw std::runtime_error("No return to work after evacuation");
                 if (mode == "evacuate" && !seen.count("village-drop")) throw std::runtime_error("Missing crate drop");
                 if (seen.empty() || (mode == "defend" && (!seen.count("shield") || !seen.count("attack"))))
                     throw std::runtime_error("Missing raid feedback");

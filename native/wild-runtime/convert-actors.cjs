@@ -84,7 +84,14 @@ async function main() {
     }
     const channels = new Map(canonical.channels.map(c => [c.name, c]));
     const attachmentNames = new Set(clips.flatMap(c => c.descriptor.attachments.map(a => a.name)));
-    const byPrimitive = new Map(p.mapping.primitives.map(a => [a.mesh + ':' + a.primitive, a.material]));
+    const byPrimitive = new Map(p.mapping.primitives.map(a => [a.mesh + ':' + a.primitive, a]));
+    // Preview COLOR_0 includes a baked approximation of the texture. Restore only
+    // the authored accessor when binding the final materials, as in WebGL.
+    const originalColors = new Map();
+    if (animals.includes(p.id)) for (const record of byPrimitive.values()) {
+      if (record.colorAccessor != null)
+        originalColors.set(record, await gltf.parser.getDependency('accessor', record.colorAccessor));
+    }
     const parts = [], descriptors = {id:p.id, kind:p.id==='guardian'?'guardian':workers.includes(p.id) ? 'worker' : 'animal',
       aliases:animals.includes(p.id) ? {attack:'Charged_Upward_Slash'} : {}, meshes:[], materials:[], textures:[], clips:[]};
     let length = 0;
@@ -128,10 +135,15 @@ async function main() {
       if (!channel && !rigid) return;
       if (!!channel !== !!object.isSkinnedMesh || seen.has(object.name)) throw Error('Ambiguous actor mesh: ' + p.id + '/' + object.name);
       const assoc = gltf.parser.associations.get(object);
-      const material = byPrimitive.get(assoc?.meshes + ':' + (assoc?.primitives ?? 0));
+      const record = byPrimitive.get(assoc?.meshes + ':' + (assoc?.primitives ?? 0));
+      const material = record?.material;
       if (!Number.isInteger(material) || !descriptors.materials[material]) throw Error('Missing material mapping: ' + p.id + '/' + object.name);
       if (channel && JSON.stringify(object.skeleton.bones.map(b => b.name)) !== canonicalBones) throw Error('Bone order mismatch: ' + p.id + '/' + object.name);
-      const a = object.geometry.attributes, position = a.position, normal = a.normal, uv = a.uv, joints = a.skinIndex, weights = a.skinWeight, color = a.color;
+      const a = object.geometry.attributes, position = a.position, normal = a.normal, uv = a.uv, joints = a.skinIndex, weights = a.skinWeight;
+      const beast = animals.includes(p.id), color = beast ? originalColors.get(record) : a.color;
+      const fur = beast && descriptors.materials[material].alphaMode === 'OPAQUE' && a._fur_light;
+      if ((color && color.count !== position.count) || (fur && fur.count !== position.count))
+        throw Error('Invalid actor attribute count: ' + object.name);
       const idx = object.geometry.index;
       if (!position || !normal || !idx || (channel && (!joints || !weights)) || position.count !== normal.count) throw Error('Missing geometry: ' + p.id + '/' + object.name);
       const vertices = Buffer.alloc(position.count * 60), indices = Buffer.alloc(idx.count * 4);
@@ -143,7 +155,9 @@ async function main() {
           const bone = component(joints,i,k,0), weight = component(weights,i,k,0);
           if (!Number.isInteger(bone) || bone < 0 || bone > 65535 || !Number.isFinite(weight)) throw Error('Invalid skin vertex');
           vertices.writeUInt16LE(bone,i*60+32+k*2); vertices.writeFloatLE(weight,i*60+40+k*4);
-          const c = color && k < color.itemSize ? component(color,i,k,1) : 1;
+          // Opaque beast alpha is unused. Store inverse fur coverage (white = unmasked).
+          const c = beast && k === 3 && descriptors.materials[material].alphaMode === 'OPAQUE'
+            ? (fur ? 1-fur.getX(i) : 1) : color && k < color.itemSize ? component(color,i,k,1) : 1;
           vertices[i*60+56+k] = Math.round(Math.max(0,Math.min(1,c))*255);
         }
       }
