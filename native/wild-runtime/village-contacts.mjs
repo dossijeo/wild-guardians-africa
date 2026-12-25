@@ -10,6 +10,8 @@ export class VillageContacts {
     this.active = [];
     this.carriers = new Map();
     this.inbound = new Set();
+    this.escape = new Map();
+    this.down = new Set();
     this.at = null;
   }
   constructor() { this.reset(); }
@@ -33,7 +35,26 @@ export class VillageContacts {
     // Track displacement, not the looping carry clip: a closed gate produces no dust.
     const next = new Map();
     const inbound = new Set();
+    const escape = new Map(), down = new Set();
+    let tracks = 0;
+    const trail = (actor, stride) => {
+      const prior = this.escape.get(actor.id);
+      const distance = prior ? Math.hypot(actor.x-prior.x, actor.z-prior.z) : 0;
+      if (prior && distance < stride) escape.set(actor.id, prior);
+      else {
+        if (prior && distance < stride*2 && tracks < 4) {
+          emit('rush', actor, .34);
+          ++tracks;
+        }
+        escape.set(actor.id, {x:actor.x,z:actor.z});
+      }
+    };
     for (const w of state.workers) {
+      if (w.fallRemaining > 0 || w.recovery) down.add(w.id);
+      else if (!w.incapacitated && w.status !== 'home' && w.status !== 'gone') {
+        if (this.down.has(w.id)) emit('rise', w, .45);
+        if (w.status === 'fleeing' && !w.gateWaiting) trail(w, 1.65);
+      }
       if (w.status === 'arriving' && !w.raidReturn && !w.incapacitated) inbound.add(w.id);
       else if (this.inbound.has(w.id) && !state.raid && !w.incapacitated &&
                ['idle','waiting','walking','acting'].includes(w.status)) emit('arrival', w, .65);
@@ -49,7 +70,23 @@ export class VillageContacts {
     }
     this.carriers = next;
     this.inbound = inbound;
+    for (const a of state.raid?.animals ?? []) {
+      if (!a.magicDown && a.status !== 'gone' && a.status !== 'attacking') trail(a, 2.1);
+    }
+    this.escape = escape;
+    this.down = down;
     for (const e of events) {
+      const p = e.presentation;
+      if (e.type === 'AnimalLogicalHit' && p?.shield && p.animal) {
+        const dx = p.animal.x-p.shield.x, dz = p.animal.z-p.shield.z;
+        const scale = p.shield.radius / Math.max(.01, Math.hypot(dx,dz));
+        emit('block', {x:p.shield.x+dx*scale,z:p.shield.z+dz*scale}, .5);
+      }
+      if (e.type === 'WorkerHit' || e.type === 'WorkerIncapacitated') emit('impact', p, .42);
+      if (e.type === 'StructureHit' && e.structureHit?.previousHp > e.structureHit.hp)
+        emit('impact', p, .5);
+      if (e.type === 'StructureRuined') emit('collapse', p, .95);
+      if (e.type === 'CropHit') emit('leaf', lookup.resolveTarget('harvest', e.targetId));
       if (e.type === 'PlacementCommitted' && e.kind === 'center') emit('center', e.presentation, .85);
       if (e.type === 'HiringConfirmed' && e.count > 0) {
         // Hires are appended at the village entrance. One welcome per entrance, not per person.

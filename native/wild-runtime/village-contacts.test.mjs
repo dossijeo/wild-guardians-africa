@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VillageContacts} from './village-contacts.mjs';
 
+test('shield contact excludes misses and unchanged hp; recovery requires an observed fall', () => {
+  const v = new VillageContacts();
+  const worker = {id:'worker-1',x:1,z:2,status:'fleeing',fallRemaining:.2};
+  const presentation = {shield:{x:2,z:4,radius:3},animal:{x:6,z:4}};
+  v.update({elapsed:1,workers:[worker]}, {}, [
+    {type:'AnimalLogicalMiss',presentation},
+    {type:'StructureHit',presentation:worker,structureHit:{previousHp:10,hp:10}}
+  ], []);
+  assert.deepEqual(v.rows(1), []);
+  worker.fallRemaining = 0;
+  worker.recovery = {elapsed:0};
+  v.update({elapsed:1.1,workers:[worker]}, {}, [{type:'AnimalLogicalHit',presentation}], []);
+  assert.deepEqual(v.rows(1.1), [['block',5,4,0,.5]]);
+  worker.recovery = null;
+  v.update({elapsed:1.2,workers:[worker]}, {}, [], []);
+  assert.deepEqual(v.rows(1.2).at(-1), ['rise',1,2,0,.45]);
+});
+
 test('one welcome per entrance, no arrival on retreat, bounded wall segments and confirmed repairs', () => {
   const v = new VillageContacts();
   const workers = [1,2].map(id => ({id,status:'arriving',villageId:5,x:1,z:2}));

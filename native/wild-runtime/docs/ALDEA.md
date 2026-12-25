@@ -12,13 +12,23 @@ Gabriel amplió el encargo tras cerrar [Grow](GROW.md) en `33469ba56`. Aplicar e
 4. Defensa: transición día/noche, incursión, animales, escudo, ataque, impactos, daño y derrumbe, huida y recuperación. Respetar paletas de física y el contacto real; aprovechar `defense-test.cjs` y las capturas de incursión.
 5. Revisar cobertura de comandos y tareas de campaña, continuidad entre situaciones y retorno al trabajo. Medir población alta y velocidad 5×, probar dos biomas, presentar comparativas y límites. No marcar terminado sin comprobar lo integrado.
 
+## Evidencia · defensa e iluminación
+
+Sobre `d77faf558`, `VillageContacts` sigue desplazamientos de huida y animales, salida de recuperación e impactos confirmados. El bloqueo usa el lado del escudo orientado al atacante. La rotura de estructuras exige `StructureRuined`; la ráfaga de ataque reutiliza la edad del impacto mágico. Las entradas se iluminan escalonadamente al anochecer. Los granjeros reciben luz de relleno en sombras y menos oscurecimiento del contorno. Para las bestias se combinan luz oblicua, brillo suave según rugosidad y contraluz frío.
+
+Release D3D12: `wild-world-render-test.exe --raid-life <JSON descomprimido> <directorio vacío> <modo>` con copias temporales de fixtures de Sabana. `sabana714-d5-center-moving-approach` en `shield`: bloqueo a 372,60 s, centro con 185/185. En `defend`: escudo, impacto mágico a 347,10 s, daño tras expirar la protección y derrumbe a 393,35 s. `sabana712-cargo-evacuation` en `evacuate`: caída de caja a 323,80 s con 21 actores. `sabana-d51-worker-contact` en `observe`: impacto a 445,56 s con 24 actores. Sin miradas durante las incursiones. Capturas y registros `.cache/raid-life-<modo>`. Recuperación y exclusión de fallos probadas en proyección.
+
+Comparativas `.cache/granjeros-luz.png` (evacuación nocturna y dos tareas diurnas) y `.cache/bestias-luz-final.png` (cinco especies a 5,4 m, día y noche, misma pose; `WG_ACTOR_CAPTURE` en la prueba de render). Pasaron los seis CTest del hito agrícola, y se repitió el render de seis biomas tras afinar el brillo de las bestias.
+
+Siguiente: hito 5. Validar continuidad y rendimiento final con las luces nuevas y población alta, registrar límites y cerrar el encargo.
+
 ## Evidencia · poblado
 
 Sobre `a803fb404`, `VillageContacts` proyecta la colocación del centro, una bienvenida por entrada al contratar, la salida del estado de llegada, hasta ocho puntos por cadena de muros, la reparación aplicada y la bendición. `LiveWorld` permite que un vecino ocioso mire brevemente hacia una llegada, reparación o bendición dentro de su campo frontal. La prueba de proyección verifica que no se mira a sí mismo y que la tarea `Dig` interrumpe la mirada.
 
 Release SDL3/D3D12: `wild-world-render-test.exe --town 0 <directorio-vacío>` y repetir con 1. Seis pares por bioma a 640×360, entre 88 y 826 píxeles distintos al activar cada contacto. Comparativas `.cache/aldea-town-{0,1}.png` y registros `.cache/aldea-town-town-{0,1}.log`. Se rechazó la cadena duplicada sin repetir el efecto. Para probar las órdenes de reparación y bendición se reabrió una copia temporal en memoria con el centro al 50 % de vida y el despertar al 100 %. La carga no reprodujo contactos; el aviso de reparación apareció al terminar, no al solicitarla. El ejecutable avisa que falta el clip específico `Dig` y usa `Harvest` como sustituto.
 
-Pasaron también `--farm` y `--grow` en ambos biomas y los seis CTest del hito agrícola. Siguiente: hito 4, defensa e incursiones. Comprobar la caída de cajas durante la retirada y mantener prioridad de la huida.
+Pasaron también `--farm` y `--grow` en ambos biomas y los seis CTest del hito agrícola.
 
 ## Evidencia · trabajo cotidiano
 

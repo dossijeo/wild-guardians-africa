@@ -3023,6 +3023,15 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         scene.footprints[i][3] = a.radius < .6f ? 1.52f : a.radius * 1.8f;
     }
     std::copy_n(p.lamps, 48, scene.lamps);
+    // Stagger entrances during dusk/dawn using stable positions, even after a reload.
+    if (p.night > 0 && p.night < 1) {
+        for (int i = 0; i < 48; i += 4) {
+            float *lamp = scene.lamps + i;
+            const float threshold = .28f + .25f * std::sin(lamp[0]*.71f + lamp[2]*.43f);
+            const float u = std::clamp((p.night-threshold)/.38f, 0.f, 1.f);
+            lamp[3] *= u*u*(3-2*u);
+        }
+    }
     std::copy_n(p.sunVP.x, 16, scene.sunVP);
     scene.eyeNight[0] = eye.x;
     scene.eyeNight[1] = eye.y;

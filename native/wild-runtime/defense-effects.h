@@ -172,7 +172,7 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                 tri(a2, a1, a3);
             }
         };
-        if (e.kind.rfind("village-", 0) == 0) {
+        if (e.kind.rfind("village-", 0) == 0 || e.kind == "attack") {
             if (t >= 1) continue;
             // Short crossed flecks, in world space. No emitter or per-frame history.
             struct Contact { const char *kind; float r,g,b,spread,height,size; int count; };
@@ -183,32 +183,41 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                 {"village-leaf", .66f,.85f,.24f,.63f,.76f,.041f,6},
                 {"village-lift", .98f,.69f,.24f,.26f,.69f,.036f,5},
                 {"village-step", .82f,.65f,.42f,.17f,.12f,.035f,3},
-                {"village-drop", .77f,.52f,.33f,.43f,.26f,.046f,8},
+                {"village-drop", .84f,.63f,.38f,.82f,.42f,.059f,10},
                 {"village-delivery", 1.f,.85f,.27f,.74f,1.6f,.054f,7},
                 {"village-center", .92f,.69f,.42f,4.f,.66f,.105f,24},
                 {"village-wall", .87f,.64f,.39f,1.1f,.56f,.069f,9},
                 {"village-hire", 1.f,.87f,.49f,.82f,1.9f,.058f,8},
                 {"village-arrival", .95f,.74f,.48f,.45f,.17f,.042f,6},
                 {"village-repair", 1.f,.78f,.36f,.64f,1.15f,.046f,9},
-                {"village-bless", 1.f,.92f,.51f,.83f,2.15f,.055f,12}
+                {"village-bless", 1.f,.92f,.51f,.83f,2.15f,.055f,12},
+                {"village-rush", .91f,.72f,.49f,.39f,.25f,.046f,5},
+                {"village-rise", .93f,.79f,.62f,.5f,.2f,.043f,7},
+                {"village-impact", 1.f,.56f,.22f,.94f,1.05f,.068f,12},
+                {"village-collapse", .84f,.57f,.33f,2.2f,1.48f,.13f,24},
+                {"village-block", .45f,1.f,.94f,.64f,1.5f,.07f,12},
+                {"attack", 1.f,.82f,.37f,1.45f,1.65f,.075f,14}
             };
             for (const auto &s : styles) {
                 if (e.kind != s.kind) continue;
                 const bool rising = e.kind == "village-delivery" || e.kind == "village-hire" || e.kind == "village-bless";
-                const bool wide = rising || e.kind == "village-leaf" || e.kind == "village-center" || e.kind == "village-wall";
+                const bool debris = e.kind == "village-collapse" || e.kind == "village-drop";
+                const bool wide = rising || debris || e.kind == "village-leaf" || e.kind == "village-center" ||
+                                  e.kind == "village-wall" || e.kind == "attack" || e.kind == "village-impact";
                 for (int i = 0; i < s.count; ++i) {
                     const float u = std::clamp((t-.035f*(i%4))/.89f, 0.f, 1.f);
                     if (u <= 0 || u >= 1) continue;
                     const float arc = 4*u*(1-u), angle = e.x+e.z+i*2.4f;
-                    const float radius = s.spread*(wide ? .65f+.35f*u : .2f+.8f*u);
+                    const float radius = s.spread*(wide ? .65f+.35f*u : .2f+.8f*u)*(debris ? .5f+.125f*(i%6) : 1.f);
                     const float dx = radius*std::cos(angle), dz = radius*std::sin(angle);
                     const float rise = e.kind == "village-seed" ? 1-u*u : rising ? .4f+.6f*u : arc;
                     const float y = .04f + rise*s.height*(.72f+.14f*(i%3));
                     auto point = [&](float x, float h, float z) {
                         return vertex(e.x+dx+x,e.y+y+h,e.z+dz+z,s.r,s.g,s.b,.92f*arc);
                     };
-                    const float w = s.size*(1-.36f*u);
-                    auto top = point(0,1.6f*w,0), bottom = point(0,-1.6f*w,0);
+                    const float w = s.size*(1-.36f*u)*(debris ? .6f+.2f*(i%5) : 1.f);
+                    const float tilt = debris ? w*std::sin(angle+u*8) : 0.f;
+                    auto top = point(tilt,1.6f*w,0), bottom = point(-tilt,-1.6f*w,0);
                     for (int axis : {0,1}) {
                         auto a = point(axis*w,0,(1-axis)*w), b = point(-axis*w,0,(axis-1)*w);
                         tri(top,a,b); tri(bottom,b,a);
@@ -216,7 +225,9 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                 }
                 break;
             }
-        } else if (e.kind == "shield") {
+            if (e.kind != "attack") continue;
+        }
+        if (e.kind == "shield") {
             // Beta 3 shieldDome in vfx-native.js. Build each geodesic sample once.
             auto smooth = [](float v) {
                 float x = std::clamp(v, 0.f, 1.f);

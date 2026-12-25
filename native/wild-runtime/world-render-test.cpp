@@ -1138,13 +1138,24 @@ int main(int argc, char **argv) {
         const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
         const bool farm = argc == 4 && std::strcmp(argv[1], "--farm") == 0;
         const bool town = argc == 4 && std::strcmp(argv[1], "--town") == 0;
-        if (argc == 4 && (field || crowd || input || multiply || farm || town || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool raidLife = (argc == 4 || argc == 5) && std::strcmp(argv[1], "--raid-life") == 0;
+        if (raidLife || (argc == 4 && (field || crowd || input || multiply || farm || town || std::strcmp(argv[1], "--grow") == 0))) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
             TempProfile temp;
             Profile profile{temp.root};
-            auto game = profile.prepareStart(std::stoi(argv[2]), 0, true)->preview();
+            Campaign game;
+            if (raidLife) {
+                const auto bytes = wild::animation::motion_file_detail::readBounded(fs::u8path(argv[2]), 32u*1024u*1024u);
+                game.snapshot.assign(bytes.begin(), bytes.end());
+                const auto state = J::parse(game.snapshot);
+                if (state.at("biome") != "sabana" || state.at("culture") != "mapungubwe")
+                    throw std::runtime_error("Expected a Sabana/Mapungubwe raid fixture");
+                game.seed = state.at("seed");
+                game.day = state.at("day");
+                game.time = state.at("time");
+            } else game = profile.prepareStart(std::stoi(argv[2]), 0, true)->preview();
             auto frame = generateWorld(game);
             populateWorld(frame, game);
             if (!r.renderer.load(frame)) return 1;
@@ -1176,8 +1187,68 @@ int main(int argc, char **argv) {
                 return response;
             };
             auto center = J::parse(game.snapshot).at("villages").at(0).at("center");
-            send({{"action","start"},{"snapshot",game.snapshot}});
-            auto reply = send({{"action","recommended"}});
+            auto reply = send({{"action","start"},{"snapshot",game.snapshot}});
+            if (raidLife) {
+                const std::string mode = argc == 5 ? argv[4] : "observe";
+                std::unordered_set<std::string> seen;
+                const auto base = reply.at("placed").at("structures").at(0);
+                if (mode == "shield")
+                    for (int i = 0; i < 120; ++i) reply = send({{"action","advance"},{"seconds",.15}});
+                if (mode == "shield" || mode == "defend") {
+                    reply = send({{"action","shield"},{"x",base.at("x")},{"z",base.at("z").get<float>()+1}});
+                    if (reply.at("note") != "") throw std::runtime_error("Shield rejected");
+                }
+                for (int tick = 0; tick < 400; ++tick) {
+                    if (tick == 6 && mode == "defend") {
+                        reply = send({{"action","attack"},{"targetId",reply.at("defense").at("beasts").at(0).at(0)}});
+                        if (reply.at("note") != "") throw std::runtime_error("Attack rejected");
+                    }
+                    reply = send({{"action","advance"},{"seconds",.15}});
+                    if (mode == "shield" && reply.at("placed").at("structures").at(0).at("hp") != base.at("hp"))
+                        throw std::runtime_error("Centre damaged during shield test");
+                    if (reply.at("raid").get<bool>())
+                        for (const auto &a : live.actors())
+                            if (a.lift || a.glance) throw std::runtime_error("Raid glance");
+                    for (const auto &e : live.worldEffects()) {
+                        if (e.kind != "shield" && e.kind != "attack" && e.kind.rfind("village-",0)) continue;
+                        if (e.age < (e.kind == "shield" ? .8f : .12f) || seen.count(e.kind)) continue;
+                        WorldCamera view;
+                        view.x = e.x; view.y = e.y + 1.f; view.z = e.z;
+                        view.pitch = .5f; view.yaw = .45f; view.distance = e.kind == "shield" ? 16.f : 9.f;
+                        auto draw = [&](std::vector<uint8_t> &pixels) {
+                            const auto deadline = SDL_GetTicks()+30000;
+                            do {
+                                if (!r.renderer.update(live.actors(),frame.night,&frame.items) || !capture(r,view,pixels))
+                                    throw std::runtime_error(r.renderer.error);
+                                if (SDL_GetTicks() > deadline) throw std::runtime_error("Raid upload timeout");
+                            } while (r.renderer.pendingActors());
+                        };
+                        auto others = live.worldEffects();
+                        others.erase(std::remove_if(others.begin(),others.end(),[&](const auto &a){return a.kind == e.kind;}),others.end());
+                        std::vector<uint8_t> off,on;
+                        r.renderer.effects(others);
+                        draw(off);
+                        r.renderer.effects(live.worldEffects());
+                        draw(on);
+                        const auto delta = changed(off,on);
+                        if (delta < 10) continue;
+                        seen.insert(e.kind);
+                        std::printf("RAID %s time=%.2f actors=%zu changed=%zu\n",e.kind.c_str(),game.time,live.actors().size(),delta);
+                        if (!saveParityPng(folder,e.kind+"-off.png",off) || !saveParityPng(folder,e.kind+"-on.png",on))
+                            throw std::runtime_error("Raid PNG");
+                    }
+                    if (mode == "shield" && seen.count("village-block")) break;
+                    if (reply.at("result") != nullptr || !reply.at("pauses").empty()) break;
+                }
+                if (mode == "shield" && !seen.count("village-block")) throw std::runtime_error("Missing block");
+                if (mode == "evacuate" && !seen.count("village-drop")) throw std::runtime_error("Missing crate drop");
+                if (seen.empty() || (mode == "defend" && (!seen.count("shield") || !seen.count("attack"))))
+                    throw std::runtime_error("Missing raid feedback");
+                host.close();
+                r.renderer.close();
+                return 0;
+            }
+            reply = send({{"action","recommended"}});
             const float x = center.at("x"), z = center.at("z");
             for (int i=0; i<32 && !reply.at("hiring").get<bool>(); ++i) {
                 float angle = i * 2.4f;
@@ -1772,6 +1843,18 @@ int main(int argc, char **argv) {
                             return 1;
                         }
                         SDL_DestroySurface(image);
+                        if (a.model.find("Male") == std::string::npos && a.model.find("Female") == std::string::npos) {
+                            WorldCamera study = close;
+                            study.distance = 5.4f;
+                            study.pitch = .23f;
+                            for (bool night : {false, true}) {
+                                std::vector<uint8_t> pixels;
+                                if (!r.renderer.update({a}, night ? 1.f : 0.f) || !capture(r, study, pixels) ||
+                                    !saveParityPng(fs::u8path(folder), a.model+(night ? "-night.png" : "-day.png"), pixels))
+                                    return 1;
+                            }
+                            if (!r.renderer.update({a}, frame.night)) return 1;
+                        }
                     }
                     std::printf("%s: visible=%zu animated=%zu\n", model, present, motion);
                     if (present < 100 || motion < 30)

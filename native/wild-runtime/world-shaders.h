@@ -334,19 +334,31 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   float spec=pow(saturate(dot(reflect(-sun,n),view)),lerp(34,18,roughness));
   float shine=smoothstep(.62,.88,spec)*(1-.40*roughness)*(.30-.14*metallic);
   lit=albedo*base*(.76+fill*.24)+albedo*rim*lerp(float3(.44,.24,.10),float3(.10,.16,.26),night);
+  // Soft reflected light for workers under hats, in shade and against the night sky.
+  // Roll off in lit areas to retain the original light bands and textile highlights.
+  float wrap=.55+.45*nv;
+  float shadow=1-smoothstep(.06,.56,dot(lit,float3(.299,.587,.114)));
+  float3 bounce=lerp(float3(.18,.17,.15),float3(.25,.25,.28),night);
+  lit+=sqrt(albedo)*bounce*wrap*shadow;
   lit+=shine*lerp(float3(.92,.78,.46),float3(.70,.78,.96),night)*lerp(1,.04,smoothstep(.8,.88,roughness));
  }else{
-  float3 keyDir=normalize(view*.62+float3(0,.82,0)+sun*.16);
-  float key=smoothstep(-.18,.92,dot(n,keyDir));
-  float3 keyColor=lerp(float3(1.16,1.04,.88),float3(.70,.61,.49),night);
-  float3 fillColor=lerp(float3(.22,.23,.25),float3(.15,.17,.21),night);
-  float rim=pow(1-nv,2.8)*smoothstep(-.30,.55,n.y);
-  lit=albedo*(fillColor+keyColor*(key*.78+.22)*lerp(.58,1,visibility));
-  // El atlas no incluye el atributo opcional de pelo. Estimar su relleno
-  // solo en los tonos oscuros para no perder la silueta bajo la sombra.
-  float dark=1-smoothstep(.015,.09,max(albedo.r,max(albedo.g,albedo.b)));
-  lit+=float3(.04,.039,.037)*(.35+.65*key)*dark*lerp(.58,1,visibility);
-  lit+=sqrt(albedo)*float3(.11,.15,.21)*rim*lerp(.45,.85,night);
+  // Three-quarter key, soft sky fill and a cooler grazing light on the far side.
+  float3 side=float3(-view.z,0,view.x);
+  float3 keyDir=normalize(sun*.65+side*.52+view*.32);
+  float key=smoothstep(-.14,.96,dot(n,keyDir))*lerp(.48,1,visibility);
+  float3 keyColor=lerp(float3(1.55,1.29,.95),float3(.83,.86,1.08),night);
+  float3 fillColor=lerp(float3(.21,.22,.26),float3(.13,.16,.23),night);
+  float sky=saturate(.52+.48*n.y);
+  lit=albedo*(fillColor*(.55+.65*sky)+keyColor*key);
+  // Preserve modelling on very dark fur without a uniform grey floor.
+  float dark=1-smoothstep(.015,.12,max(albedo.r,max(albedo.g,albedo.b)));
+  lit+=lerp(float3(.066,.057,.049),float3(.039,.042,.054),night)*dark*(.18+.82*key);
+  float back=saturate(dot(n,normalize(-side+.62*float3(0,1,0)-.32*view)));
+  float rim=pow(1-nv,2.1)*back;
+  float sheen=pow(saturate(dot(n,normalize(keyDir+view))),lerp(18,6,roughness));
+  float3 fibre=.40+.60*sqrt(saturate(albedo));
+  lit+=keyColor*sheen*(.076-.044*roughness)*key*fibre;
+  lit+=lerp(float3(.14,.18,.23),float3(.14,.22,.33),night)*rim*fibre;
  }
  // Aproximación de la reflexión del cielo a falta del cubo WebGPU.
  lit+=lerp(float3(.60,.66,.72),float3(.08,.10,.18),night)*(.5+.5*n.y)*(worker?.024:.012);
@@ -355,7 +367,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  grade=lerp(lum.xxx,grade,worker?1.12:1.08);
  if(worker){
   float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,length(fwidth(albedo))*4)*.35);
-  grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.38);
+  grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.26);
  }else{
   grade=lerp(grade,saturate((grade-.40)*1.10+.40),smoothstep(.02,.14,grade));
   grade*=1-.10*smoothstep(.30,.68,edge);
