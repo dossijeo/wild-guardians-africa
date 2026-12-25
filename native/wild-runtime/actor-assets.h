@@ -76,6 +76,7 @@ struct ActorPackage {
     std::vector<ActorClip> clips;
     std::unique_ptr<GuardianRig> pointing;
     std::array<Uint32, 4> lookJoints{};
+    Uint32 upperBody = 0, lowerSpine = 0;
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
@@ -317,6 +318,18 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         for (const char *name : {"mixamorigNeck", "mixamorigHead", "mixamorigHeadTop_End", "headfront"})
             p.lookJoints[slot++] = Uint32(std::find(bones.begin(), bones.end(), name) - bones.begin());
         const bool neck = p.lookJoints[0] < bones.size() && p.lookJoints[1] < bones.size();
+        // All current worker palettes fit in one word. Leave unfamiliar rigs head-only.
+        if (neck && bones.size() <= 32) {
+            for (size_t i = 0; i < bones.size(); ++i) {
+                const auto &name = bones[i];
+                const auto bit = Uint32(1) << i;
+                if (name == "mixamorigSpine" || name == "mixamorigSpine1") p.lowerSpine |= bit;
+                else if (name == "mixamorigSpine2" || name == "headfront" || name == "mixamorigNeck" ||
+                         name.rfind("mixamorigHead",0) == 0 || name.find("Shoulder") != std::string::npos ||
+                         name.find("Arm") != std::string::npos || name.find("ForeArm") != std::string::npos ||
+                         name.find("Hand") != std::string::npos) p.upperBody |= bit;
+            }
+        }
         // Estimate the neck centre once from strongly bound vertices during validation.
         std::array<double, 3> centre{};
         double mass = 0;

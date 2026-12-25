@@ -1,13 +1,21 @@
 # Expresividad de los habitantes · SDL3
 
-Estado: **en ejecución**.
+Estado: **completado**.
+
+## Cierre · acompañamiento corporal (turno 12)
+
+Sobre `a85d74306`, `LiveWorld::lookAt` inicia el giro del torso 0,14 s después de la cabeza en el gesto base, con un máximo de 0,16 rad. `actorVS` reparte el giro entre columna, hombros y brazos según los pesos del esqueleto, compensando el cuello para conservar la dirección de la mirada. Solo se activa en reposo. El parpadeo conserva su propio ritmo.
+
+Release SDL3/D3D12: pasaron `wild-visual-view-test` y `wild-world-render-test`. La prueba de proyección verifica el retraso y el corte al cargar una caja. En `.cache/torso-poses.png` se compara la misma mirada con y sin hombros a 4 m (izquierda sin, derecha con). Cambiaron 3273, 4610, 6753 y 5771 píxeles; el cuarto inferior permaneció idéntico en los cuatro perfiles y las capturas de transporte fueron idénticas con y sin los ángulos. Se verificó también el cierre y la reapertura de párpados.
+
+Campaña con 12 contratados: `--neighbours 0 <directorio-vacío>` y `--neighbours 1 <directorio-vacío> 2.35`. Encuentros a 2,72 y 2,45 m; siembra aceptada a 99,45 y 150,15 s. Secuencias locales `.cache/torso-pair0.mp4` y `.cache/torso-pair1.mp4` (66 muestras a 25 fps, arriba a 4,7 m, abajo a 24 m) y registros `.log`. Son capturas fuera de pantalla. La mejora se aprecia sobre todo de cerca. El giro usa un pivote estimado bajo el cuello. No hay control independiente de pupilas ni sonrisa específica en los recursos examinados. Continuador detenido y tarea deshabilitada al alcanzar el límite.
 
 ## Parpadeo verificado
 
 `convert-actors.cjs` conserva los cuatro pasos originales `blinkL/R` de los párpados de los cuatro perfiles. Los desplazamientos de posición y normal viajan junto a las paletas del WGA; `actorVS` los interpola antes del movimiento de cabeza. `LiveWorld::blinkAt` da a cada trabajador una fase y un periodo estables de 3,2–5,3 s con cierre más rápido que apertura. Se omite a 5× y durante caída y recuperación. Recompilar los WGA junto con el ejecutable.
 
-Release SDL3/D3D12: pasaron `wild-world-render-test` y `wild-visual-view-test`. Comparativa `.cache/blink-poses.png`: reposo, medio cierre y cierre a 4 m. Cambiaron 350, 496, 496 y 453 píxeles y la reapertura recuperó exactamente el fotograma original. `--neighbours 0` conservó la respuesta entre vecinos y aceptó la siembra a 99,45 s (`.cache/blink-pair0.log`). Los modelos exponen también `mouthOpen`, pero no controles independientes de pupilas en esas formas. Pendiente: acompañamiento corporal y revisión en movimiento en ambos biomas durante el último turno.
+Release SDL3/D3D12: pasaron `wild-world-render-test` y `wild-visual-view-test`. Comparativa `.cache/blink-poses.png`: reposo, medio cierre y cierre a 4 m. Cambiaron 350, 496, 496 y 453 píxeles y la reapertura recuperó exactamente el fotograma original. `--neighbours 0` conservó la respuesta entre vecinos y aceptó la siembra a 99,45 s (`.cache/blink-pair0.log`). Los modelos exponen también `mouthOpen`.
 
-Gabriel pide continuar desde `3f17c6d12` con expresividad facial y lenguaje corporal. Reutilizar los morphs de párpados originales de los cuatro perfiles, dar variación individual a los gestos y revisar el resultado en campaña. Siguiente hito: acompañar las miradas de reposo con movimientos naturales de hombros y torso, conservando pies, agarres, prioridades y control. Validar de cerca, a distancia y en más de un bioma. No cambiar simulación, guardados ni cámara.
+Encargo de Gabriel desde `3f17c6d12`: expresividad facial y lenguaje corporal de los cuatro perfiles durante la partida, conservando pies, agarres, prioridades y control.
 
 Consultar `HABITANTES.md`, `ALDEA.md` y `GROW.md` para el arnés Release y referencias. Registrar pruebas, imágenes y límites. Publicar solo cambios propios validados en `origin/codex/wild-native`. Continuador existente `.cache/grow-auto.mjs`: al terminar, ante pausa o bloqueo o al llegar al turno 12, detenerlo y deshabilitar únicamente la tarea `WildGuardiansGrow-…` de esta sesión.

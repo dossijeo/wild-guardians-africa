@@ -1333,7 +1333,7 @@ int main(int argc, char **argv) {
                         draw(live.actors(), label+std::to_string(1000+i), i*.04f);
                         if (i != 25) continue;
                         auto plain = live.actors();
-                        for (auto &p : plain) p.lift = p.glance = p.restTurn = p.restTilt = 0;
+                        for (auto &p : plain) p.lift = p.glance = p.restTurn = p.restTilt = p.torsoTurn = p.torsoTilt = 0;
                         draw(plain,label+"off",i*.04f);
                         if (wide) for (bool enabled : {false,true}) {
                             const auto &actors = enabled ? live.actors() : plain;
@@ -1993,6 +1993,25 @@ int main(int argc, char **argv) {
                             if (!saveParityPng(fs::u8path(dir), a.model+"-half.png", half) ||
                                 !saveParityPng(fs::u8path(dir), a.model+"-closed.png", closed)) return 1;
                         }
+                        // Compare the same head turn with and without the delayed shoulder motion.
+                        std::vector<uint8_t> shoulders, carrying, carryingAgain;
+                        a.torsoTurn = .16f;
+                        a.torsoTilt = .05f;
+                        if (!sample(.56f,.22f,shoulders) || changed(look,shoulders) < 30) {
+                            fail("Missing shoulder motion",model);
+                            return 1;
+                        }
+                        a.clip = "carry";
+                        if (!sample(.56f,.22f,carrying)) return 1;
+                        a.torsoTurn = a.torsoTilt = 0;
+                        if (!sample(0,0,carryingAgain) || carrying != carryingAgain) {
+                            fail("Gesture changed crate grip",model);
+                            return 1;
+                        }
+                        a.clip = "idle";
+                        std::printf("TORSO %s changed=%zu carry=identical\n",model,changed(look,shoulders));
+                        if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE"))
+                            if (!saveParityPng(fs::u8path(dir), a.model+"-shoulders.png", shoulders)) return 1;
                         a.restTurn = .09f;
                         a.restTilt = -.04f;
                         std::vector<uint8_t> shifted;

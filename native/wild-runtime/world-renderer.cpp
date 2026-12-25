@@ -2670,6 +2670,8 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         Uint32 lookJoints[4];
         float placement[4], timing[4];
         Uint32 offsets[4], offsets2[4];
+        Uint32 upperBody, lowerSpine;
+        float torsoTurn, torsoTilt;
     };
     struct Material {
         float color[4], surface[4], pbr[4];
@@ -2741,6 +2743,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     std::copy(asset.data.lookJoints.begin(), asset.data.lookJoints.end(), pose.lookJoints);
                     std::memcpy(&pose.offsets2[2], &turn, sizeof(float));
                     std::memcpy(&pose.offsets2[3], &tilt, sizeof(float));
+                    pose.upperBody = asset.data.upperBody;
+                    pose.lowerSpine = asset.data.lowerSpine;
+                    pose.torsoTurn = entity.torsoTurn + (1-attention)*entity.restTurn*.24f;
+                    pose.torsoTilt = entity.torsoTilt + (1-attention)*entity.restTilt*.32f;
                 }
                 pose.timing[0] = entity.yaw;
                 pose.timing[1] = fraction;

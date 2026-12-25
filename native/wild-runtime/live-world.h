@@ -185,6 +185,10 @@ class LiveWorld {
         const float angle = std::atan2(x-p.x, z-p.z);
         p.glance = look * std::clamp(std::remainder(angle-p.yaw, 6.2831853f), -.56f, .56f);
         p.lift = look * elevation;
+        // Shoulders follow the head rather than starting on the same frame.
+        const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
+        p.torsoTurn = follow * std::clamp(std::remainder(angle-p.yaw, 6.2831853f)*.28f, -.16f, .16f);
+        p.torsoTilt = follow * elevation * .23f;
     }
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
         if (gesture.is_null())
@@ -543,6 +547,8 @@ class LiveWorld {
             if (a.clip == "idle" && prev->clip == a.clip) {
                 a.restTurn += (prev->restTurn - a.restTurn) * tail;
                 a.restTilt += (prev->restTilt - a.restTilt) * tail;
+                a.torsoTurn += (prev->torsoTurn - a.torsoTurn) * tail;
+                a.torsoTilt += (prev->torsoTilt - a.torsoTilt) * tail;
                 a.glance += (prev->glance - a.glance) * tail;
                 a.lift += (prev->lift - a.lift) * tail;
             }
