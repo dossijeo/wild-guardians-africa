@@ -1134,12 +1134,13 @@ int main(int argc, char **argv) {
         }
         const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
         const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
+        const bool neighbours = (argc == 4 || argc == 5) && std::strcmp(argv[1], "--neighbours") == 0;
         const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
         const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
         const bool farm = argc == 4 && std::strcmp(argv[1], "--farm") == 0;
         const bool town = argc == 4 && std::strcmp(argv[1], "--town") == 0;
         const bool raidLife = (argc == 4 || argc == 5) && std::strcmp(argv[1], "--raid-life") == 0;
-        if (raidLife || (argc == 4 && (field || crowd || input || multiply || farm || town || std::strcmp(argv[1], "--grow") == 0))) {
+        if (raidLife || neighbours || (argc == 4 && (field || crowd || input || multiply || farm || town || std::strcmp(argv[1], "--grow") == 0))) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1286,11 +1287,75 @@ int main(int argc, char **argv) {
             reply = send({{"action","recommended"}});
             const float x = center.at("x"), z = center.at("z");
             for (int i=0; i<32 && !reply.at("hiring").get<bool>(); ++i) {
-                float angle = i * 2.4f;
+                float angle = i * 2.4f + (neighbours && argc == 5 ? std::stof(argv[4]) : 0.f);
                 reply = send({{"action","plant"},{"crop",0},{"x",x+5.f*std::sin(angle)},{"z",z+5.f*std::cos(angle)}});
             }
             if (!reply.at("hiring").get<bool>()) throw std::runtime_error("no planting site");
-            reply = send({{"action","hire"},{"crew",crowd ? J::array({3,3,3,3}) : J::array({1,1,0,0})}});
+            reply = send({{"action","hire"},{"crew",(crowd || neighbours) ? J::array({3,3,3,3}) : J::array({1,1,0,0})}});
+            if (neighbours) {
+                for (int i=0; i<1950 && !reply.contains("exchange"); ++i)
+                    reply = send({{"action","advance"},{"seconds",.15}});
+                if (!reply.contains("exchange")) throw std::runtime_error("No natural meeting in this layout");
+                const auto pair = reply.at("exchange");
+                auto partner = [&](const char *role) -> const WorldActor & {
+                    for (const auto &a : live.actors()) if (a.id == pair.at(role)) return a;
+                    throw std::runtime_error("Missing neighbour");
+                };
+                const auto a = partner("from"), b = partner("to");
+                const float distance = std::hypot(a.x-b.x,a.z-b.z);
+                std::printf("PAIR %s distance=%.2f workers=%d\n",pair.dump().c_str(),distance,game.workers);
+                WorldCamera view;
+                view.x = (a.x+b.x)*.5f; view.y = (a.y+b.y)*.5f+.95f; view.z = (a.z+b.z)*.5f;
+                view.yaw = std::atan2(b.x-a.x,b.z-a.z)+1.5707963f;
+                auto draw = [&](const std::vector<WorldActor> &actors, const std::string &name, float time) {
+                    std::vector<uint8_t> image;
+                    const auto deadline = SDL_GetTicks()+15000;
+                    do {
+                        if (!r.renderer.update(actors,frame.night,&frame.items) || !capture(r,view,image,time))
+                            throw std::runtime_error(r.renderer.error);
+                        if (SDL_GetTicks()>deadline) throw std::runtime_error("Neighbour upload timeout");
+                    } while (r.renderer.pendingActors());
+                    if (!saveParityPng(folder,name+".png",image)) throw std::runtime_error("Neighbour PNG");
+                };
+                for (int i=0; i<=65; ++i) {
+                    if (i) reply = send({{"action","advance"},{"seconds",.04}});
+                    const auto &first = partner("from"), &second = partner("to");
+                    if (i == 10 && !(first.lift > 0 && second.lift == 0)) throw std::runtime_error("Glance onset");
+                    if (i == 25 && !(first.lift > 0 && second.lift < 0)) throw std::runtime_error("Glance response");
+                    if (i == 60 && (reply.contains("exchange") || first.lift || second.lift))
+                        throw std::runtime_error("Glance did not settle");
+                    if (i%5 == 0) std::printf("t=%.2f turns=%.3f,%.3f tilt=%.3f,%.3f\n",i*.04f,first.glance,second.glance,first.lift,second.lift);
+                    r.renderer.effects(live.worldEffects());
+                    for (bool wide : {false,true}) {
+                        view.distance = wide ? 24.f : 4.7f;
+                        view.pitch = wide ? .72f : .17f;
+                        const std::string label = wide ? "wide-" : "near-";
+                        draw(live.actors(), label+std::to_string(1000+i), i*.04f);
+                        if (i != 25) continue;
+                        auto plain = live.actors();
+                        for (auto &p : plain) p.lift = p.glance = p.restTurn = p.restTilt = 0;
+                        draw(plain,label+"off",i*.04f);
+                        if (wide) for (bool enabled : {false,true}) {
+                            const auto &actors = enabled ? live.actors() : plain;
+                            const auto name = enabled ? "social-on" : "social-off";
+                            const auto start = Clock::now();
+                            if (!profileFrames(r,view,name,[&](WorldCamera &,int,float){
+                                return r.renderer.update(actors,frame.night,&frame.items);
+                            })) return 1;
+                            reportMemory(name,elapsedMs(start));
+                        }
+                    }
+                    if (i == 30) {
+                        const int plants = game.plants;
+                        reply = send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z-6}});
+                        if (game.plants != plants+1) throw std::runtime_error("Planting during exchange rejected");
+                        std::printf("Planting accepted at %.2f\n",game.time);
+                    }
+                }
+                host.close();
+                r.renderer.close();
+                return 0;
+            }
             if (crowd) {
                 if (game.workers != 12) throw std::runtime_error("Crowd hire: " + reply["note"].dump());
                 for (int i = 1; i <= 12; ++i) {

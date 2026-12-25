@@ -80,7 +80,10 @@ export class VillageContacts {
         if (pose) (this.rests ??= Object.create(null))[w.id] = pose;
         if (this.exchange) {
           if (w.id === this.exchange.from || w.id === this.exchange.to) resting.push(w);
-        } else if (choose && resting.length < 12) resting.push(w);
+        } else if (choose && resting.length < 12 && (w.idleState?.remaining ?? 0) >= 2.1) {
+          // Let both poses settle before their next authored watch/walk transition.
+          resting.push(w);
+        }
       }
       if (w.fallRemaining > 0 || w.recovery) down.add(w.id);
       else if (!w.incapacitated && w.status !== 'home' && w.status !== 'gone') {

@@ -176,6 +176,16 @@ int main() {
         grow["actors"][0][2] = "carry";
         sample(19.1);
         check(!world.actors()[0].lift && !world.actors()[1].lift, "Carry must end both glances");
+        grow["actors"][0][2] = "idle";
+        grow["rests"] = {{"worker-1",{.09,-.04}}};
+        hud.speed = 5;
+        sample(19.2);
+        check(!world.actors()[0].restTurn && !world.actors()[0].restTilt &&
+              !world.actors()[0].lift && !world.actors()[1].lift, "Fast play must skip idle decoration");
+        hud.speed = 1;
+        sample(21.);
+        check(world.actors()[0].restTurn > 0 && !world.actors()[0].lift && !world.actors()[1].lift,
+              "Rest should resume without replaying a stale exchange");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

@@ -24,14 +24,16 @@ test('rest rhythm eases in and out, differs by worker and yields to a task or ra
 test('resting neighbours can exchange attention; work interrupts without reassignment', () => {
   const v = new VillageContacts();
   const workers = [0,1,2].map(n => ({id:`worker-${n}`, status:'idle', x:n*1.5,z:0,
-    heading:n ? -Math.PI/2 : Math.PI/2, idleState:{mode:'rest'}}));
+    heading:n ? -Math.PI/2 : Math.PI/2, idleState:{mode:'rest',remaining:3}}));
+  workers[1].idleState.remaining = .7;
   const sample = (elapsed, raid=false) => v.update({elapsed,workers,raid}, {}, [], []);
   for(let i=0;i<=8;i++) sample(i/4);
-  assert.deepEqual(v.exchange,{from:'worker-0',to:'worker-1',at:2});
-  workers[1].taskId='water';
+  assert.deepEqual(v.exchange,{from:'worker-0',to:'worker-2',at:2});
+  workers[1].idleState.remaining = 3;
+  workers[2].taskId='water';
   sample(2.25);
   assert.equal(v.exchange,null);
-  workers[1].taskId=null;
+  workers[2].taskId=null;
   for(let i=10;i<=44;i++) sample(i/4);
   assert.equal(v.exchange,null);
   sample(20);
