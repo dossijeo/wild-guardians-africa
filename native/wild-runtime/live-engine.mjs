@@ -21,6 +21,7 @@ import {decodeCharacterPreview} from 'game/src/rendering/decode-character-previe
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
+import {VillageContacts} from './village-contacts.mjs';
 import {HarvestAudioProjection} from './harvest-audio-projection.mjs';
 import {SowAudioProjection} from './sow-audio-projection.mjs';
 import {WaterAudioProjection} from './water-audio-projection.mjs';
@@ -144,6 +145,7 @@ function farmLookup(state){
 }
 const sowProjection=new SowAudioProjection();
 const waterProjection=new WaterAudioProjection();
+const village=new VillageContacts();
 let palettes=[],gesture=null;
 let hiringNarration=null;
 let tutorialEnabled=false,tutorialLanguage='es',tutorialPresentation=null,tutorialResult=null,tutorialRecords=[];
@@ -179,6 +181,7 @@ function view(note='',extra={}){
   wages:[balance.workers.young_wage,balance.workers.older_wage],
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
+  ...(village.active.length?{village:village.rows(s.elapsed)}:{}),
   defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
@@ -193,6 +196,7 @@ async function submit(input){
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
+  village.reset();
   nativeAnimals=input.nativeAnimals===1;
   traceImpact=input.traceImpact===1;impactViewSequence=0;
   waterProjection.reset();
@@ -319,6 +323,8 @@ async function submit(input){
    harvestAudio=harvestProjection.reset();
    console.warn('Harvest audio projection',error.message);
   }
+  try {village.update(game,lookup,action==='start'?[]:confirmedEvents,[sowAudio,waterAudio,harvestAudio]);}
+  catch(error){village.reset();console.warn('Village projection',error.message);}
  }
  return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }

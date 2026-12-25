@@ -172,7 +172,44 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                 tri(a2, a1, a3);
             }
         };
-        if (e.kind == "shield") {
+        if (e.kind.rfind("village-", 0) == 0) {
+            if (t >= 1) continue;
+            // Short crossed flecks, in world space. No emitter or per-frame history.
+            struct Contact { const char *kind; float r,g,b,spread,height,size; int count; };
+            static constexpr Contact styles[] = {
+                {"village-soil", .75f,.46f,.22f,.33f,.17f,.035f,6},
+                {"village-seed", 1.f,.83f,.41f,.26f,.47f,.024f,6},
+                {"village-splash", .47f,.87f,1.f,.35f,.25f,.028f,9},
+                {"village-leaf", .66f,.85f,.24f,.63f,.76f,.041f,6},
+                {"village-lift", .98f,.69f,.24f,.26f,.69f,.036f,5},
+                {"village-step", .82f,.65f,.42f,.17f,.12f,.035f,3},
+                {"village-drop", .77f,.52f,.33f,.43f,.26f,.046f,8},
+                {"village-delivery", 1.f,.85f,.27f,.74f,1.6f,.054f,7}
+            };
+            for (const auto &s : styles) {
+                if (e.kind != s.kind) continue;
+                const bool delivery = e.kind == "village-delivery", seed = e.kind == "village-seed";
+                for (int i = 0; i < s.count; ++i) {
+                    const float u = std::clamp((t-.035f*(i%4))/.89f, 0.f, 1.f);
+                    if (u <= 0 || u >= 1) continue;
+                    const float arc = 4*u*(1-u), angle = e.x+e.z+i*2.4f;
+                    const float radius = s.spread*(delivery || e.kind == "village-leaf" ? .65f+.35f*u : .2f+.8f*u);
+                    const float dx = radius*std::cos(angle), dz = radius*std::sin(angle);
+                    const float rise = seed ? 1-u*u : delivery ? .4f+.6f*u : arc;
+                    const float y = .04f + rise*s.height*(.72f+.14f*(i%3));
+                    auto point = [&](float x, float h, float z) {
+                        return vertex(e.x+dx+x,e.y+y+h,e.z+dz+z,s.r,s.g,s.b,.92f*arc);
+                    };
+                    const float w = s.size*(1-.36f*u);
+                    auto top = point(0,1.6f*w,0), bottom = point(0,-1.6f*w,0);
+                    for (int axis : {0,1}) {
+                        auto a = point(axis*w,0,(1-axis)*w), b = point(-axis*w,0,(axis-1)*w);
+                        tri(top,a,b); tri(bottom,b,a);
+                    }
+                }
+                break;
+            }
+        } else if (e.kind == "shield") {
             // Beta 3 shieldDome in vfx-native.js. Build each geodesic sample once.
             auto smooth = [](float v) {
                 float x = std::clamp(v, 0.f, 1.f);

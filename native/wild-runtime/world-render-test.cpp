@@ -9,6 +9,7 @@
 #include "world-controls.h"
 #include "world-reveal.h"
 #include "world-renderer.h"
+#include <unordered_set>
 #include "live-world.h"
 #include "actor-assets.h"
 #include "animation/tests/motion-file.h"
@@ -1135,7 +1136,8 @@ int main(int argc, char **argv) {
         const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
         const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
         const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
-        if (argc == 4 && (field || crowd || input || multiply || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool farm = argc == 4 && std::strcmp(argv[1], "--farm") == 0;
+        if (argc == 4 && (field || crowd || input || multiply || farm || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1196,6 +1198,44 @@ int main(int argc, char **argv) {
             camera.x=target.at(1); camera.z=target.at(2);
             camera.y=frame.heightAt(camera.x,camera.z)+1.15f;
             camera.yaw=.35f;
+            if (farm) {
+                std::unordered_set<std::string> seen;
+                camera.distance = 5.f;
+                camera.pitch = .41f;
+                for (int tick = 0; tick < 1950; ++tick) {
+                    reply = send({{"action","advance"},{"seconds",.15}});
+                    for (const auto &e : live.worldEffects()) {
+                        if (e.kind.rfind("village-",0) || e.age < .12f || !seen.insert(e.kind).second) continue;
+                        camera.x = e.x; camera.y = e.y + .78f; camera.z = e.z;
+                        camera.yaw = e.kind == "village-step" ? 1.5f : .35f;
+                        std::vector<uint8_t> off, on;
+                        auto captureState = [&](std::vector<uint8_t> &pixels) {
+                            const auto deadline = SDL_GetTicks() + 15000;
+                            do {
+                                if (!r.renderer.update(live.actors(),frame.night,&frame.items) || !capture(r,camera,pixels))
+                                    throw std::runtime_error(r.renderer.error);
+                                if (SDL_GetTicks() > deadline) throw std::runtime_error("Farm upload timeout");
+                            } while (r.renderer.pendingActors());
+                        };
+                        r.renderer.effects({});
+                        captureState(off);
+                        r.renderer.effects(live.worldEffects());
+                        captureState(on);
+                        const auto delta = changed(off,on);
+                        std::printf("%s time=%.2f location=%.2f,%.2f changed=%zu\n",e.kind.c_str(),game.time,e.x,e.z,delta);
+                        if (delta < 12) throw std::runtime_error("Invisible farm contact: " + e.kind);
+                        if (!saveParityPng(folder,e.kind+"-off.png",off) || !saveParityPng(folder,e.kind+"-on.png",on))
+                            throw std::runtime_error("Farm PNG");
+                    }
+                    if (seen.count("village-delivery")) break;
+                }
+                for (const auto *kind : {"village-soil","village-seed","village-splash","village-leaf",
+                                         "village-lift","village-step","village-delivery"})
+                    if (!seen.count(kind)) throw std::runtime_error(std::string("Missing contact: ")+kind);
+                host.close();
+                r.renderer.close();
+                return 0;
+            }
             if (input) {
                 // Feed the gameplay controls rather than moving the render camera between samples.
                 for (int i = 0; i < 180; ++i) reply = send({{"action","advance"},{"seconds",.15}});

@@ -416,6 +416,19 @@ class LiveWorld {
         }
         if (observerIndex >= after.size()) observer.clear();
         summon(gesture, frame, observerIndex);
+        // Put optional contacts after gameplay overlays and casts in the bounded draw list.
+        if (j.contains("village")) {
+            for (const auto &row : j.at("village")) {
+                if (effects.size() >= 128) break;
+                WorldEffect e;
+                e.kind = "village-" + row.at(0).get<std::string>();
+                e.x = row.at(1); e.z = row.at(2);
+                e.age = row.at(3); e.duration = row.at(4);
+                e.y = frame.heightAt(e.x, e.z);
+                if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
+                    effects.push_back(std::move(e));
+            }
+        }
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's
         // structures and living plants change between consecutive commands.
