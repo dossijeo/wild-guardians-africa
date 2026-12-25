@@ -194,12 +194,14 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
     float2 follow=torso*saturate(dot(body,v.weights));
     float2 turn=(asfloat(actorOffsets2.zw)-follow)*weight;
     float2 cs=cos(turn),sn=sin(turn);
+    if(weight>0){
     p-=pivot;
     p.yz=float2(p.y*cs.y+p.z*sn.y,-p.y*sn.y+p.z*cs.y);
     n.yz=float2(n.y*cs.y+n.z*sn.y,-n.y*sn.y+n.z*cs.y);
     p.xz=float2(p.x*cs.x+p.z*sn.x,-p.x*sn.x+p.z*cs.x);
     n.xz=float2(n.x*cs.x+n.z*sn.x,-n.x*sn.x+n.z*cs.x);
     p+=pivot;
+    }
     if(any(follow!=0)){
         // Rotate the upper chain together around a point below the neck.
         float3 waist=float3(pivot.x,pivot.y*.58,pivot.z);
@@ -371,21 +373,20 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float3 albedo=max(0,tex.rgb),lit;
  bool worker=actorPbr.w>.5;
  if(worker){
-  float band=floor(ns*visibility*3.9999)/3,fill=floor(saturate(n.y*.5+.5)*2.9999)*.5;
-  float3 warm=lerp(float3(1.42,1.06,.62),float3(.28,.36,.58)*1.12,night);
-  float3 shade=lerp(float3(.46,.36,.22),float3(.10,.14,.24)*1.12,night);
-  float3 base=lerp(shade*.46,warm,band*.76+.24);
-  float rim=smoothstep(.18,.72,1-nv)*(.20-roughness*.12);
-  float spec=pow(saturate(dot(reflect(-sun,n),view)),lerp(34,18,roughness));
-  float shine=smoothstep(.62,.88,spec)*(1-.40*roughness)*(.30-.14*metallic);
-  lit=albedo*base*(.76+fill*.24)+albedo*rim*lerp(float3(.44,.24,.10),float3(.10,.16,.26),night);
-  // Soft reflected light for workers under hats, in shade and against the night sky.
-  // Roll off in lit areas to retain the original light bands and textile highlights.
-  float wrap=.55+.45*nv;
-  float shadow=1-smoothstep(.06,.56,dot(lit,float3(.299,.587,.114)));
-  float3 bounce=lerp(float3(.18,.17,.15),float3(.25,.25,.28),night);
-  lit+=sqrt(albedo)*bounce*wrap*shadow;
-  lit+=shine*lerp(float3(.92,.78,.46),float3(.70,.78,.96),night)*lerp(1,.04,smoothstep(.8,.88,roughness));
+  // Broad three-quarter light. Keep the far cheek in soft skylight under the brim.
+  float3 side=float3(-view.z,0,view.x);
+  float3 keyDir=normalize(.53*sun+.55*side+.53*view);
+  float nl=dot(n,keyDir), key=saturate((nl+.19)/1.19)*lerp(.55,1,visibility);
+  float3 keyColor=lerp(float3(1.21,1.01,.82),float3(.40,.49,.75),night);
+  float3 sky=lerp(float3(.21,.26,.35),float3(.076,.107,.195),night);
+  float3 bounce=lerp(float3(.27,.16,.11),float3(.16,.086,.057),night);
+  lit=albedo*(keyColor*key+lerp(bounce,sky,saturate(.55+.5*n.y)));
+  float3 halfDir=normalize(keyDir+view);
+  float sheen=pow(saturate(dot(n,halfDir)),lerp(68,12,roughness));
+  lit+=keyColor*sheen*key*lerp(.15,.024,roughness);
+  float3 kicker=normalize(-side+float3(0,.58,0)-view*.42);
+  float rim=pow(1-nv,2.4)*saturate(dot(n,kicker));
+  lit+=lerp(float3(.38,.29,.18),float3(.22,.34,.54),night)*rim*(.36+sqrt(albedo));
  }else{
   // WebGL beast-lighting.js, default style. Only authored fur receives the dark lift.
   float3 keyDir=normalize(view*.62+float3(0,.82,0)+sun*.16);
@@ -406,7 +407,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  grade=lerp(lum.xxx,grade,worker?1.12:1.08);
  if(worker){
   float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,length(fwidth(albedo))*4)*.35);
-  grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.26);
+  grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.08);
  }else{
   grade=lerp(grade,saturate((grade-.40)*1.10+.40),smoothstep(.02,.14,grade));
   grade*=1-.10*smoothstep(.30,.68,edge);

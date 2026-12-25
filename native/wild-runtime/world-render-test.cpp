@@ -1984,6 +1984,17 @@ int main(int argc, char **argv) {
                         portrait.pitch = .12f;
                         a.clip = "idle";
                         a.yaw = portrait.yaw;
+                        if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                            auto study = portrait;
+                            study.distance = 2.25f;
+                            study.pitch = .06f;
+                            for (bool night : {false,true}) {
+                                std::vector<uint8_t> pixels;
+                                if (!r.renderer.update({a},night ? 1.f : 0.f) || !capture(r,study,pixels) ||
+                                    !saveParityPng(fs::u8path(dir),a.model+(night ? "-night.png" : "-day.png"),pixels))
+                                    return 1;
+                            }
+                        }
                         std::vector<uint8_t> rest, look, back;
                         auto sample = [&](float turn, float lift, std::vector<uint8_t> &pixels) {
                             a.glance = turn;
@@ -2051,17 +2062,18 @@ int main(int argc, char **argv) {
                         a.restTurn = .09f;
                         a.restTilt = -.04f;
                         std::vector<uint8_t> shifted;
-                        if (!sample(0,0,shifted) || changed(rest,shifted) < 20 ||
-                            !std::equal(rest.begin()+W*H*3,rest.end(),shifted.begin()+W*H*3)) {
-                            fail("Rest pose missing or changed lower body",model);
-                            return 1;
-                        }
-                        std::printf("REST %s changed=%zu lower-quarter=identical\n",model,changed(rest,shifted));
+                        if (!sample(0,0,shifted)) return 1;
                         if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
                             if (!saveParityPng(fs::u8path(dir), a.model+"-shift.png", shifted)) return 1;
                             if (!saveParityPng(fs::u8path(dir), a.model+"-rest.png", rest) ||
                                 !saveParityPng(fs::u8path(dir), a.model+"-look.png", look)) return 1;
                         }
+                        if (changed(rest,shifted) < 20 ||
+                            !std::equal(rest.begin()+W*H*3,rest.end(),shifted.begin()+W*H*3)) {
+                            fail("Rest pose missing or changed lower body",model);
+                            return 1;
+                        }
+                        std::printf("REST %s changed=%zu lower-quarter=identical\n",model,changed(rest,shifted));
                     }
                 }
                 if (measure && !orbit(r, frame, camera))

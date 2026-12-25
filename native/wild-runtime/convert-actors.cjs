@@ -88,7 +88,8 @@ async function main() {
     // Preview COLOR_0 includes a baked approximation of the texture. Restore only
     // the authored accessor when binding the final materials, as in WebGL.
     const originalColors = new Map();
-    if (animals.includes(p.id)) for (const record of byPrimitive.values()) {
+    const restoreColors = animals.includes(p.id) || workers.includes(p.id);
+    if (restoreColors) for (const record of byPrimitive.values()) {
       if (record.colorAccessor != null)
         originalColors.set(record, await gltf.parser.getDependency('accessor', record.colorAccessor));
     }
@@ -140,7 +141,7 @@ async function main() {
       if (!Number.isInteger(material) || !descriptors.materials[material]) throw Error('Missing material mapping: ' + p.id + '/' + object.name);
       if (channel && JSON.stringify(object.skeleton.bones.map(b => b.name)) !== canonicalBones) throw Error('Bone order mismatch: ' + p.id + '/' + object.name);
       const a = object.geometry.attributes, position = a.position, normal = a.normal, uv = a.uv, joints = a.skinIndex, weights = a.skinWeight;
-      const beast = animals.includes(p.id), color = beast ? originalColors.get(record) : a.color;
+      const beast = animals.includes(p.id), color = restoreColors ? originalColors.get(record) : a.color;
       const fur = beast && descriptors.materials[material].alphaMode === 'OPAQUE' && a._fur_light;
       if ((color && color.count !== position.count) || (fur && fur.count !== position.count))
         throw Error('Invalid actor attribute count: ' + object.name);
