@@ -1978,6 +1978,21 @@ int main(int argc, char **argv) {
                             return 1;
                         }
                         std::printf("GLANCE %s changed=%zu restored=1\n", model, changed(rest, look));
+                        std::vector<uint8_t> half, closed;
+                        a.blink = .5f;
+                        if (!sample(0,0,half)) return 1;
+                        a.blink = 1;
+                        if (!sample(0,0,closed)) return 1;
+                        a.blink = 0;
+                        if (!sample(0,0,back) || rest != back || changed(rest,half) < 5 || changed(half,closed) < 5) {
+                            fail("Missing blink or failed reopening",model);
+                            return 1;
+                        }
+                        std::printf("BLINK %s changed=%zu reopened=1\n", model, changed(rest,closed));
+                        if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                            if (!saveParityPng(fs::u8path(dir), a.model+"-half.png", half) ||
+                                !saveParityPng(fs::u8path(dir), a.model+"-closed.png", closed)) return 1;
+                        }
                         a.restTurn = .09f;
                         a.restTilt = -.04f;
                         std::vector<uint8_t> shifted;

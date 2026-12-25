@@ -170,6 +170,15 @@ class LiveWorld {
                 effects.push_back(std::move(e));
         }
     }
+    static float blinkAt(const std::string &id, double clock) {
+        // Stagger neighbours with stable offsets, without consuming simulation RNG.
+        uint32_t seed = 2166136261u;
+        for (unsigned char c : id) seed = (seed ^ c) * 16777619u;
+        const double period = 3.2 + 2.1 * (seed & 255) / 255.;
+        const double t = std::fmod(clock + period * (seed >> 8) / 16777216., period);
+        const float u = float(std::clamp(std::min(t/.085, (.235-t)/.12),0.,1.));
+        return u*u*(3-2*u);
+    }
     static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
@@ -428,6 +437,9 @@ class LiveWorld {
                 break;
             }
             if (std::isfinite(actor.y)) {
+                if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
+                    actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
+                    actor.blink = blinkAt(actor.id,elapsed);
                 if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
                     actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
                     const auto pose = rests->find(actor.id);
@@ -522,6 +534,7 @@ class LiveWorld {
                 std::hypot(a.x - prev->x, a.z - prev->z) > 4)
                 continue;
             const float tail = 1 - blend;
+            if (prev->clip == a.clip && a.recoveryExit == 0) a.blink += (prev->blink-a.blink)*tail;
             a.x += (prev->x - a.x) * tail;
             a.z += (prev->z - a.z) * tail;
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;

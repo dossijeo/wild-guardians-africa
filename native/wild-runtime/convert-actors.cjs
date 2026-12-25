@@ -163,7 +163,29 @@ async function main() {
       }
       for (let i=0;i<idx.count;i++) { const value=idx.getX(i); if (!Number.isInteger(value) || value<0 || value>=position.count) throw Error('Invalid index'); indices.writeUInt32LE(value,i*4); }
       const vertexOffset=append(vertices), indexOffset=append(indices);
+      let blinkOffset;
+      const dict = object.morphTargetDictionary;
+      if (workers.includes(p.id) && dict?.blinkL != null && dict.blinkR != null) {
+        if (!channel || !object.geometry.morphTargetsRelative) throw Error('Invalid eyelid rig: '+p.id);
+        const morph = object.geometry.morphAttributes;
+        const lids = Buffer.alloc(position.count*4*24);
+        // Pack both lids together at each authored quarter of a blink, vertex-major.
+        for (const [step,suffix] of ['25','50','75',''].entries()) {
+          const left = dict['blinkL'+suffix], right = dict['blinkR'+suffix];
+          if (left == null || right == null) throw Error('Incomplete blink: '+p.id);
+          for (const [attr,offset] of [[morph.position,0],[morph.normal,12]]) {
+            if (!attr && offset) continue;
+            for (let i=0; i<position.count; ++i) for (let k=0;k<3;++k) {
+              const delta = attr[left].getComponent(i,k)+attr[right].getComponent(i,k);
+              if (!Number.isFinite(delta)) throw Error('Invalid eyelid delta: '+p.id);
+              lids.writeFloatLE(delta,(4*i+step)*24+offset+k*4);
+            }
+          }
+        }
+        blinkOffset = append(lids);
+      }
       descriptors.meshes.push({name:object.name,vertexOffset,vertexCount:position.count,indexOffset,indexCount:idx.count,material,
+        blinkOffset,
         channel:channel?.name ?? null, bindMatrix:channel?.bindMatrix ?? null, bindMatrixInverse:channel?.bindMatrixInverse ?? null,
         attachment:rigid ? object.name : null});
       seen.add(object.name);

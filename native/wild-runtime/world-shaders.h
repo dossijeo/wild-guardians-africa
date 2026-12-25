@@ -135,7 +135,15 @@ float4x4 actorSample(uint bone){
  }
  return result;
 }
-ActorOut actorVS(ActorIn v){
+ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
+ if(actorTiming.w<0){
+    float stage=-actorTiming.w*4;
+    uint lo=min((uint)stage,3u), hi=actorOffsets.w+vertex*96+lo*24;
+    float3 dp=0,dn=0;
+    if(lo>0){dp=asfloat(actorMatrices.Load3(hi-24));dn=asfloat(actorMatrices.Load3(hi-12));}
+    v.p+=lerp(dp,asfloat(actorMatrices.Load3(hi)),stage-lo);
+    v.n+=lerp(dn,asfloat(actorMatrices.Load3(hi+12)),stage-lo);
+ }
  float4x4 local;
  if(actorOffsets.z!=0){
   local=actorSample(actorOffsets.w);
@@ -187,7 +195,7 @@ ActorOut speakingVS(ActorIn v, uint vertex:SV_VertexID){
   v.p+=asfloat(faceDeltas.Load3(pos))*weight;
   v.n+=asfloat(faceDeltas.Load3(pos+12))*weight;
  }
- return actorVS(v);
+ return actorVS(v,vertex);
 }
 float fogAmount(float3 world){
  float2 edge=min(world.xz-worldBounds.xy,worldBounds.zw-world.xz);

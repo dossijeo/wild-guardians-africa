@@ -36,6 +36,7 @@ struct ActorMesh {
     std::string name, channel, attachment;
     Uint32 vertices = 0, indices = 0, vertexOffset = 0, indexOffset = 0, material = 0;
     bool rigged = true;
+    Uint32 blinkOffset = 0; // byte offset after the animation palettes, zero for ordinary meshes
     std::array<float, 16> bind{}, inverse{};
 };
 struct ActorClip {
@@ -286,6 +287,20 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         }
         if (p.clips.empty() || p.clips.size() > 128)
             throw std::runtime_error("Clips WGA ausentes");
+        for (size_t i = 0; i < p.meshes.size(); ++i) {
+            const auto &item = json.at("meshes").at(i);
+            if (!item.contains("blinkOffset")) continue;
+            auto &mesh = p.meshes[i];
+            const size_t bytes = size_t(mesh.vertices)*4*24;
+            const auto *data = region(item.at("blinkOffset").get<uint64_t>(), bytes);
+            for (size_t j = 0; j < bytes; j += sizeof(float)) {
+                float delta;
+                std::memcpy(&delta, data+j, sizeof(delta));
+                if (!std::isfinite(delta)) throw std::runtime_error("Párpado WGA inválido");
+            }
+            mesh.blinkOffset = Uint32(source.matrices.bytes);
+            source.matrices.append(data,bytes);
+        }
         std::unordered_set<std::string> clipNames, meshNames;
         for (const auto &clip : p.clips) {
             if (!clipNames.insert(clip.name).second || clip.bones != p.clips[0].bones)

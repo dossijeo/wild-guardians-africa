@@ -2749,6 +2749,11 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 pose.offsets[1] = clip->baseFloat4 + (lo * clip->frames + Uint32(b)) * stride;
                 pose.offsets[2] = mesh.rigged ? 0 : 1;
                 pose.offsets[3] = attachment;
+                // Rigged meshes use neither the rigid attachment index nor the portrait flag.
+                if (person && mesh.rigged && mesh.blinkOffset && !live && !portrait && entity.blink > 0) {
+                    pose.offsets[3] = mesh.blinkOffset;
+                    pose.timing[3] = -std::min(1.f,entity.blink);
+                }
                 pose.offsets2[0] = clip->baseFloat4 + (hi * clip->frames + Uint32(a)) * stride;
                 pose.offsets2[1] = clip->baseFloat4 + (hi * clip->frames + Uint32(b)) * stride;
                 if (live) {
