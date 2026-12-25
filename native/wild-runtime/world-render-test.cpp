@@ -1126,7 +1126,8 @@ int main(int argc, char **argv) {
             fail("readback");
             return 1;
         }
-        if (argc == 4 && std::strcmp(argv[1], "--grow") == 0) {
+        const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
+        if (argc == 4 && (field || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1189,19 +1190,46 @@ int main(int argc, char **argv) {
                 }
                 std::printf("%s elapsed=%.2f actors=%s gesture=%s\n",label.c_str(),game.time,reply["actors"].dump().c_str(),reply["gesture"].dump().c_str());
             };
-            for(int i=0;i<360;++i){
+            bool mature = false;
+            for(int i=0;i<(field ? 1800 : 360);++i){
                 reply=send({{"action","advance"},{"seconds",.15}});
+                if (field) {
+                    for (const auto &item : frame.items) {
+                        if (item.mesh.rfind("crop:", 0) == 0 && item.mesh.back() >= '4' &&
+                            std::hypot(item.x-camera.x,item.z-camera.z) < .1f) {
+                            std::printf("Grow target %s at %.2f\n", item.mesh.c_str(), game.time);
+                            mature = true;
+                            break;
+                        }
+                    }
+                    if (mature) break;
+                    continue;
+                }
                 if(i>225 && std::any_of(live.actors().begin(),live.actors().end(),[&](const auto &a){
                     return a.clip=="idle" && std::hypot(a.x-camera.x,a.z-camera.z)<7;
                 }))break;
             }
+            if (field && !mature) throw std::runtime_error("No late-stage crop: " + reply["placed"]["plants"].dump());
             record("before");
             bool glanced=false;
             reply=send({{"action","growth"},{"targetId",target.at(0)}});
             if(reply["gesture"].is_null())throw std::runtime_error("Grow rejected: "+reply["note"].dump());
             record("cast");
+            const auto cast = reply.at("gesture");
             for(int i=1;i<=16;i++){
                 reply=send({{"action","advance"},{"seconds",.15}});
+                if (field && i == 2) {
+                    const auto count = reply.at("placed").at("plants").size();
+                    for (int site = 1; site <= 16; ++site) {
+                        const float angle = site * .4f;
+                        reply = send({{"action","plant"},{"crop",0},{"x",camera.x+3.f*std::sin(angle)},
+                                      {"z",camera.z+3.f*std::cos(angle)}});
+                        if (reply.at("placed").at("plants").size() > count) break;
+                    }
+                    if (reply.at("placed").at("plants").size() != count + 1 || reply.at("gesture") != cast)
+                        throw std::runtime_error("Plant during Grow failed: " + reply["note"].dump());
+                    std::printf("Plant accepted during Grow at %.2f\n", game.time);
+                }
                 int watching=0;
                 for(const auto &a:live.actors())if(a.lift>0){
                     if(a.clip!="idle")throw std::runtime_error("Task interrupted by Grow");
@@ -1212,6 +1240,9 @@ int main(int argc, char **argv) {
                 if(i==2||i==5||i==8||i==16)record("step-"+std::to_string(i));
             }
             std::printf("Grow observer: %s\n",glanced?"yes":"none available");
+            if (!reply.at("gesture").is_null() || std::any_of(live.actors().begin(), live.actors().end(),
+                [](const auto &a) { return a.id == "summoned-guardian" || a.lift || a.glance; }))
+                throw std::runtime_error("Grow gesture outlived the cast");
             host.close();
             r.renderer.close();
             return 0;

@@ -12,7 +12,7 @@ struct DefenseVertex {
 // Two crossed ribbons keep the beam visible when viewed along either axis.
 // The endpoints follow the sampled hands, not the character's bounding box.
 inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e, bool right, float x, float y,
-                          float z) {
+                          float z, float cameraDistance = 9.f) {
     constexpr float pi = 3.14159265f;
     const bool attack = e.kind == "cast-attack", grow = e.kind == "cast-growth",
                multi = e.kind == "cast-multiply";
@@ -23,13 +23,15 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
                     : multi ? .90f
                             : .55f,
                 g = attack  ? .81f
-                    : grow  ? .93f
+                    : grow  ? 1.f
                     : multi ? .71f
                             : .91f,
                 b = attack  ? .47f
                     : grow  ? .55f
                     : multi ? 1
                             : .93f;
+    // Keep the core legible at strategic zoom without covering distant plots.
+    const float thickness = grow ? std::clamp(cameraDistance / 8.f, 1.15f, 3.f) : 1.f;
     auto ray = [&](float ax, float ay, float az, float bx, float by, float bz, float alpha) {
         float dx = bx - ax, dz = bz - az, len = std::hypot(dx, dz);
         const float nx = len < .0001f ? 1.f : -dz / len, nz = len < .0001f ? 0.f : dx / len;
@@ -42,6 +44,7 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
         };
         for (float width : {.065f, .022f}) {
             const float a = width > .04f ? alpha * .19f : alpha;
+            width *= thickness;
             strip(nx * width, 0, nz * width, a);
             strip(0, width, 0, a);
         }
@@ -71,8 +74,18 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
         for (int i = 1; i <= 18; ++i) {
             const float t = float(i) / 18.f;
             auto next = point(tail + (head - tail) * t);
-            ray(previous.x, previous.y, previous.z, next.x, next.y, next.z, a * (.3f + .7f * t));
+            ray(previous.x, previous.y, previous.z, next.x, next.y, next.z, a * (.65f + .75f * t));
             previous = next;
+        }
+        // One small fan of light rises through the leaves as the front arrives.
+        if (right && head == 1.f) {
+            const float bloom = std::sin(pi * tail);
+            for (int i = 0; i < 5; ++i) {
+                const float angle = i * (2.f * pi / 5.f);
+                const float spread = .38f * bloom;
+                ray(e.toX, e.toY, e.toZ, e.toX + spread * std::cos(angle),
+                    e.toY + bloom * (.48f + .12f * (i % 2)), e.toZ + spread * std::sin(angle), a * bloom);
+            }
         }
         return;
     }

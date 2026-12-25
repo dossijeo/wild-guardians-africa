@@ -720,7 +720,7 @@ struct WorldRenderer::Impl {
     SDL_GPUGraphicsPipeline *vortexPipeline = nullptr;
     Uint32 defenseCapacity = 0, defenseCount = 0;
     bool defenseInit();
-    bool defensePrepare(SDL_GPUCommandBuffer *);
+    bool defensePrepare(SDL_GPUCommandBuffer *, float cameraDistance);
     SDL_GPUTexture *color = nullptr, *depth = nullptr, *sunDepth = nullptr;
     Uint32 width = 0, height = 0;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *terrainVertices = nullptr,
@@ -1720,7 +1720,7 @@ bool WorldRenderer::Impl::defenseInit() {
         SDL_ReleaseGPUShader(gpu, ps);
     return vortexPipeline != nullptr;
 }
-bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd) {
+bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float cameraDistance) {
     auto verts = defenseGeometry(defenseEffects, defenseTerrain);
     // A small amber chevron stays at the confirmed threat until its mesh is
     // visible. It has no collision, extra hit area or effect on the simulation.
@@ -1751,7 +1751,7 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd) {
                 for (int hand : {0, 3}) {
                     const float x = value(hand), z = value(hand + 2);
                     guardianBeams(verts, e, hand == 3, actor.x + cs * x + sn * z, actor.y + value(hand + 1),
-                                  actor.z - sn * x + cs * z);
+                                  actor.z - sn * x + cs * z, cameraDistance);
                 }
             }
     }
@@ -2868,7 +2868,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    if (!p.defensePrepare(cmd) || !p.prepareLiveBones(cmd, poses)) {
+    if (!p.defensePrepare(cmd, cam.distance) || !p.prepareLiveBones(cmd, poses)) {
         error = SDL_GetError();
         return false;
     }
