@@ -1,6 +1,16 @@
 # Aldea viva · Grow
 
-Estado: **en ejecución**.
+Estado: **completado**.
+
+## Cierre de la prueba de Grow · SDL3
+
+Sobre `9e2d193df`, `Meadow::gather` reduce gradualmente el tamaño de hierbas y flores en los 1,35 m contiguos al borde despejado de los cultivos. Usa los objetos de la celda y el mínimo de las influencias para que parcelas solapadas no multipliquen la reducción. Solo modifica las copias visibles de vegetación. Se distingue mejor la regadera y el terreno donde llegan las dos cintas.
+
+Release: pasaron `wild-world-render-test` y `wild-visual-view-test`, y las ocho combinaciones de `--grow`, `--grow-field`, `--grow-crowd` y `--grow-input` con biomas 0 y 1. Evidencia local en `.cache/close-<modo>-<bioma>/` y registros `.log` del mismo nombre. Comparativas `.cache/grow-comparison/close-{0,1}.png`: izquierda antes y derecha final; las dos primeras filas comparan con `b553ba1e9` a 9 y 24 m; la tercera compara el riego con la captura del cuarto incremento. Secuencias finales `close-{0,1}.mp4`, 640×360, 25 fps. En Gran río, cuadros 1121, 1131 y 1141: disolución del guardián, continuidad del riego sin guardián y retirada de la regadera.
+
+Medición final con el protocolo del tercer incremento (GTX 1660, 5×, ocho trabajadores cercanos, 360 cuadros por pasada a 640×360, misma pose). Sabana, 9 plantas: p50/p95 sin magia 3,613/3,949 ms y con magia 3,664/4,010 ms, memoria privada 1023,79 → 1005,08 MiB. Gran río, 10 plantas: 3,330/3,647 → 3,377/3,743 ms, 1075,60 → 1059,40 MiB. Son muestras del proceso de render con recursos calientes, no una estimación de ahorro ni de FPS de la ventana.
+
+Límites: campaña real con render fuera de pantalla y eventos SDL inyectados. Queda sin comprobar la entrada física en ventana. La huida se verificó en proyección; no se forzó una incursión en las tomas. Las miradas usan cabeza y cuello, sin animación ocular independiente; para dirigir pupilas harían falta controles faciales de trabajador expuestos al runtime. El cierre corresponde a la prueba agrícola, no a otras magias.
 
 ## Quinto incremento · mirada ligada al esqueleto
 
@@ -41,7 +51,7 @@ La campaña emite `SpellActivated` en `live-engine.mjs`; `defenseView` conserva 
 
 Release local `.cache/grow-build/bin/Release`, SDL3 D3D12, GTX 1660. Pasaron `wild-visual-view-test` y `wild-world-render-test` (seis biomas). Para repetir el lanzamiento usar `wild-world-render-test.exe --grow 0 <directorio-vacío>` y repetir con 1. Usa `LivePipe`, centro, siembra y contratación reales, pasos de 0,15 s, dos trabajadores y un cultivo. Las capturas a 640×360 usan cámaras fijas de prueba a 9 y 24 m. En los dos biomas se observó un trabajador en reposo y otro caminando; el gesto se retiró antes de la muestra de 2,4 s. Comparativas locales `.cache/grow-comparison/biome-0.png` y `biome-1.png`, antes a la izquierda y ahora a la derecha, en el mismo instante 0,75 s. La referencia usa los fuentes de presentación `b553ba1e9` con el mismo arnés, recursos y estructura de actor ampliada. El render es fuera de pantalla, no valida la interfaz.
 
-Siguiente: revisar la lectura cercana del riego entre hierba alta, comprobar la salida en movimiento y cerrar la validación final de Grow. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
+Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
 
 Encargo de Gabriel: `Wild_Guardians.md` en `Wild Guardians Referencias.zip` de la raíz. Base `codex/wild-native` en `b553ba1e9`. Las tres hojas se consultaron en orden y están en `.cache/grow-reference`. La presentación es SDL3/SDL_GPU (D3D12 en Windows). La simulación de campaña conserva la autoridad.
 

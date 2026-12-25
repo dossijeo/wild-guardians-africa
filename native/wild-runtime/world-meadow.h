@@ -15,7 +15,10 @@ struct Meadow {
     std::vector<Bed> beds[3];
     size_t meshes[3]{};
     std::vector<Path> paths;
-    std::vector<size_t> nearby;
+    struct Clearance {
+        float x, z, innerSq, outerSq;
+    };
+    std::vector<Clearance> nearby;
     float x = 0, z = 0;
     int biome = 0;
     uint32_t seed = 0;
@@ -107,30 +110,37 @@ struct Meadow {
                 if (dx * dx + dz * dz > 54 * 54)
                     continue;
                 nearby.clear();
-                for (size_t n = 0; n < objects.size(); ++n) {
-                    const auto &object = objects[n];
+                for (const auto &object : objects) {
                     float ox = object.x - cell.x, oz = object.z - cell.z;
-                    if (ox * ox + oz * oz < (6 + object.radius) * (6 + object.radius))
-                        nearby.push_back(n);
+                    const float inner = object.radius + .22f;
+                    constexpr float cellReach = 6.f, verge = 1.35f;
+                    const float limit = cellReach + inner + verge;
+                    if (ox * ox + oz * oz >= limit * limit)
+                        continue;
+                    // A low verge around cultivated ground keeps tools and seedlings visible.
+                    const float outer = inner + (object.mesh.rfind("crop:", 0) == 0 ? verge : 0.f);
+                    if (ox * ox + oz * oz < (cellReach + outer) * (cellReach + outer))
+                        nearby.push_back({object.x, object.z, inner * inner, outer * outer});
                 }
                 for (auto plant : cell.plants) {
                     V3 d = {plant.x - eye.x, plant.y - eye.y, plant.z - eye.z};
                     float depth = dot(d, forward);
                     if (depth < 0 || d.x * d.x + d.z * d.z >= 48 * 48)
                         continue;
-                    bool hidden = false;
-                    for (auto n : nearby) {
-                        const auto *o = &objects[n];
-                        float ox = o->x - plant.x, oz = o->z - plant.z;
-                        const float radius = o->radius + .22f;
-                        if (ox * ox + oz * oz < radius * radius) {
-                            hidden = true;
+                    float cover = 1.f;
+                    for (const auto &o : nearby) {
+                        const float ox = o.x - plant.x, oz = o.z - plant.z;
+                        const float distSq = ox * ox + oz * oz;
+                        if (distSq < o.innerSq) {
+                            cover = 0;
                             break;
                         }
+                        if (distSq < o.outerSq)
+                            cover = std::min(cover, .25f + .75f * ease(o.innerSq, o.outerSq, distSq));
                     }
-                    if (hidden)
+                    if (!cover)
                         continue;
-                    plant.scale *= 1 - ease(36, 48, std::sqrt(d.x * d.x + d.z * d.z));
+                    plant.scale *= cover * (1 - ease(36, 48, std::sqrt(d.x * d.x + d.z * d.z)));
                     plant.radius = seconds;
                     out.push_back(plant);
                 }
