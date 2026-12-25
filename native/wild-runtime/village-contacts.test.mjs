@@ -2,6 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VillageContacts, restPose} from './village-contacts.mjs';
 import {temperament} from './actors/temperament.mjs';
+import {Familiarity} from './actors/familiarity.mjs';
+
+test('nearby colleagues remember each other across shifts; no progress during raids or lost time', () => {
+  const v = new VillageContacts();
+  const workers = ['a','b','c'].map((personId,i)=>({personId,id:'w'+i,x:i*2,z:0,status:'acting'}));
+  workers[2].x = 20;
+  for (let i=0;i<=180;i++) v.update({elapsed:i/4,workers},{},[],[]);
+  assert.ok(v.bonds.get('b','a') > .99);
+  assert.equal(v.bonds.get('b','c'),0);
+  const saved = JSON.parse(JSON.stringify(v.bonds.save()));
+  v.reset(saved);
+  workers[2].x = -2;
+  for (const [i,w] of workers.entries()) Object.assign(w,{id:'new'+i,status:'idle',heading:i===1?-Math.PI/2:Math.PI/2,
+      idleState:{mode:'rest',remaining:4,elapsed:1}});
+  for (let i=0;i<=12;i++) v.update({elapsed:50+i/4,workers,raid:true},{},[],[]);
+  assert.deepEqual(v.bonds.save(),saved);
+  v.update({elapsed:80,workers},{},[],[]);
+  assert.deepEqual(v.bonds.save(),saved);
+  for (let i=1;i<=8;i++) v.update({elapsed:80+i/4,workers},{},[],[]);
+  assert.deepEqual([v.exchange.from,v.exchange.to].sort(),['new0','new1']);
+  assert.ok(v.exchange.affinity>.99);
+  v.reset();
+  assert.equal(v.bonds.save().length,0);
+});
+
+test('bounded presentation memory ignores malformed rows and keeps the latest contacts', () => {
+  const f = new Familiarity([null,['a','a',1],['a','b',-1],['a','c',Infinity]]);
+  assert.deepEqual(f.save(),[]);
+  for (let i=0;i<300;i++) f.add('a','b'+i,.5);
+  assert.equal(f.save().length,256);
+  assert.equal(f.get('a','b0'),0);
+  assert.equal(f.get('b299','a'),.5);
+});
 
 test('initiative follows the person across contracts and does not depend on roster order', () => {
   const people = Array.from({length:32},(_,i)=>({personId:`person-${i}`,status:'idle',

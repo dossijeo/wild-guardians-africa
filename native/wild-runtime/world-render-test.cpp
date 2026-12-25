@@ -1134,7 +1134,8 @@ int main(int argc, char **argv) {
         }
         const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
         const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
-        const bool neighbours = (argc == 4 || argc == 5) && std::strcmp(argv[1], "--neighbours") == 0;
+        const bool friends = (argc == 4 || argc == 5) && std::strcmp(argv[1], "--friends") == 0;
+        const bool neighbours = friends || ((argc == 4 || argc == 5) && std::strcmp(argv[1], "--neighbours") == 0);
         const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
         const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
         const bool farm = argc == 4 && std::strcmp(argv[1], "--farm") == 0;
@@ -1293,9 +1294,12 @@ int main(int argc, char **argv) {
             if (!reply.at("hiring").get<bool>()) throw std::runtime_error("no planting site");
             reply = send({{"action","hire"},{"crew",(crowd || neighbours) ? J::array({3,3,3,3}) : J::array({1,1,0,0})}});
             if (neighbours) {
-                for (int i=0; i<1950 && !reply.contains("exchange"); ++i)
+                for (int i=0; i<1950; ++i) {
                     reply = send({{"action","advance"},{"seconds",.15}});
-                if (!reply.contains("exchange")) throw std::runtime_error("No natural meeting in this layout");
+                    if (reply.contains("exchange") && (!friends || reply.at("exchange").at("affinity") >= .14)) break;
+                }
+                if (!reply.contains("exchange") || (friends && reply.at("exchange").at("affinity") < .14))
+                    throw std::runtime_error("No compatible meeting in this layout");
                 const auto pair = reply.at("exchange");
                 auto partner = [&](const char *role) -> const WorldActor & {
                     for (const auto &a : live.actors()) if (a.id == pair.at(role)) return a;
@@ -1358,6 +1362,22 @@ int main(int argc, char **argv) {
                         std::printf("Planting accepted at %.2f\n",game.time);
                     }
                 }
+                // Reopen a private copy through the packaged host; never replay the greeting.
+                const auto saved = send({{"action","save"}}).at("save").get<std::string>();
+                const auto bonds = J::parse(saved).at("villageBonds");
+                if (bonds.empty() || bonds.size() > 256) throw std::runtime_error("Missing or unbounded ties");
+                const auto copy = profile.saveCopy(saved);
+                host.close();
+                host.open();
+                const auto snapshot = profile.load(copy.id).snapshot;
+                profile.erase(copy.id);
+                const auto loaded = send({{"action","start"},{"snapshot",snapshot}});
+                if (loaded.contains("exchange") || loaded.at("elapsed") != reply.at("elapsed") ||
+                    loaded.at("placed") != reply.at("placed") || loaded.at("money") != reply.at("money"))
+                    throw std::runtime_error("Campaign changed on social reload");
+                const auto again = send({{"action","save"}}).at("save").get<std::string>();
+                if (J::parse(again).at("villageBonds") != bonds) throw std::runtime_error("Lost ties on reload");
+                std::printf("BONDS restored=%zu bytes=%zu\n",bonds.size(),bonds.dump().size());
                 host.close();
                 r.renderer.close();
                 return 0;

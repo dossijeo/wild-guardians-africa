@@ -99,6 +99,11 @@ async function begin(snapshot){
  if(authority)throw Error('A session already exists');
  const wasm=new WebAssembly.Module(readFileSync(join(__dirname,'spatial-savanna.wasm')));
  const state=JSON.parse(snapshot);
+ if(Object.hasOwn(state,'villageBonds')){
+  village.reset(state.villageBonds);
+  delete state.villageBonds;
+  snapshot=JSON.stringify(state);
+ }else village.reset();
  if(state.workerPhysicsCheckpoint)throw Error('Saved impact is still active');
  let initial;
  if(state.workerNativeAuthorityCheckpoint){
@@ -199,7 +204,6 @@ async function submit(input){
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
-  village.reset();
   nativeAnimals=input.nativeAnimals===1;
   traceImpact=input.traceImpact===1;impactViewSequence=0;
   waterProjection.reset();
@@ -261,8 +265,10 @@ async function submit(input){
    const saved=prepareWorkerCheckpoint(result,{slotId:game.slotId,policy:{nativeAuthority:true},savedAt:Date.now()});
    if(!saved.saved||!saved.state.workerNativeAuthorityCheckpoint||saved.state.workerPhysicsCheckpoint)
     return view('save-unavailable');
-   const text=JSON.stringify({...saved.state,slotId:randomUUID()});
-   savedNativeAuthorityOptions(text);
+   const checkpoint={...saved.state,slotId:randomUUID()};
+   savedNativeAuthorityOptions(JSON.stringify(checkpoint));
+   const bonds=village.bonds.save();
+   const text=JSON.stringify({...checkpoint,...(bonds.length?{villageBonds:bonds}:{})});
    return view('',{save:text});
   }
   default:throw Error('Invalid session command');
@@ -327,7 +333,7 @@ async function submit(input){
    console.warn('Harvest audio projection',error.message);
   }
   try {village.update(game,lookup,action==='start'?[]:confirmedEvents,[sowAudio,waterAudio,harvestAudio],gesture);}
-  catch(error){village.reset();console.warn('Village projection',error.message);}
+   catch(error){village.clearMotion();console.warn('Village projection',error.message);}
  }
  return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }

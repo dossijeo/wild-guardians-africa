@@ -506,12 +506,21 @@ class LiveWorld {
         if (speaker < after.size() && listener < after.size() && speaker != listener) {
             auto &a = after[speaker], &b = after[listener];
             const float t = float(elapsed-exchange->at("at").get<double>());
+            const float familiarity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
             lookAt(a, b.x, b.z, t, .055f);
-            const float delay = .60f-.30f*b.sociability();
+            const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
             // Fit even a hesitant reply inside the reserved 2.1 seconds.
             lookAt(b, a.x, a.z, (t-delay)*(1.65f/(2.05f-delay)), -.07f);
-            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*(.32f+.66f*a.sociability());
-            b.smile = std::clamp(-b.lift/.07f,0.f,1.f)*(.32f+.66f*b.sociability());
+            auto warmth = [familiarity](const WorldActor &p) {
+                const float base = .32f+.66f*p.sociability();
+                return base + (1-base)*.76f*familiarity;
+            };
+            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*warmth(a);
+            b.smile = std::clamp(-b.lift/.07f,0.f,1.f)*warmth(b);
+            // Brief recognition nod, after the eyes have met. Never alter the root.
+            const float phase = std::clamp((t-delay-.33f)/.52f,0.f,1.f);
+            const float nod = std::sin(3.14159265f*phase);
+            b.lift -= .13f*familiarity*nod*nod;
             a.mouth = .18f*a.smile;
             b.mouth = .12f*b.smile;
         }

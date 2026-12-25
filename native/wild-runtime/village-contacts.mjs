@@ -1,4 +1,5 @@
 import {temperament} from './actors/temperament.mjs';
+import {Familiarity} from './actors/familiarity.mjs';
 
 // Short-lived visual contacts survive skipped publications, never a saved game.
 const markers = new Map([
@@ -23,13 +24,18 @@ export function restPose(worker, now) {
 }
 
 export class VillageContacts {
-  reset() {
+  reset(saved) {
+    this.bonds = new Familiarity(saved);
+    this.clearMotion();
+  }
+  clearMotion() {
     this.active = [];
     this.carriers = new Map();
     this.inbound = new Set();
     this.escape = new Map();
     this.down = new Set();
     this.exchange = null;
+    this.acknowledged = false;
     this.rests = null;
     this.nextExchange = null;
     this.at = null;
@@ -38,7 +44,8 @@ export class VillageContacts {
 
   update(state, lookup, events, groups, gesture = null) {
     const now = state.elapsed;
-    if (this.at !== null && (now < this.at || now - this.at > .25)) this.reset();
+    if (this.at !== null && (now < this.at || now - this.at > .25)) this.clearMotion();
+    this.bonds.observe(state);
     this.at = now;
     this.active = this.active.filter(c => now - c.start < c.duration);
     const emit = (kind, point, duration = .55) => {
@@ -130,11 +137,13 @@ export class VillageContacts {
           const b = resting[j], d = Math.hypot(a.x-b.x,a.z-b.z);
           if (d < .85 || d > 3.6 || Math.min(faces(a,b),faces(b,a)) < .35*d) continue;
           const left = candidates[i], right = candidates[j];
-          const score = left.initiative + right.initiative - .34*d;
+          const affinity = this.bonds.get(a.personId,b.personId);
+          const score = left.initiative + right.initiative - .34*d + .78*affinity;
           if (score <= best) continue;
           best = score;
           const reverse = right.initiative > left.initiative;
-          this.exchange = {from:reverse ? b.id : a.id, to:reverse ? a.id : b.id, at:now};
+          this.exchange = {from:reverse ? b.id : a.id, to:reverse ? a.id : b.id, at:now, affinity};
+          this.acknowledged = false;
           this.nextExchange = now + 8 + d + 3*(2-left.social-right.social);
         }
       }
@@ -173,6 +182,11 @@ export class VillageContacts {
       if (e.type === 'CrateDelivered') emit('delivery', lookup.resolveTarget('crate', e.targetId), .8);
     }
     if (this.active.some(c => ['arrival','repair','bless'].includes(c.kind))) this.exchange = null;
+    // Only a completed response builds trust. Keep the current gesture's score fixed.
+    if (this.exchange && !this.acknowledged && now-this.exchange.at >= 1) {
+      this.bonds.add(resting[0].personId,resting[1].personId,.14);
+      this.acknowledged = true;
+    }
   }
 
   rows(now) {

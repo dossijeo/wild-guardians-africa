@@ -2,6 +2,12 @@
 
 Estado: **completado**.
 
+## Afinidad entre habitantes
+
+`actors/familiarity.mjs` conserva hasta 256 vínculos recíprocos por `personId`. Cada segundo de campaña se consideran vecinos del mismo centro entre 0,8 y 3,6 m, con un máximo de ocho personas por celda y un compañero por persona en cada muestra. La afinidad crece más deprisa si alguien está trabajando. Una respuesta mantenida un segundo refuerza el vínculo una vez. Las pausas, incursiones y saltos de reloj no acumulan proximidad. `VillageContacts` favorece el reencuentro y `LiveWorld` modula el retraso, la sonrisa y la inclinación de cabeza. El campo opcional `villageBonds` se separa del estado antes de abrirlo en la autoridad. Se guarda la familiaridad, no el saludo en curso.
+
+Release SDL3: `--neighbours 0 <directorio vacío>` registró un encuentro de afinidad 0 en Sabana y `--friends 1 <directorio vacío> 2.35` uno de afinidad 0,14 en Gran río. Ambas partidas aceptaron la siembra y recuperaron sus tres vínculos tras guardar y reabrir una copia temporal. Registros `.cache/bonds-final0.log`, `.cache/bonds-friends1.log`; vídeo `.cache/reencuentro.mp4`. Pasaron `wild-world-render-test`, `wild-visual-view-test`, `wild-village-contacts-test`, `wild-live-test` y `wild-defense-test`. La recontratación y los gestos con afinidad alta se comprobaron con casos controlados.
+
 ## Temperamento individual
 
 `actors/temperament.mjs` deriva tres rasgos estables de `personId`, codificados en 24 bits para ambas proyecciones. La sociabilidad influye en la iniciativa, las pausas, la sonrisa y el retraso de respuesta (0,30–0,60 s). La curiosidad modula la atención a la magia y la sorpresa; la energía ajusta el reposo, el movimiento de hombros y el gesto de esfuerzo. La selección compara hasta 66 parejas en reposo. Las tareas y tiempos de campaña conservan la autoridad.

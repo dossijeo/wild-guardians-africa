@@ -220,6 +220,15 @@ int main() {
         sample(28.);
         check(world.actors()[1].smile > 0 && world.actors()[1].smile < outgoing,
               "Reserved response should be subtler");
+        const auto stranger = world.actors()[1];
+        grow["exchange"] = {{"from","worker-99"},{"to","worker-2"},{"at",30.},{"affinity",1.}};
+        sample(31.);
+        const auto &friendPose = world.actors()[1];
+        check(friendPose.smile > stranger.smile && friendPose.lift < stranger.lift &&
+              friendPose.x == stranger.x && friendPose.z == stranger.z, "Missing recognition nod");
+        grow["raid"] = true;
+        sample(31.1);
+        check(!world.actors()[1].lift && !world.actors()[1].smile, "Recognition survived a raid");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";
