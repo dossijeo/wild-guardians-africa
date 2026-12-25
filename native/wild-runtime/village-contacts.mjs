@@ -9,6 +9,7 @@ export class VillageContacts {
   reset() {
     this.active = [];
     this.carriers = new Map();
+    this.inbound = new Set();
     this.at = null;
   }
   constructor() { this.reset(); }
@@ -31,7 +32,11 @@ export class VillageContacts {
     }
     // Track displacement, not the looping carry clip: a closed gate produces no dust.
     const next = new Map();
+    const inbound = new Set();
     for (const w of state.workers) {
+      if (w.status === 'arriving' && !w.raidReturn && !w.incapacitated) inbound.add(w.id);
+      else if (this.inbound.has(w.id) && !state.raid && !w.incapacitated &&
+               ['idle','waiting','walking','acting'].includes(w.status)) emit('arrival', w, .65);
       if (w.status !== 'carrying' || !w.crateId || w.gateWaiting || w.incapacitated) continue;
       const prior = this.carriers.get(w.id);
       const same = prior?.crateId === w.crateId;
@@ -43,7 +48,25 @@ export class VillageContacts {
       }
     }
     this.carriers = next;
+    this.inbound = inbound;
     for (const e of events) {
+      if (e.type === 'PlacementCommitted' && e.kind === 'center') emit('center', e.presentation, .85);
+      if (e.type === 'HiringConfirmed' && e.count > 0) {
+        // Hires are appended at the village entrance. One welcome per entrance, not per person.
+        const entries = new Set();
+        for (const w of state.workers.slice(-e.count)) {
+          if (!entries.has(w.villageId)) emit('hire', w, .85);
+          entries.add(w.villageId);
+        }
+      }
+      if (e.type === 'WallChainBuilt' && e.count > 0) {
+        const points = e.presentation?.points ?? [e.presentation];
+        const count = Math.min(8, points.length);
+        for (let i = 0; i < count; ++i)
+          emit('wall', points[Math.round(i*(points.length-1)/Math.max(1,count-1))], .7);
+      }
+      if (e.type === 'RepairApplied') emit('repair', e.presentation, .75);
+      if (e.type === 'BlessingApplied') emit('bless', e.presentation, 1.1);
       if (e.type === 'CropPicked') emit('lift', lookup.resolveTarget('harvest', e.targetId));
       if (e.type === 'CrateDropped') emit('drop', e.presentation);
       if (e.type === 'CrateDelivered') emit('delivery', lookup.resolveTarget('crate', e.targetId), .8);

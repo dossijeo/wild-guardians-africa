@@ -1137,7 +1137,8 @@ int main(int argc, char **argv) {
         const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
         const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
         const bool farm = argc == 4 && std::strcmp(argv[1], "--farm") == 0;
-        if (argc == 4 && (field || crowd || input || multiply || farm || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool town = argc == 4 && std::strcmp(argv[1], "--town") == 0;
+        if (argc == 4 && (field || crowd || input || multiply || farm || town || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1198,14 +1199,55 @@ int main(int argc, char **argv) {
             camera.x=target.at(1); camera.z=target.at(2);
             camera.y=frame.heightAt(camera.x,camera.z)+1.15f;
             camera.yaw=.35f;
-            if (farm) {
+            if (farm || town) {
                 std::unordered_set<std::string> seen;
-                camera.distance = 5.f;
-                camera.pitch = .41f;
+                const std::unordered_set<std::string> required = town ?
+                    std::unordered_set<std::string>{"village-center","village-wall","village-hire","village-arrival","village-bless","village-repair"} :
+                    std::unordered_set<std::string>{"village-soil","village-seed","village-splash","village-leaf",
+                                                    "village-lift","village-step","village-delivery"};
+                camera.pitch = town ? .57f : .41f;
+                auto contacts = [&](const std::string &kind) {
+                    return std::count_if(live.worldEffects().begin(),live.worldEffects().end(),
+                                         [&](const auto &e){return e.kind == kind;});
+                };
+                if (town && (contacts("village-center") != 1 || contacts("village-hire") != 1))
+                    throw std::runtime_error("Missing placement or hiring confirmation");
+                bool restored = false;
                 for (int tick = 0; tick < 1950; ++tick) {
+                    if (town && tick == 9) {
+                        const J wall = {{"action","wall"},{"material",1},{"startX",x},{"startZ",z-6},
+                                        {"x",x+4.4},{"z",z-6}};
+                        reply = send(wall);
+                        const auto count = contacts("village-wall");
+                        if (!count) throw std::runtime_error("Wall not built: "+reply.at("note").dump());
+                        reply = send(wall);
+                        if (reply.at("note") == "" || contacts("village-wall") != count)
+                            throw std::runtime_error("Rejected wall replayed");
+                    }
+                    if (town && !restored && seen.count("village-arrival") && tick > 250) {
+                        // Test-only checkpoint in memory. Exercise the actual commands after reopening.
+                        auto saved = send({{"action","save"}});
+                        auto copy = nlohmann::ordered_json::parse(saved.at("save").get<std::string>());
+                        auto &building = copy.at("structures").at(0);
+                        building["hp"] = building.at("maxHp").get<int>()/2;
+                        copy.at("awakenings")["progress"] = 100;
+                        copy.at("awakenings")["enabled"] = true;
+                        host.close();
+                        host.open();
+                        reply = send({{"action","start"},{"snapshot",copy.dump()}});
+                        if (reply.contains("village")) throw std::runtime_error("Restored stale contacts");
+                        reply = send({{"action","repair"},{"targetId",building.at("id").get<std::string>()}});
+                        if (reply.at("note") != "" || contacts("village-repair"))
+                            throw std::runtime_error("Invalid repair request: "+reply.at("note").dump());
+                        reply = send({{"action","bless"},{"targetId",target.at(0)}});
+                        if (contacts("village-bless") != 1 || contacts("blessing") != 1)
+                            throw std::runtime_error("Blessing not applied: "+reply.at("note").dump());
+                        restored = true;
+                    }
                     reply = send({{"action","advance"},{"seconds",.15}});
                     for (const auto &e : live.worldEffects()) {
-                        if (e.kind.rfind("village-",0) || e.age < .12f || !seen.insert(e.kind).second) continue;
+                        if (!required.count(e.kind) || e.age < (town ? .26f : .12f) || !seen.insert(e.kind).second) continue;
+                        camera.distance = e.kind == "village-center" ? 12.f : town ? 7.f : 5.f;
                         camera.x = e.x; camera.y = e.y + .78f; camera.z = e.z;
                         camera.yaw = e.kind == "village-step" ? 1.5f : .35f;
                         std::vector<uint8_t> off, on;
@@ -1217,20 +1259,23 @@ int main(int argc, char **argv) {
                                 if (SDL_GetTicks() > deadline) throw std::runtime_error("Farm upload timeout");
                             } while (r.renderer.pendingActors());
                         };
-                        r.renderer.effects({});
+                        auto filtered = live.worldEffects();
+                        filtered.erase(std::remove_if(filtered.begin(),filtered.end(),[&](const auto &item){
+                            return town ? item.kind == e.kind : item.kind.rfind("village-",0) == 0;
+                        }),filtered.end());
+                        r.renderer.effects(filtered);
                         captureState(off);
                         r.renderer.effects(live.worldEffects());
                         captureState(on);
                         const auto delta = changed(off,on);
                         std::printf("%s time=%.2f location=%.2f,%.2f changed=%zu\n",e.kind.c_str(),game.time,e.x,e.z,delta);
-                        if (delta < 12) throw std::runtime_error("Invisible farm contact: " + e.kind);
+                        if (delta < 12) throw std::runtime_error("Invisible contact: " + e.kind);
                         if (!saveParityPng(folder,e.kind+"-off.png",off) || !saveParityPng(folder,e.kind+"-on.png",on))
                             throw std::runtime_error("Farm PNG");
                     }
-                    if (seen.count("village-delivery")) break;
+                    if (seen.count(town ? "village-repair" : "village-delivery")) break;
                 }
-                for (const auto *kind : {"village-soil","village-seed","village-splash","village-leaf",
-                                         "village-lift","village-step","village-delivery"})
+                for (const auto &kind : required)
                     if (!seen.count(kind)) throw std::runtime_error(std::string("Missing contact: ")+kind);
                 host.close();
                 r.renderer.close();

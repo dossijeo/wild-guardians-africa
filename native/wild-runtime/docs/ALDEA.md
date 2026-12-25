@@ -12,13 +12,19 @@ Gabriel amplió el encargo tras cerrar [Grow](GROW.md) en `33469ba56`. Aplicar e
 4. Defensa: transición día/noche, incursión, animales, escudo, ataque, impactos, daño y derrumbe, huida y recuperación. Respetar paletas de física y el contacto real; aprovechar `defense-test.cjs` y las capturas de incursión.
 5. Revisar cobertura de comandos y tareas de campaña, continuidad entre situaciones y retorno al trabajo. Medir población alta y velocidad 5×, probar dos biomas, presentar comparativas y límites. No marcar terminado sin comprobar lo integrado.
 
+## Evidencia · poblado
+
+Sobre `a803fb404`, `VillageContacts` proyecta la colocación del centro, una bienvenida por entrada al contratar, la salida del estado de llegada, hasta ocho puntos por cadena de muros, la reparación aplicada y la bendición. `LiveWorld` permite que un vecino ocioso mire brevemente hacia una llegada, reparación o bendición dentro de su campo frontal. La prueba de proyección verifica que no se mira a sí mismo y que la tarea `Dig` interrumpe la mirada.
+
+Release SDL3/D3D12: `wild-world-render-test.exe --town 0 <directorio-vacío>` y repetir con 1. Seis pares por bioma a 640×360, entre 88 y 826 píxeles distintos al activar cada contacto. Comparativas `.cache/aldea-town-{0,1}.png` y registros `.cache/aldea-town-town-{0,1}.log`. Se rechazó la cadena duplicada sin repetir el efecto. Para probar las órdenes de reparación y bendición se reabrió una copia temporal en memoria con el centro al 50 % de vida y el despertar al 100 %. La carga no reprodujo contactos; el aviso de reparación apareció al terminar, no al solicitarla. El ejecutable avisa que falta el clip específico `Dig` y usa `Harvest` como sustituto.
+
+Pasaron también `--farm` y `--grow` en ambos biomas y los seis CTest del hito agrícola. Siguiente: hito 4, defensa e incursiones. Comprobar la caída de cajas durante la retirada y mantener prioridad de la huida.
+
 ## Evidencia · trabajo cotidiano
 
 Sobre `65b4adba7`, `VillageContacts` comparte los marcadores de actividad y el índice de objetivos de `farmLookup`. Los contactos viajan en `village` con edad de campaña y caducan entre 0,32 y 0,8 s. Máximo 24, con reinicio al cargar. El polvo del transporte exige desplazamiento con la misma caja. `LiveWorld` añade los contactos tras las áreas y gestos; `defenseGeometry` los dibuja sobre el terreno.
 
 Release SDL3/D3D12: `wild-world-render-test.exe --farm 0 <directorio-vacío>` y con 1. Desde la siembra hasta la entrega (178,20 s y 180,30 s), siete pares de capturas a 640×360 en cada bioma. Tierra, semillas, agua, hojas, recogida, pasos y entrega: entre 52 y 470 píxeles distintos al activar los contactos en las mismas poses. Comparativas locales `.cache/aldea-cycle-{0,1}.png` y registros `.log`. El encuadre de prueba cambia entre tareas. La caída de caja y la espera en puerta se comprobaron en proyección, pendientes de captura en incursión. Pasaron CTest `wild-world-render-test`, `wild-farm-cues-test`, `wild-village-contacts-test`, `wild-live-test`, `wild-visual-view-test` y `wild-defense-test`.
-
-Siguiente: hito 3, poblado. Reutilizar `VillageContacts` para acontecimientos confirmados y comprobar construcción, reparación, contratación y bendición en partida.
 
 ## Evidencia · magia agrícola
 

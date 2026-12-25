@@ -184,18 +184,25 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                 {"village-lift", .98f,.69f,.24f,.26f,.69f,.036f,5},
                 {"village-step", .82f,.65f,.42f,.17f,.12f,.035f,3},
                 {"village-drop", .77f,.52f,.33f,.43f,.26f,.046f,8},
-                {"village-delivery", 1.f,.85f,.27f,.74f,1.6f,.054f,7}
+                {"village-delivery", 1.f,.85f,.27f,.74f,1.6f,.054f,7},
+                {"village-center", .92f,.69f,.42f,4.f,.66f,.105f,24},
+                {"village-wall", .87f,.64f,.39f,1.1f,.56f,.069f,9},
+                {"village-hire", 1.f,.87f,.49f,.82f,1.9f,.058f,8},
+                {"village-arrival", .95f,.74f,.48f,.45f,.17f,.042f,6},
+                {"village-repair", 1.f,.78f,.36f,.64f,1.15f,.046f,9},
+                {"village-bless", 1.f,.92f,.51f,.83f,2.15f,.055f,12}
             };
             for (const auto &s : styles) {
                 if (e.kind != s.kind) continue;
-                const bool delivery = e.kind == "village-delivery", seed = e.kind == "village-seed";
+                const bool rising = e.kind == "village-delivery" || e.kind == "village-hire" || e.kind == "village-bless";
+                const bool wide = rising || e.kind == "village-leaf" || e.kind == "village-center" || e.kind == "village-wall";
                 for (int i = 0; i < s.count; ++i) {
                     const float u = std::clamp((t-.035f*(i%4))/.89f, 0.f, 1.f);
                     if (u <= 0 || u >= 1) continue;
                     const float arc = 4*u*(1-u), angle = e.x+e.z+i*2.4f;
-                    const float radius = s.spread*(delivery || e.kind == "village-leaf" ? .65f+.35f*u : .2f+.8f*u);
+                    const float radius = s.spread*(wide ? .65f+.35f*u : .2f+.8f*u);
                     const float dx = radius*std::cos(angle), dz = radius*std::sin(angle);
-                    const float rise = seed ? 1-u*u : delivery ? .4f+.6f*u : arc;
+                    const float rise = e.kind == "village-seed" ? 1-u*u : rising ? .4f+.6f*u : arc;
                     const float y = .04f + rise*s.height*(.72f+.14f*(i%3));
                     auto point = [&](float x, float h, float z) {
                         return vertex(e.x+dx+x,e.y+y+h,e.z+dz+z,s.r,s.g,s.b,.92f*arc);

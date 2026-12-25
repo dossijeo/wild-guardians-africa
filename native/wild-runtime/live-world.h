@@ -46,6 +46,8 @@ class LiveWorld {
     std::vector<WorldEffect> effects;
     std::string observer;
     double lastGesture = -1, nextGlance = 0;
+    double noticedAt = -10;
+    float noticedX = 0, noticedZ = 0;
     Profile profile;
     uint64_t sessionSerial = 0;
     std::unique_ptr<PausedCampaign> testing, retiring;
@@ -168,6 +170,13 @@ class LiveWorld {
                 effects.push_back(std::move(e));
         }
     }
+    static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
+        const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
+        const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
+        const float angle = std::atan2(x-p.x, z-p.z);
+        p.glance = look * std::clamp(std::remainder(angle-p.yaw, 6.2831853f), -.56f, .56f);
+        p.lift = look * elevation;
+    }
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
         if (gesture.is_null())
             return;
@@ -198,14 +207,8 @@ class LiveWorld {
         spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
         spirit.time = age;
         spirit.scale = 2.4f;
-        if (observerIndex < after.size()) {
-            auto &p = after[observerIndex];
-            const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
-            const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
-            const float angle = std::atan2(spirit.x-p.x, spirit.z-p.z);
-            p.glance = look * std::clamp(std::remainder(angle-p.yaw, 6.2831853f), -.56f, .56f);
-            p.lift = look * .22f;
-        }
+        if (observerIndex < after.size())
+            lookAt(after[observerIndex], spirit.x, spirit.z, age, .22f);
         after.push_back(spirit);
         effects.push_back({"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, age, 2.2f, tx, ty, tz});
     }
@@ -354,13 +357,29 @@ class LiveWorld {
                                   (gesture.at("kind") == "growth" || gesture.at("kind") == "multiply");
         const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
-        const bool choose = agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
-        if (!agricultural || started != lastGesture || age >= 1.65) observer.clear();
-        if (choose) nextGlance = started + 3.5;
+        const bool castLook = agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
+        if (castLook) nextGlance = started + 3.5;
+        // A neighbour can notice an arrival or a completed job, never the request.
+        // Keep the point after the flecks expire so the head can settle naturally.
+        bool localLook = false;
+        if (gesture.is_null() && !h.raid && elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
+            for (const auto &row : j.at("village")) {
+                if (row.at(0) != "arrival" && row.at(0) != "repair" && row.at(0) != "bless") continue;
+                const double delay = row.at(3);
+                if (delay < 0 || delay >= .25) continue;
+                noticedAt = elapsed-delay;
+                noticedX = row.at(1); noticedZ = row.at(2);
+                localLook = true;
+                break;
+            }
+        }
+        const bool local = gesture.is_null() && !h.raid && elapsed >= noticedAt && elapsed < noticedAt+1.1;
+        if (localLook || (!local && (!agricultural || age >= 1.65)) || started != lastGesture) observer.clear();
+        const bool choose = castLook || localLook;
         lastGesture = started;
-        const float tx = choose ? gesture.at("contact").at("x").get<float>() : 0;
-        const float tz = choose ? gesture.at("contact").at("z").get<float>() : 0;
-        float best = 49.f;
+        const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
+        const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
+        float best = localLook ? 25.f : 49.f;
         size_t observerIndex = j.at("actors").size();
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
@@ -407,7 +426,8 @@ class LiveWorld {
                     actor.bones.empty() && actor.id.rfind("worker-", 0) == 0) {
                     if (choose) {
                         const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
-                        if (d < best) { best = d; observer = actor.id; }
+                        const bool neighbour = d > .64f && dx*std::sin(actor.yaw)+dz*std::cos(actor.yaw) < 0;
+                        if (d < best && (!localLook || neighbour)) { best = d; observer = actor.id; }
                     }
                     if (actor.id == observer) observerIndex = after.size();
                 }
@@ -415,6 +435,7 @@ class LiveWorld {
             }
         }
         if (observerIndex >= after.size()) observer.clear();
+        else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
         summon(gesture, frame, observerIndex);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {
@@ -585,7 +606,7 @@ class LiveWorld {
         const auto json = Json::parse(view->latest->payload);
         if (session != projectedSession) {
             // Actor ids restart with each campaign. Never interpolate from an old world.
-            observer.clear(); lastGesture = -1; nextGlance = 0;
+            observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10;
             visible.clear();
 #ifdef WILD_NATIVE_ANIMALS
             animalHits_.clear();
@@ -645,7 +666,7 @@ class LiveWorld {
             SDL_Delay(1);
         starter.shutdown();
         sound.close();
-        observer.clear(); lastGesture = -1; nextGlance = 0;
+        observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10;
         sounds.shutdown();
         water.reset();
     }

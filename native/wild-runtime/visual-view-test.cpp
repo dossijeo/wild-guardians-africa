@@ -155,6 +155,17 @@ int main() {
         grow["gesture"]["at"] = 10.;
         sample(10.9);
         check(world.actors().size() == 4 && !world.actors()[1].lift, "Late publication replayed a glance");
+        grow["gesture"] = nullptr;
+        grow["actors"][0][2] = "idle";
+        grow["actors"][1][5] = -1.57;
+        grow["village"] = J::array({J::array({"arrival",2,4,0,.65})});
+        sample(14);
+        grow.erase("village");
+        sample(14.4);
+        check(!world.actors()[0].lift && world.actors()[1].lift > 0, "Only a neighbour notices arrival");
+        grow["actors"][1][2] = "Dig";
+        sample(14.5);
+        check(!world.actors()[1].lift && !world.actors()[0].lift, "Repair overrides local attention");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

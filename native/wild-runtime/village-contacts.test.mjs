@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VillageContacts} from './village-contacts.mjs';
 
+test('one welcome per entrance, no arrival on retreat, bounded wall segments and confirmed repairs', () => {
+  const v = new VillageContacts();
+  const workers = [1,2].map(id => ({id,status:'arriving',villageId:5,x:1,z:2}));
+  const points = Array.from({length:100}, (_,x) => ({x,z:4}));
+  v.update({workers,elapsed:0}, {}, [{type:'HiringConfirmed',count:2},
+    {type:'WallChainBuilt',count:100,presentation:{points}}, {type:'RepairRequested'}], []);
+  const rows = v.rows(0);
+  assert.equal(rows.filter(r=>r[0]==='hire').length, 1);
+  assert.equal(rows.filter(r=>r[0]==='wall').length, 8);
+  assert.equal(rows.at(-1)[1], 99);
+  assert.ok(!rows.some(r=>r[0]==='repair'));
+  workers[0].status = 'idle';
+  workers[1].status = 'fleeing';
+  v.update({workers,elapsed:.1}, {}, [{type:'RepairApplied',presentation:{x:4,z:6}}], []);
+  v.update({workers,elapsed:.2}, {}, [], []);
+  assert.equal(v.rows(.2).filter(r=>r[0]==='arrival').length, 1);
+  assert.equal(v.rows(.2).filter(r=>r[0]==='repair').length, 1);
+});
+
 test('a dropped crate lands once at the confirmed point; old contacts expire or reset on load', () => {
   const v = new VillageContacts();
   const state = {elapsed:10, workers:[]};
