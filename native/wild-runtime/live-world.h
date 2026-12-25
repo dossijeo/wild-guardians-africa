@@ -170,6 +170,14 @@ class LiveWorld {
                 effects.push_back(std::move(e));
         }
     }
+    static uint32_t faceTraits(const std::string &person) {
+        // Mix the persistent person ID, not the daily contract or drawing order.
+        uint32_t h = 2166136261u;
+        for (unsigned char c : person) h = (h ^ c) * 16777619u;
+        h = (h ^ (h >> 16)) * 0x7feb352du;
+        h = (h ^ (h >> 15)) * 0x846ca68bu;
+        return std::max(1u,h ^ (h >> 16));
+    }
     static float blinkAt(const std::string &id, double clock) {
         // Stagger neighbours with stable offsets, without consuming simulation RNG.
         uint32_t seed = 2166136261u;
@@ -426,6 +434,9 @@ class LiveWorld {
                 actor.time = a.at(6);
                 if (a.size() > 7)
                     actor.recoveryExit = a.at(7);
+                if (actor.id.rfind("worker-",0) == 0)
+                    actor.faceTraits = faceTraits(a.size() > 8 && a.at(8).is_string() ?
+                        a.at(8).get_ref<const std::string &>() : actor.id);
             }
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
             for (const auto &pose : j.at("palettes")) {

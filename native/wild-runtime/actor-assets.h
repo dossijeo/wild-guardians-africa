@@ -77,6 +77,7 @@ struct ActorPackage {
     std::unique_ptr<GuardianRig> pointing;
     std::array<Uint32, 4> lookJoints{};
     Uint32 upperBody = 0, lowerSpine = 0;
+    float eyeY = 0, mouthY = 0;
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
@@ -340,6 +341,17 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             if (!mesh.rigged)
                 continue;
             const auto *v = source.vertices.slices[i].data;
+            // Shared bind-space landmarks; a missing landmark disables the warp.
+            if (mesh.name == "ActorFacialLids" || mesh.name == "WorkerOralAnatomy") {
+                float low = 1e6f, high = -1e6f;
+                for (Uint32 k = 0; k < mesh.vertices; ++k) {
+                    float y;
+                    std::memcpy(&y,v + size_t(k)*60 + 4,sizeof(y));
+                    low = std::min(low,y);
+                    high = std::max(high,y);
+                }
+                (mesh.name == "ActorFacialLids" ? p.eyeY : p.mouthY) = (low+high)*.5f;
+            }
             for (Uint32 k = 0; k < mesh.vertices; ++k) {
                 const auto *entry = v + size_t(k) * 60;
                 float total = 0;

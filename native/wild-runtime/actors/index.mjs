@@ -46,6 +46,7 @@ export function createActorProjection(config) {
         yaw,
         pose.time,
         pose.recoveryExit,
+        w.personId ?? w.id,
       ]);
     }
     for (const a of raid?.animals ?? []) {

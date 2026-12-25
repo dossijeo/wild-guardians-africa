@@ -2,6 +2,12 @@
 
 Estado: **completado**.
 
+## Identidad facial compartida
+
+Desde `0997073a2`, la fila de cada trabajador incluye `personId` al final. `LiveWorld` deriva de esa identidad persistente cuatro coeficientes en un `uint32_t`. Con productores antiguos usa el identificador del contrato. `actorVS` modifica mandíbula, mejillas, franja ocular y longitud del rostro tras el parpadeo y antes del movimiento de los huesos. La misma transformación afecta párpados y boca y corrige las normales. Las alturas de referencia se calculan una vez por paquete. No se duplican geometrías, texturas ni paletas. El bloque de pose crece 16 bytes por envío. Para instancing, los cuatro bytes de rasgos pueden pasar al registro de instancia; `drawActors` sigue enviando cada submalla por separado.
+
+Release: `wild-world-render-test` comprobó 16 variantes en los cuatro perfiles, reapertura idéntica y cuarto inferior sin cambios. Comparativa `.cache/identidades.png` (original y cuatro variantes de prueba). `wild-visual-view-test` comprobó la identidad tras cambiar el contrato. Pasaron también `wild-live-test` y `wild-defense-test`. En `--grow-crowd 0` hubo 12 identidades y 8 trabajadores cercanos. GTX 1660, 640×360, 360 cuadros por pasada, pose fija a 24 m, sin lectura de píxeles: p50 sin/con variación 3,606/3,637 ms; p95 3,987/3,973 ms. Pico de memoria comprometida 1349,80 MiB en ambas pasadas del mismo proceso. Es una muestra de render, no una medición aislada de memoria ni de FPS interactivos.
+
 ## Cierre · acompañamiento corporal (turno 12)
 
 Sobre `a85d74306`, `LiveWorld::lookAt` inicia el giro del torso 0,14 s después de la cabeza en el gesto base, con un máximo de 0,16 rad. `actorVS` reparte el giro entre columna, hombros y brazos según los pesos del esqueleto, compensando el cuello para conservar la dirección de la mirada. Solo se activa en reposo. El parpadeo conserva su propio ritmo.

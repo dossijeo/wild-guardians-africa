@@ -2672,6 +2672,9 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         Uint32 offsets[4], offsets2[4];
         Uint32 upperBody, lowerSpine;
         float torsoTurn, torsoTilt;
+        Uint32 faceTraits;
+        float mouthY, invFaceHeight;
+        Uint32 faceJoints;
     };
     struct Material {
         float color[4], surface[4], pbr[4];
@@ -2755,6 +2758,15 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 pose.offsets[1] = clip->baseFloat4 + (lo * clip->frames + Uint32(b)) * stride;
                 pose.offsets[2] = mesh.rigged ? 0 : 1;
                 pose.offsets[3] = attachment;
+                const float spanY = asset.data.eyeY - asset.data.mouthY;
+                if (person && mesh.rigged && entity.faceTraits && asset.data.mouthY > 0 &&
+                    spanY > .09f && spanY < .3f) {
+                    pose.faceTraits = entity.faceTraits;
+                    for (const Uint32 joint : asset.data.lookJoints)
+                        if (joint < 32) pose.faceJoints |= 1u << joint;
+                    pose.mouthY = asset.data.mouthY;
+                    pose.invFaceHeight = 1.f/spanY;
+                }
                 // Rigged meshes use neither the rigid attachment index nor the portrait flag.
                 if (person && mesh.rigged && mesh.blinkOffset && !live && !portrait && entity.blink > 0) {
                     pose.offsets[3] = mesh.blinkOffset;

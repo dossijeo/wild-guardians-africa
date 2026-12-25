@@ -65,7 +65,7 @@ function referenceActors(s){
   const pose=workerPose(w,tasks.get(w.taskId),s.elapsed,workforce[w.profile]);
   result.push([w.id,w.profile,clips[pose.name]||pose.name,w.x,w.z,
    w.downHeading!=null&&(w.fallRemaining>0||w.recovery)?w.downHeading:w.heading||0,pose.time,
-   Math.min(1,Math.max(0,(w.recoveryExitRemaining||0)/RECOVERY_EXIT_SECONDS))]);
+    Math.min(1,Math.max(0,(w.recoveryExitRemaining||0)/RECOVERY_EXIT_SECONDS)),w.personId ?? w.id]);
  }
  for(const a of s.raid?.animals??[]){
   if(a.status==='gone')continue;

@@ -191,6 +191,15 @@ int main() {
         sample(21.);
         check(world.actors()[0].restTurn > 0 && !world.actors()[0].lift && !world.actors()[1].lift,
               "Rest should resume without replaying a stale exchange");
+        grow["actors"][0].push_back("person-42");
+        grow["actors"][1].push_back("person-43");
+        sample(22.);
+        const auto identity = world.actors()[0].faceTraits;
+        check(identity && identity != world.actors()[1].faceTraits, "Distinct people need distinct faces");
+        grow["actors"][0][0] = "worker-99";
+        grow["actors"][0][2] = "carry";
+        sample(23.);
+        check(world.actors()[0].faceTraits == identity, "A new contract changed facial identity");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

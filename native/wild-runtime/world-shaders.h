@@ -41,7 +41,7 @@ Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler 
 // offsets de float4, no bytes. Cada submalla conserva su bind e inversa.
 // SDL D3D12 expone buffers de almacenamiento como SRV RAW de 32 bits.
 ByteAddressBuffer actorMatrices : register(t0,space0);
-cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;uint upperBody;uint lowerSpine;float2 torso;};
+cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;uint upperBody;uint lowerSpine;float2 torso;uint faceTraits;float mouthY;float invFaceHeight;uint faceJoints;};
 Texture2D skyDay : register(t2,space2);SamplerState skyDaySampler : register(s2,space2);
 Texture2D skyNight : register(t3,space2);SamplerState skyNightSampler : register(s3,space2);
 // Actor: normal and metallic/roughness. Water: day and night environment.
@@ -143,6 +143,29 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
     if(lo>0){dp=asfloat(actorMatrices.Load3(hi-24));dn=asfloat(actorMatrices.Load3(hi-12));}
     v.p+=lerp(dp,asfloat(actorMatrices.Load3(hi)),stage-lo);
     v.n+=lerp(dn,asfloat(actorMatrices.Load3(hi+12)),stage-lo);
+ }
+ // A single continuous field covers the skin, eyes, animated lids and mouth.
+ // Evaluate after expression deltas but before skinning. All four rigs share bind axes.
+ if(faceTraits!=0){
+    float h=(v.p.y-mouthY)*invFaceHeight;
+    if(h>-.85 && h<1.85 && v.p.z>-.10){
+        float4 traits=float4((faceTraits>>uint4(0,8,16,24))&255u)/127.5-1;
+        // Compact, smooth jaw, cheek and eye bands with zero slope at the edges.
+        float3 q=(h-float3(0,.45,1))*float3(1.18,1,1.18);
+        float3 f=saturate(1-q*q);
+        float3 bands=f*f, slope=-4*q*f*float3(1.18,1,1.18)*invFaceHeight;
+        float front=saturate((v.p.z+.10)*4);
+        float head=smoothstep(0,.65,dot(float4(((1u<<(v.joints&31u))&faceJoints)!=0),v.weights));
+        float w=head*front*front*(3-2*front), dw=head*24*front*(1-front);
+        float3 width=traits.xyz*float3(.098,.052,.079);
+        float3 shift=float3(v.p.x*dot(width,bands),-.015*traits.w*bands.x,.014*traits.y*bands.y);
+        float3 dy=float3(v.p.x*dot(width,slope),-.015*traits.w*slope.x,.014*traits.y*slope.y);
+        // Cofactors of the local Jacobian keep the lighting attached to the new surface.
+        float3 X=float3(1+w*dot(width,bands),0,0);
+        float3 Y=float3(0,1,0)+w*dy, Z=float3(0,0,1)+dw*shift;
+        v.n=normalize(v.n.x*cross(Y,Z)+v.n.y*cross(Z,X)+v.n.z*cross(X,Y));
+        v.p+=w*shift;
+    }
  }
  float4x4 local;
  if(actorOffsets.z!=0){

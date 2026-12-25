@@ -1617,10 +1617,28 @@ int main(int argc, char **argv) {
                     plain.erase(std::remove_if(plain.begin(), plain.end(), [](const auto &a) {
                         return a.id == "summoned-guardian";
                     }), plain.end());
-                    for (auto &a : plain) a.glance = a.lift = 0;
+                    for (auto &a : plain) a.glance = a.lift = a.torsoTurn = a.torsoTilt = 0;
                     std::printf("Crowd nearby=%d plants=%d speed=%d\n", int(nearby()), game.plants, controls.live.speed);
                     if (nearby() < 8 || live.actors().size() != plain.size()+1 || game.plants < 3)
                         throw std::runtime_error("Crowd scenario did not reach target load");
+                    auto original = plain;
+                    std::unordered_set<Uint32> identities;
+                    for (auto &a : original) {
+                        if (a.faceTraits) identities.insert(a.faceTraits);
+                        a.faceTraits = 0;
+                    }
+                    if (identities.size() < 8) throw std::runtime_error("Missing individual faces");
+                    std::printf("FACE identities=%zu\n",identities.size());
+                    r.renderer.effects({});
+                    for (bool enabled : {false,true}) {
+                        const auto &actors = enabled ? plain : original;
+                        const auto name = enabled ? "identity-on" : "identity-off";
+                        const auto start = Clock::now();
+                        if (!profileFrames(r,camera,name,[&](WorldCamera &,int,float){
+                            return r.renderer.update(actors,frame.night,&frame.items);
+                        })) return 1;
+                        reportMemory(name,elapsedMs(start));
+                    }
                     for (bool active : {false, true}) {
                         const auto &actors = active ? live.actors() : plain;
                         const char *label = active ? "grow-on" : "grow-off";
@@ -1989,6 +2007,24 @@ int main(int argc, char **argv) {
                             return 1;
                         }
                         std::printf("BLINK %s changed=%zu reopened=1\n", model, changed(rest,closed));
+                        // Exercise multiple identities on the same resident asset and pose.
+                        for (Uint32 traits : {0x35d94bedu,0xd0399526u,0xc6ef4828u,0x2a1beaceu}) {
+                            a.faceTraits = traits;
+                            std::vector<uint8_t> face, shut;
+                            if (!sample(0,0,face) || changed(rest,face)<50 ||
+                                !std::equal(rest.begin()+W*H*3,rest.end(),face.begin()+W*H*3)) return 1;
+                            a.blink = 1;
+                            if (!sample(0,0,shut) || changed(face,shut)<20) return 1;
+                            a.blink = 0;
+                            if (!sample(0,0,back) || face != back) return 1;
+                            if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                                const auto label = a.model+"-"+std::to_string(traits);
+                                if (!saveParityPng(fs::u8path(dir),label+".png",face) ||
+                                    !saveParityPng(fs::u8path(dir),label+"-blink.png",shut)) return 1;
+                            }
+                        }
+                        a.faceTraits = 0;
+                        std::printf("IDENTITY %s variants=4 blink=ok lower-quarter=identical\n",model);
                         if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
                             if (!saveParityPng(fs::u8path(dir), a.model+"-half.png", half) ||
                                 !saveParityPng(fs::u8path(dir), a.model+"-closed.png", closed)) return 1;
