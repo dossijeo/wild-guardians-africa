@@ -2666,7 +2666,9 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
     } else if (worldActors.empty())
         return;
     struct Pose {
-        float bind[16], inverse[16], placement[4], timing[4];
+        float bind[16], neckPivot[4];
+        Uint32 lookJoints[4];
+        float placement[4], timing[4];
         Uint32 offsets[4], offsets2[4];
     };
     struct Material {
@@ -2723,7 +2725,6 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 }
                 Pose pose{};
                 std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
-                std::copy(mesh.inverse.begin(), mesh.inverse.end(), pose.inverse);
                 pose.placement[0] = entity.x;
                 pose.placement[1] = entity.y + (person ? .025f : 0);
                 pose.placement[2] = entity.z;
@@ -2731,7 +2732,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 const float layer = entity.recoveryExit * float(clip->layers - 1);
                 const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
                 pose.timing[3] = portrait ? 1.f : 0.f;
-                if (person && !live && entity.clip == "idle" && !portrait && mesh.rigged) {
+                if (person && !live && entity.clip == "idle" && !portrait && mesh.rigged &&
+                    (entity.glance || entity.lift) && asset.data.neckPivot[3]) {
+                    std::copy(asset.data.neckPivot.begin(), asset.data.neckPivot.end(), pose.neckPivot);
+                    std::copy(asset.data.lookJoints.begin(), asset.data.lookJoints.end(), pose.lookJoints);
                     std::memcpy(&pose.offsets2[2], &entity.glance, sizeof(float));
                     std::memcpy(&pose.offsets2[3], &entity.lift, sizeof(float));
                 }

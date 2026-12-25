@@ -41,7 +41,7 @@ Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler 
 // offsets de float4, no bytes. Cada submalla conserva su bind e inversa.
 // SDL D3D12 expone buffers de almacenamiento como SRV RAW de 32 bits.
 ByteAddressBuffer actorMatrices : register(t0,space0);
-cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4x4 actorInverse;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;};
+cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;};
 Texture2D skyDay : register(t2,space2);SamplerState skyDaySampler : register(s2,space2);
 Texture2D skyNight : register(t3,space2);SamplerState skyNightSampler : register(s3,space2);
 // Actor: normal and metallic/roughness. Water: day and night environment.
@@ -151,15 +151,21 @@ ActorOut actorVS(ActorIn v){
  float3 p=mul(local,float4(v.p,1)).xyz*actorPlacement.w;
  float3 n=mul((float3x3)local,v.n);
  if(actorOffsets2.z!=0 || actorOffsets2.w!=0){
-    float weight=smoothstep(1.03,1.43,p.y);
+    float4 mask=0;
+    [unroll] for(uint k=0;k<4;k++){
+        uint id=v.joints[k];
+        mask[k]=id==lookJoints.x ? .45 : ((id==lookJoints.y || id==lookJoints.z || id==lookJoints.w) ? 1 : 0);
+    }
+    float weight=smoothstep(0,.95,dot(mask,v.weights));
+    float3 pivot=mul(actorSample(lookJoints.x),neckPivot).xyz*actorPlacement.w;
     float2 turn=asfloat(actorOffsets2.zw)*weight;
     float2 cs=cos(turn),sn=sin(turn);
-    p.y-=1.34;
+    p-=pivot;
     p.yz=float2(p.y*cs.y+p.z*sn.y,-p.y*sn.y+p.z*cs.y);
     n.yz=float2(n.y*cs.y+n.z*sn.y,-n.y*sn.y+n.z*cs.y);
     p.xz=float2(p.x*cs.x+p.z*sn.x,-p.x*sn.x+p.z*cs.x);
     n.xz=float2(n.x*cs.x+n.z*sn.x,-n.x*sn.x+n.z*cs.x);
-    p.y+=1.34;
+    p+=pivot;
  }
  float c=cos(actorTiming.x),s=sin(actorTiming.x);
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);

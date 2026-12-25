@@ -1688,6 +1688,30 @@ int main(int argc, char **argv) {
                     std::printf("%s: visible=%zu animated=%zu\n", model, present, motion);
                     if (present < 100 || motion < 30)
                         return 1;
+                    if (!measure && (a.model.find("Male") != std::string::npos ||
+                                     a.model.find("Female") != std::string::npos)) {
+                        WorldCamera portrait = close;
+                        portrait.distance = 4.f;
+                        portrait.pitch = .12f;
+                        a.clip = "idle";
+                        a.yaw = portrait.yaw;
+                        std::vector<uint8_t> rest, look, back;
+                        auto sample = [&](float turn, float lift, std::vector<uint8_t> &pixels) {
+                            a.glance = turn;
+                            a.lift = lift;
+                            return r.renderer.update({a}, frame.night) && capture(r, portrait, pixels);
+                        };
+                        if (!sample(0, 0, rest) || !sample(.56f, .22f, look) || !sample(0, 0, back) ||
+                            changed(rest, look) < 50 || rest != back) {
+                            fail("Idle glance or recovery", model);
+                            return 1;
+                        }
+                        std::printf("GLANCE %s changed=%zu restored=1\n", model, changed(rest, look));
+                        if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                            if (!saveParityPng(fs::u8path(dir), a.model+"-rest.png", rest) ||
+                                !saveParityPng(fs::u8path(dir), a.model+"-look.png", look)) return 1;
+                        }
+                    }
                 }
                 if (measure && !orbit(r, frame, camera))
                     return 1;

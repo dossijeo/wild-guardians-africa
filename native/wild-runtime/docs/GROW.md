@@ -2,6 +2,12 @@
 
 Estado: **en ejecución**.
 
+## Quinto incremento · mirada ligada al esqueleto
+
+Desde `5087e6ab5`, `readActorPackage` resuelve `mixamorigNeck`, `mixamorigHead`, `mixamorigHeadTop_End` y `headfront` por nombre. En la pasada de validación de vértices estima el centro del cuello en espacio de enlace, ponderando al cubo las influencias. Un umbral fijo del 50 % dejaba sin reacción a `youngFemale`. `actorVS` sigue el pivote animado usando la paleta Idle y los pesos de cada vértice; `ActorPose` reutiliza el espacio de la inversa que el shader no leía. Sin cuello o cabeza se omite el giro. La mirada sigue siendo corporal: no hay control independiente de pupilas en esta capa.
+
+Release SDL3/D3D12: pasaron `wild-world-render-test` y `wild-visual-view-test`. Con `WG_ACTOR_CAPTURE` apuntando a un directorio vacío, el primer test guarda reposo y giro de 0,56 rad con elevación de 0,22 rad a 4 m. En los cuatro perfiles el retorno al mismo instante de Idle fue idéntico píxel a píxel. Cambiaron 3850, 6443, 8237 y 6090 píxeles respectivamente al girar. Comparativa revisada `.cache/grow-comparison/glance.png`: reposo, máscara antigua, pesos de esqueleto; filas `youngMale`, `youngFemale`, `olderMale`, `olderFemale`. Menor deformación de ojos y sombrero. Son poses aisladas; además, `--grow` en campaña registró observador en los biomas 0 y 1 (`.cache/glance-live-{0,1}`).
+
 ## Cuarto incremento · controles y repetición
 
 Desde `ba9682bb1`, `wild-world-render-test.exe --grow-input 0 <directorio-vacío>` y repetir con 1. Secuencia cercana de 176 PNG por bioma, 640×360 a 25 muestras/s, tiempo de campaña 27–34 s. Vídeos locales `.cache/grow-comparison/input-0.mp4` e `input-1.mp4`, registros `.cache/input-d-{0,1}.log`. Se inyectaron pulsación y liberación de E y rueda en `WorldControls::event`, con `update` por cuadro, mientras se renderizaba la cámara de juego fuera de pantalla. El giro pasó de 0,35 a 0,83 rad y la distancia de 9 a 10,147 m sin recentrado. No se ensayó la entrega física de eventos por la ventana.
@@ -35,7 +41,7 @@ La campaña emite `SpellActivated` en `live-engine.mjs`; `defenseView` conserva 
 
 Release local `.cache/grow-build/bin/Release`, SDL3 D3D12, GTX 1660. Pasaron `wild-visual-view-test` y `wild-world-render-test` (seis biomas). Para repetir el lanzamiento usar `wild-world-render-test.exe --grow 0 <directorio-vacío>` y repetir con 1. Usa `LivePipe`, centro, siembra y contratación reales, pasos de 0,15 s, dos trabajadores y un cultivo. Las capturas a 640×360 usan cámaras fijas de prueba a 9 y 24 m. En los dos biomas se observó un trabajador en reposo y otro caminando; el gesto se retiró antes de la muestra de 2,4 s. Comparativas locales `.cache/grow-comparison/biome-0.png` y `biome-1.png`, antes a la izquierda y ahora a la derecha, en el mismo instante 0,75 s. La referencia usa los fuentes de presentación `b553ba1e9` con el mismo arnés, recursos y estructura de actor ampliada. El render es fuera de pantalla, no valida la interfaz.
 
-Siguiente: revisar la máscara de mirada por perfil y sustituirla por huesos si es posible. Revisar el retorno de la pose y la lectura cercana del riego entre hierba alta. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
+Siguiente: revisar la lectura cercana del riego entre hierba alta, comprobar la salida en movimiento y cerrar la validación final de Grow. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
 
 Encargo de Gabriel: `Wild_Guardians.md` en `Wild Guardians Referencias.zip` de la raíz. Base `codex/wild-native` en `b553ba1e9`. Las tres hojas se consultaron en orden y están en `.cache/grow-reference`. La presentación es SDL3/SDL_GPU (D3D12 en Windows). La simulación de campaña conserva la autoridad.
 

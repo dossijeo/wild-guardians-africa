@@ -74,6 +74,8 @@ struct ActorPackage {
     std::vector<ActorMaterial> materials;
     std::vector<ActorClip> clips;
     std::unique_ptr<GuardianRig> pointing;
+    std::array<Uint32, 4> lookJoints{};
+    std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
 inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
@@ -295,6 +297,14 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                 if (name.empty() || !names.insert(name).second)
                     throw std::runtime_error("Accesorio WGA inválido");
         }
+        const auto &bones = p.clips.front().bones;
+        size_t slot = 0;
+        for (const char *name : {"mixamorigNeck", "mixamorigHead", "mixamorigHeadTop_End", "headfront"})
+            p.lookJoints[slot++] = Uint32(std::find(bones.begin(), bones.end(), name) - bones.begin());
+        const bool neck = p.lookJoints[0] < bones.size() && p.lookJoints[1] < bones.size();
+        // Estimate the neck centre once from strongly bound vertices during validation.
+        std::array<double, 3> centre{};
+        double mass = 0;
         for (size_t i = 0; i < p.meshes.size(); ++i) {
             const auto &mesh = p.meshes[i];
             if (mesh.name.empty() || !meshNames.insert(mesh.name).second)
@@ -313,10 +323,25 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
                     if (bone >= p.clips[0].bones.size() || !std::isfinite(weight) || weight < 0 || weight > 1)
                         throw std::runtime_error("Pesos WGA inválidos");
                     total += weight;
+                    if (neck && bone == p.lookJoints[0] && weight > 0) {
+                        // Some necks have no majority influence. Bias towards the strongest samples.
+                        const double influence = double(weight) * weight * weight;
+                        float pos[3];
+                        std::memcpy(pos, entry, sizeof(pos));
+                        const auto &m = mesh.bind;
+                        for (int axis = 0; axis < 3; ++axis)
+                            centre[axis] += influence * (m[axis]*pos[0] + m[axis+4]*pos[1] +
+                                                         m[axis+8]*pos[2] + m[axis+12]);
+                        mass += influence;
+                    }
                 }
                 if (std::abs(total - 1) > 0.02f)
                     throw std::runtime_error("Pesos WGA no normalizados");
             }
+        }
+        if (mass > 0) {
+            for (int axis = 0; axis < 3; ++axis) p.neckPivot[axis] = float(centre[axis] / mass);
+            p.neckPivot[3] = 1;
         }
         upload = std::move(source);
         out = std::move(p);
