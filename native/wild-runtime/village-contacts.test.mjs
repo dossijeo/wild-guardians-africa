@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VillageContacts, restPose} from './village-contacts.mjs';
+import {temperament} from './actors/temperament.mjs';
+
+test('initiative follows the person across contracts and does not depend on roster order', () => {
+  const people = Array.from({length:32},(_,i)=>({personId:`person-${i}`,status:'idle',
+    idleState:{mode:'rest',elapsed:1,remaining:4}}));
+  people.sort((a,b)=>(temperament(a)&255)-(temperament(b)&255));
+  const quiet = {...people[0],id:'worker-1',x:0,z:0,heading:0};
+  const bold = {...people.at(-1),id:'worker-2',x:0,z:2,heading:Math.PI};
+  const rehired = {...bold,id:'worker-38'};
+  assert.deepEqual(restPose(bold,5),restPose(rehired,5));
+  for (const workers of [[quiet,bold],[rehired,quiet]]) {
+    const v = new VillageContacts();
+    for(let i=0;i<=8;i++) v.update({elapsed:i/4,workers},{},[],[]);
+    assert.equal(v.exchange.to,quiet.id);
+  }
+});
 
 test('rest rhythm eases in and out, differs by worker and yields to a task or raid', () => {
   const idleState = {mode:'rest', elapsed:1, remaining:2};
@@ -28,7 +44,7 @@ test('resting neighbours can exchange attention; work interrupts without reassig
   workers[1].idleState.remaining = .7;
   const sample = (elapsed, raid=false) => v.update({elapsed,workers,raid}, {}, [], []);
   for(let i=0;i<=8;i++) sample(i/4);
-  assert.deepEqual(v.exchange,{from:'worker-0',to:'worker-2',at:2});
+  assert.deepEqual([v.exchange.from,v.exchange.to].sort(),['worker-0','worker-2']);
   workers[1].idleState.remaining = 3;
   workers[2].taskId='water';
   sample(2.25);

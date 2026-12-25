@@ -1304,6 +1304,9 @@ int main(int argc, char **argv) {
                 const auto a = partner("from"), b = partner("to");
                 const float distance = std::hypot(a.x-b.x,a.z-b.z);
                 std::printf("PAIR %s distance=%.2f workers=%d\n",pair.dump().c_str(),distance,game.workers);
+                for (const auto *p : {&a,&b})
+                    std::printf("PERSON %s sociability=%.2f curiosity=%.2f energy=%.2f\n",
+                                p->id.c_str(),p->sociability(),p->curiosity(),p->energy());
                 WorldCamera view;
                 view.x = (a.x+b.x)*.5f; view.y = (a.y+b.y)*.5f+.95f; view.z = (a.z+b.z)*.5f;
                 view.yaw = std::atan2(b.x-a.x,b.z-a.z)+1.5707963f;

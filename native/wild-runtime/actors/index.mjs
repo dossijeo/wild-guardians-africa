@@ -4,6 +4,7 @@ import {readPhysicsSkeleton} from './physics-skeleton.mjs';
 import {readPhysicsMeshes} from './physics-meshes.mjs';
 import {readPhysicsClips} from './physics-clips.mjs';
 import {createPoseResolver} from './actor-poses.mjs';
+import {temperament} from './temperament.mjs';
 import {createAnimalRig} from './actor-rig.mjs';
 import {readAnimalRigData} from './actor-glb.mjs';
 export {openActorModel} from './actor-model.mjs';
@@ -47,6 +48,7 @@ export function createActorProjection(config) {
         pose.time,
         pose.recoveryExit,
         w.personId ?? w.id,
+        temperament(w),
       ]);
     }
     for (const a of raid?.animals ?? []) {

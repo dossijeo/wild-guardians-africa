@@ -1,3 +1,5 @@
+import {temperament} from './actors/temperament.mjs';
+
 // Short-lived visual contacts survive skipped publications, never a saved game.
 const markers = new Map([
   ['farm_sow', 'soil'], ['farm_seeds_drop', 'seed'], ['soil', 'splash'],
@@ -12,11 +14,12 @@ export function restPose(worker, now) {
   if (rest?.mode !== 'rest' || !(rest.elapsed > 0 && rest.remaining > 0)) return null;
   const t = Math.min(1, rest.elapsed / .52, rest.remaining / .42);
   const weight = t*t*(3-2*t);
-  let seed = 0;
-  for (let i = 0; i < worker.id.length; ++i) seed = Math.imul(31, seed) + worker.id.charCodeAt(i) | 0;
-  const phase = (Math.imul(seed, 0x9e3779b1) >>> 0) / 4294967296;
-  const breath = now * (1.42 + .51*phase) + phase*6.283185;
-  return [weight*.095*Math.sin(.56*breath + phase*4), weight*.047*Math.sin(breath)];
+  const traits = temperament(worker);
+  const curious = ((traits >>> 8) & 255)/255, energy = (traits >>> 16)/255;
+  const phase = (traits & 255)/255;
+  const breath = now * (1.23 + .89*energy) + phase*6.283185;
+  return [weight*(.046+.084*curious)*Math.sin(.56*breath + phase*4),
+          weight*(.029+.031*energy)*Math.sin(breath)];
 }
 
 export class VillageContacts {
@@ -113,17 +116,26 @@ export class VillageContacts {
     if (this.exchange && resting.length !== 2) this.exchange = null;
     if (choose) {
       this.nextExchange = now + .75;
-      // One pair, at most 66 comparisons, only while resting. Alternate who looks first.
+      // One pair, at most 66 comparisons. A sociable neighbour usually initiates,
+      // but a small time-varying bias lets two similar people take turns.
       const faces = (a,b) => (b.x-a.x)*Math.sin(a.heading ?? 0)+(b.z-a.z)*Math.cos(a.heading ?? 0);
-      for (let i = 0; i < resting.length && !this.exchange; ++i) {
+      const candidates = resting.map(w => {
+        const traits = temperament(w), social = (traits & 255)/255;
+        return {social, initiative:social + .19*Math.sin(.39*now + (traits >>> 8)*.03)};
+      });
+      let best = -Infinity;
+      for (let i = 0; i < resting.length; ++i) {
         const a = resting[i];
         for (let j = i+1; j < resting.length; ++j) {
           const b = resting[j], d = Math.hypot(a.x-b.x,a.z-b.z);
           if (d < .85 || d > 3.6 || Math.min(faces(a,b),faces(b,a)) < .35*d) continue;
-          const reverse = Math.floor(now) % 2;
+          const left = candidates[i], right = candidates[j];
+          const score = left.initiative + right.initiative - .34*d;
+          if (score <= best) continue;
+          best = score;
+          const reverse = right.initiative > left.initiative;
           this.exchange = {from:reverse ? b.id : a.id, to:reverse ? a.id : b.id, at:now};
-          this.nextExchange = now + 8 + d;
-          break;
+          this.nextExchange = now + 8 + d + 3*(2-left.social-right.social);
         }
       }
     }

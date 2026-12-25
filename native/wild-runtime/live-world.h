@@ -178,10 +178,8 @@ class LiveWorld {
         h = (h ^ (h >> 15)) * 0x846ca68bu;
         return std::max(1u,h ^ (h >> 16));
     }
-    static float blinkAt(const std::string &id, double clock) {
+    static float blinkAt(uint32_t seed, double clock) {
         // Stagger neighbours with stable offsets, without consuming simulation RNG.
-        uint32_t seed = 2166136261u;
-        for (unsigned char c : id) seed = (seed ^ c) * 16777619u;
         const double period = 3.2 + 2.1 * (seed & 255) / 255.;
         const double t = std::fmod(clock + period * (seed >> 8) / 16777216., period);
         const float u = float(std::clamp(std::min(t/.085, (.235-t)/.12),0.,1.));
@@ -189,19 +187,19 @@ class LiveWorld {
     }
     static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
-        const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
+        const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
         const float angle = std::atan2(x-p.x, z-p.z);
         const float bearing = std::remainder(angle-p.yaw, 6.2831853f);
         p.glance = look * std::clamp(bearing, -.56f, .56f);
         // Eyes acquire the target before the head, then relax as it catches up.
         const float focus = smooth((age-.025f)/.115f)*smooth((1.56f-age)/.38f);
         p.gazeX = focus * std::clamp((bearing-p.glance*.82f)*2.8f,-1.f,1.f);
-        p.gazeY = focus * (elevation-.65f*p.lift)*4.f;
-        if (elevation > .15f) p.mouth = .38f*look*smooth((1.18f-age)/.55f);
         p.lift = look * elevation;
+        p.gazeY = focus * (elevation-.65f*p.lift)*4.f;
+        if (elevation > .15f) p.mouth = (.18f+.34f*p.curiosity())*look*smooth((1.18f-age)/.55f);
         // Shoulders follow the head rather than starting on the same frame.
         const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
-        p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f);
+        p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f)*(.58f+.42f*p.energy());
         p.torsoTilt = follow * elevation * .23f;
     }
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
@@ -406,7 +404,8 @@ class LiveWorld {
         lastGesture = started;
         const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
         const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
-        float best = localLook ? 25.f : 49.f;
+        const float rangeSq = localLook ? 25.f : 49.f;
+        float best = rangeSq;
         size_t observerIndex = j.at("actors").size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
@@ -440,9 +439,11 @@ class LiveWorld {
                 actor.time = a.at(6);
                 if (a.size() > 7)
                     actor.recoveryExit = a.at(7);
-                if (actor.id.rfind("worker-",0) == 0)
+                if (actor.id.rfind("worker-",0) == 0) {
                     actor.faceTraits = faceTraits(a.size() > 8 && a.at(8).is_string() ?
                         a.at(8).get_ref<const std::string &>() : actor.id);
+                    if (a.size() > 9) actor.temperament = a.at(9).get<uint32_t>();
+                }
             }
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
             for (const auto &pose : j.at("palettes")) {
@@ -460,15 +461,15 @@ class LiveWorld {
             if (std::isfinite(actor.y)) {
                 if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
                     actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
-                    actor.blink = blinkAt(actor.id,elapsed);
+                    actor.blink = blinkAt(actor.faceTraits,elapsed);
                 if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
-                    const float effort = .5f+.5f*std::sin(actor.time*4.f+(actor.faceTraits&255)*.025f);
+                    const float effort = .5f+.5f*std::sin(actor.time*(3.f+2.f*actor.energy())+(actor.faceTraits&255)*.025f);
                     if (h.raid && actor.clip == "run") {
                         actor.mouth = .36f+.20f*effort;
                         actor.smile = -.55f;
                     } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
-                        actor.mouth = .18f*effort;
-                        actor.smile = -.22f*effort;
+                        actor.mouth = (.24f-.12f*actor.energy())*effort;
+                        actor.smile = -(.29f-.14f*actor.energy())*effort;
                     }
                 }
                 if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
@@ -488,7 +489,12 @@ class LiveWorld {
                     if (choose) {
                         const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
                         const bool neighbour = d > .64f && dx*std::sin(actor.yaw)+dz*std::cos(actor.yaw) < 0;
-                        if (d < best && (!localLook || neighbour)) { best = d; observer = actor.id; }
+                        const float interest = localLook ? actor.sociability() : actor.curiosity();
+                        const float score = d/(1.f+.55f*interest);
+                        if (d < rangeSq && score < best && (!localLook || neighbour)) {
+                            best = score;
+                            observer = actor.id;
+                        }
                     }
                     if (actor.id == observer) observerIndex = after.size();
                 }
@@ -501,9 +507,11 @@ class LiveWorld {
             auto &a = after[speaker], &b = after[listener];
             const float t = float(elapsed-exchange->at("at").get<double>());
             lookAt(a, b.x, b.z, t, .055f);
-            lookAt(b, a.x, a.z, (t-.45f)*1.08f, -.07f);
-            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*.78f;
-            b.smile = std::clamp(-b.lift/.07f,0.f,1.f);
+            const float delay = .60f-.30f*b.sociability();
+            // Fit even a hesitant reply inside the reserved 2.1 seconds.
+            lookAt(b, a.x, a.z, (t-delay)*(1.65f/(2.05f-delay)), -.07f);
+            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*(.32f+.66f*a.sociability());
+            b.smile = std::clamp(-b.lift/.07f,0.f,1.f)*(.32f+.66f*b.sociability());
             a.mouth = .18f*a.smile;
             b.mouth = .12f*b.smile;
         }

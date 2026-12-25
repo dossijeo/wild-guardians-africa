@@ -31,6 +31,10 @@ struct WorldActor {
     float blink = 0;
     float gazeX = 0, gazeY = 0, smile = 0, mouth = 0;
     uint32_t faceTraits = 0; // Four signed variations packed as UNORM8. Zero selects the original face.
+    uint32_t temperament = 0x808080; // Neutral for older producers.
+    float sociability() const { return (temperament & 255) / 255.f; }
+    float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }
+    float energy() const { return ((temperament >> 16) & 255) / 255.f; }
 };
 struct WorldEffect {
     std::string kind;

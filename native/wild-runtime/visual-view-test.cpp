@@ -204,6 +204,22 @@ int main() {
         grow["actors"][0][2] = "carry";
         sample(23.);
         check(world.actors()[0].faceTraits == identity, "A new contract changed facial identity");
+        grow.erase("rests");
+        grow["actors"][0][2] = "idle";
+        grow["actors"][0].push_back(0);
+        grow["actors"][1].push_back(0xffffff);
+        grow["exchange"] = {{"from","worker-99"},{"to","worker-2"},{"at",24.}};
+        sample(24.55);
+        check(world.actors()[1].lift < 0, "Outgoing listener missed early response");
+        sample(25.);
+        const float outgoing = world.actors()[1].smile;
+        grow["actors"][1][9] = 0;
+        grow["exchange"]["at"] = 27.;
+        sample(27.55);
+        check(!world.actors()[1].lift, "Reserved listener should hesitate");
+        sample(28.);
+        check(world.actors()[1].smile > 0 && world.actors()[1].smile < outgoing,
+              "Reserved response should be subtler");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

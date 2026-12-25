@@ -2,6 +2,12 @@
 
 Estado: **completado**.
 
+## Temperamento individual
+
+`actors/temperament.mjs` deriva tres rasgos estables de `personId`, codificados en 24 bits para ambas proyecciones. La sociabilidad influye en la iniciativa, las pausas, la sonrisa y el retraso de respuesta (0,30–0,60 s). La curiosidad modula la atención a la magia y la sorpresa; la energía ajusta el reposo, el movimiento de hombros y el gesto de esfuerzo. La selección compara hasta 66 parejas en reposo. Las tareas y tiempos de campaña conservan la autoridad.
+
+Release SDL3: pasaron `wild-world-render-test`, `wild-visual-view-test`, `wild-village-contacts-test`, `wild-live-test` y `wild-defense-test`. Los tests cubren recontratación, orden de la plantilla y respuestas reservadas y abiertas. `--neighbours 0` y `--neighbours 1` con ángulo 2,35: dos campañas de 12 contratados. Iniciaron el gesto vecinos de sociabilidad 0,84 y 0,51 frente a 0,21 del interlocutor. Ambas aceptaron la siembra. Vídeo local `.cache/temperamentos.mp4`, registros `.cache/temperament{0,1}.log`.
+
 ## Actuación facial y mirada anticipada
 
 Los cuatro perfiles comparten la apertura de boca `mouthOpen` de sus modelos, con desplazamientos de posición y normal en los paquetes WGA. Recompilar los actores junto al ejecutable. `actorVS` combina esta forma con las comisuras, las cejas y la identidad. Como los ojos están pintados, una deformación local desplaza la zona del iris bajo los párpados, atenuada durante el parpadeo. No hay globos oculares articulados. `LiveWorld::lookAt` empieza a dirigir la vista antes que la cabeza. Las sonrisas acompañan a la respuesta entre vecinos, la sorpresa a la magia agrícola, el esfuerzo a la cosecha, reparación y carga y la alerta a la carrera durante una incursión.
