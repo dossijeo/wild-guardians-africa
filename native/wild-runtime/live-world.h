@@ -382,6 +382,7 @@ class LiveWorld {
         float best = localLook ? 25.f : 49.f;
         size_t observerIndex = j.at("actors").size();
         const auto exchange = j.find("exchange");
+        const auto rests = j.find("rests");
         const bool social = exchange != j.end() && gesture.is_null() && !h.raid && !local &&
                             !h.hiring && !h.paused && h.speed < 5;
         const size_t absent = observerIndex;
@@ -427,6 +428,14 @@ class LiveWorld {
                 break;
             }
             if (std::isfinite(actor.y)) {
+                if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
+                    actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
+                    const auto pose = rests->find(actor.id);
+                    if (pose != rests->end()) {
+                        actor.restTurn = pose->at(0);
+                        actor.restTilt = pose->at(1);
+                    }
+                }
                 if (social && actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
                     if (actor.id == exchange->at("from")) speaker = after.size();
                     if (actor.id == exchange->at("to")) listener = after.size();
@@ -519,6 +528,8 @@ class LiveWorld {
             if (a.clip == prev->clip && a.time >= prev->time)
                 a.time += (prev->time - a.time) * tail;
             if (a.clip == "idle" && prev->clip == a.clip) {
+                a.restTurn += (prev->restTurn - a.restTurn) * tail;
+                a.restTilt += (prev->restTilt - a.restTilt) * tail;
                 a.glance += (prev->glance - a.glance) * tail;
                 a.lift += (prev->lift - a.lift) * tail;
             }

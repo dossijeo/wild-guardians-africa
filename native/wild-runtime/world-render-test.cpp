@@ -1180,6 +1180,10 @@ int main(int argc, char **argv) {
                 }
                 auto response = J::parse(text);
                 if (response.contains("error")) throw std::runtime_error(response.dump());
+                if (crowd && response.contains("rests") && sequence % 100 == 0)
+                    std::printf("REST at=%.2f workers=%zu\n",response.at("elapsed").get<double>(),response.at("rests").size());
+                if (crowd && response.contains("exchange") && response.at("elapsed").get<double>()-response.at("exchange").at("at").get<double>() < .01)
+                    std::printf("EXCHANGE %s\n",response.at("exchange").dump().c_str());
                 views.publish(1, ++sequence, std::move(text));
                 if (!live.projectPublished(game, frame, controls, views, views.read(1), 1))
                     throw std::runtime_error("campaign projection failed");
@@ -1909,7 +1913,17 @@ int main(int argc, char **argv) {
                             return 1;
                         }
                         std::printf("GLANCE %s changed=%zu restored=1\n", model, changed(rest, look));
+                        a.restTurn = .09f;
+                        a.restTilt = -.04f;
+                        std::vector<uint8_t> shifted;
+                        if (!sample(0,0,shifted) || changed(rest,shifted) < 20 ||
+                            !std::equal(rest.begin()+W*H*3,rest.end(),shifted.begin()+W*H*3)) {
+                            fail("Rest pose missing or changed lower body",model);
+                            return 1;
+                        }
+                        std::printf("REST %s changed=%zu lower-quarter=identical\n",model,changed(rest,shifted));
                         if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                            if (!saveParityPng(fs::u8path(dir), a.model+"-shift.png", shifted)) return 1;
                             if (!saveParityPng(fs::u8path(dir), a.model+"-rest.png", rest) ||
                                 !saveParityPng(fs::u8path(dir), a.model+"-look.png", look)) return 1;
                         }

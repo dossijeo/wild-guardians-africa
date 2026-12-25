@@ -5,6 +5,20 @@ const markers = new Map([
   ['farm_crop_interact', 'leaf'], ['farm_crate_move', 'lift']
 ]);
 
+// Sample the original rest interval rather than starting another animation clock.
+// Only the neck moves; the base clip, feet and hand attachments retain their phase.
+export function restPose(worker, now) {
+  const rest = worker.idleState;
+  if (rest?.mode !== 'rest' || !(rest.elapsed > 0 && rest.remaining > 0)) return null;
+  const t = Math.min(1, rest.elapsed / .52, rest.remaining / .42);
+  const weight = t*t*(3-2*t);
+  let seed = 0;
+  for (let i = 0; i < worker.id.length; ++i) seed = Math.imul(31, seed) + worker.id.charCodeAt(i) | 0;
+  const phase = (Math.imul(seed, 0x9e3779b1) >>> 0) / 4294967296;
+  const breath = now * (1.42 + .51*phase) + phase*6.283185;
+  return [weight*.095*Math.sin(.56*breath + phase*4), weight*.047*Math.sin(breath)];
+}
+
 export class VillageContacts {
   reset() {
     this.active = [];
@@ -13,6 +27,7 @@ export class VillageContacts {
     this.escape = new Map();
     this.down = new Set();
     this.exchange = null;
+    this.rests = null;
     this.nextExchange = null;
     this.at = null;
   }
@@ -39,6 +54,7 @@ export class VillageContacts {
     const inbound = new Set();
     const escape = new Map(), down = new Set();
     const quiet = !state.raid && !state.result && !gesture && !state.pauses?.length;
+    this.rests = null;
     if (this.nextExchange === null) this.nextExchange = now + 2;
     if (!quiet || (this.exchange && now - this.exchange.at >= 2.1)) this.exchange = null;
     const choose = quiet && now >= this.nextExchange;
@@ -57,12 +73,14 @@ export class VillageContacts {
       }
     };
     for (const w of state.workers) {
-      if ((choose || this.exchange) && w.status === 'idle' && !w.taskId && !w.crateId &&
+      if (quiet && (w.status === 'idle' || w.status === 'waiting') && !w.taskId && !w.crateId &&
           !w.incapacitated && !w.recovery && !w.recoveryExitRemaining && !w.fallRemaining &&
           !w.gateWaiting && (!w.idleState || w.idleState.mode === 'rest')) {
+        const pose = restPose(w, now);
+        if (pose) (this.rests ??= Object.create(null))[w.id] = pose;
         if (this.exchange) {
           if (w.id === this.exchange.from || w.id === this.exchange.to) resting.push(w);
-        } else if (resting.length < 12) resting.push(w);
+        } else if (choose && resting.length < 12) resting.push(w);
       }
       if (w.fallRemaining > 0 || w.recovery) down.add(w.id);
       else if (!w.incapacitated && w.status !== 'home' && w.status !== 'gone') {

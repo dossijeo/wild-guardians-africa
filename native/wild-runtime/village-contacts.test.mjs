@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {VillageContacts} from './village-contacts.mjs';
+import {VillageContacts, restPose} from './village-contacts.mjs';
+
+test('rest rhythm eases in and out, differs by worker and yields to a task or raid', () => {
+  const idleState = {mode:'rest', elapsed:1, remaining:2};
+  const w = {id:'worker-6',status:'idle',idleState};
+  const v = new VillageContacts();
+  const state = {elapsed:32, workers:[w,{...w,id:'worker-8'}]};
+  v.update(state,{},[],[]);
+  assert.notDeepEqual(v.rests[w.id], v.rests['worker-8']);
+  assert.deepEqual(v.rests[w.id],restPose(w,32));
+  for (const field of ['elapsed','remaining']) {
+    const pose = restPose({...w,idleState:{...idleState,[field]:.01}},32);
+    assert.ok(pose.every(angle => Math.abs(angle)<.001));
+  }
+  w.taskId = 'water';
+  v.update(state,{},[],[]);
+  assert.equal(v.rests[w.id],undefined);
+  v.update({...state,raid:true},{},[],[]);
+  assert.equal(v.rests,null);
+});
 
 test('resting neighbours can exchange attention; work interrupts without reassignment', () => {
   const v = new VillageContacts();

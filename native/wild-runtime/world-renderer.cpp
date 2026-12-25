@@ -2709,6 +2709,9 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             } else
 #endif
                 SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
+            const float attention = std::clamp(std::abs(entity.glance)*3.f + std::abs(entity.lift)*5.f, 0.f, 1.f);
+            const float turn = entity.glance + (1-attention)*entity.restTurn;
+            const float tilt = entity.lift + (1-attention)*entity.restTilt;
             for (const auto &mesh : asset.data.meshes) {
                 const auto &mat = asset.data.materials[mesh.material];
                 if ((mat.alpha == 2) != bool(transparent))
@@ -2733,11 +2736,11 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
                 pose.timing[3] = portrait ? 1.f : 0.f;
                 if (person && !live && entity.clip == "idle" && !portrait && mesh.rigged &&
-                    (entity.glance || entity.lift) && asset.data.neckPivot[3]) {
+                    (turn || tilt) && asset.data.neckPivot[3]) {
                     std::copy(asset.data.neckPivot.begin(), asset.data.neckPivot.end(), pose.neckPivot);
                     std::copy(asset.data.lookJoints.begin(), asset.data.lookJoints.end(), pose.lookJoints);
-                    std::memcpy(&pose.offsets2[2], &entity.glance, sizeof(float));
-                    std::memcpy(&pose.offsets2[3], &entity.lift, sizeof(float));
+                    std::memcpy(&pose.offsets2[2], &turn, sizeof(float));
+                    std::memcpy(&pose.offsets2[3], &tilt, sizeof(float));
                 }
                 pose.timing[0] = entity.yaw;
                 pose.timing[1] = fraction;

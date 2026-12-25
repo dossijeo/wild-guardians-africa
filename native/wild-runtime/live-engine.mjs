@@ -183,6 +183,7 @@ function view(note='',extra={}){
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
   ...(village.active.length?{village:village.rows(s.elapsed)}:{}),
   ...(village.exchange?{exchange:village.exchange}:{}),
+  ...(village.rests?{rests:village.rests}:{}),
   defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
