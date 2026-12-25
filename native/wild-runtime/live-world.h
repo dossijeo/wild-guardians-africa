@@ -350,11 +350,12 @@ class LiveWorld {
         // Select at most one listener while projecting the existing rows. A cast
         // never changes listeners if work or flight takes over mid-gesture.
         const auto &gesture = j.at("gesture");
-        const bool grow = !h.raid && !gesture.is_null() && gesture.at("kind") == "growth";
-        const double started = grow ? gesture.at("at").get<double>() : -1;
+        const bool agricultural = !h.raid && !gesture.is_null() &&
+                                  (gesture.at("kind") == "growth" || gesture.at("kind") == "multiply");
+        const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
-        const bool choose = grow && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
-        if (!grow || started != lastGesture || age >= 1.65) observer.clear();
+        const bool choose = agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
+        if (!agricultural || started != lastGesture || age >= 1.65) observer.clear();
         if (choose) nextGlance = started + 3.5;
         lastGesture = started;
         const float tx = choose ? gesture.at("contact").at("x").get<float>() : 0;

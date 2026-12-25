@@ -95,7 +95,7 @@ Out propVS(PropIn v){Out o;float c=cos(v.details.x),s=sin(v.details.x);float3 p=
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);p+=v.placement.xyz;
  o.context=float2(v.details.w,0);
  if(v.details.w<0){
-    float response=-v.details.w, height=max(0,p.y-v.placement.y);
+    float response=-v.details.w-(v.details.w < -1.5 ? 2 : 0), height=max(0,p.y-v.placement.y);
     float phase=dot(v.placement.xz,float2(.73,1.21));
     p.xz+=float2(cos(phase),sin(phase))*(.12*response*height);
     p.y+=.06*response*height;
@@ -264,7 +264,7 @@ float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp
     return float4(saturate(lighting(pigment,i.normal,i.world,i.p.xy)),1);
  }
  clip(c.a-.15);
- if(i.context.x<0)c.rgb+=float3(.17,.31,.06)*i.context.y;
+ if(i.context.x<0)c.rgb+=(i.context.x < -1.5 ? float3(.29,.12,.36) : float3(.17,.31,.06))*i.context.y;
  return float4(saturate(lighting(c.rgb,i.normal*(front?1:-1),i.world,i.p.xy)),c.a);}
 float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float4 tex=map.Sample(smp,i.uv)*actorFactor*i.color;

@@ -2882,12 +2882,20 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     visible.clear();
     visible.reserve(p.instanceCapacity);
     p.batches.clear();
-    const WorldEffect *pulse = nullptr;
+    // Keep a fixed budget for simultaneous, non-overlapping agricultural areas.
+    const WorldEffect *pulses[4]{};
+    size_t pulseCount = 0;
     for (const auto &e : p.defenseEffects)
-        if (e.kind == "growth" && e.age >= 0 && e.age < 1.75f && e.radius > 0 &&
-            e.age < e.duration && (!pulse || e.age < pulse->age)) pulse = &e;
+        if ((e.kind == "growth" || e.kind == "multiply") && e.age >= 0 && e.age < 1.75f &&
+            e.radius > 0 && e.age < e.duration) {
+            if (pulseCount < 4) pulses[pulseCount++] = &e;
+            else {
+                auto oldest = std::max_element(pulses, pulses+4, [](auto a, auto b){return a->age < b->age;});
+                if (e.age < (*oldest)->age) *oldest = &e;
+            }
+        }
     for (size_t id = 0; id < p.groups.size(); id++) {
-        const bool crop = pulse && p.meshes[id].name.rfind("crop:", 0) == 0;
+        const bool crop = pulseCount && p.meshes[id].name.rfind("crop:", 0) == 0;
         Uint32 first = Uint32(visible.size());
         for (const auto &item : p.groups[id]) {
             const V3 d = {item.x - eye.x, item.y - eye.y, item.z - eye.z};
@@ -2895,11 +2903,17 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius))
                 continue;
             visible.push_back(item);
-            if (crop) {
+            for (size_t i = 0; crop && i < pulseCount; ++i) {
+                const auto *pulse = pulses[i];
                 const float distance = std::hypot(item.x-pulse->x, item.z-pulse->z);
                 if (distance <= pulse->radius) {
                     const float t = (pulse->age - .28f - .42f * distance / pulse->radius) / .95f;
-                    if (t > 0 && t < 1) visible.back().pad = -std::sin(3.14159265f*t);
+                    if (t > 0 && t < 1) {
+                        const float wave = std::sin(3.14159265f*t);
+                        // Negative instance tags: Grow [-1,0), Multiply [-3,-2).
+                        visible.back().pad = pulse->kind == "growth" ? -wave : -2.f-wave;
+                    }
+                    break;
                 }
             }
         }

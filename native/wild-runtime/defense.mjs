@@ -35,7 +35,7 @@ export function defenseView(s){
  }
  const blessings=[];
  for(const items of [s.plants,s.structures])for(const v of items){
-  if(v.blessing&&(v.alive||v.status==='intact'))effects.push(['multiply',v.x,v.z,.75,s.elapsed%3,3]);
+   if(v.blessing&&(v.alive||v.status==='intact'))effects.push(['blessing',v.x,v.z,.75,s.elapsed%3,3]);
   if(canBless&&eligibleBlessingTarget(v))blessings.push(target(v,true,v.species ? .55 : 1));
  }
  const canRepair=permission(s,'repair');

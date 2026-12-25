@@ -1134,7 +1134,8 @@ int main(int argc, char **argv) {
         const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
         const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
         const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
-        if (argc == 4 && (field || crowd || input || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool multiply = argc == 4 && std::strcmp(argv[1], "--multiply") == 0;
+        if (argc == 4 && (field || crowd || input || multiply || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1326,8 +1327,10 @@ int main(int argc, char **argv) {
             record("before");
             if (crowd) controls.live.speed = 5;
             bool glanced=false;
-            reply=send({{"action","growth"},{"targetId",target.at(0)}});
-            if(reply["gesture"].is_null())throw std::runtime_error("Grow rejected: "+reply["note"].dump());
+            const char *spell = multiply ? "multiply" : "growth";
+            reply=send({{"action",spell},{"targetId",target.at(0)}});
+            if(reply["gesture"].is_null() || reply["gesture"].at("kind") != spell)
+                throw std::runtime_error("Cast rejected: "+reply["note"].dump());
             record("cast");
             const auto cast = reply.at("gesture");
             for(int i=1;i<=(crowd ? 30 : 16);i++){
@@ -1377,7 +1380,7 @@ int main(int argc, char **argv) {
                 if (crowd ? (i==4 || i==15 || i==30) : (i==2 || i==5 || i==8 || i==16))
                     record("step-"+std::to_string(i));
             }
-            std::printf("Grow observer: %s\n",glanced?"yes":"none available");
+            std::printf("%s observer: %s\n",multiply ? "Multiply" : "Grow",glanced?"yes":"none available");
             if (!reply.at("gesture").is_null() || std::any_of(live.actors().begin(), live.actors().end(),
                 [](const auto &a) { return a.id == "summoned-guardian" || a.lift || a.glance; }))
                 throw std::runtime_error("Grow gesture outlived the cast");

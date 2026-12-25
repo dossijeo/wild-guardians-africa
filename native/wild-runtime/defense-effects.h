@@ -31,7 +31,7 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
                     : multi ? 1
                             : .93f;
     // Keep the core legible at strategic zoom without covering distant plots.
-    const float thickness = grow ? std::clamp(cameraDistance / 8.f, 1.15f, 3.f) : 1.f;
+    const float thickness = grow || multi ? std::clamp(cameraDistance / 8.f, 1.15f, 3.f) : 1.f;
     auto ray = [&](float ax, float ay, float az, float bx, float by, float bz, float alpha) {
         float dx = bx - ax, dz = bz - az, len = std::hypot(dx, dz);
         const float nx = len < .0001f ? 1.f : -dz / len, nz = len < .0001f ? 0.f : dx / len;
@@ -228,11 +228,16 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
         } else if (e.kind == "aim" || e.kind == "invalid")
             ring(e.x, e.z, e.radius, .075f, e.kind == "invalid" ? 1.f : .95f,
                  e.kind == "invalid" ? .20f : .81f, e.kind == "invalid" ? .12f : .32f, .8f * pulse);
-        else if (e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") {
+        else if (e.kind == "blessing") {
+            // Persistent blessings breathe in place, never replaying a cast on wrap.
+            const float breath = .5f + .5f * std::sin(2*pi*t + e.x + e.z);
+            ring(e.x, e.z, e.radius * (.88f + .08f*breath), .036f, 1.f, .84f, .38f, .4f + .21f*breath);
+        } else if (e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") {
             const bool attack = e.kind == "attack", grow = e.kind == "growth";
-            if (grow && e.age < 1.4f) {
+            if (!attack && e.age < 1.4f) {
                 const float u = e.age / 1.4f;
-                ring(e.x, e.z, e.radius, .025f, .55f, 1.f, .83f, .74f * (1-u)*(1-u));
+                ring(e.x, e.z, e.radius, .025f, grow ? .55f : .9f, grow ? 1.f : .71f, grow ? .83f : 1.f,
+                     .74f * (1-u)*(1-u));
                 ring(e.x, e.z, .14f + .45f*u, .043f, 1.f, .86f, .38f, .85f * (1-u));
             }
             float phase = attack ? t : std::fmod(e.age * .35f, 1.f);
