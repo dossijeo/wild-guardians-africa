@@ -1333,7 +1333,10 @@ int main(int argc, char **argv) {
                         draw(live.actors(), label+std::to_string(1000+i), i*.04f);
                         if (i != 25) continue;
                         auto plain = live.actors();
-                        for (auto &p : plain) p.lift = p.glance = p.restTurn = p.restTilt = p.torsoTurn = p.torsoTilt = 0;
+                        for (auto &p : plain) {
+                            p.lift = p.glance = p.restTurn = p.restTilt = p.torsoTurn = p.torsoTilt = 0;
+                            p.gazeX = p.gazeY = p.smile = p.mouth = 0;
+                        }
                         draw(plain,label+"off",i*.04f);
                         if (wide) for (bool enabled : {false,true}) {
                             const auto &actors = enabled ? live.actors() : plain;
@@ -1984,6 +1987,28 @@ int main(int argc, char **argv) {
                         portrait.pitch = .12f;
                         a.clip = "idle";
                         a.yaw = portrait.yaw;
+                        {
+                            auto study = portrait;
+                            study.distance = 2.25f;
+                            study.pitch = .06f;
+                            auto face = a;
+                            face.faceTraits = 0x80808080u;
+                            std::vector<uint8_t> neutral, pixels;
+                            for (const std::string expr : {"neutral","eyes","smile","surprise","effort","fear"}) {
+                                face.gazeX = expr == "eyes" ? .95f : 0;
+                                face.gazeY = expr == "surprise" ? .8f : 0;
+                                face.smile = expr == "smile" ? 1.f : expr == "fear" ? -.55f : expr == "effort" ? -.22f : 0;
+                                face.mouth = expr == "smile" || expr == "effort" ? .18f : expr == "surprise" ? .38f : expr == "fear" ? .55f : 0;
+                                if (!r.renderer.update({face},frame.night) || !capture(r,study,pixels)) return 1;
+                                if (expr == "neutral") neutral = pixels;
+                                else if (changed(neutral,pixels)<10) {
+                                    fail("Missing facial expression",a.model+"/"+expr);
+                                    return 1;
+                                }
+                                if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE"))
+                                    if (!saveParityPng(fs::u8path(dir),a.model+"-"+expr+".png",pixels)) return 1;
+                            }
+                        }
                         if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
                             auto study = portrait;
                             study.distance = 2.25f;

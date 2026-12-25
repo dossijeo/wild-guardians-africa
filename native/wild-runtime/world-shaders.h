@@ -41,7 +41,7 @@ Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler 
 // offsets de float4, no bytes. Cada submalla conserva su bind e inversa.
 // SDL D3D12 expone buffers de almacenamiento como SRV RAW de 32 bits.
 ByteAddressBuffer actorMatrices : register(t0,space0);
-cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;uint upperBody;uint lowerSpine;float2 torso;uint faceTraits;float mouthY;float invFaceHeight;uint faceJoints;};
+cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;uint upperBody;uint lowerSpine;float2 torso;uint faceTraits;float mouthY;float invFaceHeight;uint faceJoints;float3 eyeCentre;float mouth;float2 gaze;float smile;float facePad;};
 Texture2D skyDay : register(t2,space2);SamplerState skyDaySampler : register(s2,space2);
 Texture2D skyNight : register(t3,space2);SamplerState skyNightSampler : register(s3,space2);
 // Actor: normal and metallic/roughness. Water: day and night environment.
@@ -136,6 +136,11 @@ float4x4 actorSample(uint bone){
  return result;
 }
 ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
+ if(mouth>0){
+    uint offset=actorOffsets.w+vertex*24;
+    v.p+=asfloat(actorMatrices.Load3(offset))*mouth;
+    v.n+=asfloat(actorMatrices.Load3(offset+12))*mouth;
+ }
  if(actorTiming.w<0){
     float stage=-actorTiming.w*4;
     uint lo=min((uint)stage,3u), hi=actorOffsets.w+vertex*96+lo*24;
@@ -156,6 +161,21 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
         float3 bands=f*f, slope=-4*q*f*float3(1.18,1,1.18)*invFaceHeight;
         float front=saturate((v.p.z+.10)*4);
         float head=smoothstep(0,.65,dot(float4(((1u<<(v.joints&31u))&faceJoints)!=0),v.weights));
+        if(eyeCentre.x>0 && head>0){
+            float face=head*smoothstep(eyeCentre.z-.14,eyeCentre.z-.04,v.p.z);
+            // The eyes are painted on the face. Move the central patch, tapering at the lid.
+            float2 eye=(float2(abs(v.p.x),v.p.y)-eyeCentre.xy)/float2(.073,.068);
+            float iris=1-smoothstep(.15,1,dot(eye,eye));
+            v.p.xy+=gaze*float2(.012,.008)*iris*face;
+            float brow=1-smoothstep(.012,.061,abs(v.p.y-eyeCentre.y-.105));
+            float inner=1-smoothstep(.045,.17,abs(v.p.x));
+            float concern=saturate(-smile*1.8), surprise=saturate(gaze.y*1.5);
+            v.p.y+=brow*face*(.021*concern*(inner-.32)+.018*surprise);
+            float corner=smoothstep(.008,.086,abs(v.p.x))*(1-smoothstep(.092,.156,abs(v.p.x)));
+            float lip=saturate(1-h*h*6);
+            v.p.y+=(.011*smile-.014*concern-.011*surprise)*corner*lip*lip*face;
+            v.p.x+=(.065*smile-.23*surprise)*v.p.x*lip*face;
+        }
         float w=head*front*front*(3-2*front), dw=head*24*front*(1-front);
         float3 width=traits.xyz*float3(.098,.052,.079);
         float3 shift=float3(v.p.x*dot(width,bands),-.015*traits.w*bands.x,.014*traits.y*bands.y);

@@ -2,6 +2,12 @@
 
 Estado: **completado**.
 
+## Actuación facial y mirada anticipada
+
+Los cuatro perfiles comparten la apertura de boca `mouthOpen` de sus modelos, con desplazamientos de posición y normal en los paquetes WGA. Recompilar los actores junto al ejecutable. `actorVS` combina esta forma con las comisuras, las cejas y la identidad. Como los ojos están pintados, una deformación local desplaza la zona del iris bajo los párpados, atenuada durante el parpadeo. No hay globos oculares articulados. `LiveWorld::lookAt` empieza a dirigir la vista antes que la cabeza. Las sonrisas acompañan a la respuesta entre vecinos, la sorpresa a la magia agrícola, el esfuerzo a la cosecha, reparación y carga y la alerta a la carrera durante una incursión.
+
+Release SDL3/D3D12: `WG_ACTOR_CAPTURE` produce seis muestras por perfil a 2,25 m. Comparativa local `.cache/expresiones.png`. Pasaron `wild-world-render-test`, `wild-visual-view-test`, `wild-village-contacts-test`, `wild-live-test` y `wild-defense-test`. `--neighbours 1 <directorio vacío> 2.35` en Gran río produjo la secuencia `.cache/mirada-social.mp4` con respuesta de la pareja y siembra aceptada a 150,15 s. Las columnas de la comparativa son poses de prueba, no eventos simultáneos de campaña.
+
 ## Identidad facial compartida
 
 Desde `0997073a2`, la fila de cada trabajador incluye `personId` al final. `LiveWorld` deriva de esa identidad persistente cuatro coeficientes en un `uint32_t`. Con productores antiguos usa el identificador del contrato. `actorVS` modifica mandíbula, mejillas, franja ocular y longitud del rostro tras el parpadeo y antes del movimiento de los huesos. La misma transformación afecta párpados y boca y corrige las normales. Las alturas de referencia se calculan una vez por paquete. No se duplican geometrías, texturas ni paletas. El bloque de pose crece 16 bytes por envío. Para instancing, los cuatro bytes de rasgos pueden pasar al registro de instancia; `drawActors` sigue enviando cada submalla por separado.

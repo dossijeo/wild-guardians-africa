@@ -164,8 +164,24 @@ async function main() {
       }
       for (let i=0;i<idx.count;i++) { const value=idx.getX(i); if (!Number.isInteger(value) || value<0 || value>=position.count) throw Error('Invalid index'); indices.writeUInt32LE(value,i*4); }
       const vertexOffset=append(vertices), indexOffset=append(indices);
-      let blinkOffset;
+      let blinkOffset, mouthOffset;
       const dict = object.morphTargetDictionary;
+      if (workers.includes(p.id) && dict?.mouthOpen != null && channel) {
+        const morph = object.geometry.morphAttributes;
+        const mouth = Buffer.alloc(position.count*24);
+        if (!object.geometry.morphTargetsRelative) throw Error('Invalid mouth rig: '+p.id);
+        let active = false;
+        for (const [attr,offset] of [[morph.position,0],[morph.normal,12]]) {
+          if (!attr && offset) continue;
+          for (let i=0;i<position.count;++i) for (let k=0;k<3;++k) {
+            const delta = attr[dict.mouthOpen].getComponent(i,k);
+            if (!Number.isFinite(delta)) throw Error('Invalid mouth delta: '+p.id);
+            if (delta !== 0) active = true;
+            mouth.writeFloatLE(delta,i*24+offset+k*4);
+          }
+        }
+        if (active) mouthOffset = append(mouth);
+      }
       if (workers.includes(p.id) && dict?.blinkL != null && dict.blinkR != null) {
         if (!channel || !object.geometry.morphTargetsRelative) throw Error('Invalid eyelid rig: '+p.id);
         const morph = object.geometry.morphAttributes;
@@ -186,7 +202,7 @@ async function main() {
         blinkOffset = append(lids);
       }
       descriptors.meshes.push({name:object.name,vertexOffset,vertexCount:position.count,indexOffset,indexCount:idx.count,material,
-        blinkOffset,
+        blinkOffset, mouthOffset,
         channel:channel?.name ?? null, bindMatrix:channel?.bindMatrix ?? null, bindMatrixInverse:channel?.bindMatrixInverse ?? null,
         attachment:rigid ? object.name : null});
       seen.add(object.name);

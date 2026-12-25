@@ -37,6 +37,7 @@ struct ActorMesh {
     Uint32 vertices = 0, indices = 0, vertexOffset = 0, indexOffset = 0, material = 0;
     bool rigged = true;
     Uint32 blinkOffset = 0; // byte offset after the animation palettes, zero for ordinary meshes
+    Uint32 mouthOffset = 0;
     std::array<float, 16> bind{}, inverse{};
 };
 struct ActorClip {
@@ -78,6 +79,7 @@ struct ActorPackage {
     std::array<Uint32, 4> lookJoints{};
     Uint32 upperBody = 0, lowerSpine = 0;
     float eyeY = 0, mouthY = 0;
+    std::array<float, 3> eyeCentre{};
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
@@ -291,16 +293,31 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             throw std::runtime_error("Clips WGA ausentes");
         for (size_t i = 0; i < p.meshes.size(); ++i) {
             const auto &item = json.at("meshes").at(i);
-            if (!item.contains("blinkOffset")) continue;
+            const bool eyelid = item.contains("blinkOffset");
+            if (!eyelid && !item.contains("mouthOffset")) continue;
             auto &mesh = p.meshes[i];
-            const size_t bytes = size_t(mesh.vertices)*4*24;
-            const auto *data = region(item.at("blinkOffset").get<uint64_t>(), bytes);
+            const size_t bytes = size_t(mesh.vertices)*(eyelid ? 4 : 1)*24;
+            const auto *data = region(item.at(eyelid ? "blinkOffset" : "mouthOffset").get<uint64_t>(), bytes);
             for (size_t j = 0; j < bytes; j += sizeof(float)) {
                 float delta;
                 std::memcpy(&delta, data+j, sizeof(delta));
                 if (!std::isfinite(delta)) throw std::runtime_error("Párpado WGA inválido");
             }
-            mesh.blinkOffset = Uint32(source.matrices.bytes);
+            if (eyelid) {
+                mesh.blinkOffset = Uint32(source.matrices.bytes);
+                // Closed shells span the sockets even when open lids fold into a point.
+                for (int axis=0;axis<3;++axis) {
+                    float lo=1e6f, hi=-1e6f;
+                    for (size_t k=0;k<mesh.vertices;++k) {
+                        float pos, delta;
+                        std::memcpy(&pos,source.vertices.slices[i].data+k*60+axis*4,4);
+                        std::memcpy(&delta,data+k*96+72+axis*4,4);
+                        const float value=axis==0 ? std::abs(pos+delta) : pos+delta;
+                        lo=std::min(lo,value); hi=std::max(hi,value);
+                    }
+                    p.eyeCentre[axis]=(lo+hi)*.5f;
+                }
+            } else mesh.mouthOffset = Uint32(source.matrices.bytes);
             source.matrices.append(data,bytes);
         }
         std::unordered_set<std::string> clipNames, meshNames;

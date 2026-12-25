@@ -191,11 +191,17 @@ class LiveWorld {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
         const float angle = std::atan2(x-p.x, z-p.z);
-        p.glance = look * std::clamp(std::remainder(angle-p.yaw, 6.2831853f), -.56f, .56f);
+        const float bearing = std::remainder(angle-p.yaw, 6.2831853f);
+        p.glance = look * std::clamp(bearing, -.56f, .56f);
+        // Eyes acquire the target before the head, then relax as it catches up.
+        const float focus = smooth((age-.025f)/.115f)*smooth((1.56f-age)/.38f);
+        p.gazeX = focus * std::clamp((bearing-p.glance*.82f)*2.8f,-1.f,1.f);
+        p.gazeY = focus * (elevation-.65f*p.lift)*4.f;
+        if (elevation > .15f) p.mouth = .38f*look*smooth((1.18f-age)/.55f);
         p.lift = look * elevation;
         // Shoulders follow the head rather than starting on the same frame.
         const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
-        p.torsoTurn = follow * std::clamp(std::remainder(angle-p.yaw, 6.2831853f)*.28f, -.16f, .16f);
+        p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f);
         p.torsoTilt = follow * elevation * .23f;
     }
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
@@ -455,6 +461,16 @@ class LiveWorld {
                 if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
                     actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
                     actor.blink = blinkAt(actor.id,elapsed);
+                if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
+                    const float effort = .5f+.5f*std::sin(actor.time*4.f+(actor.faceTraits&255)*.025f);
+                    if (h.raid && actor.clip == "run") {
+                        actor.mouth = .36f+.20f*effort;
+                        actor.smile = -.55f;
+                    } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
+                        actor.mouth = .18f*effort;
+                        actor.smile = -.22f*effort;
+                    }
+                }
                 if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
                     actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
                     const auto pose = rests->find(actor.id);
@@ -486,6 +502,10 @@ class LiveWorld {
             const float t = float(elapsed-exchange->at("at").get<double>());
             lookAt(a, b.x, b.z, t, .055f);
             lookAt(b, a.x, a.z, (t-.45f)*1.08f, -.07f);
+            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*.78f;
+            b.smile = std::clamp(-b.lift/.07f,0.f,1.f);
+            a.mouth = .18f*a.smile;
+            b.mouth = .12f*b.smile;
         }
         summon(gesture, frame, observerIndex);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
@@ -550,6 +570,12 @@ class LiveWorld {
                 continue;
             const float tail = 1 - blend;
             if (prev->clip == a.clip && a.recoveryExit == 0) a.blink += (prev->blink-a.blink)*tail;
+            if (prev->clip == a.clip && a.recoveryExit == 0) {
+                a.gazeX += (prev->gazeX-a.gazeX)*tail;
+                a.gazeY += (prev->gazeY-a.gazeY)*tail;
+                a.smile += (prev->smile-a.smile)*tail;
+                a.mouth += (prev->mouth-a.mouth)*tail;
+            }
             a.x += (prev->x - a.x) * tail;
             a.z += (prev->z - a.z) * tail;
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;

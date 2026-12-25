@@ -169,11 +169,15 @@ int main() {
         grow["actors"][1][2] = "idle";
         grow["exchange"] = {{"from","worker-1"},{"to","worker-2"},{"at",18.}};
         hud.paused = false;
+        sample(18.15);
+        check(world.actors()[0].gazeX > 0 && !world.actors()[0].glance && !world.actors()[1].gazeX,
+              "Eyes must acquire the neighbour before the head turns");
         sample(18.3);
         check(world.actors()[0].glance != 0 && !world.actors()[0].torsoTurn, "Head must lead shoulders");
         sample(18.4);
         check(world.actors()[0].lift > 0 && !world.actors()[1].lift, "Neighbour replied too soon");
         sample(19.);
+        check(world.actors()[0].smile > 0 && world.actors()[1].mouth > 0, "Missing social expression");
         check(world.actors()[0].torsoTurn > 0 && world.actors()[0].torsoTurn < world.actors()[0].glance,
               "Shoulders must follow without overtaking head");
         check(world.actors()[1].lift < 0, "Missing delayed acknowledgement");

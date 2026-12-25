@@ -2675,6 +2675,8 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         Uint32 faceTraits;
         float mouthY, invFaceHeight;
         Uint32 faceJoints;
+        float eye[3], mouth;
+        float gaze[2], smile, pad;
     };
     struct Material {
         float color[4], surface[4], pbr[4];
@@ -2766,6 +2768,17 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                         if (joint < 32) pose.faceJoints |= 1u << joint;
                     pose.mouthY = asset.data.mouthY;
                     pose.invFaceHeight = 1.f/spanY;
+                    if (!live && !mesh.blinkOffset) {
+                        const auto &eye = asset.data.eyeCentre;
+                        std::copy(eye.begin(),eye.end(),pose.eye);
+                        pose.gaze[0] = entity.gazeX*(1-entity.blink);
+                        pose.gaze[1] = entity.gazeY*(1-entity.blink);
+                        pose.smile = entity.smile;
+                        if (mesh.mouthOffset && entity.mouth > 0) {
+                            pose.offsets[3] = mesh.mouthOffset;
+                            pose.mouth = std::min(entity.mouth,.6f);
+                        }
+                    }
                 }
                 // Rigged meshes use neither the rigid attachment index nor the portrait flag.
                 if (person && mesh.rigged && mesh.blinkOffset && !live && !portrait && entity.blink > 0) {

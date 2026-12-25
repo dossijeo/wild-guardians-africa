@@ -29,6 +29,7 @@ struct WorldActor {
     float restTurn = 0, restTilt = 0;
     float torsoTurn = 0, torsoTilt = 0;
     float blink = 0;
+    float gazeX = 0, gazeY = 0, smile = 0, mouth = 0;
     uint32_t faceTraits = 0; // Four signed variations packed as UNORM8. Zero selects the original face.
 };
 struct WorldEffect {
