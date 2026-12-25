@@ -182,6 +182,7 @@ function view(note='',extra={}){
   energy:Math.floor(Math.min(100,Math.max(0,s.awakenings?.progress??0))),
   raid:!!s.raid,pauses:s.pauses,workers:s.workers.length,actors:projection.actors(s),result:s.result,placed,note,
   ...(village.active.length?{village:village.rows(s.elapsed)}:{}),
+  ...(village.exchange?{exchange:village.exchange}:{}),
   defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
@@ -323,7 +324,7 @@ async function submit(input){
    harvestAudio=harvestProjection.reset();
    console.warn('Harvest audio projection',error.message);
   }
-  try {village.update(game,lookup,action==='start'?[]:confirmedEvents,[sowAudio,waterAudio,harvestAudio]);}
+  try {village.update(game,lookup,action==='start'?[]:confirmedEvents,[sowAudio,waterAudio,harvestAudio],gesture);}
   catch(error){village.reset();console.warn('Village projection',error.message);}
  }
  return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});

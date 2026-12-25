@@ -12,11 +12,13 @@ export class VillageContacts {
     this.inbound = new Set();
     this.escape = new Map();
     this.down = new Set();
+    this.exchange = null;
+    this.nextExchange = null;
     this.at = null;
   }
   constructor() { this.reset(); }
 
-  update(state, lookup, events, groups) {
+  update(state, lookup, events, groups, gesture = null) {
     const now = state.elapsed;
     if (this.at !== null && (now < this.at || now - this.at > .25)) this.reset();
     this.at = now;
@@ -36,6 +38,11 @@ export class VillageContacts {
     const next = new Map();
     const inbound = new Set();
     const escape = new Map(), down = new Set();
+    const quiet = !state.raid && !state.result && !gesture && !state.pauses?.length;
+    if (this.nextExchange === null) this.nextExchange = now + 2;
+    if (!quiet || (this.exchange && now - this.exchange.at >= 2.1)) this.exchange = null;
+    const choose = quiet && now >= this.nextExchange;
+    const resting = [];
     let tracks = 0;
     const trail = (actor, stride) => {
       const prior = this.escape.get(actor.id);
@@ -50,6 +57,13 @@ export class VillageContacts {
       }
     };
     for (const w of state.workers) {
+      if ((choose || this.exchange) && w.status === 'idle' && !w.taskId && !w.crateId &&
+          !w.incapacitated && !w.recovery && !w.recoveryExitRemaining && !w.fallRemaining &&
+          !w.gateWaiting && (!w.idleState || w.idleState.mode === 'rest')) {
+        if (this.exchange) {
+          if (w.id === this.exchange.from || w.id === this.exchange.to) resting.push(w);
+        } else if (resting.length < 12) resting.push(w);
+      }
       if (w.fallRemaining > 0 || w.recovery) down.add(w.id);
       else if (!w.incapacitated && w.status !== 'home' && w.status !== 'gone') {
         if (this.down.has(w.id)) emit('rise', w, .45);
@@ -75,6 +89,23 @@ export class VillageContacts {
     }
     this.escape = escape;
     this.down = down;
+    if (this.exchange && resting.length !== 2) this.exchange = null;
+    if (choose) {
+      this.nextExchange = now + .75;
+      // One pair, at most 66 comparisons, only while resting. Alternate who looks first.
+      const faces = (a,b) => (b.x-a.x)*Math.sin(a.heading ?? 0)+(b.z-a.z)*Math.cos(a.heading ?? 0);
+      for (let i = 0; i < resting.length && !this.exchange; ++i) {
+        const a = resting[i];
+        for (let j = i+1; j < resting.length; ++j) {
+          const b = resting[j], d = Math.hypot(a.x-b.x,a.z-b.z);
+          if (d < .85 || d > 3.6 || Math.min(faces(a,b),faces(b,a)) < .35*d) continue;
+          const reverse = Math.floor(now) % 2;
+          this.exchange = {from:reverse ? b.id : a.id, to:reverse ? a.id : b.id, at:now};
+          this.nextExchange = now + 8 + d;
+          break;
+        }
+      }
+    }
     for (const e of events) {
       const p = e.presentation;
       if (e.type === 'AnimalLogicalHit' && p?.shield && p.animal) {
@@ -108,6 +139,7 @@ export class VillageContacts {
       if (e.type === 'CrateDropped') emit('drop', e.presentation);
       if (e.type === 'CrateDelivered') emit('delivery', lookup.resolveTarget('crate', e.targetId), .8);
     }
+    if (this.active.some(c => ['arrival','repair','bless'].includes(c.kind))) this.exchange = null;
   }
 
   rows(now) {

@@ -381,6 +381,11 @@ class LiveWorld {
         const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
         float best = localLook ? 25.f : 49.f;
         size_t observerIndex = j.at("actors").size();
+        const auto exchange = j.find("exchange");
+        const bool social = exchange != j.end() && gesture.is_null() && !h.raid && !local &&
+                            !h.hiring && !h.paused && h.speed < 5;
+        const size_t absent = observerIndex;
+        size_t speaker = absent, listener = absent;
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
 #ifdef WILD_NATIVE_ANIMALS
@@ -422,6 +427,10 @@ class LiveWorld {
                 break;
             }
             if (std::isfinite(actor.y)) {
+                if (social && actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
+                    if (actor.id == exchange->at("from")) speaker = after.size();
+                    if (actor.id == exchange->at("to")) listener = after.size();
+                }
                 if ((choose || !observer.empty()) && actor.clip == "idle" && actor.recoveryExit == 0 &&
                     actor.bones.empty() && actor.id.rfind("worker-", 0) == 0) {
                     if (choose) {
@@ -436,6 +445,12 @@ class LiveWorld {
         }
         if (observerIndex >= after.size()) observer.clear();
         else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
+        if (speaker < after.size() && listener < after.size() && speaker != listener) {
+            auto &a = after[speaker], &b = after[listener];
+            const float t = float(elapsed-exchange->at("at").get<double>());
+            lookAt(a, b.x, b.z, t, .055f);
+            lookAt(b, a.x, a.z, (t-.45f)*1.08f, -.07f);
+        }
         summon(gesture, frame, observerIndex);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {

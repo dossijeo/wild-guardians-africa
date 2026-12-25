@@ -166,6 +166,16 @@ int main() {
         grow["actors"][1][2] = "Dig";
         sample(14.5);
         check(!world.actors()[1].lift && !world.actors()[0].lift, "Repair overrides local attention");
+        grow["actors"][1][2] = "idle";
+        grow["exchange"] = {{"from","worker-1"},{"to","worker-2"},{"at",18.}};
+        hud.paused = false;
+        sample(18.4);
+        check(world.actors()[0].lift > 0 && !world.actors()[1].lift, "Neighbour replied too soon");
+        sample(19.);
+        check(world.actors()[1].lift < 0, "Missing delayed acknowledgement");
+        grow["actors"][0][2] = "carry";
+        sample(19.1);
+        check(!world.actors()[0].lift && !world.actors()[1].lift, "Carry must end both glances");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {VillageContacts} from './village-contacts.mjs';
 
+test('resting neighbours can exchange attention; work interrupts without reassignment', () => {
+  const v = new VillageContacts();
+  const workers = [0,1,2].map(n => ({id:`worker-${n}`, status:'idle', x:n*1.5,z:0,
+    heading:n ? -Math.PI/2 : Math.PI/2, idleState:{mode:'rest'}}));
+  const sample = (elapsed, raid=false) => v.update({elapsed,workers,raid}, {}, [], []);
+  for(let i=0;i<=8;i++) sample(i/4);
+  assert.deepEqual(v.exchange,{from:'worker-0',to:'worker-1',at:2});
+  workers[1].taskId='water';
+  sample(2.25);
+  assert.equal(v.exchange,null);
+  workers[1].taskId=null;
+  for(let i=10;i<=44;i++) sample(i/4);
+  assert.equal(v.exchange,null);
+  sample(20);
+  assert.equal(v.exchange,null);
+  for(let i=81;i<=92;i++) sample(i/4,true);
+  assert.equal(v.exchange,null);
+});
+
 test('shield contact excludes misses and unchanged hp; recovery requires an observed fall', () => {
   const v = new VillageContacts();
   const worker = {id:'worker-1',x:1,z:2,status:'fleeing',fallRemaining:.2};
