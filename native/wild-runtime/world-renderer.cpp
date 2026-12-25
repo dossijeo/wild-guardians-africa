@@ -1735,7 +1735,7 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd) {
         }
     }
     for (const auto &actor : worldActors) {
-        if (actor.model != "guardian")
+        if (actor.model != "guardian" || actor.id == "tutorial-guide")
             continue;
         const auto *clip = actorClip(actorAssets.at(actor.model)->data, actor.model, actor.clip);
         if (!clip || clip->emit.empty())
@@ -2731,6 +2731,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                 const float layer = entity.recoveryExit * float(clip->layers - 1);
                 const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
                 pose.timing[3] = portrait ? 1.f : 0.f;
+                if (person && !live && entity.clip == "idle" && !portrait && mesh.rigged) {
+                    std::memcpy(&pose.offsets2[2], &entity.glance, sizeof(float));
+                    std::memcpy(&pose.offsets2[3], &entity.lift, sizeof(float));
+                }
                 pose.timing[0] = entity.yaw;
                 pose.timing[1] = fraction;
                 pose.timing[2] = layer - float(lo);
@@ -2874,7 +2878,12 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     visible.clear();
     visible.reserve(p.instanceCapacity);
     p.batches.clear();
+    const WorldEffect *pulse = nullptr;
+    for (const auto &e : p.defenseEffects)
+        if (e.kind == "growth" && e.age >= 0 && e.age < 1.75f && e.radius > 0 &&
+            e.age < e.duration && (!pulse || e.age < pulse->age)) pulse = &e;
     for (size_t id = 0; id < p.groups.size(); id++) {
+        const bool crop = pulse && p.meshes[id].name.rfind("crop:", 0) == 0;
         Uint32 first = Uint32(visible.size());
         for (const auto &item : p.groups[id]) {
             const V3 d = {item.x - eye.x, item.y - eye.y, item.z - eye.z};
@@ -2882,6 +2891,13 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius))
                 continue;
             visible.push_back(item);
+            if (crop) {
+                const float distance = std::hypot(item.x-pulse->x, item.z-pulse->z);
+                if (distance <= pulse->radius) {
+                    const float t = (pulse->age - .28f - .42f * distance / pulse->radius) / .95f;
+                    if (t > 0 && t < 1) visible.back().pad = -std::sin(3.14159265f*t);
+                }
+            }
         }
         const Uint32 count = Uint32(visible.size()) - first;
         if (count)

@@ -44,6 +44,8 @@ class LiveWorld {
         }
     }
     std::vector<WorldEffect> effects;
+    std::string observer;
+    double lastGesture = -1, nextGlance = 0;
     Profile profile;
     uint64_t sessionSerial = 0;
     std::unique_ptr<PausedCampaign> testing, retiring;
@@ -166,7 +168,7 @@ class LiveWorld {
                 effects.push_back(std::move(e));
         }
     }
-    void summon(const Json &gesture, const WorldFrame &frame) {
+    void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
         if (gesture.is_null())
             return;
         const auto age = float(elapsed - gesture.at("at").get<double>());
@@ -194,6 +196,14 @@ class LiveWorld {
         spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
         spirit.time = age;
         spirit.scale = 2.4f;
+        if (observerIndex < after.size()) {
+            auto &p = after[observerIndex];
+            const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
+            const float look = smooth((age-.17f)/.32f)*smooth((1.65f-age)/.55f);
+            const float angle = std::atan2(spirit.x-p.x, spirit.z-p.z);
+            p.glance = look * std::clamp(std::remainder(angle-p.yaw, 6.2831853f), -.56f, .56f);
+            p.lift = look * .22f;
+        }
         after.push_back(spirit);
         effects.push_back({"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, age, 2.2f, tx, ty, tz});
     }
@@ -335,6 +345,20 @@ class LiveWorld {
 #endif
         before = visible;
         after.clear();
+        // Select at most one listener while projecting the existing rows. A cast
+        // never changes listeners if work or flight takes over mid-gesture.
+        const auto &gesture = j.at("gesture");
+        const bool grow = !h.raid && !gesture.is_null() && gesture.at("kind") == "growth";
+        const double started = grow ? gesture.at("at").get<double>() : -1;
+        const double age = elapsed - started;
+        const bool choose = grow && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
+        if (!grow || started != lastGesture || age >= 1.65) observer.clear();
+        if (choose) nextGlance = started + 3.5;
+        lastGesture = started;
+        const float tx = choose ? gesture.at("contact").at("x").get<float>() : 0;
+        const float tz = choose ? gesture.at("contact").at("z").get<float>() : 0;
+        float best = 49.f;
+        size_t observerIndex = j.at("actors").size();
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
 #ifdef WILD_NATIVE_ANIMALS
@@ -375,10 +399,20 @@ class LiveWorld {
                 pose.at(4).get_to(actor.bones);
                 break;
             }
-            if (std::isfinite(actor.y))
+            if (std::isfinite(actor.y)) {
+                if ((choose || !observer.empty()) && actor.clip == "idle" && actor.recoveryExit == 0 &&
+                    actor.bones.empty() && actor.id.rfind("worker-", 0) == 0) {
+                    if (choose) {
+                        const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
+                        if (d < best) { best = d; observer = actor.id; }
+                    }
+                    if (actor.id == observer) observerIndex = after.size();
+                }
                 after.push_back(std::move(actor));
+            }
         }
-        summon(j.at("gesture"), frame);
+        if (observerIndex >= after.size()) observer.clear();
+        summon(gesture, frame, observerIndex);
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's
         // structures and living plants change between consecutive commands.
@@ -432,6 +466,10 @@ class LiveWorld {
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;
             if (a.clip == prev->clip && a.time >= prev->time)
                 a.time += (prev->time - a.time) * tail;
+            if (a.clip == "idle" && prev->clip == a.clip) {
+                a.glance += (prev->glance - a.glance) * tail;
+                a.lift += (prev->lift - a.lift) * tail;
+            }
             const auto y = frame.heightAt(a.x, a.z);
             if (std::isfinite(y))
                 a.y = y + .025f;
@@ -531,6 +569,7 @@ class LiveWorld {
         const auto json = Json::parse(view->latest->payload);
         if (session != projectedSession) {
             // Actor ids restart with each campaign. Never interpolate from an old world.
+            observer.clear(); lastGesture = -1; nextGlance = 0;
             visible.clear();
 #ifdef WILD_NATIVE_ANIMALS
             animalHits_.clear();
@@ -590,6 +629,7 @@ class LiveWorld {
             SDL_Delay(1);
         starter.shutdown();
         sound.close();
+        observer.clear(); lastGesture = -1; nextGlance = 0;
         sounds.shutdown();
         water.reset();
     }

@@ -16,7 +16,7 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
     constexpr float pi = 3.14159265f;
     const bool attack = e.kind == "cast-attack", grow = e.kind == "cast-growth",
                multi = e.kind == "cast-multiply";
-    if ((attack && (!right || e.age >= .52f)) || (!attack && e.age >= 1.25f))
+    if (!(e.age >= 0) || (attack && (!right || e.age >= .52f)) || (!attack && e.age >= 1.25f))
         return;
     const float r = attack  ? 1
                     : grow  ? .66f
@@ -54,6 +54,28 @@ inline void guardianBeams(std::vector<DefenseVertex> &out, const WorldEffect &e,
         return;
     }
     const float a = .7f * std::sin(pi * e.age / 1.25f);
+    if (grow) {
+        // A travelling section of a curve, rooted at the sampled hand. No particle history.
+        const float head = std::min(1.f, e.age / .52f);
+        const float tail = std::max(0.f, (e.age - .52f) / .73f);
+        const float dx = e.toX - x, dz = e.toZ - z, length = std::max(.1f, std::hypot(dx, dz));
+        const float side = right ? 1.f : -1.f;
+        auto point = [&](float u) {
+            float envelope = std::sin(pi * u);
+            float bend = side * envelope * (.24f + .12f * std::sin(7.f * u - 5.f * e.age));
+            return DefenseVertex{x + u * dx - bend * dz / length,
+                                 y + u * (e.toY - y) + envelope * (.42f + side * .13f * std::cos(6.f*u - 4.f*e.age)),
+                                 z + u * dz + bend * dx / length, 0, 0, 0, 0};
+        };
+        auto previous = point(tail);
+        for (int i = 1; i <= 18; ++i) {
+            const float t = float(i) / 18.f;
+            auto next = point(tail + (head - tail) * t);
+            ray(previous.x, previous.y, previous.z, next.x, next.y, next.z, a * (.3f + .7f * t));
+            previous = next;
+        }
+        return;
+    }
     if (!multi) {
         ray(x, y, z, e.toX, e.toY, e.toZ, a);
         return;
@@ -195,6 +217,11 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                  e.kind == "invalid" ? .20f : .81f, e.kind == "invalid" ? .12f : .32f, .8f * pulse);
         else if (e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") {
             const bool attack = e.kind == "attack", grow = e.kind == "growth";
+            if (grow && e.age < 1.4f) {
+                const float u = e.age / 1.4f;
+                ring(e.x, e.z, e.radius, .025f, .55f, 1.f, .83f, .74f * (1-u)*(1-u));
+                ring(e.x, e.z, .14f + .45f*u, .043f, 1.f, .86f, .38f, .85f * (1-u));
+            }
             float phase = attack ? t : std::fmod(e.age * .35f, 1.f);
             float fade = attack ? (1 - t) * (1 - t)
                                 : std::min(1.f, (e.duration - e.age) * 3.f) * (1 - phase) * .7f,

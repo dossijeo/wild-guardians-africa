@@ -120,6 +120,27 @@ int main() {
         world.interpolatePublished(frame, 0);
         check(world.actors().size() == 1 && world.actors().front().x == 4 && frame.items.size() == 2,
               "Previous campaign leaked into first pose");
+        auto grow = snapshot(1);
+        grow["gesture"] = {{"kind","growth"},{"at",1.0},{"origin",nullptr},{"contact",{{"x",2},{"z",3},{"y",2}}}};
+        grow["actors"] = J::array({J::array({"worker-1","youngFemale","idle",2,4,0,.3,0}),
+                                  J::array({"worker-2","olderMale","idle",6,4,0,.2,0}),
+                                  J::array({"worker-3","youngMale","carry",2,3,0,.2,0})});
+        unsigned seq=1;
+        auto sample=[&](double at){
+            grow["elapsed"]=at;
+            check(pub.publish(2,++seq,grow.dump())&&world.projectPublished(game,frame,controls,pub,pub.read(2),2),"Grow projection");
+            world.interpolatePublished(frame,1);
+        };
+        sample(1);sample(1.5);
+        check(world.actors()[0].lift>0 && world.actors()[1].lift==0 && world.actors()[2].lift==0,"Only nearby idle worker should notice Grow");
+        grow["actors"][0][2]="water";
+        sample(1.6);
+        check(world.actors()[0].lift==0 && world.actors()[1].lift==0,"Water must take priority");
+        grow["gesture"]["at"]=1.7;
+        sample(1.7);sample(2.2);
+        check(world.actors()[1].lift==0,"Repeated cast must not solicit another glance");
+        sample(5);
+        check(world.actors().size()==3,"Expired cast must not replay");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

@@ -94,6 +94,13 @@ Out terrainVS(GroundIn v){Out o;o.world=v.p;o.normal=v.n;o.uv=v.uv;o.color=v.col
 Out propVS(PropIn v){Out o;float c=cos(v.details.x),s=sin(v.details.x);float3 p=v.p*v.placement.w,n=v.n;p.x*=v.details.z;n.x/=v.details.z;
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);p+=v.placement.xyz;
  o.context=float2(v.details.w,0);
+ if(v.details.w<0){
+    float response=-v.details.w, height=max(0,p.y-v.placement.y);
+    float phase=dot(v.placement.xz,float2(.73,1.21));
+    p.xz+=float2(cos(phase),sin(phase))*(.12*response*height);
+    p.y+=.06*response*height;
+    o.context.y=response*saturate(height*2);
+ }
  o.color=float3(1,1,1);o.uv=v.uv;
  if(v.details.w>0){
     // x is the clump angle, y the visual clock, w the vegetation group.
@@ -143,6 +150,17 @@ ActorOut actorVS(ActorIn v){
  }
  float3 p=mul(local,float4(v.p,1)).xyz*actorPlacement.w;
  float3 n=mul((float3x3)local,v.n);
+ if(actorOffsets2.z!=0 || actorOffsets2.w!=0){
+    float weight=smoothstep(1.03,1.43,p.y);
+    float2 turn=asfloat(actorOffsets2.zw)*weight;
+    float2 cs=cos(turn),sn=sin(turn);
+    p.y-=1.34;
+    p.yz=float2(p.y*cs.y+p.z*sn.y,-p.y*sn.y+p.z*cs.y);
+    n.yz=float2(n.y*cs.y+n.z*sn.y,-n.y*sn.y+n.z*cs.y);
+    p.xz=float2(p.x*cs.x+p.z*sn.x,-p.x*sn.x+p.z*cs.x);
+    n.xz=float2(n.x*cs.x+n.z*sn.x,-n.x*sn.x+n.z*cs.x);
+    p.y+=1.34;
+ }
  float c=cos(actorTiming.x),s=sin(actorTiming.x);
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);
  ActorOut o;o.world=p+actorPlacement.xyz;o.normal=n;o.uv=v.uv;o.color=v.color;o.p=mul(vp,float4(o.world,1));
@@ -240,6 +258,7 @@ float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp
     return float4(saturate(lighting(pigment,i.normal,i.world,i.p.xy)),1);
  }
  clip(c.a-.15);
+ if(i.context.x<0)c.rgb+=float3(.17,.31,.06)*i.context.y;
  return float4(saturate(lighting(c.rgb,i.normal*(front?1:-1),i.world,i.p.xy)),c.a);}
 float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float4 tex=map.Sample(smp,i.uv)*actorFactor*i.color;

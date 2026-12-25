@@ -25,6 +25,7 @@ struct WorldActor {
     uint64_t motionId = 0;
     uint32_t motionIndex = 0;
     uint64_t sampleId = 0; // logical animal eligible for native sampling, even before asset residency
+    float glance = 0, lift = 0; // decorative head turn and chin elevation, radians
 };
 struct WorldEffect {
     std::string kind;
