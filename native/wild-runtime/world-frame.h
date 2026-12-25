@@ -1,5 +1,7 @@
 #pragma once
 #include "profile.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 #include <string>
@@ -35,6 +37,20 @@ struct WorldActor {
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }
     float energy() const { return ((temperament >> 16) & 255) / 255.f; }
+    void expressMood(float joy, float fatigue, float concern, float relief, bool raid) {
+        if (raid) joy = relief = 0;
+        fatigue *= 1.f-.4f*energy();
+        const float breath = .5f+.5f*std::sin(time*3.4f+(faceTraits&255)*.025f);
+        const float positive = std::max(joy,relief*.8f)*(1-concern);
+        const float expression = positive*(.63f+.32f*sociability())-.88f*concern;
+        smile = std::clamp(smile*(1-positive)+expression-.21f*fatigue,-1.f,1.f);
+        mouth = std::max(mouth,.18f*joy+.27f*concern+.26f*fatigue*breath+.22f*relief*breath);
+        if (clip == "idle" && !raid) {
+            restTilt += .07f*joy-.12f*fatigue-.07f*concern+.085f*relief;
+            torsoTilt -= .04f*fatigue;
+            blink = std::max(blink,.25f*fatigue+.14f*relief);
+        }
+    }
 };
 struct WorldEffect {
     std::string kind;

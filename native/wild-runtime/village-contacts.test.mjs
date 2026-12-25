@@ -4,6 +4,45 @@ import {VillageContacts, restPose} from './village-contacts.mjs';
 import {temperament} from './actors/temperament.mjs';
 import {Familiarity} from './actors/familiarity.mjs';
 
+test('harvest joy fades, exertion builds and rest releases it on campaign time', () => {
+  const v = new VillageContacts(), w = {id:'w',personId:'a',status:'acting'};
+  const sample = (elapsed,events=[]) => {
+    v.update({workers:[w],elapsed},{resolveTarget:()=>null},events,[]);
+    return v.emotions.rows?.w ?? [0,0,0,0];
+  };
+  for (let i=0;i<=100;i++) sample(i/4);
+  sample(25,[{type:'CropPicked',workerId:'w'}]);
+  sample(25.25);
+  const peak = sample(25.5);
+  assert.ok(peak[0] > 240 && peak[1] > 160);
+  assert.deepEqual(sample(25.5),peak);
+  w.status = 'idle';
+  for (let i=103;i<=125;i++) sample(i/4);
+  const later = sample(31.25);
+  assert.ok(!later[0] && later[1] > 0 && later[1] < peak[1]);
+  for (let i=126;i<=170;i++) sample(i/4);
+  assert.equal(v.emotions.rows,null);
+});
+
+test('injury affects nearby witnesses according to bonds; relief follows confirmed raid end', () => {
+  const v = new VillageContacts();
+  const workers = ['a','b','c','d'].map((id,i)=>({id,personId:id,status:'idle',x:[0,3,-3,20][i],z:0}));
+  v.bonds.add('a','b',1);
+  const sample = (elapsed,raid,events=[]) => v.update({elapsed,workers,raid},{},events,[]);
+  sample(0,true,[{type:'WorkerHit',targetId:'a'}]);
+  sample(.2,true); sample(.4,true);
+  const {a,b,c,d} = v.emotions.rows;
+  assert.ok(!a && !d && b[2]>c[2] && c[2]>0 && !b[3]);
+  sample(.6,false,[{type:'RaidEnded'}]);
+  sample(.8,false); sample(1,false);
+  assert.ok(v.emotions.rows.b[3]>0);
+  workers[1].recovery = {};
+  sample(1.1,false);
+  assert.equal(v.emotions.rows.b,undefined);
+  sample(20,false);
+  assert.equal(v.emotions.rows,null);
+});
+
 test('nearby colleagues remember each other across shifts; no progress during raids or lost time', () => {
   const v = new VillageContacts();
   const workers = ['a','b','c'].map((personId,i)=>({personId,id:'w'+i,x:i*2,z:0,status:'acting'}));

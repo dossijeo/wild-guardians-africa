@@ -190,6 +190,7 @@ function view(note='',extra={}){
   ...(village.active.length?{village:village.rows(s.elapsed)}:{}),
   ...(village.exchange?{exchange:village.exchange}:{}),
   ...(village.rests?{rests:village.rests}:{}),
+  ...(village.emotions.rows?{emotions:village.emotions.rows}:{}),
   defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){

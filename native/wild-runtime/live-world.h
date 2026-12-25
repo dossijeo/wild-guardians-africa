@@ -409,6 +409,7 @@ class LiveWorld {
         size_t observerIndex = j.at("actors").size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
+        const auto emotions = j.find("emotions");
         const bool social = exchange != j.end() && gesture.is_null() && !h.raid && !local &&
                             !h.hiring && !h.paused && h.speed < 5;
         const size_t absent = observerIndex;
@@ -479,6 +480,13 @@ class LiveWorld {
                         actor.restTurn = pose->at(0);
                         actor.restTilt = pose->at(1);
                     }
+                }
+                if (emotions != j.end() && actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0 &&
+                    actor.bones.empty() && actor.clip != "fall" && actor.clip != "getup") {
+                    const auto mood = emotions->find(actor.id);
+                    if (mood != emotions->end())
+                        actor.expressMood(mood->at(0).get<float>()/255.f,mood->at(1).get<float>()/255.f,
+                                          mood->at(2).get<float>()/255.f,mood->at(3).get<float>()/255.f,h.raid);
                 }
                 if (social && actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
                     if (actor.id == exchange->at("from")) speaker = after.size();

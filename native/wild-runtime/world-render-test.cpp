@@ -2016,6 +2016,14 @@ int main(int argc, char **argv) {
                             study.pitch = .06f;
                             auto face = a;
                             face.faceTraits = 0x80808080u;
+                            for (const std::string mood : {"joy","fatigue","concern","relief"}) {
+                                auto actor = face;
+                                actor.expressMood(mood=="joy",mood=="fatigue",mood=="concern",mood=="relief",false);
+                                std::vector<uint8_t> image;
+                                if (!r.renderer.update({actor},frame.night) || !capture(r,study,image)) return 1;
+                                if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE"))
+                                    if (!saveParityPng(fs::u8path(dir),a.model+"-"+mood+".png",image)) return 1;
+                            }
                             std::vector<uint8_t> neutral, pixels;
                             for (const std::string expr : {"neutral","eyes","smile","surprise","effort","fear"}) {
                                 face.gazeX = expr == "eyes" ? .95f : 0;

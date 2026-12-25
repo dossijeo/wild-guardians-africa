@@ -1,5 +1,6 @@
 import {temperament} from './actors/temperament.mjs';
 import {Familiarity} from './actors/familiarity.mjs';
+import {Emotions} from './actors/emotions.mjs';
 
 // Short-lived visual contacts survive skipped publications, never a saved game.
 const markers = new Map([
@@ -29,6 +30,7 @@ export class VillageContacts {
     this.clearMotion();
   }
   clearMotion() {
+    this.emotions = new Emotions();
     this.active = [];
     this.carriers = new Map();
     this.inbound = new Set();
@@ -46,6 +48,7 @@ export class VillageContacts {
     const now = state.elapsed;
     if (this.at !== null && (now < this.at || now - this.at > .25)) this.clearMotion();
     this.bonds.observe(state);
+    this.emotions.update(state,events,this.bonds);
     this.at = now;
     this.active = this.active.filter(c => now - c.start < c.duration);
     const emit = (kind, point, duration = .55) => {

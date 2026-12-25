@@ -2,6 +2,12 @@
 
 Estado: **completado**.
 
+## Memoria emocional temporal
+
+`actors/emotions.mjs` conserva por persona activa la alegría al recoger o entregar (4,5 s), cansancio acumulado durante el trabajo y transporte, preocupación por heridas cercanas (7 s) y alivio al terminar una incursión (8 s). El descanso reduce el cansancio. La afinidad amplía el alcance de la preocupación. La memoria usa el reloj de la campaña y se descarta al cargar. `WorldActor::expressMood` modula la expresión según el temperamento; la postura corporal solo cambia en reposo, fuera de incursiones.
+
+Release SDL3/D3D12: pasaron `wild-world-render-test`, `wild-visual-view-test`, `wild-village-contacts-test`, `wild-live-test` y `wild-defense-test`. Comparativa local `.cache/emociones.png`: cuatro perfiles, poses controladas con `WG_ACTOR_CAPTURE` a 2,25 m. El proceso de campaña registró alegría y cansancio en `sabana712-cargo-evacuation` y preocupación en `sabana-d51-worker-contact`. Al terminar la incursión nocturna no quedaban actores visibles. Alivio comprobado en proyección y render controlado; pendiente observarlo en una incursión diurna. Los dos fixtures diurnos de Desierto ensayados no completaron la reproducción de la autoridad (recuperación y corredor de aproximación).
+
 ## Afinidad entre habitantes
 
 `actors/familiarity.mjs` conserva hasta 256 vínculos recíprocos por `personId`. Cada segundo de campaña se consideran vecinos del mismo centro entre 0,8 y 3,6 m, con un máximo de ocho personas por celda y un compañero por persona en cada muestra. La afinidad crece más deprisa si alguien está trabajando. Una respuesta mantenida un segundo refuerza el vínculo una vez. Las pausas, incursiones y saltos de reloj no acumulan proximidad. `VillageContacts` favorece el reencuentro y `LiveWorld` modula el retraso, la sonrisa y la inclinación de cabeza. El campo opcional `villageBonds` se separa del estado antes de abrirlo en la autoridad. Se guarda la familiaridad, no el saludo en curso.
