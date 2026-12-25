@@ -9,6 +9,7 @@
 #include "world-controls.h"
 #include "world-reveal.h"
 #include "world-renderer.h"
+#include "live-world.h"
 #include "actor-assets.h"
 #include "animation/tests/motion-file.h"
 #include "animation/tests/motion-skin.h"
@@ -1124,6 +1125,96 @@ int main(int argc, char **argv) {
         if (!r.readback) {
             fail("readback");
             return 1;
+        }
+        if (argc == 4 && std::strcmp(argv[1], "--grow") == 0) {
+            using J = nlohmann::json;
+            const auto folder = fs::u8path(argv[3]);
+            if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
+            TempProfile temp;
+            Profile profile{temp.root};
+            auto game = profile.prepareStart(std::stoi(argv[2]), 0, true)->preview();
+            auto frame = generateWorld(game);
+            populateWorld(frame, game);
+            if (!r.renderer.load(frame)) return 1;
+            LivePipe host;
+            host.open();
+            WorldControls controls;
+            VisualPublication views;
+            views.begin(1);
+            LiveWorld live;
+            uint64_t sequence = 0;
+            auto send = [&](const J &request) {
+                host.send(request.dump());
+                const auto deadline = SDL_GetTicks() + 30000;
+                std::string text;
+                while (!host.poll(text)) {
+                    if (SDL_GetTicks() > deadline) throw std::runtime_error("campaign timeout");
+                    SDL_Delay(1);
+                }
+                auto response = J::parse(text);
+                if (response.contains("error")) throw std::runtime_error(response.dump());
+                views.publish(1, ++sequence, std::move(text));
+                if (!live.projectPublished(game, frame, controls, views, views.read(1), 1))
+                    throw std::runtime_error("campaign projection failed");
+                live.interpolatePublished(frame, .25f);
+                return response;
+            };
+            auto center = J::parse(game.snapshot).at("villages").at(0).at("center");
+            send({{"action","start"},{"snapshot",game.snapshot}});
+            auto reply = send({{"action","recommended"}});
+            const float x = center.at("x"), z = center.at("z");
+            for (int i=0; i<32 && !reply.at("hiring").get<bool>(); ++i) {
+                float angle = i * 2.4f;
+                reply = send({{"action","plant"},{"crop",0},{"x",x+5.f*std::sin(angle)},{"z",z+5.f*std::cos(angle)}});
+            }
+            if (!reply.at("hiring").get<bool>()) throw std::runtime_error("no planting site");
+            reply = send({{"action","hire"},{"crew",{1,1,0,0}}});
+            const auto target = reply.at("defense").at("crops").at(0);
+            WorldCamera camera;
+            camera.x=target.at(1); camera.z=target.at(2);
+            camera.y=frame.heightAt(camera.x,camera.z)+1.15f;
+            camera.yaw=.35f;
+            auto record = [&](const std::string &label) {
+                r.renderer.effects(live.worldEffects());
+                const auto deadline=SDL_GetTicks()+15000;
+                std::vector<uint8_t> image;
+                for (bool wide : {false,true}) {
+                    camera.distance=wide?24.f:9.f; camera.pitch=wide?.72f:.36f;
+                    do {
+                        if (!r.renderer.update(live.actors(),frame.night,&frame.items) || !capture(r,camera,image))
+                            throw std::runtime_error(r.renderer.error);
+                        if (SDL_GetTicks()>deadline) throw std::runtime_error("actor upload timeout");
+                    } while (r.renderer.pendingActors());
+                    if (!saveParityPng(folder,label+(wide?"-wide.png":"-near.png"),image)) throw std::runtime_error("PNG");
+                }
+                std::printf("%s elapsed=%.2f actors=%s gesture=%s\n",label.c_str(),game.time,reply["actors"].dump().c_str(),reply["gesture"].dump().c_str());
+            };
+            for(int i=0;i<360;++i){
+                reply=send({{"action","advance"},{"seconds",.15}});
+                if(i>225 && std::any_of(live.actors().begin(),live.actors().end(),[&](const auto &a){
+                    return a.clip=="idle" && std::hypot(a.x-camera.x,a.z-camera.z)<7;
+                }))break;
+            }
+            record("before");
+            bool glanced=false;
+            reply=send({{"action","growth"},{"targetId",target.at(0)}});
+            if(reply["gesture"].is_null())throw std::runtime_error("Grow rejected: "+reply["note"].dump());
+            record("cast");
+            for(int i=1;i<=16;i++){
+                reply=send({{"action","advance"},{"seconds",.15}});
+                int watching=0;
+                for(const auto &a:live.actors())if(a.lift>0){
+                    if(a.clip!="idle")throw std::runtime_error("Task interrupted by Grow");
+                    ++watching;
+                }
+                if(watching>1)throw std::runtime_error("Synchronized Grow observers");
+                glanced |= watching==1;
+                if(i==2||i==5||i==8||i==16)record("step-"+std::to_string(i));
+            }
+            std::printf("Grow observer: %s\n",glanced?"yes":"none available");
+            host.close();
+            r.renderer.close();
+            return 0;
         }
         if (argc >= 2 && std::strcmp(argv[1], "--raid-motion") == 0) {
             if (argc != 4 && argc != 5)

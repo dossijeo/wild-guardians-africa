@@ -75,6 +75,9 @@ if(WILD_SESSION_THREAD_CLOCK)
 endif()
 
 add_dependencies(wild-native wild-live)
+if(TARGET wild-world-render-test)
+  add_dependencies(wild-world-render-test wild-live)
+endif()
 target_sources(wild-native PRIVATE defense-sound.cpp water-sound.cpp)
 wild_scene_resources(defense convert-defense
     game_attack_alert.wav game_attack_over.wav spirit_power_activate.wav beast_take_damage.wav
