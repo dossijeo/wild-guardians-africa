@@ -1133,7 +1133,8 @@ int main(int argc, char **argv) {
         }
         const bool field = argc == 4 && std::strcmp(argv[1], "--grow-field") == 0;
         const bool crowd = argc == 4 && std::strcmp(argv[1], "--grow-crowd") == 0;
-        if (argc == 4 && (field || crowd || std::strcmp(argv[1], "--grow") == 0)) {
+        const bool input = argc == 4 && std::strcmp(argv[1], "--grow-input") == 0;
+        if (argc == 4 && (field || crowd || input || std::strcmp(argv[1], "--grow") == 0)) {
             using J = nlohmann::json;
             const auto folder = fs::u8path(argv[3]);
             if (!fs::is_directory(folder) || !fs::is_empty(folder)) return 1;
@@ -1146,6 +1147,10 @@ int main(int argc, char **argv) {
             LivePipe host;
             host.open();
             WorldControls controls;
+            if (input) {
+                controls.resize(W, H);
+                controls.open(frame, game, Preferences{});
+            }
             VisualPublication views;
             views.begin(1);
             LiveWorld live;
@@ -1190,6 +1195,83 @@ int main(int argc, char **argv) {
             camera.x=target.at(1); camera.z=target.at(2);
             camera.y=frame.heightAt(camera.x,camera.z)+1.15f;
             camera.yaw=.35f;
+            if (input) {
+                // Feed the gameplay controls rather than moving the render camera between samples.
+                for (int i = 0; i < 180; ++i) reply = send({{"action","advance"},{"seconds",.15}});
+                auto &view = controls.camera;
+                view = camera;
+                view.distance = 9.f;
+                view.pitch = .36f;
+                const auto initial = view;
+                std::string planter;
+                bool watered = false;
+                J first;
+                std::vector<uint8_t> image;
+                for (int i = 0; i <= 175; ++i) {
+                    if (i) reply = send({{"action","advance"},{"seconds",.04}});
+                    if (i == 75 || i == 95) {
+                        reply = send({{"action","growth"},{"targetId",target.at(0)}});
+                        const auto &gesture = reply.at("gesture");
+                        std::printf("frame=%d gesture=%s note=%s\n", i, gesture.dump().c_str(), reply.at("note").dump().c_str());
+                        if (i == 75) {
+                            if (gesture.is_null() || gesture.at("kind") != "growth")
+                                throw std::runtime_error("Grow input cast not confirmed");
+                            first = gesture;
+                        } else if (gesture != first || reply.at("note") == "") {
+                            throw std::runtime_error("Overlapping request restarted Grow");
+                        }
+                    }
+                    if (i == 78 || i == 90) {
+                        SDL_Event key{};
+                        key.type = i == 78 ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                        key.key.key = SDLK_E;
+                        controls.event(key);
+                    }
+                    if (i == 85) {
+                        SDL_Event wheel{};
+                        wheel.type = SDL_EVENT_MOUSE_WHEEL;
+                        wheel.wheel.y = -1.f;
+                        controls.event(wheel);
+                    }
+                    controls.update(.04f);
+                    if (i >= 90 && (std::abs(view.yaw - initial.yaw - .48f) > .001f ||
+                                    view.distance <= initial.distance || std::hypot(view.x-initial.x,view.z-initial.z) > .01f))
+                        throw std::runtime_error("Camera input blocked or overwritten");
+                    int spirits = 0, trails = 0;
+                    for (const auto &a : live.actors()) {
+                        if (a.id == "summoned-guardian") ++spirits;
+                        if (a.clip == "plant" && i < 75) planter = a.id;
+                        if (a.id == planter && a.clip == "water" && i >= 75 && i < 95) watered = true;
+                        if (a.clip != "idle" && (a.lift || a.glance)) throw std::runtime_error("Interrupted task");
+                    }
+                    for (const auto &e : live.worldEffects()) if (e.kind == "cast-growth") ++trails;
+                    if (spirits != int(!reply.at("gesture").is_null()) || trails != spirits)
+                        throw std::runtime_error("Duplicate or stale Grow");
+                    r.renderer.effects(live.worldEffects());
+                    const auto deadline = SDL_GetTicks() + 15000;
+                    do {
+                        if (!r.renderer.update(live.actors(),frame.night,&frame.items) || !capture(r,view,image,i*.04f))
+                            throw std::runtime_error(r.renderer.error);
+                        if (SDL_GetTicks() > deadline) throw std::runtime_error("Grow input upload timeout");
+                    } while (r.renderer.pendingActors());
+                    if (!saveParityPng(folder, std::to_string(1000+i)+".png", image)) throw std::runtime_error("PNG");
+                }
+                if (!watered || !reply.at("gesture").is_null()) throw std::runtime_error("Task or exit not observed");
+                std::printf("Grow input: %s plant -> water, yaw=%.3f distance=%.3f\n",planter.c_str(),view.yaw,view.distance);
+                for (int i = 0; i < 1400; ++i) {
+                    reply = send({{"action","advance"},{"seconds",.15}});
+                    if (std::none_of(live.worldEffects().begin(),live.worldEffects().end(),
+                                     [](const auto &e){ return e.kind == "growth"; })) break;
+                }
+                reply = send({{"action","growth"},{"targetId",target.at(0)}});
+                std::printf("recast at %.2f gesture=%s note=%s\n",game.time,reply.at("gesture").dump().c_str(),
+                            reply.at("note").dump().c_str());
+                if (reply.at("gesture").is_null() || reply.at("gesture").at("at") <= first.at("at"))
+                    throw std::runtime_error("Second Grow not confirmed");
+                host.close();
+                r.renderer.close();
+                return 0;
+            }
             auto record = [&](const std::string &label) {
                 r.renderer.effects(live.worldEffects());
                 const auto deadline=SDL_GetTicks()+15000;

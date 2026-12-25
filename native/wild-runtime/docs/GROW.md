@@ -2,6 +2,12 @@
 
 Estado: **en ejecución**.
 
+## Cuarto incremento · controles y repetición
+
+Desde `ba9682bb1`, `wild-world-render-test.exe --grow-input 0 <directorio-vacío>` y repetir con 1. Secuencia cercana de 176 PNG por bioma, 640×360 a 25 muestras/s, tiempo de campaña 27–34 s. Vídeos locales `.cache/grow-comparison/input-0.mp4` e `input-1.mp4`, registros `.cache/input-d-{0,1}.log`. Se inyectaron pulsación y liberación de E y rueda en `WorldControls::event`, con `update` por cuadro, mientras se renderizaba la cámara de juego fuera de pantalla. El giro pasó de 0,35 a 0,83 rad y la distancia de 9 a 10,147 m sin recentrado. No se ensayó la entrega física de eventos por la ventana.
+
+En ambos biomas `worker-6` pasó de siembra a riego durante Grow. Primer lanzamiento confirmado a 30 s; la campaña rechazó el solapamiento a 30,8 s sin reiniciar el gesto ni duplicar emisor o guardián. Tras expirar el área se confirmó otro lanzamiento a 60,10 s, fuera de la grabación. La prueba detectó en el cuadro 130 un redondeo prematuro al retirar el guardián; `LiveWorld::summon` ahora compara en doble precisión como el productor. Pasaron ambos recorridos, compilación Release y CTest `wild-world-render-test` y `wild-visual-view-test`.
+
 ## Tercer incremento · población y velocidad 5×
 
 Desde `d9c44c840`, ejecutar `wild-world-render-test.exe --grow-crowd 0 <directorio-vacío>` y repetir con 1. La campaña contrata 12 personas de cuatro perfiles y siembra 13 plantas. El ensayo espera a que ocho trabajadores estén a menos de 11 m; en una primera toma descartada diez aún coincidían en el punto de llegada. Al lanzar, la proyección pasa a velocidad 5 y recibe 30 avances de 5/60 s con interpolación de 1/60 s. En ambos biomas se observó una sola mirada a la vez, y a +2,5 s ya no quedaban gesto ni mirada. Se revisaron las vistas estratégicas `.cache/crowd-c-{0,1}/peak-wide.png` y la cercana del 0. Registros `.cache/crowd-c-{0,1}.log`. Pasaron CTest `wild-world-render-test` y `wild-visual-view-test`.
@@ -29,7 +35,7 @@ La campaña emite `SpellActivated` en `live-engine.mjs`; `defenseView` conserva 
 
 Release local `.cache/grow-build/bin/Release`, SDL3 D3D12, GTX 1660. Pasaron `wild-visual-view-test` y `wild-world-render-test` (seis biomas). Para repetir el lanzamiento usar `wild-world-render-test.exe --grow 0 <directorio-vacío>` y repetir con 1. Usa `LivePipe`, centro, siembra y contratación reales, pasos de 0,15 s, dos trabajadores y un cultivo. Las capturas a 640×360 usan cámaras fijas de prueba a 9 y 24 m. En los dos biomas se observó un trabajador en reposo y otro caminando; el gesto se retiró antes de la muestra de 2,4 s. Comparativas locales `.cache/grow-comparison/biome-0.png` y `biome-1.png`, antes a la izquierda y ahora a la derecha, en el mismo instante 0,75 s. La referencia usa los fuentes de presentación `b553ba1e9` con el mismo arnés, recursos y estructura de actor ampliada. El render es fuera de pantalla, no valida la interfaz.
 
-Siguiente: comprobar entrada y cámara durante Grow, repetición en campaña y continuidad de tareas en secuencia cercana. Revisar la máscara de mirada por perfil y sustituirla por huesos si es posible. No dar por terminada la aldea viva. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
+Siguiente: revisar la máscara de mirada por perfil y sustituirla por huesos si es posible. Revisar el retorno de la pose y la lectura cercana del riego entre hierba alta. Usar siempre rutas de este worktree nativo explícitas si cambia el directorio del agente. Para recompilar, `WG_FFMPEG` debe apuntar a `../wild-guardians-africa/.cache/sdl3-phase3/tools/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe` mediante ruta absoluta.
 
 Encargo de Gabriel: `Wild_Guardians.md` en `Wild Guardians Referencias.zip` de la raíz. Base `codex/wild-native` en `b553ba1e9`. Las tres hojas se consultaron en orden y están en `.cache/grow-reference`. La presentación es SDL3/SDL_GPU (D3D12 en Windows). La simulación de campaña conserva la autoridad.
 

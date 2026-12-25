@@ -171,9 +171,11 @@ class LiveWorld {
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
         if (gesture.is_null())
             return;
-        const auto age = float(elapsed - gesture.at("at").get<double>());
-        if (age < 0 || age >= 2.2f)
+        // Match the producer's clock before rounding shader/clip time to float.
+        const double since = elapsed - gesture.at("at").get<double>();
+        if (since < 0 || since >= 2.2)
             return;
+        const float age = float(since);
         const auto &contact = gesture.at("contact");
         const auto &origin = gesture.at("origin");
         const auto kind = gesture.at("kind").get<std::string>();
