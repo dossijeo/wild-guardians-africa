@@ -333,6 +333,14 @@ float4 terrainPS(Out i):SV_Target{float3 textureColor=map.Sample(smp,i.uv).rgb;
  float3 field=lerp(i.color,textureColor*float3(.88,.9,.75),.78*grass)*lerp(.52,1.39,textureColor);
  float detail=map.Sample(smp,i.uv*2.65).g;
  float3 trail=lerp(i.color,float3(.84,.606,.36),.75)*(.55+.74*detail);
+ // Desert sand: preserve the dune and gravel tones, but use the grain as
+ // relief instead of multiplying the warm tint into the same pigment twice.
+ if(visual.y==5){
+  float grain=dot(textureColor,float3(.25,.60,.15));
+  float3 sand=i.color*float3(1.,1.105,1.30);
+  field=sand*(.50+.60*grain+.13*detail);
+  trail=lerp(sand,float3(.72,.57,.40),.72)*(.68+.49*detail);
+ }
  float3 c=lerp(field,trail,wear)*actorShade(i.world.xz);
  return float4(saturate(lighting(c,i.normal,i.world,i.p.xy)),1);}
 float4 propPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(smp,i.uv);
