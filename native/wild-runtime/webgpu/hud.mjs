@@ -1,5 +1,6 @@
 import {placementStream} from './placement-stream.mjs';
-// The presenter accepts confirmed scalar state. It owns no simulation clock.
+import {actorStream} from './actor-stream.mjs';
+// The presenter accepts confirmed state. It owns no simulation clock.
 export async function createHud(module, bgra, url = new URL('./hud.wgu', import.meta.url)) {
   const request = await fetch(url);
   if (!request.ok) throw Error('HUD atlas HTTP ' + request.status);
@@ -13,12 +14,14 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   const placement = placementStream(module, refresh);
+  const actors = actorStream(module, refresh);
   function refresh() {
     if (!closed && width && !pending) pending = requestAnimationFrame(paint);
   }
   function paint() {
     pending = 0;
     placement.present();
+    actors.present();
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz))
       throw Error('HUD draw failed');
     ++submitted;
@@ -117,6 +120,13 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       return placement.load(ground, view);
     },
     settlePlacement: placement.settle,
+    startActors: actors.start,
+    settleActors: actors.settle,
+    actorDraws: () => module._wildActorDraws(),
+    frameSubject(on) {
+      if (!module._wildFrameSubject(+on)) throw Error('Cannot frame actor');
+      refresh();
+    },
     placementStats() {
       const stat = module._wildPlacementStat;
       return {count: stat(0), pages: stat(1), uploads: stat(2), suns: stat(3)};
@@ -145,6 +155,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         throw Error('Invalid HUD view');
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
       placement.publish(state.placed);
+      actors.publish(state);
       day = state.day;
       time = state.time;
       money = Math.trunc(state.money);
@@ -156,6 +167,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      actors.close();
       placement.close();
       if (pending) cancelAnimationFrame(pending);
       module._wildClose();

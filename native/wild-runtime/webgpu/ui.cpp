@@ -10,6 +10,7 @@
 #include "../water-bed.h"
 #include "../world-sun.h"
 #include "placement-plan.h"
+#include "actor-scene.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -149,6 +150,21 @@ struct Screen {
     float focus[3]{}, bounds[4]{};
     unsigned biome = 0;
     wild::webgpu::PropPass objects;
+    wild::webgpu::ActorScene actors;
+#ifdef WILD_WEB_PROBE
+    bool closeup = false;
+    float subject[3]{};
+#endif
+    bool installActor(unsigned id) {
+        if (!terrainReady)
+            return false;
+        if (!actors.initialized) {
+            actors.initialized = actors.pass.init(
+                device, format, actorVertex, actorFragment, contactVertex, contactFragment, sky.dayView(),
+                sky.nightView(), sky.skySampler(), terrain.shadowView(), terrain.shadowSampler());
+        }
+        return actors.initialized && actors.install(id);
+    }
     bool propsReady = false;
     wild::webgpu::WaterPass water;
     bool waterReady = false;
@@ -316,6 +332,7 @@ struct Screen {
                    (sky.encode(encoder, *scene) &&
                     (!vp || (terrain.encode(encoder, *scene, vp) &&
                              (!propsReady || objects.encode(encoder, *scene, vp)) &&
+                             actors.encode(encoder, *scene, vp) &&
                              (!waterReady || water.encode(encoder, *scene, vp)))));
         });
         if (target)
@@ -324,6 +341,7 @@ struct Screen {
         return drawn;
     }
     ~Screen() {
+        actors.pass.release();
         objects.release();
         water.release();
         terrain.release();
@@ -422,10 +440,38 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
         screen->staging.resize(size);
     return screen->staging.data();
 }
+EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, double elapsed) {
+    if (!screen || !screen->terrainReady || !size || size > screen->staging.size())
+        return 0;
+    return screen->actors.publish(screen->staging.data(), size, elapsed,
+                                  [](float x, float z) { return screen->heightAt(x, z); });
+}
+EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
+EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.missing() : -1; }
+EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveActor(unsigned n) {
+    return screen ? screen->actors.reserve(n) : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int wildInstallActor(unsigned id) { return screen && screen->installActor(id); }
 EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->place(size) : -1; }
 EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
 #ifdef WILD_WEB_PROBE
+EMSCRIPTEN_KEEPALIVE unsigned wildActorDraws() { return screen ? screen->actors.draws() : 0; }
+// QA can hold a camera fixed on a published subject, including the comparison without actors.
+EMSCRIPTEN_KEEPALIVE int wildFrameSubject(int on) {
+    if (!screen)
+        return 0;
+    if (on) {
+        const auto *actor = screen->actors.target();
+        if (!actor)
+            return 0;
+        screen->subject[0] = actor->x;
+        screen->subject[1] = actor->y + .85f;
+        screen->subject[2] = actor->z;
+    }
+    screen->closeup = on != 0;
+    return 1;
+}
 EMSCRIPTEN_KEEPALIVE unsigned wildPlacementStat(unsigned field) {
     if (!screen)
         return 0;
@@ -460,8 +506,15 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     float vp[16];
     if (screen->terrainReady) {
         const auto *focus = screen->focus;
+        float distance = 38;
+#ifdef WILD_WEB_PROBE
+        if (screen->closeup) {
+            focus = screen->subject;
+            distance = 5.f;
+        }
+#endif
         if (!wild::worldView(focus[0], focus[1], focus[2], std::atan2(-x, -z),
-                             std::atan2(-y, std::hypot(x, z)), 38, width, height, scene, vp))
+                             std::atan2(-y, std::hypot(x, z)), distance, width, height, scene, vp))
             return 0;
         scene.visual[0] = float(time);
         if (screen->shadowsReady)

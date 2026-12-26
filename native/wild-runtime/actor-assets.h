@@ -83,23 +83,15 @@ struct ActorPackage {
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
-inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
-                             ActorUpload &upload, std::string &error) {
+// Both hosts transfer ownership of the complete file here. The validated
+// vertex, index, image and palette slices borrow it until GPU upload.
+inline bool decodeActorPackage(const std::string &model, ActorUpload source, ActorPackage &out,
+                               ActorUpload &upload, std::string &error) {
     try {
-        std::ifstream input(path, std::ios::binary | std::ios::ate);
-        if (!input)
-            throw std::runtime_error("No se pudo abrir " + path.u8string());
-        auto size = input.tellg();
-        if (size < 16 || uint64_t(size) > 512ull * 1024 * 1024)
-            throw std::runtime_error("Tamaño WGA inválido");
-        ActorUpload source;
-        const size_t length = size_t(size);
-        source.file.reset(new uint8_t[length]);
-        source.fileLength = length;
+        const size_t length = source.fileLength;
         auto *bytes = source.file.get();
-        input.seekg(0);
-        if (!input.read(reinterpret_cast<char *>(bytes), std::streamsize(length)))
-            throw std::runtime_error("WGA truncado");
+        if (!bytes || length < 16 || length > 512ull * 1024 * 1024)
+            throw std::runtime_error("Tamaño WGA inválido");
         auto word = [&](size_t p) {
             return uint32_t(bytes[p]) | (uint32_t(bytes[p + 1]) << 8) | (uint32_t(bytes[p + 2]) << 16) |
                    (uint32_t(bytes[p + 3]) << 24);
@@ -111,7 +103,7 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
             payload != (uint64_t(16) + jsonSize + 15) / 16 * 16 || payload > length)
             throw std::runtime_error("Índice WGA inválido");
         auto json = nlohmann::json::parse(bytes + 16, bytes + 16 + jsonSize);
-        if (json.at("id").get<std::string>() != path.stem().u8string())
+        if (json.at("id").get<std::string>() != model)
             throw std::runtime_error("Identidad WGA no coincide");
         auto region = [&](uint64_t off, uint64_t len) -> const uint8_t * {
             if (off > length - payload || len > length - payload - off)
@@ -403,6 +395,30 @@ inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &ou
         upload = std::move(source);
         out = std::move(p);
         return true;
+    } catch (const std::exception &e) {
+        error = e.what();
+        return false;
+    }
+}
+
+inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
+                             ActorUpload &upload, std::string &error) {
+    try {
+        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        if (!input)
+            throw std::runtime_error("No se pudo abrir " + path.u8string());
+        auto size = input.tellg();
+        if (size < 16 || uint64_t(size) > 512ull * 1024 * 1024)
+            throw std::runtime_error("Tamaño WGA inválido");
+        ActorUpload source;
+        const size_t length = size_t(size);
+        source.file.reset(new uint8_t[length]);
+        source.fileLength = length;
+        auto *bytes = source.file.get();
+        input.seekg(0);
+        if (!input.read(reinterpret_cast<char *>(bytes), std::streamsize(length)))
+            throw std::runtime_error("WGA truncado");
+        return decodeActorPackage(path.stem().u8string(), std::move(source), out, upload, error);
     } catch (const std::exception &e) {
         error = e.what();
         return false;

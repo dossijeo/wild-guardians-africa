@@ -7,10 +7,13 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
+const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
+for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog'])
+  files.set('/actors/'+id+'.wga',path.join(actors,id+'.wga'));
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -36,7 +39,7 @@ const server = http.createServer((req, res) => {
   const file = files.get(req.url);
   res.writeHead(
       200,
-      {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store'});
+      {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length':fs.statSync(file).size, 'Cache-Control': 'no-store'});
   fs.createReadStream(file).pipe(res);
 });
 async function night() {
@@ -79,7 +82,7 @@ async function night() {
          !(r.advanceAck.inputSecondsConsumed > 0 && r.advanceAck.inputSecondsConsumed <= command.seconds)))
       throw Error('advance receipt');
     // The test caller drives commands independently, even during recovery.
-    if (command.action !== 'advance' || !r.impactOwners.rows.length) hud.publish(r, 1280, 720);
+    hud.publish(r, 1280, 720);
     return r;
   }
   try {
@@ -152,6 +155,27 @@ async function night() {
     const initialPixels = await check(start, 1280, 720);
     if (initialPixels.patch === landscape.patch) throw Error('Static ground lighting');
     if (window.captureGround) await window.captureGround('raid');
+    // Compare the same camera and light with and without the confirmed actors.
+    // These controls never submit state back to the worker.
+    hud.startActors();
+    async function subject(state, label) {
+      hud.publish(state,1280,720);
+      const loaded=await hud.settleActors();
+      await hud.settlePlacement();
+      hud.frameSubject(true);
+      const daylight={...state,time:120};
+      const off=await check({...daylight,actors:[]},1280,720);
+      if(hud.actorDraws()!==0)throw Error('Retained actors after withdrawal');
+      const on=await check(daylight,1280,720);
+      const meshes=hud.actorDraws();
+      if(!meshes || on.lower===off.lower)throw Error('Missing '+label+' on screen');
+      if(window.captureGround)await window.captureGround(label);
+      hud.frameSubject(false);
+      return {...loaded,meshes,without:off.lower,with:on.lower};
+    }
+    const beast=await subject(start,'beast');
+    const withActors=await check(start,1280,720);
+    if(window.captureGround)await window.captureGround('actors');
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
     let r = await send({action: 'attack', targetId}), seen = false, released = false;
@@ -168,7 +192,7 @@ async function night() {
     if (!released || !bytes) throw Error('impact incomplete');
     const saved = await send({action: 'save'});
     if (!saved.save || saved.elapsed !== r.elapsed) throw Error('invalid checkpoint');
-    async function finish(r) {
+    async function finish(r, keepOpen=false) {
       for (let i = 0; i < 1200 && !r.hiring; i++) {
         if (r.result || r.pauses.length) throw Error('unexpected end');
         const prev = r.elapsed;
@@ -177,7 +201,7 @@ async function night() {
       }
       if (!r.hiring || r.raid || r.nights !== start.nights + 1 || r.day !== start.day + 1)
         throw Error('no dawn');
-      await send({action: 'close'});
+      if(!keepOpen)await send({action: 'close'});
       return r;
     }
     const original = await finish(r), commands = seq;
@@ -195,7 +219,7 @@ async function night() {
     if (previous === session) throw Error('reused session');
     for (const key of ['day', 'nights', 'time', 'elapsed', 'money', 'energy', 'raid'])
       if (JSON.stringify(restored[key]) !== JSON.stringify(saved[key])) throw Error('restore ' + key);
-    const resumed = await finish(restored);
+    const resumed = await finish(restored,true);
     await hud.settlePlacement();
     const replay = await check(resumed, 1280, 720);
     if (replay.hash !== finalPixels.hash) throw Error('Different HUD after resume');
@@ -209,6 +233,18 @@ async function night() {
     if (hidden.count >= cropsOff.count || hidden.suns !== cropsOff.suns + 1 ||
         full.suns !== hidden.suns + 1 || full.pages !== base.pages || full.count !== base.count ||
         hidden.lower === full.lower || full.lower !== base.lower) throw Error('Structure delta');
+    const crew=[0,0,0,1];
+    let morning=await send({action:'hire',crew});
+    if(morning.hiring||morning.note)throw Error('Hire: '+morning.note+' money='+morning.money);
+    for(let i=0;i<60&&!morning.actors.length;++i)
+      morning=await send({action:'advance',requestId:++requestId,seconds:.25});
+    if(!morning.actors.length)throw Error('No worker after hiring');
+    const workerView=await subject(morning,'worker');
+    const moved=await send({action:'advance',requestId:++requestId,seconds:.25});
+    if(moved.elapsed<=morning.elapsed)throw Error('Worker time stalled');
+    if(!moved.actors.length)throw Error('Missing second worker pose');
+    await subject(moved,'worker-next');
+    await send({action:'close'});
     const draws = await window.presentation.finish();
     if (resumed.day !== original.day || resumed.nights !== original.nights ||
         resumed.result !== original.result)
@@ -221,6 +257,7 @@ async function night() {
       objects,
       placement,
       live: {before, dawn, cropsOff, hidden, full},
+      actors: {beast, workerView, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],
@@ -247,7 +284,7 @@ async function run() {
     console.log('browser', browser.version());
     const page = await browser.newPage(), errors = [];
     page.on('console', m => {
-      if (m.type() === 'error') errors.push(m.text());
+      if (m.type() === 'error') {errors.push(m.text());console.error(m.text());}
     });
     page.on('pageerror', e => {
       errors.push(e.message);
@@ -261,7 +298,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

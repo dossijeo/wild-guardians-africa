@@ -1,0 +1,227 @@
+#pragma once
+#include "actor-assets.h"
+#include "actor-uniform.h"
+#include "world-frame.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string>
+namespace wild::actors {
+inline bool personModel(const std::string &m) noexcept {
+    return m == "olderMale" || m == "olderFemale" || m == "youngMale" || m == "youngFemale";
+}
+inline float contactRadius(const std::string &model) noexcept {
+    if (personModel(model))
+        return .45f;
+    if (model == "warthog")
+        return 1.1f;
+    if (model == "hyena")
+        return .9f;
+    if (model == "buffalo")
+        return .97f;
+    if (model == "lion")
+        return .85f;
+    return 1.55f;
+}
+inline const ActorClip *actorClip(const ActorPackage &asset, const std::string &model,
+                                  const std::string &requested) {
+    auto find = [&](const auto &name) -> const ActorClip * {
+        for (const auto &clip : asset.clips)
+            if (clip.name == name)
+                return &clip;
+        return nullptr;
+    };
+    if (const auto *exact = find(requested))
+        return exact;
+    const bool person = personModel(model);
+    if (requested == "walk")
+        return find(person ? "Walk_Skip" : "Walking");
+    if (requested == "run")
+        return find(person ? "Run" : "Running");
+    if (requested == "idle")
+        return find(person ? "Idle" : "Walking");
+    if (requested == "plant")
+        return find("Plant");
+    if (requested == "harvest")
+        return find("Harvest");
+    if (requested == "carry")
+        return find("Carry_Crate");
+    if (requested == "water")
+        return find("Water");
+    if (requested == "fall")
+        return find("Fall");
+    if (requested == "getup")
+        return find("Worker_GetUp");
+    if (requested == "alert")
+        return find("Alert");
+    if (requested == "attack")
+        return find("Charged_Upward_Slash");
+    if (requested == "Dig")
+        return find("Harvest");
+    return nullptr;
+}
+struct Sample {
+    const ActorPackage *asset = nullptr;
+    const WorldActor *actor = nullptr;
+    const ActorClip *clip = nullptr;
+    Uint32 a = 0, b = 0, lo = 0, hi = 0, stride = 0;
+    float fraction = 0, layer = 0;
+    bool person = false;
+};
+inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out) {
+    if (asset.clips.empty() || !std::isfinite(entity.time) || entity.time < 0 ||
+        !std::isfinite(entity.recoveryExit) || entity.recoveryExit < 0 || entity.recoveryExit > 1)
+        return false;
+    const bool live = entity.motionId || !entity.bones.empty();
+    const auto *clip = live ? &asset.clips.front() : actorClip(asset, entity.model, entity.clip);
+    if (!clip || clip->frames < 2 || clip->times.size() != clip->frames || !clip->layers ||
+        !std::isfinite(clip->duration) || clip->duration <= 0)
+        return false;
+    const bool person = personModel(entity.model);
+    double time = entity.clip == "idle" && !person ? 0. : double(entity.time);
+    time = clip->loop ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+    if (clip->name == "Idle" && entity.recoveryExit > 0) {
+        const double x = entity.recoveryExit;
+        time *= 1 - x * x * (3 - 2 * x);
+    }
+    const auto next = std::upper_bound(clip->times.begin(), clip->times.end(), time);
+    const std::size_t a = next == clip->times.begin()
+                              ? 0
+                              : std::min<std::size_t>(std::size_t(next - clip->times.begin() - 1),
+                                                      clip->frames - 2),
+                      b = a + 1;
+    const double span = clip->times[b] - clip->times[a];
+    if (!std::isfinite(time) || !std::isfinite(span) || span <= 0)
+        return false;
+    const std::uint64_t stride = (std::uint64_t(clip->bones.size()) + clip->attachments.size()) * 4;
+    const float layer = entity.recoveryExit * float(clip->layers - 1);
+    const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
+    if (stride > UINT32_MAX ||
+        std::uint64_t(clip->baseFloat4) + (std::uint64_t(hi) * clip->frames + b) * stride > UINT32_MAX)
+        return false;
+    out = {&asset,
+           &entity,
+           clip,
+           Uint32(a),
+           Uint32(b),
+           lo,
+           hi,
+           Uint32(stride),
+           float(std::clamp((time - clip->times[a]) / span, 0., 1.)),
+           layer - float(lo),
+           person};
+    return true;
+}
+// The sample borrows both inputs. Live palettes use the same material and bind transform.
+inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const Sample &s,
+                     const ActorMesh &mesh, Pose &out, Material &outMaterial, int lashSkin = -1,
+                     int lashLids = -1, bool srgb = false, bool portrait = false, Uint32 liveOffset = 0) {
+    const bool live = entity.motionId || !entity.bones.empty();
+    if (s.asset != &asset || s.actor != &entity || !s.clip || mesh.material >= asset.materials.size())
+        return false;
+    for (float v : {entity.x, entity.y, entity.z, entity.yaw, entity.scale, entity.glance, entity.lift,
+                    entity.restTurn, entity.restTilt, entity.torsoTurn, entity.torsoTilt, entity.blink,
+                    entity.gazeX, entity.gazeY, entity.smile, entity.mouth})
+        if (!std::isfinite(v))
+            return false;
+    if (entity.scale <= 0)
+        return false;
+    const auto &clip = *s.clip;
+    Uint32 attachment = 0;
+    if (!mesh.rigged) {
+        if (live)
+            return false;
+        auto found = std::find(clip.attachments.begin(), clip.attachments.end(), mesh.attachment);
+        if (found == clip.attachments.end())
+            return false;
+        attachment = Uint32(clip.bones.size() + std::size_t(found - clip.attachments.begin()));
+    }
+    Pose pose{};
+    std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
+    pose.placement[0] = entity.x;
+    pose.placement[1] = entity.y + (s.person ? .025f : 0.f);
+    pose.placement[2] = entity.z;
+    pose.placement[3] = entity.scale;
+    const float attention = std::clamp(std::abs(entity.glance) * 3.f + std::abs(entity.lift) * 5.f, 0.f, 1.f),
+                turn = entity.glance + (1 - attention) * entity.restTurn,
+                tilt = entity.lift + (1 - attention) * entity.restTilt;
+    pose.timing[3] = portrait ? 1.f : 0.f;
+    if (!live && !portrait && s.person && entity.clip == "idle" && mesh.rigged && (turn || tilt) &&
+        asset.neckPivot[3]) {
+        std::copy(asset.neckPivot.begin(), asset.neckPivot.end(), pose.neckPivot);
+        std::copy(asset.lookJoints.begin(), asset.lookJoints.end(), pose.lookJoints);
+        std::memcpy(&pose.offsets2[2], &turn, sizeof(float));
+        std::memcpy(&pose.offsets2[3], &tilt, sizeof(float));
+        pose.upperBody = asset.upperBody;
+        pose.lowerSpine = asset.lowerSpine;
+        pose.torsoTurn = entity.torsoTurn + (1 - attention) * entity.restTurn * .24f;
+        pose.torsoTilt = entity.torsoTilt + (1 - attention) * entity.restTilt * .32f;
+    }
+    if (int(mesh.material) == lashSkin || int(mesh.material) == lashLids) {
+        const float blink = live || portrait ? 0.f : std::clamp(entity.blink, 0.f, 1.f);
+        pose.pad = (1.f + blink) * (int(mesh.material) == lashLids ? -1.f : 1.f);
+    }
+    pose.timing[0] = entity.yaw;
+    pose.timing[1] = s.fraction;
+    pose.timing[2] = s.layer;
+    pose.offsets[0] = clip.baseFloat4 + (s.lo * clip.frames + s.a) * s.stride;
+    pose.offsets[1] = clip.baseFloat4 + (s.lo * clip.frames + s.b) * s.stride;
+    pose.offsets[2] = mesh.rigged ? 0 : 1;
+    pose.offsets[3] = attachment;
+    const float spanY = asset.eyeY - asset.mouthY;
+    if (s.person && mesh.rigged && entity.faceTraits && asset.mouthY > 0 && spanY > .09f && spanY < .3f) {
+        pose.faceTraits = entity.faceTraits;
+        for (Uint32 joint : asset.lookJoints)
+            if (joint < 32)
+                pose.faceJoints |= 1u << joint;
+        pose.mouthY = asset.mouthY;
+        pose.invFaceHeight = 1.f / spanY;
+        if (!live && !mesh.blinkOffset) {
+            std::copy(asset.eyeCentre.begin(), asset.eyeCentre.end(), pose.eye);
+            pose.gaze[0] = entity.gazeX * (1 - entity.blink);
+            pose.gaze[1] = entity.gazeY * (1 - entity.blink);
+            pose.smile = entity.smile;
+            if (mesh.mouthOffset && entity.mouth > 0) {
+                pose.offsets[3] = mesh.mouthOffset;
+                pose.mouth = std::min(entity.mouth, .6f);
+            }
+        }
+    }
+    if (!live && !portrait && s.person && mesh.rigged && mesh.blinkOffset && entity.blink > 0) {
+        pose.offsets[3] = mesh.blinkOffset;
+        pose.timing[3] = -std::min(1.f, entity.blink);
+    }
+    pose.offsets2[0] = clip.baseFloat4 + (s.hi * clip.frames + s.a) * s.stride;
+    pose.offsets2[1] = clip.baseFloat4 + (s.hi * clip.frames + s.b) * s.stride;
+    const auto &mat = asset.materials[mesh.material];
+    Material material{};
+    std::copy(mat.color.begin(), mat.color.end(), material.color);
+    material.surface[0] = mat.doubleSided ? 1.f : 0.f;
+    material.surface[1] = mat.normalScale;
+    material.surface[2] = float(mat.alpha);
+    material.surface[3] = mat.cutoff;
+    material.pbr[0] = mat.metallic;
+    material.pbr[1] = mat.roughness;
+    material.pbr[2] = srgb ? 0.f : 1.f;
+    material.pbr[3] = s.person ? 1.f : 0.f;
+    if (live) {
+        pose.timing[1] = pose.timing[2] = 0;
+        pose.offsets[0] = pose.offsets[1] = pose.offsets2[0] = pose.offsets2[1] = liveOffset;
+    }
+    if (entity.model == "guardian") {
+        material.pbr[0] = entity.time;
+        material.pbr[1] = entity.y;
+        material.pbr[3] = portrait                         ? 6.f
+                          : entity.clip == "Tutorial_Idle" ? 7.f
+                          : entity.clip == "Spell_Attack"  ? 2.f
+                          : entity.clip == "Spell_Shield"  ? 3.f
+                          : entity.clip == "Spell_Grow"    ? 4.f
+                                                           : 5.f;
+    }
+    out = pose;
+    outMaterial = material;
+    return true;
+}
+} // namespace wild::actors

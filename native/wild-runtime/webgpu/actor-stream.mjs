@@ -1,0 +1,108 @@
+// Load only the models referenced by the latest published actor list. The
+// simulation never waits for a fetch or for this presenter's WASM instance.
+export function actorStream(module, refresh, request = fetch) {
+  const cancel = new AbortController(), encoder = new TextEncoder();
+  const maxBytes = 96 * 1024 * 1024;
+  let latest, active, failure, closed = false, started = false, bytes = 0, models = 0;
+  function submit() {
+    if (!latest) return;
+    const {rows, elapsed} = latest;
+    latest = null;
+    const text = JSON.stringify(rows);
+    const capacity = Math.min(8 * 1024 * 1024, 3 * text.length);
+    const ptr = module._wildPlacementBuffer(capacity);
+    if (!ptr) throw Error('Actor staging unavailable');
+    const encoded = encoder.encodeInto(text, module.HEAPU8.subarray(ptr, ptr + capacity));
+    if (encoded.read !== text.length || !module._wildActors(encoded.written, elapsed))
+      throw Error('Invalid actor publication');
+  }
+  async function load(id) {
+    const name = module.UTF8ToString(module._wildActorName(id));
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid model id');
+    const response =
+        await request(new URL('./actors/' + name + '.wga', import.meta.url), {signal: cancel.signal});
+    if (closed) return;
+    if (!response.ok) throw Error('Actor HTTP ' + response.status + ' ' + name);
+    const len = Number(response.headers.get('Content-Length'));
+    if (len > maxBytes) throw Error('Actor file size ' + name);
+    let ptr, size = 0;
+    // Uncompressed responses can stream directly into the WGA owner. Never
+    // retain a WASM typed view across awaits, which may grow the heap.
+    if (response.body && !response.headers.get('Content-Encoding') && Number.isSafeInteger(len) &&
+        len >= 16) {
+      ptr = module._wildReserveActor(len);
+      if (!ptr) throw Error('Actor allocation ' + name);
+      const reader = response.body.getReader();
+      try {
+        while (!closed) {
+          const {value, done} = await reader.read();
+          if (done || closed) break;
+          if (value.byteLength > len - size) throw Error('Actor length ' + name);
+          module.HEAPU8.set(value, ptr + size);
+          size += value.byteLength;
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (closed) return;
+      if (size !== len) throw Error('Truncated actor ' + name);
+    } else {
+      const data = await response.arrayBuffer();
+      if (closed) return;
+      size = data.byteLength;
+      if (size > maxBytes || !(ptr = module._wildReserveActor(size))) throw Error('Actor allocation ' + name);
+      module.HEAPU8.set(new Uint8Array(data), ptr);
+    }
+    submit();
+    if (!module._wildInstallActor(id)) throw Error('Cannot install model ' + name);
+    ++models;
+    bytes += size;
+  }
+  function present() {
+    if (closed || !started) return;
+    if (failure) throw failure;
+    submit();
+    if (active) return;
+    const id = module._wildMissingActor();
+    if (id < 0) return;
+    active = load(id)
+                 .catch(error => {
+                   if (!closed) failure = error;
+                 })
+                 .finally(() => {
+                   active = null;
+                   if (!closed) refresh();
+                 });
+  }
+  return {
+    start() {
+      if (closed || started) throw Error('Invalid actor session');
+      started = true;
+      refresh();
+    },
+    publish({actors, elapsed, impactOwners}) {
+      if (!started || closed || !actors) return;
+      // Body matrices remain with the impact owner. Do not replay a stale
+      // gait over an animal that currently has a physics-owned pose.
+      const hidden = impactOwners?.rows;
+      const rows = hidden?.length ?
+          actors.filter(a => !hidden.some(row => row.id === (Array.isArray(a) ? a[0] : a.id))) :
+          actors;
+      latest = {rows, elapsed};
+    },
+    present,
+    async settle() {
+      while (!closed) {
+        present();
+        if (!active) return {models, bytes};
+        await active;
+      }
+      return false;
+    },
+    close() {
+      closed = true;
+      latest = null;
+      cancel.abort();
+    }
+  };
+}

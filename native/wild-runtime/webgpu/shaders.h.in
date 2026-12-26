@@ -9,3 +9,7 @@ constexpr char waterFragment[] = R"wgsl(@waterPS@)wgsl";
 constexpr char propVertex[] = R"wgsl(@virtualPropVS@)wgsl";
 constexpr char propFragment[] = R"wgsl(@propPS@)wgsl";
 constexpr char sunFragment[] = R"wgsl(@sunPS@)wgsl";
+constexpr char actorVertex[] = R"wgsl(@actorVS@)wgsl";
+constexpr char actorFragment[] = R"wgsl(@actorPS@)wgsl";
+constexpr char contactVertex[] = R"wgsl(@shadowVS@)wgsl";
+constexpr char contactFragment[] = R"wgsl(@shadowPS@)wgsl";

@@ -8,7 +8,7 @@ El adaptador admite el subconjunto de estados implementado explícitamente. Rech
 
 La cabecera de partida usa la misma función C++ de Wild UI que en Windows para el reloj, el saldo y el día. El empaquetador extrae las tres placas, el blanco y los glifos del atlas nativo. Conserva sus métricas y vuelve a colocar los recortes para evitar descargar los menús y las ilustraciones de las demás pantallas.
 
-`hud.mjs` recibe valores confirmados con `publish(estado, ancho, alto, inglés)`. Conserva únicamente el último día, hora, saldo y parámetros de pantalla hasta el siguiente cuadro del navegador. La campaña sigue en su worker, incluso si se omite un dibujo. `ui-pass.h` conserva la textura, el sampler y el pipeline, amplía el búfer de vértices cuando se agota y reemplaza la profundidad cuando cambia el tamaño. El HUD puede aparecer antes de las panorámicas. `loadSky()` solicita los archivos de día y noche en serie y al terminar solicita un nuevo cuadro aunque la simulación esté parada. Los dos mapas originales RGBA8 sRGB de 2048 × 1024 ocupan 16 MiB de datos. Se libera la reserva temporal de WASM después del envío, aunque el tamaño de la memoria lineal puede conservar su máximo. Quedan los personajes y el resto de la interfaz.
+`hud.mjs` recibe valores confirmados con `publish(estado, ancho, alto, inglés)`. Conserva únicamente el último día, hora, saldo y parámetros de pantalla hasta el siguiente cuadro del navegador. La campaña sigue en su worker, incluso si se omite un dibujo. `ui-pass.h` conserva la textura, el sampler y el pipeline, amplía el búfer de vértices cuando se agota y reemplaza la profundidad cuando cambia el tamaño. El HUD puede aparecer antes de las panorámicas. `loadSky()` solicita los archivos de día y noche en serie y al terminar solicita un nuevo cuadro aunque la simulación esté parada. Los dos mapas originales RGBA8 sRGB de 2048 × 1024 ocupan 16 MiB de datos. Se libera la reserva temporal de WASM después del envío, aunque el tamaño de la memoria lineal puede conservar su máximo. Queda el resto de la interfaz.
 
 ## Primera superficie de campaña
 
@@ -30,7 +30,7 @@ Después de `await hud.loadTerrain(ground)`, llamar a `await hud.loadProps(groun
 
 El empaquetador conserva las 20 mallas y sus atlas sin la textura de suelo ya entregada. El lector valida las vistas prestadas sobre el bloque WGL1 antes de la subida. La cadena de mipmaps usa memoria temporal reutilizable del tamaño del primer nivel reducido. El adaptador enlaza el descriptor SDL_GPU de `prop-pipeline.h` con los programas `virtualPropVS` y `propPS` generados desde HLSL. Dibuja instancias por malla en el mismo pase de terreno, antes del agua. Las instancias están en un búfer de almacenamiento y el atributo de selección proporciona sus índices absolutos.
 
-Este control usa la geometría fuente y una selección estática para verificar la ruta gráfica. Todavía no ejecuta la selección indirecta de Wild Virtual Geometry, ni actualiza la residencia o las supresiones posteriores. Faltan la hierba densa y los personajes. La verificación compara una cámara fija antes y después de incorporar los objetos. Con `WILD_HUD_PNG` se conservan las imágenes `.ground-day.png`, `.ground-objects.png` y `.ground-raid.png`.
+Este control usa la geometría fuente y una selección estática para verificar la ruta gráfica. Todavía no ejecuta la selección indirecta de Wild Virtual Geometry, ni actualiza la residencia o las supresiones posteriores. Falta la hierba densa. La verificación compara una cámara fija antes y después de incorporar los objetos. Con `WILD_HUD_PNG` se conservan las imágenes `.ground-day.png`, `.ground-objects.png` y `.ground-raid.png`.
 
 ### Asentamiento y sombras solares
 
@@ -39,6 +39,14 @@ Tras cargar los objetos, llamar a `await hud.loadPlacement(ground, start.placed)
 El empaquetador agrupa las mallas por atlas. Genera `placement-map.inc` y los archivos `placedN.wgl` para descargar solo las páginas necesarias, una por vez. La vista puede seguir dibujándose mientras llegan los archivos. Los grupos de mallas comparten los pipelines, el sampler y las cargas de cámara y escena. Se conservan las alturas del terreno inicial para colocar los objetos posteriores. La página recibe identificadores de malla estables, incluso para los modelos sin instancias visibles en ese momento. Al cambiar una página se reescriben sus instancias agrupadas por malla. Los búferes crecen por potencias de dos. Las páginas quedan residentes hasta cerrar la superficie. La última vista completa permanece visible mientras llega una página nueva. Un cierre cancela las peticiones y descarta las respuestas tardías.
 
 El pase solar reutiliza los búferes de objetos y dibuja con `virtualPropVS` y `sunPS` sobre una textura D32 de 2048 × 2048 (16 MiB). La cola ordena este envío antes del siguiente cuadro sin esperar en CPU. Windows y WASM comparten el cálculo de la matriz solar y hasta doce luces de entrada en `world-sun.h`. Como en SDL3, el mapa solar se vuelve a dibujar al cambiar las estructuras. Las variaciones de cultivo por sí solas conservan el mapa anterior, por lo que su sombra puede quedar desactualizada hasta el próximo cambio de estructura. El verificador compara la zona bajo la cabecera con la cámara y el reloj fijos, primero al añadir el asentamiento y luego al activar las sombras. Las capturas opcionales llevan los sufijos `.ground-village.png` y `.ground-sun.png`. El control detecta diferencias, sin atribuirlas a cada malla por separado.
+
+### Actores por demanda
+
+Tras preparar terreno, objetos y luz, llamar a `hud.startActors()` una vez y entregar la vista actual a `hud.publish`. En cada cuadro se consume la publicación más reciente. Solo se solicita un WGA a la vez. La descarga de tamaño conocido escribe en la reserva de WASM sin guardar una vista de memoria entre lecturas. El resto de la escena puede seguir dibujándose durante la descarga. El cierre cancela las solicitudes pendientes. La prueba espera a `hud.settleActors()` para las capturas.
+
+Windows y el navegador comparten el lector de WGA, la preparación de mallas, los tiempos y capas de animación, los uniformes y los descriptores SDL_GPU. Los shaders de personajes y sombras de contacto proceden de `shaders/world.hlsl`. Las matrices de los clips y los materiales quedan en la GPU. Las poses y materiales de cada vista se agrupan en páginas reutilizables de 64 dibujos, con una escritura por página al renovar la vista. Los cambios de cámara reutilizan estas páginas.
+
+El catálogo incluye cuatro perfiles de granjero y cinco especies. Se omite al animal mientras su postura pertenece a la física, hasta conectar el bloque binario de WGP1. Faltan también el guardián, la actuación completa, los niveles de textura y la expulsión de modelos. La preparación y la subida al terminar una descarga todavía son síncronas. La prueba compara el mismo encuadre con y sin personajes para comprobar visibilidad. No mide la fluidez.
 
 ## Compilación
 
@@ -50,6 +58,7 @@ emcmake cmake -S webgpu -B "$GPU" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DWILD_JSON_DIR="$JSON_INCLUDE" -DWILD_RULES_DIR="$NATIVE_BUILD/generated" \
   -DWILD_UI_ATLAS="$NATIVE_BUILD/bin/Release/wild-ui.wgu"
 cmake --build "$GPU"
+cmake --build "$GPU" --target wild-webgpu-actors
 ```
 
 Para la simulación, usar el directorio de compilación nativo con sus cabeceras de movimiento generadas, y un directorio de salida web nuevo. El primer bloque usa el compilador Emscripten y el segundo usa el compilador de escritorio. Los scripts de empaquetado y el servidor local de pruebas usan Node en desarrollo. En el navegador solo se necesitan archivos estáticos con tipos MIME de módulos JS y WebAssembly, servidos por HTTPS o localhost.
@@ -60,11 +69,13 @@ emcmake cmake -S campaign-physics -B "$PHYSICS" -G Ninja -DCMAKE_BUILD_TYPE=Rele
 cmake --build "$PHYSICS" --target wild-campaign-worker
 cmake -S . -B "$NATIVE_BUILD" -DWILD_CAMPAIGN_WASM_DIR="$PHYSICS" -DWILD_WEB_CAMPAIGN_DIR="$WEB"
 cmake --build "$NATIVE_BUILD" --target wild-web-campaign
-node --test webgpu/placement-stream-test.mjs
+node --test webgpu/placement-stream-test.mjs webgpu/actor-stream-test.mjs
 node webgpu/verify.cjs "$GPU" "$WEB" "$NATIVE_BUILD/raid-motion.json" "$PLAYWRIGHT_CORE" msedge
 ```
 
-`PLAYWRIGHT_CORE` es la ruta absoluta al módulo de pruebas. El servidor temporal expone exclusivamente los archivos necesarios en loopback. La partida de prueba con incursión activa queda fuera del paquete. Para integrar en otro sitio conservar las rutas relativas de los archivos de `$WEB` y servir únicamente `index.html`, `hud.mjs`, `placement-stream.mjs`, `hud.wgu`, `sky-day.rgba`, `sky-night.rgba`, `water-slope.rgba`, `environment-day.rgba`, `environment-night.rgba`, `groundN.rgba` y `propsN.wgl` para N de 0 a 5, los paquetes `placedN.wgl` generados, `wild-webgpu.js` y `wild-webgpu.wasm` del directorio gráfico. La página es un banco de validación. Comprueba los colores de un cuadro de prueba y el dibujo de la cabecera en tres resoluciones. El verificador conecta la cabecera a una partida, omite publicaciones durante los impactos, comprueba el cambio al amanecer y compara la misma zona después de reabrir el guardado. La prueba separa un cambio de saldo con cámara fija de los cambios por rotación y noche. Para comparar con el control nativo `checkSky`, definir `WILD_HUD_PNG` con una ruta de captura. Los archivos adicionales de día, noche y giro usan 640 × 360 y los mismos ángulos. Excluir la franja del HUD al comparar. Solo el banco de validación lee píxeles y espera a la cola de la GPU.
+El objetivo `wild-webgpu-actors` copia los nueve WGA de escritorio al subdirectorio `actors/`. Para pruebas locales se puede omitir esa copia si se define `WILD_ACTOR_DIR` con la ruta absoluta de la carpeta de actores de escritorio al ejecutar `verify.cjs`. Servir también `actor-stream.mjs` y los archivos `actors/*.wga` en la página de prueba.
+
+`PLAYWRIGHT_CORE` es la ruta absoluta al módulo de pruebas. El servidor temporal expone exclusivamente los archivos necesarios en loopback. La partida de prueba con incursión activa queda fuera del paquete. Para integrar en otro sitio conservar las rutas relativas de los archivos de `$WEB` y servir únicamente `index.html`, `hud.mjs`, `placement-stream.mjs`, `hud.wgu`, `sky-day.rgba`, `sky-night.rgba`, `water-slope.rgba`, `environment-day.rgba`, `environment-night.rgba`, `groundN.rgba` y `propsN.wgl` para N de 0 a 5, los paquetes `placedN.wgl` generados, `wild-webgpu.js` y `wild-webgpu.wasm` del directorio gráfico. La página es un banco de validación. Comprueba los colores de un cuadro de prueba y el dibujo de la cabecera en tres resoluciones. El verificador conecta la cabecera a una partida, mantiene las publicaciones durante los impactos, comprueba el cambio al amanecer y compara la misma zona después de reabrir el guardado. La prueba separa un cambio de saldo con cámara fija de los cambios por rotación y noche. Para comparar con el control nativo `checkSky`, definir `WILD_HUD_PNG` con una ruta de captura. Los archivos adicionales de día, noche y giro usan 640 × 360 y los mismos ángulos. Excluir la franja del HUD al comparar. Solo el banco de validación lee píxeles y espera a la cola de la GPU.
 
 ## Contrato de campaña
 

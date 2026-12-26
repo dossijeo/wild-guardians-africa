@@ -35,14 +35,16 @@ En Windows x64, extraer el contenido de [mini_racer 0.14.1](https://pypi.org/pro
 
 ```powershell
 cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL" "-DWILD_V8_ROOT=$MR" "-DWILD_CAMPAIGN_APP_DIR=$APP"
-cmake --build "$NATIVE" --target wild-campaign-package wild-v8 wild-v8-session-test wild-v8-campaign-test wild-local-transport-test
-ctest --test-dir "$NATIVE" -R "^wild-(v8-session|v8-campaign|v8-threaded|local-transport)-test$" --output-on-failure
+cmake --build "$NATIVE" --target wild-campaign-package wild-v8 wild-v8-session-test wild-v8-campaign-test wild-local-transport-test wild-v8-repeat-test
+ctest --test-dir "$NATIVE" -R "^wild-(v8-session|v8-campaign|v8-threaded|v8-repeat|local-transport)-test$" --output-on-failure
 node campaign-physics/verify-embedded.cjs "$APP" "$MR"
 node campaign-physics/verify-embedded-test.cjs "$APP" "$MR"
 Copy-Item "$NATIVE/wild-v8.exe","$NATIVE/mini_racer.dll" -Destination $LOCAL
 node campaign-physics/receipt-night.cjs "$LOCAL" "$LOCAL/motion-packs" "$SAVE" --embedded
 & ./tools/measure-night.ps1 -Executable "$APP/wild-campaign-app.exe" -Snapshot "$SAVE" -Destination "$MEASURE"
 ```
+
+En Windows, `wild-v8-repeat-test` reutiliza el transporte para ocho sesiones de la misma incursión. Verifica identidad y secuencia, avanza un segundo en cuatro órdenes y alterna los cierres normales con los que deben recoger un guardado. Mide por separado la espera de la respuesta, el cierre y la memoria del proceso tras cada ciclo. Son muestras puntuales. Los tiempos de espera del guardado no equivalen a tiempos de cuadro.
 
 El anfitrión abre una sesión, recibe órdenes de datos y sirve recursos del paquete local. El puente cubre las estructuras de datos de la campaña. El entorno solo admite temporizadores cancelables de retardo cero mediante microtareas y un subconjunto de las API de cancelación. Usar material de confianza. Pendientes la revisión de dependencias y licencias para distribución, el endurecimiento del proceso y pruebas de larga duración. Para volver al anfitrión anterior hay que limpiar la opción en la caché con `-DWILD_V8_ROOT=`.
 

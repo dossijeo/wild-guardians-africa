@@ -1,0 +1,70 @@
+#pragma once
+#include "actor-assets.h"
+#include "worker-lashes.h"
+#include "worker-ears.h"
+#include "older-rest.h"
+#include "worker-grip.h"
+#include "older-lids.h"
+
+namespace wild::actors {
+// Scratch owns the corrected slices until the upload has consumed them.
+struct Preparation {
+    std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette;
+    wild::acting::LashChart lashes;
+    std::vector<uint8_t> earUV;
+    std::vector<bool> color, normal;
+    int lashSkin = -1, lashLids = -1;
+    void prepare(const std::string &model, ActorPackage &data, ActorUpload &source) {
+        // Missing albedo/normal has a defined identity texture, not an arbitrary
+        // mesh material. Texture copies retain their sRGB/linear interpretation.
+        static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
+        static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
+
+        if (model == "olderMale" || model == "olderFemale") {
+            const bool woman = model == "olderFemale";
+            wild::acting::olderRest(data, source, restPalette, false, woman);
+            wild::acting::olderRest(data, source, waterPalette, true, woman);
+            if (!woman)
+                wild::acting::olderLids(data, source, lidDeltas);
+        }
+
+        if (model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale")
+            wild::acting::closeWorkerIdle(data, source, idlePalette);
+
+        wild::acting::grip::prepare(model, data, source, gripPalette);
+        // The WGA uses scalar roughness and no metal map on these two surfaces.
+        // Reuse that linear slot, with unit roughness restored in the pixel shader.
+
+        if (model == "youngFemale" && lashes.build(data, source)) {
+            const int index = int(source.images.size());
+            lashSkin = lashes.face;
+            lashLids = lashes.lid;
+            data.materials[lashes.face].metallicRoughness = index;
+            data.materials[lashes.lid].metallicRoughness = index;
+            source.images.push_back({Uint32(lashes.width), Uint32(lashes.height), lashes.pixels.data()});
+        }
+
+        if (model == "youngMale")
+            wild::acting::separateEarUV(data, source, earUV);
+        const int white = int(source.images.size());
+        source.images.push_back({1, 1, whitePixel});
+        const int flat = int(source.images.size());
+        source.images.push_back({1, 1, flatPixel});
+        color.resize(source.images.size());
+        normal.resize(source.images.size());
+        for (auto &m : data.materials) {
+            if (m.albedo < 0)
+                m.albedo = white;
+            if (m.normal < 0) {
+                m.normal = flat;
+                m.normalScale = 0;
+            }
+            if (m.metallicRoughness < 0)
+                m.metallicRoughness = white;
+            color[size_t(m.albedo)] = true;
+            normal[size_t(m.normal)] = true;
+            normal[size_t(m.metallicRoughness)] = true;
+        }
+    }
+};
+} // namespace wild::actors

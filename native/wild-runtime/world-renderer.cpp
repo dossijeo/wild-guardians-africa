@@ -12,11 +12,9 @@
 #include "motion/render-palette.h"
 #include "defense-effects.h"
 #include "actor-assets.h"
-#include "worker-lashes.h"
-#include "worker-ears.h"
-#include "older-rest.h"
-#include "worker-grip.h"
-#include "older-lids.h"
+#include "actor-prepare.h"
+#include "actor-sample.h"
+#include "actor-pipeline.h"
 #include "cast-expression.h"
 #include "tutorial-guardian-gestures.h"
 #include "guardian-voice-pose.h"
@@ -280,44 +278,7 @@ ActorGpu::~ActorGpu() {
             SDL_ReleaseGPUTexture(gpu, image.linear);
     }
 }
-const ActorClip *actorClip(const ActorPackage &asset, const std::string &model,
-                           const std::string &requested) {
-    auto find = [&](const std::string &name) -> const ActorClip * {
-        for (const auto &clip : asset.clips)
-            if (clip.name == name)
-                return &clip;
-        return nullptr;
-    };
-    if (auto *exact = find(requested))
-        return exact;
-    const bool person =
-        model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale";
-    if (requested == "walk")
-        return find(person ? "Walk_Skip" : "Walking");
-    if (requested == "run")
-        return find(person ? "Run" : "Running");
-    if (requested == "idle")
-        return find(person ? "Idle" : "Walking");
-    if (requested == "plant")
-        return find("Plant");
-    if (requested == "harvest")
-        return find("Harvest");
-    if (requested == "carry")
-        return find("Carry_Crate");
-    if (requested == "water")
-        return find("Water");
-    if (requested == "fall")
-        return find("Fall");
-    if (requested == "getup")
-        return find("Worker_GetUp");
-    if (requested == "alert")
-        return find("Alert");
-    if (requested == "attack")
-        return find("Charged_Upward_Slash");
-    if (requested == "Dig")
-        return find("Harvest");
-    return nullptr;
-}
+using wild::actors::actorClip;
 bool finite(float v) { return std::isfinite(v); }
 
 bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &terrain,
@@ -1141,16 +1102,10 @@ bool WorldRenderer::Impl::pipelines() {
         wild::terrain::water(surface);
         p.fragment_shader = waterPS;
         water = SDL_CreateGPUGraphicsPipeline(gpu, &p);
-        SDL_GPUVertexBufferDescription sv{};
-        sv.slot = 0;
-        sv.pitch = sizeof(Instance);
-        sv.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
-        const SDL_GPUVertexAttribute sa[] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0},
-                                             {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16}};
+        static_assert(sizeof(Instance) == 32);
+        wild::terrain::contacts(surface);
         p.vertex_shader = shadowVS;
         p.fragment_shader = shadowPS;
-        p.vertex_input_state = {&sv, 1, sa, 2};
-        p.depth_stencil_state.enable_depth_write = false;
         shadows = SDL_CreateGPUGraphicsPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription pv[2]{};
         pv[0].slot = 0;
@@ -1829,50 +1784,22 @@ bool WorldRenderer::Impl::actorPipelines() {
             SDL_ReleaseGPUShader(gpu, ps);
         return false;
     }
-    SDL_GPUColorTargetDescription out{};
-    out.format = format;
-    SDL_GPUVertexBufferDescription vb{};
-    vb.slot = 0;
-    vb.pitch = 60;
-    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[] = {
-        {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0},  {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 12},
-        {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24}, {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_USHORT4, 32},
-        {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 40}, {5, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, 56}};
-    SDL_GPUGraphicsPipelineCreateInfo p{};
-    p.vertex_shader = vs;
-    p.fragment_shader = ps;
-    p.vertex_input_state = {&vb, 1, attrs, 6};
-    p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    p.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-    p.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    p.target_info.color_target_descriptions = &out;
-    p.target_info.num_color_targets = 1;
-    p.target_info.has_depth_stencil_target = true;
-    p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    p.depth_stencil_state.enable_depth_test = true;
-    p.depth_stencil_state.enable_depth_write = true;
-    p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
-    actorOpaque = SDL_CreateGPUGraphicsPipeline(gpu, &p);
-    out.blend_state.enable_blend = true;
-    out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-    out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-    out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-    out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-    p.depth_stencil_state.enable_depth_write = false;
-    actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+    auto opaque = wild::actors::description(format, false);
+    auto blend = wild::actors::description(format, true);
+    for (auto *state : {&opaque.info, &blend.info}) {
+        state->vertex_shader = vs;
+        state->fragment_shader = ps;
+        state->rasterizer_state.enable_depth_clip = false; // Preserve desktop depth clamping.
+    }
+    actorOpaque = SDL_CreateGPUGraphicsPipeline(gpu, &opaque.info);
+    actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &blend.info);
 #ifdef WILD_GUARDIAN_FACE_BANK
     if (actorOpaque && actorBlend) {
         auto *faceVS = createShader(gpu, "speakingVS", SDL_GPU_SHADERSTAGE_VERTEX, 3, 0, 2);
         if (faceVS) {
-            p.vertex_shader = faceVS;
-            speaking[1] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
-            out.blend_state.enable_blend = false;
-            p.depth_stencil_state.enable_depth_write = true;
-            speaking[0] = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+            opaque.info.vertex_shader = blend.info.vertex_shader = faceVS;
+            speaking[1] = SDL_CreateGPUGraphicsPipeline(gpu, &blend.info);
+            speaking[0] = SDL_CreateGPUGraphicsPipeline(gpu, &opaque.info);
             SDL_ReleaseGPUShader(gpu, faceVS);
         }
         if (!speaking[0] || !speaking[1])
@@ -1947,54 +1874,11 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.extraEnd = SDL_GetTicksNS();
 #endif
-    // Missing albedo/normal has a defined identity texture, not an arbitrary
-    // mesh material. Texture copies retain their sRGB/linear interpretation.
-    static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
-    static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
-    std::vector<float> restPalette, waterPalette, lidDeltas;
-    if (model == "olderMale" || model == "olderFemale") {
-        const bool woman = model == "olderFemale";
-        wild::acting::olderRest(data, source, restPalette, false, woman);
-        wild::acting::olderRest(data, source, waterPalette, true, woman);
-        if (!woman) wild::acting::olderLids(data, source, lidDeltas);
-    }
-    std::vector<float> idlePalette;
-    if (model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale")
-        wild::acting::closeWorkerIdle(data, source, idlePalette);
-    std::vector<float> gripPalette;
-    wild::acting::grip::prepare(model, data, source, gripPalette);
-    // The WGA uses scalar roughness and no metal map on these two surfaces.
-    // Reuse that linear slot, with unit roughness restored in the pixel shader.
-    wild::acting::LashChart lashes;
-    if (model == "youngFemale" && lashes.build(data,source)) {
-        const int index = int(source.images.size());
-        asset->lashSkin = lashes.face;
-        asset->lashLids = lashes.lid;
-        data.materials[lashes.face].metallicRoughness = index;
-        data.materials[lashes.lid].metallicRoughness = index;
-        source.images.push_back({lashes.width,lashes.height,lashes.pixels.data()});
-    }
-    std::vector<uint8_t> earUV;
-    if (model == "youngMale")
-        wild::acting::separateEarUV(data, source, earUV);
-    const int white = int(source.images.size());
-    source.images.push_back({1, 1, whitePixel});
-    const int flat = int(source.images.size());
-    source.images.push_back({1, 1, flatPixel});
-    std::vector<bool> color(source.images.size()), normal(source.images.size());
-    for (auto &m : data.materials) {
-        if (m.albedo < 0)
-            m.albedo = white;
-        if (m.normal < 0) {
-            m.normal = flat;
-            m.normalScale = 0;
-        }
-        if (m.metallicRoughness < 0)
-            m.metallicRoughness = white;
-        color[size_t(m.albedo)] = true;
-        normal[size_t(m.normal)] = true;
-        normal[size_t(m.metallicRoughness)] = true;
-    }
+    wild::actors::Preparation prepared;
+    prepared.prepare(model, data, source);
+    asset->lashSkin = prepared.lashSkin;
+    asset->lashLids = prepared.lashLids;
+    const auto &color = prepared.color, &normal = prepared.normal;
     uint64_t total = source.vertices.bytes + source.indices.bytes + source.matrices.bytes;
     for (const auto &img : source.images)
         total += img.size();
@@ -2636,22 +2520,8 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         SDL_SetGPUViewport(pass,&viewport);
     } else if (worldActors.empty())
         return;
-    struct Pose {
-        float bind[16], neckPivot[4];
-        Uint32 lookJoints[4];
-        float placement[4], timing[4];
-        Uint32 offsets[4], offsets2[4];
-        Uint32 upperBody, lowerSpine;
-        float torsoTurn, torsoTilt;
-        Uint32 faceTraits;
-        float mouthY, invFaceHeight;
-        Uint32 faceJoints;
-        float eye[3], mouth;
-        float gaze[2], smile, pad;
-    };
-    struct Material {
-        float color[4], surface[4], pbr[4];
-    };
+    using wild::actors::Pose;
+    using wild::actors::Material;
     for (int transparent = 0; transparent < 2; ++transparent) {
         SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
         const size_t count = portrait ? 1 : visibleActors.size();
@@ -2660,23 +2530,9 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             const auto &entity = portrait ? guide : worldActors[actorIndex];
             auto &asset = *actorAssets.at(entity.model);
             const bool live = entity.motionId || !entity.bones.empty();
-            const auto *clip = live ? &asset.data.clips.front() : actorClip(asset.data, entity.model, entity.clip);
-            const bool person = entity.model == "olderMale" || entity.model == "olderFemale" ||
-                                entity.model == "youngMale" || entity.model == "youngFemale";
-            double time = entity.clip == "idle" && !person ? 0 : double(entity.time);
-            time = clip->loop ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
-            if (clip->name == "Idle" && entity.recoveryExit > 0) {
-                const double x = entity.recoveryExit;
-                time *= 1 - x * x * (3 - 2 * x);
-            }
-            auto next = std::upper_bound(clip->times.begin(), clip->times.end(), time);
-            size_t a = next == clip->times.begin()
-                           ? 0
-                           : std::min<size_t>(size_t(next - clip->times.begin() - 1), clip->frames - 2);
-            size_t b = a + 1;
-            const double span = clip->times[b] - clip->times[a];
-            const float fraction = float(std::clamp((time - clip->times[a]) / span, 0.0, 1.0));
-            const Uint32 stride = Uint32((clip->bones.size() + clip->attachments.size()) * 4);
+            wild::actors::Sample sample;
+            if (!wild::actors::sample(asset.data, entity, sample))
+                continue;
             SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK
             const auto cast = entity.castActing && asset.face && !portrait && !live &&
@@ -2691,110 +2547,18 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             } else
 #endif
                 SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
-            const float attention = std::clamp(std::abs(entity.glance)*3.f + std::abs(entity.lift)*5.f, 0.f, 1.f);
-            const float turn = entity.glance + (1-attention)*entity.restTurn;
-            const float tilt = entity.lift + (1-attention)*entity.restTilt;
+            const bool srgb = format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
+                              format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+            const Uint32 offset = live ? (portrait ? portraitOffset : liveBonesOffsets[actorIndex]) : 0;
             for (const auto &mesh : asset.data.meshes) {
                 const auto &mat = asset.data.materials[mesh.material];
                 if ((mat.alpha == 2) != bool(transparent))
                     continue;
-                Uint32 attachment = 0;
-                if (!mesh.rigged) {
-                    if (live)
-                        continue; // la paleta física de animales no incluye accesorios
-                    auto found =
-                        std::find(clip->attachments.begin(), clip->attachments.end(), mesh.attachment);
-                    if (found == clip->attachments.end())
-                        continue;
-                    attachment = Uint32(clip->bones.size() + size_t(found - clip->attachments.begin()));
-                }
-                Pose pose{};
-                std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
-                pose.placement[0] = entity.x;
-                pose.placement[1] = entity.y + (person ? .025f : 0);
-                pose.placement[2] = entity.z;
-                pose.placement[3] = entity.scale;
-                const float layer = entity.recoveryExit * float(clip->layers - 1);
-                const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
-                pose.timing[3] = portrait ? 1.f : 0.f;
-                if (person && !live && entity.clip == "idle" && !portrait && mesh.rigged &&
-                    (turn || tilt) && asset.data.neckPivot[3]) {
-                    std::copy(asset.data.neckPivot.begin(), asset.data.neckPivot.end(), pose.neckPivot);
-                    std::copy(asset.data.lookJoints.begin(), asset.data.lookJoints.end(), pose.lookJoints);
-                    std::memcpy(&pose.offsets2[2], &turn, sizeof(float));
-                    std::memcpy(&pose.offsets2[3], &tilt, sizeof(float));
-                    pose.upperBody = asset.data.upperBody;
-                    pose.lowerSpine = asset.data.lowerSpine;
-                    pose.torsoTurn = entity.torsoTurn + (1-attention)*entity.restTurn*.24f;
-                    pose.torsoTilt = entity.torsoTilt + (1-attention)*entity.restTilt*.32f;
-                }
-                if (int(mesh.material) == asset.lashSkin || int(mesh.material) == asset.lashLids) {
-                    const float blink = live || portrait ? 0.f : std::clamp(entity.blink, 0.f, 1.f);
-                    pose.pad = (1.f + blink) * (int(mesh.material) == asset.lashLids ? -1.f : 1.f);
-                }
-                pose.timing[0] = entity.yaw;
-                pose.timing[1] = fraction;
-                pose.timing[2] = layer - float(lo);
-                pose.offsets[0] = clip->baseFloat4 + (lo * clip->frames + Uint32(a)) * stride;
-                pose.offsets[1] = clip->baseFloat4 + (lo * clip->frames + Uint32(b)) * stride;
-                pose.offsets[2] = mesh.rigged ? 0 : 1;
-                pose.offsets[3] = attachment;
-                const float spanY = asset.data.eyeY - asset.data.mouthY;
-                if (person && mesh.rigged && entity.faceTraits && asset.data.mouthY > 0 &&
-                    spanY > .09f && spanY < .3f) {
-                    pose.faceTraits = entity.faceTraits;
-                    for (const Uint32 joint : asset.data.lookJoints)
-                        if (joint < 32) pose.faceJoints |= 1u << joint;
-                    pose.mouthY = asset.data.mouthY;
-                    pose.invFaceHeight = 1.f/spanY;
-                    if (!live && !mesh.blinkOffset) {
-                        const auto &eye = asset.data.eyeCentre;
-                        std::copy(eye.begin(),eye.end(),pose.eye);
-                        pose.gaze[0] = entity.gazeX*(1-entity.blink);
-                        pose.gaze[1] = entity.gazeY*(1-entity.blink);
-                        pose.smile = entity.smile;
-                        if (mesh.mouthOffset && entity.mouth > 0) {
-                            pose.offsets[3] = mesh.mouthOffset;
-                            pose.mouth = std::min(entity.mouth,.6f);
-                        }
-                    }
-                }
-                // Rigged meshes use neither the rigid attachment index nor the portrait flag.
-                if (person && mesh.rigged && mesh.blinkOffset && !live && !portrait && entity.blink > 0) {
-                    pose.offsets[3] = mesh.blinkOffset;
-                    pose.timing[3] = -std::min(1.f,entity.blink);
-                }
-                pose.offsets2[0] = clip->baseFloat4 + (hi * clip->frames + Uint32(a)) * stride;
-                pose.offsets2[1] = clip->baseFloat4 + (hi * clip->frames + Uint32(b)) * stride;
-                if (live) {
-                    pose.timing[1] = pose.timing[2] = 0;
-                    const auto offset = portrait ? portraitOffset : liveBonesOffsets[actorIndex];
-                    pose.offsets[0] = pose.offsets[1] = offset;
-                    pose.offsets2[0] = pose.offsets2[1] = offset;
-                }
-                Material material{};
-                std::copy(mat.color.begin(), mat.color.end(), material.color);
-                material.surface[0] = mat.doubleSided ? 1.f : 0.f;
-                material.surface[1] = mat.normalScale;
-                material.surface[2] = float(mat.alpha);
-                material.surface[3] = mat.cutoff;
-                material.pbr[0] = mat.metallic;
-                material.pbr[1] = mat.roughness;
-                material.pbr[3] = person ? 1.f : 0.f;
-                if (entity.model == "guardian") {
-                    material.pbr[0] = entity.time;
-                    material.pbr[1] = entity.y;
-                    material.pbr[3] = portrait                         ? 6.f
-                                      : entity.clip == "Tutorial_Idle" ? 7.f
-                                      : entity.clip == "Spell_Attack"  ? 2.f
-                                      : entity.clip == "Spell_Shield"  ? 3.f
-                                      : entity.clip == "Spell_Grow"    ? 4.f
-                                                                       : 5.f;
-                }
-                material.pbr[2] = (format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB &&
-                                   format != SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB)
-                                      ? 1.f
-                                      : 0.f;
+                Pose pose;
+                Material material;
+                if (!wild::actors::uniforms(asset.data, entity, sample, mesh, pose, material,
+                                             asset.lashSkin, asset.lashLids, srgb, portrait, offset))
+                    continue;
 #ifdef WILD_GUARDIAN_FACE_BANK
                 if (talking) {
                     // Nine visemes, one expression and up to two shells per eyelid.
@@ -2958,14 +2722,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         p.visibleActors.push_back(actorIndex);
         if (a.model == "guardian")
             continue; // Floating above the terrain.
-        const bool person = a.model == "olderMale" || a.model == "olderFemale" || a.model == "youngMale" ||
-                            a.model == "youngFemale";
-        const float radius = person                 ? .45f
-                             : a.model == "warthog" ? 1.1f
-                             : a.model == "hyena"   ? .9f
-                             : a.model == "buffalo" ? .97f
-                             : a.model == "lion"    ? .85f
-                                                    : 1.55f;
+        const float radius = wild::actors::contactRadius(a.model);
         visible.push_back({a.x, a.y, a.z, 1, a.yaw, radius * a.scale, 1, 0});
     }
     // Los materiales transparentes se emiten detrás de los opacos. Ordenar

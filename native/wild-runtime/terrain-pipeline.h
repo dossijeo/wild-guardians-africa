@@ -48,4 +48,12 @@ inline void water(PipelineDescription &surface) {
     out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     p.depth_stencil_state.enable_depth_write = false;
 }
+inline void contacts(PipelineDescription &surface) {
+    water(surface);
+    surface.buffer.pitch = 32;
+    surface.buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_INSTANCE;
+    surface.attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0};
+    surface.attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16};
+    surface.info.vertex_input_state.num_vertex_attributes = 2;
+}
 } // namespace wild::terrain
