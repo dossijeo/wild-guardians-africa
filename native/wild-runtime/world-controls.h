@@ -18,7 +18,7 @@ struct LiveTarget {
     bool eligible = false;
 };
 struct LiveHud {
-    int energy = 0;
+    int energy = 0, outcome = 0;
     bool available = false, active = false, busy = false, paused = false, hiring = false, center = false,
          raid = false, extra = false;
     int speed = 1;
@@ -545,7 +545,7 @@ class WorldControls {
         Rect r;
     };
     Rect playRect() const { return {width * .5f - 72.f, float(height) - 110.f, 144.f, 46.f}; }
-    bool modal() const { return live.hiring || page != 0; }
+    bool modal() const { return live.outcome || live.hiring || page != 0; }
     struct Header {
         float clockW, moneyW, cy;
         float moneyX() const { return 16 + clockW; }
@@ -727,6 +727,12 @@ class WorldControls {
         }
         auto add = [&](int id, float x, float y, float w, float h) { v.push_back({id, {x, y, w, h}}); };
         const float W = float(width), H = float(height);
+        if (live.outcome) {
+            const float w = std::min(190.f, (W - 68.f) * .5f);
+            if (live.outcome > 0) add(170, W/2 - w - 6, H/2 + 22, w, 46);
+            add(171, live.outcome > 0 ? W/2 + 6 : (W-w)/2, H/2 + 22, w, 46);
+            return v;
+        }
         if ((live.hiring || page == 3) && page != 4) {
             const auto grid = cards(true);
             for (int i = 0; i < 4; i++) {
@@ -820,6 +826,11 @@ class WorldControls {
         hoverCard = -1;
         if (live.busy && id != 19 && id != 81 && id != 82 && id != 160 && id != 161)
             return;
+        if (live.outcome) {
+            if (id == 170 && live.outcome > 0) action = "continuePostgame";
+            if (id == 171) back = true;
+            return;
+        }
         if (live.hiring && id == 160 && hiringPage_ > 0) {
             --hiringPage_;
             return;
@@ -1228,6 +1239,7 @@ class WorldControls {
             if (active) {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {
+                    if (live.outcome) { choose(171); return true; }
                     if (page == 4) {
                         page = 0;
                         showFocus = false;
@@ -1424,6 +1436,20 @@ class WorldControls {
             text(label, r.x + r.w / 2, r.y + r.h / 2, 17, r.w * .84f);
         };
         auto items = liveItems();
+        if (live.outcome) {
+            const bool won = live.outcome > 0;
+            const float w = std::min(W - 16.f, 472.f);
+            ui.sprite("white", 0, 0, W, H, 0x100b09b8);
+            paper(ui, (W-w)/2, H/2-101, w, 202, 54, won ? (english ? "Victory" : "Victoria") :
+                                                            (english ? "Defeat" : "Derrota"));
+            text((english ? "Nights survived  " : "Noches superadas  ") + std::to_string(game->nights),
+                 W/2, H/2-13, 19, w-54, 0x431d0eff);
+            for (const auto &item : items)
+                button(item, item.id == 170 ? (english ? "Keep playing" : "Seguir jugando") :
+                                              (english ? "Main menu" : "Menú principal"),
+                       item.id == 170, !live.busy);
+            return;
+        }
         if (page == 9) {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
             float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f), x = (W - pw) / 2,

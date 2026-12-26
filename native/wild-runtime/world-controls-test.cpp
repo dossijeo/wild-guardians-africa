@@ -440,6 +440,21 @@ int main() {
     c.live.message.clear();
     c.live.hiring = false;
     c.update(.01f);
+    c.live.outcome = 1;
+    geometry("victory choices");
+    renderBounds();
+    press(170);
+    check(c.action == "continuePostgame" && !c.back, "only victory continues the campaign");
+    c.action.clear();
+    c.live.outcome = -1;
+    geometry("defeat return");
+    renderBounds();
+    for (const auto &control : c.testControls())
+        check(int(control[0]) != 170, "defeat cannot continue");
+    touchPress(171);
+    check(c.back && c.action.empty(), "defeat returns to menu");
+    c.back = false;
+    c.live.outcome = 0;
     press(10);
     check(c.bloqueaReloj(), "menu blocks clock");
     geometry("menu geometry");

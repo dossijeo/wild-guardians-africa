@@ -41,6 +41,42 @@ struct RaidViewProbe {
             throw std::runtime_error("Missing threat");
         view.controls.focusCenter(a->x, a->z, false);
     }
+    static void scoreToDawn(WorldView &view) {
+        using namespace gameplay_cues;
+        if (!view.music || view.musicFailed || !view.live.musicFrame().session ||
+            !view.live.musicFrame().baseline || view.music->cueStats().played)
+            throw std::runtime_error("Saved raid re-emitted a historical music cue or has no music session");
+        view.controls.live.speed = 5;
+        auto deadline = SDL_GetTicks() + 150000;
+        uint64_t heard = 0;
+        bool retreatHeard = false, running = false;
+        while (SDL_GetTicks() < deadline) {
+            view.advance(.032f);
+            const auto stats = view.music->cueStats();
+            const auto &h = view.controls.live;
+            running |= view.music->stats().cursor > 0;
+            if (stats.played != heard) {
+                std::printf("RAID_MUSIC day=%d time=%.2f cue=%s bank=%c count=%llu\n", campaignDay(view),
+                            campaignTime(view), ids[size_t(stats.last)], stats.bank,
+                            static_cast<unsigned long long>(stats.played));
+                if (stats.last == Cue::retreat) {
+                    if (retreatHeard || h.raid) throw std::runtime_error("Invalid retreat sound");
+                    retreatHeard = true;
+                }
+                heard = stats.played;
+            }
+            if (view.musicFailed || view.live.sessionStopped())
+                throw std::runtime_error("Campaign or gameplay music stopped before morning");
+            if (h.hiring && dawn(stats.current) && stats.position > 2048) {
+                if (!running || !retreatHeard || campaignDay(view) != 9 || stats.bank != 'b')
+                    throw std::runtime_error("Dawn lost its outgoing bank or the prior retreat");
+                std::printf("RAID_MUSIC dawn heard during hiring, voice frame=%zu\n", stats.position);
+                return;
+            }
+            SDL_Delay(2);
+        }
+        throw std::runtime_error("Timed out before audible dawn");
+    }
     static void measureUpdate(WorldView &view) {
         const auto &actors = view.live.actors();
         const auto *rows = view.animalDraw->rows();
@@ -263,8 +299,10 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     WildMenu menu;
     Preferences settings;
     settings.reduced = true;
-    settings.musicOn = false;
-    settings.sfx = 0;
+    const bool musicRun = SDL_getenv("WG_RAID_MUSIC_TEST") != nullptr;
+    settings.musicOn = musicRun;
+    settings.music = musicRun ? .6f : 0.f;
+    settings.sfx = musicRun ? .7f : 0.f;
     settings.apply(menu);
     if (!ui.load())
         throw std::runtime_error("Cannot load WildUI");
@@ -274,6 +312,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     auto &view = *scope.world;
     if (!view.renderer.init(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM))
         throw std::runtime_error(view.renderer.error);
+    if (musicRun) view.prepareMusic();
     view.begin(game, 1.f);
     auto deadline = SDL_GetTicks() + 45000;
     while (!view.ready()) {
@@ -371,6 +410,10 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    if (musicRun) {
+        RaidViewProbe::scoreToDawn(view);
+        return;
+    }
     if (frameProfile) {
         reportMemory("resident-six");
         RaidViewProbe::focus(view);

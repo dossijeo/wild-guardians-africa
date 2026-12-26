@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**Música de acontecimientos.** La partida normal de Windows (LivePipe) recibe hechos confirmados sin reproducir el historial al cargar. La presentación escoge entre 22 motivos en dos bancos, respeta el volumen y la suspensión, y cede el primer plano a la cinemática de campaña. WG_05 mantiene la política de avisos del juego. La victoria permite seguir jugando. Los 44 WAV y cortes.json del paquete de Gabriel coinciden por SHA-256 con los distribuidos. Las instrucciones y el MP3 de escucha quedan fuera del ejecutable.
+
+En Sabana, al reabrir el día 8 con seis animales y avanzar hasta contratar el día 9, se registraron amenaza, pérdida, retirada y amanecer herido en el banco B con y sin WG_MUSIC_RAMPS. Prueba conjunta de Windows 15/15. Se midió la mezcla de los dos bancos de MP3 y WAV en ocho combinaciones con SDL dummy. Los controles de final usaron estados dirigidos de la simulación. Quedan la escucha física, una campaña completa de 100 noches, la ruta experimental de reloj en otro hilo y la versión web.
+
 **Impactos y guardados.** El modo de prueba localPhysics reconstruye la paleta con Wild Animation C++ a partir de las transformaciones confirmadas. En Sabana, día 8, las 36 poses del animal 2599 coincidieron con la ruta anterior en la caída y la recuperación (177419 frente a 188211 bytes de JSON de poses reserializadas). Se rechazó el guardado durante el golpe y se reabrió al terminar, sin volver a iniciar el impacto ya resuelto. El adaptador de arranque de física sigue en pruebas. La partida normal aún recibe las matrices del proceso de campaña. WG_RAID_FRAME_TRACE registra 180 cuadros con seis animales residentes y memoria del proceso SDL, con espera artificial y sin incluir el proceso de campaña.
 
 **Fase 11 en curso, componentes de 12 en pruebas.** Recursos y reglas del checkout web local en 92c92a24e con cambios locales preexistentes. No publicar la compilación como candidata limpia.

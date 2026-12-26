@@ -185,6 +185,7 @@ struct App {
     WildMenu displayedMenu;
     WildJourney journey;
     WildMedia media;
+    bool campaignFilm = false;
     WildLabs labs;
     bool labsReady = false, suspended = false, automated = false;
     Profile profile;
@@ -204,8 +205,8 @@ struct App {
     }
     void audio() {
         media.reducedMotion(wildMenu.reduced);
-        media.settings(wildMenu.musicOn, wildMenu.music, wildMenu.sfx,
-                       suspended || loading.active || world.active);
+        media.settings(wildMenu.musicOn && !world.active, wildMenu.music, wildMenu.sfx,
+                       suspended || loading.active || (world.active && !campaignFilm));
         loading.suspend(suspended);
         world.suspend(suspended);
     }
@@ -543,7 +544,7 @@ bool initialize(App &app) {
         return false;
     }
     app.configure();
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
     app.world.prepareMusic();
 #endif
     SDL_SetWindowMinimumSize(app.window, 320, 320);
@@ -572,7 +573,7 @@ std::string journeyDoor(const std::string &screen) {
 }
 void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, Uint32 w, Uint32 h) {
     auto &app = *static_cast<App *>(context);
-    if (app.world.active) {
+    if (app.world.active && !app.campaignFilm) {
         app.world.renderer.draw(cmd, pass, int(w), int(h));
         if (const float opacity = app.world.gardenOpacity(); opacity > 0.f)
             app.loading.draw(cmd, pass, int(w), int(h), opacity);
@@ -910,8 +911,22 @@ int main(int argc, char **argv) {
         // Poll and send campaign commands even if this turn yields no swapchain image.
         const Uint64 sessionStart = trace.now();
         app.world.collectRetired();
-        if (app.world.active)
+        if (app.world.active) {
+            if (app.campaignFilm && !app.media.active) {
+                app.campaignFilm = false;
+                app.audio();
+                app.world.finishCampaignMovie();
+            }
             app.world.advance(dt);
+            if (const int act = app.world.campaignMovie(); act && !app.campaignFilm) {
+                app.campaignFilm = app.media.open(act, app.wildMenu.english);
+                app.audio();
+                if (!app.campaignFilm) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Campaign act %d: %s", act, app.media.error.c_str());
+                    app.world.finishCampaignMovie();
+                }
+            }
+        }
         const Uint64 acquireStart = trace.now();
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(app.gpu);
         if (!cmd) {
@@ -993,7 +1008,7 @@ int main(int argc, char **argv) {
         }
         if (app.license.active)
             app.license.draw(app.ui, int(width), int(height));
-        if (app.world.active && !app.world.prepare(cmd, app.ui, app.wildMenu, int(width), int(height), dt)) {
+        if (app.world.active && !app.campaignFilm && !app.world.prepare(cmd, app.ui, app.wildMenu, int(width), int(height), dt)) {
             SDL_Log("World: %s", app.world.renderer.error.c_str());
             app.world.close();
             app.loading.stopAmbient();

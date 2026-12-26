@@ -11,7 +11,7 @@
 #endif
 #include "tutorial-routing.h"
 #include "tutorial-narrator.h"
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
 #include "gameplay-music-presentation.h"
 #endif
 #include <stdexcept>
@@ -45,28 +45,38 @@ class WorldView {
     std::unique_ptr<TutorialVoice> voice;
     std::unique_ptr<TutorialNarrator> narrator;
     bool suspended = false;
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
     // Keep the worker alive across world changes. Joining may wait for a decoder.
     std::unique_ptr<GameplayMixQueue> musicQueue;
     std::unique_ptr<GameplayMusicPresentation> music;
     bool musicFailed = false;
     void updateMusic() {
-        if (!music || musicFailed || !active)
-            return;
-        try {
-            const auto &h = controls.live;
-            const auto &settings = card.graphics;
-            const bool paused = suspended || h.paused || h.hiring || live.sessionPaused() ||
-                                controls.bloqueaReloj() || card.active;
-            if (music->update({h.active && !live.sessionStopped(), settings.musicOn, paused,
-                               card.game.day, card.game.time, h.raid, settings.music}))
-                return;
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", music->error().c_str());
-        } catch (const std::exception &e) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", e.what());
+        const auto &h = controls.live;
+        const auto &settings = card.graphics;
+        auto &facts = live.musicFrame();
+        facts.nowMs = SDL_GetTicks();
+        facts.completedNights = card.game.nights;
+        facts.hiring = h.hiring;
+        facts.cinematic = live.moviePending();
+        facts.result = h.outcome != 0;
+        facts.paused = suspended || card.active || (!facts.result &&
+            (h.paused || (!h.hiring && (controls.bloqueaReloj() || live.sessionPaused()))));
+        const bool pauseBase = facts.paused || h.hiring || facts.cinematic || facts.result;
+        bool accepted = false;
+        if (music && !musicFailed && active) {
+            try {
+                accepted = music->update({h.active && (!live.sessionStopped() || facts.result),
+                        settings.musicOn, pauseBase, card.game.day, card.game.time, h.raid, settings.music}, facts);
+                if (!accepted) SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", music->error().c_str());
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay music: %s", e.what());
+            }
+            if (!accepted) {
+                musicFailed = true;
+                music->leave();
+            }
         }
-        musicFailed = true;
-        music->leave();
+        live.finishMusic(accepted && music->replacesAlert(), accepted && music->replacesRetreat());
     }
 #endif
     bool showReading() const {
@@ -116,13 +126,15 @@ class WorldView {
     WorldRenderer renderer;
     bool active = false;
     float gardenOpacity() const { return reveal.gardenOpacity(); }
+    int campaignMovie() const { return live.movie(); }
+    void finishCampaignMovie() { live.endMovie(controls.live); }
     bool fresh() const { return card.fresh; }
     bool showingIntroduction() const { return introDrawn; }
     bool ready() const { return bool(frame); }
 #ifdef WILD_RAID_VIEW_TEST
     friend struct RaidViewProbe;
 #endif
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
     void prepareMusic() {
         try {
             const auto *base = SDL_GetBasePath();
@@ -277,7 +289,7 @@ class WorldView {
     void suspend(bool paused) {
         suspended = paused;
         live.suspend(paused);
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
         if (paused)
             updateMusic(); // Hidden windows skip the regular update.
 #endif
@@ -290,7 +302,7 @@ class WorldView {
     void shutdown() {
         close();
         live.shutdown();
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
         music.reset();
         musicQueue.reset();
 #endif
@@ -301,7 +313,7 @@ class WorldView {
 #endif
     }
     void close() {
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
         if (music) {
             if (active && SDL_getenv("WG_FRAME_TRACE")) {
                 const auto stats = music->stats();
@@ -341,6 +353,7 @@ class WorldView {
         reveal.finish();
     }
     void event(const SDL_Event &ev, int w, int h) {
+        if (live.moviePending()) return;
         controls.resize(w, h);
         if (reveal.moving()) {
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
@@ -380,10 +393,10 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
-        live.pumpSounds();
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#ifdef WILD_GAMEPLAY_MUSIC
         updateMusic();
 #endif
+        live.pumpSounds();
         if (!ambient) {
             try {
                 ambient = soundReader.poll();

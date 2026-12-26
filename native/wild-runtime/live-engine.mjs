@@ -19,6 +19,7 @@ import villages from 'game/public/content/villages.json';
 import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
 import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
 import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
+import {musicPublication} from './music-facts.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
 import {VillageContacts} from './village-contacts.mjs';
@@ -58,7 +59,7 @@ const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? r
 const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
 const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
-let game, authority, sequence=0, nativeAnimals=false, traceImpact=false, impactViewSequence=0;
+let game, authority, sequence=0, musicEvents=false, nativeAnimals=false, traceImpact=false, impactViewSequence=0;
 // A checkpoint can retain the previous contact after its last physical pose.
 // No pre-contact frame belongs to the new presentation session.
 let resumedAt=-1;
@@ -226,6 +227,7 @@ async function submit(input){
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
+  musicEvents=input.musicEvents===1;
   nativeAnimals=input.nativeAnimals===1;
   localPhysics=input.localPhysics===1?[]:null;
   traceImpact=input.traceImpact===1;impactViewSequence=0;
@@ -244,6 +246,11 @@ async function submit(input){
  let command;
  switch(action){
   case 'start': command={kind:'snapshot'};break;
+  case 'continuePostgame':
+   if(game.result!=='victory')return view('unavailable');
+   command={kind:action};break;
+  case 'cinematicStart':case 'cinematicFinish':
+   command={kind:action,act:input.act};break;
   case 'tutorialSkip':{
    if(!tutorialEnabled)throw Error('Tutorial not enabled');
    if(tutorialPresentation?.id!=='basic.introduction'||tutorialPresentation.reading!==true||tutorialPresentation.canSkip!==true){tutorialResult=false;return view();}
@@ -359,7 +366,9 @@ async function submit(input){
   try {village.update(game,lookup,action==='start'?[]:confirmedEvents,[sowAudio,waterAudio,harvestAudio],gesture);}
    catch(error){village.clearMotion();console.warn('Village projection',error.message);}
  }
- return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
+ return view(reply.rejection|| (reply.value===false?'rejected':''),{...confirmation,
+  ...(musicEvents&&action!=='tutorialGuide'?{music:musicPublication(game,confirmedEvents,sequence,action==='start')}:{ }),
+  ...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.

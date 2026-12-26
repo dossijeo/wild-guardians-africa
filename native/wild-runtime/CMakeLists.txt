@@ -394,6 +394,7 @@ if(BUILD_TESTING)
   add_executable(wild-raid-view-test wild-raid-view-test.cpp defense-sound.cpp water-sound.cpp
     world-ambient.cpp "${raid_snapshot}")
   enable_native_animals(wild-raid-view-test)
+  enable_gameplay_music(wild-raid-view-test)
   if(WIN32)
     target_link_libraries(wild-raid-view-test PRIVATE psapi)
   endif()
@@ -412,6 +413,9 @@ if(BUILD_TESTING)
   add_test(NAME wild-raid-view-test COMMAND wild-raid-view-test "${raid_snapshot}")
   set_tests_properties(wild-raid-view-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 90
     ENVIRONMENT "WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
+  add_test(NAME wild-raid-music-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  set_tests_properties(wild-raid-music-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 210
+    ENVIRONMENT "WG_RAID_MUSIC_TEST=1;WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"

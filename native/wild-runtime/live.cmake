@@ -22,7 +22,7 @@ if(WILD_LIVE_SOURCE_ROOT)
   list(APPEND liveExtraDeps "${WILD_LIVE_SOURCE_ROOT}/package-lock.json")
   list(APPEND liveFiles "${host}/campaign.provenance.json")
 endif()
-set(liveSourceDeps convert-live.cjs live-engine.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
+set(liveSourceDeps convert-live.cjs live-engine.mjs music-facts.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}" ${liveSourceArgs}
   DEPENDS ${liveSourceDeps} ${liveExtraDeps}
@@ -305,12 +305,46 @@ if(BUILD_TESTING)
   set_tests_properties(wild-defense-test PROPERTIES TIMEOUT 75)
 endif()
 
-# Prepare compressed stems separately until the streaming player is connected.
+# Use the same music package for the normal executable and the isolated clock tests.
+set(music_dir "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music")
+set(cue_dir "${CMAKE_CURRENT_SOURCE_DIR}/art/gameplay-events")
+file(GLOB cue_files CONFIGURE_DEPENDS "${cue_dir}/audio/A/*.wav" "${cue_dir}/audio/B/*.wav")
+list(LENGTH cue_files cue_count)
+if(NOT cue_count EQUAL 44)
+  message(FATAL_ERROR "Expected 22 gameplay cues in each bank")
+endif()
 add_custom_target(wild-gameplay-music
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-gameplay-music.cjs"
-          "${WILD_ASSET_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
-  VERBATIM)
+          "${WILD_ASSET_ROOT}" "${music_dir}"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${cue_dir}/cortes.json" "${music_dir}"
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cue_dir}/audio" "${music_dir}/audio"
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${music_dir}" "${WILD_RUNTIME_DIR}/gameplay-music"
+  DEPENDS ${cue_files} "${cue_dir}/cortes.json" VERBATIM)
+function(enable_gameplay_music target)
+  target_compile_definitions(${target} PRIVATE WILD_GAMEPLAY_MUSIC=1)
+  target_link_libraries(${target} PRIVATE Threads::Threads mfreadwrite mfplat mfuuid shlwapi ole32)
+  add_dependencies(${target} wild-gameplay-music)
+endfunction()
+enable_gameplay_music(wild-native)
 if(BUILD_TESTING)
+  foreach(kind IN ITEMS cues real)
+    add_executable(wild-gameplay-music-${kind}-test gameplay-music-${kind}-test.cpp)
+    enable_gameplay_music(wild-gameplay-music-${kind}-test)
+    target_compile_features(wild-gameplay-music-${kind}-test PRIVATE cxx_std_17)
+    target_include_directories(wild-gameplay-music-${kind}-test PRIVATE "${WILD_JSON_DIR}")
+    target_link_libraries(wild-gameplay-music-${kind}-test PRIVATE SDL3::SDL3-shared)
+    add_dependencies(wild-gameplay-music-${kind}-test wild-sdl)
+    set_target_properties(wild-gameplay-music-${kind}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+    if(MINGW)
+      target_link_options(wild-gameplay-music-${kind}-test PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    add_test(NAME wild-gameplay-music-${kind}-test COMMAND wild-gameplay-music-${kind}-test "${WILD_RUNTIME_DIR}/gameplay-music")
+    set_tests_properties(wild-gameplay-music-${kind}-test PROPERTIES TIMEOUT 180 ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+  endforeach()
+endif()
+if(BUILD_TESTING)
+  add_test(NAME wild-music-facts-test
+    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check-music-facts.cjs" "${WILD_ASSET_ROOT}")
   add_test(NAME wild-gameplay-music-package-test
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/gameplay-music-package-test.cjs" "${WILD_ASSET_ROOT}")
 endif()

@@ -1,6 +1,7 @@
 #pragma once
 #include "gameplay-music-intent.h"
 #include "gameplay-music-player.h"
+#include "gameplay-music-interventions.h"
 #include "gameplay-music-wrap.h"
 #include <array>
 #include <filesystem>
@@ -78,12 +79,28 @@ class GameplayMusicPresentation {
             }
         }
         banks_ = std::move(ready);
+        cues_.prepare(directory);
         prepared_ = true;
         error_.clear();
     }
     // Call once per frame with confirmed authoritative state. Returns false on an
     // audio failure; no retry on every frame. Disable/leave resets the failure latch.
-    bool update(const Confirmed &state) {
+    bool update(const Confirmed &state) { return update(state, GameplayMusicFrame{}); }
+    bool update(const Confirmed &state, const GameplayMusicFrame &facts) {
+        if (facts.session != worldSession_ || !state.active) {
+            leave();
+            worldSession_ = facts.session;
+        }
+        if (state.active && facts.session && !failed_) {
+            const auto clock = player_.audibleClock();
+            const auto &bank = banks_[pack_ == 'b'];
+            const char projected = state.day % 2 ? 'a' : 'b';
+            const auto delay = clock.buffered && !state.suspended && projected == pack_
+                                   ? gameplay_cues::beatDelay(pack_, clock.cursor, clock.buffered,
+                                                              bank.ranges, bank.fade) : 0u;
+            cues_.update(facts, state.day, state.raid, state.enabled, state.gain,
+                         clock.buffered ? pack_ : 0, delay);
+        }
         auto change = projection_.update(state.active, state.enabled, state.suspended, state.day, state.time,
                                          state.raid, state.gain);
         if (!state.active || !state.enabled) {
@@ -125,6 +142,11 @@ class GameplayMusicPresentation {
                 }
                 open_ = true;
                 pack_ = i.pack;
+                if (facts.session && cues_.available()) {
+                    cues_.ducker.reset();
+                    if (!player_.postmix(gameplay_cues::Ducker::mix, &cues_.ducker))
+                        SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Gameplay ducking: %s", SDL_GetError());
+                }
                 player_.pause(i.paused);
             } else {
                 player_.volume(i.gain);
@@ -156,11 +178,16 @@ class GameplayMusicPresentation {
         projection_.update(false, false, false, 1, 0, false, 0);
         if (open_)
             player_.close();
+        cues_.leave();
+        worldSession_ = 0;
         open_ = false;
         failed_ = false;
         error_.clear();
     }
     GameplayMusicPlayer::Stats stats() { return player_.stats(); }
+    gameplay_cues::Interventions::Stats cueStats() { return cues_.stats(); }
+    bool replacesAlert() const { return cues_.replacesAlert(); }
+    bool replacesRetreat() const { return cues_.replacesRetreat(); }
     const std::string &error() const { return error_; }
 
   private:
@@ -193,7 +220,10 @@ class GameplayMusicPresentation {
         throw std::logic_error("invalid scene");
     }
     GameplayMusicProjection projection_;
+    // Outlive the base device's postmix callback, including on exceptions.
+    gameplay_cues::Interventions cues_;
     GameplayMusicPlayer player_;
+    uint64_t worldSession_ = 0;
     std::array<Bank, 2> banks_;
     uint64_t session_ = 0;
     char pack_ = 0;

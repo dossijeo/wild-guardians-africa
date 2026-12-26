@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "revision_referencia": "6f23a178ea10334b539f52f93dabf33d572cda54",
+  "sample_rate": 48000,
+  "canales": 2,
+  "formato": "WAV PCM16",
+  "bpm": {
+    "A": 110,
+    "B": 108
+  },
+  "cortes": [
+    {
+      "id": "WG_01_fundacion",
+      "evento": "VillageFounded",
+      "compases": 2,
+      "fuentes": [
+        1
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_01_fundacion.wav",
+          "frames": 209455,
+          "segundos": 4.36365,
+          "pico_dBFS": -9.83
+        },
+        "B": {
+          "archivo": "audio/B/WG_01_fundacion.wav",
+          "frames": 213333,
+          "segundos": 4.44444,
+          "pico_dBFS": -10.02
+        }
+      }
+    },
+    {
+      "id": "WG_02_ocaso",
+      "evento": "NightStarted",
+      "compases": 1,
+      "fuentes": [
+        2
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_02_ocaso.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -10.84
+        },
+        "B": {
+          "archivo": "audio/B/WG_02_ocaso.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -11.08
+        }
+      }
+    },
+    {
+      "id": "WG_02_brisa",
+      "evento": "NightStarted",
+      "compases": 1,
+      "fuentes": [
+        2
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_02_brisa.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -8.63
+        },
+        "B": {
+          "archivo": "audio/B/WG_02_brisa.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -8.57
+        }
+      }
+    },
+    {
+      "id": "WG_03_incursores",
+      "evento": "RaidSpawned",
+      "compases": 1,
+      "fuentes": [
+        3
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_03_incursores.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -7.32
+        },
+        "B": {
+          "archivo": "audio/B/WG_03_incursores.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -7.24
+        }
+      }
+    },
+    {
+      "id": "WG_04_oleada",
+      "evento": "RaidWaveSpawned",
+      "compases": 0.5,
+      "fuentes": [
+        4
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_04_oleada.wav",
+          "frames": 52364,
+          "segundos": 1.09092,
+          "pico_dBFS": -7.5
+        },
+        "B": {
+          "archivo": "audio/B/WG_04_oleada.wav",
+          "frames": 53333,
+          "segundos": 1.1111,
+          "pico_dBFS": -7.42
+        }
+      }
+    },
+    {
+      "id": "WG_05",
+      "evento": "farmEntry",
+      "reutilizar": "game_enemy_detected",
+      "bancos": {}
+    },
+    {
+      "id": "WG_06_amenaza",
+      "evento": "BlessingThreatened | BlessingDestroyed",
+      "compases": 0.5,
+      "fuentes": [
+        6
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_06_amenaza.wav",
+          "frames": 52364,
+          "segundos": 1.09092,
+          "pico_dBFS": -10.06
+        },
+        "B": {
+          "archivo": "audio/B/WG_06_amenaza.wav",
+          "frames": 53333,
+          "segundos": 1.1111,
+          "pico_dBFS": -9.44
+        }
+      }
+    },
+    {
+      "id": "WG_06_perdida",
+      "evento": "BlessingThreatened | BlessingDestroyed",
+      "compases": 1,
+      "fuentes": [
+        6
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_06_perdida.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -10.1
+        },
+        "B": {
+          "archivo": "audio/B/WG_06_perdida.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -10.35
+        }
+      }
+    },
+    {
+      "id": "WG_07_retirada",
+      "evento": "RaidEnded",
+      "compases": 1,
+      "fuentes": [
+        7
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_07_retirada.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -9.49
+        },
+        "B": {
+          "archivo": "audio/B/WG_07_retirada.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -9.41
+        }
+      }
+    },
+    {
+      "id": "WG_08_tranquilo",
+      "evento": "Dawn",
+      "compases": 1,
+      "fuentes": [
+        8
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_08_tranquilo.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -8.56
+        },
+        "B": {
+          "archivo": "audio/B/WG_08_tranquilo.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -8.4
+        }
+      }
+    },
+    {
+      "id": "WG_08_victorioso",
+      "evento": "Dawn",
+      "compases": 2,
+      "fuentes": [
+        8
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_08_victorioso.wav",
+          "frames": 209455,
+          "segundos": 4.36365,
+          "pico_dBFS": -10.61
+        },
+        "B": {
+          "archivo": "audio/B/WG_08_victorioso.wav",
+          "frames": 213333,
+          "segundos": 4.44444,
+          "pico_dBFS": -10.73
+        }
+      }
+    },
+    {
+      "id": "WG_08_herido",
+      "evento": "Dawn",
+      "compases": 1,
+      "fuentes": [
+        15
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_08_herido.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -9.05
+        },
+        "B": {
+          "archivo": "audio/B/WG_08_herido.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -9.09
+        }
+      }
+    },
+    {
+      "id": "WG_08_especial",
+      "evento": "Dawn",
+      "compases": 2,
+      "fuentes": [
+        8
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_08_especial.wav",
+          "frames": 209455,
+          "segundos": 4.36365,
+          "pico_dBFS": -9.34
+        },
+        "B": {
+          "archivo": "audio/B/WG_08_especial.wav",
+          "frames": 213333,
+          "segundos": 4.44444,
+          "pico_dBFS": -9.49
+        }
+      }
+    },
+    {
+      "id": "WG_09_disponible",
+      "evento": "AwakeningReady",
+      "compases": 0.5,
+      "fuentes": [
+        9
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_09_disponible.wav",
+          "frames": 52364,
+          "segundos": 1.09092,
+          "pico_dBFS": -10.55
+        },
+        "B": {
+          "archivo": "audio/B/WG_09_disponible.wav",
+          "frames": 53333,
+          "segundos": 1.1111,
+          "pico_dBFS": -10.47
+        }
+      }
+    },
+    {
+      "id": "WG_10_despertar",
+      "evento": "BlessingApplied",
+      "compases": 4,
+      "fuentes": [
+        10
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_10_despertar.wav",
+          "frames": 418909,
+          "segundos": 8.72727,
+          "pico_dBFS": -5.06
+        },
+        "B": {
+          "archivo": "audio/B/WG_10_despertar.wav",
+          "frames": 426667,
+          "segundos": 8.8889,
+          "pico_dBFS": -5.11
+        }
+      }
+    },
+    {
+      "id": "WG_10_breve",
+      "evento": "BlessingApplied",
+      "compases": 1,
+      "fuentes": [
+        10
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_10_breve.wav",
+          "frames": 104727,
+          "segundos": 2.18181,
+          "pico_dBFS": -5.43
+        },
+        "B": {
+          "archivo": "audio/B/WG_10_breve.wav",
+          "frames": 106667,
+          "segundos": 2.22223,
+          "pico_dBFS": -5.52
+        }
+      }
+    },
+    {
+      "id": "WG_11_bonanza",
+      "evento": "AgriculturalEventApplied",
+      "compases": 0.5,
+      "fuentes": [
+        11
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_11_bonanza.wav",
+          "frames": 52364,
+          "segundos": 1.09092,
+          "pico_dBFS": -11.44
+        },
+        "B": {
+          "archivo": "audio/B/WG_11_bonanza.wav",
+          "frames": 53333,
+          "segundos": 1.1111,
+          "pico_dBFS": -11.37
+        }
+      }
+    },
+    {
+      "id": "WG_11_perdida",
+      "evento": "AgriculturalEventApplied",
+      "compases": 0.5,
+      "fuentes": [
+        11
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_11_perdida.wav",
+          "frames": 52364,
+          "segundos": 1.09092,
+          "pico_dBFS": -8.93
+        },
+        "B": {
+          "archivo": "audio/B/WG_11_perdida.wav",
+          "frames": 53333,
+          "segundos": 1.1111,
+          "pico_dBFS": -8.85
+        }
+      }
+    },
+    {
+      "id": "WG_12_memoria",
+      "evento": "dueCinematicAct 1–9",
+      "compases": 2,
+      "fuentes": [
+        12
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_12_memoria.wav",
+          "frames": 209455,
+          "segundos": 4.36365,
+          "pico_dBFS": -9.76
+        },
+        "B": {
+          "archivo": "audio/B/WG_12_memoria.wav",
+          "frames": 213333,
+          "segundos": 4.44444,
+          "pico_dBFS": -9.77
+        }
+      }
+    },
+    {
+      "id": "WG_13_vigilia",
+      "evento": "NightStarted & completedNights == 99 & !postgame",
+      "compases": 4,
+      "fuentes": [
+        13
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_13_vigilia.wav",
+          "frames": 418909,
+          "segundos": 8.72727,
+          "pico_dBFS": -8.43
+        },
+        "B": {
+          "archivo": "audio/B/WG_13_vigilia.wav",
+          "frames": 426667,
+          "segundos": 8.8889,
+          "pico_dBFS": -8.91
+        }
+      }
+    },
+    {
+      "id": "WG_14_victoria",
+      "evento": "CampaignWon",
+      "compases": 16,
+      "fuentes": [
+        14
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_14_victoria.wav",
+          "frames": 1675636,
+          "segundos": 34.90908,
+          "pico_dBFS": -5.53
+        },
+        "B": {
+          "archivo": "audio/B/WG_14_victoria.wav",
+          "frames": 1706667,
+          "segundos": 35.55556,
+          "pico_dBFS": -5.86
+        }
+      }
+    },
+    {
+      "id": "WG_15_derrota",
+      "evento": "GameOver",
+      "compases": 4,
+      "fuentes": [
+        15
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_15_derrota.wav",
+          "frames": 418909,
+          "segundos": 8.72727,
+          "pico_dBFS": -5.84
+        },
+        "B": {
+          "archivo": "audio/B/WG_15_derrota.wav",
+          "frames": 426667,
+          "segundos": 8.8889,
+          "pico_dBFS": -6.08
+        }
+      }
+    },
+    {
+      "id": "WG_16_continuar",
+      "evento": "PostgameStarted",
+      "compases": 2,
+      "fuentes": [
+        16
+      ],
+      "bancos": {
+        "A": {
+          "archivo": "audio/A/WG_16_continuar.wav",
+          "frames": 209455,
+          "segundos": 4.36365,
+          "pico_dBFS": -8.6
+        },
+        "B": {
+          "archivo": "audio/B/WG_16_continuar.wav",
+          "frames": 213333,
+          "segundos": 4.44444,
+          "pico_dBFS": -8.59
+        }
+      }
+    }
+  ]
+}

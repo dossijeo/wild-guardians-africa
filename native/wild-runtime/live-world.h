@@ -1,5 +1,6 @@
 #pragma once
 #include "world-controls.h"
+#include "gameplay-music-inbox.h"
 #include "village-acting.h"
 #include "world-items-json.h"
 #include "live-pipe.h"
@@ -52,6 +53,9 @@ class LiveWorld {
     float noticedX = 0, noticedZ = 0;
     Profile profile;
     uint64_t sessionSerial = 0;
+    int pendingMovie = 0;
+    bool moviePlaying = false;
+    GameplayMusicInbox score;
     std::unique_ptr<PausedCampaign> testing, retiring;
     bool pendingFocus = false;
     void detach() {
@@ -242,8 +246,10 @@ class LiveWorld {
     }
     void applyAudioEffects(const Json &j, const WorldCamera &camera) {
         if (j.contains("cues"))
-            for (const auto &cue : j.at("cues"))
-                sound.cue(cue.get_ref<const std::string &>());
+            for (const auto &cue : j.at("cues")) {
+                const auto &name = cue.get_ref<const std::string &>();
+                if (!score.defer(name)) sound.cue(name);
+            }
         if (j.contains("waterAudio"))
             applyWater(j.at("waterAudio"), camera);
         if (j.contains("sowAudio"))
@@ -268,6 +274,20 @@ class LiveWorld {
             }
         }
         finishReply(h, j.at("pauses"), j.at("result"));
+        // Campaign movies use the authority's own boundary. A gallery playback
+        // never goes through this session and cannot award a result.
+        if (j.contains("music")) {
+            if (sent == "cinematicStart") {
+                if (note.empty()) moviePlaying = true;
+                else pendingMovie = 0;
+            } else if (sent == "cinematicFinish") {
+                pendingMovie = 0;
+            } else if (!pendingMovie && score.frame.dueCinematicAct) {
+                pendingMovie = score.frame.dueCinematicAct;
+                h.busy = true;
+                send({{"action","cinematicStart"},{"act",pendingMovie}});
+            }
+        }
     }
     void feedback(WorldControls &controls, const std::string &sent, const std::string &note) {
         auto &h = controls.live;
@@ -318,7 +338,7 @@ class LiveWorld {
             authorityPaused = pauses.blocksAdvance();
             guidePaused = pauses.guide;
         }
-        if (!result.is_null() || (!tutorialEnabled && !pauseList.empty() && !h.hiring)) {
+        if (!result.is_null() || (!tutorialEnabled && !pauseList.empty() && !h.hiring && !pendingMovie)) {
             stopped = true;
             h.paused = true;
             message(h, "Campaña detenida. Consulta Información", "Campaign stopped. Open Information", 60);
@@ -353,8 +373,17 @@ class LiveWorld {
             SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
                     game.day, game.time, h.beasts.size(), h.speed,
                     static_cast<unsigned long long>(SDL_GetTicksNS()));
-        if (!visualOnly)
+        if (!visualOnly) {
+            if (j.contains("music")) {
+                score.accept(j.at("music"), sessionSerial);
+                h.outcome = j.at("result") == "victory" ? 1 : j.at("result") == "defeat" ? -1 : 0;
+                if (sent == "continuePostgame" && !h.outcome) {
+                    stopped = h.paused = false;
+                    h.message.clear();
+                }
+            }
             applyAudioEffects(j, controls.camera);
+        }
         const auto at = j.at("elapsed").get<double>();
 #ifdef WILD_NATIVE_ANIMALS
         if (nativeAnimals) {
@@ -715,6 +744,19 @@ class LiveWorld {
         return animalClockReady_ ? animalBefore_ + (elapsed - animalBefore_) * std::clamp(double(blend), 0.0, 1.0) : 0;
     }
 #endif
+    GameplayMusicFrame &musicFrame() { return score.frame; }
+    void finishMusic(bool alert, bool retreat) {
+        score.finish(alert, retreat, [&](const char *name) { sound.cue(name); });
+    }
+    int movie() const { return moviePlaying ? pendingMovie : 0; }
+    bool moviePending() const { return pendingMovie != 0; }
+    void endMovie(LiveHud &h) {
+        if (!moviePlaying) return;
+        moviePlaying = false;
+        h.busy = true;
+        try { send({{"action","cinematicFinish"},{"act",pendingMovie}}); }
+        catch (const std::exception &e) { pendingMovie = 0; fail(h, e); }
+    }
     TutorialPresentation reading;
     // View identity must come from the same publication/session selected by the
     // caller. This consumes no ordered effects and ignores duplicate/older views.
@@ -794,6 +836,9 @@ class LiveWorld {
         water.reset();
     }
     void close() {
+        score.reset();
+        pendingMovie = 0;
+        moviePlaying = false;
 #ifdef WILD_NATIVE_ANIMALS
         nativeAnimals = false;
         animalHits_.clear();
@@ -880,9 +925,16 @@ class LiveWorld {
     void command(WorldControls &controls, const Campaign &game) {
         auto &h = controls.live;
         const auto action = std::exchange(controls.action, {});
-        if (action.empty() || h.busy || stopped)
+        if (action.empty() || h.busy || pendingMovie)
             return;
         try {
+            if (stopped) {
+                if (action == "continuePostgame" && h.outcome == 1 && !pipe->busy()) {
+                    h.busy = true;
+                    send({{"action", "continuePostgame"}});
+                }
+                return;
+            }
             if (action == "play" && h.available && !testing && !pipe->running()) {
                 if (!collectRetired()) {
                     message(h, "El inicio anterior aún se está cerrando. Reinténtalo",
@@ -931,6 +983,10 @@ class LiveWorld {
                     h.paused = true;
                     return;
                 }
+#ifdef WILD_GAMEPLAY_MUSIC
+                ++sessionSerial;
+                request["musicEvents"] = 1;
+#endif
                 const auto dispatch = SDL_GetTicksNS();
                 requestNs = dispatch - started;
                 if (!starter.start([] {
@@ -1046,7 +1102,7 @@ class LiveWorld {
                     changed = true;
                 }
             }
-            if (pipe->running() && !stopped) {
+            if (pipe->running() && !stopped && !pendingMovie) {
                 if (h.active && !h.paused && !info && !h.hiring && !authorityPaused &&
                     !controls.bloqueaReloj())
                     accumulated = std::min(.2, accumulated + dt);

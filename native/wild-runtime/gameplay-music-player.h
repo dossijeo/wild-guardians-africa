@@ -229,6 +229,17 @@ class GameplayMusicPlayer {
             status_ = Status::ended;
     }
     bool failed() const noexcept { return status_ == Status::failed; }
+    struct Clock {
+        uint64_t cursor = 0, buffered = 0;
+    };
+    Clock audibleClock() {
+        if (!stream_ || paused_ || status_ != Status::playing) return {};
+        const auto cursor = position();
+        return failed() ? Clock{} : Clock{cursor, origin_ + submittedFrames_ - cursor};
+    }
+    bool postmix(SDL_AudioPostmixCallback callback, void *owner) {
+        return stream_ && SDL_SetAudioPostmixCallback(SDL_GetAudioStreamDevice(stream_), callback, owner);
+    }
     Stats stats() {
         uint64_t cursor = stream_ ? position() : 0;
         return {status_,     segments_.size(), submittedWindows_,
