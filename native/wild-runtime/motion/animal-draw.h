@@ -218,12 +218,28 @@ class AnimalDraw {
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
+            std::array<JointMatrix,maxJoints> copy;
 #ifdef WILD_RAID_VIEW_TEST
             if (hit)
                 exits.onHit(actor.sampleId, hit->hit.at);
             if (const auto mixed = exits.sample(actor.sampleId, sampler->launchPose(), elapsed); mixed.data) {
-                if (mixed.count != row.count ||
-                    !batch_.appendPalette(mixed.id, mixed.origin, mixed.data, mixed.count) ||
+                if (mixed.count != row.count)
+                    return fail();
+                // The logical footprint can already be moving. Anchor the
+                // batch to that row while preserving each blended world joint.
+                auto origin = mixed.origin;
+                auto data = mixed.data;
+                if (origin[0] != row.origin[0] || origin[2] != row.origin[2]) {
+                    for (std::size_t j = 0; j < mixed.count; ++j) {
+                        copy[j] = data[j];
+                        copy[j].v[12] += float(origin[0] - row.origin[0]);
+                        copy[j].v[14] += float(origin[2] - row.origin[2]);
+                    }
+                    origin[0] = row.origin[0];
+                    origin[2] = row.origin[2];
+                    data = copy.data();
+                }
+                if (!batch_.appendPalette(mixed.id, origin, data, mixed.count) ||
                     !rows_.add(i, batch_))
                     return fail();
                 continue;
@@ -240,7 +256,6 @@ class AnimalDraw {
             if (!still) slot->stillSince=-1;
             else if (slot->stillSince<0 || elapsed<slot->stillSince) slot->stillSince=elapsed;
             auto data=row.data;
-            std::array<JointMatrix,maxJoints> copy;
             if (stance!=WorldActor::Stance::none && (elapsed-slot->since<2.5 || still)) {
                 auto a=elapsed-slot->since<2.5
                     ? acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since)

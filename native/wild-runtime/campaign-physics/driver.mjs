@@ -112,6 +112,42 @@ export async function createWorkerBeastPhysics(game, nav, {
                 registry.get(a.id)?.animal !== a) throw Error('Unregistered physical actor');
         }
     }
+    // Reused for all steps; WASM views must be rebound after heap growth.
+    const active = new Array(128), restrike = new Uint8Array(128), groupResults = new Float64Array(128 * 4);
+    let cachedBuffer = null, cachedBytes = 0, cachedOffset = 0, heapView = null;
+    function memoryView() {
+        const bytes = m.HEAPU8;
+        if (cachedBuffer !== bytes.buffer || cachedOffset !== bytes.byteOffset || cachedBytes !== bytes.byteLength) {
+            cachedBuffer = bytes.buffer; cachedOffset = bytes.byteOffset; cachedBytes = bytes.byteLength;
+            heapView = new DataView(cachedBuffer, cachedOffset, cachedBytes);
+        }
+        return heapView;
+    }
+    function advanceGroup(count, now) {
+        const ptr = m._wg_group_input(count);
+        if (!ptr || ptr % 4 || ptr + count * 4 > m.HEAPU8.byteLength)
+            throw Error('Campaign group input unavailable');
+        let view = memoryView();
+        for (let i = 0; i < count; ++i) {
+            const handle = active[i].handle;
+            if (!Number.isInteger(handle) || handle <= 0 || handle > 0xffffffff)
+                throw Error('Invalid campaign group handle');
+            view.setUint32(ptr + i * 4, handle, true);
+        }
+        const output = m._wg_step_group(count, now, 32);
+        if (!output || output % 8 || output + count * 32 > m.HEAPU8.byteLength)
+            throw Error('Campaign group advance failed');
+        view = memoryView();
+        // Navigation and captureExit can mutate/grow WASM; keep a stable copy.
+        for (let i = 0; i < count * 4; ++i)
+            groupResults[i] = view.getFloat64(output + i * 8, true);
+        for (let i = 0; i < count; ++i) {
+            const k = i * 4, phase = groupResults[k];
+            if (!Number.isInteger(phase) || phase < 1 || phase > 5 ||
+                !Number.isFinite(groupResults[k+1]) || !Number.isFinite(groupResults[k+2]) ||
+                !Number.isFinite(groupResults[k+3])) throw Error('Invalid campaign group result');
+        }
+    }
     const manager = {
         entries, baked: {entries:new Map()}, retireDeparted,
         retainsFallThrough(id, dt) {
@@ -127,11 +163,11 @@ export async function createWorkerBeastPhysics(game, nav, {
             assertEnvironment();
             ++steps;
             const now = state.elapsed;
+            let count = 0;
+            // Admit all newly confirmed falls and refresh terrain before solving.
             for (const [id, record] of registry) {
                 const {animal, handle} = record;
                 const hit = animal.magicImpact;
-                // Cache the last *actual* sample before the contact marker.
-                // The authority may take several substeps per command.
                 if (hit && now < guardianImpactTime(hit) && !entries.has(id)) {
                     remember(record, animal, now);
                     continue;
@@ -148,31 +184,42 @@ export async function createWorkerBeastPhysics(game, nav, {
                     beginFall(animal, now);
                 }
                 if (!entries.has(id)) continue;
+                if (count >= active.length) throw Error('Too many active campaign impacts');
                 record.prune();
-                let phase = m._wg_step(handle, now, 32);
-                if (phase <= 0) throw Error('Campaign impact advance failed for ' + id);
-                if (fresh && record.last !== hit.at) {
-                    remember(record, animal, now);
-                    if (!m._wg_strike(handle, input(m, handle, record.contact), animal.heading ?? 0, now))
-                        throw Error('Campaign restrike rejected');
-                    record.last = hit.at;
-                    phase = m._wg_step(handle, now, 32);
-                    if (phase <= 0) throw Error('Campaign restrike advance failed');
-                }
-                const origin = m._wg_origin(handle);
-                if (!origin) throw Error('Campaign impact missing position');
-                if (record.heap !== m.HEAPU8.buffer || record.position?.byteOffset !== origin) {
-                    record.heap = m.HEAPU8.buffer;
-                    record.position = new Float64Array(record.heap, origin, 3);
-                }
-                updateFall(animal, nav, phase, now, record.position[0], record.position[2], state);
+                active[count] = record;
+                restrike[count] = fresh && record.last !== hit.at ? 1 : 0;
+                ++count;
+            }
+            if (!count) return;
+            advanceGroup(count, now);
+            let struck = false;
+            for (let i = 0; i < count; ++i) {
+                if (!restrike[i]) continue;
+                const record = active[i], animal = record.animal, hit = animal.magicImpact;
+                remember(record, animal, now);
+                if (!m._wg_strike(record.handle, input(m, record.handle, record.contact), animal.heading ?? 0, now))
+                    throw Error('Campaign restrike rejected for ' + animal.id);
+                record.last = hit.at;
+                struck = true;
+            }
+            if (struck) advanceGroup(count, now);
+            for (let i = 0; i < count; ++i) {
+                const record = active[i], animal = record.animal, k = i * 4;
+                const phase = groupResults[k];
+                updateFall(animal, nav, phase, now, groupResults[k+1], groupResults[k+3], state);
                 record.poseTime = now;
                 if (phase === 5) {
                     if (releasePoses) captureExit(m, record, now);
+                    if (process.env.WG_CAMPAIGN_PAIR_TRACE === "1") {
+                        const ptr = m._wg_pair_stats();
+                        const totals = new Float64Array(m.HEAPU8.buffer, ptr, 5);
+                        console.error("PAIR_STATS", JSON.stringify(Array.from(totals)));
+                    }
                     endFall(animal);
-                    entries.delete(id);
-                    m._wg_reset(handle);
+                    entries.delete(animal.id);
+                    m._wg_reset(record.handle);
                 }
+                active[i] = null;
             }
         }
     };

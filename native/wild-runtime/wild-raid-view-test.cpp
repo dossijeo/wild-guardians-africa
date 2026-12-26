@@ -639,7 +639,10 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         for (unsigned frame = 0; frame < 18000 && SDL_GetTicks() < deadline; ++frame) {
             const auto &hud = controls.live;
             if (sent < 2 && hud.active && !hud.busy && hud.enabled[3] && controls.action.empty()) {
-                const char *id = sent ? "animal-2600" : "animal-2599";
+                // The reverse order exercises the handoff while the first
+                // animal resumes walking. Keep the original local replay.
+                constexpr const char *targets[] = {"animal-2599", "animal-2600"};
+                const char *id = targets[campaignFrames ? 1 - sent : sent];
                 const auto target = std::find_if(hud.beasts.begin(), hud.beasts.end(),
                                                  [&](const auto &v) { return v.id == id && v.eligible; });
                 if (target != hud.beasts.end()) {

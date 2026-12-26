@@ -10,6 +10,7 @@
 namespace wild::motion {
 // The ImpactLaunch supplied at start must remain unchanged until this player ends.
 class RollPlayer {
+    friend class ImpactSequence;
     const animation::Rig &rig_;
     RollSession session_;
     FallRecovery recovery_;

@@ -63,6 +63,8 @@ class CampaignImpact {
         valid_ = owner_.active() && session_.group().ready();
         return accepted;
     }
+    std::uint64_t pending() const noexcept { return owner_.sequence().pending(); }
+    physics::DynamicRig contactRig() noexcept { return owner_.contactRig(); }
     bool ready() const noexcept { return valid_ && owner_.active() && session_.group().ready(); }
     int retainsThrough(double dt) const noexcept { return ready() ? owner_.retainsThrough(dt) : -1; }
     ImpactPhase phase() const noexcept {

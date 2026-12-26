@@ -7,6 +7,7 @@
 namespace wild::motion {
 // The ImpactLaunch must stay alive and unchanged through the session.
 class RollSession {
+    friend class ImpactSequence;
     RollTarget targetBuilder_;
     physics::RollDrive drive_{};
     physics::Bodies bodies_{};

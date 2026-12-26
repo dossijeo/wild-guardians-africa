@@ -5,6 +5,8 @@
 #include "motion/campaign-animal.h"
 #include "motion/live-hit.h"
 #include "physics/terrain-detail.h"
+#include "physics/pair-world.h"
+#include <utility>
 #include <emscripten/emscripten.h>
 #include <array>
 #include <memory>
@@ -144,6 +146,101 @@ WG int wg_step(Driver *d, double elapsed, unsigned budget) noexcept {
         return -1;
     d->valid = true;
     return static_cast<int>(d->player->phase());
+}
+namespace {
+// One synchronous module instance per campaign. No borrowed handles are
+// consumed outside the call that submitted them. Only the script boundary
+// knows about handles; the contact pass sees the same rigs as the solver.
+constexpr unsigned groupLimit = 128;
+static_assert(sizeof(Driver *) == sizeof(std::uint32_t));
+struct StepGroup {
+    unsigned submitted = 0;
+    std::array<Driver *, groupLimit> actors{};
+    std::array<double, groupLimit * 4> result{};
+    std::array<physics::DynamicRig, groupLimit> rigs{};
+    std::array<physics::PairBounds, groupLimit> shapes{};
+    physics::PairStats stats{};
+    bool update(unsigned count, double elapsed, unsigned budget) noexcept {
+        // Accrue debt with the existing scheduler. Each actor keeps its own
+        // confirmation clock, contact terrain and recovery ownership.
+        std::uint64_t debt = 0;
+        for (unsigned i = 0; i < count; ++i) {
+            Driver *d = actors[i];
+            if (!d || !d->id || !d->player)
+                return false;
+            for (unsigned j = 0; j < i; ++j)
+                if (actors[j]->id == d->id)
+                    return false;
+        }
+        for (unsigned i = 0; i < count; ++i)
+            actors[i]->valid = false;
+        for (unsigned i = 0; i < count; ++i) {
+            auto *d = actors[i];
+            if (!d->player->update(elapsed, 0, d->view(), Driver::surface, d))
+                return false;
+            debt = std::max(debt, d->player->pending());
+        }
+        if (debt > budget)
+            return false;
+        // Oldest tick first. An actor launched in this command has no debt
+        // and must never exert an impulse on another actor's earlier ticks.
+        for (; debt; --debt) {
+            unsigned moving = 0;
+            if (count > 1)
+                for (unsigned i = 0; i < count; ++i) {
+                    auto &player = *actors[i]->player;
+                    if (player.pending() != debt)
+                        continue;
+                    auto rig = player.contactRig();
+                    if (rig.bodies)
+                        rigs[moving++] = rig;
+                }
+            if (moving > 1)
+                for (unsigned i = 0; i < moving; ++i) {
+                    if (!shapes[i].build(rigs[i]))
+                        return false;
+                    for (unsigned j = 0; j < i; ++j)
+                        if (!physics::constrainRigs(rigs[j], shapes[j], rigs[i], shapes[i], stats))
+                            return false;
+                }
+            for (unsigned i = 0; i < count; ++i) {
+                auto *d = actors[i];
+                if (d->player->pending() == debt &&
+                    !d->player->update(elapsed, 1, d->view(), Driver::surface, d))
+                    return false;
+            }
+        }
+        for (unsigned i = 0; i < count; ++i) {
+            auto *d = actors[i];
+            if (!d->player->ready() || !d->player->origin(Driver::surface, d, d->origin))
+                return false;
+            result[i * 4] = static_cast<int>(d->player->phase());
+            std::copy(d->origin.begin(), d->origin.end(), result.begin() + i * 4 + 1);
+        }
+        for (unsigned i = 0; i < count; ++i)
+            actors[i]->valid = true;
+        return true;
+    }
+};
+StepGroup group;
+} // namespace
+WG Driver **wg_group_input(unsigned count) noexcept {
+    group.submitted = count && count <= groupLimit ? count : 0;
+    std::fill_n(group.actors.begin(), group.submitted, nullptr);
+    return group.submitted ? group.actors.data() : nullptr;
+}
+WG const double *wg_step_group(unsigned count, double elapsed, unsigned budget) noexcept {
+    if (count != std::exchange(group.submitted, 0u) || !count)
+        return nullptr;
+    return group.update(count, elapsed, budget) ? group.result.data() : nullptr;
+}
+// Optional aggregate diagnostics. Never queried by the renderer.
+WG const double *wg_pair_stats() noexcept {
+    static std::array<double, 5> values;
+    const auto &s = group.stats;
+    values = {double(s.tests), double(s.candidates), double(s.overlaps),
+              s.tests ? std::sqrt(s.minRootSquared) : 0., s.maxDepth};
+    return values.data();
 }
 // This is a proposed body origin. The navigation owner alone may accept
 // displacement of the logical footprint.

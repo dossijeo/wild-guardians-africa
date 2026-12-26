@@ -100,6 +100,7 @@ class ConfirmedImpact {
     }
     double confirmedAt() const noexcept { return lastElapsed_; }
     bool active() const noexcept { return active_; }
+    physics::DynamicRig contactRig() noexcept { return active_ ? sequence_.contactRig() : physics::DynamicRig{}; }
     const ImpactSequence &sequence() const noexcept { return sequence_; }
 };
 } // namespace wild::motion

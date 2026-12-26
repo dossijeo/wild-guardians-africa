@@ -167,6 +167,17 @@ class ImpactSequence {
     bool complete() const noexcept { return phase_ == ImpactPhase::complete; }
     ImpactPhase phase() const noexcept { return phase_; }
     bool generic() const noexcept { return generic_; }
+    // Only velocity constraints are applied through this view. The current
+    // pose remains valid until the caller consumes the pending fixed step.
+    physics::DynamicRig contactRig() noexcept {
+        if (pending()) {
+            if (phase_ == ImpactPhase::falling)
+                return {&fall_.bodies_, &launch_.fitted()};
+            if (phase_ == ImpactPhase::rolling)
+                return {&roll_.session_.bodies_, &launch_.fitted()};
+        }
+        return {};
+    }
     unsigned fallTicks() const noexcept { return fallTicks_; }
     unsigned rollTicks() const noexcept { return rollTicks_; }
     const physics::ContactResult *contacts() const noexcept {

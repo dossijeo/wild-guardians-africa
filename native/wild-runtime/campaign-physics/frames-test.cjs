@@ -17,9 +17,10 @@ const start = {
   traceImpact: 1,
   impactMetadataOnly: 1
 };
-function run(commands, framed) {
+function run(commands, framed, stats) {
   const env = {...base};
   if (framed) env.WG_CAMPAIGN_FRAMES = '1';
+  if (stats) env.WG_CAMPAIGN_PAIR_TRACE = '1';
   const startTime = Date.now();
   const child = spawnSync(process.execPath, [host], {
     input: commands.map(x => JSON.stringify(x) + '\n').join(''),
@@ -31,6 +32,10 @@ function run(commands, framed) {
   if (child.stderr.length)
     process.stderr.write(child.stderr.subarray(Math.max(0, child.stderr.length - 1200)));
   assert.equal(child.status, 0, 'host exit');
+  if (stats) {
+    for (const match of child.stderr.toString().matchAll(/^PAIR_STATS (.+)$/gm))
+      stats.push(JSON.parse(match[1]));
+  }
   let frames = [];
   if (!framed)
     frames = child.stdout.toString('utf8').trim().split('\n').filter(Boolean).map(
@@ -139,11 +144,52 @@ assert(
     phases.has('recovering'));
 assert(exitCount > 0, 'no recovery exit');
 const saved = framed.at(-1).json;
-const resumedStart = {...start, snapshot: saved.save};
-const [resumed, next] = run([resumedStart, {action:'advance', requestId:1, seconds:.05}], true);
-for (const k of ['day','elapsed','money']) assert.equal(resumed.json[k], saved[k], `reopen ${k}`);
+const resumedStart = {
+  ...start,
+  snapshot: saved.save
+};
+const [resumed, next] = run([resumedStart, {action: 'advance', requestId: 1, seconds: .05}], true);
+for (const k of ['day', 'elapsed', 'money']) assert.equal(resumed.json[k], saved[k], `reopen ${k}`);
 assert.notEqual(resumed.json.impactOwners.session, saved.impactOwners.session);
 assert(!resumed.json.impactOwners.rows.length && !(resumed.json.impactOwners.exits ?? []).length);
 assert.equal(resumed.binary.length, 0);
 assert(next.json.elapsed >= resumed.json.elapsed);
 console.log({targetId, samples, phases: [...phases], released, exitCount});
+
+// Same snapshot and targets in both orders. An overlap in time does not
+// imply a contact. Only the reverse order brings these two rigs together.
+for (const reverse of [false, true]) {
+  const targets = [targetId, 'animal-2600'];
+  if (reverse) targets.reverse();
+  const pair = [start, {action: 'attack', targetId: targets[0]}], stats = [];
+  let rid = 0;
+  for (let i = 0; i < 20; ++i) pair.push({action: 'advance', requestId: ++rid, seconds: .1});
+  pair.push({action: 'attack', targetId: targets[1]});
+  for (let i = 0; i < 52; ++i) pair.push({action: 'advance', requestId: ++rid, seconds: .25});
+  pair.push({action: 'save'});
+  const replies = run(pair, true, stats);
+  assert(replies.every(x => !x.json.error), 'pair rejected');
+  assert(replies.some(x => x.json.impactOwners.rows.length === 2), 'no simultaneous knockdowns');
+  assert.deepEqual(
+      replies.flatMap(x => (x.json.impactOwners.exits ?? []).map(e => e.id)).sort(),
+      [targetId, 'animal-2600']);
+  assert.equal(stats.length, 2);
+  const [tests, candidates, overlaps, minRoot, maxDepth] = stats.at(-1);
+  assert(tests > 0 && candidates <= tests && minRoot >= 0 && maxDepth >= 0);
+  assert(
+      reverse ? candidates > 0 && overlaps > 0 && maxDepth > 0 : overlaps === 0, 'unexpected pair contact');
+  assert(replies.at(-1).json.save);
+  if (reverse) {
+    const headless = [];
+    const ordinary = run(pair, false, headless);
+    assert.deepEqual(headless, stats);
+    for (const [i, {json}] of ordinary.entries()) {
+      for (const field
+               of ['day', 'note', 'elapsed', 'money', 'energy', 'defense', 'result', 'advanceAck',
+                   'advanceUnconfirmed'])
+        assert.deepEqual(json[field], replies[i].json[field], field + ' ' + i);
+    }
+    assert(ordinary.at(-1).json.save);
+  }
+  console.log({reverse, tests, candidates, overlaps, minRoot, maxDepth});
+}

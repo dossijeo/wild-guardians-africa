@@ -10,6 +10,7 @@
 namespace wild::motion {
 // ImpactLaunch, assets and links must outlive the active fall.
 class ImpactFall {
+    friend class ImpactSequence;
     const animation::Rig &rig_;
     double mass_;
     FallRecovery player_;
