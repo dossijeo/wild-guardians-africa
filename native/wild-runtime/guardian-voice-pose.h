@@ -203,7 +203,7 @@ class GuardianVoicePose {
     }
     // Window thread only. Reuse scratch space and the caller’s palette across frames.
     void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
-                float weight, bool reducedMotion = false, bool acting = false) {
+                float weight, bool reducedMotion = false, bool acting = false, unsigned explanation = 0) {
         if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
             !std::isfinite(weight) || weight < 0 || weight > 1)
             throw std::runtime_error("Invalid sample time or weight");
@@ -274,7 +274,7 @@ class GuardianVoicePose {
                     target = a.value;
             }
         if (acting && !reducedMotion && weight>0 && head>=0) {
-            const auto a=wild::acting::accent(gesture,float(gestureTime/clips_.at(gesture).duration),weight);
+            const auto a=wild::acting::accent(gesture,float(gestureTime/clips_.at(gesture).duration),weight,explanation);
             auto &q=nodes[head].q;
             wild::acting::turnJoint(q,0,a.pitch);
             wild::acting::turnJoint(q,1,a.turn);

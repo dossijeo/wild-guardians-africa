@@ -55,7 +55,7 @@ inline void relaxArm(float *arm, bool left, float amount = 1.f) noexcept {
     hand.apply(arm + 48, wrist, next);
 }
 
-inline constexpr size_t restExitRows = 97 + (88 + 21) * 5;
+inline constexpr size_t restExitRows = 109 + 97 + (88 + 21) * 5;
 // Worker_GetUp ends at the original Idle pose plus the authored root offset.
 // Walk and Run also store that pose in their last recovery layer. Follow
 // those baked blends without touching the actual walk/run cycles (layer 0).
@@ -69,10 +69,11 @@ inline void olderRestExits(const ActorPackage &asset, ActorUpload &upload,
     for (size_t i = 0; i < asset.clips.size() && i < upload.matrices.slices.size(); ++i) {
         const auto &clip = asset.clips[i];
         const bool rise = clip.name == "Worker_GetUp";
-        if (!rise && clip.name != "Walk_Skip" && clip.name != "Run")
+        const bool harvest = clip.name == "Harvest";
+        if (!rise && !harvest && clip.name != "Walk_Skip" && clip.name != "Run")
             continue;
-        const size_t frames = rise ? 97 : clip.name == "Run" ? 21 : 88;
-        const size_t layers = rise ? 1 : 5, count = frames * layers * stride;
+        const size_t frames = harvest ? 109 : rise ? 97 : clip.name == "Run" ? 21 : 88;
+        const size_t layers = (rise || harvest) ? 1 : 5, count = frames * layers * stride;
         auto &slice = upload.matrices.slices[i];
         if (clip.frames != frames || clip.layers != layers || clip.bones != idle.bones ||
             !clip.attachments.empty() || !slice.data || slice.length != count * sizeof(float) ||
@@ -81,6 +82,25 @@ inline void olderRestExits(const ActorPackage &asset, ActorUpload &upload,
         auto *dst = scratch.data() + cursor;
         std::memcpy(dst, slice.data, slice.length);
         const auto *last = dst + count - stride;
+        if (harvest) {
+            // Harvest wraps through the old rest pose. Ease out before
+            // the reach and leave both hands untouched during the pick.
+            if (std::abs(dst[9*16+1]-.44139f)>.0001f || std::abs(dst[14*16+1]+.44371f)>.0001f ||
+                std::abs(last[9*16+1]-.44758f)>.0001f || std::abs(last[14*16+1]+.45048f)>.0001f)
+                continue;
+            for (size_t j=0; j<18; ++j) {
+                const float u=1.f-float(j)/18.f;
+                const float amount=u*u*(3.f-2.f*u);
+                for (size_t index : {j,frames-1-j}) {
+                    auto *row=dst+index*stride;
+                    relaxArm(row+9*16,true,amount);
+                    relaxArm(row+14*16,false,amount);
+                }
+            }
+            slice.data=reinterpret_cast<const uint8_t *>(dst);
+            cursor+=count;
+            continue;
+        }
         if (std::abs(last[9 * 16 + 1] - .42235f) > .0001f ||
             std::abs(last[14 * 16 + 1] + .46123f) > .0001f)
             continue;

@@ -17,7 +17,7 @@ inline float beat(float t, float start, float peak, float release, float end) no
 struct Speech {
     float pitch=0, turn=0, roll=0, eyes=0, tips=0, innerTips=0;
 };
-inline Speech accent(std::string_view clip,float u,float weight) noexcept {
+inline Speech accent(std::string_view clip,float u,float weight,unsigned explanation=0) noexcept {
     if (!(weight>0 && u>0 && u<1)) return {};
     const float gather=weight*beat(u,.015f,.13f,.16f,.31f);
     const float emphasis=weight*beat(u,.14f,.34f,.45f,.73f);
@@ -34,6 +34,16 @@ inline Speech accent(std::string_view clip,float u,float weight) noexcept {
     if (clip=="Enthusiasm")
         return {.067f*gather-.098f*emphasis+.043f*settle, .046f*emphasis,
                 .077f*emphasis-.033f*settle,-.048f*focus+.038f*returnLook,.19f*follow,.137f*inner};
+    if (clip=="Explain" && explanation%3==1) {
+        // A brief confirming nod, with less lateral sweep than the opener.
+        const float nod=weight*beat(u,.19f,.32f,.36f,.59f);
+        return {.080f*nod-.029f*settle,-.024f*emphasis+.012f*settle,
+                -.018f*emphasis,-.031f*focus+.025f*returnLook,.123f*follow,.089f*inner};
+    }
+    if (clip=="Explain" && explanation%3==2)
+        // Open out on the third point, keeping the original pointing side.
+        return {-.035f*emphasis+.032f*settle,-.057f*emphasis+.018f*settle,
+                .052f*emphasis-.020f*settle,-.044f*focus+.040f*returnLook,-.083f*follow,-.060f*inner};
     if (clip=="Explain")
         return {.043f*emphasis-.022f*settle,-.074f*emphasis+.027f*settle,
                 -.059f*emphasis,-.055f*focus+.047f*returnLook,.094f*follow,.068f*inner};

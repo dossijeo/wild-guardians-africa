@@ -2497,7 +2497,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                 const auto &s = *impl->speech;
                 auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
                 rig->pose.sample(out, impl->flight ? impl->flight->time : impl->guide.time,
-                                 s.clip, s.gestureTime, s.gestureWeight, false, true);
+                                 s.clip, s.gestureTime, s.gestureWeight, false, true, s.explanation);
             }
             if (impl->flight && clip && asset.pointing && impl->flight->scale > 0 &&
                 std::isfinite(impl->flight->time) && impl->flight->time >= 0) {

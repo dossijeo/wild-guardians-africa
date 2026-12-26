@@ -211,7 +211,8 @@ static void olderFarmer(const fs::path &path) {
         const bool watering = clip.name == "Water";
         const bool walking = clip.name == "Walk_Skip" || clip.name == "Run";
         const bool rising = clip.name == "Worker_GetUp";
-        if (!watering && !walking && !rising && clip.name != "Idle") {
+        const bool harvest = clip.name == "Harvest";
+        if (!harvest && !watering && !walking && !rising && clip.name != "Idle") {
             check(slice.data == before.data, "unrelated pose modified");
             continue;
         }
@@ -219,6 +220,16 @@ static void olderFarmer(const fs::path &path) {
               "missing arm correction");
         ++changed;
         const size_t stride = clip.bones.size() + clip.attachments.size();
+        if (harvest) {
+            check(stride==28 && clip.frames==109, "unexpected harvest layout");
+            for (size_t frame : {0u,108u}) {
+                std::array<float,28*16> pose;
+                std::memcpy(pose.data(),slice.data+frame*stride*64,sizeof(pose));
+                for (size_t arm : {9u,14u})
+                    check(std::abs(pose[16*arm+1]-rest[16*arm+1])<.06f,
+                          "harvest elbows no longer meet rest");
+            }
+        }
         // A valid set of changed bones can still end in the old elbows-out pose.
         // Match every exit to Idle in hip-relative space, preserving get-up travel.
         if (walking || rising) {
@@ -238,14 +249,14 @@ static void olderFarmer(const fs::path &path) {
         for (size_t row = 0; row < clip.frames * clip.layers; ++row) {
             for (size_t j = 0; j < stride; ++j) {
                 const bool affected = (j >= 9 && j <= 12) || (!watering && j >= 14 && j <= 17);
-                if (affected && (!walking || row >= clip.frames) && (!rising || row >= 90)) continue;
+                if (affected && (!harvest || row < 18 || row > 90) && (!walking || row >= clip.frames) && (!rising || row >= 90)) continue;
                 const auto k = (row * stride + j) * 64;
                 check(!std::memcmp(slice.data + k, before.data + k, 64),
                       "arm correction changed grip, prop, normal locomotion or unrelated joint");
             }
         }
     }
-    check(changed == 5, "incomplete older farmer motion set");
+    check(changed == 6, "incomplete older farmer motion set");
 }
 static void lashes(const fs::path &path) {
     ActorPackage data; ActorUpload source; std::string error;

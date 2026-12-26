@@ -25,6 +25,7 @@ struct GuardianGestureSample {
     double idleTime = 0, floatTime = 0, mantleTime = 0, gestureTime = 0;
     float idleWeight = 1, floatWeight = 1, mantleWeight = 1, gestureWeight = 0;
     bool requiresUnbakedGesture = false;
+    unsigned explanation = 0; // Zero-based within the current line.
 };
 
 class GuardianGestureBank {
@@ -87,12 +88,20 @@ class GuardianGestureBank {
             s.idleWeight = s.floatWeight = s.mantleWeight = 0;
             return s;
         }
+        double available = 0;
+        unsigned explanations = 0;
         if (playing)
-            for (const auto &event : found->second.gestures)
+            for (const auto &event : found->second.gestures) {
+                if (voiceTime >= event.end)
+                    available = std::max(available,event.end);
                 if (voiceTime >= event.start && voiceTime < event.end) {
+                    // Preserve authored phase and first-event priority. A cue
+                    // hidden behind its predecessor only fades in once visible.
+                    const double onset = std::max(available,event.start);
                     s.clip = event.clip;
+                    if (s.clip=="Explain") s.explanation=explanations;
                     s.gestureWeight = float(
-                        std::min({1.0, (voiceTime - event.start) / .35, (event.end - voiceTime) / .45}));
+                        std::min({1.0, (voiceTime - onset) / .35, (event.end - voiceTime) / .45}));
                     s.idleWeight = 1 - s.gestureWeight;
                     s.gestureTime = std::min(clips_.at(event.clip), (voiceTime - event.start) /
                                                                         (event.end - event.start) *
@@ -100,6 +109,8 @@ class GuardianGestureBank {
                     s.requiresUnbakedGesture = true;
                     break;
                 }
+                if (event.clip=="Explain") ++explanations;
+            }
         return s;
     }
 };

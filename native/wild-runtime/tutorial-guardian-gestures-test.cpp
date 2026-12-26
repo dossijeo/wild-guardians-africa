@@ -20,6 +20,16 @@ int main(int argc, char **argv) {
              english = bank.sample("EN_01", "en", 1, 2.2, true, false);
         check(gap && gap->clip == "Idle" && !gap->requiresUnbakedGesture, "Spanish gap");
         check(english && english->clip == "Explain" && english->requiresUnbakedGesture, "English timing");
+        auto join = bank.sample("ES_03", "es", 1.5, 1.5, true, false);
+        auto next = bank.sample("ES_03", "es", 1.675, 1.675, true, false);
+        check(join && join->clip=="Enthusiasm" && join->gestureWeight==0 && join->gestureTime>0 &&
+              next && std::abs(next->gestureWeight-.5f)<.00001f, "overlap onset or phase");
+        auto tail = bank.sample("EN_11", "en", 3.761, 3.761, true, false);
+        check(tail && tail->gestureWeight<.004f, "short duplicate cue snapped in");
+        auto second = bank.sample("ES_01", "es", 3, 3, true, false);
+        auto third = bank.sample("ES_01", "es", 13.5, 13.5, true, false);
+        check(!es->explanation && second && second->explanation==1 && third && third->explanation==2,
+              "explanation order changed after seeking");
         auto silent = bank.sample("ES_01", "es", 1, .175, false, false);
         check(silent && silent->clip == "Idle" && silent->idleWeight == 1, "silent idle");
         auto reduced = bank.sample("ES_01", "es", 1, .175, true, true);
