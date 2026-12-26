@@ -1,0 +1,133 @@
+#include "actor-view.h"
+#include <json.hpp>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+using J = nlohmann::json;
+static void check(bool b, const char *s) {
+    if (!b)
+        throw std::runtime_error(s);
+}
+static void f64(std::vector<uint8_t> &b, double d) {
+    std::uint64_t x;
+    std::memcpy(&x, &d, 8);
+    for (int i = 0; i < 8; i++)
+        b.push_back(uint8_t(x >> (8 * i)));
+}
+static void f32(std::vector<uint8_t> &b, float f) {
+    std::uint32_t x;
+    std::memcpy(&x, &f, 4);
+    for (int i = 0; i < 4; i++)
+        b.push_back(uint8_t(x >> (8 * i)));
+}
+static const WorldActor &find(const wild::webgpu::ActorView &v, const char *id) {
+    for (const auto &a : v.actors)
+        if (a.id == id)
+            return a;
+    throw std::runtime_error("actor missing");
+}
+int main(int argc, char **argv) {
+    try {
+        wild::webgpu::ActorView v;
+        auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
+        J state = {
+            {"elapsed", 10.},
+            {"actors", J::array({J::array({"worker-1", "youngMale", "idle", 1, 2, 0, 0}),
+                                 J::array({"animal-2", "lion", "run", 3, 4, .7, 1}),
+                                 J{{"id", "animal-3"},
+                                   {"species", "warthog"},
+                                   {"status", "walking"},
+                                   {"x", 6},
+                                   {"z", 7},
+                                   {"heading", .2}}})},
+            {"impactOwners",
+             {{"rows", J::array({J{{"id", "animal-2"},
+                                   {"species", "lion"},
+                                   {"phase", "falling"},
+                                   {"since", 9.},
+                                   {"palette", false},
+                                   {"joints", 1}}})},
+              {"exits",
+               J::array({J{{"id", "animal-3"}, {"species", "warthog"}, {"at", 9.8}, {"bones", 1}}})}}}};
+        std::vector<uint8_t> bytes;
+        f64(bytes, 99);
+        f64(bytes, 7);
+        f64(bytes, 88);
+        for (int i = 0; i < 16; i++)
+            f32(bytes, float(i));
+        for (int t = 0; t < 3; t++)
+            for (int k = 0; k < 10; k++)
+                f64(bytes, k == 6 || k >= 7 ? 1. : 0.);
+        check(v.build(state, bytes, height), "mixed frame rejected");
+        check(v.actors.size() == 3 && v.exits.size() == 1 && v.exits[0].id == "animal-3", "mixed rows/exits");
+        const auto &animal = find(v, "animal-2");
+        check(animal.x == 3 && animal.z == 4 && animal.y == 7 && animal.yaw == 0 &&
+                  animal.bones.size() == 16 && animal.bones[15] == 15,
+              "physical pose projection");
+        check(find(v, "animal-3").sampleId == 3 && find(v, "worker-1").y == height(1, 2) + .025f,
+              "logical projection");
+        const auto prior = v.actors.size();
+        auto badBytes = bytes;
+        badBytes.pop_back();
+        check(!v.build(state, badBytes, height) && v.actors.size() == prior && v.exits.size() == 1,
+              "truncated frame atomicity");
+        J bad = state;
+        bad["actors"].push_back(bad["actors"][0]);
+        check(!v.build(bad, bytes, height) && v.actors.size() == prior, "duplicate actor accepted");
+        bad = state;
+        bad["impactOwners"]["rows"].push_back(bad["impactOwners"]["rows"][0]);
+        check(!v.build(bad, bytes, height) && v.actors.size() == prior, "duplicate owner accepted");
+        bad = state;
+        bad["actors"][1][0] = "animal-02";
+        bad["impactOwners"]["rows"][0]["id"] = "animal-02";
+        check(!v.build(bad, bytes, height) && v.actors.size() == prior, "noncanonical owner accepted");
+        bad = state;
+        bad["impactOwners"]["rows"][0]["since"] = 11.;
+        check(!v.build(bad, bytes, height) && v.actors.size() == prior, "future owner accepted");
+        J omitted = state;
+        omitted["impactOwners"]["rows"][0]["joints"] = 0;
+        omitted["impactOwners"].erase("exits");
+        check(v.build(omitted, {}, height), "omitted pose rejected");
+        check(v.actors.size() == 2 && v.exits.empty(), "omitted owner reused or stale exit");
+        J ordinary = {{"elapsed", 11.},
+                      {"actors", J::array({J::array({"animal-2", "lion", "run", 3, 4, .7, 1})})},
+                      {"impactOwners", {{"rows", J::array()}}}};
+        check(v.build(ordinary, {}, height) && v.actors.size() == 1 && v.actors[0].bones.empty() &&
+                  v.actors[0].yaw == .7f && v.exits.empty(),
+              "ordinary next frame reused old pose");
+        bad = ordinary;
+        bad["impactOwners"]["exits"] = state["impactOwners"]["exits"];
+        check(!v.build(bad, bytes, height) && v.actors.size() == 1, "invalid exit accepted");
+        if (argc == 2) {
+            std::ifstream file(argv[1], std::ios::binary);
+            check(bool(file), "real frame file");
+            std::vector<uint8_t> frame((std::istreambuf_iterator<char>(file)), {});
+            check(frame.size() >= 12 && std::memcmp(frame.data(), "WGP1", 4) == 0, "frame header");
+            auto u = [&](int n) {
+                return std::uint32_t(frame[n]) | (std::uint32_t(frame[n + 1]) << 8) |
+                       (std::uint32_t(frame[n + 2]) << 16) | (std::uint32_t(frame[n + 3]) << 24);
+            };
+            const auto j = u(4), b = u(8);
+            check(j && std::size_t(j) + b + 12 == frame.size(), "frame lengths");
+            auto real = J::parse(frame.begin() + 12, frame.begin() + 12 + j);
+            std::vector<uint8_t> payload(frame.begin() + 12 + j, frame.end());
+            check(v.build(real, payload, height), "real WGP1 frame rejected");
+            bool physical = false;
+            for (const auto &a : v.actors)
+                if (!a.bones.empty())
+                    physical = true;
+            check(physical, "real frame lacks pose");
+            std::cout << "PASS captured real WGP1 physical publication actors=" << v.actors.size() << '\n';
+        }
+        std::cout << "PASS current-frame mixed poses, exits, omission and malformed publications\n";
+        return 0;
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

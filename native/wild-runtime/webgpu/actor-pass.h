@@ -18,6 +18,7 @@ struct ActorDraw {
     unsigned model, mesh;
     wild::actors::Pose pose;
     wild::actors::Material material;
+    bool live = false;
 };
 class ActorPass {
     struct Image {
@@ -30,7 +31,7 @@ class ActorPass {
         std::vector<Image> images;
         std::vector<std::array<WGPUBindGroup, 2>> materialGroups;
         struct Mesh {
-            unsigned vo, io, vertices, indices, material;
+            unsigned vo, io, vertices, indices, material, maxJoint;
         };
         std::vector<Mesh> meshes;
         std::vector<int> alpha;
@@ -88,6 +89,9 @@ class ActorPass {
     WGPUSampler sky_ = nullptr, shadowSampler_ = nullptr;
     std::array<std::unique_ptr<Model>, 9> models_{};
     std::vector<std::unique_ptr<DrawSlot>> slots_;
+    WGPUBuffer liveBones_ = nullptr;
+    WGPUBindGroup liveGroups_[2]{};
+    size_t liveCapacity_ = 0, liveSize_ = 0;
     bool stream(WGPUBuffer buffer, const ActorStream &s) {
         size_t off = 0;
         for (auto a : s.slices) {
@@ -114,6 +118,65 @@ class ActorPass {
         layout.rowsPerImage = i.height;
         WGPUExtent3D size{i.width, i.height, 1};
         wgpuQueueWriteTexture(queue_, &dst, i.pixels, i.size(), &layout, &size);
+        return true;
+    }
+    bool prepareLive(const std::vector<float> &bones) {
+        constexpr size_t limit = 128u * 1024u * 1024u / sizeof(float);
+        if (bones.empty() || (bones.size() % 4) || bones.size() > limit)
+            return false;
+        for (float v : bones)
+            if (!std::isfinite(v))
+                return false;
+        if (bones.size() > liveCapacity_) {
+            size_t capacity = 4;
+            while (capacity < bones.size())
+                capacity *= 2;
+            WGPUBuffer data = resources::buffer(device_, capacity * sizeof(float), WGPUBufferUsage_Storage);
+            WGPUBindGroup groups[2]{};
+            WGPUBindGroupEntry e{};
+            e.binding = 0;
+            e.buffer = data;
+            e.size = capacity * sizeof(float);
+            bool ok = data && resources::group(device_, pipes_[0], groups[0], 0, &e, 1) &&
+                      resources::group(device_, pipes_[1], groups[1], 0, &e, 1);
+            if (!ok) {
+                for (auto g : groups)
+                    if (g)
+                        wgpuBindGroupRelease(g);
+                if (data)
+                    wgpuBufferRelease(data);
+                return false;
+            }
+            wgpuQueueWriteBuffer(queue_, data, 0, bones.data(), bones.size() * sizeof(float));
+            for (auto g : liveGroups_)
+                if (g)
+                    wgpuBindGroupRelease(g);
+            if (liveBones_)
+                wgpuBufferRelease(liveBones_);
+            liveBones_ = data;
+            liveGroups_[0] = groups[0];
+            liveGroups_[1] = groups[1];
+            liveCapacity_ = capacity;
+        } else
+            wgpuQueueWriteBuffer(queue_, liveBones_, 0, bones.data(), bones.size() * sizeof(float));
+        liveSize_ = bones.size();
+        return true;
+    }
+    bool validLive(const ActorDraw &d, size_t floats) const {
+        const auto &m = models_[d.model]->meshes[d.mesh];
+        const auto &p = d.pose;
+        if (!std::isfinite(p.timing[2]) || !std::isfinite(p.timing[3]) || !std::isfinite(p.mouth))
+            return false;
+        const uint64_t index = p.offsets[2] ? p.offsets[3] : m.maxJoint;
+        auto fits = [&](uint32_t base) { return (uint64_t(base) + index * 4 + 4) * 4 <= floats; };
+        if (!fits(p.offsets[0]) || !fits(p.offsets[1]) ||
+            (p.timing[2] > 0 && (!fits(p.offsets2[0]) || !fits(p.offsets2[1]))))
+            return false;
+        const uint64_t bytes = uint64_t(floats) * 4;
+        if (p.mouth > 0 && uint64_t(p.offsets[3]) + uint64_t(m.vertices) * 24 > bytes)
+            return false;
+        if (p.timing[3] < 0 && uint64_t(p.offsets[3]) + uint64_t(m.vertices) * 96 > bytes)
+            return false;
         return true;
     }
     bool slot() {
@@ -240,8 +303,13 @@ class ActorPass {
                     uint64_t(mesh.vertexOffset) + uint64_t(mesh.vertices) * 60 > u.vertices.bytes ||
                     uint64_t(mesh.indexOffset) + uint64_t(mesh.indices) * 4 > u.indices.bytes)
                     return false;
-                m->meshes.push_back(
-                    {mesh.vertexOffset, mesh.indexOffset, mesh.vertices, mesh.indices, mesh.material});
+                // The shared WGA reader validated every joint against this skeleton.
+                // Require room for the entire palette instead of scanning vertices again.
+                if (p.clips.empty() || p.clips.front().bones.empty())
+                    return false;
+                const auto maxJoint = unsigned(p.clips.front().bones.size() - 1);
+                m->meshes.push_back({mesh.vertexOffset, mesh.indexOffset, mesh.vertices, mesh.indices,
+                                     mesh.material, maxJoint});
             }
             for (const auto &mat : p.materials) {
                 if (mat.alpha < 0 || mat.alpha > 2)
@@ -302,8 +370,8 @@ class ActorPass {
         }
     }
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
-                const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts,
-                bool changed) {
+                const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts, bool changed,
+                const std::vector<float> &bones) {
         if (!device_ || !pass || !vp || draws.size() > 65536)
             return false;
         for (unsigned i = 0; i < 16; i++)
@@ -312,6 +380,17 @@ class ActorPass {
         for (const auto &d : draws)
             if (d.model >= models_.size() || !models_[d.model] || d.mesh >= models_[d.model]->meshes.size())
                 return false;
+        bool needsLive = false;
+        for (const auto &d : draws)
+            if (d.live) {
+                needsLive = true;
+                if (!validLive(d, bones.size()))
+                    return false;
+            }
+        if (needsLive && (!changed && (!liveBones_ || liveSize_ != bones.size())))
+            return false;
+        if (needsLive && changed && !prepareLive(bones))
+            return false;
         try {
             while (slots_.size() < draws.size())
                 if (!slot())
@@ -361,7 +440,8 @@ class ActorPass {
                 const auto &mesh = m.meshes[d.mesh];
                 if ((m.alpha[mesh.material] == 2) != bool(blend))
                     continue;
-                wgpuRenderPassEncoderSetBindGroup(pass, 0, m.paletteGroup[blend], 0, nullptr);
+                wgpuRenderPassEncoderSetBindGroup(
+                    pass, 0, d.live ? liveGroups_[blend] : m.paletteGroup[blend], 0, nullptr);
                 wgpuRenderPassEncoderSetBindGroup(pass, 1, slots_[i]->viewGroup[blend], 0, nullptr);
                 wgpuRenderPassEncoderSetBindGroup(pass, 2, m.materialGroups[mesh.material][blend], 0,
                                                   nullptr);
@@ -376,6 +456,15 @@ class ActorPass {
     }
     void release() noexcept {
         slots_.clear();
+        for (auto &g : liveGroups_) {
+            if (g)
+                wgpuBindGroupRelease(g);
+            g = nullptr;
+        }
+        if (liveBones_)
+            wgpuBufferRelease(liveBones_);
+        liveBones_ = nullptr;
+        liveCapacity_ = liveSize_ = 0;
         for (auto page : pages_)
             wgpuBufferRelease(page);
         pages_.clear();

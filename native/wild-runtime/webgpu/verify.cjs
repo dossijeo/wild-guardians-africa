@@ -48,6 +48,7 @@ async function night() {
   const open = () => new Worker('./engine/campaign-worker.mjs', {type: 'module'});
   let worker = open(), ground, requested = false;
   let seq = 0, requestId = 0, bytes = 0, session;
+  let lastBinary;
   async function send(command) {
     const id = ++seq;
     const initialTerrain = !requested;
@@ -82,7 +83,8 @@ async function night() {
          !(r.advanceAck.inputSecondsConsumed > 0 && r.advanceAck.inputSecondsConsumed <= command.seconds)))
       throw Error('advance receipt');
     // The test caller drives commands independently, even during recovery.
-    hud.publish(r, 1280, 720);
+    lastBinary = b ? new Uint8Array(buf, 12+n, b) : undefined;
+    hud.publish(r, 1280, 720, false, lastBinary);
     return r;
   }
   try {
@@ -180,16 +182,57 @@ async function night() {
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
     let r = await send({action: 'attack', targetId}), seen = false, released = false;
     if (r.note) throw Error(r.note);
+    // Only the verifier blocks for a comparison. The camera, lighting and
+    // other actors stay fixed while we toggle the physical owner in the view.
+    const impact = {};
     for (let i = 0; i < 100; i++) {
       r = await send({action: 'advance', requestId: ++requestId, seconds: .25});
-      if (r.impactOwners.rows.some(a => a.id === targetId))
+      const owner = r.impactOwners.rows.find(a => a.id === targetId);
+      if (owner) {
         seen = true;
-      else if (seen) {
+        if (!['falling','rolling','recovering'].includes(owner.phase) || !lastBinary)
+          throw Error('Unknown physical pose');
+        if (impact[owner.phase]) continue;
+        await hud.settleActors();
+        hud.frameSubject(2);
+        const daylight = {...r,time:120};
+        const ids = new Set(r.impactOwners.rows.map(a=>a.id));
+        const none = {...daylight,actors:r.actors.filter(a=>!ids.has(Array.isArray(a)?a[0]:a.id)),
+                      impactOwners:{...r.impactOwners,rows:[],exits:[]}};
+        const off = await check(none,1280,720);
+        if(hud.liveDraws())throw Error('Residual impact palette');
+        const on = await check(daylight,1280,720,false,lastBinary);
+        const live = hud.liveDraws();
+        if (!live || on.lower===off.lower)throw Error('Invisible impact '+owner.phase);
+        impact[owner.phase]={live,lower:on.lower,bytes:lastBinary.length};
+        if(window.captureGround)await window.captureGround(owner.phase);
+        hud.frameSubject(false);
+      } else if (seen) {
+        await check(r,1280,720,false,lastBinary);
+        if (!r.impactOwners.rows.length && hud.liveDraws())throw Error('Impact survived release');
+        const returned = r.actors.some(a=>a.id===targetId);
+        if (returned && !hud.actorDraws())throw Error('Missing actors after release');
+        impact.released={returned,draws:hud.actorDraws()};
         released = true;
         break;
       }
     }
-    if (!released || !bytes) throw Error('impact incomplete');
+    if (!released || !bytes || !impact.falling || !impact.recovering) throw Error('impact incomplete '+JSON.stringify(impact));
+    // Confirm the released animal can appear from the ordinary clip with
+    // neither the physical palette nor the other actors masking a failure.
+    if (impact.released.returned) {
+      const current = r.actors.find(a=>a.id===targetId);
+      const solo = {...r,time:120,actors:[current],impactOwners:{...r.impactOwners,rows:[],exits:[]}};
+      hud.publish(solo,1280,720);
+      await hud.settleActors();
+      hud.frameSubject(true);
+      const off = await check({...solo,actors:[]},1280,720);
+      const on = await check(solo,1280,720);
+      if(hud.liveDraws() || !hud.actorDraws() || off.lower===on.lower)throw Error('Missing released clip');
+      impact.released.visible = true;
+      if(window.captureGround)await window.captureGround('released');
+      hud.frameSubject(false);
+    }
     const saved = await send({action: 'save'});
     if (!saved.save || saved.elapsed !== r.elapsed) throw Error('invalid checkpoint');
     async function finish(r, keepOpen=false) {
@@ -215,7 +258,7 @@ async function night() {
     seq = requestId = 0;
     session = undefined;
     const restored = await send({action: 'start', snapshot: saved.save});
-    const restoredPixels = await check(restored, 390, 844, true);
+    const restoredPixels = await check(restored, 390, 844, true, lastBinary);
     if (previous === session) throw Error('reused session');
     for (const key of ['day', 'nights', 'time', 'elapsed', 'money', 'energy', 'raid'])
       if (JSON.stringify(restored[key]) !== JSON.stringify(saved[key])) throw Error('restore ' + key);
@@ -257,6 +300,7 @@ async function night() {
       objects,
       placement,
       live: {before, dawn, cropsOff, hidden, full},
+      impact,
       actors: {beast, workerView, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
@@ -298,7 +342,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'released', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

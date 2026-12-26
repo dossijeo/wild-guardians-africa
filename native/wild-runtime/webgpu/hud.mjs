@@ -123,6 +123,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     startActors: actors.start,
     settleActors: actors.settle,
     actorDraws: () => module._wildActorDraws(),
+    liveDraws: () => module._wildLiveDraws(),
     frameSubject(on) {
       if (!module._wildFrameSubject(+on)) throw Error('Cannot frame actor');
       refresh();
@@ -146,7 +147,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     get submitted() {
       return submitted;
     },
-    publish(state, w, h, en = false) {
+    publish(state, w, h, en = false, binary) {
       if (closed) throw Error('HUD closed');
       if (!Number.isInteger(state.day) || state.day < 1 || state.day > 2147483647 ||
           !Number.isFinite(state.time) || !Number.isFinite(state.money) ||
@@ -155,7 +156,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         throw Error('Invalid HUD view');
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
       placement.publish(state.placed);
-      actors.publish(state);
+      actors.publish(state, binary);
       day = state.day;
       time = state.time;
       money = Math.trunc(state.money);

@@ -1,0 +1,94 @@
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const {audit, peImports} = require('./audit-embedded.cjs');
+function pe(importName) {
+  const b = Buffer.alloc(1024);
+  b.writeUInt16LE(0x5a4d, 0);
+  b.writeUInt32LE(128, 0x3c);
+  b.writeUInt32LE(0x4550, 128);
+  b.writeUInt16LE(0x8664, 132);
+  b.writeUInt16LE(1, 134);
+  b.writeUInt16LE(240, 148);
+  const o = 152;
+  b.writeUInt16LE(0x20b, o);
+  b.writeUInt32LE(16, o + 108);
+  const sec = o + 240;
+  b.writeUInt32LE(512, sec + 8);
+  b.writeUInt32LE(0x1000, sec + 12);
+  b.writeUInt32LE(512, sec + 16);
+  b.writeUInt32LE(512, sec + 20);
+  if (importName) {
+    b.writeUInt32LE(0x1000, o + 120);
+    b.writeUInt32LE(40, o + 124);
+    b.writeUInt32LE(0x1040, 512 + 12);
+    b.write(importName + '\0', 576, 'ascii');
+  }
+  return b;
+}
+const {test} = require('node:test');
+test('Audit embedded dependency inventory, imports and omitted files', t => {
+  const temp =
+      fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-audit-'));
+  t.after(() => fs.rmSync(temp, {recursive: true, force: true}));
+  const app = path.join(temp, 'app'), pkg = path.join(temp, 'package'), system = path.join(temp, 'system');
+  fs.mkdirSync(app);
+  fs.mkdirSync(pkg);
+  fs.mkdirSync(system);
+  function put(root, rel, data) {
+    const f = path.join(root, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(f), {recursive: true});
+    fs.writeFileSync(f, data);
+  }
+
+  const dll = pe();
+  put(app, 'mini_racer.dll', dll);
+  put(app, 'wild-campaign-app.exe', pe('mini_racer.dll'));
+  put(pkg, 'mini_racer-0.14.1.data/purelib/py_mini_racer/mini_racer.dll', dll);
+  put(pkg, 'mini_racer-0.14.1.dist-info/METADATA', 'Version: 0.14.1\n');
+  for (const f
+           of ['engine/icudtl.dat', 'engine/wild-rules.js', 'engine/wild-embedded.js',
+               'engine/wild-campaign-physics.js', 'engine/wild-campaign-physics.wasm',
+               'engine/spatial-savanna.wasm', 'engine/content/destruction.json',
+               'engine/content/worker-center-templates.json', 'licenses/mini-racer.txt',
+               'motion-packs/recovery.bin', 'motion-packs/recovery.json'])
+    put(app, f, 'x');
+  for (const a of ['warthog', 'hyena', 'lion', 'rhino', 'buffalo'])
+    for (const s of ['wgm2', 'wgs1', 'wgc1', 'recovery.wgs1']) put(app, `motion-packs/${a}.${s}`, 'x');
+  let r = audit(app, pkg, system);
+  assert(r.ok, JSON.stringify(r.errors));
+  assert.equal(r.pe.find(p => p.path.endsWith('.exe')).imports[0].source, 'package');
+  put(app, 'engine/node.exe', pe());
+  r = audit(app, pkg, system);
+  assert(!r.ok && r.errors.some(x => x.includes('Node')));
+  fs.unlinkSync(path.join(app, 'engine/node.exe'));
+  put(app, 'wild-campaign-app.exe', pe('missing.dll'));
+  r = audit(app, pkg, system);
+  assert(!r.ok && r.errors.some(x => x.includes('unresolved')));
+  put(system, 'missing.dll', 'x');
+  assert(audit(app, pkg, system).ok);
+  put(app, 'wild-campaign-app.exe', pe('node.dll'));
+  put(system, 'node.dll', 'x');
+  assert(audit(app, pkg, system).errors.some(x => x.includes('Node')));
+  put(app, 'wild-campaign-app.exe', pe('mini_racer.dll'));
+  put(app, 'mini_racer.dll', pe('missing.dll'));
+  assert(audit(app, pkg, system).errors.some(x => x.includes('differs')));
+  put(app, 'mini_racer.dll', dll);
+  fs.unlinkSync(path.join(app, 'motion-packs/lion.wgm2'));
+  assert(!audit(app, pkg, system).ok);
+  assert.throws(() => peImports(Buffer.from('not a PE')));
+});
+test('Delay-loaded DLLs and incomplete import tables', () => {
+  const bad = pe();
+  bad.writeUInt32LE(17, 152 + 108);
+  assert.throws(() => peImports(bad), /truncated PE data directories/);
+  const b = pe();
+  const opt = 152;
+  b.writeUInt32LE(0x1000, opt + 112 + 13 * 8);
+  b.writeUInt32LE(64, opt + 116 + 13 * 8);
+  b.writeUInt32LE(1, 512);
+  b.writeUInt32LE(0x1040, 516);
+  b.write('delayed.dll\0', 576, 'ascii');
+  assert.deepEqual(peImports(b), {imports: [], delayImports: ['delayed.dll']});
+  b.writeUInt32LE(32, opt + 116 + 13 * 8);
+  assert.throws(() => peImports(b), /unterminated/);
+});

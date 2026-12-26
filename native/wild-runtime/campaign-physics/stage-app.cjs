@@ -78,7 +78,13 @@ const receipt = {
   [embedded ? 'v8LibrarySha256' : 'nodeSha256']: hash(runtime),
   engine: manifest
 };
-if (embedded) receipt.host = require('./verify-embedded.cjs').verify(output, license, receipt);
+if (embedded) {
+  receipt.host = require('./verify-embedded.cjs').verify(output, license, receipt);
+  const report = require('./audit-embedded.cjs').audit(output, license);
+  if (!report.ok) throw Error('Embedded package: ' + report.errors.join('; '));
+  console.log('Embedded binaries (bytes)', report.totals.runtime);
+  for (const warning of report.warnings) console.warn(warning);
+}
 fs.writeFileSync(
     path.join(output, 'validation-stage.json'), JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx'});
 console.log('Campaign app with private profile verified at', output);

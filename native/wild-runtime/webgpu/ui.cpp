@@ -330,10 +330,11 @@ struct Screen {
         bool drawn = target && pass.draw(target, w, h, v, n, [&](WGPURenderPassEncoder encoder) {
             return !scene || !skyReady ||
                    (sky.encode(encoder, *scene) &&
-                    (!vp || (terrain.encode(encoder, *scene, vp) &&
-                             (!propsReady || objects.encode(encoder, *scene, vp)) &&
-                             actors.encode(encoder, *scene, vp) &&
-                             (!waterReady || water.encode(encoder, *scene, vp)))));
+                    (!vp ||
+                     (terrain.encode(encoder, *scene, vp) &&
+                      (!propsReady || objects.encode(encoder, *scene, vp)) &&
+                      actors.encode(encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); }) &&
+                      (!waterReady || water.encode(encoder, *scene, vp)))));
         });
         if (target)
             wgpuTextureViewRelease(target);
@@ -440,10 +441,13 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
         screen->staging.resize(size);
     return screen->staging.data();
 }
-EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, double elapsed) {
+EMSCRIPTEN_KEEPALIVE uint8_t *wildActorBytes(unsigned size) {
+    return screen && screen->terrainReady ? screen->actors.reserveBinary(size) : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     if (!screen || !screen->terrainReady || !size || size > screen->staging.size())
         return 0;
-    return screen->actors.publish(screen->staging.data(), size, elapsed,
+    return screen->actors.publish(screen->staging.data(), size, bytes,
                                   [](float x, float z) { return screen->heightAt(x, z); });
 }
 EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
@@ -457,16 +461,17 @@ EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
 #ifdef WILD_WEB_PROBE
 EMSCRIPTEN_KEEPALIVE unsigned wildActorDraws() { return screen ? screen->actors.draws() : 0; }
+EMSCRIPTEN_KEEPALIVE unsigned wildLiveDraws() { return screen ? screen->actors.liveDraws() : 0; }
 // QA can hold a camera fixed on a published subject, including the comparison without actors.
 EMSCRIPTEN_KEEPALIVE int wildFrameSubject(int on) {
     if (!screen)
         return 0;
     if (on) {
-        const auto *actor = screen->actors.target();
+        const auto *actor = screen->actors.target(on == 2);
         if (!actor)
             return 0;
         screen->subject[0] = actor->x;
-        screen->subject[1] = actor->y + .85f;
+        screen->subject[1] = actor->y + (on == 2 ? .35f : .85f);
         screen->subject[2] = actor->z;
     }
     screen->closeup = on != 0;

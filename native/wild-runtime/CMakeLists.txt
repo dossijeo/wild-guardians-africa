@@ -281,6 +281,13 @@ if(BUILD_TESTING)
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   target_include_directories(wild-world-render-test PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/animation")
+  add_executable(wild-web-actor-view-test webgpu/actor-view-test.cpp "${WILD_ACTIONS_HEADER}")
+  target_compile_features(wild-web-actor-view-test PRIVATE cxx_std_17)
+  target_include_directories(wild-web-actor-view-test PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated" "${CMAKE_CURRENT_SOURCE_DIR}")
+  if(MINGW)
+    target_link_options(wild-web-actor-view-test PRIVATE -static)
+  endif()
+  add_test(NAME wild-web-actor-view-test COMMAND wild-web-actor-view-test)
   target_sources(wild-animation-test PRIVATE "${WILD_WALK_HEADER}" "${WILD_ACTIONS_HEADER}"
     "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
   target_link_libraries(wild-animation-test PRIVATE wild-physics wild-terrain)

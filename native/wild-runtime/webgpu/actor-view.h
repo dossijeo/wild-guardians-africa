@@ -1,9 +1,12 @@
 #pragma once
 #include "../world-frame.h"
 #include "../motion/live-animal.h"
+#include "../campaign-physics/palette-view.h"
+#include "../campaign-physics/exit-view.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
+#include <charconv>
 #include <limits>
 #include <string>
 #include <vector>
@@ -16,17 +19,61 @@ inline int actorIndex(const std::string &model) {
             return i;
     return -1;
 }
+inline bool canonicalAnimalId(const std::string &id) noexcept {
+    if (id.size() < 8 || id.compare(0, 7, "animal-") || id[7] == '0')
+        return false;
+    std::uint64_t value = 0;
+    const char *begin = id.data() + 7, *end = id.data() + id.size();
+    const auto parsed = std::from_chars(begin, end, value);
+    return parsed.ec == std::errc{} && parsed.ptr == end && value != 0;
+}
 struct ActorView {
     std::vector<WorldActor> actors, next;
-    std::vector<size_t> order;
-    template <class Height> bool build(const nlohmann::json &rows, double elapsed, Height heightAt) {
+    std::vector<std::string> ids;
+    // Validated exits from this publication only; never carried into the next frame.
+    std::vector<wild::campaign::ExitView> exits;
+    template <class Height>
+    bool build(const nlohmann::json &state, const std::vector<uint8_t> &binary, Height heightAt) {
         try {
+            if (!state.is_object() || !state.contains("actors") || !state.contains("elapsed") ||
+                !state.at("elapsed").is_number())
+                return false;
+            const auto &rows = state.at("actors");
+            const double elapsed = state.at("elapsed").get<double>();
             if (!rows.is_array() || !std::isfinite(elapsed) || elapsed < 0)
                 return false;
             if (rows.size() > 10000)
                 return false;
+            std::size_t paletteBytes = 0;
+            std::vector<wild::campaign::ExitView> newExits;
+            std::vector<wild::campaign::PaletteView> physical;
+            if (!wild::campaign::decodeExits(state, binary, paletteBytes, newExits) ||
+                !wild::campaign::decodePalettes(state, binary, paletteBytes, physical))
+                return false;
+            const auto owners = state.find("impactOwners");
+            if (owners != state.end()) {
+                if (!owners->is_object() || !owners->contains("rows") || !owners->at("rows").is_array())
+                    return false;
+                for (const auto &owner : owners->at("rows")) {
+                    if (!owner.is_object() || !owner.contains("id") || !owner.at("id").is_string() ||
+                        !owner.contains("species") || !owner.at("species").is_string() ||
+                        !owner.contains("phase") || !owner.at("phase").is_string() ||
+                        !owner.contains("since") || !owner.at("since").is_number())
+                        return false;
+                    const auto &id = owner.at("id").get_ref<const std::string &>();
+                    const auto &species = owner.at("species").get_ref<const std::string &>();
+                    const auto &phase = owner.at("phase").get_ref<const std::string &>();
+                    const double since = owner.at("since").get<double>();
+                    if (!canonicalAnimalId(id) || actorIndex(species) < 4 ||
+                        (phase != "falling" && phase != "rolling" && phase != "recovering") ||
+                        !std::isfinite(since) || since < 0 || since > elapsed)
+                        return false;
+                }
+            }
             next.clear();
             next.reserve(rows.size());
+            ids.clear();
+            ids.reserve(rows.size());
             for (const auto &row : rows) {
                 WorldActor a;
                 if (row.is_object()) {
@@ -73,20 +120,34 @@ struct ActorView {
                     return false;
                 if (a.id.empty() || a.clip.empty() || actorIndex(a.model) < 0)
                     return false;
-                a.y = heightAt(a.x, a.z) + .025f;
-                if (!std::isfinite(a.y))
-                    continue;
+                ids.push_back(a.id);
+                const bool owned = owners != state.end() &&
+                                   std::any_of(owners->at("rows").begin(), owners->at("rows").end(),
+                                               [&](const auto &owner) { return owner.at("id") == a.id; });
+                if (owned) {
+                    if (a.sampleId || a.id.rfind("animal-", 0) != 0)
+                        return false;
+                    auto p = std::find_if(physical.begin(), physical.end(),
+                                          [&](const auto &v) { return v.id == a.id; });
+                    if (p == physical.end())
+                        continue; // Valid owner with omitted pose: never invent one.
+                    if (p->species != a.model || std::abs(p->origin[1]) > std::numeric_limits<float>::max())
+                        return false;
+                    a.y = static_cast<float>(p->origin[1]);
+                    a.yaw = 0;
+                    a.bones = std::move(p->bones);
+                } else {
+                    a.y = heightAt(a.x, a.z) + .025f;
+                    if (!std::isfinite(a.y))
+                        continue;
+                }
                 next.push_back(std::move(a));
             }
-            order.resize(next.size());
-            for (size_t i = 0; i < order.size(); ++i)
-                order[i] = i;
-            std::sort(order.begin(), order.end(),
-                      [&](size_t a, size_t b) { return next[a].id < next[b].id; });
-            for (size_t i = 1; i < order.size(); ++i)
-                if (next[order[i]].id == next[order[i - 1]].id)
-                    return false;
+            std::sort(ids.begin(), ids.end());
+            if (std::adjacent_find(ids.begin(), ids.end()) != ids.end())
+                return false;
             actors.swap(next);
+            exits.swap(newExits);
             return true;
         } catch (...) {
             return false;

@@ -28,8 +28,8 @@ async function render() {
   device.pushErrorScope('validation');
   const hud = await createHud(module,bgra);
   // Only this test page reads pixels. Neither the worker nor the presenter waits on GPU work.
-  async function check(state,w,h,en=false){
-    hud.publish(state,w,h,en);
+  async function check(state,w,h,en=false,binary){
+    hud.publish(state,w,h,en,binary);
     return new Promise((resolve,reject)=>requestAnimationFrame(()=>{
       if(canvas.width!==w||canvas.height!==h)return reject(Error('Incorrect HUD extent'));
       image.width=Math.min(w,490);image.height=110;

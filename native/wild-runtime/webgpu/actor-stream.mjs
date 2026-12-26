@@ -6,15 +6,22 @@ export function actorStream(module, refresh, request = fetch) {
   let latest, active, failure, closed = false, started = false, bytes = 0, models = 0;
   function submit() {
     if (!latest) return;
-    const {rows, elapsed} = latest;
+    const {state, binary} = latest;
     latest = null;
-    const text = JSON.stringify(rows);
+    const text = JSON.stringify(state);
     const capacity = Math.min(8 * 1024 * 1024, 3 * text.length);
+    // A caller may lend a view of this module's own memory. Growth would
+    // detach it, so copy only that exceptional case before either reserve.
+    const source = binary && binary.buffer === module.HEAPU8.buffer ? binary.slice() : binary;
     const ptr = module._wildPlacementBuffer(capacity);
     if (!ptr) throw Error('Actor staging unavailable');
+    const n = source ? source.byteLength : 0;
+    const body = n ? module._wildActorBytes(n) : 0;
+    if (n && !body) throw Error('Actor bytes staging unavailable');
     const encoded = encoder.encodeInto(text, module.HEAPU8.subarray(ptr, ptr + capacity));
-    if (encoded.read !== text.length || !module._wildActors(encoded.written, elapsed))
-      throw Error('Invalid actor publication');
+    if (encoded.read !== text.length) throw Error('Invalid actor publication');
+    if (n) module.HEAPU8.set(source, body);
+    if (!module._wildActors(encoded.written, n)) throw Error('Invalid actor publication');
   }
   async function load(id) {
     const name = module.UTF8ToString(module._wildActorName(id));
@@ -80,15 +87,12 @@ export function actorStream(module, refresh, request = fetch) {
       started = true;
       refresh();
     },
-    publish({actors, elapsed, impactOwners}) {
-      if (!started || closed || !actors) return;
-      // Body matrices remain with the impact owner. Do not replay a stale
-      // gait over an animal that currently has a physics-owned pose.
-      const hidden = impactOwners?.rows;
-      const rows = hidden?.length ?
-          actors.filter(a => !hidden.some(row => row.id === (Array.isArray(a) ? a[0] : a.id))) :
-          actors;
-      latest = {rows, elapsed};
+    publish({actors, elapsed, impactOwners}, binary) {
+      if (!started || closed) return;
+      if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
+          (binary !== undefined && !(binary instanceof Uint8Array)) ||
+          (binary && binary.byteLength > 4 * 1024 * 1024)) throw Error('Invalid actor publication');
+      latest = {state: {actors, elapsed, impactOwners}, binary};
     },
     present,
     async settle() {
