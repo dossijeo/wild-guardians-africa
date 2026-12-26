@@ -10,6 +10,7 @@
 #include "vortex-shaders.h"
 #include "actor-assets.h"
 #include "worker-lashes.h"
+#include "cast-expression.h"
 #include "tutorial-guardian-gestures.h"
 #include "guardian-voice-pose.h"
 #include "upload-stager-sdl.h"
@@ -2516,7 +2517,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                 const auto &s = *impl->speech;
                 auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
                 rig->pose.sample(out, impl->flight ? impl->flight->time : impl->guide.time,
-                                 s.clip, s.gestureTime, s.gestureWeight);
+                                 s.clip, s.gestureTime, s.gestureWeight, false, true);
             }
             if (impl->flight && clip && asset.pointing && impl->flight->scale > 0 &&
                 std::isfinite(impl->flight->time) && impl->flight->time >= 0) {
@@ -2721,7 +2722,11 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             const Uint32 stride = Uint32((clip->bones.size() + clip->attachments.size()) * 4);
             SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK
-            const bool talking = facialSample && asset.face && (portrait || entity.id == "tutorial-guide");
+            const auto cast = entity.castActing && asset.face && !portrait && !live &&
+                              entity.id=="summoned-guardian" && entity.model=="guardian" ?
+                              wild::acting::castExpression(entity.clip,entity.time) : wild::acting::CastExpression{};
+            const bool talking = bool(cast) ||
+                                 (facialSample && asset.face && (portrait || entity.id == "tutorial-guide"));
             if (talking) {
                 SDL_BindGPUGraphicsPipeline(pass, speaking[transparent]);
                 SDL_GPUBuffer *buffers[]{palette, asset.deltas};
@@ -2843,7 +2848,8 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                         if (part.name != mesh.name)
                             continue;
                         for (const auto &target : part.targets) {
-                            const float w = float(GuardianFaceBank::weight(*facialSample, part, target.name));
+                            const float w = cast ? cast.weight(target.name) :
+                                float(GuardianFaceBank::weight(*facialSample, part, target.name));
                             if (w > 0 && face.count < 16)
                                 face.targets[face.count++] = {Uint32(target.offset), w, {}};
                         }

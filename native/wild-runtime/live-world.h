@@ -1,5 +1,6 @@
 #pragma once
 #include "world-controls.h"
+#include "village-acting.h"
 #include "world-items-json.h"
 #include "live-pipe.h"
 #include "async-start.h"
@@ -47,6 +48,7 @@ class LiveWorld {
     std::string observer;
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10;
+    wild::acting::Notice noticed = wild::acting::Notice::arrival;
     float noticedX = 0, noticedZ = 0;
     Profile profile;
     uint64_t sessionSerial = 0;
@@ -202,7 +204,7 @@ class LiveWorld {
         p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f)*(.58f+.42f*p.energy());
         p.torsoTilt = follow * elevation * .23f;
     }
-    void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex) {
+    void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex, bool castActing) {
         if (gesture.is_null())
             return;
         // Match the producer's clock before rounding shader/clip time to float.
@@ -231,6 +233,7 @@ class LiveWorld {
             return;
         spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
         spirit.time = age;
+        spirit.castActing = castActing;
         spirit.scale = 2.4f;
         if (observerIndex < after.size())
             lookAt(after[observerIndex], spirit.x, spirit.z, age, .22f);
@@ -392,6 +395,8 @@ class LiveWorld {
                 if (row.at(0) != "arrival" && row.at(0) != "repair" && row.at(0) != "bless") continue;
                 const double delay = row.at(3);
                 if (delay < 0 || delay >= .25) continue;
+                noticed = row.at(0) == "repair" ? wild::acting::Notice::repair :
+                          row.at(0) == "bless" ? wild::acting::Notice::blessing : wild::acting::Notice::arrival;
                 noticedAt = elapsed-delay;
                 noticedX = row.at(1); noticedZ = row.at(2);
                 localLook = true;
@@ -427,6 +432,11 @@ class LiveWorld {
                                     [&](const auto &prior) { return prior.id == hit.id; }))
                         throw std::runtime_error("Invalid or duplicate animal impact");
                     animalHits_.push_back(hit);
+                } else if (controls.allowsActing() && h.raid && h.speed<5) {
+                    const auto &state=a.at("status").get_ref<const std::string &>();
+                    if (state=="entering") actor.stance=WorldActor::Stance::enter;
+                    else if (state=="waiting") actor.stance=WorldActor::Stance::pause;
+                    else if (state=="retreating") actor.stance=WorldActor::Stance::leave;
                 }
             } else
 #endif
@@ -509,8 +519,11 @@ class LiveWorld {
                 after.push_back(std::move(actor));
             }
         }
+        const bool acting = controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
         if (observerIndex >= after.size()) observer.clear();
         else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
+        if (local && acting && observerIndex < after.size())
+            wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt));
         if (speaker < after.size() && listener < after.size() && speaker != listener) {
             auto &a = after[speaker], &b = after[listener];
             const float t = float(elapsed-exchange->at("at").get<double>());
@@ -531,8 +544,9 @@ class LiveWorld {
             b.lift -= .13f*familiarity*nod*nod;
             a.mouth = .18f*a.smile;
             b.mouth = .12f*b.smile;
+            if (acting) wild::acting::reply(a,b,t,delay,familiarity);
         }
-        summon(gesture, frame, observerIndex);
+        summon(gesture, frame, observerIndex, controls.allowsActing() && h.speed<5);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {
             for (const auto &row : j.at("village")) {
@@ -542,6 +556,8 @@ class LiveWorld {
                 e.x = row.at(1); e.z = row.at(2);
                 e.age = row.at(3); e.duration = row.at(4);
                 e.y = frame.heightAt(e.x, e.z);
+                if (acting && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
+                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age);
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));
             }

@@ -684,6 +684,12 @@ La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse.
 
 `TerrainView.solids` presta al motor una lista de cajas alineadas con los ejes. Cada subpaso calcula los seis puntos extremos por cuerpo una vez y compara sus proyecciones con las cajas activas. La cara de mayor separación determina el contacto con un margen de 5 cm. El solucionador aplica hasta tres contactos de caja por cuerpo además del terreno. Si se supera el límite, se rechaza el paso entero. El almacenamiento tiene tamaño fijo y se inicializa solo al recibir cajas. La prueba por ejes puede anticipar contacto en esquinas. La corrección final de posición sigue dedicada al terreno y no se garantiza detección continua frente a paredes. Falta suministrar obstáculos de campaña y colisiones entre animales.
 
+## Actuación y animación de presentación
+
+El hilo de preparación comprueba el conjunto de cinco pares de bancos y las cinco mallas junto al ejecutable. WorldView recibe el resultado antes de iniciar la campaña. Si falta algún recurso conserva el protocolo anterior. WG_NATIVE_MOTION_DIR admite una ruta absoluta o el valor off para pruebas de contraste. La lectura y la validación del contenido permanecen en AnimalBank. La disponibilidad de la animación nunca condiciona el avance del reloj.
+
+Las reacciones de vecinos usan avisos de actividad y el marcador compatible más cercano. Las bestias aplican una inclinación breve sobre una copia de la paleta muestreada evitando los impactos activos. El guardián emplea los gestos de voz y el banco de expresiones. El modelo original de la granjera conserva su textura. Al preparar el recurso se deriva una máscara del trazo y las deltas de párpado. El shader reutiliza un hueco libre de material para colocar la máscara a la altura de cada párpado. Modelos con otra topología conservan su propio material.
+
 ## Apertura de una partida con poblado
 
 El reproductor de presentación consume el MP4 original desde opening. En Windows, Media Foundation se carga dinámicamente en un hilo de decodificación. La cola acotada reutiliza tres imágenes BGRA y el reloj de reproducción parte de la primera imagen. CMake genera la pista PCM estéreo para SDL con FFmpeg durante la compilación. Si falta el decodificador se conserva el jardín interactivo. El vídeo se puede omitir con Intro, Espacio, Escape o el control de pantalla.

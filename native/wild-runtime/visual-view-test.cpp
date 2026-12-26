@@ -247,6 +247,49 @@ int main() {
         grow["actors"][1][2] = "getup";
         sample(35.1);
         check(!world.actors()[1].mouth && !world.actors()[1].smile, "Recovery must override emotion");
+        // Cue ownership is read from accepted rows, never from an input command.
+        grow.erase("emotions");
+        grow["actors"][0][2]="water";
+        grow["village"]=J::array({J::array({"splash",2,4,.17,.55})});
+        sample(36.);
+        check(world.actors()[0].gazeY<0 && !world.actors()[1].gazeY && !world.actors()[2].gazeY,
+              "Water contact escaped its working neighbour");
+        hud.speed=5;
+        sample(36.1);
+        check(!world.actors()[0].gazeY,"Fast play retained a contact");
+        hud.speed=1;
+        grow.erase("village");
+        grow["gesture"]={{"kind","shield"},{"at",36.1},{"origin",nullptr},
+                         {"contact",{{"x",2},{"z",3},{"y",2}}}};
+        grow["raid"]=true;
+        sample(36.5);
+        check(world.actors().back().castActing && world.actors().back().clip=="Spell_Shield",
+              "Published shield did not own its expression");
+        Preferences prefs;
+        prefs.reduced=true;
+        controls.open(frame,game,prefs);
+        sample(36.55);
+        check(!world.actors().back().castActing,"Reduced motion retained the expression");
+#ifdef WILD_NATIVE_ANIMALS
+        prefs.reduced=false;
+        controls.open(frame,game,prefs);
+        grow["gesture"]=nullptr;
+        grow["nativeAnimals"]=1;
+        grow["actors"]=J::array({J{{"id","animal-8"},{"species","hyena"},{"status","waiting"},
+                                         {"x",2.0},{"z",4.0},{"heading",0.0}}});
+        world.enableNativeAnimals(true);
+        sample(37.);
+        check(world.actors().at(0).stance==WorldActor::Stance::pause,"Missing stop reaction");
+        grow["actors"][0]["status"]="retreating";
+        sample(37.1);
+        check(world.actors().at(0).stance==WorldActor::Stance::leave,"Missing departure reaction");
+        grow["actors"][0]["status"]="attacking";
+        grow["actors"][0]["animation"]="Charged_Upward_Slash";
+        grow["actors"][0]["attackRemaining"]=.5;
+        grow["actors"][0]["attackId"]="attack-21";
+        sample(37.2);
+        check(world.actors().at(0).stance==WorldActor::Stance::none,"Attacking with a reaction");
+#endif
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

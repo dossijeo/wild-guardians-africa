@@ -1,5 +1,6 @@
 #pragma once
 #include "animal-bank.h"
+#include "beast-acting.h"
 #include "live-animal.h"
 #include "live-hit.h"
 #include "palette-batch.h"
@@ -19,10 +20,13 @@ class AnimalDraw {
     struct Slot {
         std::uint64_t id = 0;
         unsigned species = 0;
-        void retire() noexcept { id = 0; }
+        WorldActor::Stance stance=WorldActor::Stance::none;
+        double since=0;
+        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; }
     };
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
     SampleRows rows_{};
+    std::array<std::optional<acting::HeadChain>,5> heads_{};
     // Keep ownership tags compact. Only touch the rotations of actors sampled this frame.
     std::array<Slot, maxActors> slots_{};
     std::unique_ptr<ImpactHistory[]> histories_ = std::make_unique<ImpactHistory[]>(maxActors);
@@ -155,7 +159,24 @@ class AnimalDraw {
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
-            if (!batch_.appendPalette(row.id, row.origin, row.data, row.count) || !rows_.add(i, batch_))
+            const auto stance=hit || (actor.clip!="walk" && actor.clip!="run") ?
+                              WorldActor::Stance::none : actor.stance;
+            if (stance!=slot->stance || elapsed<slot->since) {
+                slot->stance=stance;
+                slot->since=elapsed;
+            }
+            auto data=row.data;
+            std::array<JointMatrix,maxJoints> copy;
+            if (stance!=WorldActor::Stance::none && elapsed-slot->since<2.5) {
+                const auto a=acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since);
+                if (a.pitch || a.yaw || a.roll) {
+                    auto &head=heads_[slot->species-1];
+                    if (!head) head.emplace(sampler->asset());
+                    std::copy_n(data,row.count,copy.data());
+                    if (head->apply(copy.data(),row.count,actor.yaw,a)) data=copy.data();
+                }
+            }
+            if (!batch_.appendPalette(row.id, row.origin, data, row.count) || !rows_.add(i, batch_))
                 return fail();
         }
         if (batch_.size() && !rows_.valid(source))
@@ -166,6 +187,7 @@ class AnimalDraw {
     const SampleRows *rows() const noexcept { return batch_.size() ? &rows_ : nullptr; }
     void clear() noexcept {
         resetFrame();
+        for (auto &head:heads_) head.reset();
         for (auto &slot : slots_)
             slot.retire();
     }

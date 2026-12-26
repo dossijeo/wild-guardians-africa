@@ -1,0 +1,87 @@
+#pragma once
+#include "acting-beat.h"
+#include "world-frame.h"
+
+namespace wild::acting {
+inline bool worker(const WorldActor &p) noexcept {
+    return p.faceTraits && p.recoveryExit==0 && p.bones.empty() && !p.motionId && !p.sampleId &&
+           p.clip!="fall" && p.clip!="getup";
+}
+enum class Notice { arrival, repair, blessing };
+
+// Keep the existing neighbour selection and look-at target. Arrival is a
+// welcome; a finished repair gets a short appraisal; a blessing opens the face.
+inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
+    if (!worker(p) || p.clip!="idle") return;
+    const float t=age-.055f*(1-p.energy());
+    if (kind==Notice::arrival) {
+        const float hello=beat(t,.16f,.34f,.48f,.84f)*(.52f+.48f*p.sociability());
+        p.smile=std::max(p.smile,.71f*hello);
+        p.mouth=std::max(p.mouth,.16f*hello);
+        p.lift+=.06f*hello-.046f*beat(t,.46f,.61f,.64f,.89f);
+    } else if (kind==Notice::repair) {
+        const float inspect=beat(t,.12f,.35f,.48f,.68f);
+        p.gazeY-=.36f*inspect;
+        p.lift-=.084f*inspect;
+        p.smile=std::max(p.smile,.33f*beat(t,.48f,.69f,.75f,.98f));
+    } else {
+        const float wonder=beat(t,.1f,.32f,.48f,.72f)*(.43f+.57f*p.curiosity());
+        p.gazeY+=.41f*wonder;
+        p.lift+=.11f*wonder;
+        p.mouth=std::max(p.mouth,.35f*wonder);
+        p.smile=std::max(p.smile,.57f*beat(t,.42f,.66f,.73f,1.f));
+    }
+}
+
+// One responsive face per published contact. No IK, gaze targeting of the
+// hands, new task clock, or attempt to infer delivery from a walk cycle.
+inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age) noexcept {
+    const bool wet=kind=="splash", found=kind=="leaf", sow=kind=="seed", lift=kind=="lift";
+    if (!(wet || found || sow || lift || kind=="soil") || !(age>=0 && age<.55f)) return;
+    WorldActor *nearest=nullptr;
+    float best=2.1f*2.1f;
+    for (auto &p:people) {
+        if (!worker(p)) continue;
+        const bool matching=wet ? p.clip=="water" : found ? p.clip=="harvest" :
+                            sow ? p.clip=="plant" : lift ? (p.clip=="carry" || p.clip=="harvest") :
+                            (p.clip=="Dig" || p.clip=="plant");
+        if (!matching) continue;
+        float d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);
+        if (d<best || (nearest && d==best && p.id<nearest->id)) {
+            nearest=&p;
+            best=d;
+        }
+    }
+    if (!nearest) return;
+    auto &p=*nearest;
+    const float t=age-.06f*(1-p.energy());
+    const float glance=beat(t,.015f,.12f,.24f,.45f);
+    const float effort=beat(t,.035f,.138f,.165f,.37f);
+    const float release=beat(t,.145f,.268f,.29f,.48f);
+    // Max/min composition is commutative across repeated markers.
+    p.gazeY=std::min(p.gazeY,-(.17f+.19f*p.curiosity())*glance);
+    if (wet || sow) {
+        if (wet) p.blink=std::max(p.blink,(.55f+.27f*(1-p.energy()))*effort);
+        p.mouth=std::max(p.mouth,(wet?.16f:.09f)*release);
+    } else if (found) {
+        p.mouth=std::max(p.mouth,(.14f+.14f*p.sociability())*release);
+    } else {
+        p.blink=std::max(p.blink,.29f*effort);
+        p.mouth=std::max(p.mouth,(.32f-.12f*p.energy())*release);
+    }
+}
+
+// The talker waits for the response, lets go of the smile, then answers it.
+// Do not replace the listener's recognition nod or the existing eye lead.
+inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity) noexcept {
+    if (!worker(a) || !worker(b) || a.clip!="idle" || b.clip!="idle") return;
+    const float u=t-delay;
+    a.mouth=std::max(a.mouth,a.smile*(.19f+.15f*a.sociability())*beat(t,.19f,.32f,.36f,.55f));
+    b.mouth=std::max(b.mouth,b.smile*(.16f+.15f*b.sociability())*beat(u,.34f,.48f,.54f,.80f));
+    const float answer=beat(u,.57f,.73f,.78f,.98f);
+    a.lift-=answer*(.032f+.032f*familiarity);
+    a.torsoTilt-=answer*.021f;
+    if (familiarity>.45f)
+        a.blink=std::max(a.blink,.84f*beat(u,.49f,.57f,.58f,.72f));
+}
+}

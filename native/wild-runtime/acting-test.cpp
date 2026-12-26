@@ -1,0 +1,179 @@
+#include "animation/tests/count-new.h"
+#include "guardian-voice-pose.h"
+#include "cast-expression.h"
+#include "motion/animal-draw.h"
+#include "village-acting.h"
+#include "worker-lashes.h"
+#include <chrono>
+#include <cstring>
+#include <iostream>
+#include <thread>
+
+using namespace wild;
+using namespace wild::acting;
+namespace fs=std::filesystem;
+static void check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
+float WorldFrame::heightAt(float,float) const {return 1.f;} // Test-only flat surface.
+
+static void guardian(const fs::path &path) {
+    auto g=GuardianVoicePose::load(path);
+    std::ifstream in(path);
+    const auto json=nlohmann::json::parse(in);
+    std::vector<std::string> names;
+    for (const auto &b:json["bones"]) names.push_back(json["nodes"][b["node"].get<size_t>()]["name"]);
+    std::vector<float> sample,base;
+    for (const std::string clip:{"Explain","Warning","Enthusiasm"}) {
+        g.sample(base,.35,clip,1.34,1);
+        g.sample(sample,.35,clip,1.34,1,false,true);
+        const auto count=allocation_test::calls;
+        for(int i=0;i<16;++i) g.sample(sample,.35,clip,1.34,1,false,true);
+        check(count==allocation_test::calls,"heap during guardian accent");
+        int changed=0;
+        for (size_t j=0;j<names.size();++j) {
+            if (!std::memcmp(base.data()+16*j,sample.data()+16*j,64)) continue;
+            const auto &n=names[j];
+            check(n=="Head" || n=="EyeL" || n=="EyeR" || n.rfind("Feather",0)==0,
+                  "accent altered pointing, mantle or root");
+            ++changed;
+        }
+        check(changed>=3,"missing speech motion");
+        g.sample(sample,.35,clip,1.34,1,true,true);
+        g.sample(base,.35,clip,1.34,1,true,false);
+        check(base==sample,"reduced speech changed");
+        g.sample(sample,.35,clip,1.34,0,false,true);
+        g.sample(base,.35,clip,1.34,0);
+        check(base==sample,"silent gesture moved");
+        std::cout<<clip<<" changed head family "<<changed<<" joints\n";
+    }
+}
+static void spells() {
+    check(!castExpression("Tutorial_Idle",.7f),"cast expression leaked into guide");
+    check(castExpression("Spell_Attack",.3f).focus>.4f,"attack focus");
+    check(castExpression("Spell_Shield",1.24f).joy>.13f,"shield release");
+    check(castExpression("Spell_Grow",1.f).joy>.4f,"growth");
+    check(castExpression("Spell_Multiply",.61f).surprise>.35f,"multiply");
+    const auto count=allocation_test::calls;
+    for (auto clip:{"Spell_Attack","Spell_Shield","Spell_Grow","Spell_Multiply"}) {
+        check(!castExpression(clip,0) && !castExpression(clip,2.2f),"spell boundaries");
+        for (int i=0;i<220;++i) {
+            const auto e=castExpression(clip,.01f*i);
+            check(e.focus+e.surprise+e.joy<=.5f && e.weight("blink_R")==0 &&
+                  e.weight("viseme_E")==0,"cast expression exceeded its channel");
+        }
+    }
+    check(count==allocation_test::calls,"heap during spell");
+}
+static void workers() {
+    std::vector<WorldActor> people(2);
+    for (const char* model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+        WorldActor a;
+        a.model=model; a.id="worker-1";a.faceTraits=42;a.clip="idle";a.x=1; a.time=1.2f;
+        people[0]=people[1]=a;
+        auto& first=people[0];auto& second=people[1];
+        second.id="worker-2";second.x=2;
+        acknowledge(first,Notice::arrival,.37f);
+        check(first.smile>0 && first.lift>0,"welcome");
+        acknowledge(second,Notice::repair,.37f);
+        check(second.lift<0 && second.gazeY<0,"inspect");
+        first=a;
+        acknowledge(first,Notice::blessing,.39f);
+        check(first.gazeY>0 && first.mouth>0,"wonder");
+        first=a;
+        acknowledge(first,Notice::arrival,1.1f);
+        check(!first.mouth && !first.lift && !first.smile,"notice did not settle");
+        second=a;
+        first.smile=second.smile=1;
+        reply(first,second,.32f,.4f,.9f);
+        check(first.mouth && !second.mouth,"listener interrupted talker");
+        reply(first,second,.9f,.4f,.9f);
+        check(second.mouth,"listener missed response");
+        first=second=a;second.id="worker-2";second.x=1.3f;
+        first.clip=second.clip="water";
+        const auto count=allocation_test::calls;
+        for (int i=0;i<32;++i) contact(people,"splash",1,0,.17f);
+        check(allocation_test::calls==count && first.blink>0 && !second.blink,"contact ownership");
+        check(first.time==1.2f && first.x==1 && !first.glance && !first.lift && !first.torsoTurn,"task mutated");
+        first.blink=0; first.recoveryExit=.5f;
+        contact(people,"splash",1,0,.17f);
+        check(!first.blink,"recovery interrupted");
+    }
+}
+static void beasts(const fs::path& path) {
+    motion::AnimalBank bank;
+    motion::AnimalDraw draw;
+    WorldFrame terrain;
+    std::vector<WorldActor> actors;
+    bank.open(path);
+    for(const char *name:{"lion","buffalo","rhino","hyena","warthog"}) {
+        WorldActor a;
+        a.model=name;a.sampleId=actors.size()+41;a.clip="walk";a.time=.23f;a.x=float(a.sampleId);a.yaw=.88f;
+        actors.push_back(a);
+        bank.request(name);
+    }
+    const auto timeout=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+    for(const auto &a:actors) {
+        while (!bank.request(a.model)) {
+            bank.poll();
+            check(!bank.failed() && std::chrono::steady_clock::now()<timeout,"bank load");
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        const auto &asset=bank.request(a.model)->asset();
+        HeadChain head(asset);
+        std::cout<<a.model<<" head="<<head.ready()<<" joints="<<asset.rig.jointCount()<<std::endl;
+        check(head.ready(),"unrecognized chain");
+    }
+    check(draw.prepare(bank,terrain,actors,{},1),"base");
+    auto *b=draw.batch();
+    check(b && b->size()==actors.size(),"missing rows");
+    std::vector<motion::JointMatrix> original(b->data(),b->data()+b->used());
+    auto same=[&]{return !std::memcmp(b->data(),original.data(),original.size()*64);};
+    for (auto &a:actors) a.stance=State::pause;
+    check(draw.prepare(bank,terrain,actors,{},2) && same(),"enter changed before cue");
+    const auto count=allocation_test::calls;
+    for (int i=0;i<24;++i) check(draw.prepare(bank,terrain,actors,{},2.42),"repeat");
+    check(count==allocation_test::calls,"heap during animal beat");
+    for(size_t i=0;i<actors.size();++i) {
+        const auto &a=actors[i];
+        auto *sampler=bank.request(a.model);
+        const auto &asset=sampler->asset();
+        int changed=0;
+        for(size_t j=0;j<b->count(i);++j) {
+            const size_t k=b->offset(i)+j;
+            check(!std::memcmp(&original[k],sampler->actorPalette().data+j,64),"sampler mutated");
+            if (!std::memcmp(b->data()+k,&original[k],64)) continue;
+            const auto &name=asset.jointNames[j];
+            check(name=="Neck" || name=="Head" || name=="Head_top","non-head movement");
+            ++changed;
+        }
+        check(changed==3,"missing animal accent");
+        check(b->origin(i)==sampler->actorPalette().origin && a.time==.23f,"placement or time changed");
+    }
+    check(draw.prepare(bank,terrain,actors,{},4.5) && same(),"animal did not settle");
+    for (auto &a:actors) a.stance=State::leave;
+    check(draw.prepare(bank,terrain,actors,{},5) && draw.prepare(bank,terrain,actors,{},5.44) && !same(),"withdrawal");
+    for (auto &a:actors) a.stance=State::none;
+    check(draw.prepare(bank,terrain,actors,{},5.44) && same(),"disabled pose still changed");
+    draw.clear();bank.shutdown();
+}
+static void lashes(const fs::path &path) {
+    ActorPackage data; ActorUpload source; std::string error;
+    if (!readActorPackage(path,data,source,error)) throw std::runtime_error(error);
+    LashChart chart;
+    check(chart.build(data,source),"lash remap unavailable");
+    for (int side:{0,256}) {
+        int col=114+side;
+        check(chart.pixels[4*col+3]>185 && chart.pixels[4*col+1]>120,"crease too high");
+        int dark=0;
+        for(int y=50;y<90;y++) dark+=chart.pixels[4*(y*512+col)+3]>128;
+        check(dark>12 && dark<30,"missing or oversized upper liner");
+        check(chart.pixels[4*(156*512+col)+3]==0,"iris transferred");
+    }
+}
+int main(int argc,char **argv) {
+    try {
+        check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
+        guardian(argv[1]);spells();workers();beasts(argv[2]);lashes(argv[3]);
+        std::cout<<"Character acting OK\n";
+        return 0;
+    } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
+}

@@ -20,6 +20,9 @@ class WorldView {
     struct Draft {
         std::unique_ptr<WorldFrame> frame;
         std::shared_ptr<WorldPreparedAssets> assets;
+#ifdef WILD_NATIVE_ANIMALS
+        std::filesystem::path nativeMotion;
+#endif
     };
     BackgroundJob<std::unique_ptr<Draft>> worker;
     std::shared_ptr<std::atomic_bool> loadCancelled;
@@ -30,6 +33,7 @@ class WorldView {
     bool introDrawn = false;
     LiveWorld live;
 #ifdef WILD_NATIVE_ANIMALS
+    std::filesystem::path nativeMotion;
     wild::motion::AnimalBank animalBank;
     std::unique_ptr<wild::motion::AnimalDraw> animalDraw;
     bool animalWarning = false, firstAnimal = false;
@@ -149,6 +153,21 @@ class WorldView {
         const auto dir = std::filesystem::u8path(base);
         worker.start(std::packaged_task<std::unique_ptr<Draft>()>([game = snapshot, night, dir, cancelled] {
             auto result = std::make_unique<Draft>();
+#ifdef WILD_NATIVE_ANIMALS
+            // Probe on the existing draft worker; no asset parsing or render-thread I/O.
+            const auto motion = dir / "motion-packs";
+            bool present = true;
+            for (const char *name : {"warthog", "lion", "hyena", "buffalo", "rhino"}) {
+                const std::string n(name);
+                std::error_code ec;
+                if (!std::filesystem::is_regular_file(motion / (n + ".wgm2"), ec) || ec ||
+                    !std::filesystem::is_regular_file(motion / (n + ".wgs1"), ec) || ec ||
+                    !std::filesystem::is_regular_file(dir / "world" / "actors" / (n + ".wga"), ec) || ec) {
+                    present = false; break;
+                }
+            }
+            if (present && motion.is_absolute()) result->nativeMotion = motion;
+#endif
             result->frame = std::make_unique<WorldFrame>(generateWorld(game));
             populateWorld(*result->frame, game);
             result->frame->night = night;
@@ -182,6 +201,9 @@ class WorldView {
             } else if (!renderer.beginLoad(*result->frame, std::move(result->assets))) {
                 throw std::runtime_error(renderer.error);
             }
+#ifdef WILD_NATIVE_ANIMALS
+            nativeMotion = std::move(result->nativeMotion);
+#endif
             pendingFrame = std::move(result->frame);
             if (!synchronous)
                 return;
@@ -212,15 +234,21 @@ class WorldView {
         controls.open(*frame, card.game, settings);
         live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live, fresh);
 #ifdef WILD_NATIVE_ANIMALS
-        if (const auto *dir = SDL_getenv("WG_NATIVE_MOTION_DIR"); dir && *dir) {
-            const auto directory = std::filesystem::u8path(dir);
-            if (directory.is_absolute()) {
-                animalBank.open(directory);
-                animalDraw = std::make_unique<wild::motion::AnimalDraw>();
-                live.enableNativeAnimals(true);
-            } else {
-                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "WG_NATIVE_MOTION_DIR requires an absolute path");
+        const auto *configured = SDL_getenv("WG_NATIVE_MOTION_DIR");
+        std::filesystem::path directory;
+        if (configured && *configured) {
+            if (std::string(configured) != "off") {
+                directory = std::filesystem::u8path(configured);
+                if (!directory.is_absolute()) {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "WG_NATIVE_MOTION_DIR requires an absolute path");
+                    directory.clear();
+                }
             }
+        } else directory = nativeMotion;
+        if (!directory.empty()) {
+            animalBank.open(directory);
+            animalDraw = std::make_unique<wild::motion::AnimalDraw>();
+            live.enableNativeAnimals(true);
         }
 #endif
         const auto *base = SDL_GetBasePath();
@@ -295,6 +323,7 @@ class WorldView {
 #ifdef WILD_NATIVE_ANIMALS
         animalDraw.reset();
         animalBank.close();
+        nativeMotion.clear();
         firstAnimal = animalWarning = false;
 #endif
         if (loadCancelled)

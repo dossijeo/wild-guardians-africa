@@ -251,6 +251,19 @@ function(enable_native_animals target)
   target_link_libraries(${target} PRIVATE wild-animation wild-physics)
 endfunction()
 enable_native_animals(wild-native)
+# Deploy only ordinary animal motion assets. Existing WGA deployment is unchanged.
+add_custom_target(wild-runtime-ordinary-motion
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${WILD_RUNTIME_DIR}/motion-packs"
+  DEPENDS wild-motion-packs VERBATIM)
+foreach(species warthog hyena buffalo lion rhino)
+  foreach(ext wgm2 wgs1)
+    add_custom_command(TARGET wild-runtime-ordinary-motion POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${WILD_MOTION_DIR}/${species}.${ext}" "${WILD_RUNTIME_DIR}/motion-packs/${species}.${ext}"
+      VERBATIM)
+  endforeach()
+endforeach()
+add_dependencies(wild-native wild-runtime-ordinary-motion)
 
 if(BUILD_TESTING)
   target_link_libraries(wild-world-render-test PRIVATE wild-animation wild-physics)
@@ -303,6 +316,20 @@ if(BUILD_TESTING)
   add_test(NAME wild-raid-motion-test COMMAND wild-world-render-test --raid-motion
     "${WILD_MOTION_DIR}" "${raid_snapshot}")
   set_tests_properties(wild-raid-motion-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 60)
+  add_executable(wild-acting-test acting-test.cpp)
+  enable_native_animals(wild-acting-test)
+  target_include_directories(wild-acting-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-acting-test PRIVATE SDL3::SDL3-shared Threads::Threads)
+  add_dependencies(wild-acting-test wild-motion-packs wild-tutorial-assets convert-actors wild-sdl)
+  set_target_properties(wild-acting-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  if(MSVC)
+    target_compile_options(wild-acting-test PRIVATE /utf-8)
+  elseif(MINGW)
+    target_link_options(wild-acting-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-acting-test COMMAND wild-acting-test "${guardianTracks}" "${WILD_MOTION_DIR}"
+    "${WILD_RUNTIME_DIR}/world/actors/youngFemale.wga")
+  set_tests_properties(wild-acting-test PROPERTIES TIMEOUT 30)
   add_executable(wild-live-hit-test motion/live-hit-test.cpp)
   target_include_directories(wild-live-hit-test PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/physics")
   add_executable(wild-shared-impact-test animation/tests/shared-impact-test.cpp)
@@ -361,7 +388,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-raid-view-test PRIVATE wild-viewers wild-terrain wild-profile
     wild-narration SDL3::SDL3-shared Threads::Threads)
   set_target_properties(wild-raid-view-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
-  add_dependencies(wild-raid-view-test wild-sdl wild-assets wild-motion-packs wild-live wild-library
+  add_dependencies(wild-raid-view-test wild-sdl wild-assets wild-runtime-ordinary-motion wild-live wild-library
     convert-world convert-villages convert-sky wild-tutorial-assets)
   if(MSVC)
     target_compile_options(wild-raid-view-test PRIVATE /utf-8 /bigobj)
@@ -370,7 +397,7 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME wild-raid-view-test COMMAND wild-raid-view-test "${raid_snapshot}")
   set_tests_properties(wild-raid-view-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 90
-    ENVIRONMENT "WG_NATIVE_MOTION_DIR=${WILD_MOTION_DIR};SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
+    ENVIRONMENT "WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
   set(campaign_data "${CMAKE_CURRENT_BINARY_DIR}/campaign-reference.json")
   add_custom_command(OUTPUT "${campaign_data}"
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/tests/campaign-reference.cjs"

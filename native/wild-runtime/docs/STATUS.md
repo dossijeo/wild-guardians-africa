@@ -300,6 +300,12 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **Apertura de partida.** Windows Release D3D12, 5/5 controles de arranque. La película v3 de 42 s y la omisión temprana conducen a basic.introduction con el panel presentado. En la pasada completa el poblado estuvo listo antes del final. La omisión a los 0,5 s esperó la carga hasta los 2,4 s. Audio con controlador simulado, pendiente escucha en hardware. La previsualización de terreno y las partidas guardadas mantienen el jardín.
 
-**Siguiente lote.** Generación de shaders desde HLSL y activación de la animación C++ con los bancos completos. La versión SDL3 actual guía las decisiones artísticas.
+**Pestañas y gestos.** Las pestañas de la granjera joven se desplazan con sus párpados. Capturas D3D12 de frente y oblicuas en cinco fases y reapertura. El guardián acompaña la voz con ojos, cabeza y plumas y puede cambiar de expresión con la magia. Los vecinos reaccionan a tareas y encuentros. Las cinco especies añaden gestos de cuello durante movimientos compatibles. La simulación y los contactos físicos siguen siendo independientes. No se ha revisado cada gesto en todos los ángulos ni su coste durante una campaña completa.
+
+**Animación ordinaria de animales por defecto.** El empaquetado incluye los cinco pares WGM2/WGS1. 9/9 controles en Release con banco facial, incluida una incursión guardada del día 8. Se observaron seis paletas pendientes, después seis animales muestreados, dos incrementos del reloj y movimiento visible. En el control de 256 muestreos con seis animales residentes se midieron cero llamadas a new. Esto no mide las asignaciones de una partida entera. La proyección de caídas y recuperaciones sigue teniendo rutas de compatibilidad.
+
+**Shaders.** [Generación y límites](SHADERS.md). Las 133 imágenes de personajes comparadas tras hacer portables los derivados coinciden en RGB.
+
+**Siguiente lote.** Validar el consumo del bytecode generado en el ejecutable, comprobar continuidad del tutorial en guardados y cerrar la publicación de poses físicas sin viajes por JS. SDL3 es la referencia artística.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

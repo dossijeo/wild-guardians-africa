@@ -125,6 +125,7 @@ struct RaidViewProbe {
         trace.observe(campaignTime(view), view.live.actors(), *view.animalDraw->batch());
         return true;
     }
+    static bool nativeEnabled(const WorldView &view) { return bool(view.animalDraw); }
     static bool revealing(const WorldView &view) { return view.reveal.moving(); }
     static void report(const WorldView &view) {
         const auto &hud = view.controls.live;
@@ -253,6 +254,8 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         SDL_Delay(1);
     }
     view.open(std::move(game), settings, false, storage.profile);
+    if (!RaidViewProbe::nativeEnabled(view))
+        throw std::runtime_error("Default native animal activation unavailable");
     SDL_Event play{};
     play.type = SDL_EVENT_KEY_DOWN;
     play.key.key = SDLK_G;
@@ -411,7 +414,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
 }
 } // namespace
 int main(int argc, char **argv) {
-    if (argc < 2 || argc > 3 || !SDL_getenv("WG_NATIVE_MOTION_DIR"))
+    if (argc < 2 || argc > 3 || (SDL_getenv("WG_NATIVE_MOTION_DIR") && *SDL_getenv("WG_NATIVE_MOTION_DIR")))
         return 2;
     SDL_SetMainReady();
     int result = 1;

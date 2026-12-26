@@ -1,0 +1,113 @@
+#pragma once
+#include "../acting-beat.h"
+#include "../animation/motion-asset.h"
+#include "../world-frame.h"
+#include <array>
+#include <cmath>
+
+namespace wild::acting {
+using State=WorldActor::Stance;
+struct Inclination {float pitch=0,yaw=0,roll=0;};
+
+// One accent per observed entrance, stop or departure. A fixed per-animal
+// delay separates a group without advancing a local clock or consuming RNG.
+inline Inclination reaction(State state, std::string_view species, uint64_t id,double age) noexcept {
+    if (state==State::none || age<0 || age>2.5) return {};
+    const uint32_t v=uint32_t(id)*2654435761u;
+    const float side=(v&0x80000000u) ? 1.f : -1.f;
+    float t=float(age)-.035f-((v>>8)&255)*.00072f;
+    t*=.9f+.2f*((v>>16)&255)/255.f;
+    const float power=(.82f+.18f*(v&255)/255.f) *
+                      (state==State::pause ? 1.f : state==State::leave ? .84f : .65f);
+    const float sideLook=side*(state==State::leave ? 1.24f : state==State::pause ? 1.f : .53f);
+    auto pulse=[&](float a,float b,float c,float d){return power*beat(t,a,b,c,d);};
+    if (species=="lion") { // Hold the gaze; a slow lift followed by a quiet tuck.
+        float lift=pulse(0,.35f,.83f,1.53f),settle=pulse(.91f,1.19f,1.25f,1.63f);
+        return {-.127f*lift+.04f*settle,sideLook*.16f*pulse(.13f,.46f,.81f,1.38f),side*.034f*lift};
+    }
+    if (species=="hyena") { // A quick double take, the second tilted in the other direction.
+        float a=pulse(0,.16f,.31f,.60f),b=pulse(.42f,.64f,.9f,1.24f);
+        return {-.075f*a+.051f*b,sideLook*(.245f*a-.16f*b),side*(.136f*a-.078f*b)};
+    }
+    if (species=="warthog") { // Two short sniffs, then a smaller lift of the snout.
+        float sniff=pulse(0,.15f,.19f,.34f)+.72f*pulse(.29f,.42f,.45f,.61f);
+        float lift=pulse(.5f,.69f,.78f,1.02f);
+        return {.129f*sniff-.14f*lift,sideLook*.12f*lift,side*.037f*sniff};
+    }
+    if (species=="buffalo") { // Set the horns, then sweep across the horizon.
+        float hold=pulse(.21f,.55f,.81f,1.4f);
+        return {.109f*pulse(0,.28f,.47f,.85f)-.061f*hold,sideLook*.17f*hold,-side*.097f*hold};
+    }
+    if (species=="rhino") { // Lead with weight, almost no lateral motion.
+        float brace=pulse(0,.39f,.68f,1.19f),release=pulse(.69f,1.09f,1.18f,1.69f);
+        return {.142f*brace-.056f*release,sideLook*.088f*release,side*.034f*brace};
+    }
+    return {};
+}
+
+// Inverse bind maps the model to the joint. Solve B * pivot = -translation
+// once per resident rig. Avoid assumptions about bone axes, scale or ordering.
+class HeadChain {
+    using Point=std::array<double,3>;
+    std::array<size_t,3> index{};
+    Point pivot{};
+    bool valid=false;
+    static Point cross(Point a,Point b) noexcept {
+        return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};
+    }
+    static double dot(Point a,Point b) noexcept {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+  public:
+    explicit HeadChain(const animation::MotionAsset &asset) noexcept {
+        const auto &joints=asset.rig.joints();
+        const auto &nodes=asset.rig.nodes();
+        if (joints.size()!=asset.jointNames.size()) return;
+        const std::string_view names[]{"Neck","Head","Head_top"};
+        for (size_t i=0;i<3;i++) {
+            auto it=std::find(asset.jointNames.begin(),asset.jointNames.end(),names[i]);
+            if (it==asset.jointNames.end()) return;
+            index[i]=size_t(it-asset.jointNames.begin());
+            if (i && nodes[joints[index[i]].node].parent!=int(joints[index[i-1]].node)) return;
+        }
+        // Never rotate a chain with unexpected children (tools, horns or other attachments).
+        for (size_t n=0;n<nodes.size();++n)
+            for (size_t i=0;i<3;++i)
+                if (nodes[n].parent==int(joints[index[i]].node) && (i==2 || n!=joints[index[i+1]].node)) return;
+        const auto &m=joints[index[0]].inverseBind.v;
+        const Point x{m[0],m[1],m[2]},y{m[4],m[5],m[6]},z{m[8],m[9],m[10]},d{-m[12],-m[13],-m[14]};
+        const double det=dot(x,cross(y,z));
+        if (!(std::abs(det)>1e-14)) return;
+        pivot={dot(d,cross(y,z))/det,dot(d,cross(z,x))/det,dot(d,cross(x,y))/det};
+        valid=dot(pivot,pivot)<1e10;
+    }
+    bool ready() const noexcept {return valid;}
+    bool apply(motion::JointMatrix *joints,size_t count,float heading,Inclination a) const noexcept {
+        if (!valid || !joints || !(a.pitch || a.yaw || a.roll)) return false;
+        for (auto j:index) if (j>=count) return false;
+        const auto &m=joints[index[0]].v;
+        Point anchor{};
+        for (int i=0;i<3;++i) anchor[i]=m[i]*pivot[0]+m[i+4]*pivot[1]+m[i+8]*pivot[2]+m[i+12];
+        const double ca=std::cos(heading),sa=std::sin(heading);
+        const double cy=std::cos(heading+a.yaw),sy=std::sin(heading+a.yaw);
+        const double cp=std::cos(a.pitch),sp=std::sin(a.pitch);
+        const double cr=std::cos(a.roll),sr=std::sin(a.roll);
+        std::array<motion::JointMatrix,3> next{};
+        for (size_t n=0;n<3;n++) {
+            auto &out=next[n].v;
+            out=joints[index[n]].v;
+            for (int c=0;c<16;c+=4) {
+                const Point p=c==12 ? anchor : Point{};
+                const double x=out[c]-p[0],y=out[c+1]-p[1],z=out[c+2]-p[2];
+                const double localX=x*ca-z*sa,localZ=x*sa+z*ca;
+                const double rx=localX*cr-y*sr,ry=localX*sr+y*cr;
+                const double py=ry*cp-localZ*sp,pz=ry*sp+localZ*cp;
+                out[c]=float(p[0]+rx*cy+pz*sy);
+                out[c+1]=float(p[1]+py);
+                out[c+2]=float(p[2]-rx*sy+pz*cy);
+                if (!std::isfinite(out[c]) || !std::isfinite(out[c+1]) || !std::isfinite(out[c+2])) return false;
+            }
+        }
+        for (size_t n=0;n<3;++n) joints[index[n]]=next[n];
+        return true;
+    }
+};
+}

@@ -209,6 +209,7 @@ class AnimalSampler {
             return {};
         return {batch_.id(0), batch_.origin(0), batch_.data() + batch_.offset(0), batch_.count(0)};
     }
+    const animation::MotionAsset &asset() const noexcept { return asset_; }
     std::string_view species() const noexcept { return asset_.species; }
     const PaletteBatch &batch() const noexcept { return batch_; }
 };

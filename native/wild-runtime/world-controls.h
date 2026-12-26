@@ -133,6 +133,7 @@ class WorldControls {
     }
 
   public:
+    bool allowsActing() const noexcept { return !reducedMotion; }
     WorldCamera camera;
     bool info = false, back = false;
     LiveHud live;

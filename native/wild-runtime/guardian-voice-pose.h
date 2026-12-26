@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include "acting-beat.h"
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -33,6 +34,8 @@ class GuardianVoicePose {
         double duration;
         std::vector<Track> tracks;
     };
+    int head=-1, leftEye=-1, rightEye=-1;
+    std::array<int,4> tips{{-1,-1,-1,-1}};
     std::vector<Node> nodes_;
     std::vector<Bone> bones_;
     std::vector<std::vector<double>> times_;
@@ -130,6 +133,14 @@ class GuardianVoicePose {
                    array(n.at("scale"), 3)};
             if (v.parent >= int(p.nodes_.size()) || v.parent < -1)
                 throw std::runtime_error("Invalid node hierarchy");
+            const auto &name = n.at("name").get_ref<const std::string &>();
+            const auto index=int(p.nodes_.size());
+            if (name=="Head") p.head=index;
+            else if (name=="EyeL") p.leftEye=index;
+            else if (name=="EyeR") p.rightEye=index;
+            else if (name.size()==12 && name.compare(0,8,"Feather0")==0 && name[8]>='0' &&
+                     name[8]<='3' && name.compare(9,3,"Tip")==0)
+                p.tips[name[8]-'0']=index;
             p.nodes_.push_back(v);
         }
         if (p.nodes_.empty() || p.nodes_.size() > 1024)
@@ -192,7 +203,7 @@ class GuardianVoicePose {
     }
     // Window thread only. Reuse scratch space and the caller’s palette across frames.
     void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
-                float weight, bool reducedMotion = false) {
+                float weight, bool reducedMotion = false, bool acting = false) {
         if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
             !std::isfinite(weight) || weight < 0 || weight > 1)
             throw std::runtime_error("Invalid sample time or weight");
@@ -262,6 +273,19 @@ class GuardianVoicePose {
                 } else
                     target = a.value;
             }
+        if (acting && !reducedMotion && weight>0 && head>=0) {
+            const auto a=wild::acting::accent(gesture,float(gestureTime/clips_.at(gesture).duration),weight);
+            auto &q=nodes[head].q;
+            wild::acting::turnJoint(q,0,a.pitch);
+            wild::acting::turnJoint(q,1,a.turn);
+            wild::acting::turnJoint(q,2,a.roll);
+            for (const int eye : {leftEye,rightEye}) if (eye>=0 && nodes[eye].parent==head) {
+                wild::acting::turnJoint(nodes[eye].q,0,-.52f*a.pitch);
+                wild::acting::turnJoint(nodes[eye].q,1,a.eyes-.62f*a.turn);
+            }
+            for (size_t i=0;i<tips.size();++i) if (tips[i]>=0)
+                wild::acting::turnJoint(nodes[tips[i]].q,0,a.tips*(i==0 || i==3 ? 1.f : .72f));
+        }
         world.clear();
         for (const auto &n : nodes) {
             auto local = matrix(n);
