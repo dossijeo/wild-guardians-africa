@@ -20,6 +20,7 @@
 #include "world-retirement.h"
 #include "shader-library.h"
 #include "geometry/selection.h"
+#include "world-geometry-pack.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -430,12 +431,18 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
 }
 
 // Appends one validated WGL1 package; the scene owns the resulting arrays.
-bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std::vector<Texture> &textures,
+bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &packs,
+               std::vector<wild::geometry::Meshlet> &clusters,
+               std::vector<Mesh> &meshes, std::vector<Texture> &textures,
                std::unordered_map<std::string, size_t> &byName, std::vector<uint8_t> &verts,
                std::vector<uint8_t> &inds, const std::atomic_bool *cancelled) {
     std::vector<uint8_t> data;
     if (!readBytes(path, data, 256 * 1024 * 1024, cancelled) || data.size() < 24)
         return SDL_SetError("No se pudo leer recurso WGL del mundo");
+    std::vector<uint8_t> baked;
+    if (!readBytes(packs / (path.stem().u8string() + ".wvg"), baked, 256 * 1024 * 1024, cancelled))
+        return SDL_SetError("Missing geometry package for %s", path.filename().u8string().c_str());
+    world_pack::Reader reader(baked);
     auto u32 = [&](size_t p) -> uint32_t {
         return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
                (uint32_t(data[p + 3]) << 24);
@@ -475,21 +482,22 @@ bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std
             uint64_t(vo) + uint64_t(m.vcount) * 32 > data.size() ||
             uint64_t(io) + uint64_t(m.icount) * 4 > data.size() || byName.count(m.name))
             return SDL_SetError("Malla WGL inválida o duplicada");
-        for (Uint32 j = 0; j < m.icount; j++)
-            if (u32(io + size_t(j) * 4) >= m.vcount)
-                return SDL_SetError("Índice WGL fuera de rango");
-        if (verts.size() + uint64_t(m.vcount) * 32 > UINT32_MAX ||
-            inds.size() + uint64_t(m.icount) * 4 > UINT32_MAX)
+        if (verts.size() + uint64_t(m.vcount) * 32 > UINT32_MAX)
             return SDL_SetError("Geometría WGL demasiado grande");
         m.texture = Uint32(textureBase + tid);
         m.voffset = Uint32(verts.size());
         m.ioffset = Uint32(inds.size());
         verts.insert(verts.end(), data.begin() + vo, data.begin() + vo + size_t(m.vcount) * 32);
-        inds.insert(inds.end(), data.begin() + io, data.begin() + io + size_t(m.icount) * 4);
+        const auto id = world_pack::sourceId(data.data()+vo, m.vcount, data.data()+io, m.icount);
+        try {
+            m.clusters = reader.append(m.vcount, m.icount, id, clusters, inds);
+        } catch (const std::exception &e) {
+            return SDL_SetError("%s: %s", m.name.c_str(), e.what());
+        }
         byName.emplace(m.name, meshes.size());
         meshes.push_back(std::move(m));
     }
-    return true;
+    return reader.done() || SDL_SetError("Unexpected trailing geometry records");
 }
 
 struct PreparedGeometry {
@@ -617,28 +625,13 @@ struct WorldPreparedAssets {
         if (!prepareWorldGeometry(frame, *geometry, cancelled))
             return false;
         geometryNanoseconds = LoadTrace::ns(geometryStart, LoadTrace::Clock::now());
-        if (!appendWGL(dir / "wild-labs.wgl", meshes, textures, byName, vertexData, indexData, cancelled) ||
-            !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), meshes, textures, byName,
+        const auto packs = dir / "world" / "geometry";
+        if (!appendWGL(dir / "wild-labs.wgl", packs, clusters, meshes, textures, byName, vertexData, indexData, cancelled) ||
+            !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), packs, clusters, meshes, textures, byName,
                        vertexData, indexData, cancelled) ||
-            !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), meshes, textures,
+            !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), packs, clusters, meshes, textures,
                        byName, vertexData, indexData, cancelled))
             return false;
-        std::vector<uint8_t> elements;
-        const float weights[] = {.12f, .12f, .12f, .3f, .3f};
-        for (auto &mesh : meshes) {
-            if (cancelled && cancelled->load(std::memory_order_relaxed))
-                return SDL_SetError("Carga cancelada");
-            auto h = wild::geometry::build({vertexData.data() + mesh.voffset, mesh.vcount, 32,
-                                           indexData.data() + mesh.ioffset, mesh.icount, weights, 5, 24});
-            if (elements.size() + h.indices.size() * 4 > UINT32_MAX)
-                return SDL_SetError("Virtual geometry index buffer too large");
-            mesh.ioffset = Uint32(elements.size());
-            mesh.clusters = {Uint32(clusters.size()), Uint32(h.meshlets.size())};
-            clusters.insert(clusters.end(), h.meshlets.begin(), h.meshlets.end());
-            const auto *bytes = reinterpret_cast<const uint8_t *>(h.indices.data());
-            elements.insert(elements.end(), bytes, bytes + h.indices.size() * 4);
-        }
-        indexData = std::move(elements);
         const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
                                      bool panorama = false) {
             Texture t;
