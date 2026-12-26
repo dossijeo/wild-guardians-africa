@@ -10,15 +10,12 @@ import {prepareFreshWorkerBootstrapFromOptions} from 'game/src/simulation/fresh-
 import {savedNativeAuthorityOptions} from 'game/src/simulation/native-authority-checkpoint.js';
 import {loadAuthoredCenterTemplates} from 'game/src/simulation/authored-center-templates.js';
 import {prepareWorkerCheckpoint} from 'game/src/persistence/prepare-worker-checkpoint.js';
-import {workerPose} from 'game/src/rendering/worker-actions.js';
 import {RECOVERY_EXIT_SECONDS} from 'game/src/simulation/worker-recovery.js';
-import {animalPose} from 'game/src/rendering/animal-actions.js';
 import workforce from 'game/public/content/worker-actions.json';
 import {BALANCE as balance} from 'game/src/simulation/balance.js';
 import villages from 'game/public/content/villages.json';
 import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
-import {decodeCharacterPreview} from 'game/src/rendering/decode-character-preview.js';
-import {defenseView,defenseCommand,confirmedPalettes,defenseCues} from './defense.mjs';
+import {defenseView,defenseCommand,defenseCues} from './defense.mjs';
 import {musicPublication} from './music-facts.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
@@ -30,6 +27,12 @@ import {WaterAudioProjection} from './water-audio-projection.mjs';
 import {TUTORIAL_IDS} from 'game/src/tutorial/messages.js';
 import {translate as translateTutorial} from 'game/public/i18n/catalog.js';
 
+// Resolve the pose source at build time. An authority that transports only
+// logical state never imports a scene graph, model decoder or skeleton.
+const {workerPose,animalPose,decodeCharacterPreview,confirmedPalettes} =
+ (typeof __WILD_CAMPAIGN_PHYSICS__ !== 'undefined' && __WILD_CAMPAIGN_PHYSICS__)
+ ? require('./campaign-physics/clips.mjs') : require('./reference-poses.mjs');
+
 // The simulation may request only its own immutable local physics data.
 const allowed=new Set(['/content/worker-center-templates.json','/content/destruction.json',
  '/content/guardian/recovery/recovery.json','/content/guardian/recovery/recovery.bin',
@@ -39,6 +42,7 @@ const decoded=new Map();
 globalThis.fetch=async name=>{
  const species=rigs.get(name);
  if(species){
+  if(!decodeCharacterPreview)throw Error('Character preview unavailable in headless authority');
   if(!decoded.has(species)){
    const bytes=readFileSync(join(__dirname,'content','character-preview',species,'preview.glb'));
    decoded.set(species,decodeCharacterPreview(bytes));

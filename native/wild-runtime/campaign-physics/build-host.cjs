@@ -9,19 +9,21 @@ async function main() {
   const out = path.resolve(process.argv[3]);
   const runtime = fs.realpathSync(path.join(__dirname, '..'));
   const authority = fs.realpathSync(path.join(root, 'src/simulation/simulation-authority.js'));
-  const original = fs.realpathSync(path.join(root, 'src/simulation/worker-beast-physics.js'));
-  const driver = fs.realpathSync(path.join(__dirname, 'driver.mjs'));
+  const ports = new Map([
+    ['./worker-beast-physics.js', 'driver.mjs'],
+    ['./guardian-origin-query.js','guardian-origin.mjs']
+  ]);
   const esbuild = require(path.join(root, 'node_modules/esbuild'));
   const files = ['src/world/wild-engine/spatial-savanna.wasm', 'public/content/destruction.json',
     'public/content/worker-center-templates.json'];
   for (const f of files) fs.accessSync(path.join(root, f), fs.constants.R_OK);
-  let redirects = 0;
-  const plugin = {name: 'private-beast-driver', setup(build) {
-    build.onResolve({filter: /worker-beast-physics\.js$/}, args => {
-      if (args.path !== './worker-beast-physics.js' || !args.importer ||
-          fs.realpathSync(args.importer) !== authority) return;
-      ++redirects;
-      return {path: driver};
+  const redirects = new Set();
+  const plugin = {name: 'campaign-authority', setup(build) {
+    build.onResolve({filter: /(?:worker-beast-physics|guardian-origin-query)\.js$/}, args => {
+      if (!ports.has(args.path) || !args.importer || fs.realpathSync(args.importer)!==authority) return;
+      if (redirects.has(args.path)) throw Error('Duplicate authority port: '+args.path);
+      redirects.add(args.path);
+      return {path:path.join(__dirname,ports.get(args.path))};
     });
   }};
   const result = await esbuild.build({entryPoints: [path.join(runtime, 'live-engine.mjs')],
@@ -33,8 +35,15 @@ async function main() {
     outfile: path.join(out, 'campaign.cjs'), write: false});
   const inputs = Object.keys(result.metafile.inputs).filter(p => !p.startsWith('<'));
   const normalized = inputs.map(p => ({name: p, real: fs.realpathSync(path.resolve(root, p))}));
-  if (redirects !== 1 || normalized.some(x => x.real === original) || !normalized.some(x => x.real === driver))
-    throw Error(`Invalid physics redirect: matches=${redirects}, original or driver inventory mismatch`);
+  const entry = Object.values(result.metafile.outputs).find(o => o.entryPoint);
+  if (!entry || !entry.bytes || redirects.size!==ports.size) throw Error('Incomplete campaign build');
+  const bytes = Object.fromEntries(Object.entries(entry.inputs).map(([name,value])=>[name,value.bytesInOutput]));
+  for (const [source, replacement] of ports) {
+    const original = fs.realpathSync(path.resolve(path.dirname(authority),source));
+    const target = fs.realpathSync(path.join(__dirname,replacement));
+    if (normalized.some(x=>x.real===original) || !normalized.some(x=>x.real===target && bytes[x.name]>0))
+      throw Error('Missing replacement for '+source);
+  }
   const paths = normalized.filter(x => /(?:^|[\\/])(?:three|@dimforge|rapier[^\\/]*|beast-combat-physics)(?:[\\/]|\.|$)/i.test(x.name))
     .map(x => x.name).sort();
   if (paths.some(p => /@dimforge|rapier|beast-combat-physics/i.test(p)))
@@ -43,6 +52,7 @@ async function main() {
     meta.imports.filter(dep => paths.includes(dep.path) && !paths.includes(name))
       .map(dep => [name,dep.path]));
   for (const [source,dependency] of imports) console.log('LEGACY',source,'->',dependency);
+  if (paths.length) throw Error('Three or legacy solver remains in campaign dependency graph');
   const output = result.outputFiles.find(f => path.resolve(f.path) === path.join(out, 'campaign.cjs'));
   if (!output) throw Error('Missing campaign bundle');
   fs.mkdirSync(out); // exclusive: never overwrite a previous experiment
@@ -53,11 +63,11 @@ async function main() {
     fs.copyFileSync(path.join(root, f), dest, fs.constants.COPYFILE_EXCL);
   }
   fs.writeFileSync(path.join(out, 'campaign.inputs.json'), JSON.stringify({
-    redirects, driver, excluded: original, wildActors: false,
+    replacements:Object.fromEntries(ports), wildActors:false, bytes:entry.bytes, bytesBySource:bytes,
     sha256: crypto.createHash('sha256').update(output.contents).digest('hex'),
     remainingThreeRapierBeastPaths: paths, imports, inputs
   }, null, 2) + '\n', {flag: 'wx'});
-  console.log(`Physics redirect verified; ${paths.length} remaining Three/Rapier/beast paths`);
+  console.log(`Campaign bundle ${entry.bytes} bytes; ${paths.length} remaining Three/Rapier/beast paths`);
   for (const p of paths) console.log(`REMAINING ${p}`);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

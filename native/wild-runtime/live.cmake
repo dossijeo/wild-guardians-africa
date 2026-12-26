@@ -22,7 +22,7 @@ if(WILD_LIVE_SOURCE_ROOT)
   list(APPEND liveExtraDeps "${WILD_LIVE_SOURCE_ROOT}/package-lock.json")
   list(APPEND liveFiles "${host}/campaign.provenance.json")
 endif()
-set(liveSourceDeps convert-live.cjs live-engine.mjs music-facts.mjs actors-clips.cjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
+set(liveSourceDeps convert-live.cjs live-engine.mjs music-facts.mjs actors-clips.cjs reference-poses.mjs defense.mjs defense-cues.mjs farm-cues.mjs advance-receipt.mjs water-audio-projection.mjs sow-audio-projection.mjs harvest-audio-projection.mjs)
 add_custom_command(OUTPUT ${liveFiles}
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-live.cjs" "${WILD_ASSET_ROOT}" "${host}" ${liveSourceArgs}
   DEPENDS ${liveSourceDeps} ${liveExtraDeps}

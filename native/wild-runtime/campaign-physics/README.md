@@ -29,9 +29,13 @@ $experiment = Join-Path ([System.IO.Path]::GetTempPath()) ("campaign-" + [guid]:
 $bin = Join-Path $native 'bin/Release'
 node campaign-physics/build-host.cjs "$web" "$experiment"
 node campaign-physics/host-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json" "$bin/engine"
+node campaign-physics/guide-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json" "$bin/engine"
+node campaign-physics/camera-test.cjs "$web" "$wasm"
 ```
 
-El empaquetador sustituye exclusivamente la importación del controlador de bestias en la autoridad. Registra los módulos en `campaign.inputs.json` y falla si conserva el controlador original, Rapier o la física de combate anterior. El anfitrión aún incluye Three para otras rutas, entre ellas consultas de cámara, posición del guardián y proyección de personajes. No se debe instalar como motor de la aplicación.
+El empaquetador sustituye el controlador de bestias y la consulta del origen del guardián dentro de la autoridad. El anfitrión solicita solo los identificadores y tiempos de animación. Las operaciones de cámara y la proyección de volúmenes del guardián se ejecutan en el módulo C++. El registro `campaign.inputs.json` contiene las fuentes, su contribución en bytes y el hash de la salida. La compilación falla si faltan las sustituciones o si detecta Three.js, Rapier o la física de combate anterior entre las entradas. Esta variante todavía carece de entrega de posturas físicas a SDL y se mantiene separada del motor instalado.
+
+La prueba de guía usa el guardado y las partidas iniciales de `$native/generated/world-sites.h` para contrastar la apertura, colocación del centro, siembra y contratación en ambos idiomas. La prueba de cámara usa Three.js únicamente en el proceso de comparación con la referencia. Contrasta las posiciones propuestas con dos proporciones de pantalla y varias orientaciones, incluidos obstáculos y zonas reservadas.
 
 El gestor registra cada animal al admitirlo y conserva la última muestra de estado anterior al contacto. En el contacto envía una sola vez los campos del golpe y los sectores de terreno cercanos. Las cajas proceden de las plantillas de centro, límites de muros y obstáculos del terreno. Si se destruye una estructura se retira su caja. En los pasos siguientes se lee la raíz directamente en la memoria del módulo. La campaña conserva la atribución del golpe, la interrupción de la ruta, la reserva de espacio y el fin del derribo. Una pausa o la falta de imágenes no alimenta otro reloj.
 

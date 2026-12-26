@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {guardianImpactTime} from 'game/src/simulation/guardian-timing.js';
+import {bindCamera} from './camera.mjs';
 import {prepareTerrain} from './terrain.mjs';
 import {beginFall, updateFall, endFall} from './rules.mjs';
 
@@ -172,9 +173,11 @@ export async function createWorkerBeastPhysics(game, nav, {
             }
         }
     };
+    const releaseCamera = bindCamera(m);
     function dispose() {
         if (closed) return;
         closed = true;
+        releaseCamera();
         if (nav.beastPhysics === manager) delete nav.beastPhysics;
         for (const r of registry.values()) m._wg_destroy(r.handle);
         entries.clear();
