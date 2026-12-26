@@ -78,11 +78,11 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
         b.firstOutput = b.instances.count ? uint32_t(slots) : 0;
         draws += b.draws.count;
         slots += uint64_t(b.clusters.count) * b.instances.count;
-        if (draws > UINT32_MAX / commandSize || slots > UINT32_MAX / 32)
+        if (draws > UINT32_MAX / commandSize || slots > UINT32_MAX / 4)
             return SDL_SetError("Geometry output overflow");
     }
     if (!draws) return true;
-    const auto args = uint32_t(draws * commandSize), data = uint32_t(std::max<uint64_t>(1, slots) * 32);
+    const auto args = uint32_t(draws * commandSize), data = uint32_t(std::max<uint64_t>(1, slots) * 4);
     if (uint64_t(args) + data > budget)
         return SDL_SetError("Geometry scratch budget exceeded");
     // Grow with slack to absorb small changes in visibility. A lower budget

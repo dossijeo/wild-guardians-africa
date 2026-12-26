@@ -43,10 +43,6 @@ void writeDraw(uint command, uint offset, uint count, uint base) {
     draws.Store4(address, uint4(span.y, count, span.x, 0));
     draws.Store(address + 16, base);
 }
-void storeInstance(uint id, float4 origin, float4 detail) {
-    compact.Store4(32 * id, asuint(origin));
-    compact.Store4(32 * id + 16, asuint(detail));
-}
 
 void smallBatch(uint index) {
     if (index < clusterCount) {
@@ -61,7 +57,7 @@ void smallBatch(uint index) {
                 float4 origin = asfloat(transforms.Load4(address));
                 float4 detail = asfloat(transforms.Load4(address + 16));
                 if (selected(offset, origin, detail))
-                    storeInstance(base + count++, origin, detail);
+                    compact.Store(4 * (base + count++), firstTransform + i);
             }
         }
         writeDraw(index, offset, count, base);
@@ -91,7 +87,10 @@ void largeBatch(uint3 group, uint lane) {
         }
         GroupMemoryBarrierWithGroupSync();
         uint bits = mask;
-        if (keep) storeInstance(base + count + countbits(bits & ((1u << lane) - 1)), origin, detail);
+        if (keep) {
+            uint slot = base + count + countbits(bits & ((1u << lane) - 1));
+            compact.Store(4 * slot, firstTransform + i + lane);
+        }
         count += countbits(bits);
         GroupMemoryBarrierWithGroupSync();
     }

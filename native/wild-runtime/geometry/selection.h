@@ -36,7 +36,8 @@ class Selection {
     void release();
     bool record(SDL_GPUCommandBuffer *, const View &, SDL_GPUBuffer *meshlets, SDL_GPUBuffer *instances,
                 std::vector<Batch> &, uint64_t scratchBudget);
-    SDL_GPUBuffer *instanceBuffer() const { return output; }
+    // One uint32 per surviving instance, consumed as a per-instance vertex attribute.
+    SDL_GPUBuffer *instanceIndices() const { return output; }
     void draw(SDL_GPURenderPass *, const Batch &) const;
 };
 } // namespace wild::geometry

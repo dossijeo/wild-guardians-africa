@@ -867,7 +867,8 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
     case WorldCreateKind::Water:
         return buffer(waterVertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.water);
     case WorldCreateKind::Instances:
-        return buffer(instances, SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,
+        return buffer(instances, SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ |
+                      SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
                       instanceCapacity * Uint32(sizeof(Instance)));
     case WorldCreateKind::InstanceTransfer: {
         SDL_GPUTransferBufferCreateInfo info{};
@@ -1179,13 +1180,14 @@ bool WorldRenderer::Impl::pipelines() {
                   *terrainVS = createShader(gpu, "terrainVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *terrainPS = createShader(gpu, "terrainPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *propVS = createShader(gpu, "propVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *virtualVS = createShader(gpu, "virtualPropVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1),
                   *propPS = createShader(gpu, "propPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *waterPS = createShader(gpu, "waterPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
                   *sunPS = createShader(gpu, "sunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
                   *shadowVS = createShader(gpu, "shadowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *shadowPS = createShader(gpu, "shadowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    if (fullVS && skyPS && terrainVS && terrainPS && propVS && propPS && waterPS && sunPS && shadowVS &&
+    if (fullVS && skyPS && terrainVS && terrainPS && propVS && virtualVS && propPS && waterPS && sunPS && shadowVS &&
         shadowPS && screenPS) {
         SDL_GPUColorTargetDescription out{};
         out.format = format;
@@ -1250,12 +1252,17 @@ bool WorldRenderer::Impl::pipelines() {
                                              {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24},
                                              {3, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0},
                                              {4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16}};
-        p.vertex_shader = propVS;
+        const SDL_GPUVertexAttribute selected[] = {pa[0], pa[1], pa[2], {3, 1, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 0}};
+        pv[1].pitch = sizeof(Uint32);
+        p.vertex_shader = virtualVS;
         p.fragment_shader = propPS;
-        p.vertex_input_state = {pv, 2, pa, 5};
+        p.vertex_input_state = {pv, 2, selected, 4};
         p.depth_stencil_state.enable_depth_write = true;
         out.blend_state = {};
         props = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        pv[1].pitch = sizeof(Instance);
+        p.vertex_shader = propVS;
+        p.vertex_input_state = {pv, 2, pa, 5};
         p.fragment_shader = sunPS;
         p.target_info.num_color_targets = 0;
         p.target_info.color_target_descriptions = nullptr;
@@ -1279,6 +1286,8 @@ bool WorldRenderer::Impl::pipelines() {
         SDL_ReleaseGPUShader(gpu, terrainPS);
     if (propVS)
         SDL_ReleaseGPUShader(gpu, propVS);
+    if (virtualVS)
+        SDL_ReleaseGPUShader(gpu, virtualVS);
     if (propPS)
         SDL_ReleaseGPUShader(gpu, propPS);
     if (waterPS)
@@ -1883,7 +1892,8 @@ bool WorldRenderer::Impl::ensureInstanceCapacity(Uint32 capacity) {
     if (capacity <= instanceCapacity)
         return true;
     SDL_GPUBufferCreateInfo b{};
-    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ;
+    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ |
+              SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
     b.size = capacity * sizeof(Instance);
     SDL_GPUBuffer *newBuffer = SDL_CreateGPUBuffer(gpu, &b);
     if (!newBuffer)
@@ -3082,7 +3092,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         p.dispatches.push_back({m.clusters, {batch.first, batch.count}, displacement});
     }
     const auto view = wild::geometry::View::perspective(vp.x, eye.x, eye.y, eye.z,
-                                                       .5f * h / std::tan(worldHalfFov), 1.f);
+                                                       .5f * h / std::tan(worldHalfFov), .5f);
     if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, 128ull << 20)) {
         error = SDL_GetError();
         return false;
@@ -3180,11 +3190,12 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         if (contacts)
             SDL_DrawGPUPrimitives(pass, 6, contacts, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, p.props);
+        SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
         size_t dispatch = 1;
         for (const auto &batch : p.batches) {
             const auto &m = p.meshes[batch.mesh];
             SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
-                                               {p.selection.instanceBuffer(), 0}};
+                                               {p.selection.instanceIndices(), 0}};
             SDL_GPUBufferBinding index{p.indices, m.ioffset};
             SDL_GPUTextureSamplerBinding tex[] = {
                 {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
