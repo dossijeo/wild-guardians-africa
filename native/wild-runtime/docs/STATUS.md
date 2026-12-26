@@ -1,5 +1,17 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**172 · Prueba de campaña hasta el amanecer.** Se siguieron seis jabalíes del día 8 de Sabana desde el tiempo 500,26 hasta la contratación del día 9. El [recorrido de prueba](../campaign-physics/README.md) lanza dos ataques válidos, guarda tras las dos recuperaciones y vuelve a abrir el mismo guardado en procesos nuevos. Con y sin posturas binarias coincidieron las 161 respuestas en reloj, recibos, economía, defensa y propietarios. También coincidieron las dos ramas reabiertas en 86 respuestas. Las cinco ejecuciones terminaron en contratación, con saldo 124 y energía 13.
+
+| Anfitrión Node 20.19 | Bytes de salida, incluido guardado | p50 / p95 de avance (ms) | RSS máximo muestreado / final (MiB) |
+| --- | ---: | ---: | ---: |
+| Física anterior, paletas JSON | 1 575 968 | 26,41 / 53,98 | 238,48 / 153,28 |
+| Física C++ en WASM, WGP1 | 1 254 513 | 16,22 / 32,12 | 132,47 / 129,36 |
+| Física C++ en WASM, sin posturas | 1 126 072 | 15,57 / 27,64 | 130,42 / 130,42 |
+
+La tabla recoge la primera de dos pasadas con las mismas 161 órdenes, 157 de ellas avances. En la repetición el pico de RSS observado fue 239,42 MiB con la referencia y 132,01 MiB con WGP1. El p95 de avances pasó de 72,19 a 28,66 ms. WGP1 entregó 89 posturas y dos transiciones, 125 432 bytes binarios. La referencia incluyó 88 paletas. Se miden el proceso hijo y las latencias de ida y vuelta con trazas de propietarios. Los motores físicos pueden producir posiciones y duraciones diferentes. Queda medir varias noches y otras especies antes de activar la variante en distribución.
+
+Con la cámara y el dibujo SDL3 a 640 × 360 fuera de pantalla también se alcanzó la contratación. En la segunda pasada hubo 2004 intervalos válidos, p95 de 7,99 ms y cinco por encima de 16,67 ms. Del pico de 34,01 ms, 32,10 ms quedaron fuera de las etapas instrumentadas, entre las que no se cuenta una espera deliberada de 5 ms por vuelta. El conjunto de trabajo del proceso de render pasó de 336,30 MiB con los seis animales a 238,97 MiB al contratar. La prueba incluye un cambio a velocidad cinco tras ambas recuperaciones. Estos números no predicen los FPS de una partida en pantalla.
+
 **Wild Virtual Geometry · Integración en SDL3.** El mundo selecciona grupos de triángulos por error en pantalla y los dibuja de forma indirecta. En la escena de 5507 objetos a 1080p, el tiempo medio de renderizado pasó de 3,491 a 1,722 ms. Aumentaron la carga inicial en 131 ms y el uso de VRAM local en 10,65 MiB. Véanse la [comparación completa](geometry-orbit.md) y el [contrato de residencia](../geometry/README.md).
 
 Pasaron las 15 pruebas de integración de la rama conjunta, incluidos los seis biomas, el paso del cielo al mundo, los arranques y el selector D3D12. Con la variante de física del lote 171, el mismo ejecutable de prueba completó en Sabana un derribo individual en 722 cuadros y el doble en 774, con 364 cuadros de simultaneidad y 37 muestras de salida entre los dos. Se comprobaron los 49 binarios de shaders en el ejecutable de juego, la licencia de meshoptimizer y los 12 paquetes de geometría frente a sus mallas. La siguiente medida de rendimiento debe incluir la campaña y la presión de memoria sostenida.

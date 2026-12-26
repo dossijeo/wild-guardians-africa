@@ -413,6 +413,18 @@ function writeAll(payload){
   offset+=count;
  }
 }
+// Sample the headless child only, after the synchronous reply is drained.
+// Diagnostics stay outside the pose stream and never initiate a collection.
+const nightProfile=process.env.WG_NIGHT_PROFILE==='1';
+let sampledRows=0,replyCount=0;
+function sampleHost(action,reply){
+ const rows=reply.impactOwners?.rows.length??0;
+ if(++replyCount%32===0||rows!==sampledRows||action!=='advance'||reply.hiring){
+  const sample={seq:replyCount,elapsed:reply.elapsed,rows,...process.memoryUsage()};
+  writeSync(2,'NIGHT_MEMORY '+JSON.stringify(sample)+'\n');
+ }
+ sampledRows=rows;
+}
 async function main(){
  const chunk=Buffer.alloc(32768), decoder=new StringDecoder('utf8');
  let line='';
@@ -424,7 +436,9 @@ async function main(){
   for(let index;(index=line.indexOf('\n'))>=0;){
    const command=JSON.parse(line.slice(0,index));
    line=line.slice(index+1);
-   publish(await submit(command));
+   const reply=await submit(command);
+   publish(reply);
+   if(nightProfile)sampleHost(command.action,reply);
   }
  }
 }

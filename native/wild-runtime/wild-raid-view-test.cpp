@@ -627,8 +627,12 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     const char *impactMode = SDL_getenv("WG_RAID_IMPACT_TEST");
     if (pairFlag && std::string_view(pairFlag) == "1" &&
         (campaignFrames || (impactMode && std::string_view(impactMode) == "1"))) {
-        if (musicRun || frameProfile)
-            throw std::runtime_error("Pair mode must run separately");
+        if (musicRun || (frameProfile && !campaignFrames))
+            throw std::runtime_error("Night profiling requires a framed campaign pair");
+        if (frameProfile) {
+            reportMemory("night-ready");
+            frameTrace->resetInterval();
+        }
         auto &controls = RaidViewProbe::controlsFor(view);
         const auto before = view.impactStats();
         const int day = RaidViewProbe::campaignDay(view);
@@ -688,6 +692,31 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                         throw std::runtime_error("Campaign pair readback failed");
                     std::printf("RAID_CAMPAIGN_PAIR frames=%u overlap=%u returned=%u advances=%u\n",
                                 frame + 1, overlap, returned, advances);
+                    if (frameProfile) {
+                        reportMemory("night-after-pair");
+                        controls.live.speed = 5;
+                        bool retired = false;
+                        const unsigned afterPair = frames;
+                        while (frames - afterPair < 12000 && !controls.live.hiring) {
+                            render(1.f / 60);
+                            const int current = RaidViewProbe::campaignDay(view);
+                            if (current < day || current > day + 1 || view.impactStats().failures != before.failures)
+                                throw std::runtime_error("Campaign failed on the way to dawn");
+                            if (!retired && !controls.live.raid) {
+                                retired = true;
+                                reportMemory("night-retired");
+                            }
+                        }
+                        if (!retired || controls.live.raid || !controls.live.hiring ||
+                            RaidViewProbe::campaignDay(view) != day + 1 || view.renderer.assetWarning() ||
+                            surface.pixels().size() != 640 * 360 * 4)
+                            throw std::runtime_error("Missing or incomplete morning after paired impacts");
+                        reportMemory("night-hiring");
+                        if (!frameTrace->write(tracePath, true))
+                            throw std::runtime_error("Cannot create night trace");
+                        std::printf("RAID_DAWN day=%d after_pair=%u frames=%u trace=%s\n",
+                                    RaidViewProbe::campaignDay(view), frames - afterPair, frames, tracePath);
+                    }
                     return;
                 }
                 continue;

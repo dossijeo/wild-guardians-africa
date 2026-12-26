@@ -29,6 +29,7 @@ $experiment = Join-Path ([System.IO.Path]::GetTempPath()) ("campaign-" + [guid]:
 $bin = Join-Path $native 'bin/Release'
 node campaign-physics/build-host.cjs "$web" "$experiment"
 node campaign-physics/host-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json" "$bin/engine"
+node campaign-physics/night-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json" "$bin/engine"
 node campaign-physics/guide-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json" "$bin/engine"
 node campaign-physics/camera-test.cjs "$web" "$wasm"
 ```
@@ -39,7 +40,15 @@ La prueba de guía usa el guardado y las partidas iniciales de `$native/generate
 
 El gestor registra cada animal al admitirlo y conserva la última muestra de estado anterior al contacto. En el contacto envía una sola vez los campos del golpe y los sectores de terreno cercanos. Las cajas proceden de las plantillas de centro, límites de muros y obstáculos del terreno. Si se destruye una estructura se retira su caja. En los pasos siguientes se lee la raíz directamente en la memoria del módulo. La campaña conserva la atribución del golpe, la interrupción de la ruta, la reserva de espacio y el fin del derribo. Una pausa o la falta de imágenes no alimenta otro reloj.
 
-La prueba compara una incursión de Sabana desde el mismo guardado en dos procesos. Comprueba el rechazo del guardado durante la caída, los mensajes del reloj, las pausas, la energía, el saldo, la salida de recuperación y la reapertura del guardado posterior en otro proceso. El estado físico y las trayectorias pueden diferir. El ensayo no mide tiempos de fotograma. La prueba aún no cubre choques entre varios cuerpos derribados, el segundo golpe, cambios de terreno durante la caída, orientación al recuperar, un guardado con cuerpo activo ni entrega de la pose a SDL. La preparación de recursos en este anfitrión sigue siendo síncrona.
+La prueba compara una incursión de Sabana desde el mismo guardado en dos procesos. Comprueba el rechazo del guardado durante la caída, los mensajes del reloj, las pausas, la energía, el saldo, la salida de recuperación y la reapertura del guardado posterior en otro proceso. El estado físico y las trayectorias pueden diferir. El ensayo no mide tiempos de fotograma. Esta prueba individual deja a los controles de grupo y SDL3 la cobertura de contactos entre animales y de la entrega de las posturas. Siguen pendientes los cambios de terreno durante la caída y la persistencia de un cuerpo activo. La preparación de recursos en este anfitrión sigue siendo síncrona.
+
+### Recorrido con dos derribos hasta la mañana
+
+`night-test.cjs` envía una orden a la vez. Comienza en el día 8, golpea a dos animales con dos segundos de separación, espera la recuperación, guarda a los 15 segundos del recorrido y continúa hasta la contratación del día 9. La rama con posturas binarias y la de solo metadatos deben coincidir en reloj, recibos, economía, defensa, contactos y propietarios físicos. La prueba reabre el texto guardado en dos procesos nuevos y verifica la identidad de los animales, la liberación de poses y el resultado al llegar a la mañana. No utiliza el perfil del jugador.
+
+El último argumento opcional carga el anfitrión de referencia con sus propias paletas en JSON y los mismos comandos. Las dos físicas pueden producir tiempos y apoyos distintos. Se comparan las peticiones y se informan los resultados de ambas. Para ese control hay que reconstruir también el anfitrión de referencia con la instrumentación de memoria.
+
+Cada línea `NIGHT_RESULT` incluye bytes de respuestas, tiempos en ms y memoria en bytes. El tiempo de ida y vuelta incluye la tubería y la lectura en el cliente de prueba. Se separan inicio, golpes y guardado de los percentiles de avance. El lector cuenta los bytes binarios y comprueba su longitud. `frames-test.cjs` comprueba además el contenido de las matrices. El muestreo opcional `WG_NIGHT_PROFILE=1` registra por stderr la memoria del hijo al cambiar el número de cuerpos, tras órdenes especiales, cada 32 respuestas y al contratar. La prueba recoge esas muestras en `NIGHT_SAMPLES`. No se fuerza la recolección de basura. RSS puede omitir picos breves y las categorías de memoria externa y de búferes se solapan.
 
 ## Incursión con SDL3 y posturas binarias
 
@@ -59,6 +68,10 @@ $env:WG_RAID_IMPACT_COMPARE = '1'
 $env:WG_RAID_IMPACT_COMPARE = '0'
 $env:WG_RAID_IMPACT_PAIR = '1'
 & "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+# Con traza, el ensayo de la pareja continúa a velocidad 5 hasta la contratación.
+$env:WG_RAID_FRAME_TRACE = Join-Path ([System.IO.Path]::GetTempPath()) ("night-" + [guid]::NewGuid() + ".csv")
+& "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+node trace-summary.cjs "$env:WG_RAID_FRAME_TRACE"
 ```
 
 Solo el ejecutable de prueba admite `WG_CAMPAIGN_ENGINE`. Al elegirlo usa el Node local, establece `WG_CAMPAIGN_FRAMES=1` en el proceso hijo y exige un único simulador. La campaña sigue produciendo las respuestas habituales. Al publicarlas, la capa de transporte consulta las matrices calculadas por Wild Physics para el instante y propietario confirmados. Escribe directamente vistas prestadas del módulo antes de la siguiente mutación. No hay un acuse de dibujo ni una segunda ejecución del impacto. Persiste el coste de transporte entre procesos y de la copia en el consumidor. La escritura síncrona puede esperar si se deja de vaciar la tubería.
