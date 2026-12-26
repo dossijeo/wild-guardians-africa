@@ -141,9 +141,10 @@ float4 plantPS(Out i,bool front:SV_IsFrontFace):SV_Target{float4 c=map.Sample(sm
 struct G{float4 p:SV_Position;float2 world:TEXCOORD0;};
 G groundVS(uint v:SV_VertexID){static const float2 a[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
  G o;o.world=a[v]*7.5;o.p=mul(vp,float4(o.world.x,.09,o.world.y,1));return o;}
-float4 groundPS(G i):SV_Target{float r=length(i.world);float edge=1-smoothstep(4.5,7.2,r+.18*sin(i.world.x*.9+i.world.y*.7));clip(edge-.01);
+float4 groundPS(G i):SV_Target{float r=length(i.world);float edge=1-smoothstep(4.5,7.2,r+.18*sin(i.world.x*.9+i.world.y*.7));
  float noise=.72*skyNoise(i.world*1.1)+.28*skyNoise(i.world*4.2);
  float3 earth=map.Sample(smp,frac(i.world*.20)).rgb;
+ clip(edge-.01);
  float3 soil=lerp(float3(.30,.18,.10),float3(.49,.31,.16),noise*.55)*lerp(.7,1.3,earth);
  float shade=0;[loop]for(int k=0;k<int(shadowCount.x);k++){float2 d=i.world-shadows[k].xy;float2 shadow=d-float2(.35,.22);shade=max(shade,exp(-dot(d,d)*6)*.36+exp(-dot(shadow,shadow)*1.45)*.26);}
  float2 screen=gardenScreen(i.p.xy/scene.xy);

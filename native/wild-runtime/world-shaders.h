@@ -19,8 +19,8 @@ DefenseOut defenseVS(DefenseIn i){
 }
 // Same spherical hex grid, scan and Fresnel coefficients as webgpu-vfx-geometry.js.
 float4 defensePS(DefenseOut i):SV_Target {
-    if(dot(i.normalTime.xyz,i.normalTime.xyz)<.01)return i.color;
-    float3 n=normalize(i.normalTime.xyz);
+    bool plain=dot(i.normalTime.xyz,i.normalTime.xyz)<.01;
+    float3 n=normalize(plain ? float3(1,0,0) : i.normalTime.xyz);
     float rim=pow(saturate(1-abs(dot(n,normalize(eyeNight.xyz-i.world)))),2.3);
     float scan=pow(max(0,sin(i.world.y*5-i.normalTime.w*2.8)),16);
     float2 uv=float2(atan2(n.z,n.x),asin(clamp(n.y,-1,1)))*5.2;
@@ -32,8 +32,8 @@ float4 defensePS(DefenseOut i):SV_Target {
     float2 hp=abs(uv-float2(rx*1.5,(rz+rx*.5)*1.7320508));
     float edge=abs(max(hp.y,hp.x*.8660254+hp.y*.5)-.8660254);
     float grid=(1-smoothstep(.018,max(fwidth(edge),.008)+.038,edge))*(1-smoothstep(.9,.995,n.y));
-    return float4(i.color.rgb*(rim*.62+grid*.12+.74),
-                  clamp(i.color.a*(rim*.72+grid*.23+scan*.022+.032),0,.85));
+    float4 shaded=float4(i.color.rgb*(rim*.62+grid*.12+.74),clamp(i.color.a*(rim*.72+grid*.23+scan*.022+.032),0,.85));
+    return plain?i.color:shaded;
 }
 Texture2D map : register(t0,space2);SamplerState smp : register(s0,space2);
 Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler : register(s1,space2);
@@ -370,8 +370,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   }
  }
  float3 dx=ddx(i.world),dy=ddy(i.world);float2 du=ddx(i.uv),dv=ddy(i.uv);
- if(actorSurface.x<.5&&!front)discard;
- if(actorSurface.z>.5&&actorSurface.z<1.5)clip(tex.a-actorSurface.w);
+
  float3 n=normalize(i.normal)*(front?1:-1);
  float det=du.x*dv.y-du.y*dv.x;
  if(actorSurface.y>0&&abs(det)>1e-8){
@@ -382,6 +381,12 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
    sampled.xy*=actorSurface.y;n=normalize(t*sampled.x+b*sampled.y+n*sampled.z);
   }
  }
+ // Evaluate derivatives before per-fragment discard and conditional returns.
+ float actorEdge=length(fwidth(n))*2;
+ float actorAlbedoEdge=length(fwidth(max(0,tex.rgb)))*4;
+ if(actorSurface.x<.5&&!front)discard;
+ if(actorSurface.z>.5&&actorSurface.z<1.5)clip(tex.a-actorSurface.w);
+
  // Misma separación que en webgpu-desert-toon.js y webgpu-beast-toon.js.
  // La luz y la curva fílmica trabajan sobre el albedo lineal del modelo.
  float3 sun=normalize(float3(-.4,.8,.6)),view=normalize(eyeNight.xyz-i.world);
@@ -455,10 +460,10 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  // Aproximación de la reflexión del cielo a falta del cubo WebGPU.
   lit+=lerp(float3(.60,.66,.72),float3(.08,.10,.18),night)*(.5+.5*n.y)*(worker?.024:.012*(1-roughness*.6));
  float3 grade=pow(saturate(lit*(lit*2.51+.03)/(lit*(lit*2.43+.59)+.14)),1/2.2);
- float lum=dot(grade,float3(.299,.587,.114)),edge=length(fwidth(n))*2;
+ float lum=dot(grade,float3(.299,.587,.114)),edge=actorEdge;
  grade=lerp(lum.xxx,grade,worker?1.12:1.08);
  if(worker){
-  float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,length(fwidth(albedo))*4)*.35);
+  float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,actorAlbedoEdge)*.35);
   grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.08);
  }else{
   grade=lerp(grade,saturate((grade-.40)*1.10+.40),smoothstep(.02,.14,grade));

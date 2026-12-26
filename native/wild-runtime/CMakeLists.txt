@@ -7,6 +7,10 @@ endif()
 
 find_package(SDL3 3.4 CONFIG REQUIRED COMPONENTS SDL3-shared)
 include(CTest)
+option(WILD_OFFLINE_SHADERS "Generate Wild Renderer shader artifacts" OFF)
+if(WILD_OFFLINE_SHADERS)
+  add_subdirectory(shaders)
+endif()
 
 set(WILD_ASSET_ROOT "" CACHE PATH "Wild Guardians repository containing public and node_modules/sharp")
 if(NOT EXISTS "${WILD_ASSET_ROOT}/public/content/menu.json")
