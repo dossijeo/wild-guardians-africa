@@ -619,10 +619,28 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
     return screen->addPage(id, data.get(), bytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
+EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) {
+    return screen ? screen->actors.tutorial.hit(x, y) : 0;
+}
+EMSCRIPTEN_KEEPALIVE int wildInstallSpeech(unsigned tracks, unsigned gestures) {
+    if (!screen || tracks > 4 * 1024 * 1024 || gestures > 1024 * 1024 ||
+        tracks + gestures > screen->staging.size())
+        return 0;
+    return screen->actors.installSpeech(screen->staging.data(), tracks, gestures);
+}
+EMSCRIPTEN_KEEPALIVE int wildGuideVoice(unsigned length, int english) {
+    if (!screen || !length || length > 128 || length > screen->staging.size())
+        return 0;
+    screen->actors.voice(screen->staging.data(), length, english != 0);
+    return 1;
+}
+#ifdef WILD_WEB_PROBE
+EMSCRIPTEN_KEEPALIVE int wildGuideSpeaking() { return screen && screen->actors.guideSpeaking(); }
+#endif
 EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.portrait(); }
 EMSCRIPTEN_KEEPALIVE int wildGuidePage() { return screen && screen->actors.tutorial.nextPage(); }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
-                                  int english, float x, float y, float z) {
+                                  int english, float x, float y, float z, double voiceSeconds) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
         !std::isfinite(time))
         return 0;
@@ -671,6 +689,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     auto &ui = screen->ui;
     ui.begin();
     drawHudHeader(ui, width, height, day, time, money, english != 0);
+    screen->actors.played(voiceSeconds);
     screen->guideViewport = screen->actors.tutorial.draw(ui, width, height);
     if (screen->guideViewport.w > 0) {
         const auto now = emscripten_get_now();

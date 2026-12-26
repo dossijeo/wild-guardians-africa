@@ -1,0 +1,153 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {tutorialInput} from './tutorial-input.mjs';
+class Surface {
+  constructor() {
+    this.handlers = new Map();
+  }
+  addEventListener(n, f) {
+    this.handlers.set(n, f)
+  }
+  removeEventListener(n) {
+    this.handlers.delete(n)
+  }
+  emit(n, e = {}) {
+    e.preventDefault ??= () => {
+      e.prevented = true
+    };
+    this.handlers.get(n)?.(e);
+    return e;
+  }
+}
+function fixture() {
+  const win = new Surface(), canvas = new Surface();
+  canvas.ownerDocument = {defaultView: win};
+  canvas.width = 800;
+  canvas.height = 400;
+  canvas.getBoundingClientRect = () => ({left: 10, top: 20, width: 400, height: 200});
+  canvas.setPointerCapture = () => {};
+  let local = false, interrupt = 0;
+  const hit = [];
+  const hud = {
+    guideHit(x, y) {
+      hit.push([x, y]);
+      return x < 400 ? 1 : 2
+    },
+    nextGuidePage() {
+      const v = local;
+      local = false;
+      return v
+    },
+    interruptGuide() {
+      interrupt++
+    }
+  };
+  let sends = [], resolve, reject;
+  const input = tutorialInput(canvas, hud, c => {
+    sends.push(c);
+    return new Promise((a, b) => {
+      resolve = a;
+      reject = b
+    })
+  });
+  return {
+    input,
+    win,
+    canvas,
+    hit,
+    sends,
+    get interrupt() {
+      return interrupt
+    },
+    setLocal() {
+      local = true
+    },
+    resolve: () => resolve({}),
+    reject: () => reject(Error('fail'))
+  };
+}
+const state = (id = 'one', variant = 'v', hiring = false) => ({
+  hiring,
+  tutorial: {
+    presentation: {id, variant, text: 'hello', canSkip: true},
+    hiringNarration: {id: 'hire', text: 'hire', canSkip: false}
+  }
+});
+const tick = () => new Promise(r => setTimeout(r, 0));
+test('keyboard page, repeat and pending with rejection/retry', async () => {
+  const f = fixture();
+  f.input.publish(state());
+  f.setLocal();
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.equal(f.sends.length, 0);
+  assert.equal(f.interrupt, 0);
+  f.win.emit('keydown', {key: ' ', repeat: true});
+  assert.equal(f.sends.length, 0);
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.deepEqual(f.sends, [{action: 'tutorialDismiss', messageId: 'one', variant: 'v', automatic: false}]);
+  f.win.emit('keydown', {key: 'S'});
+  assert.equal(f.sends.length, 1);
+  f.reject();
+  await tick();
+  f.win.emit('keydown', {key: 'S'});
+  assert.deepEqual(f.sends[1], {action: 'tutorialSkip'});
+  f.resolve();
+  await tick();
+  f.input.close();
+});
+test('pointer scaled, same target and identity required', () => {
+  const f = fixture();
+  f.input.publish(state());
+  f.canvas.emit('pointerdown', {button: 0, pointerId: 3, clientX: 60, clientY: 45});
+  f.canvas.emit('pointerup', {pointerId: 3, clientX: 260, clientY: 45});
+  assert.equal(f.sends.length, 0);
+  assert.deepEqual(f.hit[0], [100, 50]);
+  f.canvas.emit('pointerdown', {button: 0, pointerId: 3, clientX: 60, clientY: 45});
+  f.input.publish(state('two'));
+  f.canvas.emit('pointerup', {pointerId: 3, clientX: 60, clientY: 45});
+  assert.equal(f.sends.length, 0);
+  f.canvas.emit('pointerdown', {button: 0, pointerId: 4, clientX: 260, clientY: 45});
+  f.canvas.emit('pointerup', {pointerId: 4, clientX: 260, clientY: 45});
+  assert.deepEqual(f.sends, [{action: 'tutorialSkip'}]);
+  f.input.close();
+});
+test('hiring, editable target, cancellation and close', () => {
+  const f = fixture();
+  f.input.publish(state('one', 'v', true));
+  f.win.emit('keydown', {key: 's'});
+  assert.equal(f.sends.length, 0);
+  f.win.emit('keydown', {key: 'Enter', target: {tagName: 'INPUT'}});
+  assert.equal(f.sends.length, 0);
+  f.canvas.emit('pointerdown', {button: 0, pointerId: 1, clientX: 60, clientY: 45});
+  f.canvas.emit('pointercancel', {pointerId: 1});
+  f.canvas.emit('pointerup', {pointerId: 1, clientX: 60, clientY: 45});
+  assert.equal(f.sends.length, 0);
+  f.input.close();
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.equal(f.sends.length, 0);
+});
+test('missing publication clears view and prevents further actions', () => {
+  const f = fixture();
+  f.input.publish(state());
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.equal(f.sends.length, 1);
+  f.input.publish({hiring: false});
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.equal(f.sends.length, 1);
+  f.input.close();
+});
+test('synchronous send exception permits retry', () => {
+  const win = new Surface(), canvas = new Surface();
+  canvas.ownerDocument = {defaultView: win};
+  let calls = 0;
+  const hud = {guideHit: () => 1, nextGuidePage: () => false, interruptGuide: () => {}};
+  const input = tutorialInput(canvas, hud, () => {
+    calls++;
+    throw Error('offline')
+  });
+  input.publish(state());
+  win.emit('keydown', {key: 'Enter'});
+  win.emit('keydown', {key: 'Enter'});
+  assert.equal(calls, 2);
+  input.close();
+});

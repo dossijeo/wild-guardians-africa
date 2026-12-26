@@ -8,6 +8,7 @@ namespace wild::webgpu {
 class TutorialHud {
     TutorialPresentation presentation_;
     TutorialPanel panel_{presentation_};
+    bool drawn_ = false;
 
   public:
     bool apply(const nlohmann::json &state, bool english) {
@@ -46,12 +47,20 @@ class TutorialHud {
     }
     bool visible() const { return presentation_.view().has_value(); }
     TutorialPanelRect draw(WildUI &ui, int w, int h) {
-        if (!visible() || w < 320 || h < 240)
+        drawn_ = visible() && w >= 320 && h >= 240;
+        if (!drawn_)
             return {};
         panel_.resize(w, h);
         panel_.draw(ui);
         return panel_.guardian();
     }
-    bool nextPage() { return panel_.nextPage(); }
+    int hit(float x, float y) const {
+        if (!drawn_ || !visible())
+            return 0;
+        if (panel_.canSkip() && panel_.skipButton().contains(x, y))
+            return 2;
+        return panel_.button().contains(x, y) ? 1 : 0;
+    }
+    bool nextPage() { return drawn_ && visible() && panel_.nextPage(); }
 };
 } // namespace wild::webgpu

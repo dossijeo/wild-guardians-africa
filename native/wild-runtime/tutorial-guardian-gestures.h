@@ -1,6 +1,8 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -39,7 +41,14 @@ class GuardianGestureBank {
         std::ifstream in(file, std::ios::binary);
         if (!in)
             throw std::runtime_error("Guardian gesture index unavailable");
-        const auto j = nlohmann::json::parse(in);
+        return fromJson(nlohmann::json::parse(in));
+    }
+    static GuardianGestureBank loadMemory(const std::uint8_t *data, std::size_t n) {
+        if (!data || !n || n > 1024u*1024u)
+            throw std::runtime_error("Invalid Guardian gesture buffer");
+        return fromJson(nlohmann::json::parse(data, data+n));
+    }
+    static GuardianGestureBank fromJson(const nlohmann::json &j) {
         if (j.at("version") != 1)
             throw std::runtime_error("Invalid Guardian gesture index");
         GuardianGestureBank bank;

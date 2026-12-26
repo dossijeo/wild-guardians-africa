@@ -1,4 +1,5 @@
 import {placementStream} from './placement-stream.mjs';
+import {guideAudio} from './guide-audio.mjs';
 import {actorStream} from './actor-stream.mjs';
 // The presenter accepts confirmed state. It owns no simulation clock.
 export async function createHud(module, bgra, url = new URL('./hud.wgu', import.meta.url)) {
@@ -15,6 +16,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   const placement = placementStream(module, refresh);
   const actors = actorStream(module, refresh);
+  const guide = guideAudio(module,refresh);
   function refresh() {
     if (!closed && width && !pending) pending = requestAnimationFrame(paint);
   }
@@ -22,7 +24,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     pending = 0;
     placement.present();
     actors.present();
-    if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz))
+    if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
       throw Error('HUD draw failed');
     ++submitted;
     // Keep the guide moving while the tutorial has paused the simulation.
@@ -131,6 +133,11 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     },
     settlePlacement: placement.settle,
     startActors: actors.start,
+    enableGuide: guide.enable,
+    guideVoice: guide.observe,
+    guideSpeaking: () => !!module._wildGuideSpeaking(),
+    interruptGuide: guide.interrupt,
+    guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
     nextGuidePage() {
       if (closed || !module._wildGuidePage()) return false;
@@ -183,6 +190,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
       placement.publish(state.placed);
       actors.publish(state, binary, en);
+      guide.publish(state, !!en);
       day = state.day;
       time = state.time;
       money = Math.trunc(state.money);
@@ -194,6 +202,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      guide.close();
       actors.close();
       placement.close();
       if (pending) cancelAnimationFrame(pending);

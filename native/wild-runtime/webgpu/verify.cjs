@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -23,8 +23,19 @@ for (const f
              'wild-campaign-physics.wasm', 'content/destruction.json', 'content/worker-center-templates.json',
              ...require('../campaign-physics/web-resources.cjs').resources.map(n => 'motion-packs/' + n)])
   files.set('/engine/' + f, path.join(simulation, f));
+if (process.env.WILD_TUTORIAL_SITES) {
+  const base = process.env.WILD_TUTORIAL_DIR || path.join(graphics,'tutorial');
+  const index = JSON.parse(fs.readFileSync(path.join(base,'index.json'),'utf8'));
+  const names = ['index.json','guardian-tracks.json','gestures.json'];
+  for (const row of index.records) {
+    if (!/^[a-zA-Z0-9._-]+\.wav$/.test(row.path)) throw Error('Invalid tutorial asset');
+    names.push(row.path);
+  }
+  for(const name of names) files.set('/tutorial/'+name,path.join(base,name));
+}
 for (const f of files.values()) fs.accessSync(f);
 const types = {
+  '.wav': 'audio/wav',
   '.wasm': 'application/wasm',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
@@ -66,13 +77,11 @@ async function tutorial({snapshot, en}) {
       throw Error('Expected WGP1 without physical poses at tutorial start');
     return JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame,12,n)));
   }
-  let views;
+  if(!await window.unlocked) throw Error('Guide audio not enabled');
+  const {tutorialInput}=await import('./tutorial-input.mjs');
+  let controls;
   try {
-    views = await tutorialSession(send,snapshot,en);
-  } finally {
-    worker.terminate();
-  }
-  const {first,second}=views;
+  const {first,second}=await tutorialSession(send,snapshot,en);
   if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
       !await hud.loadPlacement(ground, first.placed)) throw Error('Tutorial scene unavailable');
   hud.lightScene();
@@ -82,6 +91,17 @@ async function tutorial({snapshot, en}) {
   const loaded=await hud.settleActors();
   const start=await check(first,1280,720,en);
   if (!loaded.faceBytes || !hud.guideVisible() || !hud.guardianDraws()) throw Error('Missing tutorial guide');
+  const spoken = async () => {
+    const until = performance.now() + 10000;
+    while(performance.now()<until){
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const span=hud.guideVoice();
+      if(span?.language===lang && span.seconds>.25 && hud.guideSpeaking() && hud.facialTargets()>0)
+        return {...span,targets:hud.facialTargets()};
+    }
+    throw Error('Missing voiced pose for '+lang+' '+JSON.stringify(hud.guideVoice()));
+  };
+  const voice = await spoken();
   if (window.captureGround) await window.captureGround('intro-'+lang);
   const from=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -89,6 +109,8 @@ async function tutorial({snapshot, en}) {
   const next=await check(second,1280,720,en);
   if(start.hash!==next.hash || start.lower===next.lower || !hud.guideVisible())
     throw Error('Tutorial view mismatch');
+  const centerVoice=await spoken();
+  if (voice.voiceId===centerVoice.voiceId) throw Error('Old voice retained');
   if(window.captureGround) await window.captureGround('center-'+lang);
   await check(first,390,844,en);
   if(window.captureGround) await window.captureGround('narrow-'+lang);
@@ -98,16 +120,35 @@ async function tutorial({snapshot, en}) {
   await check(second,740,360,en);
   if(window.captureGround) await window.captureGround('wide-'+lang);
   if (!hud.nextGuidePage()) throw Error('New reading inherited previous page on resize');
-  // A view change that drops the tutorial must stop the redraw loop.
-  const cleared={...second};
-  delete cleared.tutorial;
-  await check(cleared,1280,720,en);
+  // Deliver a real browser gesture and consume the next confirmed publication.
+  await check(second,1280,720,en);
+  const completed = new Promise((resolve,reject)=>{
+    controls=tutorialInput(document.querySelector('#wild'),hud,async command=>{
+      try {
+        if(hud.guideVoice()) throw Error('Manual advance did not interrupt audio');
+        const reply=await send(command);
+        if(reply.tutorial?.value!==true) throw Error('Manual dismissal rejected');
+        await check(reply,1280,720,en);
+        resolve();
+      } catch(error){reject(error);}
+    });
+    controls.publish(second);
+  });
+  await window.advanceGuide(en);
+  let timer;
+  await Promise.race([completed,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error('Guide control timeout')),10000);
+  })]).finally(()=>clearTimeout(timer));
   if(hud.guideVisible() || hud.guardianDraws()) throw Error('Guide survived dismissal');
   const submitted=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(hud.submitted!==submitted) throw Error('Redraw after dismissal');
   const draws=await window.presentation.finish();
-  return {lang,draws,seq,loaded,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {lang,draws,seq,loaded,voice,centerVoice,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  } finally {
+    controls?.close();
+    worker.terminate();
+  }
 }
 async function night() {
   const {hud, check} = window.presentation;
@@ -537,8 +578,16 @@ async function run() {
       if(first<0) throw Error('Invalid generated site list');
       const snapshot=Array.from(source.slice(0,first+4).matchAll(/R"WG\((.*?)\)WG"/g),m=>m[1]).join('');
       if(JSON.parse(snapshot).elapsed!==0) throw Error('Expected a new village');
+      await page.exposeFunction('advanceGuide', en => en ?
+        page.locator('#wild').click({position:{x:650,y:650}}) : page.keyboard.press('Enter'));
       let spanish;
       for(const en of [false,true]) {
+        await page.evaluate(()=>{
+          document.querySelector('#wild').addEventListener('click',()=>{
+            window.unlocked=window.presentation.hud.enableGuide();
+          },{once:true});
+        });
+        await page.locator('#wild').click({position:{x:150,y:120}});
         const sample=await page.evaluate(tutorial,{snapshot,en});
         console.log('tutorial',sample);
         if(en && sample.first===spanish) throw Error('Tutorial translation missing');

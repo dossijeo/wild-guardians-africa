@@ -1,0 +1,108 @@
+#include "guardian-voice-pose.h"
+#include "tutorial-guardian-gestures.h"
+#include "actor-assets.h"
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+static void check(bool b, const char *m) {
+    if (!b)
+        throw std::runtime_error(m);
+}
+static std::vector<uint8_t> read(const std::filesystem::path &p) {
+    std::ifstream f(p, std::ios::binary | std::ios::ate);
+    if (!f)
+        throw std::runtime_error("file missing");
+    auto n = f.tellg();
+    std::vector<uint8_t> b(static_cast<size_t>(n));
+    f.seekg(0);
+    if (!f.read(reinterpret_cast<char *>(b.data()), n))
+        throw std::runtime_error("read failed");
+    return b;
+}
+template <class F> static void reject(F f, const char *m) {
+    bool failed = false;
+    try {
+        f();
+    } catch (...) {
+        failed = true;
+    }
+    check(failed, m);
+}
+int main(int argc, char **argv) {
+    try {
+        check(argc == 4, "paths");
+        auto tracks = read(argv[1]), gesture = read(argv[2]);
+        ActorPackage p;
+        ActorUpload u;
+        std::string err;
+        if (!readActorPackage(std::filesystem::path(argv[3]), p, u, err) || p.clips.empty())
+            throw std::runtime_error("guardian model: " + err);
+        const auto &bones = p.clips.front().bones;
+        auto file = GuardianVoicePose::load(argv[1], &bones),
+             memory = GuardianVoicePose::loadMemory(tracks.data(), tracks.size(), &bones);
+        for (float t : {0.f, .2f, 2.f, 20.f})
+            for (const char *name : {"Explain", "Warning", "Enthusiasm"})
+                for (float weight : {0.f, .4f, 1.f}) {
+                    std::vector<float> a, b;
+                    file.sample(a, t, name, .3, weight, false, true, 1);
+                    memory.sample(b, t, name, .3, weight, false, true, 1);
+                    check(a == b, "voice pose mismatch");
+                }
+        auto f = GuardianGestureBank::load(argv[2]),
+             m = GuardianGestureBank::loadMemory(gesture.data(), gesture.size());
+        check(f.voices() == m.voices() && f.voices() > 0, "voices mismatch");
+        auto json = nlohmann::json::parse(gesture.begin(), gesture.end());
+        size_t cases = 0;
+        for (const auto &r : json.at("records")) {
+            std::string id = r.at("id"), lang = r.at("language");
+            double duration = r.at("duration");
+            for (double fraction : {0., .25, .5, .75, 1.})
+                for (bool playing : {false, true})
+                    for (bool reduced : {false, true}) {
+                        auto a = f.sample(id, lang, 2, duration * fraction, playing, reduced),
+                             b = m.sample(id, lang, 2, duration * fraction, playing, reduced);
+                        check(bool(a) == bool(b), "presence mismatch");
+                        if (a) {
+                            check(a->clip == b->clip && a->gestureTime == b->gestureTime &&
+                                      a->gestureWeight == b->gestureWeight && a->idleTime == b->idleTime &&
+                                      a->floatTime == b->floatTime && a->mantleTime == b->mantleTime &&
+                                      a->idleWeight == b->idleWeight && a->floatWeight == b->floatWeight &&
+                                      a->mantleWeight == b->mantleWeight &&
+                                      a->requiresUnbakedGesture == b->requiresUnbakedGesture &&
+                                      a->explanation == b->explanation,
+                                  "gesture mismatch");
+                        }
+                        ++cases;
+                    }
+        }
+        {
+            auto t = tracks, g = gesture;
+            auto ownedPose = GuardianVoicePose::loadMemory(t.data(), t.size(), &bones);
+            auto ownedBank = GuardianGestureBank::loadMemory(g.data(), g.size());
+            std::fill(t.begin(), t.end(), 0);
+            std::fill(g.begin(), g.end(), 0);
+            std::vector<float> a, b;
+            file.sample(a, .4, "Explain", .3, .5, false, true, 0);
+            ownedPose.sample(b, .4, "Explain", .3, .5, false, true, 0);
+            check(a == b && ownedBank.voices() == f.voices(), "source buffer lifetime");
+        }
+        uint8_t bad = 0;
+        reject([&] { GuardianVoicePose::loadMemory(nullptr, 10); }, "null tracks");
+        reject([&] { GuardianVoicePose::loadMemory(&bad, 0); }, "empty tracks");
+        reject([&] { GuardianVoicePose::loadMemory(&bad, 4u * 1024u * 1024u + 1); }, "large tracks");
+        reject([&] { GuardianVoicePose::loadMemory(&bad, 1); }, "bad tracks");
+        auto wrong = bones;
+        wrong[0] += "x";
+        reject([&] { GuardianVoicePose::loadMemory(tracks.data(), tracks.size(), &wrong); }, "bone mismatch");
+        reject([&] { GuardianGestureBank::loadMemory(nullptr, 1); }, "null gestures");
+        reject([&] { GuardianGestureBank::loadMemory(&bad, 1024u * 1024u + 1); }, "large gestures");
+        reject([&] { GuardianGestureBank::loadMemory(&bad, 1); }, "bad gestures");
+        std::cout << "voice poses and " << cases << " gesture cases OK\n";
+        return 0;
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << "\n";
+        return 1;
+    }
+}

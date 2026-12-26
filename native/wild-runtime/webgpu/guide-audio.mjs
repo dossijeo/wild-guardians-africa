@@ -1,0 +1,62 @@
+import {tutorialVoice} from './tutorial-voice.mjs';
+
+// The audio clock is the only per-frame input. Skeleton and mouth curves
+// remain in the renderer; no JS arrays of transforms cross this boundary.
+export function guideAudio(module, refresh) {
+  const voice = tutorialVoice();
+  const controller = new AbortController();
+  let preparing, ready = false, bound = null, closed = false;
+  async function load(name, limit) {
+    const url = new URL('./tutorial/' + name, import.meta.url);
+    const response = await fetch(url, {signal: controller.signal});
+    if (!response.ok || +response.headers.get('Content-Length') > limit) throw Error(name);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > limit) throw Error(name);
+    return bytes;
+  }
+  async function install() {
+    try {
+      const [tracks, gestures] = await Promise.all(
+          [load('guardian-tracks.json', 4 * 1024 * 1024), load('gestures.json', 1024 * 1024)]);
+      if (closed) return;
+      const p = module._wildPlacementBuffer(tracks.length + gestures.length);
+      if (!p) throw Error('Speech staging');
+      module.HEAPU8.set(tracks, p);
+      module.HEAPU8.set(gestures, p + tracks.length);
+      if (!module._wildInstallSpeech(tracks.length, gestures.length)) throw Error('Speech rig');
+      ready = true;
+      refresh();
+    } catch (error) {
+      if (!closed) console.warn('Using idle guide', error);
+    }
+  }
+  return {
+    enable: voice.enable,
+    interrupt: voice.interrupt,
+    publish: voice.publish,
+    observe: voice.observe,
+    tick() {
+      if (closed) return -1;
+      const span = voice.observe();
+      if (!span) return -1;
+      if (!ready) {
+        if (module._wildGuideVisible()) preparing ??= install();
+        return -1;
+      }
+      if (bound !== span.voiceId) {
+        const id = new TextEncoder().encode(span.voiceId);
+        const p = id.length <= 128 && module._wildPlacementBuffer(id.length);
+        if (!p) return -1;
+        module.HEAPU8.set(id, p);
+        if (!module._wildGuideVoice(id.length, +(span.language === 'en'))) return -1;
+        bound = span.voiceId;
+      }
+      return span.seconds;
+    },
+    close() {
+      closed = true;
+      controller.abort();
+      void voice.close();
+    }
+  };
+}

@@ -91,6 +91,12 @@ function sha(p) {
   return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 }
 const nodeRuntime = /^(?:node(?:\.exe)?|(?:lib)?node\.dll)$/i;
+// Match preflight's executable policy over the entire final tree. Only the
+// embedded scripts and the three runtime binaries belong in this package.
+const allowedCode = new Set([
+  'wild-campaign-app.exe', 'SDL3.dll', 'mini_racer.dll',
+  'engine/wild-rules.js', 'engine/wild-embedded.js', 'engine/wild-campaign-physics.js'
+]);
 function audit(
     appDir, pkgDir, systemDir = process.env.SystemRoot && path.join(process.env.SystemRoot, 'System32')) {
   const root = fs.realpathSync(appDir), pkg = fs.realpathSync(pkgDir), errors = [], warnings = [];
@@ -119,6 +125,8 @@ function audit(
         const st = fs.statSync(p);
         entries.push({path: r, size: st.size});
         if (nodeRuntime.test(ent.name)) errors.push('unexpected Node: ' + r);
+        if (/\.(?:exe|dll|m?js|cjs|node)$/i.test(ent.name) && !allowedCode.has(r))
+          errors.push('unexpected executable or script: ' + r);
       }
     }
   }

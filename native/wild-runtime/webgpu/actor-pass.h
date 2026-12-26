@@ -546,8 +546,9 @@ class ActorPass {
     }
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
                 const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts, bool changed,
-                const std::vector<float> &bones, size_t worldCount) {
-        if (worldCount > draws.size() || !device_ || !pass || !vp || draws.size() > 65536)
+                const std::vector<float> &bones, size_t worldCount, size_t worldBones) {
+        if (worldBones > bones.size() || worldBones % 4 || worldCount > draws.size() || !device_ || !pass ||
+            !vp || draws.size() > 65536)
             return false;
         for (unsigned i = 0; i < 16; i++)
             if (!std::isfinite(vp[i]))
@@ -576,10 +577,20 @@ class ActorPass {
                 if (!validLive(d, bones.size()))
                     return false;
             }
-        if (needsLive && (!changed && (!liveBones_ || liveSize_ != bones.size())))
-            return false;
-        if (needsLive && changed && !prepareLive(bones))
-            return false;
+        // A paused world keeps its live poses in place. The independent
+        // tutorial clock owns only the tail of the shared palette.
+        if (needsLive) {
+            if (changed || !liveBones_ || liveSize_ != bones.size()) {
+                if (!prepareLive(bones))
+                    return false;
+            } else if (bones.size() > worldBones) {
+                for (size_t i = worldBones; i < bones.size(); ++i)
+                    if (!std::isfinite(bones[i]))
+                        return false;
+                wgpuQueueWriteBuffer(queue_, liveBones_, worldBones * sizeof(float),
+                                     bones.data() + worldBones, (bones.size() - worldBones) * sizeof(float));
+            }
+        }
         try {
             while (slots_.size() < draws.size())
                 if (!slot())
@@ -596,11 +607,10 @@ class ActorPass {
         }
         if (facialLive && !faceLive())
             return false;
-        if (changed)
-            for (size_t i = 0; i < draws.size(); i++)
-                if (draws[i].face)
-                    wgpuQueueWriteBuffer(queue_, slots_[i]->faceBuffer, 0, draws[i].face,
-                                         sizeof(GuardianFacialPose));
+        for (size_t i = changed ? 0 : worldCount; i < draws.size(); i++)
+            if (draws[i].face)
+                wgpuQueueWriteBuffer(queue_, slots_[i]->faceBuffer, 0, draws[i].face,
+                                     sizeof(GuardianFacialPose));
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 64);
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
         // A paused tutorial still animates. Upload only its trailing slots

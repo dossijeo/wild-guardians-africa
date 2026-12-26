@@ -88,6 +88,13 @@ list(APPEND actor_files "${face}")
 add_custom_target(wild-webgpu-actors DEPENDS ${actor_files})
 configure_file(actor-stream.mjs actor-stream.mjs COPYONLY)
 configure_file(hud.mjs hud.mjs COPYONLY)
+configure_file(tutorial-input.mjs tutorial-input.mjs COPYONLY)
+configure_file(tutorial-voice.mjs tutorial-voice.mjs COPYONLY)
+configure_file(guide-audio.mjs guide-audio.mjs COPYONLY)
+# Standalone deployment. Validation can instead serve the original files in place.
+add_custom_target(wild-webgpu-tutorial
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory "${art}/tutorial" "${CMAKE_CURRENT_BINARY_DIR}/tutorial"
+  VERBATIM)
 configure_file(tutorial-session.mjs tutorial-session.mjs COPYONLY)
 configure_file(placement-stream.mjs placement-stream.mjs COPYONLY)
 target_compile_features(wild-webgpu PRIVATE cxx_std_17)

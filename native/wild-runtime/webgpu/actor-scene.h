@@ -6,6 +6,8 @@
 #include "actor-pass.h"
 #include "actor-motion.h"
 #include "tutorial-hud.h"
+#include "../guardian-voice-pose.h"
+#include "../tutorial-guardian-gestures.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -38,13 +40,34 @@ class ActorScene {
     std::vector<float> bones_;
     ActorUpload pending_;
     WorldActor guide_{"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0, 0, 0, 1, 0, {}};
-    size_t worldCount_ = 0;
+    struct Speech {
+        GuardianVoicePose rig;
+        GuardianGestureBank gestures;
+    };
+    std::unique_ptr<Speech> speech_;
+    std::vector<GuardianFacialPose> guideFaces_;
+    std::string voiceId_, language_;
+    double played_ = -1;
+    size_t worldCount_ = 0, worldBones_ = 0;
     bool dirty_ = false;
     bool appendPortrait(float seconds) {
         const auto &m = *models_[guardianId];
         if (!std::isfinite(seconds) || seconds < 0)
             return false;
         guide_.time = seconds;
+        guide_.bones.clear();
+        std::optional<GuardianFaceFrame> face;
+        if (speech_ && played_ >= 0) {
+            const auto pose = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
+            if (pose) {
+                speech_->rig.sample(guide_.bones, seconds, pose->clip, pose->gestureTime, pose->gestureWeight,
+                                    false, true, pose->explanation);
+                if (guide_.bones.size() != m.package.clips.front().bones.size() * 16)
+                    return false;
+                bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
+            }
+            face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, false);
+        }
         wild::actors::Sample sample{};
         const auto &actor = guide_;
         if (!wild::actors::sample(m.package, actor, sample))
@@ -53,8 +76,14 @@ class ActorScene {
             ActorDraw draw{};
             draw.model = guardianId;
             draw.mesh = unsigned(j);
+            draw.live = !actor.bones.empty();
+            if (face) {
+                guideFaces_[j] = guardianFacialPose(bank_, m.package.meshes[j].name, {}, &*face);
+                draw.face = &guideFaces_[j];
+            }
             if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
-                                       draw.material, m.lashSkin, m.lashLids, false, true, 0))
+                                       draw.material, m.lashSkin, m.lashLids, false, true,
+                                       Uint32(worldBones_ / 4)))
                 draws_.push_back(draw);
         }
         return draws_.size() > worldCount_;
@@ -141,6 +170,25 @@ class ActorScene {
   public:
     ActorPass pass;
     TutorialHud tutorial;
+    bool installSpeech(const uint8_t *src, size_t tracks, size_t gestures) {
+        const auto &model = models_[guardianId];
+        if (!model || model->package.clips.empty() || !tracks || !gestures || speech_)
+            return false;
+        try {
+            speech_ = std::make_unique<Speech>(
+                Speech{GuardianVoicePose::loadMemory(src, tracks, &model->package.clips.front().bones),
+                       GuardianGestureBank::loadMemory(src + tracks, gestures)});
+            return true;
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "Guide speech: %s\n", e.what());
+            return false;
+        }
+    }
+    void voice(const uint8_t *id, size_t length, bool english) {
+        voiceId_.assign(reinterpret_cast<const char *>(id), length);
+        language_ = english ? "en" : "es";
+    }
+    void played(double seconds) { played_ = std::isfinite(seconds) ? seconds : -1; }
     const WorldActor *portrait() const { return draws_.size() > worldCount_ ? &guide_ : nullptr; }
     bool drawPortrait(WGPURenderPassEncoder encoder) {
         return pass.drawRange(encoder, draws_, worldCount_, draws_.size());
@@ -223,10 +271,12 @@ class ActorScene {
                 auto bank = GuardianFaceBank::readWeb(std::move(pendingFace_),
                                                       {upload.file.get(), upload.fileLength});
                 faces_.resize(model->package.meshes.size());
+                guideFaces_.resize(model->package.meshes.size());
                 if (!pass.upload(id, model->package, upload, bank.bytes.data() + bank.payload,
                                  bank.bytes.size() - bank.payload))
                     return false;
                 bank_.meshes = std::move(bank.meshes);
+                bank_.voices = std::move(bank.voices);
             } catch (const std::exception &e) {
                 std::fprintf(stderr, "Guardian face: %s\n", e.what());
                 return false;
@@ -244,13 +294,15 @@ class ActorScene {
             if (!buildDraws(heightAt))
                 return false;
             worldCount_ = draws_.size();
+            worldBones_ = bones_.size();
         } else {
             draws_.resize(worldCount_);
+            bones_.resize(worldBones_);
         }
         if (showGuide && models_[guardianId] && !appendPortrait(seconds))
             return false;
         if (!draws_.empty() &&
-            !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_, worldCount_))
+            !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_, worldCount_, worldBones_))
             return false;
         dirty_ = false;
         return true;
@@ -262,6 +314,7 @@ class ActorScene {
             dirty_ = true;
         }
     }
+    bool guideSpeaking() const { return portrait() && !guide_.bones.empty(); }
     unsigned targets() const {
         unsigned n = 0;
         for (const auto &d : draws_)

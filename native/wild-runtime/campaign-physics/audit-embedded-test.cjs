@@ -57,6 +57,14 @@ test('Audit embedded dependency inventory, imports and omitted files', t => {
   let r = audit(app, pkg, system);
   assert(r.ok, JSON.stringify(r.errors));
   assert.equal(r.pe.find(p => p.path.endsWith('.exe')).imports[0].source, 'package');
+  for (const f of ['world/three.module.js', 'engine/legacy.cjs', 'tutorial/extra.mjs',
+                   'media/addon.node', 'opening/helper.dll', 'world/helper.exe']) {
+    put(app, f, 'unexpected');
+    const result = audit(app, pkg, system);
+    assert(!result.ok && result.errors.some(x => x.includes('unexpected executable or script: ' + f)));
+    fs.unlinkSync(path.join(app, ...f.split('/')));
+  }
+  assert(audit(app, pkg, system).ok);
   put(app, 'engine/node.exe', pe());
   r = audit(app, pkg, system);
   assert(!r.ok && r.errors.some(x => x.includes('Node')));

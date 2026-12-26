@@ -3,6 +3,8 @@
 #include <array>
 #include "acting-beat.h"
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <json.hpp>
@@ -124,7 +126,16 @@ class GuardianVoicePose {
         std::ifstream in(file, std::ios::binary);
         if (!in)
             throw std::runtime_error("Guardian tracks unavailable");
-        const auto j = nlohmann::json::parse(in);
+        return fromJson(nlohmann::json::parse(in), boneNames);
+    }
+    static GuardianVoicePose loadMemory(const std::uint8_t *data, std::size_t n,
+                                        const std::vector<std::string> *boneNames = nullptr) {
+        if (!data || !n || n > 4u*1024u*1024u)
+            throw std::runtime_error("Invalid Guardian tracks buffer");
+        return fromJson(nlohmann::json::parse(data, data+n), boneNames);
+    }
+    static GuardianVoicePose fromJson(const nlohmann::json &j,
+                                     const std::vector<std::string> *boneNames = nullptr) {
         if (j.at("version") != 1)
             throw std::runtime_error("Bad Guardian tracks");
         GuardianVoicePose p;
