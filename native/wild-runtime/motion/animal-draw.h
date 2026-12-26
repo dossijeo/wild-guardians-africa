@@ -1,6 +1,7 @@
 #pragma once
 #include "animal-bank.h"
 #include "beast-acting.h"
+#include "arrival-stop.h"
 #include "live-animal.h"
 #include "live-hit.h"
 #include "palette-batch.h"
@@ -22,10 +23,12 @@ class AnimalDraw {
         unsigned species = 0;
         WorldActor::Stance stance=WorldActor::Stance::none;
         double since=0;
-        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; }
+        ArrivalStop stop{};
+        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; stop={}; }
     };
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
     SampleRows rows_{};
+    std::unique_ptr<ArrivalScratch> arrival_=std::make_unique<ArrivalScratch>();
     std::array<std::optional<acting::HeadChain>,5> heads_{};
     // Keep ownership tags compact. Only touch the rotations of actors sampled this frame.
     std::array<Slot, maxActors> slots_{};
@@ -208,6 +211,7 @@ class AnimalDraw {
                     return fail();
             const auto stance=hit || (actor.clip!="walk" && actor.clip!="run") ?
                               WorldActor::Stance::none : actor.stance;
+            slot->stop.observe(stance,actor.clip,actor.time,elapsed,slot->since);
             if (stance!=slot->stance || elapsed<slot->since) {
                 slot->stance=stance;
                 slot->since=elapsed;
@@ -215,11 +219,19 @@ class AnimalDraw {
             auto data=row.data;
             std::array<JointMatrix,maxJoints> copy;
             if (stance!=WorldActor::Stance::none && elapsed-slot->since<2.5) {
-                const auto a=acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since);
+                auto a=acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since);
+                if (slot->stop.active(elapsed)) {
+                    const auto motion=bank.share(actor.model);
+                    if (motion && slot->stop.render(motion->asset,motion->support,sampler->launchPose(),
+                                                   row,elapsed,surface,&context,*arrival_,copy.data(),a))
+                        data=copy.data();
+                    else
+                        slot->stop={};
+                }
                 if (a.pitch || a.yaw || a.roll) {
                     auto &head=heads_[slot->species-1];
                     if (!head) head.emplace(sampler->asset());
-                    std::copy_n(data,row.count,copy.data());
+                    if (data!=copy.data()) std::copy_n(data,row.count,copy.data());
                     if (head->apply(copy.data(),row.count,actor.yaw,a)) data=copy.data();
                 }
             }

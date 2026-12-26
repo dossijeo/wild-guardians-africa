@@ -198,6 +198,40 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},5) && draw.prepare(bank,terrain,actors,{},5.44) && !same(),"withdrawal");
     for (auto &a:actors) a.stance=State::none;
     check(draw.prepare(bank,terrain,actors,{},5.44) && same(),"disabled pose still changed");
+    draw.clear();
+    for (auto &a:actors) { a.stance=State::enter; a.clip="run"; a.time=.44f; }
+    check(draw.prepare(bank,terrain,actors,{},6.) && draw.prepare(bank,terrain,actors,{},6.44),"run");
+    std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+    for (auto &a:actors) { a.stance=State::pause; a.clip="walk"; a.time=0; }
+    const auto stopCount=allocation_test::calls;
+    check(draw.prepare(bank,terrain,actors,{},6.45),"arrival stop");
+    auto close=[&] {
+        for (size_t j=0;j<original.size();++j)
+            for (size_t k=0;k<16;++k)
+                if (std::abs(original[j].v[k]-draw.batch()->data()[j].v[k])>.0001f) return false;
+        return true;
+    };
+    check(close(),"arrival snapped to walking");
+    check(draw.prepare(bank,terrain,actors,{},6.54) && !close(),"arrival did not progress");
+    std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+    check(draw.prepare(bank,terrain,actors,{},6.54) && close(),"arrival changed on repeat");
+    check(stopCount==allocation_test::calls,"heap during arrival stop");
+    check(draw.prepare(bank,terrain,actors,{},6.65) && !close(),"arrival did not settle");
+    // A new physical owner cancels the last run pose, even before its
+    // palette becomes available. Resuming the same id must start at rest.
+    draw.clear();
+    check(draw.prepare(bank,terrain,actors,{},7.),"rest reference");
+    std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+    for (auto &a:actors) { a.stance=State::enter; a.clip="run"; a.time=.44f; }
+    check(draw.prepare(bank,terrain,actors,{},7.1),"repeat run");
+    for (auto &a:actors) { a.stance=State::pause; a.clip="walk"; a.time=0; }
+    check(draw.prepare(bank,terrain,actors,{},7.14) && !close(),"missing new transition");
+    std::array<motion::ActorPalette,5> owners{};
+    check(owners.size()==actors.size(),"actor count");
+    for (size_t i=0;i<owners.size();++i) owners[i].id=actors[i].sampleId;
+    check(draw.prepare(bank,terrain,actors,{},7.15,owners.data(),owners.size()) &&
+          !draw.batch(),"pending physical owners retained the running pose");
+    check(draw.prepare(bank,terrain,actors,{},7.16) && close(),"stale arrival after physical ownership");
     draw.clear();bank.shutdown();
 }
 static void olderFarmer(const fs::path &path) {
