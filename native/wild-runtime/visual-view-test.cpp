@@ -178,6 +178,11 @@ int main() {
         check(world.actors()[0].glance != 0 && !world.actors()[0].torsoTurn, "Head must lead shoulders");
         sample(18.4);
         check(world.actors()[0].lift > 0 && !world.actors()[1].lift, "Neighbour replied too soon");
+        grow["exchange"]["affinity"] = .9;
+        sample(18.9);
+        check(world.actors()[0].blink==0 && world.actors()[1].mouth>0,
+              "Recognition should not blink just before worker-1's spontaneous blink");
+        grow["exchange"].erase("affinity");
         sample(19.);
         check(world.actors()[0].smile > 0 && world.actors()[1].mouth > 0, "Missing social expression");
         check(world.actors()[0].torsoTurn > 0 && world.actors()[0].torsoTurn < world.actors()[0].glance,
@@ -196,6 +201,8 @@ int main() {
         check(!world.actors()[0].restTurn && !world.actors()[0].restTilt &&
               !world.actors()[0].lift && !world.actors()[1].lift, "Fast play must skip idle decoration");
         hud.speed = 1;
+        sample(19.3);
+        check(world.actors()[0].blink>.9f, "Keep the spontaneous blink");
         sample(20.08);
         check(!world.actors()[0].gazeY && !world.actors()[1].gazeY,
               "Vertical gaze outlived the exchange");

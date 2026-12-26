@@ -190,10 +190,14 @@ class LiveWorld {
         h = (h ^ (h >> 15)) * 0x846ca68bu;
         return std::max(1u,h ^ (h >> 16));
     }
-    static float blinkAt(uint32_t seed, double clock) {
+    static double blinkPhase(uint32_t seed, double clock, bool centred) {
         // Stagger neighbours with stable offsets, without consuming simulation RNG.
         const double period = 3.2 + 2.1 * (seed & 255) / 255.;
         const double t = std::fmod(clock + period * (seed >> 8) / 16777216., period);
+        return centred && t > period*.5 ? t-period : t;
+    }
+    static float blinkAt(uint32_t seed, double clock) {
+        const double t = blinkPhase(seed,clock,false);
         const float u = float(std::clamp(std::min(t/.085, (.235-t)/.12),0.,1.));
         return u*u*(3-2*u);
     }
@@ -565,7 +569,8 @@ class LiveWorld {
             wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt));
         if (speaker < after.size() && listener < after.size() && speaker != listener) {
             auto &a = after[speaker], &b = after[listener];
-            const float t = float(elapsed-exchange->at("at").get<double>());
+            const double exchangeStart = exchange->at("at").get<double>();
+            const float t = float(elapsed-exchangeStart);
             const float familiarity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
             lookAt(a, b.x, b.z, t, .055f);
             const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
@@ -583,7 +588,17 @@ class LiveWorld {
             b.lift -= .13f*familiarity*nod*nod;
             a.mouth = .18f*a.smile;
             b.mouth = .12f*b.smile;
-            if (acting) wild::acting::reply(a,b,t,delay,familiarity);
+            if (acting) {
+                // Yield to a nearby spontaneous blink. Compare centres once in
+                // exchange time so the weight stays fixed through the gesture.
+                float room = 1.f;
+                if (familiarity>.35f && t-delay>.49f && t-delay<.72f) {
+                    const double centre = exchangeStart + delay + .575;
+                    const float gap = float(blinkPhase(a.faceTraits,centre-.100,true));
+                    room -= wild::acting::beat(gap,-.72f,-.48f,.48f,.72f);
+                }
+                wild::acting::reply(a,b,t,delay,familiarity,room);
+            }
         }
         summon(gesture, frame, observerIndex, controls.allowsActing() && h.speed<5);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.

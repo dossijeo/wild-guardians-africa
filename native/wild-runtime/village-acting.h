@@ -108,7 +108,7 @@ inline void socialFocus(WorldActor &p,float age,float target,float greeting) noe
 
 // The talker waits for the response, lets go of the smile, then answers it.
 // Do not replace the listener's recognition nod or the existing eye lead.
-inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity) noexcept {
+inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity,float blinkRoom=1.f) noexcept {
     if (!worker(a) || !worker(b) || a.clip!="idle" || b.clip!="idle") return;
     const float u=t-delay;
     a.mouth=std::max(a.mouth,a.smile*(.19f+.15f*a.sociability())*beat(t,.19f,.32f,.36f,.55f));
@@ -119,7 +119,7 @@ inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float famili
     // The listener releases the nod before the shoulders settle.
     b.torsoTilt-=.024f*familiarity*beat(u,.46f,.68f,.74f,1.04f);
     const float trust=std::clamp((familiarity-.35f)/.30f,0.f,1.f);
-    a.blink=std::max(a.blink,.84f*trust*trust*(3-2*trust)*beat(u,.49f,.57f,.58f,.72f));
+    a.blink=std::max(a.blink,blinkRoom*.84f*trust*trust*(3-2*trust)*beat(u,.49f,.57f,.58f,.72f));
     const float ha=socialEyeHeight(a),hb=socialEyeHeight(b);
     const float dx=b.x-a.x,dz=b.z-a.z,rangeSq=dx*dx+dz*dz;
     if (ha>0 && hb>0 && rangeSq>.01f) {
