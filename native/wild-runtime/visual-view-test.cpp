@@ -172,6 +172,8 @@ int main() {
         sample(18.15);
         check(world.actors()[0].gazeX > 0 && !world.actors()[0].glance && !world.actors()[1].gazeX,
               "Eyes must acquire the neighbour before the head turns");
+        check(world.actors()[0].gazeY<0 && !world.actors()[1].gazeY,
+              "Taller greeter should look down before the listener responds");
         sample(18.3);
         check(world.actors()[0].glance != 0 && !world.actors()[0].torsoTurn, "Head must lead shoulders");
         sample(18.4);
@@ -181,6 +183,8 @@ int main() {
         check(world.actors()[0].torsoTurn > 0 && world.actors()[0].torsoTurn < world.actors()[0].glance,
               "Shoulders must follow without overtaking head");
         check(world.actors()[1].lift < 0, "Missing delayed acknowledgement");
+        check(world.actors()[0].gazeY<0 && world.actors()[1].gazeY>0,
+              "Listener should look up to meet the taller greeter");
         grow["actors"][0][2] = "carry";
         sample(19.1);
         check(!world.actors()[0].torsoTurn && !world.actors()[1].torsoTilt, "Carry must clear shoulder motion");
@@ -192,6 +196,9 @@ int main() {
         check(!world.actors()[0].restTurn && !world.actors()[0].restTilt &&
               !world.actors()[0].lift && !world.actors()[1].lift, "Fast play must skip idle decoration");
         hud.speed = 1;
+        sample(20.08);
+        check(!world.actors()[0].gazeY && !world.actors()[1].gazeY,
+              "Vertical gaze outlived the exchange");
         sample(21.);
         check(world.actors()[0].restTurn > 0 && !world.actors()[0].lift && !world.actors()[1].lift,
               "Rest should resume without replaying a stale exchange");

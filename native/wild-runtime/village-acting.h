@@ -89,6 +89,23 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
     }
 }
 
+// Average height of the eye midpoint through the four WGA Idle clips.
+// Using the mean avoids chasing the other person's breathing or nod.
+inline float socialEyeHeight(const WorldActor &p) noexcept {
+    const float h=p.model=="youngMale" ? 1.395f : p.model=="youngFemale" ? 1.305f :
+                  p.model=="olderFemale" ? 1.291f : p.model=="olderMale" ? 1.226f : 0.f;
+    return h*p.scale;
+}
+
+// Match the eyes-first timing in lookAt. Keep some of the greeting lift,
+// then counter the chin dip with the pupils while the other person replies.
+inline void socialFocus(WorldActor &p,float age,float target,float greeting) noexcept {
+    const float follow=beat(age,.17f,.59f-.20f*p.energy(),1.1f,1.65f);
+    const float focus=beat(age,.025f,.14f,1.18f,1.56f);
+    p.lift+=follow*(.52f*target-.45f*greeting);
+    p.gazeY=focus*std::clamp(3.2f*(target-p.lift),-.52f,.28f);
+}
+
 // The talker waits for the response, lets go of the smile, then answers it.
 // Do not replace the listener's recognition nod or the existing eye lead.
 inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity) noexcept {
@@ -101,7 +118,14 @@ inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float famili
     a.torsoTilt-=beat(u,.65f,.82f,.86f,1.08f)*.021f;
     // The listener releases the nod before the shoulders settle.
     b.torsoTilt-=.024f*familiarity*beat(u,.46f,.68f,.74f,1.04f);
-    if (familiarity>.45f)
-        a.blink=std::max(a.blink,.84f*beat(u,.49f,.57f,.58f,.72f));
+    const float trust=std::clamp((familiarity-.35f)/.30f,0.f,1.f);
+    a.blink=std::max(a.blink,.84f*trust*trust*(3-2*trust)*beat(u,.49f,.57f,.58f,.72f));
+    const float ha=socialEyeHeight(a),hb=socialEyeHeight(b);
+    const float dx=b.x-a.x,dz=b.z-a.z,rangeSq=dx*dx+dz*dz;
+    if (ha>0 && hb>0 && rangeSq>.01f) {
+        const float target=std::clamp(std::atan2((b.y-a.y)+(hb-ha),std::sqrt(rangeSq)),-.19f,.19f);
+        socialFocus(a,t,target,.055f);
+        socialFocus(b,u*(1.65f/(2.05f-delay)),-target,-.07f);
+    }
 }
 }
