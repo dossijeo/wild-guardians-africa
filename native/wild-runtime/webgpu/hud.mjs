@@ -124,6 +124,10 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     settleActors: actors.settle,
     actorDraws: () => module._wildActorDraws(),
     liveDraws: () => module._wildLiveDraws(),
+    motionStats: () => ({
+      sampled: module._wildMotionStat(0), starts: module._wildMotionStat(1),
+      blends: module._wildMotionStat(2), failures: module._wildMotionStat(3), ends: module._wildMotionStat(4)
+    }),
     frameSubject(on) {
       if (!module._wildFrameSubject(+on)) throw Error('Cannot frame actor');
       refresh();

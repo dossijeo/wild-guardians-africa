@@ -451,6 +451,10 @@ EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
                                   [](float x, float z) { return screen->heightAt(x, z); });
 }
 EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
+EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveMotion(unsigned a, unsigned b) {
+    return screen ? screen->actors.reserveMotion(a, b) : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int wildInstallMotion(unsigned id) { return screen && screen->actors.installMotion(id); }
 EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.missing() : -1; }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveActor(unsigned n) {
     return screen ? screen->actors.reserve(n) : nullptr;
@@ -460,6 +464,9 @@ EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->plac
 EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
 #ifdef WILD_WEB_PROBE
+EMSCRIPTEN_KEEPALIVE unsigned wildMotionStat(unsigned field) {
+    return screen ? screen->actors.motionStat(field) : 0;
+}
 EMSCRIPTEN_KEEPALIVE unsigned wildActorDraws() { return screen ? screen->actors.draws() : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildLiveDraws() { return screen ? screen->actors.liveDraws() : 0; }
 // QA can hold a camera fixed on a published subject, including the comparison without actors.

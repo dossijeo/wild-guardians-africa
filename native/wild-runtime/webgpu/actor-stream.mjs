@@ -1,9 +1,66 @@
 // Load only the models referenced by the latest published actor list. The
 // simulation never waits for a fetch or for this presenter's WASM instance.
-export function actorStream(module, refresh, request = fetch) {
+export function actorStream(
+    module, refresh, request = fetch, motionBase = new URL('./engine/motion-packs/', import.meta.url)) {
   const cancel = new AbortController(), encoder = new TextEncoder();
   const maxBytes = 96 * 1024 * 1024;
-  let latest, active, failure, closed = false, started = false, bytes = 0, models = 0;
+  let latest, active, failure, closed = false, started = false, bytes = 0, models = 0, motionBytes = 0;
+  const installed = new Set(), species = new Set(['buffalo', 'hyena', 'lion', 'rhino', 'warthog']);
+  async function motionFile(name, suffix, limit) {
+    const response = await request(new URL(name + suffix, motionBase), {signal: cancel.signal});
+    if (closed) return null;
+    if (!response.ok) throw Error('Motion HTTP ' + response.status + ' ' + name);
+    const declared = response.headers.get('Content-Length');
+    if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit))
+      throw Error('Motion file size ' + name);
+    let data;
+    if (response.body) {
+      const reader = response.body.getReader(), chunks = [];
+      let size = 0;
+      try {
+        while (!closed) {
+          const {value, done} = await reader.read();
+          if (done || closed) break;
+          if (value.byteLength > limit - size) {
+            await reader.cancel();
+            throw Error('Motion file size ' + name);
+          }
+          chunks.push(value);
+          size += value.byteLength;
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (closed) return null;
+      data = new Uint8Array(size);
+      let at = 0;
+      for (const chunk of chunks) {
+        data.set(chunk, at);
+        at += chunk.byteLength;
+      }
+    } else
+      data = new Uint8Array(await response.arrayBuffer());
+    if (closed) return null;
+    if (!data.byteLength || data.byteLength > limit ||
+        (declared !== null && !response.headers.get('Content-Encoding') &&
+         Number(declared) !== data.byteLength))
+      throw Error('Motion file size ' + name);
+    return data;
+  }
+  async function loadMotion(id, name) {
+    if (!species.has(name) || installed.has(name)) return;
+    const motion = await motionFile(name, '.wgm2', 32 * 1024 * 1024);
+    if (closed) return;
+    const support = await motionFile(name, '.wgs1', 8 * 1024 * 1024);
+    if (closed) return;
+    const ptr = module._wildReserveMotion(motion.byteLength, support.byteLength);
+    if (!ptr) throw Error('Motion allocation ' + name);
+    module.HEAPU8.set(motion, ptr);
+    module.HEAPU8.set(support, ptr + motion.byteLength);
+    if (!module._wildInstallMotion(id)) throw Error('Cannot install motion ' + name);
+    installed.add(name);
+    motionBytes += motion.byteLength + support.byteLength;
+  }
   function submit() {
     if (!latest) return;
     const {state, binary} = latest;
@@ -26,6 +83,8 @@ export function actorStream(module, refresh, request = fetch) {
   async function load(id) {
     const name = module.UTF8ToString(module._wildActorName(id));
     if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid model id');
+    if (species.has(name) && !installed.has(name)) await loadMotion(id, name);
+    if (closed) return;
     const response =
         await request(new URL('./actors/' + name + '.wga', import.meta.url), {signal: cancel.signal});
     if (closed) return;
@@ -91,14 +150,23 @@ export function actorStream(module, refresh, request = fetch) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
-          (binary && binary.byteLength > 4 * 1024 * 1024)) throw Error('Invalid actor publication');
+          (binary && binary.byteLength > 4 * 1024 * 1024))
+        throw Error('Invalid actor publication');
+      // Exit transforms appear in one publication only. Consume them before
+      // coalescing, even if the next frame arrives before requestAnimationFrame.
+      if (latest?.state.impactOwners?.exits?.length &&
+          latest.state.impactOwners.session === impactOwners?.session && elapsed >= latest.state.elapsed &&
+          elapsed - latest.state.elapsed < .30) {
+        if (binary?.buffer === module.HEAPU8.buffer) binary = binary.slice();
+        submit();
+      }
       latest = {state: {actors, elapsed, impactOwners}, binary};
     },
     present,
     async settle() {
       while (!closed) {
         present();
-        if (!active) return {models, bytes};
+        if (!active) return motionBytes ? {models, bytes, motionBytes} : {models, bytes};
         await active;
       }
       return false;

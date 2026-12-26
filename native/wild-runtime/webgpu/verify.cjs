@@ -176,6 +176,8 @@ async function night() {
       return {...loaded,meshes,without:off.lower,with:on.lower};
     }
     const beast=await subject(start,'beast');
+    const initialMotion = hud.motionStats();
+    if (!initialMotion.sampled || !beast.motionBytes) throw Error('Missing native motion');
     const withActors=await check(start,1280,720);
     if(window.captureGround)await window.captureGround('actors');
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
@@ -208,11 +210,37 @@ async function night() {
         if(window.captureGround)await window.captureGround(owner.phase);
         hud.frameSubject(false);
       } else if (seen) {
-        await check(r,1280,720,false,lastBinary);
+        // In the second raid, coalesce the one-shot exit with another
+        // publication, as when RAF missed the recovery boundary.
+        if (!window.captureGround && !r.impactOwners.rows.length && r.impactOwners.exits?.length)
+          await check({...r, impactOwners:{...r.impactOwners, exits:[]}},1280,720);
+        else
+          await check(r,1280,720,false,lastBinary);
         if (!r.impactOwners.rows.length && hud.liveDraws())throw Error('Impact survived release');
         const returned = r.actors.some(a=>a.id===targetId);
         if (returned && !hud.actorDraws())throw Error('Missing actors after release');
-        impact.released={returned,draws:hud.actorDraws()};
+        const motion = hud.motionStats();
+        impact.released={returned,draws:hud.actorDraws(),motion};
+        if (returned) {
+          if (!motion.sampled || motion.starts<=initialMotion.starts || motion.blends<=initialMotion.blends || motion.failures)
+            throw Error('Missing release blend '+JSON.stringify([motion,r.impactOwners]));
+          // Centre the released subject without assuming its position in the herd.
+          const focused={...r,time:120,actors:[r.actors.find(a=>a.id===targetId),
+            ...r.actors.filter(a=>a.id!==targetId)]};
+          await check(focused,1280,720,false,lastBinary);
+          hud.frameSubject(true);
+          await check(focused,1280,720,false,lastBinary);
+          if(window.captureGround)await window.captureGround('blend');
+          hud.frameSubject(false);
+          for (const seconds of [.05,.26]) {
+            r = await send({action:'advance',requestId:++requestId,seconds});
+            await check(r,1280,720,false,lastBinary);
+          }
+          const end=hud.motionStats();
+          if (end.failures || end.ends<=motion.ends || end.starts!==motion.starts)
+            throw Error('Blend not completed '+JSON.stringify(end));
+          impact.released.end=end;
+        }
         released = true;
         break;
       }
@@ -342,7 +370,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'released', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -358,7 +386,9 @@ async function run() {
       }
       await page.evaluate(() => window.presentation.hud.view(-.47, .20, -.86));
     }
-    console.log('campaign', await page.evaluate(night));
+    const report = await page.evaluate(night);
+    console.log('release', JSON.stringify(report.impact.released));
+    console.log('campaign', report);
     if (await result.getAttribute('data-status') !== 'pass' || errors.length)
       throw Error('graphics validation: ' + errors.join(';'));
   } finally {

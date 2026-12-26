@@ -28,6 +28,36 @@ const state = (id, t) => ({
   elapsed: t,
   impactOwners: {rows: [{id: 'animal-' + id}]}
 });
+test('an intervening release survives coalescing only within its session and blend window', () => {
+  for (const [t, session, keep] of [
+           [4.05, 'a', true], [4.5, 'a', false], [3, 'a', false], [4.1, 'b', false]]) {
+    const {s, calls} = fixture();
+    const first = state(1, 4), next = state(1, t);
+    first.impactOwners = {session: 'a', rows: [], exits: [{id: 'animal-1', at: 4}]};
+    next.impactOwners = {session, rows: [], exits: []};
+    s.publish(first, new Uint8Array([9]));
+    s.publish(next);
+    s.present();
+    assert.deepEqual(calls, [...(keep ? [{state: first, binary: [9]}] : []), {state: next, binary: []}]);
+    s.close();
+  }
+});
+test('an exit submission growing the heap cannot detach the replacement payload', () => {
+  const {s, m, calls} = fixture(), old = state(1, 4), next = state(1, 4.1);
+  old.impactOwners.exits = [{id: 'animal-1', at: 4}];
+  m.HEAPU8.set([3, 5], 100);
+  const borrowed = m.HEAPU8.subarray(100, 102);
+  m._wildPlacementBuffer = () => {
+    const buffer = m.HEAPU8.buffer;
+    m.HEAPU8 = new Uint8Array(structuredClone(buffer, {transfer: [buffer]}));
+    return 16;
+  };
+  s.publish(old, new Uint8Array([9]));
+  s.publish(next, borrowed);
+  s.present();
+  assert.deepEqual(calls.map(x => x.binary), [[9], [3, 5]]);
+  s.close();
+});
 test('coalesces paired state and bytes including owned actor', () => {
   const {s, calls} = fixture();
   s.publish(state(1, 1), new Uint8Array([1]));
@@ -160,4 +190,77 @@ test('truncated model is never admitted', async () => {
   s.publish(state(1, 1), new Uint8Array([2]));
   await assert.rejects(s.settle(), /Truncated actor/);
   s.close();
+});
+function motionFixture(handler) {
+  const calls = [], names = ['buffalo', 'hyena', 'lion', 'rhino', 'warthog', 'youngMale'];
+  let missing = 0, installed = 0;
+  const m = {
+    HEAPU8: new Uint8Array(16384),
+    _wildPlacementBuffer: () => 16,
+    _wildActorBytes: () => 4096,
+    _wildActors: () => 1,
+    _wildMissingActor: () => missing,
+    _wildActorName: id => names[id],
+    UTF8ToString: x => x,
+    _wildReserveMotion: (a, b) => a === 3 && b === 2 ? 5000 : 0,
+    _wildInstallMotion: id => {
+      assert.deepEqual([...m.HEAPU8.slice(5000, 5005)], [1, 2, 3, 4, 5]);
+      installed++;
+      return 1
+    },
+    _wildReserveActor: () => 6000,
+    _wildInstallActor: id => {
+      missing = id + 1 < names.length ? id + 1 : -1;
+      return 1
+    }
+  };
+  const s = actorStream(m, () => {}, (url, opt) => {
+    calls.push(url.href);
+    return handler(url, opt)
+  }, new URL('https://assets.example/other/packs/'));
+  s.start();
+  return {s, m, calls, getInstalled: () => installed};
+}
+const answer = url => new Response(new Uint8Array(
+    url.pathname.endsWith('.wgm2')     ? [1, 2, 3] :
+        url.pathname.endsWith('.wgs1') ? [4, 5] :
+                                         Array(32).fill(9)));
+test('loads five motion pairs before models, humans excluded, base and metrics', async () => {
+  const {s, calls, getInstalled} = motionFixture(answer);
+  const result = await s.settle();
+  assert.deepEqual(result, {models: 6, bytes: 192, motionBytes: 25});
+  assert.equal(getInstalled(), 5);
+  for (const name of ['buffalo', 'hyena', 'lion', 'rhino', 'warthog']) {
+    const i = calls.findIndex(x => x.endsWith('/' + name + '.wgm2'));
+    assert(i >= 0 && calls[i].startsWith('https://assets.example/other/packs/'));
+    assert(calls[i + 1].endsWith('/' + name + '.wgs1'));
+    assert(calls[i + 2].endsWith('/actors/' + name + '.wga'));
+  }
+  assert(!calls.some(x => x.endsWith('youngMale.wgm2')));
+  s.close();
+});
+test('motion failure and oversize block model installation', async () => {
+  let f =
+      motionFixture(url => url.pathname.endsWith('.wgm2') ? new Response(null, {status: 404}) : answer(url));
+  await assert.rejects(f.s.settle(), /Motion HTTP/);
+  assert.equal(f.getInstalled(), 0);
+  assert(!f.calls.some(x => x.endsWith('.wga')));
+  f.s.close();
+  f = motionFixture(
+      () => new Response(new Uint8Array([1]), {headers: {'Content-Length': String(33 * 1024 * 1024)}}));
+  await assert.rejects(f.s.settle(), /Motion file size/);
+  f.s.close();
+});
+test('closing while fetching motion aborts and never installs', async () => {
+  let complete, signal;
+  const f = motionFixture((url, opt) => {
+    signal = opt.signal;
+    return new Promise(resolve => complete = resolve)
+  });
+  const result = f.s.settle();
+  f.s.close();
+  assert(signal.aborted);
+  complete(answer(new URL('https://x/buffalo.wgm2')));
+  assert.equal(await result, false);
+  assert.equal(f.getInstalled(), 0);
 });

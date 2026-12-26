@@ -1,5 +1,10 @@
 #pragma once
+// Preserve the existing Windows transitive AnimalBank include; web supplies
+// its own bank and does not instantiate the threaded filesystem loader.
+#if !defined(__EMSCRIPTEN__)
 #include "animal-bank.h"
+#endif
+#include "animal-sampler.h"
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
 #include "campaign-exits.h"
 #endif
@@ -58,7 +63,8 @@ class AnimalDraw {
     AnimalDraw &operator=(const AnimalDraw &) = delete;
     AnimalDraw(AnimalDraw &&) = delete;
     AnimalDraw &operator=(AnimalDraw &&) = delete;
-    bool prepare(AnimalBank &bank, const WorldFrame &frame, const std::vector<WorldActor> &source,
+    template<class Bank, class Frame>
+    bool prepare(Bank &bank, const Frame &frame, const std::vector<WorldActor> &source,
                  const std::vector<LiveHit> &hits = {}, double elapsed = 0,
                  const ActorPalette *physical = nullptr, std::size_t count = 0) {
         resetFrame();
@@ -154,7 +160,7 @@ class AnimalDraw {
             }
         const auto *context = &frame;
         auto surface = [](void *context, double x, double z) -> double {
-            return (*static_cast<const WorldFrame **>(context))
+            return (*static_cast<const Frame **>(context))
                 ->heightAt(static_cast<float>(x), static_cast<float>(z));
         };
         std::size_t eligible = 0;

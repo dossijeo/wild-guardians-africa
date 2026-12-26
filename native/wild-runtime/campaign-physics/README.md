@@ -2,6 +2,8 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
+Para contrastar la auditoría estática con el proceso real, definir `OBSERVE` como ruta absoluta a un directorio nuevo. La prueba `observe-host.ps1` lanza una noche con perfil independiente y audio simulado. Registra módulos e hijos directos en `observation.json` y exige que SDL3 y MiniRacer procedan de la carpeta de la aplicación. Falla si detecta Node o el ejecutable auxiliar de V8, si no puede inspeccionar el proceso o si la noche no termina. El muestreo puede omitir cargas breves y nietos. Mantener el informe en local porque contiene rutas del equipo. Medir tiempos de cuadro en una ejecución aparte.
+
 El anfitrión local admite una sesión de campaña por entorno JavaScript. La aplicación proporciona lectura de recursos, creación de identificadores, el módulo espacial y una fábrica de física. La sesión acepta una orden a la vez, publica el protocolo WGP1 y libera los adaptadores al cerrar. Las reglas se empaquetan desde el mismo grafo que en el worker. La ruta de pruebas ejecuta las reglas en [d8, la consola de desarrollo de V8](https://v8.dev/docs/d8), con los dos módulos WASM. Sirve para localizar las dependencias de Node antes de cambiar el anfitrión de escritorio. El destino habitual de Windows todavía usa su proceso Node. La opción de validación con V8 se describe a continuación.
 
 Partir de la raíz de Wild Runtime con las compilaciones de Emscripten y escritorio configuradas como para la prueba web. Usar rutas absolutas, una carpeta de herramientas externa y una salida local que aún no exista. La preparación requiere Node y npm. El control d8 y el anfitrión C++ comparten la dependencia de hash y la emulación de cancelación.
@@ -42,6 +44,7 @@ node campaign-physics/verify-embedded-test.cjs "$APP" "$MR"
 node campaign-physics/audit-embedded.cjs "$APP" "$MR"
 Copy-Item "$NATIVE/wild-v8.exe","$NATIVE/mini_racer.dll" -Destination $LOCAL
 node campaign-physics/receipt-night.cjs "$LOCAL" "$LOCAL/motion-packs" "$SAVE" --embedded
+& ./tools/observe-host.ps1 -Executable "$APP/wild-campaign-app.exe" -Snapshot "$SAVE" -Destination "$OBSERVE"
 & ./tools/measure-night.ps1 -Executable "$APP/wild-campaign-app.exe" -Snapshot "$SAVE" -Destination "$MEASURE"
 ```
 

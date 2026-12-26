@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-frame.h"
+#include "../motion/live-hit.h"
 #include "../motion/live-animal.h"
 #include "../campaign-physics/palette-view.h"
 #include "../campaign-physics/exit-view.h"
@@ -28,6 +29,9 @@ inline bool canonicalAnimalId(const std::string &id) noexcept {
     return parsed.ec == std::errc{} && parsed.ptr == end && value != 0;
 }
 struct ActorView {
+    double elapsed = 0;
+    std::string session;
+    std::vector<motion::LiveHit> hits, nextHits;
     std::vector<WorldActor> actors, next;
     std::vector<std::string> ids;
     // Validated exits from this publication only; never carried into the next frame.
@@ -70,6 +74,9 @@ struct ActorView {
                         return false;
                 }
             }
+            std::string sessionId =
+                owners != state.end() ? owners->value("session", std::string{}) : std::string{};
+            nextHits.clear();
             next.clear();
             next.reserve(rows.size());
             ids.clear();
@@ -79,6 +86,20 @@ struct ActorView {
                 if (row.is_object()) {
                     if (!wild::motion::decodeLiveAnimal(row, elapsed, a))
                         return false;
+                    if (row.contains("magicImpact")) {
+                        motion::LiveHit hit{};
+                        if (!motion::readLiveHit(row, a.sampleId, hit))
+                            return false;
+                        nextHits.push_back(hit);
+                    } else {
+                        const auto &status = row.at("status").get_ref<const std::string &>();
+                        if (status == "entering")
+                            a.stance = WorldActor::Stance::enter;
+                        else if (status == "waiting")
+                            a.stance = WorldActor::Stance::pause;
+                        else if (status == "retreating")
+                            a.stance = WorldActor::Stance::leave;
+                    }
                 } else if (row.is_array() && row.size() >= 7) {
                     if (!row[0].is_string() || !row[1].is_string() || !row[2].is_string())
                         return false;
@@ -147,6 +168,9 @@ struct ActorView {
             if (std::adjacent_find(ids.begin(), ids.end()) != ids.end())
                 return false;
             actors.swap(next);
+            hits.swap(nextHits);
+            this->elapsed = elapsed;
+            session = std::move(sessionId);
             exits.swap(newExits);
             return true;
         } catch (...) {

@@ -2,7 +2,7 @@
 #include "../actor-prepare.h"
 #include "../actor-sample.h"
 #include "actor-pass.h"
-#include "actor-view.h"
+#include "actor-motion.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -16,6 +16,10 @@ class ActorScene {
     static constexpr size_t capacity = std::size(actorNames);
     std::array<std::unique_ptr<Model>, capacity> models_;
     ActorView view_;
+    ActorMotion motion_;
+#ifdef WILD_WEB_PROBE
+    unsigned physical_ = 0, sampled_ = 0;
+#endif
     std::vector<ActorDraw> draws_;
     std::vector<ActorContact> contacts_;
     // The WGP1 payload and the draw palette are owned by this surface.
@@ -29,25 +33,43 @@ class ActorScene {
         draws_.clear();
         contacts_.clear();
         bones_.clear();
-        for (const auto &actor : view_.actors) {
-            const int id = actorIndex(actor.model);
+#ifdef WILD_WEB_PROBE
+        physical_ = sampled_ = 0;
+#endif
+        if (!motion_.prepare(view_, heightAt))
+            return false;
+        for (size_t i = 0; i < view_.actors.size(); ++i) {
+            const auto &source = view_.actors[i];
+            const int id = actorIndex(source.model);
             if (id < 0 || size_t(id) >= capacity)
                 return false;
             if (!models_[id])
                 continue;
+            const auto *row = motion_.sample(i, source);
+            // AnimalDraw can leave an actor pending (e.g. outside the
+            // palette capacity). Never substitute an unsampled clip.
+            if (!row)
+                continue;
+            const auto &actor = *row;
             const auto &m = *models_[id];
             wild::actors::Sample sample{};
             if (!wild::actors::sample(m.package, actor, sample)) {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
                 return false;
             }
-            const bool live = !actor.bones.empty();
+            const bool live = actor.motionId || !actor.bones.empty();
             const auto offset = Uint32(bones_.size() / 4);
             if (live) {
-                if (sample.person || actor.bones.size() != sample.clip->bones.size() * 16 || actor.yaw != 0 ||
-                    actor.scale != 1)
+                if (sample.person || actor.yaw != 0 || actor.scale != 1)
                     return false;
-                bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
+                if (actor.motionId) {
+                    if (!actor.bones.empty() || !motion_.append(actor, sample.clip->bones.size(), bones_))
+                        return false;
+                } else {
+                    if (actor.bones.size() != sample.clip->bones.size() * 16)
+                        return false;
+                    bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
+                }
             }
             const auto start = draws_.size();
             for (size_t j = 0; j < m.package.meshes.size(); ++j) {
@@ -61,6 +83,10 @@ class ActorScene {
             }
             if (live && draws_.size() == start)
                 return false;
+#ifdef WILD_WEB_PROBE
+            if (live)
+                (actor.motionId ? sampled_ : physical_) += unsigned(draws_.size() - start);
+#endif
             // The solver origin can move above or below the ground. Keep
             // the contact disc on the surface, independent of the pose.
             const float contactY = live ? heightAt(actor.x, actor.z) + .025f : actor.y;
@@ -83,6 +109,8 @@ class ActorScene {
         }
         return -1;
     }
+    uint8_t *reserveMotion(unsigned a, unsigned b) { return motion_.reserve(a, b); }
+    bool installMotion(unsigned id) { return id >= 4 && name(id) && motion_.install(name(id)); }
     uint8_t *reserveBinary(unsigned n) {
         if (!n || n > 4u * 1024u * 1024u)
             return nullptr;
@@ -95,7 +123,7 @@ class ActorScene {
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
         const bool ok = state.is_object() && view_.build(state, binary_, height);
         binary_.clear();
-        if (!ok)
+        if (!ok || !motion_.accept(view_))
             return false;
         dirty_ = true;
         return true;
@@ -118,6 +146,9 @@ class ActorScene {
             std::fprintf(stderr, "Actor %s: %s\n", key, error.c_str());
             return false;
         }
+        if (id >= 4 &&
+            (model->package.clips.empty() || !motion_.matches(key, model->package.clips.front().bones)))
+            return false;
         wild::actors::Preparation prepared;
         prepared.prepare(key, model->package, upload);
         model->lashSkin = prepared.lashSkin;
@@ -140,8 +171,20 @@ class ActorScene {
     }
 #ifdef WILD_WEB_PROBE
     unsigned draws() const { return unsigned(draws_.size()); }
-    unsigned liveDraws() const {
-        return unsigned(std::count_if(draws_.begin(), draws_.end(), [](const auto &d) { return d.live; }));
+    unsigned liveDraws() const { return physical_; }
+    unsigned motionStat(unsigned field) const {
+        switch (field) {
+        case 0:
+            return sampled_;
+        case 1:
+            return motion_.starts();
+        case 2:
+            return motion_.blends();
+        case 4:
+            return motion_.ends();
+        default:
+            return motion_.failures();
+        }
     }
     const WorldActor *target(bool live) const {
         for (const auto &actor : view_.actors) {
