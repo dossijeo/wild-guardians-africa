@@ -219,6 +219,22 @@ static void olderFarmer(const fs::path &path) {
               "missing arm correction");
         ++changed;
         const size_t stride = clip.bones.size() + clip.attachments.size();
+        // A valid set of changed bones can still end in the old elbows-out pose.
+        // Match every exit to Idle in hip-relative space, preserving get-up travel.
+        if (walking || rising) {
+            check(stride == 28 && rest.size() >= stride * 16, "unexpected recovery layout");
+            const size_t rows = clip.frames * clip.layers;
+            for (size_t row = rows - (rising ? 1 : clip.frames); row < rows; ++row) {
+                std::array<float, 28 * 16> pose;
+                std::memcpy(pose.data(), slice.data + row * stride * 64, sizeof(pose));
+                for (size_t j : {9, 10, 11, 12, 14, 15, 16, 17})
+                    for (size_t k = 0; k < 15; ++k) {
+                        const float shift = k >= 12 ? pose[k] - rest[k] : 0.f;
+                        check(std::abs(pose[16*j+k] - rest[16*j+k] - shift) < .00001f,
+                              "recovery arms no longer meet Idle");
+                    }
+            }
+        }
         for (size_t row = 0; row < clip.frames * clip.layers; ++row) {
             for (size_t j = 0; j < stride; ++j) {
                 const bool affected = (j >= 9 && j <= 12) || (!watering && j >= 14 && j <= 17);
