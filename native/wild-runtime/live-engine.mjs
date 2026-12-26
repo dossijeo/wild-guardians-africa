@@ -192,7 +192,7 @@ function tutorialProjection(){
  const p=tutorialPresentation;
  return {hiringNarration:game.pauses.includes('hiring')?hiringNarration:null,presentation:p?{...p,text:translateTutorial(p.text,tutorialLanguage)}:null,profileRecords:[...tutorialRecords],value:tutorialResult};
 }
-// Diagnostic metadata only. The authority remains the owner of all physical state.
+// Presentation metadata only. The authority remains the owner of all physical state.
 function impactOwners(s){
  if(!Number.isSafeInteger(impactViewSequence+1))throw Error('Impact view sequence exhausted');
  const rows=[];
@@ -228,6 +228,9 @@ async function submit(input){
  if(input.localPhysics!==undefined&&(action!=='start'||input.localPhysics!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid localPhysics option');
  if(input.traceImpact!==undefined&&(action!=='start'||input.traceImpact!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid traceImpact option');
  if(input.impactMetadataOnly!==undefined&&(action!=='start'||input.impactMetadataOnly!==1||input.nativeAnimals!==1||input.traceImpact!==1||input.localPhysics!==undefined||wildActors))throw Error('Invalid impactMetadataOnly option');
+ if(input.restoreImpactPalettes!==undefined&&
+    (action!=='advance'||!impactMetadataOnly||input.restoreImpactPalettes!==1))
+  throw Error('Invalid impact transport change');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
     !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
@@ -342,6 +345,11 @@ async function submit(input){
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
  if(!game.pauses.includes('hiring'))hiringNarration=null;
+ // One-way transport change on an ordinary reply. The command, authority and
+ // clock are identical, including when a native reader failed during a fall.
+ if(input.restoreImpactPalettes===1){
+  impactMetadataOnly=false;traceImpact=false;metadataOwners=null;
+ }
  if(impactMetadataOnly){confirmOwnerIds(reply,game);palettes.length=0;}
  else if(localPhysics)localPhysics=confirmedLocals(reply,game);
  else palettes=await projection.confirmedPalettes(reply,game);

@@ -33,6 +33,15 @@ class ImpactPlayback {
     std::array<ActorPalette, capacity> physical{};
     size_t count = 0;
     unsigned hold = 0;
+    bool restoring = false, restoreOnReadError = true;
+    const std::vector<WorldActor> &omitUnposed(const std::vector<WorldActor> &source) {
+        count = 0;
+        staged.clear();
+        for (const auto &actor : source)
+            if (actor.sampleId || !actor.bones.empty() || actor.id.rfind("animal-", 0) != 0)
+                staged.push_back(actor);
+        return staged;
+    }
     void require(bool ok, const char *why) {
         if (!ok) {
             ++stats.failures;
@@ -52,6 +61,8 @@ class ImpactPlayback {
     void unavailable(Slot &s, const char *why) noexcept {
         s.unavailable = true;
         ++stats.readFailures;
+        if (restoreOnReadError)
+            requestPalettes(why);
         std::fprintf(stderr, "Impact asset %s (%s): %s\n", s.name.c_str(), s.species.c_str(), why);
     }
     void schedule(AnimalBank &bank) {
@@ -100,7 +111,18 @@ class ImpactPlayback {
         unsigned entered = 0, released = 0, pending = 0, drawn = 0, recovering = 0, failures = 0,
                  ordinaryAfter = 0, assetWait = 0, catchUp = 0, handoff = 0, loads = 0, reused = 0;
     } stats;
-    void open(std::filesystem::path dir, unsigned delayFrames = 0) {
+    // Changing the presentation format is one-way for this session. Keep the
+    // authoritative clock running and never display a stale or invented pose.
+    void requestPalettes(const char *reason) noexcept {
+        if (!enabled() || restoring)
+            return;
+        std::fprintf(stderr, "Restoring session impact palettes: %s\n", reason);
+        restoring = true;
+        count = 0;
+    }
+    bool needsPalettes() const noexcept { return restoring; }
+    void open(std::filesystem::path dir, unsigned delayFrames = 0, bool restoreOnError = true) {
+        restoreOnReadError = restoreOnError;
         close();
         directory = std::move(dir);
         hold = delayFrames;
@@ -114,15 +136,21 @@ class ImpactPlayback {
         count = 0;
         staged.clear();
         directory.clear();
+        restoring = false;
     }
     void shutdown() {
         close();
         reader.shutdown();
     }
 
-    void accept(const nlohmann::json &view, const std::vector<LiveHit> &hits, const WorldFrame &frame) {
+    void accept(const nlohmann::json &view, const std::vector<LiveHit> &hits, const WorldFrame &frame) try {
         if (!enabled())
             return;
+        if (restoring) {
+            if (!view.contains("impactOwners"))
+                close();
+            return;
+        }
         require(view.at("palettes").empty() && !view.contains("localPhysics"), "Unexpected live pose data");
         elapsed = view.at("elapsed");
         // Start tracking at the ordinary pre-contact sample. An old hit on
@@ -178,12 +206,14 @@ class ImpactPlayback {
                 ++active;
         }
         require(active == view.at("impactOwners").at("rows").size(), "Missing launch before ownership");
+    } catch (const std::exception &error) {
+        requestPalettes(error.what());
     }
 
     // One bounded step allowance per owner and update, independent of the number
     // of draw passes. A late resource catches up from its original confirmed time.
-    void advance(const WorldFrame &frame, AnimalBank &bank) {
-        if (!enabled())
+    void advance(const WorldFrame &frame, AnimalBank &bank) try {
+        if (!enabled() || restoring)
             return;
         if (loading && hold) {
             if (loading->active)
@@ -220,10 +250,15 @@ class ImpactPlayback {
             } else if (!p.ready())
                 require(p.drain(elapsed, budget, frame), "Native impact catch-up failed");
         }
+    } catch (const std::exception &error) {
+        requestPalettes(error.what());
     }
     const ActorPalette *poses() const noexcept { return count ? physical.data() : nullptr; }
     size_t size() const noexcept { return count; }
-    const std::vector<WorldActor> &project(const std::vector<WorldActor> &source, const WorldFrame &frame) {
+    const std::vector<WorldActor> &project(const std::vector<WorldActor> &source,
+                                           const WorldFrame &frame) try {
+        if (restoring)
+            return omitUnposed(source);
         count = 0;
         if (!enabled() ||
             std::none_of(slots.begin(), slots.end(), [](auto &s) { return s.active || s.returning; }))
@@ -277,9 +312,12 @@ class ImpactPlayback {
             row->yaw = 0;
         }
         return staged;
+    } catch (const std::exception &error) {
+        requestPalettes(error.what());
+        return omitUnposed(source);
     }
-    void accepted(const PaletteBatch *batch) {
-        if (!enabled())
+    void accepted(const PaletteBatch *batch) try {
+        if (!enabled() || restoring)
             return;
         for (auto &s : slots) {
             if (!s.active && !s.returning)
@@ -310,6 +348,8 @@ class ImpactPlayback {
                     ++stats.recovering;
             }
         }
+    } catch (const std::exception &error) {
+        requestPalettes(error.what());
     }
 };
 } // namespace wild::motion

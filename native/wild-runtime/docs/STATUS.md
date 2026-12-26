@@ -1,5 +1,22 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**165 · Impactos opcionales en la partida SDL3.** Con `WG_NATIVE_IMPACTS=1` y la carpeta de movimiento incluida en la distribución, WorldView calcula en C++ la caída, recuperación y vuelta a la marcha a partir de las confirmaciones de campaña. El trabajador de carga comprueba los 12 recursos adicionales (1 545 113 bytes en disco) sin abrir los modelos. El lector empieza a trabajar al confirmarse el lanzamiento. Si falta algún archivo al arrancar, se conserva el transporte de matrices habitual. El reloj por hilo que puede omitir publicaciones intermedias también lo conserva. La opción queda desactivada por defecto.
+
+Si la lectura o la reconstrucción falla durante la partida, el canal de presentación vuelve a pedir matrices con el siguiente avance normal. El cambio dura el resto de la sesión. La simulación nunca espera una confirmación visual. Durante el intervalo hasta la siguiente respuesta puede omitirse el animal afectado. Las pruebas D3D12 con un paquete inaccesible después del arranque y con un fallo inyectado tras dibujar la caída recuperaron las matrices y la marcha sin volver a abrir la partida. La antigua prueba de omisión prolongada sigue aislada con el retorno desactivado.
+
+**Coste observado.** Sabana, día 8, seis jabalíes y un ataque a animal-2599. En 12 segundos simulados, la suma de matrices del objetivo en cuadros con avance de reloj pasó de 6489 a cero. La respuesta física de la autoridad sigue calculándose en JavaScript con Three.js y Rapier. El trabajo adicional en C++ encarece la actualización en esta muestra. D3D12 a 640 × 360, primeros 512 cuadros, medidas en el hilo de presentación.
+
+| Medida | Habitual | Impacto C++ |
+| --- | ---: | ---: |
+| Cuadros medidos con cambio de reloj | 199 | 200 |
+| Actualización p95 en esos cuadros | 608 µs | 1293 µs |
+| Preparación p95 en esos cuadros | 1608 µs | 1697 µs |
+| Pico de memoria residente del proceso SDL3 | 399,0 MiB | 400,1 MiB |
+
+Dos pasadas, una por modo, con cadencia de publicación variable. Se excluyen el proceso hijo y la memoria dedicada de GPU. Estos datos no acreditan una mejora de memoria o fluidez. El siguiente paso es compartir un único cálculo físico por impacto, conservando el avance sin render y las reglas de posición, recuperación y guardado. Quedan por validar otras especies, golpes resistidos y golpes sucesivos.
+
+**Conversaciones del poblado.** Los parpadeos de reconocimiento ceden ante los espontáneos cercanos. Al asentir, el oyente compensa con la barbilla para mantener la mirada si su interlocutor es más alto. Se revisaron las capturas con los perfiles joven y mayor en ambos órdenes.
+
 **Vuelta a la marcha.** En el piloto de impactos C++, la postura final de la recuperación se mezcla durante 0,3 s con el clip de movimiento. Se interpola la cadera en coordenadas mundiales para conservar su orientación y posición al cambiar de rumbo. Es una corrección local de dibujo. En Sabana, día 8, se midieron 18 cuadros de mezcla en D3D12 con el jabalí 2599. El desplazamiento inicial de la cadera fue inferior a 0,001 m y el máximo entre muestras de la transición fue 0,125 m. El primer cuadro completamente ordinario llegó a los 0,317 s. Ambos animales finalizaron la transición en la prueba de dos golpes simultáneos. Hay que ampliar la comprobación a otras especies y velocidades.
 
 **Recurso de impacto ausente.** La prueba wild-raid-impact-missing-test impidió abrir los recursos físicos. Se registró un único fallo. La campaña avanzó 303 veces mientras se siguieron dibujando los otros cinco animales. El afectado no se dibujó durante 635 cuadros y reapareció con el movimiento ordinario. La simulación siguió avanzando sin esperar al lector. Esta degradación visible sigue siendo una limitación. Los 13 controles de Windows pasaron, incluida la prueba con retardo de lectura. La activación en partida normal sigue pendiente.

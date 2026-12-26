@@ -8,6 +8,9 @@
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
+#ifdef WILD_NATIVE_IMPACTS
+#include "motion/impact-packs.h"
+#endif
 #endif
 #include "tutorial-routing.h"
 #include "tutorial-narrator.h"
@@ -22,6 +25,7 @@ class WorldView {
         std::shared_ptr<WorldPreparedAssets> assets;
 #ifdef WILD_NATIVE_ANIMALS
         std::filesystem::path nativeMotion;
+        bool impactPacks = false;
 #endif
     };
     BackgroundJob<std::unique_ptr<Draft>> worker;
@@ -31,8 +35,9 @@ class WorldView {
     unsigned uploadPolls = 0;
     WorldControls controls;
     bool introDrawn = false;
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
     wild::motion::ImpactPlayback impact;
+    bool impactPacks = false;
 #endif
     LiveWorld live;
 #ifdef WILD_NATIVE_ANIMALS
@@ -183,6 +188,10 @@ class WorldView {
                 }
             }
             if (present && motion.is_absolute()) result->nativeMotion = motion;
+#ifdef WILD_NATIVE_IMPACTS
+            if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1")
+                result->impactPacks = present && wild::motion::impactPacksAvailable(motion);
+#endif
 #endif
             result->frame = std::make_unique<WorldFrame>(generateWorld(game));
             populateWorld(*result->frame, game);
@@ -219,6 +228,9 @@ class WorldView {
             }
 #ifdef WILD_NATIVE_ANIMALS
             nativeMotion = std::move(result->nativeMotion);
+#ifdef WILD_NATIVE_IMPACTS
+            impactPacks = result->impactPacks;
+#endif
 #endif
             pendingFrame = std::move(result->frame);
             if (!synchronous)
@@ -265,14 +277,25 @@ class WorldView {
             animalBank.open(directory);
             animalDraw = std::make_unique<wild::motion::AnimalDraw>();
             live.enableNativeAnimals(true);
+#ifdef WILD_NATIVE_IMPACTS
+            if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1") {
+                if (impactPacks && directory == nativeMotion) {
+                    impact.open(directory);
+                    live.enableImpacts(impact);
+                } else {
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                                "Native impact packs unavailable for this path, using session palettes");
+                }
+            }
+#endif
 #ifdef WILD_RAID_VIEW_TEST
             const auto *flag = SDL_getenv("WG_RAID_IMPACT_TEST");
             if (flag && std::string_view(flag) == "1") {
                 const auto *packs = SDL_getenv("WG_RAID_IMPACT_ASSETS");
                 if (!packs || !*packs)
                     throw std::runtime_error("Missing native impact test packs");
-                impact.open(std::filesystem::u8path(packs), SDL_getenv("WG_IMPACT_DELAY") ? 16 : 0);
-                live.previewImpacts(impact);
+                impact.open(std::filesystem::u8path(packs), SDL_getenv("WG_IMPACT_DELAY") ? 16 : 0, false);
+                live.enableImpacts(impact);
             }
 #endif
         }
@@ -324,7 +347,7 @@ class WorldView {
         soundReader.shutdown();
 #ifdef WILD_NATIVE_ANIMALS
         animalBank.shutdown();
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
         impact.shutdown();
 #endif
 #endif
@@ -350,8 +373,9 @@ class WorldView {
         ambient.reset();
         live.close();
 #ifdef WILD_NATIVE_ANIMALS
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
         impact.close();
+        impactPacks = false;
 #endif
         animalDraw.reset();
         animalBank.close();
@@ -413,7 +437,7 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
         impact.advance(*frame, animalBank);
 #endif
 #ifdef WILD_GAMEPLAY_MUSIC
@@ -507,7 +531,7 @@ class WorldView {
                     renderer.tutorialFace(*sample);
 #endif
         }
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
         const auto &actors = impact.project(live.actors(), *frame);
 #else
         const auto &actors = live.actors();
@@ -519,7 +543,7 @@ class WorldView {
             if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
                 const wild::motion::ActorPalette *physical = nullptr;
                 std::size_t count = 0;
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
                 physical = impact.poses();
                 count = impact.size();
 #endif
@@ -546,7 +570,7 @@ class WorldView {
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))
             return false;
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
         impact.accepted(palettes);
 #endif
         if (reveal.moving())

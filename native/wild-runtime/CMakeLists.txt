@@ -249,18 +249,23 @@ function(enable_native_animals target)
   target_link_libraries(${target} PRIVATE wild-animation wild-physics)
 endfunction()
 enable_native_animals(wild-native)
-# Deploy only ordinary animal motion assets. Existing WGA deployment is unchanged.
+target_compile_definitions(wild-native PRIVATE WILD_NATIVE_IMPACTS=1)
+# Runtime impact playback needs recovery support, but not the offline contact fixtures.
 add_custom_target(wild-runtime-ordinary-motion
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${WILD_RUNTIME_DIR}/motion-packs"
   DEPENDS wild-motion-packs VERBATIM)
 foreach(species warthog hyena buffalo lion rhino)
-  foreach(ext wgm2 wgs1)
+  foreach(ext wgm2 wgs1 wgc1 recovery.wgs1)
     add_custom_command(TARGET wild-runtime-ordinary-motion POST_BUILD
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${WILD_MOTION_DIR}/${species}.${ext}" "${WILD_RUNTIME_DIR}/motion-packs/${species}.${ext}"
       VERBATIM)
   endforeach()
 endforeach()
+add_custom_command(TARGET wild-runtime-ordinary-motion POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${WILD_MOTION_DIR}/recovery.bin"
+    "${WILD_MOTION_DIR}/recovery.json" "${WILD_RUNTIME_DIR}/motion-packs/"
+  VERBATIM)
 add_dependencies(wild-native wild-runtime-ordinary-motion)
 
 if(BUILD_TESTING)
@@ -398,7 +403,19 @@ if(BUILD_TESTING)
   if(WIN32)
     target_link_libraries(wild-raid-view-test PRIVATE psapi)
   endif()
-  target_compile_definitions(wild-raid-view-test PRIVATE WILD_RAID_VIEW_TEST=1)
+  target_compile_definitions(wild-raid-view-test PRIVATE WILD_RAID_VIEW_TEST=1 WILD_NATIVE_IMPACTS=1)
+  add_executable(wild-impact-packs-test impact-packs-test.cpp)
+  target_compile_features(wild-impact-packs-test PRIVATE cxx_std_17)
+  add_dependencies(wild-impact-packs-test wild-runtime-ordinary-motion)
+  if(MINGW)
+    target_link_options(wild-impact-packs-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-impact-packs-test COMMAND wild-impact-packs-test "${WILD_RUNTIME_DIR}/motion-packs")
+  foreach(mode reference native restore unreadable)
+    add_test(NAME wild-raid-compare-${mode}-test COMMAND wild-raid-view-test "${raid_snapshot}")
+    set_tests_properties(wild-raid-compare-${mode}-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 180
+      ENVIRONMENT "WG_RAID_IMPACT_COMPARE=1;WG_NATIVE_MOTION_DIR=;WG_NATIVE_IMPACTS=$<IF:$<STREQUAL:${mode},reference>,0,1>;WG_RAID_RESTORE=$<IF:$<STREQUAL:${mode},restore>,1,0>;WG_RAID_UNREADABLE=$<IF:$<STREQUAL:${mode},unreadable>,1,0>;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
+  endforeach()
   target_include_directories(wild-raid-view-test PRIVATE "${WILD_JSON_DIR}")
   target_link_libraries(wild-raid-view-test PRIVATE wild-viewers wild-terrain wild-profile
     wild-narration SDL3::SDL3-shared Threads::Threads)

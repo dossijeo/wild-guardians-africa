@@ -18,7 +18,7 @@
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/live-animal.h"
 #include "motion/live-hit.h"
-#ifdef WILD_RAID_VIEW_TEST
+#ifdef WILD_NATIVE_IMPACTS
 #include "motion/impact-playback.h"
 #endif
 #endif
@@ -76,8 +76,8 @@ class LiveWorld {
     bool english = false, stopped = false;
 #ifdef WILD_NATIVE_ANIMALS
     bool nativeAnimals = false;
-#ifdef WILD_RAID_VIEW_TEST
-    wild::motion::ImpactPlayback *impactPreview = nullptr;
+#ifdef WILD_NATIVE_IMPACTS
+    wild::motion::ImpactPlayback *impactPlayback = nullptr;
 #endif
     std::vector<wild::motion::LiveHit> animalHits_;
     double animalBefore_ = 0;
@@ -99,6 +99,10 @@ class LiveWorld {
     }
     void send(Json request) {
         sent = request.at("action").get<std::string>();
+#ifdef WILD_NATIVE_IMPACTS
+        if (impactPlayback && impactPlayback->needsPalettes() && sent == "advance")
+            request["restoreImpactPalettes"] = 1;
+#endif
         pipe->send(request.dump());
     }
     void applyTutorial(const Json &j) {
@@ -558,9 +562,9 @@ class LiveWorld {
                 after.push_back(std::move(actor));
             }
         }
-#ifdef WILD_RAID_VIEW_TEST
-        if (impactPreview)
-            impactPreview->accept(j, animalHits_, frame);
+#ifdef WILD_NATIVE_IMPACTS
+        if (impactPlayback)
+            impactPlayback->accept(j, animalHits_, frame);
 #endif
         const bool acting = controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
         if (observerIndex >= after.size()) observer.clear();
@@ -763,8 +767,8 @@ class LiveWorld {
 
   public:
 #ifdef WILD_NATIVE_ANIMALS
-#ifdef WILD_RAID_VIEW_TEST
-    void previewImpacts(wild::motion::ImpactPlayback &preview) { impactPreview = &preview; }
+#ifdef WILD_NATIVE_IMPACTS
+    void enableImpacts(wild::motion::ImpactPlayback &preview) { impactPlayback = &preview; }
 #endif
     void enableNativeAnimals(bool enabled) noexcept { nativeAnimals = enabled; }
     const std::vector<wild::motion::LiveHit> &animalHits() const noexcept { return animalHits_; }
@@ -869,8 +873,8 @@ class LiveWorld {
         moviePlaying = false;
 #ifdef WILD_NATIVE_ANIMALS
         nativeAnimals = false;
-#ifdef WILD_RAID_VIEW_TEST
-        impactPreview = nullptr;
+#ifdef WILD_NATIVE_IMPACTS
+        impactPlayback = nullptr;
 #endif
         animalHits_.clear();
         animalBefore_ = 0;
@@ -977,12 +981,6 @@ class LiveWorld {
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
 #ifdef WILD_NATIVE_ANIMALS
                 if (nativeAnimals) request["nativeAnimals"] = 1;
-#ifdef WILD_RAID_VIEW_TEST
-                if (impactPreview) {
-                    request["traceImpact"] = 1;
-                    request["impactMetadataOnly"] = 1;
-                }
-#endif
 #endif
                 if (tutorialEnabled) {
                     std::vector<std::string> seen;
@@ -1014,6 +1012,19 @@ class LiveWorld {
                     privateProfile ? nullptr : std::getenv("WG_NATIVE_THREAD_PAUSED"),
                     (!privateProfile && clockTest) ? std::getenv("WG_NATIVE_THREAD_CLOCK") : nullptr,
                     productionClock, productionClock ? std::getenv("WG_SESSION_THREAD_CLOCK") : nullptr);
+#ifdef WILD_NATIVE_IMPACTS
+                // The latest-only clock can coalesce the pre-contact publication.
+                // Keep its ordinary transport until it carries a launch history.
+                if (impactPlayback && selection.threaded) {
+                    impactPlayback->close();
+                    impactPlayback = nullptr;
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Threaded clock uses session impact palettes");
+                }
+                if (impactPlayback) {
+                    request["traceImpact"] = 1;
+                    request["impactMetadataOnly"] = 1;
+                }
+#endif
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);

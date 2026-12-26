@@ -50,6 +50,10 @@ struct RaidViewProbe {
             throw std::runtime_error("Missing native actor for hip measurement");
         return raid_test::hipPoint(pack->asset, *view.animalDraw->batch(), 2599);
     }
+    static const LiveWorld &session(const WorldView &view) { return view.live; }
+    static void loseAccess(WorldView &view, const std::filesystem::path &root) { view.impact.open(root / "absent"); }
+    static void restore(WorldView &view) { view.impact.requestPalettes("injected late projection failure"); }
+    static bool replaying(const WorldView &view) { return view.impact.enabled(); }
     static void sendAction(WorldView &view) { view.live.command(view.controls, view.card.game); }
     // Same camera operation as choosing a threat. Keep the saved attack in view.
     static void focus(WorldView &view) {
@@ -500,6 +504,109 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    const char *compareFlag = SDL_getenv("WG_RAID_IMPACT_COMPARE");
+    if (compareFlag && std::string_view(compareFlag) == "1") {
+        if (musicRun || frameProfile)
+            throw std::runtime_error("Comparison requires an isolated run");
+        auto &controls = RaidViewProbe::controlsFor(view);
+        const auto &hud = controls.live;
+        const auto target = std::find_if(hud.beasts.begin(), hud.beasts.end(),
+                                         [](const auto &v) { return v.id == "animal-2599" && v.eligible; });
+        if (target == hud.beasts.end() || !hud.active || hud.busy || !hud.enabled[3] ||
+            !controls.action.empty())
+            throw std::runtime_error("Comparison attack unavailable");
+        const auto before = view.impactStats();
+        const bool native =
+            SDL_getenv("WG_NATIVE_IMPACTS") && std::string_view(SDL_getenv("WG_NATIVE_IMPACTS")) == "1";
+        const bool restore =
+            SDL_getenv("WG_RAID_RESTORE") && std::string_view(SDL_getenv("WG_RAID_RESTORE")) == "1";
+        if (native != RaidViewProbe::replaying(view))
+            throw std::runtime_error("Unexpected impact mode");
+        const bool unreadable =
+            SDL_getenv("WG_RAID_UNREADABLE") && std::string_view(SDL_getenv("WG_RAID_UNREADABLE")) == "1";
+        // Model a disappearing pack after the successful startup probe, without
+        // ever moving the shipped data or changing the campaign snapshot.
+        if (unreadable)
+            RaidViewProbe::loseAccess(view, storage.profile.root);
+        bool requested = false;
+        const int energy = hud.energy, day = RaidViewProbe::campaignDay(view);
+        const double start = RaidViewProbe::campaignTime(view);
+        double previous = start;
+        bool hit = false, gestureObserved = false, sawBones = false, normalAfter = false;
+        std::size_t maxMatrices = 0, totalMatrices = 0;
+        unsigned framesCompare = 0, advances = 0, boneFrames = 0;
+        raid_test::CostTrace costs;
+        controls.focusCenter(target->x, target->z, false);
+        reportMemory("compare-before");
+        controls.targetId = "animal-2599";
+        controls.action = "attack";
+        RaidViewProbe::sendAction(view);
+        deadline = SDL_GetTicks() + 150000;
+        while (SDL_GetTicks() < deadline && framesCompare < 18000) {
+            render(1.f / 60, framesCompare < 512 ? &costs : nullptr);
+            ++framesCompare;
+            const double now = RaidViewProbe::campaignTime(view);
+            if (!std::isfinite(now) || now < previous || RaidViewProbe::campaignDay(view) != day)
+                throw std::runtime_error("Comparison clock invalid");
+            const bool published = now > previous;
+            if (published)
+                ++advances;
+            previous = now;
+            // The energy meter measures awakening progress. A guardian attack
+            // locks out further strikes during its gesture without spending it.
+            gestureObserved |= !hud.enabled[3] && controls.action.empty();
+            for (const auto &observation : RaidViewProbe::session(view).animalHits())
+                if (observation.id == 2599)
+                    hit = true;
+            for (const auto &actor : RaidViewProbe::session(view).actors())
+                if (actor.id == "animal-2599") {
+                    if (actor.bones.size() % 16)
+                        throw std::runtime_error("Partial actor matrix");
+                    const auto matrices = actor.bones.size() / 16;
+                    maxMatrices = std::max(maxMatrices, matrices);
+                    if (published)
+                        totalMatrices += matrices;
+                    if (matrices) {
+                        sawBones = true;
+                        ++boneFrames;
+                    } else if (sawBones)
+                        normalAfter = true;
+                }
+            const auto stats = view.impactStats();
+            if (native && stats.failures != before.failures)
+                throw std::runtime_error("Native impact failure");
+            if (restore && !requested && stats.drawn > before.drawn) {
+                RaidViewProbe::restore(view);
+                requested = true;
+            }
+            const bool recovered =
+                unreadable ? stats.readFailures == 1 && !RaidViewProbe::replaying(view) && normalAfter
+                : restore  ? requested && !RaidViewProbe::replaying(view) && normalAfter
+                : native   ? stats.ordinaryAfter > before.ordinaryAfter
+                           : normalAfter;
+            if (now - start >= 12) {
+                if (!hit || !gestureObserved || !recovered || advances < 2 || !controls.action.empty()) {
+                    std::fprintf(
+                        stderr, "Comparison incomplete hit=%d gesture=%d recovered=%d bones=%d advanced=%u\n",
+                        int(hit), int(gestureObserved), int(recovered), int(sawBones), advances);
+                    throw std::runtime_error("Missing confirmed attack or recovery");
+                }
+                if (native && !restore && !unreadable &&
+                    (sawBones || stats.drawn == before.drawn || !stats.recovering))
+                    throw std::runtime_error("Missing native recovery or unexpected palette");
+                reportMemory("compare-after");
+                costs.report();
+                std::printf(
+                    "RAID_COMPARE native=%d frames=%u elapsed=%.6f advances=%u energy_before=%d "
+                    "energy_after=%d "
+                    "hit=%d bone_frames=%u max_matrices=%zu advanced_matrices=%zu sampled_cost_frames=%u\n",
+                    int(native), framesCompare, now - start, advances, energy, controls.live.energy, int(hit),
+                    boneFrames, maxMatrices, totalMatrices, std::min(framesCompare, 512u));
+                return;
+            }
+        }
+        throw std::runtime_error("Comparison impact or recovery timed out");
+    }
     const char *pairFlag = SDL_getenv("WG_RAID_IMPACT_PAIR");
     const char *impactMode = SDL_getenv("WG_RAID_IMPACT_TEST");
     if (pairFlag && std::string_view(pairFlag) == "1" && impactMode && std::string_view(impactMode) == "1") {
