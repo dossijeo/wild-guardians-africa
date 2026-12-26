@@ -38,6 +38,7 @@ class Selection {
                 std::vector<Batch> &, uint64_t scratchBudget);
     // One uint32 per surviving instance, consumed as a per-instance vertex attribute.
     SDL_GPUBuffer *instanceIndices() const { return output; }
+    SDL_GPUBuffer *indirectBuffer() const { return commands; }
     void draw(SDL_GPURenderPass *, const Batch &) const;
 };
 } // namespace wild::geometry
