@@ -306,6 +306,10 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **Shaders.** [Generación y límites](SHADERS.md). Las 133 imágenes de personajes comparadas tras hacer portables los derivados coinciden en RGB.
 
-**Siguiente lote.** Validar el consumo del bytecode generado en el ejecutable, comprobar continuidad del tutorial en guardados y cerrar la publicación de poses físicas sin viajes por JS. SDL3 es la referencia artística.
+**Compilación para Windows.** 47 entradas empaquetadas en 321 204 bytes de DXBC desde seis fuentes HLSL. 10/10 controles D3D12 con el ejecutable precompilado, incluida la película completa, el salto y la transición al cielo. No se detectaron diferencias en 133 capturas de personajes. No se importa d3dcompiler directamente desde el EXE. La salida DXBC de SDL_shadercross requiere investigar un fallo al crear pipelines, por lo que la distribución usa el compilador de Windows en el build.
+
+**Continuidad del tutorial.** Una copia guardada durante basic.center perdía su guía al reabrirse. Se reprodujo el bloqueo y pasó el recorrido corregido con LiveWorld, guardado en ranura nueva, reanudación, partida sin historial, opciones explícitas y perfil con el tutorial completado. Si un guardado antiguo carece de toda señal de tutorial, se respeta como tal.
+
+**Siguiente lote.** Conectar los datos confirmados de impacto y recuperación al muestreador nativo. Evitar la conversión de paletas por Three.js sin acoplar la simulación con el dibujo. Medir carga, percentiles de cuadro y memoria en una partida representativa. SDL3 es la referencia artística.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)

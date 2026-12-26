@@ -836,10 +836,23 @@ class LiveWorld {
         sound.open(gain);
         english = en;
         profile = std::move(storage);
-        const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
-        tutorialEnabled = tutorialFlag ? std::string(tutorialFlag) == "1" : fresh;
-        countVillageUnits(frame);
         auto s = Json::parse(game.snapshot);
+        bool savedTutorial = false;
+        if (const auto it = s.find("tutorial"); it != s.end() && it->is_object()) {
+            const auto &t = *it;
+            const auto reading = t.find("reading");
+            const auto pending = t.find("pending");
+            const auto seen = t.find("seen");
+            const auto step = t.find("step");
+            savedTutorial = (reading != t.end() && reading->is_string() &&
+                             !reading->get_ref<const std::string &>().empty()) ||
+                            (pending != t.end() && pending->is_array() && !pending->empty()) ||
+                            (seen != t.end() && seen->is_array() && !seen->empty()) ||
+                            (step != t.end() && step->is_string() && *step != "intro" && *step != "done");
+        }
+        const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
+        tutorialEnabled = tutorialFlag ? std::string(tutorialFlag) == "1" : fresh || savedTutorial;
+        countVillageUnits(frame);
         h = {};
         h.available = units > 0 && s.at("result").is_null() && s["workerPhysicsCheckpoint"].is_null() &&
                       (!s["workerNativeAuthorityCheckpoint"].is_null() || s.at("elapsed") == 0);
