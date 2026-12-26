@@ -6,6 +6,7 @@
 #include "actor-pass.h"
 #include "actor-motion.h"
 #include "tutorial-hud.h"
+#include "../guide-flight.h"
 #include "../guardian-voice-pose.h"
 #include "../tutorial-guardian-gestures.h"
 #include <array>
@@ -50,14 +51,31 @@ class ActorScene {
     double played_ = -1;
     size_t worldCount_ = 0, worldBones_ = 0;
     bool dirty_ = false;
-    bool appendPortrait(float seconds) {
+    bool appendGuide(float seconds) {
         const auto &m = *models_[guardianId];
         if (!std::isfinite(seconds) || seconds < 0)
             return false;
         guide_.time = seconds;
+        guide_.x = guide_.y = guide_.z = guide_.yaw = 0;
+        guide_.scale = 1;
         guide_.bones.clear();
         std::optional<GuardianFaceFrame> face;
-        if (speech_ && played_ >= 0) {
+        if (flight) {
+            const auto &f = *flight;
+            const auto *clip = wild::actors::actorClip(m.package, guide_.model, guide_.clip);
+            if (!clip || !m.package.pointing || !(f.scale > 0) || !clip->frames)
+                return false;
+            guide_.x = f.x;
+            guide_.y = f.y;
+            guide_.z = f.z;
+            guide_.yaw = f.yaw;
+            guide_.scale = f.scale;
+            guide_.time = f.time;
+            const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
+            m.package.pointing->sample(guide_.bones, clip->bones.size(), phase,
+                                       wild::guideAim<GuardianRig::Vec>(f), f.weight);
+            bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
+        } else if (speech_ && played_ >= 0) {
             const auto pose = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
             if (pose) {
                 speech_->rig.sample(guide_.bones, seconds, pose->clip, pose->gestureTime, pose->gestureWeight,
@@ -82,7 +100,7 @@ class ActorScene {
                 draw.face = &guideFaces_[j];
             }
             if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
-                                       draw.material, m.lashSkin, m.lashLids, false, true,
+                                       draw.material, m.lashSkin, m.lashLids, false, !flight,
                                        Uint32(worldBones_ / 4)))
                 draws_.push_back(draw);
         }
@@ -170,6 +188,9 @@ class ActorScene {
   public:
     ActorPass pass;
     TutorialHud tutorial;
+    std::optional<wild::GuideFlight> flight;
+    const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
+    bool guiding() const { return draws_.size() > worldCount_; }
     bool installSpeech(const uint8_t *src, size_t tracks, size_t gestures) {
         const auto &model = models_[guardianId];
         if (!model || model->package.clips.empty() || !tracks || !gestures || speech_)
@@ -189,7 +210,7 @@ class ActorScene {
         language_ = english ? "en" : "es";
     }
     void played(double seconds) { played_ = std::isfinite(seconds) ? seconds : -1; }
-    const WorldActor *portrait() const { return draws_.size() > worldCount_ ? &guide_ : nullptr; }
+    const WorldActor *portrait() const { return !flight && guiding() ? &guide_ : nullptr; }
     bool drawPortrait(WGPURenderPassEncoder encoder) {
         return pass.drawRange(encoder, draws_, worldCount_, draws_.size());
     }
@@ -207,7 +228,7 @@ class ActorScene {
             appendGuardianBeams(vertices, *actor, models_[guardianId]->package, view_.effects, distance);
     }
     int missing() const {
-        if ((summoned() || tutorial.visible()) && !models_[guardianId])
+        if ((summoned() || tutorial.visible() || tutorial.goal) && !models_[guardianId])
             return guardianId;
         for (const auto &actor : view_.actors) {
             int id = actorIndex(actor.model);
@@ -299,10 +320,12 @@ class ActorScene {
             draws_.resize(worldCount_);
             bones_.resize(worldBones_);
         }
-        if (showGuide && models_[guardianId] && !appendPortrait(seconds))
+        if ((flight || showGuide) && models_[guardianId] && !appendGuide(seconds))
             return false;
         if (!draws_.empty() &&
             !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_, worldCount_, worldBones_))
+            return false;
+        if (flying() && !pass.drawRange(encoder, draws_, worldCount_, draws_.size()))
             return false;
         dirty_ = false;
         return true;

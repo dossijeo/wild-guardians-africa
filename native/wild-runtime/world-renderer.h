@@ -5,6 +5,7 @@
 #include <string>
 #include <filesystem>
 #include "world-frame.h"
+#include "guide-flight.h"
 
 namespace wild::motion { class PaletteBatch; class SampleRows; }
 
@@ -39,10 +40,7 @@ class WorldRenderer {
     // Pixel-space viewport for a presentation-only guide. Zero size hides it.
     void tutorialPortrait(float x, float y, float size, float seconds);
     // Temporary visual placement. Never inserted into the campaign actor list.
-    struct GuideFlight {
-        float x, y, z, yaw, scale, time, weight;
-        float targetX, targetY, targetZ;
-    };
+    using GuideFlight = wild::GuideFlight;
     void tutorialFlight(const GuideFlight &);
     // Valid until the next scene update. Absent while the model is streaming.
     const GuardianGestureBank *tutorialGestures() const;

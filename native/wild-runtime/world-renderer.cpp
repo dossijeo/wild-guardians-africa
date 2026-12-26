@@ -2323,10 +2323,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             if (impl->flight && clip && asset.pointing && impl->flight->scale > 0 &&
                 std::isfinite(impl->flight->time) && impl->flight->time >= 0) {
                 const auto &f = *impl->flight;
-                const float c = std::cos(f.yaw), s = std::sin(f.yaw);
-                const float dx = f.targetX - f.x, dz = f.targetZ - f.z;
-                const GuardianRig::Vec aim{(dx * c - dz * s) / f.scale, (f.targetY - f.y) / f.scale,
-                                           (dx * s + dz * c) / f.scale};
+                const auto aim = wild::guideAim<GuardianRig::Vec>(f);
                 const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
                 // The pointing arm has priority over the speech gesture.
                 if (rig && impl->speech)

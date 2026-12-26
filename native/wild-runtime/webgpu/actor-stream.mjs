@@ -177,7 +177,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, elapsed, impactOwners, defense, gesture, tutorial, hiring}, binary, english = false) {
+    publish({actors, elapsed, impactOwners, defense, gesture, tutorial, hiring, guide}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -194,6 +194,10 @@ export function actorStream(
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
       const state = {actors, elapsed, impactOwners, effects: defense?.effects, gesture};
       if (tutorial) {
+        if (guide) {
+          const {toolKind, sequence, target} = guide;
+          state.guide = {toolKind, sequence, target};
+        }
         const key = hiring ? 'hiringNarration' : 'presentation';
         state.tutorial = {[key]: tutorial[key] ?? null};
         state.hiring = !!hiring;

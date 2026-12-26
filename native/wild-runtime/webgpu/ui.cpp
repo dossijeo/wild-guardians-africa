@@ -156,7 +156,9 @@ struct Screen {
     wild::webgpu::DefensePass defense;
     wild::webgpu::VortexPass vortex;
     TutorialPanelRect guideViewport;
-    double guideStart = -1;
+    double guideStart = -1, flightLast = 0;
+    float flightAge = 0;
+    uint64_t flightSequence = 0;
     float guideTime = 0;
     float cameraDistance = 38;
     bool encodePortrait(WGPURenderPassEncoder pass, const float *vp, float w, float h) {
@@ -182,17 +184,26 @@ struct Screen {
         if (!showVortex)
             return nullptr;
 #endif
+        if (const auto *f = actors.flying()) return f;
         return actors.guardian();
     }
     std::vector<DefenseVertex> vertices;
     bool defenseDirty = false;
+    std::vector<WorldEffect> guideEffects;
     bool prepareDefense() {
-        if (!defenseDirty)
+        const bool site = actors.flight.has_value();
+        if (!defenseDirty && !site && guideEffects.empty())
             return true;
 #ifdef WILD_WEB_PROBE
         beamVertices = 0;
 #endif
-        const auto &effects = actors.effects();
+        guideEffects.clear();
+        if (site) {
+            guideEffects.assign(actors.effects().begin(), actors.effects().end());
+            const auto &f = *actors.flight;
+            guideEffects.push_back({"tutorial", f.targetX, f.targetY, f.targetZ, .36f, f.time});
+        }
+        const auto &effects = site ? guideEffects : actors.effects();
         if (!effects.empty() || defense.count()) {
             struct Surface {
                 const Screen &screen;
@@ -637,7 +648,10 @@ EMSCRIPTEN_KEEPALIVE int wildGuideVoice(unsigned length, int english) {
 #ifdef WILD_WEB_PROBE
 EMSCRIPTEN_KEEPALIVE int wildGuideSpeaking() { return screen && screen->actors.guideSpeaking(); }
 #endif
-EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.portrait(); }
+EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.guiding(); }
+EMSCRIPTEN_KEEPALIVE int wildGuideFlight() {
+    return screen && screen->actors.flying() ? int(1000 * screen->actors.flight->weight) : -1;
+}
 EMSCRIPTEN_KEEPALIVE int wildGuidePage() { return screen && screen->actors.tutorial.nextPage(); }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z, double voiceSeconds) {
@@ -649,6 +663,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     float vp[16];
     if (screen->terrainReady) {
         const auto *focus = screen->focus;
+        auto &actors = screen->actors;
+        actors.flight.reset();
+        const auto &goal = actors.tutorial.goal;
+        if (!goal) screen->flightSequence = 0;
         float distance = 38;
 #ifdef WILD_WEB_PROBE
         if (screen->closeup) {
@@ -666,6 +684,29 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             screen->cameraDistance = distance;
             if (screen->actors.guardian())
                 screen->defenseDirty = true;
+        }
+        float followed[3];
+        if (goal && !actors.summoned() && width >= 320 && height >= 240) {
+            const double now = emscripten_get_now();
+            if (goal->sequence != screen->flightSequence) {
+                screen->flightSequence = goal->sequence;
+                screen->flightAge = 0;
+                screen->flightLast = now;
+            }
+            screen->flightAge += float(std::clamp((now - screen->flightLast) * .001, 0., .06));
+            screen->flightLast = now;
+            const float t = std::min(1.f, screen->flightAge / .6f);
+            const float u = t * t * (3.f - 2.f * t);
+            const float tx = float(goal->x), ty = float(goal->y), tz = float(goal->z);
+            followed[0] = focus[0] + (tx - focus[0]) * u;
+            followed[1] = focus[1] + (ty - focus[1]) * u;
+            followed[2] = focus[2] + (tz - focus[2]) * u;
+            focus = followed;
+            const WorldCamera cam{focus[0],focus[1],focus[2],std::atan2(-x,-z),
+                                  std::atan2(-y,std::hypot(x,z)),distance};
+            actors.flight = wild::guideFlight(tx,ty,tz,cam,width,height,actors.tutorial.origin(width,height),
+                screen->flightAge,screen->flightAge,false,
+                [](float gx,float gz){ return screen->heightAt(gx,gz); });
         }
         if (!wild::worldView(focus[0], focus[1], focus[2], std::atan2(-x, -z),
                              std::atan2(-y, std::hypot(x, z)), distance, width, height, scene, vp))

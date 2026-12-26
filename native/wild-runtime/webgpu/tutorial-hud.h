@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL_events.h>
 #include "../tutorial-panel.h"
+#include "../guide-query.h"
 #include <json.hpp>
 #include <optional>
 #include <string>
@@ -11,8 +12,14 @@ class TutorialHud {
     bool drawn_ = false;
 
   public:
+    std::optional<GuideTarget> goal;
+    TutorialPanelRect origin(int w, int h) {
+        panel_.resize(w, h);
+        return panel_.guardian();
+    }
     bool apply(const nlohmann::json &state, bool english) {
         try {
+            goal.reset();
             if (!state.is_object())
                 return false;
             if (!state.contains("tutorial")) {
@@ -24,6 +31,17 @@ class TutorialHud {
                 return false;
             const auto &p = t.at(state.at("hiring").get<bool>() ? "hiringNarration" : "presentation");
             if (p.is_null()) {
+                if (!state.at("hiring").get<bool>() && state.contains("guide")) {
+                    const auto &g = state.at("guide");
+                    if (!g.at("sequence").is_number_integer())
+                        return false;
+                    const auto seq = g.at("sequence").get<std::int64_t>();
+                    const auto &target = g.at("target");
+                    if (seq <= 0 || seq > 9007199254740991LL ||
+                        (!target.is_null() && !readGuideTarget(target, g.at("toolKind").get<std::string>(),
+                                                               std::uint64_t(seq), goal)))
+                        return false;
+                }
                 presentation_.apply(std::nullopt);
                 return true;
             }

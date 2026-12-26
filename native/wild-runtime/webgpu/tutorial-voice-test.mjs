@@ -61,8 +61,10 @@ const fetch = async (url, {signal}) => {
   }
 };
 let gate, unblock;
+const ended=[];
 const voice = tutorialVoice({
   fetch, createContext: () => ctx, warn: s => warnings.push(s),
+  onEnded: id => ended.push(id),
   beforeStart(signal) {
     if (gate) return new Promise(resolve => {
       unblock = resolve;
@@ -110,6 +112,10 @@ if (release) release();
 delay = false;
 await voice.settle();
 check(voice.observe()?.voiceId === en.voiceId, 'late work');
+check(!ended.length, 'manual interruption must not auto-dismiss');
+sources.at(-1).onended();
+sources.at(-1).onended();
+check(ended.length === 1 && ended[0] === en.id && !voice.observe(), 'natural end once');
 voice.publish(
     {hiring: true, tutorial: {presentation: state(es).tutorial.presentation, hiringNarration: null}});
 check(voice.observe() === null, 'hiring');

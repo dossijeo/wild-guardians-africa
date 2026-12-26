@@ -12,6 +12,23 @@ struct GuideTarget {
     double x = 0, z = 0, y = 0;
     std::uint64_t sequence = 0;
 };
+inline bool readGuideTarget(const nlohmann::json &target, const std::string &tool, std::uint64_t sequence,
+                            std::optional<GuideTarget> &out) {
+    if (tool != "center" && tool != "plant")
+        return false;
+    const char *identity = tool == "center" ? "center-site" : "plant-site";
+    const char *kind = tool == "center" ? "point" : "tap";
+    if (!target.is_object() || target.at("target") != identity || target.at("kind") != kind)
+        return false;
+    const auto &p = target.at("position");
+    if (!p.is_array() || p.size() != 3 || !p[0].is_number() || !p[1].is_number() || !p[2].is_number())
+        return false;
+    const double x = p[0].get<double>(), y = p[1].get<double>(), z = p[2].get<double>();
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    out = GuideTarget{x, z, y, sequence};
+    return true;
+}
 struct GuideRequest {
     std::string tool;
     std::uint64_t epoch = 0;
@@ -96,18 +113,9 @@ class GuideQuery {
                 lastSequence_ = std::uint64_t(signedSequence);
                 return true;
             }
-            const char *identity = request.tool == "center" ? "center-site" : "plant-site";
-            const char *kind = request.tool == "center" ? "point" : "tap";
-            if (!target.is_object() || target.at("target") != identity || target.at("kind") != kind)
-                return false;
-            const auto &p = target.at("position");
-            if (!p.is_array() || p.size() != 3 || !p[0].is_number() || !p[1].is_number() || !p[2].is_number())
-                return false;
-            const double x = p[0].get<double>(), y = p[1].get<double>(), z = p[2].get<double>();
-            if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+            if (!readGuideTarget(target, request.tool, std::uint64_t(signedSequence), target_))
                 return false;
             lastSequence_ = std::uint64_t(signedSequence);
-            target_ = GuideTarget{x, z, y, lastSequence_};
             return true;
         } catch (const std::exception &) {
             return false;

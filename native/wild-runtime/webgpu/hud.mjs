@@ -134,11 +134,13 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     settlePlacement: placement.settle,
     startActors: actors.start,
     enableGuide: guide.enable,
+    onGuideEnd: guide.onEnd,
     guideVoice: guide.observe,
     guideSpeaking: () => !!module._wildGuideSpeaking(),
     interruptGuide: guide.interrupt,
     guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
+    guideFlight: () => module._wildGuideFlight(),
     nextGuidePage() {
       if (closed || !module._wildGuidePage()) return false;
       refresh();

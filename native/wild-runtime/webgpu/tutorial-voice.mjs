@@ -85,11 +85,13 @@ export function tutorialVoice(options = {}) {
         const startedAt = context.currentTime;
         active = {source, startedAt, voiceId: item.voiceId, language: wanted.language, token};
         source.onended = () => {
-          if (active?.source === source) active = null;
+          const natural = active?.source === source && generation === token && !closed;
+          if (natural) active = null;
           try {
             source.disconnect();
           } catch {
           }
+          if (natural) options.onEnded?.(wanted.id, wanted.variant, wanted.text);
         };
         try {
           source.start();

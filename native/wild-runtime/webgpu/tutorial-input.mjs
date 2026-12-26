@@ -28,14 +28,18 @@ export function tutorialInput(canvas, hud, send) {
     const v = hud.guideHit(x, y);
     return v === 1 || v === 2 ? v : 0;
   }
-  function activate(kind, expected) {
+  hud.onGuideEnd?.((id, variant, text) => {
+    if (current && !current.hiring && current.id === id && (current.variant || 'default') === variant &&
+        current.text === text) activate(1, keyOf(current), true);
+  });
+  function activate(kind, expected, automatic = false) {
     if (closed || pending || !current || keyOf(current) !== expected || (kind === 2 && !current.canSkip))
       return;
-    if (kind === 1 && hud.nextGuidePage()) return;
+    if (!automatic && kind === 1 && hud.nextGuidePage()) return;
     const view = current;
     const command = kind === 2 ?
         {action: 'tutorialSkip'} :
-        {action: 'tutorialDismiss', messageId: view.id, variant: view.variant || null, automatic: false};
+        {action: 'tutorialDismiss', messageId: view.id, variant: view.variant || null, automatic};
     pending = true;
     try {
       hud.interruptGuide();
@@ -93,6 +97,7 @@ export function tutorialInput(canvas, hud, send) {
     close() {
       if (closed) return;
       closed = true;
+      hud.onGuideEnd?.(null);
       current = null;
       held = null;
       keyboard.removeEventListener('keydown', onKey);

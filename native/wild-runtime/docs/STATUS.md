@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**193 · El guardián señala el terreno en WebGPU.** Se comparte con Windows el cálculo C++ del vuelo desde el retrato, la orientación del brazo y la lectura del objetivo. El renderizador web utiliza el esqueleto del guardián, el vórtice y el doble aro del tutorial. El fin natural de la voz solicita el avance automático una sola vez. La campaña sigue decidiendo si procede señalar un lugar.
+
+En Edge la prueba española completó la locución del centro, recibió un lugar válido, mostró el vuelo hasta el gesto final y dejó de señalar tras construir. La prueba inglesa interrumpió la frase y verificó que el motor no proponía un lugar. Se verificaron 29 pruebas web y una campaña de ocho noches con reapertura. Windows compiló la aplicación con V8 y pasó seis pruebas del tutorial, incluido el vuelo con movimiento reducido. La selección de herramienta en esta prueba web sigue automatizada. Faltan la interacción completa, la comprobación de la siembra y la evaluación de fluidez en vuelo.
+
 **192 · Inicio de voz y avance del tutorial en WebGPU.** Se ha separado el arranque de la locución de la carga del mundo. Solo el audio espera al retrato y la preparación de sus gestos. La espera se cancela al cambiar de lectura. El control de Edge avanza la campaña con el teclado en español y el puntero en inglés, antes de pedir la indicación del centro y al cerrarla. Ya no se adelanta la campaña para obtener las capturas.
 
 Pasaron 29 pruebas web y la campaña de ocho noches con reapertura del guardado. En la primera comprobación de la introducción con expresión facial activa, programada a partir de 0,25 s de voz, el reloj marcó 0,26 s en español y 0,28 s en inglés frente a 1,76 y 1,91 s. Estas cifras indican qué parte de la frase se había reproducido, no miden la espera total de carga. Falta contrastar la salida física del audio y completar la guía sobre el terreno.

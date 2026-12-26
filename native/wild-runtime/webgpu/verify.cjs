@@ -114,22 +114,22 @@ async function tutorial({snapshot, en}) {
   let onCommand;
   controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command));
   controls.publish(first);
-  async function interact(expected) {
+  async function interact(expected, automatic=false) {
     let timer;
     const completion=new Promise((resolve,reject)=>{
       onCommand=async command=>{
         try {
-          if(hud.guideVoice()) throw Error('Manual advance did not interrupt audio');
+          if(hud.guideVoice() || command.automatic!==automatic) throw Error('Invalid end of reading');
           const reply=await advance(command,expected);
           const view=await check(reply,1280,720,en);
           controls.publish(reply);
           resolve({reply,view});
         } catch(error){reject(error);}
       };
-      timer=setTimeout(()=>reject(Error('Guide control timeout')),10000);
+      timer=setTimeout(()=>reject(Error('Guide control timeout')),automatic?60000:10000);
     });
     try {
-      const [result]=await Promise.all([completion,window.advanceGuide(en)]);
+      const [result]=await Promise.all([completion,automatic ? null : window.advanceGuide(en)]);
       return result;
     } finally {clearTimeout(timer);}
   }
@@ -143,13 +143,35 @@ async function tutorial({snapshot, en}) {
   if(window.captureGround) await window.captureGround('wide-'+lang);
   if (!hud.nextGuidePage()) throw Error('New reading inherited previous page on resize');
   await check(second,1280,720,en);
-  await interact();
+  await interact(undefined,!en);
   if(hud.guideVisible() || hud.guardianDraws()) throw Error('Guide survived dismissal');
   const submitted=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(hud.submitted!==submitted) throw Error('Redraw after dismissal');
+  const goal=await send({action:'tutorialGuide',toolKind:'center'});
+  if(en && goal.guide?.target!==null) throw Error('Manual dismissal should suppress the site');
+  if(!en) {
+    if(goal.guide?.target?.target!=='center-site') throw Error('Missing center site '+JSON.stringify(goal.guide));
+    await check(goal,1280,720,en);
+    let progress=hud.guideFlight(), moving=false;
+    const until=performance.now()+8000;
+    while(progress<1000 && performance.now()<until) {
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const weight=hud.guideFlight();
+      if(weight<progress || hud.guideVoice()) throw Error('Invalid pointing phase');
+      if(weight>0 && weight<1000) moving=true;
+      progress=weight;
+    }
+    if(!moving || progress!==1000 || !hud.guardianDraws()) throw Error('Guide flight failed '+progress);
+    if(window.captureGround) await window.captureGround('site-'+lang);
+  }
+  const progress=hud.guideFlight();
+  const built=await send({action:'recommended'});
+  if(built.note || !built.placed) throw Error('Center placement failed '+built.note);
+  await check(built,1280,720,en);
+  if(hud.guideFlight()!==-1) throw Error('Flight survived tool change');
   const draws=await window.presentation.finish();
-  return {lang,draws,seq,loaded,voice,centerVoice,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {lang,draws,seq,loaded,voice,centerVoice,progress,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
     controls?.close();
     worker.terminate();
@@ -560,7 +582,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|site)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
