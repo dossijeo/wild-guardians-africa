@@ -1,10 +1,33 @@
-// Only the desktop smoke worker creates this trace. Render returns are CPU
-// observations, not GPU completions. Sample layer state only on device loss.
-export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants}){
+// Only the desktop smoke worker creates this trace. Never await the queue in
+// the draw loop. Promise resolution records callback order, not presentation
+// or successful GPU execution (a device loss can settle pending promises).
+export function createGardenSmokeTrace(device){
+ const queue=[];
+ return {
+  started:0,returned:0,resizes:0,firstSize:'-',soilPhase:'idle',queue,
+  resized(size){
+   if(++this.resizes===1)this.firstSize=size;
+  },
+  rendered(){
+   this.returned++;
+   if(queue.length>=4)return;
+   const index=queue.length;
+   queue.push('pending');
+   try{
+    const work=device.queue.onSubmittedWorkDone();
+    work.then(()=>{queue[index]='resolved';},()=>{queue[index]='rejected';});
+   }catch{queue[index]='unavailable';}
+  }
+ };
+}
+
+// Sample layer state only on device loss.
+export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue}){
  const read=fn=>{try{return fn()??'?';}catch{return '?';}};
  const flag=value=>value===true?1:value===false?0:'?';
  const ready=layer=>flag(read(()=>layer?.status().ready));
- return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`;
+ const trace=queue?` [resizes=${resizes} first=${firstSize} soil=${soilPhase} queue=${queue.join(',')||'-'}]`:'';
+ return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`+trace;
 }
 
 // A lost device cannot produce the visible-ready frame awaited by the loader.

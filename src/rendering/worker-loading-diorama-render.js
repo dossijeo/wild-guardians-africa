@@ -18,7 +18,7 @@ import {createWebGpuLoadingLighting} from './webgpu-loading-lighting.js';
 import {biomeShadowCutout} from './webgpu-biome-shadow-cutout.js';
 import {createWebGpuLoadingToon} from './webgpu-loading-toon.js';
 import {createWebGpuWaterEnvironment} from './webgpu-water-environment.js';
-import {observeLoadingDeviceLoss} from './worker-loading-device-loss.js';
+import {createGardenSmokeTrace,observeLoadingDeviceLoss} from './worker-loading-device-loss.js';
 
 let renderer,scene,camera,ground,roster,sky,backdrop,mist,sparkles,admission,soil,bitmap,focus,contact,diffuse,lighting,toon,environment,environmentClock,stopLossObserver,closed=false,failed=false,lastSize='',visibleReady=false;
 const state={plants:[],elapsed:0,day:1,time:0,biome:'sabana'};
@@ -27,9 +27,11 @@ function error(error){if(!closed&&!failed){failed=true;postMessage({kind:'error'
 const soilAbort=new AbortController();
 async function prepareGround(){
  const options={signal:soilAbort.signal};
+ if(smokeTrace)smokeTrace.soilPhase='catalogue';
  const response=await fetch(assetUrl('/content/ground-materials.json'),options);
  if(!response.ok)throw Error('Loading soil catalogue unavailable');
  const catalogue=await response.json();
+ if(smokeTrace)smokeTrace.soilPhase='texture';
  soil=await worldSurfaceMap(renderer,catalogue.canyons.base,soilAbort.signal,{fetchImpl:fetch});
  if(closed){soil.dispose();soil.image.close?.();return;}
  bitmap=soil.image;
@@ -46,14 +48,16 @@ async function prepareGround(){
  ground.visible=false;
  ground.updateMatrixWorld(true);
  scene.add(ground);
+ if(smokeTrace)smokeTrace.soilPhase='admission';
  await admission.prepareAndPublish(ground,{shadowPass:false},()=>{if(!closed)ground.visible=true;});
+ if(smokeTrace)smokeTrace.soilPhase='returned';
 }
 async function initialize(canvas,desktopSmoke){
  renderer=new WebGPURenderer({canvas,antialias:false});
  // Match the display-space blend of the raw WebGL sky and mist with the lit layers.
  renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
  await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');
- if(desktopSmoke===true)smokeTrace={started:0,returned:0};
+ if(desktopSmoke===true)smokeTrace=createGardenSmokeTrace(renderer.backend.device);
  stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{
   isClosed:()=>closed,onError:error,
   diagnostics:smokeTrace?()=>({size:lastSize,visibleReady,progress:{
@@ -72,9 +76,17 @@ async function initialize(canvas,desktopSmoke){
  void prepareGround().catch(error);
  postMessage({kind:'ready'});
 }
-async function draw(data){if(!renderer||closed||failed)return;const size=data.width+':'+data.height;if(size!==lastSize){renderer.setSize(data.width,data.height,false);lastSize=size;}camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();
+async function draw(data){
+ if(!renderer||closed||failed)return;
+ const size=data.width+':'+data.height;
+ if(size!==lastSize){
+  renderer.setSize(data.width,data.height,false);
+  lastSize=size;
+  if(smokeTrace)smokeTrace.resized(size);
+ }
+ camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();
  if(smokeTrace)smokeTrace.started++;
  renderer.render(scene,camera);
- if(smokeTrace)smokeTrace.returned++;
+ if(smokeTrace)smokeTrace.rendered();
  admission.notifyShadowTargets();if(!visibleReady&&ground?.visible&&sky.status().ready&&backdrop.status().ready&&mist.status().ready&&sparkles.status().ready&&roster.status().plants>=state.plants.length&&state.plants.length>0){visibleReady=true;postMessage({kind:'visible-ready'});}postMessage({kind:'frame'});}
 self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas,data.desktopSmoke).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {observeLoadingDeviceLoss} from '../src/rendering/worker-loading-device-loss.js';
+import {createGardenSmokeTrace,observeLoadingDeviceLoss} from '../src/rendering/worker-loading-device-loss.js';
 
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
 test('loss of the loading WebGPU device reports failure and intentional disposal does not',async()=>{
@@ -58,4 +58,46 @@ test('garden loss before the first frame preserves missing layers and the adapte
  });
  await Promise.resolve();
  assert.deepEqual(errors,['WebGPU loading device lost: unknown [garden reason=unknown size=before-frame visible=false] [renderCalls=0 returned=0 ground=? sky=? backdrop=? mist=? sparkles=? plants=?/0] [adapter=google/swiftshader fallback=true]']);
+});
+
+test('garden smoke bounds queue probes and freezes their observed order at loss',async()=>{
+ const lost=deferred(),first=deferred(),last=deferred(),errors=[];
+ let calls=0;
+ const device={lost:lost.promise,queue:{onSubmittedWorkDone(){
+  switch(++calls){
+   case 1:return first.promise;
+   case 2:return Promise.reject(Error('device lost'));
+   case 3:throw Error('queue unavailable');
+   default:return last.promise;
+  }
+ }}};
+ const trace=createGardenSmokeTrace(device);
+ observeLoadingDeviceLoss(device,{onError:e=>errors.push(e.message),
+  diagnostics:()=>({size:'1028:720',visibleReady:false,progress:{...trace,plants:4}})});
+ trace.resized('800:600');
+ trace.soilPhase='texture';
+ for(let i=0;i<8;i++){
+  if(i===1)trace.resized('1028:720');
+  trace.started++;
+  trace.rendered();
+ }
+ assert.equal(calls,4);
+ first.resolve();
+ lost.resolve({reason:'destroyed'});
+ last.resolve();
+ await Promise.resolve();
+ assert.equal(errors.length,1);
+ assert.match(errors[0],/lost: destroyed .*size=1028:720 visible=false.*renderCalls=8 returned=8.*resizes=2 first=800:600 soil=texture queue=resolved,rejected,unavailable,pending\]$/);
+ assert.equal(trace.queue[3],'resolved');
+});
+
+test('garden smoke can report a missing queue without dropping the device error',async()=>{
+ const device={lost:Promise.resolve({reason:'unknown',message:'original reason'})};
+ const trace=createGardenSmokeTrace(device),errors=[];
+ trace.started++;
+ trace.rendered();
+ observeLoadingDeviceLoss(device,{onError:e=>errors.push(e.message),
+  diagnostics:()=>({size:'640:360',visibleReady:false,progress:{...trace,plants:0}})});
+ await Promise.resolve();
+ assert.match(errors[0],/^WebGPU loading device lost: original reason .*queue=unavailable\]$/);
 });
