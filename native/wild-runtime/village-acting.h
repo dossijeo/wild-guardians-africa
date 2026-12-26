@@ -99,11 +99,18 @@ inline float socialEyeHeight(const WorldActor &p) noexcept {
 
 // Match the eyes-first timing in lookAt. Keep some of the greeting lift,
 // then counter the chin dip with the pupils while the other person replies.
-inline void socialFocus(WorldActor &p,float age,float target,float greeting) noexcept {
+inline void socialFocus(WorldActor &p,float age,float target,float greeting,float readiness=0.f) noexcept {
     const float follow=beat(age,.17f,.59f-.20f*p.energy(),1.1f,1.65f);
     const float focus=beat(age,.025f,.14f,1.18f,1.56f);
     p.lift+=follow*(.52f*target-.45f*greeting);
-    p.gazeY=focus*std::clamp(3.2f*(target-p.lift),-.52f,.28f);
+    // A familiar listener lifts the chin slightly to make room for the nod.
+    // Share the last part of upward travel with the chin before the
+    // pupils hit their stop. Keep the eye lead and some of the nod.
+    constexpr float up=.28f, gain=3.2f;
+    p.lift+=follow*readiness*std::clamp(.05f+.5f*target,0.f,.06f);
+    const float excess=std::max(0.f,target-p.lift-.05f);
+    p.lift+=follow*.52f*excess*excess/(excess+.0125f);
+    p.gazeY=focus*std::clamp(gain*(target-p.lift),-.52f,up);
 }
 
 // The talker waits for the response, lets go of the smile, then answers it.
@@ -125,7 +132,7 @@ inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float famili
     if (ha>0 && hb>0 && rangeSq>.01f) {
         const float target=std::clamp(std::atan2((b.y-a.y)+(hb-ha),std::sqrt(rangeSq)),-.19f,.19f);
         socialFocus(a,t,target,.055f);
-        socialFocus(b,u*(1.65f/(2.05f-delay)),-target,-.07f);
+        socialFocus(b,u*(1.65f/(2.05f-delay)),-target,-.07f,trust*trust*(3-2*trust));
     }
 }
 }

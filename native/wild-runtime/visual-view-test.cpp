@@ -182,6 +182,9 @@ int main() {
         sample(18.9);
         check(world.actors()[0].blink==0 && world.actors()[1].mouth>0,
               "Recognition should not blink just before worker-1's spontaneous blink");
+        const auto &listener = world.actors()[1];
+        check(listener.lift<0 && listener.lift+listener.gazeY/3.2f>0,
+              "Recognition nod dropped the shorter listener's gaze below level");
         grow["exchange"].erase("affinity");
         sample(19.);
         check(world.actors()[0].smile > 0 && world.actors()[1].mouth > 0, "Missing social expression");
