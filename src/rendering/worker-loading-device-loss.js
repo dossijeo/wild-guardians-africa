@@ -1,9 +1,54 @@
+// Only instrument the garden's own device, after init, in desktop smoke.
+// A zero count excludes calls through this method while installed. It says
+// nothing about the browser, other contexts or earlier saved references.
+function watchGardenDevice(device){
+ const state={destroy:'unavailable',uncaptured:'unavailable'};
+ let restore,remove;
+ try{
+  const original=device.destroy;
+  const own=Object.getOwnPropertyDescriptor(device,'destroy');
+  if(typeof original==='function'&&(!own||own.configurable&&own.writable)){
+   const wrapped=function(...args){
+    if(this===device)state.destroy++;
+    return Reflect.apply(original,this,args);
+   };
+   Object.defineProperty(device,'destroy',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:wrapped});
+   state.destroy=0;
+   restore=()=>{
+    if(Object.getOwnPropertyDescriptor(device,'destroy')?.value!==wrapped)return;
+    if(own)Object.defineProperty(device,'destroy',own);
+    else delete device.destroy;
+   };
+  }
+ }catch{}
+ try{
+  const record=event=>{
+   if(state.uncaptured!=='none')return;
+   state.uncaptured='other';
+   try{
+    const type=event.error?.constructor?.name;
+    if(['GPUValidationError','GPUOutOfMemoryError','GPUInternalError'].includes(type))state.uncaptured=type;
+   }catch{}
+  };
+  device.addEventListener('uncapturederror',record);
+  state.uncaptured='none';
+  remove=()=>device.removeEventListener('uncapturederror',record);
+ }catch{}
+ return {state,stop(){
+  try{restore?.();}catch{}
+  try{remove?.();}catch{}
+  restore=remove=null;
+ }};
+}
+
 // Only the desktop smoke worker creates this trace. Never await the queue in
 // the draw loop. Promise resolution records callback order, not presentation
 // or successful GPU execution (a device loss can settle pending promises).
 export function createGardenSmokeTrace(device){
  const queue=[];
+ const watch=watchGardenDevice(device);
  return {
+  deviceCalls:watch.state,stop:watch.stop,
   started:0,returned:0,resizes:0,firstSize:'-',soilPhase:'idle',queue,
   resized(size){
    if(++this.resizes===1)this.firstSize=size;
@@ -22,11 +67,12 @@ export function createGardenSmokeTrace(device){
 }
 
 // Sample layer state only on device loss.
-export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue}){
+export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue,deviceCalls}){
  const read=fn=>{try{return fn()??'?';}catch{return '?';}};
  const flag=value=>value===true?1:value===false?0:'?';
  const ready=layer=>flag(read(()=>layer?.status().ready));
- const trace=queue?` [resizes=${resizes} first=${firstSize} soil=${soilPhase} queue=${queue.join(',')||'-'}]`:'';
+ const calls=deviceCalls?` [jsDestroy=${deviceCalls.destroy} uncaptured=${deviceCalls.uncaptured}]`:'';
+ const trace=queue?calls+` [resizes=${resizes} first=${firstSize} soil=${soilPhase} queue=${queue.join(',')||'-'}]`:'';
  return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`+trace;
 }
 

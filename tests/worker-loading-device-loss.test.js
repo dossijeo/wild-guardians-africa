@@ -101,3 +101,62 @@ test('garden smoke can report a missing queue without dropping the device error'
  await Promise.resolve();
  assert.match(errors[0],/^WebGPU loading device lost: original reason .*queue=unavailable\]$/);
 });
+
+test('garden smoke distinguishes a JS destroy call on the lost device from external loss',async()=>{
+ for(const explicit of [true,false]){
+  const lost=deferred(),errors=[],calls=[];
+  class Device extends EventTarget{
+   destroy(value){calls.push([this,value]);return value;}
+  }
+  const device=new Device(),other=new Device();
+  device.lost=lost.promise;
+  const trace=createGardenSmokeTrace(device);
+  assert.equal(other.destroy,Device.prototype.destroy);
+  assert.equal(device.destroy.call(other,1),1);
+  assert.equal(trace.deviceCalls.destroy,0);
+  if(explicit)assert.equal(device.destroy(2),2);
+  assert.deepEqual(calls,explicit?[[other,1],[device,2]]:[[other,1]]);
+  observeLoadingDeviceLoss(device,{onError:e=>{errors.push(e.message);trace.stop();},
+   diagnostics:()=>({progress:{...trace,plants:0}})});
+  lost.resolve({reason:'destroyed',message:'Device was destroyed.'});
+  await Promise.resolve();
+  assert.equal(errors.length,1);
+  assert.ok(errors[0].includes('[jsDestroy='+Number(explicit)+' uncaptured=none]'));
+  trace.stop();
+  assert.equal(Object.hasOwn(device,'destroy'),false);
+  assert.equal(device.destroy,Device.prototype.destroy);
+  device.dispatchEvent(new Event('uncapturederror'));
+  assert.equal(trace.deviceCalls.uncaptured,'none');
+ }
+});
+
+test('smoke records only the first uncaptured error type, without consuming events or exceptions',()=>{
+ class GPUValidationError extends Error{}
+ const device=new EventTarget(),failure=Error('original');
+ device.destroy=()=>{throw failure;};
+ const before=Object.getOwnPropertyDescriptor(device,'destroy');
+ const trace=createGardenSmokeTrace(device);
+ let count=0;
+ device.addEventListener('uncapturederror',()=>count++);
+ for(const error of [new GPUValidationError('private detail'),Error('later')]){
+  const event=Object.assign(new Event('uncapturederror',{cancelable:true}),{error});
+  assert.equal(device.dispatchEvent(event),true);
+ }
+ assert.equal(count,2);
+ assert.throws(()=>device.destroy(),e=>e===failure);
+ assert.deepEqual(trace.deviceCalls,{destroy:1,uncaptured:'GPUValidationError'});
+ trace.stop();
+ assert.deepEqual(Object.getOwnPropertyDescriptor(device,'destroy'),before);
+});
+
+test('unavailable instrumentation is distinct from zero and cleanup preserves later handlers',()=>{
+ const frozen=Object.freeze({destroy(){}});
+ const blocked=createGardenSmokeTrace(frozen);
+ assert.deepEqual(blocked.deviceCalls,{destroy:'unavailable',uncaptured:'unavailable'});
+ blocked.stop();
+ const device={destroy(){}},replacement=()=>{};
+ const trace=createGardenSmokeTrace(device);
+ device.destroy=replacement;
+ trace.stop();
+ assert.equal(device.destroy,replacement);
+});

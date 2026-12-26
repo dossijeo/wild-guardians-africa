@@ -23,7 +23,7 @@ import {createGardenSmokeTrace,observeLoadingDeviceLoss} from './worker-loading-
 let renderer,scene,camera,ground,roster,sky,backdrop,mist,sparkles,admission,soil,bitmap,focus,contact,diffuse,lighting,toon,environment,environmentClock,stopLossObserver,closed=false,failed=false,lastSize='',visibleReady=false;
 const state={plants:[],elapsed:0,day:1,time:0,biome:'sabana'};
 let smokeTrace;
-function error(error){if(!closed&&!failed){failed=true;postMessage({kind:'error',message:String(error?.message??error)});}}
+function error(error){if(!closed&&!failed){failed=true;smokeTrace?.stop();postMessage({kind:'error',message:String(error?.message??error)});}}
 const soilAbort=new AbortController();
 async function prepareGround(){
  const options={signal:soilAbort.signal};
@@ -89,4 +89,4 @@ async function draw(data){
  renderer.render(scene,camera);
  if(smokeTrace)smokeTrace.rendered();
  admission.notifyShadowTargets();if(!visibleReady&&ground?.visible&&sky.status().ready&&backdrop.status().ready&&mist.status().ready&&sparkles.status().ready&&roster.status().plants>=state.plants.length&&state.plants.length>0){visibleReady=true;postMessage({kind:'visible-ready'});}postMessage({kind:'frame'});}
-self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas,data.desktopSmoke).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};
+self.onmessage=({data})=>{if(data?.kind==='initialize'){initialize(data.canvas,data.desktopSmoke).catch(error);return;}if(data?.kind==='frame')Promise.resolve().then(()=>draw(data)).catch(error);else if(data?.kind==='dispose'){closed=true;soilAbort.abort();stopLossObserver?.();smokeTrace?.stop();roster?.dispose();sky?.dispose();environment?.dispose();backdrop?.dispose();mist?.dispose();sparkles?.dispose();admission?.dispose();lighting?.dispose();soil?.dispose();bitmap?.close?.();ground?.geometry.dispose();ground?.material.dispose();renderer?.dispose();close();}};
