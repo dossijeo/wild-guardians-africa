@@ -11,6 +11,8 @@
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
+#include "guardian-emit.h"
+#include "guardian-vortex.h"
 #include "defense-pipeline.h"
 #include "actor-assets.h"
 #include "actor-prepare.h"
@@ -1575,7 +1577,6 @@ bool WorldRenderer::Impl::defenseInit() {
     }
     auto description = wild::defense::description(format);
     auto &p = description.info;
-    auto &out = description.color;
     p.vertex_shader = vs;
     p.fragment_shader = ps;
     defensePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
@@ -1588,10 +1589,7 @@ bool WorldRenderer::Impl::defenseInit() {
     if (vs && ps) {
         p.vertex_shader = vs;
         p.fragment_shader = ps;
-        p.vertex_input_state = {};
-        out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-        out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
-        out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        description.vortex();
         vortexPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     }
     if (vs)
@@ -1617,23 +1615,7 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float camera
     for (const auto &actor : worldActors) {
         if (actor.model != "guardian" || actor.id == "tutorial-guide")
             continue;
-        const auto *clip = actorClip(actorAssets.at(actor.model)->data, actor.model, actor.clip);
-        if (!clip || clip->emit.empty())
-            continue;
-        float frame = std::min(float(clip->frames - 1), actor.time * float(clip->rate));
-        size_t a = size_t(frame), b = std::min(a + 1, clip->emit.size() - 1);
-        auto value = [&](size_t k) {
-            return actor.scale * (clip->emit[a][k] + (clip->emit[b][k] - clip->emit[a][k]) * (frame - a));
-        };
-        const float sn = std::sin(actor.yaw), cs = std::cos(actor.yaw);
-        for (const auto &e : defenseEffects)
-            if (e.kind.rfind("cast-", 0) == 0) {
-                for (int hand : {0, 3}) {
-                    const float x = value(hand), z = value(hand + 2);
-                    guardianBeams(verts, e, hand == 3, actor.x + cs * x + sn * z, actor.y + value(hand + 1),
-                                  actor.z - sn * x + cs * z, cameraDistance);
-                }
-            }
+        appendGuardianBeams(verts, actor, actorAssets.at(actor.model)->data, defenseEffects, cameraDistance);
     }
     defenseCount = Uint32(verts.size());
     if (!defenseCount)
@@ -2863,31 +2845,12 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         const bool continuous = a.clip == "Tutorial_Idle";
         if (!continuous && a.time >= 2.2f)
             return;
-        const float span = portrait ? .96f : .95166f * a.scale;
-        const float radius = portrait ? .32f : continuous ? a.scale / 4.08f : 1.f;
         const float width = portrait ? p.guideViewport.w : float(displayWidth);
         const float height = portrait ? p.guideViewport.h : float(displayHeight);
-        struct Vortex {
-            Matrix matrix;
-            float origin[4], tint[4], dimensions[4], pixel[4];
-        };
-        Vortex u{vp,
-                 {a.x, a.y, a.z, a.time},
-                 {.479f, .847f, .617f, continuous ? .7f : a.time},
-                 {span, -span * .5f, radius, portrait ? 1.f : 0.f},
-                 {1.f / width, 1.f / height, portrait ? std::min(1.f, width / 235.f) : 1.f, 0}};
-        if (!continuous) {
-            V3 tint = a.clip == "Spell_Attack"   ? V3{1, .624f, .191f}
-                      : a.clip == "Spell_Shield" ? V3{.258f, .807f, .839f}
-                      : a.clip == "Spell_Grow"   ? V3{.392f, .847f, .258f}
-                                                 : V3{.784f, .456f, 1};
-            u.tint[0] = tint.x;
-            u.tint[1] = tint.y;
-            u.tint[2] = tint.z;
-        }
+        const auto u = wild::defense::guardianVortex(a, vp.x, portrait, width, height);
         SDL_BindGPUGraphicsPipeline(pass, p.vortexPipeline);
         SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
-        SDL_DrawGPUPrimitives(pass, (3 * 48 + 96) * 6, 1, 0, 0);
+        SDL_DrawGPUPrimitives(pass, wild::defense::vortexVertices, 1, 0, 0);
     };
     for (auto i : p.visibleActors)
         if (p.worldActors[i].model == "guardian")

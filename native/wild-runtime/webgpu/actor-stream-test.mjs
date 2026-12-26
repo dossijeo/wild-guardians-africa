@@ -274,3 +274,21 @@ test('closing while fetching motion aborts and never installs', async () => {
   assert.equal(await result, false);
   assert.equal(f.getInstalled(), 0);
 });
+test('guardian loads lazily and late completion never revives expired gesture',async()=>{
+ let complete,missing=-1,hasGuardian=false;const seen=[],requests=[];
+ const m={HEAPU8:new Uint8Array(8192),_wildPlacementBuffer:()=>16,_wildActorBytes:n=>n?4096:0,
+ _wildActors(n,bytes){const state=JSON.parse(new TextDecoder().decode(m.HEAPU8.subarray(16,16+n)));seen.push({state,binary:[...m.HEAPU8.slice(4096,4096+bytes)]});missing=state.gesture&&!hasGuardian?9:-1;return 1},
+ _wildMissingActor:()=>missing,_wildActorName:id=>id===9?'guardian':'invalid',UTF8ToString:x=>x,
+ _wildReserveActor:()=>6000,_wildInstallActor:id=>{assert.equal(id,9);hasGuardian=true;missing=-1;return 1}};
+ const s=actorStream(m,()=>{},url=>{requests.push(url.href);return new Promise(resolve=>complete=resolve)});s.start();
+ s.publish({actors:[],elapsed:0});s.present();assert.equal(requests.length,0);
+ const gesture={kind:'attack',at:1,origin:{x:1,y:2,z:3}};
+ s.publish({actors:[],elapsed:1,gesture},new Uint8Array([5]));s.present();assert.equal(requests.length,1);assert(requests[0].endsWith('/actors/guardian.wga'));
+ s.publish({actors:[],elapsed:4},new Uint8Array([7]));complete(new Response(new Uint8Array(32)));await s.settle();
+ assert.equal(seen.at(-1).state.elapsed,4);assert(!('gesture' in seen.at(-1).state));assert.deepEqual(seen.at(-1).binary,[7]);assert(hasGuardian);
+ s.publish({actors:[],elapsed:5,gesture});s.present();assert.equal(requests.length,1);assert.deepEqual(seen.at(-1).state.gesture,gesture);s.close();
+});
+test('closing while guardian is loading aborts without admission',async()=>{
+ let done,signal,installed=false;const m={HEAPU8:new Uint8Array(8192),_wildPlacementBuffer:()=>16,_wildActorBytes:()=>4096,_wildActors:()=>1,_wildMissingActor:()=>9,_wildActorName:()=> 'guardian',UTF8ToString:x=>x,_wildReserveActor:()=>6000,_wildInstallActor:()=>{installed=true;return 1}};
+ const s=actorStream(m,()=>{},(url,opt)=>{signal=opt.signal;return new Promise(resolve=>done=resolve)});s.start();s.publish({actors:[],elapsed:1,gesture:{kind:'shield'}});const pending=s.settle();s.close();assert(signal.aborted);done(new Response(new Uint8Array(32)));assert.equal(await pending,false);assert.equal(installed,false);
+});

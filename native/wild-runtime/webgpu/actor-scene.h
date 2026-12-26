@@ -1,4 +1,5 @@
 #pragma once
+#include "../guardian-emit.h"
 #include "../actor-prepare.h"
 #include "../actor-sample.h"
 #include "actor-pass.h"
@@ -90,7 +91,7 @@ class ActorScene {
             // The solver origin can move above or below the ground. Keep
             // the contact disc on the surface, independent of the pose.
             const float contactY = live ? heightAt(actor.x, actor.z) + .025f : actor.y;
-            if (draws_.size() > start && std::isfinite(contactY))
+            if (id != guardianId && draws_.size() > start && std::isfinite(contactY))
                 contacts_.push_back({actor.x, contactY, actor.z, 1, actor.yaw,
                                      wild::actors::contactRadius(actor.model) * actor.scale, 1, 0});
         }
@@ -102,7 +103,19 @@ class ActorScene {
     const std::vector<WorldEffect> &effects() const { return view_.effects; }
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
+    bool summoned() const {
+        return !view_.actors.empty() && view_.actors.back().model == actorNames[guardianId];
+    }
+    const WorldActor *guardian() const {
+        return summoned() && models_[guardianId] ? &view_.actors.back() : nullptr;
+    }
+    void beams(std::vector<DefenseVertex> &vertices, float distance) const {
+        if (auto *actor = guardian())
+            appendGuardianBeams(vertices, *actor, models_[guardianId]->package, view_.effects, distance);
+    }
     int missing() const {
+        if (summoned() && !models_[guardianId])
+            return guardianId;
         for (const auto &actor : view_.actors) {
             int id = actorIndex(actor.model);
             if (id >= 0 && size_t(id) < capacity && !models_[id])
@@ -111,7 +124,7 @@ class ActorScene {
         return -1;
     }
     uint8_t *reserveMotion(unsigned a, unsigned b) { return motion_.reserve(a, b); }
-    bool installMotion(unsigned id) { return id >= 4 && name(id) && motion_.install(name(id)); }
+    bool installMotion(unsigned id) { return name(id) && isAnimal(id) && motion_.install(name(id)); }
     uint8_t *reserveBinary(unsigned n) {
         if (!n || n > 4u * 1024u * 1024u)
             return nullptr;
@@ -147,7 +160,7 @@ class ActorScene {
             std::fprintf(stderr, "Actor %s: %s\n", key, error.c_str());
             return false;
         }
-        if (id >= 4 &&
+        if (isAnimal(id) &&
             (model->package.clips.empty() || !motion_.matches(key, model->package.clips.front().bones)))
             return false;
         wild::actors::Preparation prepared;
@@ -171,6 +184,10 @@ class ActorScene {
         return true;
     }
 #ifdef WILD_WEB_PROBE
+    unsigned guardianDraws() const {
+        return unsigned(
+            std::count_if(draws_.begin(), draws_.end(), [](const auto &d) { return d.model == guardianId; }));
+    }
     unsigned draws() const { return unsigned(draws_.size()); }
     unsigned liveDraws() const { return physical_; }
     unsigned motionStat(unsigned field) const {

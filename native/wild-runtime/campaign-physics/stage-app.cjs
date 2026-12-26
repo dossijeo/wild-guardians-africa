@@ -10,6 +10,7 @@ if (!output || args.length !== 6)
 if (fs.existsSync(output)) throw Error('Campaign output already exists');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(engine, 'stage-manifest.json'), 'utf8'));
+if (embedded) require('../tools/audit-host-sources.cjs').audit(engine);
 const expected = new Set(
     embedded ?
         [

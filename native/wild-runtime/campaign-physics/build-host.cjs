@@ -86,7 +86,7 @@ async function main() {
   fs.writeFileSync(path.join(out, 'campaign.inputs.json'), JSON.stringify({
     replacements:Object.fromEntries(ports), wildActors:false, bytes:entry.bytes, bytesBySource:bytes,
     sha256: crypto.createHash('sha256').update(output.contents).digest('hex'),
-    remainingThreeRapierBeastPaths: paths, imports, inputs
+    remainingThreeRapierBeastPaths: paths, imports, inputs, outputImports: entry.imports
   }, null, 2) + '\n', {flag: 'wx'});
   console.log(`Campaign bundle ${entry.bytes} bytes; ${paths.length} remaining Three/Rapier/beast paths`);
   for (const p of paths) console.log(`REMAINING ${p}`);

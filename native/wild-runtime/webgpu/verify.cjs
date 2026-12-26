@@ -8,7 +8,7 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
-for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog'])
+for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
   files.set('/actors/'+id+'.wga',path.join(actors,id+'.wga'));
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
@@ -187,8 +187,27 @@ async function night() {
     // Only the verifier blocks for a comparison. The camera, lighting and
     // other actors stay fixed while we toggle the physical owner in the view.
     const impact = {};
+    async function guardian(frame,binary) {
+      const kind=frame.gesture?.kind;
+      if(!kind)throw Error('Missing spell gesture');
+      await check(frame,1280,720,false,binary);
+      await hud.settleActors();
+      hud.frameSubject(4);
+      const off=await check({...frame,gesture:null},1280,720,false,binary);
+      if(hud.beamVertices()||hud.guardianDraws())throw Error('Residual guardian');
+      hud.vortex(false);
+      const hands=await check(frame,1280,720,false,binary);
+      hud.vortex(true);
+      const on=await check(frame,1280,720,false,binary);
+      const meshes=hud.guardianDraws(), beams=hud.beamVertices();
+      if(!meshes||!beams||off.lower===hands.lower||hands.lower===on.lower)
+        throw Error('Guardian '+JSON.stringify({kind,meshes,beams,age:frame.elapsed-frame.gesture.at,off,hands,on}));
+      if(window.captureGround)await window.captureGround('guardian-'+kind);
+      hud.frameSubject(false);
+      return {meshes,beams,vortex:true};
+    }
     async function compareSpell(label, frame, binary) {
-      const empty = {...frame,defense:{...frame.defense,effects:[]}};
+      const empty = {...frame,gesture:null,defense:{...frame.defense,effects:[]}};
       await check(empty,1280,720,false,binary);
       if(hud.defenseVertices()) throw Error('Residual defense geometry');
       const kind=label==='pulse'?'attack':label;
@@ -210,6 +229,7 @@ async function night() {
           throw Error('Unknown physical pose');
         if (impact[owner.phase]) continue;
         await hud.settleActors();
+        if(!impact.guardianAttack)impact.guardianAttack=await guardian({...r,time:120},lastBinary);
         hud.frameSubject(2);
         const daylight = {...r,time:120};
         const ids = new Set(r.impactOwners.rows.map(a=>a.id));
@@ -353,6 +373,7 @@ async function night() {
         active=await send({action:'advance',requestId:++requestId,seconds:.25});
       if(!active.defense.effects.some(e=>e[0]==='shield'&&e[4]>=.9))throw Error('Inactive shield');
       await check(active,1280,720,false,lastBinary);
+      impact.guardianShield=await guardian({...active,time:120},lastBinary);
       hud.frameSubject(3);
       impact.shield=await compareSpell('shield',active,lastBinary);
       hud.frameSubject(false);
@@ -414,7 +435,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

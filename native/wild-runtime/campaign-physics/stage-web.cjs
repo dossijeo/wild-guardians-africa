@@ -11,7 +11,9 @@ try {
   run(cmake, ['-DOUTPUT=' + src, '-P', path.join(__dirname, '..', 'validation-sources.cmake')]);
   run(process.execPath,
       [path.join(__dirname, 'build-host.cjs'), root, dest, src, local ? '--local' : '--web']);
-  fs.unlinkSync(path.join(dest, 'campaign.inputs.json'));  // build paths are private
+  // Private Windows staging keeps its dependency graph for packaging checks.
+  // Never send source paths to the browser or include them in the game manifest.
+  if (!local) fs.unlinkSync(path.join(dest, 'campaign.inputs.json'));
   const solver = 'wild-campaign-physics.wasm';
   if (!WebAssembly.validate(fs.readFileSync(path.join(wasm, solver)))) throw Error('Invalid solver');
   for (const f of [solver, local ? 'wild-campaign-physics.js' : 'wild-campaign-physics.mjs'])
@@ -47,6 +49,8 @@ try {
       };
     });
     fs.writeFileSync(path.join(dest, 'stage-manifest.json'), JSON.stringify({version: 1, files}));
+    const audit = require('../tools/audit-host-sources.cjs').audit(dest);
+    console.log('Verified embedded campaign', audit.bundleSha256, audit.inputCount, 'inputs');
   }
   fs.renameSync(dest, out);
 } finally {

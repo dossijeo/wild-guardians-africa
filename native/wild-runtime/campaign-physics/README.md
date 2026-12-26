@@ -2,6 +2,10 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
+La etapa privada de V8 conserva `campaign.inputs.json` junto a `wild-rules.js`. Es un registro de la compilación local con rutas de origen. Se excluye del paquete final y de la etapa web. Las etapas antiguas sin registro o sin lista de importaciones deben regenerarse en una carpeta nueva.
+
+Tanto al crear la etapa como antes de copiar la aplicación integrada se contrasta el SHA-256 de las reglas con el manifiesto y con el registro de esbuild. Se exige que la salida carezca de importaciones externas, que estén presentes las sustituciones de física, origen y plataforma, y que el grafo excluya los módulos de Node, Three y el solver antiguo. Para repetir el control con un registro de confianza, ejecutar desde Wild Runtime `node tools/audit-host-sources.cjs <etapa> <etapa>/campaign.inputs.json`. El registro requiere una compilación de confianza. El hash vincula los bytes de las reglas, pero no autentica a quien generó el registro. Las cargas dinámicas y el proceso real se comprueban por separado. Node sigue siendo una herramienta de compilación.
+
 Para comparar la variante con Node y la integrada, construir ambas desde las mismas fuentes. Ejecutar `tools/measure-night.ps1` en serie con el mismo guardado y una carpeta de destino distinta para cada ejecución. El control de Node se lanza desde `wild-native.exe` con su motor instalado. La candidata se lanza desde el paquete de validación con `mini_racer.dll`. En PowerShell 7, con rutas absolutas a los informes, ejecutar
 
 ```powershell

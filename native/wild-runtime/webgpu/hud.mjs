@@ -124,6 +124,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     settleActors: actors.settle,
     actorDraws: () => module._wildActorDraws(),
     liveDraws: () => module._wildLiveDraws(),
+    beamVertices: () => module._wildBeamVertices(),
+    guardianDraws: () => module._wildGuardianDraws(),
+    vortex: visible => module._wildVortex(+visible),
     defenseVertices: () => module._wildDefenseVertices(),
     motionStats: () => ({
       sampled: module._wildMotionStat(0), starts: module._wildMotionStat(1),

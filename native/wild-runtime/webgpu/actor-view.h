@@ -1,4 +1,6 @@
 #pragma once
+#include "actor-catalog.h"
+#include "../guardian-summon.h"
 #include "../world-frame.h"
 #include "../defense-view.h"
 #include "../motion/live-hit.h"
@@ -13,14 +15,6 @@
 #include <string>
 #include <vector>
 namespace wild::webgpu {
-inline constexpr const char *actorNames[] = {
-    "youngMale", "youngFemale", "olderMale", "olderFemale", "buffalo", "hyena", "lion", "rhino", "warthog"};
-inline int actorIndex(const std::string &model) {
-    for (int i = 0; i < 9; i++)
-        if (model == actorNames[i])
-            return i;
-    return -1;
-}
 inline bool canonicalAnimalId(const std::string &id) noexcept {
     if (id.size() < 8 || id.compare(0, 7, "animal-") || id[7] == '0')
         return false;
@@ -70,7 +64,7 @@ struct ActorView {
                     const auto &species = owner.at("species").get_ref<const std::string &>();
                     const auto &phase = owner.at("phase").get_ref<const std::string &>();
                     const double since = owner.at("since").get<double>();
-                    if (!canonicalAnimalId(id) || actorIndex(species) < 4 ||
+                    if (!canonicalAnimalId(id) || !isAnimal(actorIndex(species)) ||
                         (phase != "falling" && phase != "rolling" && phase != "recovering") ||
                         !std::isfinite(since) || since < 0 || since > elapsed)
                         return false;
@@ -80,7 +74,7 @@ struct ActorView {
                 owners != state.end() ? owners->value("session", std::string{}) : std::string{};
             nextHits.clear();
             next.clear();
-            next.reserve(rows.size());
+            next.reserve(rows.size() + 1);
             ids.clear();
             ids.reserve(rows.size());
             for (const auto &row : rows) {
@@ -141,7 +135,8 @@ struct ActorView {
                     }
                 } else
                     return false;
-                if (a.id.empty() || a.clip.empty() || actorIndex(a.model) < 0)
+                if (a.id.empty() || a.clip.empty() || actorIndex(a.model) < 0 ||
+                    a.model == actorNames[guardianId])
                     return false;
                 ids.push_back(a.id);
                 const bool owned = owners != state.end() &&
@@ -173,6 +168,19 @@ struct ActorView {
             const auto published = state.find("effects");
             if (published != state.end() && !readDefenseEffects(*published, heightAt, nextEffects))
                 return false;
+            const auto gesture = state.find("gesture");
+            if (gesture != state.end()) {
+                WorldActor actor;
+                WorldEffect cast;
+                if (!readGuardianSummon(*gesture, elapsed, heightAt, true, actor, cast))
+                    return false;
+                if (!actor.id.empty()) {
+                    if (std::binary_search(ids.begin(), ids.end(), actor.id))
+                        return false;
+                    next.push_back(std::move(actor));
+                    nextEffects.push_back(std::move(cast));
+                }
+            }
             effects.swap(nextEffects);
             actors.swap(next);
             hits.swap(nextHits);

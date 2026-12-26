@@ -1,4 +1,5 @@
 #pragma once
+#include "actor-catalog.h"
 #include "../actor-assets.h"
 #include "../terrain-pipeline.h"
 #include "../actor-uniform.h"
@@ -87,7 +88,7 @@ class ActorPass {
     WGPUSampler sampler_ = nullptr;
     WGPUTextureView day_ = nullptr, night_ = nullptr, shadow_ = nullptr;
     WGPUSampler sky_ = nullptr, shadowSampler_ = nullptr;
-    std::array<std::unique_ptr<Model>, 9> models_{};
+    std::array<std::unique_ptr<Model>, std::size(actorNames)> models_{};
     std::vector<std::unique_ptr<DrawSlot>> slots_;
     WGPUBuffer liveBones_ = nullptr;
     WGPUBindGroup liveGroups_[2]{};

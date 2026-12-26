@@ -12,6 +12,7 @@
 #include "placement-plan.h"
 #include "actor-scene.h"
 #include "defense-pass.h"
+#include "vortex-pass.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -153,11 +154,27 @@ struct Screen {
     wild::webgpu::PropPass objects;
     wild::webgpu::ActorScene actors;
     wild::webgpu::DefensePass defense;
+    wild::webgpu::VortexPass vortex;
+    float cameraDistance = 38;
+#ifdef WILD_WEB_PROBE
+    unsigned beamVertices = 0;
+    bool showVortex = true;
+#endif
+    const WorldActor *vortexActor() const {
+#ifdef WILD_WEB_PROBE
+        if (!showVortex)
+            return nullptr;
+#endif
+        return actors.guardian();
+    }
     std::vector<DefenseVertex> vertices;
     bool defenseDirty = false;
     bool prepareDefense() {
         if (!defenseDirty)
             return true;
+#ifdef WILD_WEB_PROBE
+        beamVertices = 0;
+#endif
         const auto &effects = actors.effects();
         if (!effects.empty() || defense.count()) {
             struct Surface {
@@ -168,6 +185,13 @@ struct Screen {
                 }
             };
             buildDefenseGeometry(effects, Surface{*this}, vertices);
+#ifdef WILD_WEB_PROBE
+            const auto before = vertices.size();
+#endif
+            actors.beams(vertices, cameraDistance);
+#ifdef WILD_WEB_PROBE
+            beamVertices = unsigned(vertices.size() - before);
+#endif
             if (!defense.update(vertices))
                 return false;
         }
@@ -186,7 +210,11 @@ struct Screen {
                 device, format, actorVertex, actorFragment, contactVertex, contactFragment, sky.dayView(),
                 sky.nightView(), sky.skySampler(), terrain.shadowView(), terrain.shadowSampler());
         }
-        return actors.initialized && actors.install(id);
+        if (!actors.initialized || !actors.install(id))
+            return false;
+        if (id == wild::webgpu::guardianId)
+            defenseDirty = true;
+        return true;
     }
     bool propsReady = false;
     wild::webgpu::WaterPass water;
@@ -360,7 +388,8 @@ struct Screen {
                       (!propsReady || objects.encode(encoder, *scene, vp)) &&
                       actors.encode(encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); }) &&
                       (!waterReady || water.encode(encoder, *scene, vp)) &&
-                      (!defense.count() || defense.encode(encoder, *scene, vp)))));
+                      (!defense.count() || defense.encode(encoder, *scene, vp)) &&
+                      vortex.encode(encoder, vortexActor(), vp, float(w), float(h)))));
         });
         if (target)
             wgpuTextureViewRelease(target);
@@ -368,6 +397,7 @@ struct Screen {
         return drawn;
     }
     ~Screen() {
+        vortex.release();
         defense.release();
         actors.pass.release();
         objects.release();
@@ -438,6 +468,8 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
     const unsigned extra = words ? waterMaps + words * sizeof(float) : 0;
     if (bytes <= extra || !screen->loadGround(index, x, z, data.get(), bytes - extra))
         return 0;
+    if (!screen->vortex.init(screen->device, screen->format, vortexVertex, vortexFragment))
+        return 0;
     if (!screen->defense.init(screen->device, screen->format, defenseVertex, defenseFragment))
         return 0;
     screen->waterSeed = seed;
@@ -499,6 +531,12 @@ EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyP
 EMSCRIPTEN_KEEPALIVE unsigned wildMotionStat(unsigned field) {
     return screen ? screen->actors.motionStat(field) : 0;
 }
+EMSCRIPTEN_KEEPALIVE unsigned wildBeamVertices() { return screen ? screen->beamVertices : 0; }
+EMSCRIPTEN_KEEPALIVE unsigned wildGuardianDraws() { return screen ? screen->actors.guardianDraws() : 0; }
+EMSCRIPTEN_KEEPALIVE void wildVortex(int visible) {
+    if (screen)
+        screen->showVortex = visible != 0;
+}
 EMSCRIPTEN_KEEPALIVE unsigned wildDefenseVertices() { return screen ? screen->defense.count() : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildActorDraws() { return screen ? screen->actors.draws() : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildLiveDraws() { return screen ? screen->actors.liveDraws() : 0; }
@@ -516,11 +554,11 @@ EMSCRIPTEN_KEEPALIVE int wildFrameSubject(int on) {
         screen->subject[1] = shield->y + shield->radius * .55f;
         screen->subject[2] = shield->z;
     } else if (on) {
-        const auto *actor = screen->actors.target(on == 2);
+        const auto *actor = on == 4 ? screen->actors.guardian() : screen->actors.target(on == 2);
         if (!actor)
             return 0;
         screen->subject[0] = actor->x;
-        screen->subject[1] = actor->y + (on == 2 ? .35f : .85f);
+        screen->subject[1] = actor->y + (on == 4 ? 0.f : on == 2 ? .35f : .85f);
         screen->subject[2] = actor->z;
     }
     screen->closeup = on != 0;
@@ -567,6 +605,11 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             distance = 5.f;
         }
 #endif
+        if (screen->cameraDistance != distance) {
+            screen->cameraDistance = distance;
+            if (screen->actors.guardian())
+                screen->defenseDirty = true;
+        }
         if (!wild::worldView(focus[0], focus[1], focus[2], std::atan2(-x, -z),
                              std::atan2(-y, std::hypot(x, z)), distance, width, height, scene, vp))
             return 0;

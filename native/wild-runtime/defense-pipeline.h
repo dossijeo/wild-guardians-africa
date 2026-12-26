@@ -35,6 +35,12 @@ struct PipelineDescription {
         info.depth_stencil_state.enable_depth_write = false;
         info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     }
+    void vortex() noexcept {
+        info.vertex_input_state = {};
+        color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+        color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+        color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    }
     PipelineDescription(const PipelineDescription &) = delete;
     PipelineDescription &operator=(const PipelineDescription &) = delete;
 };

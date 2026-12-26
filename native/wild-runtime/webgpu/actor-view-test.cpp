@@ -63,6 +63,30 @@ int main(int argc, char **argv) {
         for (int t = 0; t < 3; t++)
             for (int k = 0; k < 10; k++)
                 f64(bytes, k == 6 || k >= 7 ? 1. : 0.);
+        J cast = state;
+        cast["gesture"] = {{"at", 9.75},
+                           {"kind", "attack"},
+                           {"origin", nullptr},
+                           {"contact", {{"x", 5}, {"y", 1}, {"z", 8}}}};
+        check(v.build(cast, bytes, height) && v.actors.size() == 4 && v.actors.back().model == "guardian" &&
+                  v.effects.back().kind == "cast-attack",
+              "gesture missing");
+        auto invalid = cast;
+        invalid["gesture"]["contact"]["x"] = "bad";
+        check(!v.build(invalid, bytes, height) && v.actors.size() == 4 &&
+                  v.effects.back().kind == "cast-attack",
+              "partial gesture publication");
+        invalid = cast;
+        invalid["actors"][0][0] = "summoned-guardian";
+        check(!v.build(invalid, bytes, height), "duplicate summon");
+        invalid = state;
+        invalid["actors"][0][1] = "guardian";
+        check(!v.build(invalid, bytes, height), "ordinary row used guardian model");
+        invalid = state;
+        invalid["impactOwners"]["rows"][0]["species"] = "guardian";
+        check(!v.build(invalid, bytes, height), "physical guardian accepted");
+        cast["gesture"]["at"] = 7.;
+        check(v.build(cast, bytes, height) && v.actors.size() == 3 && v.effects.empty(), "stale guardian");
         check(v.build(state, bytes, height), "mixed frame rejected");
         check(v.actors.size() == 3 && v.exits.size() == 1 && v.exits[0].id == "animal-3", "mixed rows/exits");
         const auto &animal = find(v, "animal-2");

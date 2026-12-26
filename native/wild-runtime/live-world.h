@@ -1,4 +1,5 @@
 #pragma once
+#include "guardian-summon.h"
 #include "world-controls.h"
 #include "defense-view.h"
 #include "world-scene.h"
@@ -234,40 +235,17 @@ class LiveWorld {
         p.torsoTilt = follow * elevation * .23f;
     }
     void summon(const Json &gesture, const WorldFrame &frame, size_t observerIndex, bool castActing) {
-        if (gesture.is_null())
-            return;
-        // Match the producer's clock before rounding shader/clip time to float.
-        const double since = elapsed - gesture.at("at").get<double>();
-        if (since < 0 || since >= 2.2)
-            return;
-        const float age = float(since);
-        const auto &contact = gesture.at("contact");
-        const auto &origin = gesture.at("origin");
-        const auto kind = gesture.at("kind").get<std::string>();
         WorldActor spirit;
-        spirit.id = "summoned-guardian";
-        spirit.model = "guardian";
-        spirit.clip = kind == "shield"     ? "Spell_Shield"
-                      : kind == "growth"   ? "Spell_Grow"
-                      : kind == "multiply" ? "Spell_Multiply"
-                                           : "Spell_Attack";
-        const float tx = contact.at("x"), tz = contact.at("z"), ty = contact.at("y");
-        // The attack carries its exact origin. A ground cast without a pointer
-        // witness places the presentation beside the confirmed contact.
-        spirit.x = origin.is_null() ? tx - 2.f : origin.at("x").get<float>();
-        spirit.z = origin.is_null() ? tz + 2.f : origin.at("z").get<float>();
-        spirit.y =
-            origin.is_null() ? frame.heightAt(spirit.x, spirit.z) + 2.25f : origin.at("y").get<float>();
-        if (!std::isfinite(spirit.y))
+        WorldEffect cast;
+        if (!readGuardianSummon(gesture, elapsed, [&](float x, float z) { return frame.heightAt(x,z); },
+                                castActing, spirit, cast))
+            throw std::runtime_error("Invalid guardian gesture");
+        if (spirit.id.empty())
             return;
-        spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
-        spirit.time = age;
-        spirit.castActing = castActing;
-        spirit.scale = 2.4f;
         if (observerIndex < after.size())
-            lookAt(after[observerIndex], spirit.x, spirit.z, age, .22f);
-        after.push_back(spirit);
-        effects.push_back({"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, age, 2.2f, tx, ty, tz});
+            lookAt(after[observerIndex], spirit.x, spirit.z, spirit.time, .22f);
+        after.push_back(std::move(spirit));
+        effects.push_back(std::move(cast));
     }
     void applyAudioEffects(const Json &j, const WorldCamera &camera) {
         if (j.contains("cues"))
