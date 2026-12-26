@@ -13,7 +13,7 @@ const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', '
   'frame_center', 'frame_top', 'frame_bottom', 'frame_left', 'frame_right',
   'frame_tl', 'frame_tr', 'frame_bl', 'frame_br', 'sheet-title', 'sheet-minus', 'sheet-plus',
   'primary', 'button', 'crew-chosen', 'crew-card', 'hud-portrait0', 'hud-portrait1',
-  'hud-portrait2', 'hud-portrait3']);
+  'hud-portrait2', 'hud-portrait3', 'hud-build-landscape', 'hud-grow-landscape', 'hud-build-portrait', 'hud-grow-portrait']);
 const items = [], seen = new Set();
 for (let i = 0; i < n; ++i) {
   const at = 20 + i * 64;

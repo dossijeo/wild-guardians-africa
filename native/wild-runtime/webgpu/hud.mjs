@@ -144,6 +144,19 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       refresh();
       if (submit) return [0,1,2,3].map(i=>module._wildHireCount(i));
     },
+    placement(tool, active, suggested, rejected) {
+      if (closed) return;
+      module._wildPlacementControls(tool === 'center' ? 1 : tool === 'plant' ? 2 : 0,
+                                    +active, +suggested, +rejected);
+      refresh();
+    },
+    groundPick(x, y, w, h) {
+      if (closed || width !== w || height !== h) return;
+      const ptr = module._wildGroundPick(x, y, w, h);
+      if (!ptr) return;
+      const view = new Float32Array(module.HEAPU8.buffer, ptr, 2);
+      return {x: view[0], z: view[1]};
+    },
     guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
     guideFlight: () => module._wildGuideFlight(),

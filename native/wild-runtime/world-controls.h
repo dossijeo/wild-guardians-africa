@@ -2,6 +2,7 @@
 #pragma once
 #include "wild-ui.h"
 #include "world-frame.h"
+#include "world-ground-pick.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
@@ -1095,55 +1096,9 @@ class WorldControls {
     }
     bool pickGround(float x, float y) { return groundAt(x, y, pointX, pointZ); }
     bool groundAt(float x, float y, float &hitX, float &hitZ) const {
-        if (!world)
-            return false;
-        struct V {
-            float x, y, z;
-        };
-        auto norm = [](V a) {
-            float n = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-            return V{a.x / n, a.y / n, a.z / n};
-        };
-        auto cross = [](V a, V b) {
-            return V{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-        };
-        const float pitch = std::clamp(camera.pitch, .08f, 1.48f),
-                    dist = std::clamp(camera.distance, 2.f, 300.f);
-        V eye{camera.x + dist * std::sin(camera.yaw) * std::cos(pitch), camera.y + dist * std::sin(pitch),
-              camera.z + dist * std::cos(camera.yaw) * std::cos(pitch)};
-        V f = norm({camera.x - eye.x, camera.y - eye.y, camera.z - eye.z}), right = norm(cross(f, {0, 1, 0})),
-          up = cross(right, f);
-        float sx = (2 * x / width - 1) * float(width) / height * std::tan(20 * pi / 180),
-              sy = (1 - 2 * y / height) * std::tan(20 * pi / 180);
-        V ray = norm(
-            {f.x + sx * right.x + sy * up.x, f.y + sx * right.y + sy * up.y, f.z + sx * right.z + sy * up.z});
-        auto height = [&](float t) {
-            float xx = eye.x + ray.x * t, zz = eye.z + ray.z * t;
-            return eye.y + ray.y * t - world->heightAt(xx, zz);
-        };
-        float last = height(0), start = 0;
-        if (!std::isfinite(last) || last < 0)
-            return false;
-        for (float t = .5f; t <= 450; t += .5f) {
-            float h = height(t);
-            if (!std::isfinite(h))
-                return false;
-            if (h <= 0) {
-                float lo = start, hi = t;
-                for (int i = 0; i < 16; i++) {
-                    float mid = (lo + hi) * .5f;
-                    if (height(mid) > 0)
-                        lo = mid;
-                    else
-                        hi = mid;
-                }
-                hitX = eye.x + ray.x * hi;
-                hitZ = eye.z + ray.z * hi;
-                return std::isfinite(hitX) && std::isfinite(hitZ);
-            }
-            start = t;
-        }
-        return false;
+        if (!world) return false;
+        return wild::pickWorldGround(camera, width, height, x, y, hitX, hitZ,
+                                     [this](float px, float pz) { return world->heightAt(px, pz); });
     }
     const LiveTarget *targetAt(float x, float y, const std::vector<LiveTarget> &targets) const {
         float pitch = std::clamp(camera.pitch, .08f, 1.48f), dist = std::clamp(camera.distance, 2.f, 300.f);

@@ -18,7 +18,23 @@ static void key(WorldControls &c, SDL_Keycode k, bool down = true) {
     e.key.key = k;
     c.event(e);
 }
+static void terrainPick() {
+    WorldCamera cam{3, 0, 4, 0, .68f, 22};
+    float x = 0, z = 0;
+    auto flat = [](float, float) { return 0.f; };
+    check(wild::pickWorldGround(cam, 1280, 720, 640, 360, x, z, flat) &&
+          std::abs(x - 3) < .001f && std::abs(z - 4) < .001f, "ground center");
+    check(wild::pickWorldGround(cam, 1280, 720, 800, 360, x, z, flat) && x > 3, "ground right");
+    check(wild::pickWorldGround(cam, 390, 844, 195, 422, x, z,
+                               [](float, float) { return 2.f; }) && z > 4, "raised terrain");
+    int calls = 0;
+    check(!wild::pickWorldGround(cam, 1280, 720, 640, 360, x, z,
+                                [&](float, float) { return ++calls == 3 ? NAN : 0.f; }), "missing tile");
+    cam.pitch = .08f;
+    check(!wild::pickWorldGround(cam, 1280, 720, 640, 0, x, z, flat), "sky");
+}
 int main() {
+    terrainPick();
     WorldFrame f;
     f.x = 10;
     f.z = -5;

@@ -53,6 +53,7 @@ function fixture() {
   return {
     input,
     win,
+    hud,
     canvas,
     hit,
     sends,
@@ -176,5 +177,51 @@ test('placement uses only the current tool and a confirmed site', async () => {
   key('Enter');
   assert.equal(f.sends.length, 2);
   assert.deepEqual(f.sends[1], {action: 'plant', crop: 0, x: 10, z: 5});
+  f.input.close();
+});
+
+test('manual voice dismissal allows terrain input without a guardian target', async () => {
+  const f = fixture();
+  const base = {day: 1, center: true, hiring: false, placed: {plants: []}, tutorial: {presentation: null}};
+  const guide = {toolKind: 'plant', target: null};
+  let active;
+  f.hud.placement = (_, enabled) => { active = enabled; };
+  f.hud.guideHit = x => active ? (x < 100 ? 5 : 6) : 3;
+  f.hud.groundPick = (x, y, w, h) => {
+    assert.deepEqual([x, y, w, h], [440, 160, 800, 400]);
+    return {x: 17.875, z: -6};
+  };
+  const emit = (event, x = 230, pointerId = 1) =>
+      f.canvas.emit(event, {button: 0, pointerId, clientX: x, clientY: 100});
+  f.input.publish(base);
+  emit('pointerdown');
+  emit('pointerup');
+  assert.deepEqual(f.sends, [{action: 'tutorialGuide', toolKind: 'plant'}]);
+  f.input.publish({...base, guide});
+  f.resolve();
+  await tick();
+  f.win.emit('keydown', {key: 'Enter'});
+  emit('pointerdown', 130);
+  emit('pointerup');
+  emit('pointerdown');
+  emit('pointercancel');
+  emit('pointerup');
+  emit('pointerdown');
+  f.input.publish(state());
+  emit('pointerup');
+  assert.equal(f.sends.length, 1);
+  f.input.publish({...base, guide});
+  emit('pointerdown');
+  emit('pointerup', 230, 2);
+  assert.equal(f.sends.length, 1);
+  emit('pointerup');
+  assert.deepEqual(f.sends[1], {action: 'plant', crop: 0, x: 17.875, z: -6});
+  f.input.publish({...base, note: 'blocked'});
+  f.resolve();
+  await tick();
+  assert.equal(active, true);
+  emit('pointerdown', 24);
+  emit('pointerup', 24);
+  assert.equal(active, false);
   f.input.close();
 });

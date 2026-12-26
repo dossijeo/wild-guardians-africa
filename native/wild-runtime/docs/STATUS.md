@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**196 · Colocación en el tutorial WebGPU.** Windows y WebGPU comparten el cálculo C++ del punto del terreno bajo el puntero. La web emplea la cámara del último cuadro dibujado, sin leer píxeles de la GPU. Construir y Cultivar admiten teclado y puntero. Si el jugador interrumpe la voz, puede elegir dónde sembrar. La campaña valida la ubicación.
+
+En Edge con WebGPU se probaron dos partidas nuevas. En inglés se cerraron las lecturas, se usó el botón de lugar recomendado para el centro y se sembró con un clic libre. En español se siguieron las indicaciones del guardián con el teclado. Ambas contrataron a cuatro personas y avanzaron el reloj tras la lectura de trabajo. Otra partida alcanzó el día 9 tras reabrir. Pasaron 31 pruebas web y seis pruebas de Windows. Se revisaron las capturas del selector y de la colocación. Queda por probar la construcción libre del centro en partida y el tacto en dispositivo físico.
+
 **195 · Guardar y continuar con V8 integrado.** En Windows se verificaron cinco pruebas de perfil, campaña directa y en hilo, reanudación e independencia del host en Ninja. Con perfiles temporales se creó un poblado, se siguió el tutorial hasta la siembra, se contrató a cuatro personas y se guardó una copia tras nueve segundos de juego. Dos sesiones nuevas reanudaron el guardado local y el importado, con el mismo estado comprobado y avance posterior. Se rechazaron duplicados de guardado, conflictos y archivos truncados. Los datos originales quedaron intactos.
 
 La prueba también pasó sobre los recursos de campaña de SDL186a con el ejecutable de pruebas actual. No se lanzó la interfaz ni se generó una distribución. El grafo de Ninja deja el host anterior fuera de la aplicación y de la compilación predeterminada. Se mantiene disponible para comparaciones explícitas. Node sigue participando en la compilación.

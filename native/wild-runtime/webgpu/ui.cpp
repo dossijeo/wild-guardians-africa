@@ -3,6 +3,7 @@
 #include "ui-pass.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
+#include "../world-ground-pick.h"
 #include "../ground-grid.h"
 #include "terrain-pass.h"
 #include "water-pass.h"
@@ -150,6 +151,9 @@ struct Screen {
     wild::webgpu::TerrainPass terrain;
     bool skyReady = false, terrainReady = false;
     float focus[3]{}, bounds[4]{};
+    WorldCamera drawnCamera{};
+    unsigned drawnWidth = 0, drawnHeight = 0;
+    float pick[2]{};
     unsigned biome = 0;
     wild::webgpu::PropPass objects;
     wild::webgpu::ActorScene actors;
@@ -632,6 +636,20 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
 EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) { return screen && screen->actors.tutorial.hire(id); }
 EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->actors.tutorial.count(i) : 0; }
+EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int suggested, int rejected) {
+    if (!screen) return;
+    auto &tutorial = screen->actors.tutorial;
+    tutorial.placement(tool, active, suggested, rejected);
+    if (!active && tool) tutorial.goal.reset();
+}
+EMSCRIPTEN_KEEPALIVE const float *wildGroundPick(float x, float y, unsigned width, unsigned height) {
+    if (!screen || !screen->terrainReady || width != screen->drawnWidth || height != screen->drawnHeight ||
+        x < 0 || y < 0 || x >= width || y >= height || screen->actors.tutorial.hit(x,y) != 6)
+        return nullptr;
+    auto &s = *screen;
+    return wild::pickWorldGround(s.drawnCamera, width, height, x, y, s.pick[0], s.pick[1],
+                                  [&s](float gx,float gz){ return s.heightAt(gx,gz); }) ? s.pick : nullptr;
+}
 EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) {
     return screen ? screen->actors.tutorial.hit(x, y) : 0;
 }
@@ -660,6 +678,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
         !std::isfinite(time))
         return 0;
+    screen->drawnWidth = screen->drawnHeight = 0;
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);
     float vp[16];
@@ -710,8 +729,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 screen->flightAge,screen->flightAge,false,
                 [](float gx,float gz){ return screen->heightAt(gx,gz); });
         }
-        if (!wild::worldView(focus[0], focus[1], focus[2], std::atan2(-x, -z),
-                             std::atan2(-y, std::hypot(x, z)), distance, width, height, scene, vp))
+        const WorldCamera cam{focus[0], focus[1], focus[2], std::atan2(-x, -z),
+                              std::atan2(-y, std::hypot(x, z)), distance};
+        screen->drawnCamera = cam;
+        if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
             return 0;
         scene.visual[0] = float(time);
         if (screen->shadowsReady)
@@ -741,8 +762,11 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->guideTime = float((now - screen->guideStart) * .001);
     } else
         screen->guideStart = -1;
-    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
-                          screen->terrainReady ? vp : nullptr);
+    if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
+                        screen->terrainReady ? vp : nullptr)) return 0;
+    screen->drawnWidth = width;
+    screen->drawnHeight = height;
+    return 1;
 }
 EMSCRIPTEN_KEEPALIVE void wildClose() {
     upload.reset();
