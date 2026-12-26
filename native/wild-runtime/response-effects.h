@@ -144,6 +144,11 @@ class ResponseEffects {
                 if (tutorial.contains("value") && !tutorial.at("value").is_null())
                     events.push_back({{"type", "tutorialResult"}, {"value", tutorial.at("value")}});
             }
+            if (reply.contains("music")) {
+                const auto &music = reply.at("music");
+                if (!music.is_object()) return Status::invalid;
+                events.push_back({{"type", "music"}, {"value", music}});
+            }
             if (reply.contains("cues")) {
                 const auto &cues = reply.at("cues");
                 if (!cues.is_array())

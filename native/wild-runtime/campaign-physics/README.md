@@ -117,6 +117,29 @@ Solo el hilo de sesión lee el transporte. Consume una vez la parte binaria de c
 
 La primera prueba SDL suspende el dibujo 300 ms cuando ambos cuerpos están activos. Exige avance del contador de recibos y del tiempo consumido. La segunda mide otra ejecución desde el mismo guardado hasta la contratación. La prueba de golpes sucesivos exige dos marcas de impacto distintas sobre la misma bestia, rechazo de un objetivo inválido y avance tras la recuperación.
 
+## Aplicación jugable aislada
+
+El objetivo opcional `wild-campaign-package` monta el juego SDL3 completo con el anfitrión anterior en una carpeta nueva. Requiere el mismo árbol de compilación de Windows, recursos y WASM. El perfil de esta aplicación es privado. Para repetir el empaquetado elige otra ruta vacía aún sin crear. El ejecutable `wild-native` y su carpeta de campaña conservan la configuración de referencia.
+
+```powershell
+$app = Join-Path (Split-Path $native) ("campaign-" + [guid]::NewGuid())
+cmake -S . -B "$native" "-DWILD_CAMPAIGN_WASM_DIR=$wasm" "-DWILD_CAMPAIGN_APP_DIR=$app"
+cmake --build "$native" --config Release --target wild-campaign-package
+& "$app/wild-campaign-app.exe"
+```
+
+El ejecutable busca el anfitrión Node, los módulos de física y los bancos de movimiento dentro de la carpeta de la aplicación. La campaña avanza en su propio reloj. Cada publicación lleva poses físicas por el canal binario y las salidas recientes se conservan hasta 300 ms de simulación para cubrir vistas omitidas o bancos pendientes de carga. El renderizador consume estas poses directamente. La música se entrega por el canal ordenado de eventos, separado de las vistas que se pueden reemplazar.
+
+Para comprobar el arranque en una consola nueva y continuar una incursión guardada se puede usar el perfil automático y la prueba de recibos. `raid-motion.json` se genera con el objetivo `wild-raid-view-test`. El test de campaña abre el mismo guardado en un proceso nuevo tras el derribo y la recuperación, y exige que ambas ramas lleguen al amanecer. La prueba de arranque comprueba la primera línea del tutorial.
+
+```powershell
+$env:WG_NATIVE_TUTORIAL = '1'
+$env:SDL_AUDIO_DRIVER = 'dummy'
+& "$app/wild-campaign-app.exe" --smoke-opening
+& "$app/wild-campaign-app.exe" --smoke-opening-skip
+& "$app/engine/node.exe" campaign-physics/receipt-night.cjs "$app/engine" "$app/motion-packs" "$native/raid-motion.json"
+```
+
 ## Paso compartido de los cuerpos dinámicos
 
 El anfitrión admite los golpes antes de entregar juntos los actores activos a Wild Physics. Cada uno conserva su hora de entrada, su terreno y su postura. La llamada acumula la deuda de simulación y consume primero los pasos más antiguos. Antes de integrar cada paso de 1/60 s, los actores que van a avanzar juntos en caída o rodadura se comparan por sus cajas envolventes. Entre partes de actores diferentes se aproximan los volúmenes por cápsulas orientadas. Los contactos aplican impulsos normales y de rozamiento con respuesta angular. La separación se corrige con velocidad limitada para conservar las articulaciones. Después actúan las restricciones habituales del terreno y las articulaciones.

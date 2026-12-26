@@ -384,11 +384,18 @@ int main() {
                   "forbidden envelope");
             check(!o.command(1, {{"action", "hire"}}) &&
                       !o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 8}}) &&
-                      !o.command(1, {{"action", "tutorialDismiss"}}),
+                      !o.command(1, {{"action", "tutorialDismiss"}}) &&
+                      !o.command(1, {{"action", "cinematicStart"}, {"act", 0}}) &&
+                      !o.command(1, {{"action", "cinematicStart"}, {"act", 1.5}}) &&
+                      !o.command(1, {{"action", "cinematicFinish"}, {"act", 11}}) &&
+                      !o.command(1, {{"action", "continuePostgame"}, {"act", 1}}),
                   "malformed input");
             J commands = J::array({J{{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}},
                                    J{{"action", "hire"}, {"crew", J::array({1, 0, 0, 1})}},
                                    J{{"action", "recommended"}},
+                                   J{{"action", "cinematicStart"}, {"act", 1}},
+                                   J{{"action", "cinematicFinish"}, {"act", 10}},
+                                   J{{"action", "continuePostgame"}},
                                    J{{"action", "tutorialDismiss"}, {"messageId", "basic"}},
                                    J{{"action", "tutorialSkip"},
                                      {"messageId", "basic.introduction"},
@@ -406,7 +413,7 @@ int main() {
                       "command identity");
                 check(q.ack(20, b->sequence), "command ack");
             }
-            check(!o.command(6, {{"action", "save"}}), "stale command id");
+            check(!o.command(commands.size(), {{"action", "save"}}), "stale command id");
             o.close();
         }
         {

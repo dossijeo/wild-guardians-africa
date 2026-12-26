@@ -158,7 +158,8 @@ class PausedCampaign {
         if (d == D::invalid || d == D::uncertain || d == D::closed)
             throw std::runtime_error("Campaign dispatch failed");
     }
-    void poll(SessionSound &sound, float x, float z) {
+    void musicSink(SessionDelivery::MusicSink sink) { delivery_.musicSink(std::move(sink)); }
+    template <class AudioSink> void poll(AudioSink &sound, float x, float z) {
         notice.reset();
         auto status = thread_->status();
         if (status.phase == Thread::Phase::Starting)

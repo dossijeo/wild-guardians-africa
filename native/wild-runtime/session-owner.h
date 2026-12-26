@@ -472,7 +472,7 @@ template <class Transport> class SessionOwner {
             return {};
     }
     bool publishView(Json &view, std::shared_ptr<const wild::campaign::FrameBody> body = {}) {
-        for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
+        for (auto field : {"save", "cues", "music", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
             view.erase(field);
         return visual_.publish(session_, sequence_, view.dump(), std::move(body));
@@ -481,6 +481,11 @@ template <class Transport> class SessionOwner {
         if (!j.is_object() || !j.contains("action") || !j.at("action").is_string() || j.dump().size() > 8192)
             return false;
         const auto a = j.at("action").get<std::string>();
+        if (a == "continuePostgame")
+            return j.size() == 1;
+        if (a == "cinematicStart" || a == "cinematicFinish")
+            return j.size() == 2 && j.contains("act") && j.at("act").is_number_integer() &&
+                   j.at("act") >= 1 && j.at("act") <= 10;
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
             a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
             a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&

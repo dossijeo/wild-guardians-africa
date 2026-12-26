@@ -2,6 +2,7 @@
 #include "thread-tutorial-controller.h"
 #include "audio-effects-consumer.h"
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 
@@ -15,6 +16,8 @@ class SessionDelivery {
         if (!session)
             throw std::invalid_argument("delivery session");
     }
+    using MusicSink = std::function<void(const nlohmann::json &, std::uint64_t)>;
+    void musicSink(MusicSink sink) { musicSink_ = std::move(sink); }
     std::optional<TutorialEffectsConsumer::Outcome> takeOutcome() {
         return source_ || failed_ ? std::nullopt : tutorial_.takeOutcome();
     }
@@ -62,6 +65,13 @@ class SessionDelivery {
                 failed_ = true;
                 return Status::error;
             }
+            if (!musicDone_) {
+                // Mark before invocation: a throwing consumer may have committed.
+                musicDone_ = true;
+                for (const auto &event : batch->events)
+                    if (event.at("type") == "music" && musicSink_)
+                        musicSink_(event.at("value"), session_);
+            }
             if (!audioDone_) {
                 const auto r = audio_.apply(*batch, listenerX, listenerZ, sound);
                 if (r.status != AudioEffectsConsumer::Status::applied) {
@@ -90,7 +100,7 @@ class SessionDelivery {
                 if (type == "sessionClosed")
                     closing = true;
                 if (type != "advanceAck" && type != "cue" && type != "waterAudio" && type != "sowAudio" &&
-                    type != "harvestAudio")
+                    type != "harvestAudio" && type != "music")
                     canContinue_ = false;
             }
             const auto sequence = batch->sequence;
@@ -98,7 +108,7 @@ class SessionDelivery {
                 failed_ = true;
                 return Status::error;
             }
-            audioDone_ = tutorialDone_ = false;
+            audioDone_ = tutorialDone_ = musicDone_ = false;
             source_ = nullptr;
             if (closing) {
                 terminal_ = true;
@@ -117,6 +127,7 @@ class SessionDelivery {
     ThreadTutorialController &tutorial_;
     AudioEffectsConsumer &audio_;
     const ResponseEffects *source_ = nullptr;
-    bool audioDone_ = false, tutorialDone_ = false;
+    MusicSink musicSink_;
+    bool musicDone_ = false, audioDone_ = false, tutorialDone_ = false;
     bool failed_ = false, terminal_ = false, canContinue_ = false;
 };

@@ -8,7 +8,7 @@
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
 #include "motion/impact-packs.h"
 #endif
 #endif
@@ -35,7 +35,7 @@ class WorldView {
     unsigned uploadPolls = 0;
     WorldControls controls;
     bool introDrawn = false;
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
     wild::motion::ImpactPlayback impact;
     bool impactPacks = false;
 #endif
@@ -45,6 +45,9 @@ class WorldView {
     wild::motion::AnimalBank animalBank;
     std::unique_ptr<wild::motion::AnimalDraw> animalDraw;
     bool animalWarning = false, firstAnimal = false;
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+    std::vector<wild::campaign::ExitView> pendingExits_;
+#endif
 #endif
     BackgroundJob<std::unique_ptr<WorldAmbient>> soundReader;
     std::unique_ptr<WorldAmbient> ambient;
@@ -141,7 +144,9 @@ class WorldView {
     bool ready() const { return bool(frame); }
 #ifdef WILD_RAID_VIEW_TEST
     friend struct RaidViewProbe;
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
     auto impactStats() const { return impact.stats; }
+#endif
 #endif
 #ifdef WILD_GAMEPLAY_MUSIC
     void prepareMusic() {
@@ -188,7 +193,7 @@ class WorldView {
                 }
             }
             if (present && motion.is_absolute()) result->nativeMotion = motion;
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1")
                 result->impactPacks = present && wild::motion::impactPacksAvailable(motion);
 #endif
@@ -228,7 +233,7 @@ class WorldView {
             }
 #ifdef WILD_NATIVE_ANIMALS
             nativeMotion = std::move(result->nativeMotion);
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             impactPacks = result->impactPacks;
 #endif
 #endif
@@ -257,11 +262,20 @@ class WorldView {
         frame = std::move(pendingFrame);
     }
     void open(Campaign snapshot, Preferences settings, bool fresh, const Profile &profile) {
+#if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
+        pendingExits_.clear();
+        if (animalDraw) animalDraw->exits.clear();
+#endif
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
         live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live, fresh);
 #ifdef WILD_NATIVE_ANIMALS
+#ifdef WILD_CAMPAIGN_FRAMES
+        if (nativeMotion.empty())
+            throw std::runtime_error("Campaign motion packs missing");
+        const auto &directory = nativeMotion;
+#else
         const auto *configured = SDL_getenv("WG_NATIVE_MOTION_DIR");
         std::filesystem::path directory;
         if (configured && *configured) {
@@ -273,11 +287,12 @@ class WorldView {
                 }
             }
         } else directory = nativeMotion;
+#endif
         if (!directory.empty()) {
             animalBank.open(directory);
             animalDraw = std::make_unique<wild::motion::AnimalDraw>();
             live.enableNativeAnimals(true);
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1") {
                 if (impactPacks && directory == nativeMotion) {
                     impact.open(directory);
@@ -288,7 +303,7 @@ class WorldView {
                 }
             }
 #endif
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) && defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             const auto *flag = SDL_getenv("WG_RAID_IMPACT_TEST");
             if (flag && std::string_view(flag) == "1") {
                 const auto *packs = SDL_getenv("WG_RAID_IMPACT_ASSETS");
@@ -347,7 +362,7 @@ class WorldView {
         soundReader.shutdown();
 #ifdef WILD_NATIVE_ANIMALS
         animalBank.shutdown();
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.shutdown();
 #endif
 #endif
@@ -373,9 +388,12 @@ class WorldView {
         ambient.reset();
         live.close();
 #ifdef WILD_NATIVE_ANIMALS
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.close();
         impactPacks = false;
+#endif
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+        pendingExits_.clear();
 #endif
         animalDraw.reset();
         animalBank.close();
@@ -437,22 +455,43 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
-#if defined(WILD_RAID_VIEW_TEST) && defined(WILD_NATIVE_ANIMALS)
+#if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
         if (animalDraw) {
-            for (const auto &exit : live.takeCampaignExits()) {
-                const auto &actors = live.actors();
+            // LiveWorld owns session/body deduplication. Retain the short exit
+            // while its ordinary sampler is still loading, without retaining pipe views.
+            for (auto &exit : live.takeCampaignExits()) {
+                auto old = std::find_if(pendingExits_.begin(), pendingExits_.end(),
+                                        [&](const auto &p) { return p.id == exit.id; });
+                if (old != pendingExits_.end()) {
+                    if (exit.at > old->at) *old = std::move(exit);
+                } else if (pendingExits_.size() < 128) pendingExits_.push_back(std::move(exit));
+                else SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Too many pending campaign exits");
+            }
+            const auto &actors = live.actors();
+            const auto &hits = live.animalHits();
+            const double now = live.animalElapsed();
+            for (auto it = pendingExits_.begin(); it != pendingExits_.end();) {
                 const auto found = std::find_if(actors.begin(), actors.end(), [&](const auto &a) {
-                    return a.sampleId && a.id == exit.id && a.model == exit.species;
+                    return a.sampleId && a.id == it->id && a.model == it->species;
                 });
-                if (found != actors.end()) {
-                    const auto &t = exit.transforms;
-                    animalDraw->exits.start(found->sampleId, animalBank.share(exit.species),
-                                            {t[0], t[1], t.data() + 2, t.size() - 2}, exit.at);
+                const bool expired = !std::isfinite(now) || now - it->at >= .30;
+                const bool hit = found != actors.end() && std::any_of(hits.begin(), hits.end(),
+                    [&](const auto &h) { return h.id == found->sampleId && h.hit.at >= it->at; });
+                if (found == actors.end() || expired || hit || it->transforms.size() < 3) {
+                    it = pendingExits_.erase(it);
+                    continue;
                 }
+                const auto motion = animalBank.share(it->species);
+                if (!motion) { ++it; continue; }
+                const auto &t = it->transforms;
+                if (!animalDraw->exits.start(found->sampleId, motion,
+                                              {t[0], t[1], t.data() + 2, t.size() - 2}, it->at))
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot start campaign exit");
+                it = pendingExits_.erase(it);
             }
         }
 #endif
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.advance(*frame, animalBank);
 #endif
 #ifdef WILD_GAMEPLAY_MUSIC
@@ -546,7 +585,7 @@ class WorldView {
                     renderer.tutorialFace(*sample);
 #endif
         }
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         const auto &actors = impact.project(live.actors(), *frame);
 #else
         const auto &actors = live.actors();
@@ -558,7 +597,7 @@ class WorldView {
             if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
                 const wild::motion::ActorPalette *physical = nullptr;
                 std::size_t count = 0;
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
                 physical = impact.poses();
                 count = impact.size();
 #endif
@@ -585,7 +624,7 @@ class WorldView {
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))
             return false;
-#ifdef WILD_NATIVE_IMPACTS
+#if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.accepted(palettes);
 #endif
         if (reveal.moving())

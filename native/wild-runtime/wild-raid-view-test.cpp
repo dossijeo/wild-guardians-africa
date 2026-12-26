@@ -926,6 +926,13 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         throw std::runtime_error("Impact did not complete before timeout");
     }
     if (musicRun) {
+        if (campaignFrames && RaidViewProbe::session(view).validationStatus()) {
+            auto &controls = RaidViewProbe::controlsFor(view);
+            if (!controls.live.paused)
+                throw std::runtime_error("Expected a paused music validation session");
+            controls.action = "pause";
+            RaidViewProbe::sendAction(view);
+        }
         RaidViewProbe::scoreToDawn(view);
         return;
     }

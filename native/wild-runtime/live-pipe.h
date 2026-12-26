@@ -4,7 +4,7 @@
 #include <string>
 #include <stdexcept>
 #include <algorithm>
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
 #include "campaign-physics/frame-reader.h"
 #include "campaign-physics/frame-session.h"
 #endif
@@ -12,7 +12,7 @@
 // Private local pipe. One outstanding command at a time; the UI and the GPU
 // never wait for the simulation to advance, prepare a route or return a save.
 class LivePipe {
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     wild::campaign::FrameReader reader_;
     bool framed_ = false;
 #endif
@@ -41,11 +41,15 @@ class LivePipe {
     }
 
   public:
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     wild::campaign::FrameSession frames;
     static bool useCampaignFrames() noexcept {
+#ifdef WILD_RAID_VIEW_TEST
         const auto *dir = SDL_getenv("WG_CAMPAIGN_ENGINE");
         return dir && *dir;
+#else
+        return true;
+#endif
     }
     bool framed() const noexcept { return framed_; }
     // Called only by SessionOwner, on the thread that drained this reply.
@@ -71,7 +75,7 @@ class LivePipe {
             }
             SDL_DestroyProcess(host);
         }
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         reader_.reset();
         frames = {};
         framed_ = false;
@@ -92,10 +96,22 @@ class LivePipe {
             fail("Missing application path");
         auto base = std::filesystem::u8path(path) / "engine";
         const auto exe = (base / "node.exe").u8string();
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         framed_ = useCampaignFrames();
+#ifdef WILD_RAID_VIEW_TEST
         if (framed_)
             base = std::filesystem::u8path(SDL_getenv("WG_CAMPAIGN_ENGINE"));
+#endif
+#endif
+#if defined(WILD_CAMPAIGN_FRAMES) && !defined(WILD_RAID_VIEW_TEST)
+        const auto motion = std::filesystem::u8path(path) / "motion-packs";
+        if (!std::filesystem::is_regular_file(base / "node.exe") ||
+            !std::filesystem::is_regular_file(base / "campaign.cjs") ||
+            !std::filesystem::is_regular_file(base / "wild-campaign-physics.mjs") ||
+            !std::filesystem::is_regular_file(base / "wild-campaign-physics.wasm") ||
+            !std::filesystem::is_directory(motion))
+            fail("Missing local campaign engine or physics resources");
+        const auto enginePath = base.u8string(), motionPath = motion.u8string();
 #endif
         const auto app = (base / "campaign.cjs").u8string();
         const char *args[] = {exe.c_str(), "--no-warnings", app.c_str(), nullptr};
@@ -104,10 +120,17 @@ class LivePipe {
             fail("Cannot create session environment");
         for (const char *key : {"NODE_OPTIONS", "NODE_PATH", "NODE_V8_COVERAGE", "NODE_REDIRECT_WARNINGS"})
             SDL_UnsetEnvironmentVariable(env, key);
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         if (framed_ && !SDL_SetEnvironmentVariable(env, "WG_CAMPAIGN_FRAMES", "1", true)) {
             SDL_DestroyEnvironment(env);
             fail("Cannot select campaign frame protocol");
+        }
+#endif
+#if defined(WILD_CAMPAIGN_FRAMES) && !defined(WILD_RAID_VIEW_TEST)
+        if (!SDL_SetEnvironmentVariable(env, "WG_CAMPAIGN_PHYSICS", enginePath.c_str(), true) ||
+            !SDL_SetEnvironmentVariable(env, "WG_MOTION_PACKS", motionPath.c_str(), true)) {
+            SDL_DestroyEnvironment(env);
+            fail("Cannot configure local campaign physics resources");
         }
 #endif
         const auto p = SDL_CreateProperties();
@@ -128,7 +151,7 @@ class LivePipe {
     void send(std::string text) {
         if (!host || busy() || text.size() > limit || text.find('\n') != std::string::npos)
             throw std::runtime_error("Invalid campaign request");
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         if (framed_)
             reader_.reset();
 #endif
@@ -140,7 +163,7 @@ class LivePipe {
         // A short write or NOT_READY leaves the exact remainder for the next poll.
         writePending(1);
     }
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     void decodeFrame(const nlohmann::json &reply) {
         if (framed_ && !reply.contains("error"))
             frames.accept(reply, reader_.binary());
@@ -160,7 +183,7 @@ class LivePipe {
                     return false;
                 fail("Campaign engine output closed");
             }
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
             if (framed_) {
                 if (!reader_.append(data, count))
                     fail("Invalid campaign output frame");

@@ -1,6 +1,6 @@
 #pragma once
 #include "animal-bank.h"
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
 #include "campaign-exits.h"
 #endif
 #include "beast-acting.h"
@@ -50,7 +50,7 @@ class AnimalDraw {
     }
 
   public:
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     CampaignExits exits;
 #endif
     AnimalDraw() = default;
@@ -62,7 +62,7 @@ class AnimalDraw {
                  const std::vector<LiveHit> &hits = {}, double elapsed = 0,
                  const ActorPalette *physical = nullptr, std::size_t count = 0) {
         resetFrame();
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         exits.beginFrame();
 #endif
         auto fail = [&]() noexcept {
@@ -219,7 +219,7 @@ class AnimalDraw {
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
             std::array<JointMatrix,maxJoints> copy;
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
             if (hit)
                 exits.onHit(actor.sampleId, hit->hit.at);
             if (const auto mixed = exits.sample(actor.sampleId, sampler->launchPose(), elapsed); mixed.data) {
@@ -280,7 +280,7 @@ class AnimalDraw {
         }
         if (batch_.size() && !rows_.valid(source))
             return fail();
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         exits.endFrame();
 #endif
         return !bank.failed();
@@ -288,7 +288,7 @@ class AnimalDraw {
     const PaletteBatch *batch() const noexcept { return batch_.size() ? &batch_ : nullptr; }
     const SampleRows *rows() const noexcept { return batch_.size() ? &rows_ : nullptr; }
     void clear() noexcept {
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         exits.clear();
 #endif
         resetFrame();

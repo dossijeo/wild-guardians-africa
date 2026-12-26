@@ -1,5 +1,6 @@
 #pragma once
 #include "animal-motion.h"
+#include "../physics/ragdoll.h"
 #include "exit-blend.h"
 #include <array>
 #include <cmath>

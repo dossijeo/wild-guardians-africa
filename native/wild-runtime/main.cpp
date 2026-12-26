@@ -226,7 +226,7 @@ struct App {
     }
     void configure() {
         if (!automated) {
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#if defined(WILD_VALIDATION_PROFILE_ONLY) || defined(WILD_CAMPAIGN_FRAMES)
             // A validation executable never falls back to the player's profile,
             // even if WG_NATIVE_PROFILE is set or the stage was not prepared.
             const char *base = SDL_GetBasePath();

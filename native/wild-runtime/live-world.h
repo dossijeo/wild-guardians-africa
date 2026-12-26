@@ -32,7 +32,7 @@ class LiveWorld {
     using Json = nlohmann::json;
     std::unique_ptr<LivePipe> pipe = std::make_unique<LivePipe>();
     AsyncStart<LivePipe> starter;
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     bool threadedFrames_ = false;
     std::shared_ptr<const wild::campaign::FrameBody> projectedBody_;
     std::vector<wild::campaign::ExitView> projectedExits_;
@@ -524,7 +524,7 @@ class LiveWorld {
                 }
             }
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
             // The navigation owner may shorten a physical displacement. Use
             // the accepted XZ and only the vertical origin from the solver.
             if (!actor.sampleId && actor.id.rfind("animal-", 0) == 0) {
@@ -750,13 +750,38 @@ class LiveWorld {
     bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
         auto &h = controls.live;
         auto &s = *testing;
-        s.poll(sound, controls.camera.x, controls.camera.z);
+        // Handle the music baseline before its alert/retreat cues. The mixer
+        // decides at the end of the frame whether those effects are still needed.
+        struct Sink {
+            SessionSound &sound;
+            GameplayMusicInbox &score;
+            void cue(const std::string &name) {
+                if (!score.defer(name))
+                    sound.cue(name);
+            }
+            void field(const std::string &kind, const std::string &worker, const std::string &task,
+                       const std::string &target, float gain) {
+                sound.field(kind, worker, task, target, gain);
+            }
+            void close() { sound.close(); }
+        } sink{sound, score};
+        s.poll(sink, controls.camera.x, controls.camera.z);
         bool changed = projectPublished(game, frame, controls, s.views, s.views.read(s.id), s.id);
         if (!s.clockEnabled())
             h.paused = true;
         if (s.notice) {
             const auto &n = *s.notice;
-            if (n.action == "save") {
+            if (n.action == "cinematicStart") {
+                if (n.note.empty())
+                    moviePlaying = true;
+                else
+                    pendingMovie = 0;
+            } else if (n.action == "cinematicFinish") {
+                pendingMovie = 0;
+            } else if (n.action == "continuePostgame" && n.note.empty() && s.results().result().is_null()) {
+                stopped = h.paused = false;
+                h.message.clear();
+            } else if (n.action == "save") {
                 using R = SessionResults::SaveResult;
                 if (n.save == R::written) {
                     message(h, "Copia guardada en Continuar", "Copy saved in Continue");
@@ -781,16 +806,24 @@ class LiveWorld {
         if (h.active) {
             h.busy = s.busy() || s.waitingView(projectedSequence);
             h.hiring = s.results().hiring();
-            finishReply(h, s.results().pauses(), s.results().result());
+            const auto &result = s.results().result();
+            h.outcome = result == "victory" ? 1 : result == "defeat" ? -1 : 0;
+            finishReply(h, s.results().pauses(), result);
+            if (!pendingMovie && !h.busy && score.frame.dueCinematicAct &&
+                (!s.notice || s.notice->action != "cinematicStart")) {
+                pendingMovie = score.frame.dueCinematicAct;
+                s.queue({{"action", "cinematicStart"}, {"act", pendingMovie}});
+                h.busy = true;
+            }
             const auto tool = controls.guideTool();
             const bool eligible = tutorialEnabled && !h.hiring && !h.raid && game.day == 1 &&
                                   (tool == "center" ? !h.center : h.center);
             s.tutorial.tool(eligible ? tool : "");
-            if (!stopped)
+            if (!stopped || s.busy())
                 s.dispatch();
         }
         // Narration can continue over gameplay. Only actual pause reasons block the clock.
-        s.syncClock(applicationSuspended || !h.active || stopped || h.paused || info || h.hiring ||
+        s.syncClock(applicationSuspended || !h.active || stopped || pendingMovie || h.paused || info || h.hiring ||
                         authorityPaused || controls.bloqueaReloj(),
                     h.speed);
         interpolatePublished(frame, info || h.paused || authorityPaused ? 0 : dt);
@@ -824,7 +857,7 @@ class LiveWorld {
 #ifdef WILD_NATIVE_IMPACTS
     void enableImpacts(wild::motion::ImpactPlayback &preview) { impactPlayback = &preview; }
 #endif
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     std::vector<wild::campaign::ExitView> takeCampaignExits() {
         if (threadedFrames_)
             return std::exchange(projectedExits_, {});
@@ -849,7 +882,13 @@ class LiveWorld {
         if (!moviePlaying) return;
         moviePlaying = false;
         h.busy = true;
-        try { send({{"action","cinematicFinish"},{"act",pendingMovie}}); }
+        try {
+            Json command = {{"action","cinematicFinish"},{"act",pendingMovie}};
+            if (testing)
+                testing->queue(std::move(command));
+            else
+                send(std::move(command));
+        }
         catch (const std::exception &e) { pendingMovie = 0; fail(h, e); }
     }
     TutorialPresentation reading;
@@ -877,7 +916,7 @@ class LiveWorld {
             workerSpan = 0;
             countVillageUnits(frame);
         }
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         if (threadedFrames_) {
             if (session != projectedSession)
                 projectedBody_.reset();
@@ -939,7 +978,7 @@ class LiveWorld {
         water.reset();
     }
     void close() {
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         threadedFrames_ = false;
         projectedBody_.reset();
         projectedExits_.clear();
@@ -1043,7 +1082,10 @@ class LiveWorld {
             if (stopped) {
                 if (action == "continuePostgame" && h.outcome == 1 && !pipe->busy()) {
                     h.busy = true;
-                    send({{"action", "continuePostgame"}});
+                    if (testing)
+                        testing->queue({{"action", "continuePostgame"}});
+                    else
+                        send({{"action", "continuePostgame"}});
                 }
                 return;
             }
@@ -1070,7 +1112,7 @@ class LiveWorld {
                     request["tutorial"] = {
                         {"enabled", true}, {"seen", seen}, {"language", english ? "en" : "es"}};
                 }
-#ifdef WILD_VALIDATION_PROFILE_ONLY
+#if defined(WILD_VALIDATION_PROFILE_ONLY) || defined(WILD_CAMPAIGN_FRAMES)
                 constexpr bool privateProfile = true;
 #else
                 constexpr bool privateProfile = false;
@@ -1102,24 +1144,39 @@ class LiveWorld {
                     request["impactMetadataOnly"] = 1;
                 }
 #endif
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
                 if (LivePipe::useCampaignFrames()) {
                     threadedFrames_ = selection.threaded;
-                    if (!nativeAnimals || impactPlayback)
+                    if (!nativeAnimals
+#ifdef WILD_NATIVE_IMPACTS
+                        || impactPlayback
+#endif
+                    )
                         throw std::runtime_error("Campaign frames require one simulation owner");
                     request["traceImpact"] = 1;
                     request["impactMetadataOnly"] = 1;
                 }
 #endif
+#ifdef WILD_GAMEPLAY_MUSIC
+                request["musicEvents"] = 1;
+#endif
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);
+#ifdef WILD_GAMEPLAY_MUSIC
+                    testing->musicSink([this](const Json &publication, uint64_t session) {
+                        if (session == sessionSerial)
+                            score.accept(publication, session);
+                    });
+#endif
+                    // The owner starts paused until the first confirmed view and pause reasons arrive.
+#ifndef WILD_CAMPAIGN_FRAMES
                     h.paused = true;
+#endif
                     return;
                 }
 #ifdef WILD_GAMEPLAY_MUSIC
                 ++sessionSerial;
-                request["musicEvents"] = 1;
 #endif
                 const auto dispatch = SDL_GetTicksNS();
                 requestNs = dispatch - started;
@@ -1223,7 +1280,7 @@ class LiveWorld {
             std::string response;
             if (pipe->poll(response)) {
                 const auto reply = Json::parse(response);
-#ifdef WILD_RAID_VIEW_TEST
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
                 pipe->decodeFrame(reply);
 #endif
                 if (sent == "tutorialGuide" && issuedGuide) {

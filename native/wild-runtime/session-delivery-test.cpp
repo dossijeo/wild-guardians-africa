@@ -51,6 +51,8 @@ int main() {
             ThreadTutorialController t(7, lang, reading, flow);
             AudioEffectsConsumer a(7);
             D delivery(7, t, a);
+            int musicCalls = 0;
+            delivery.musicSink([&](const J &m, std::uint64_t id) { check(id == 7 && m.at("sequence") == 1, "music payload"); ++musicCalls; });
             Sound sound;
             Results results;
             bool profileFail = true;
@@ -64,6 +66,7 @@ int main() {
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::empty, "empty");
             J intro = {
                 {"hiring", false},
+                {"music", {{"sequence", 1}, {"facts", J::array()}}},
                 {"cues", J::array({"hello"})},
                 {"save", std::string(1024 * 1024, 'x')},
                 {"tutorial",
@@ -72,14 +75,14 @@ int main() {
                   {"profileRecords", J::array({"intro"})}}}};
             check(q.submit(7, 1, "cmd:1", "save", intro) == Q::Status::accepted, "submit");
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && sound.cues == 1 &&
-                      profiles == 0 && results.attempts == 0,
+                      profiles == 0 && results.attempts == 0 && musicCalls == 1,
                   "profile retry");
             profileFail = false;
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && profiles == 1 &&
                       results.attempts == 1,
                   "result retry");
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::retry && profiles == 1 &&
-                      sound.cues == 1 && results.attempts == 2,
+                      sound.cues == 1 && results.attempts == 2 && musicCalls == 1,
                   "no repeated effects");
             results.reject = false;
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::ready && q.pending() == 0 &&
@@ -126,6 +129,8 @@ int main() {
             ThreadTutorialController controller(6, "es", reading, flow);
             AudioEffectsConsumer audio(6);
             D delivery(6, controller, audio);
+            int musicCalls = 0;
+            delivery.musicSink([&](const J &m, std::uint64_t id) { check(id == 7 && m.at("sequence") == 1, "music payload"); ++musicCalls; });
             Sound sound;
             Results results;
             for (auto *q : {&first, &other})
@@ -146,6 +151,8 @@ int main() {
             ThreadTutorialController t(7, "en", reading, flow);
             AudioEffectsConsumer a(7);
             D delivery(7, t, a);
+            int musicCalls = 0;
+            delivery.musicSink([&](const J &m, std::uint64_t id) { check(id == 7 && m.at("sequence") == 1, "music payload"); ++musicCalls; });
             Sound sound;
             Results results;
             results.reject = false;
