@@ -478,3 +478,36 @@ endif()
 
 # Derive the isolated campaign app after all runtime features are configured.
 include(campaign-physics/campaign-stage.cmake)
+
+# With the embedded host, the older executable is an explicit comparison
+# target. A focused test of the embedded host must not stage the Node app.
+if(WILD_V8_ROOT AND TARGET wild-campaign-app)
+  set(_wild_legacy_targets wild-native)
+  get_property(_wild_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_target IN LISTS _wild_targets)
+    get_target_property(_kind "${_target}" TYPE)
+    get_target_property(_deps "${_target}" MANUALLY_ADDED_DEPENDENCIES)
+    if(_kind STREQUAL "EXECUTABLE" AND _deps AND
+       ("wild-live" IN_LIST _deps OR "wild-live-receipt-check" IN_LIST _deps))
+      list(APPEND _wild_legacy_targets "${_target}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _wild_legacy_targets)
+  set_target_properties(${_wild_legacy_targets} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  add_custom_target(wild-legacy-control DEPENDS ${_wild_legacy_targets})
+  if(BUILD_TESTING)
+    get_property(_wild_tests DIRECTORY PROPERTY TESTS)
+    add_test(NAME wild-legacy-build-fixture COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}"
+             --config $<CONFIG> --parallel 3 --target wild-legacy-control)
+    set_tests_properties(wild-legacy-build-fixture PROPERTIES FIXTURES_SETUP wild_legacy_build TIMEOUT 900)
+    # Most tests are named after the executable. Include additional entry
+    # points and scripts which run a control or its private engine directly.
+    foreach(_test IN LISTS _wild_tests)
+      if(_test IN_LIST _wild_legacy_targets OR
+         _test MATCHES "^wild-(native-smoke|raid-(compare|impact|motion|music)|world-reveal-render|live-(water|harvest|late-harvest))" OR
+         _test MATCHES "^wild-(advance-receipt|farm-cues|defense-cues|village-contacts|defense)-test$")
+        set_property(TEST "${_test}" APPEND PROPERTY FIXTURES_REQUIRED wild_legacy_build)
+      endif()
+    endforeach()
+  endif()
+endif()

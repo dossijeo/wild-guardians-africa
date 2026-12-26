@@ -25,6 +25,24 @@ int main(int argc, char **argv) {
         std::vector<uint8_t> v{std::istreambuf_iterator<char>(in), {}};
         auto expected = GuardianFaceBank::read(v, GuardianBytes{ptr, len});
         check(expected.bytes == bank.bytes, "bank changed");
+        const auto digest = guardianSha256({ptr, len});
+        std::vector<uint8_t> face(32);
+        for (size_t i = 0; i < 32; ++i)
+            face[i] = uint8_t(std::stoul(digest.substr(i * 2, 2), nullptr, 16));
+        face.insert(face.end(), v.begin(), v.end());
+        auto web = GuardianFaceBank::readWeb(face, {ptr, len});
+        check(web.payload == bank.payload + 32 && web.meshes.size() == 4 &&
+                  std::equal(web.bytes.begin() + web.payload, web.bytes.end(),
+                             bank.bytes.begin() + bank.payload, bank.bytes.end()),
+              "Web upload payload differs");
+        face[0] ^= 1;
+        bool mismatch = false;
+        try {
+            GuardianFaceBank::readWeb(std::move(face), {ptr, len});
+        } catch (const std::runtime_error &) {
+            mismatch = true;
+        }
+        check(mismatch, "Mismatched guardian actor digest accepted");
         auto bad = v;
         auto at = bank.payload;
         bad[at] = 0;

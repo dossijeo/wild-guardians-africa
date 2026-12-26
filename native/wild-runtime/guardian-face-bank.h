@@ -15,6 +15,7 @@ struct GuardianBytes {
     uint8_t operator[](size_t i) const { return ptr[i]; }
     const uint8_t *begin() const { return ptr; }
 };
+#if defined(_WIN32)
 // Hash input in place: no second WGA allocation. Windows CNG is supplied by the OS.
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -57,6 +58,7 @@ inline std::string guardianSha256(GuardianBytes input) {
         s << std::setw(2) << unsigned(x);
     return s.str();
 }
+#endif
 struct GuardianMorphTarget {
     std::string name;
     size_t offset, length;
@@ -88,19 +90,41 @@ class GuardianFaceBank {
     size_t payload = 0;
     std::vector<GuardianMorphMesh> meshes;
     GuardianFaceUnit voices;
+#if defined(_WIN32)
     static GuardianFaceBank read(std::vector<uint8_t> face, const std::vector<uint8_t> &wga) {
         return read(std::move(face), GuardianBytes{wga.data(), wga.size()});
     }
     static GuardianFaceBank read(std::vector<uint8_t> face, GuardianBytes wga) {
         if (!wga.ptr || face.size() > 16u * 1024 * 1024)
             throw std::runtime_error("Invalid asset size");
+        return decode(std::move(face), wga, guardianSha256(wga), 0);
+    }
+#endif
+    // Browser Web Crypto computes the WGA digest asynchronously over the
+    // pending upload. The prefix shares the WGF allocation, not its offsets.
+    static GuardianFaceBank readWeb(std::vector<uint8_t> face, GuardianBytes wga) {
+        if (!wga.ptr || face.size() < 48 || face.size() > 32 + 16u * 1024 * 1024)
+            throw std::runtime_error("Invalid guardian web upload");
+        std::string digest;
+        digest.reserve(64);
+        constexpr char hex[] = "0123456789abcdef";
+        for (size_t i = 0; i < 32; ++i) {
+            digest.push_back(hex[face[i] >> 4]);
+            digest.push_back(hex[face[i] & 15]);
+        }
+        return decode(std::move(face), wga, digest, 32);
+    }
+
+  private:
+    static GuardianFaceBank decode(std::vector<uint8_t> face, GuardianBytes wga, const std::string &digest,
+                                   size_t prefix) {
         GuardianFaceBank result;
         size_t start = 0, wb = 0;
-        GuardianBytes fv{face.data(), face.size()};
+        GuardianBytes fv{face.data() + prefix, face.size() - prefix};
         auto j = header(fv, "WGF1", start), w = header(wga, "WGA1", wb);
-        if (start % 16 || j.at("version") != 1 || w.at("id") != "guardian" ||
-            j.at("wgaSha256") != guardianSha256(wga))
+        if (start % 16 || j.at("version") != 1 || w.at("id") != "guardian" || j.at("wgaSha256") != digest)
             throw std::runtime_error("WGA mismatch");
+        start += prefix;
         std::set<std::string> names;
         std::vector<std::pair<size_t, size_t>> spans;
         for (const auto &m : j.at("meshes")) {
@@ -152,6 +176,8 @@ class GuardianFaceBank {
         result.bytes = std::move(face);
         return result;
     }
+
+  public:
     // Returns actual target weights; shells are triangular, not additive duplicates.
     static double weight(const GuardianFaceFrame &f, const GuardianMorphMesh &mesh, const std::string &n) {
         const std::string prefix = "viseme_";

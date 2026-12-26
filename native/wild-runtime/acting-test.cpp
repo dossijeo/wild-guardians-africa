@@ -4,6 +4,7 @@
 #include "motion/animal-draw.h"
 #include "village-acting.h"
 #include "worker-lashes.h"
+#include "worker-boots.h"
 #include "worker-ears.h"
 #include "older-rest.h"
 #include "worker-grip.h"
@@ -488,6 +489,37 @@ static void olderFarmer(const fs::path &path) {
 static void lashes(const fs::path &path) {
     ActorPackage data; ActorUpload source; std::string error;
     if (!readActorPackage(path,data,source,error)) throw std::runtime_error(error);
+    const auto original = source.vertices.slices;
+    const auto vertexBytes = source.vertices.bytes;
+    std::vector<uint8_t> boots;
+    check(prepareBoots(data,source,boots)>0 && source.vertices.bytes==vertexBytes,"Missing boot weights");
+    unsigned fixed[2]{};
+    for(size_t i=0;i<original.size();++i) {
+        const auto *before=original[i].data,*after=source.vertices.slices[i].data;
+        if(before==after)continue;
+        check(after==boots.data() && original[i].length==boots.size(),"Boot stream changed");
+        const auto &m=data.meshes[i].bind;
+        for(size_t k=0;k<boots.size();k+=60){
+            check(!std::memcmp(before+k,after+k,40) && !std::memcmp(before+k+56,after+k+56,4),
+                  "Boot changed geometry, UV or joints");
+            float p[3],weights[4];uint16_t ids[4];
+            std::memcpy(p,after+k,12);std::memcpy(ids,after+k+32,8);std::memcpy(weights,after+k+40,16);
+            const float x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12];
+            const float y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13];
+            const bool changed=std::memcmp(before+k+40,after+k+40,16)!=0;
+            check(!changed || y<.23f,"Boot change outside ankle");
+            if(y>=.16f)continue;
+            float total=0;
+            for(int j=0;j<4;j++){
+                check(weights[j]>=0 && (!weights[j] || ((ids[j]>=23)==(x<0) && ids[j]>=18)),
+                      "Opposite leg still pulling boot");
+                total+=weights[j];
+            }
+            check(std::abs(total-1)<.0001f,"Invalid boot weight sum");
+            fixed[x<0]+=changed;
+        }
+    }
+    check(fixed[0]>80 && fixed[1]>80,"One-sided boot fix");
     LashChart chart;
     check(chart.build(data,source),"lash remap unavailable");
     for (int side:{0,256}) {

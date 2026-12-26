@@ -4,7 +4,7 @@ if(NOT EMSCRIPTEN OR NOT EXISTS "${WILD_SDL_INCLUDE}/SDL3/SDL_gpu.h")
   message(FATAL_ERROR "Use Emscripten and set WILD_SDL_INCLUDE to SDL3 headers")
 endif()
 # Consume the same shader-cross/Tint build artifacts as the renderer.
-foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS virtualPropVS propPS sunPS actorVS actorPS shadowVS shadowPS defenseVS defensePS vortexVS vortexPS)
+foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS virtualPropVS propPS sunPS actorVS speakingVS actorPS shadowVS shadowPS defenseVS defensePS vortexVS vortexPS)
   if(stage MATCHES "_main$")
     set(family ui)
   elseif(stage MATCHES "^vortex")
@@ -78,6 +78,13 @@ foreach(model youngMale youngFemale olderMale olderFemale buffalo hyena lion rhi
     DEPENDS "${source}" VERBATIM)
   list(APPEND actor_files "${actor}")
 endforeach()
+set(face "${CMAKE_CURRENT_BINARY_DIR}/actors/guardian.wgf")
+set(face_source "${art}/world/actors/guardian.wgf")
+add_custom_command(OUTPUT "${face}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/actors"
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${face_source}" "${face}"
+  DEPENDS "${face_source}" VERBATIM)
+list(APPEND actor_files "${face}")
 add_custom_target(wild-webgpu-actors DEPENDS ${actor_files})
 configure_file(actor-stream.mjs actor-stream.mjs COPYONLY)
 configure_file(hud.mjs hud.mjs COPYONLY)

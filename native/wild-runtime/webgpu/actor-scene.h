@@ -1,5 +1,6 @@
 #pragma once
 #include "../guardian-emit.h"
+#include "../guardian-facial-pose.h"
 #include "../actor-prepare.h"
 #include "../actor-sample.h"
 #include "actor-pass.h"
@@ -16,9 +17,15 @@ class ActorScene {
     };
     static constexpr size_t capacity = std::size(actorNames);
     std::array<std::unique_ptr<Model>, capacity> models_;
+    // Only the summoned guardian can have a facial expression. Keep a slot
+    // per mesh, with stable addresses until all draws have been submitted.
+    std::vector<GuardianFacialPose> faces_;
+    GuardianFaceBank bank_;
+    std::vector<uint8_t> pendingFace_;
     ActorView view_;
     ActorMotion motion_;
 #ifdef WILD_WEB_PROBE
+    bool showFace_ = true;
     unsigned physical_ = 0, sampled_ = 0;
 #endif
     std::vector<ActorDraw> draws_;
@@ -72,12 +79,23 @@ class ActorScene {
                     bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
                 }
             }
+            auto cast = id == guardianId && actor.castActing
+                            ? wild::acting::castExpression(actor.clip, actor.time)
+                            : wild::acting::CastExpression{};
+#ifdef WILD_WEB_PROBE
+            if (!showFace_)
+                cast = {};
+#endif
             const auto start = draws_.size();
             for (size_t j = 0; j < m.package.meshes.size(); ++j) {
                 ActorDraw draw{};
                 draw.model = unsigned(id);
                 draw.mesh = unsigned(j);
                 draw.live = live;
+                if (cast) {
+                    faces_[j] = guardianFacialPose(bank_, m.package.meshes[j].name, cast, nullptr);
+                    draw.face = &faces_[j];
+                }
                 if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
                                            draw.material, m.lashSkin, m.lashLids, false, false, offset))
                     draws_.push_back(draw);
@@ -149,6 +167,12 @@ class ActorScene {
         pending_.fileLength = n;
         return pending_.file.get();
     }
+    uint8_t *reserveFace(unsigned n) {
+        if (!pending_.file || !pendingFace_.empty() || n < 16 || n > 16u * 1024 * 1024)
+            return nullptr;
+        pendingFace_.resize(32u + n);
+        return pendingFace_.data();
+    }
     bool install(unsigned id) {
         const auto *key = name(id);
         if (!key || models_[id] || !pending_.file || !initialized)
@@ -167,7 +191,20 @@ class ActorScene {
         prepared.prepare(key, model->package, upload);
         model->lashSkin = prepared.lashSkin;
         model->lashLids = prepared.lashLids;
-        if (!pass.upload(id, model->package, upload))
+        if (id == guardianId) {
+            try {
+                auto bank = GuardianFaceBank::readWeb(std::move(pendingFace_),
+                                                      {upload.file.get(), upload.fileLength});
+                faces_.resize(model->package.meshes.size());
+                if (!pass.upload(id, model->package, upload, bank.bytes.data() + bank.payload,
+                                 bank.bytes.size() - bank.payload))
+                    return false;
+                bank_.meshes = std::move(bank.meshes);
+            } catch (const std::exception &e) {
+                std::fprintf(stderr, "Guardian face: %s\n", e.what());
+                return false;
+            }
+        } else if (!pendingFace_.empty() || !pass.upload(id, model->package, upload))
             return false;
         models_[id] = std::move(model);
         dirty_ = true;
@@ -184,6 +221,19 @@ class ActorScene {
         return true;
     }
 #ifdef WILD_WEB_PROBE
+    void showFace(bool show) {
+        if (show != showFace_) {
+            showFace_ = show;
+            dirty_ = true;
+        }
+    }
+    unsigned targets() const {
+        unsigned n = 0;
+        for (const auto &d : draws_)
+            if (d.face)
+                n += d.face->count;
+        return n;
+    }
     unsigned guardianDraws() const {
         return unsigned(
             std::count_if(draws_.begin(), draws_.end(), [](const auto &d) { return d.model == guardianId; }));

@@ -4,7 +4,7 @@ export function actorStream(
     module, refresh, request = fetch, motionBase = new URL('./engine/motion-packs/', import.meta.url)) {
   const cancel = new AbortController(), encoder = new TextEncoder();
   const maxBytes = 96 * 1024 * 1024;
-  let latest, active, failure, closed = false, started = false, bytes = 0, models = 0, motionBytes = 0;
+  let latest, active, failure, closed = false, started = false, bytes = 0, models = 0, motionBytes = 0, faceBytes = 0;
   const installed = new Set(), species = new Set(['buffalo', 'hyena', 'lion', 'rhino', 'warthog']);
   async function motionFile(name, suffix, limit) {
     const response = await request(new URL(name + suffix, motionBase), {signal: cancel.signal});
@@ -80,6 +80,36 @@ export function actorStream(
     if (n) module.HEAPU8.set(source, body);
     if (!module._wildActors(encoded.written, n)) throw Error('Invalid actor publication');
   }
+  async function loadFace(ptr, size) {
+    if (!globalThis.crypto?.subtle) throw Error('Guardian SHA-256 unavailable');
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', module.HEAPU8.subarray(ptr, ptr + size)));
+    if (closed) return;
+    if (digest.length !== 32) throw Error('Invalid guardian digest');
+    const response = await request(new URL('./actors/guardian.wgf', import.meta.url), {signal: cancel.signal});
+    if (closed) return;
+    if (!response.ok) throw Error('Guardian face HTTP ' + response.status);
+    const declared = response.headers.get('Content-Length'), limit = 16 * 1024 * 1024;
+    if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) throw Error('Guardian face size');
+    if (!response.body) throw Error('Guardian face stream unavailable');
+    const reader = response.body.getReader(), chunks = [];
+    let total = 0;
+    try {
+      while (!closed) {
+        const {value, done} = await reader.read();
+        if (done || closed) break;
+        if (value.byteLength > limit - total) { await reader.cancel(); throw Error('Guardian face size'); }
+        chunks.push(value); total += value.byteLength;
+      }
+    } finally { reader.releaseLock(); }
+    if (closed) return;
+    if (!total || (declared !== null && !response.headers.get('Content-Encoding') && Number(declared) !== total)) throw Error('Guardian face size');
+    const face = module._wildReserveFace(total);
+    if (!face) throw Error('Guardian face allocation');
+    module.HEAPU8.set(digest, face);
+    let offset = face + 32;
+    for (const chunk of chunks) { module.HEAPU8.set(chunk, offset); offset += chunk.byteLength; }
+    faceBytes += total;
+  }
   async function load(id) {
     const name = module.UTF8ToString(module._wildActorName(id));
     if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw Error('Invalid model id');
@@ -119,6 +149,7 @@ export function actorStream(
       if (size > maxBytes || !(ptr = module._wildReserveActor(size))) throw Error('Actor allocation ' + name);
       module.HEAPU8.set(new Uint8Array(data), ptr);
     }
+    if (id === 9 && name === 'guardian') { await loadFace(ptr, size); if (closed) return; }
     submit();
     if (!module._wildInstallActor(id)) throw Error('Cannot install model ' + name);
     ++models;
@@ -166,7 +197,7 @@ export function actorStream(
     async settle() {
       while (!closed) {
         present();
-        if (!active) return motionBytes ? {models, bytes, motionBytes} : {models, bytes};
+        if (!active) return {...{models, bytes}, ...(motionBytes ? {motionBytes} : {}), ...(faceBytes ? {faceBytes} : {})};
         await active;
       }
       return false;

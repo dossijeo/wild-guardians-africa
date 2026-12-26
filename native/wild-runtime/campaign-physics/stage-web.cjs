@@ -2,7 +2,8 @@
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process');
 const [root, wasm, motion, out, cmake, shellTools] = process.argv.slice(2);
 const local = !!shellTools;
-if (!cmake || !path.isAbsolute(out) || fs.existsSync(out))
+const reuse = local && process.argv[8] === '--reuse-identical';
+if (!cmake || !path.isAbsolute(out) || (fs.existsSync(out) && !reuse))
   throw Error('Expected fresh absolute web directory');
 const temp = fs.mkdtempSync(path.join(path.dirname(out), 'campaign-web-'));
 const run = (exe, args) => cp.execFileSync(exe, args, {stdio: 'inherit', windowsHide: true});
@@ -52,7 +53,30 @@ try {
     const audit = require('../tools/audit-host-sources.cjs').audit(dest);
     console.log('Verified embedded campaign', audit.bundleSha256, audit.inputCount, 'inputs');
   }
-  fs.renameSync(dest, out);
+  if (reuse && fs.existsSync(out)) {
+    // Rebuilding the default target must never replace a staged app. Compare
+    // every reproducible input, ignoring the private snapshot's temporary paths.
+    const compare = (dir, existing) => {
+      const current = fs.lstatSync(existing);
+      if (!current.isDirectory() || current.isSymbolicLink()) throw Error('Invalid staging directory');
+      for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+        const file = path.join(dir, entry.name), other = path.join(existing, entry.name);
+        if (entry.isDirectory()) {
+          compare(file, other);
+          continue;
+        }
+        if (!fs.lstatSync(other).isFile()) throw Error('Invalid staging file: ' + other);
+        if (dir === dest && entry.name === 'campaign.inputs.json') continue;
+        if (!fs.readFileSync(file).equals(fs.readFileSync(other)))
+          throw Error('Staged content changed. Set WILD_SHELL_CAMPAIGN_DIR to a fresh directory: ' + other);
+      }
+    };
+    compare(dest, out);
+    require('../tools/audit-host-sources.cjs').audit(out);
+    console.log('Reusing identical embedded campaign stage');
+  } else {
+    fs.renameSync(dest, out);
+  }
 } finally {
   fs.rmSync(temp, {recursive: true, force: true});
 }

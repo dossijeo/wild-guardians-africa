@@ -3,6 +3,7 @@
 #include "../actor-assets.h"
 #include "../terrain-pipeline.h"
 #include "../actor-uniform.h"
+#include "../guardian-facial-pose.h"
 #include "../actor-pipeline.h"
 #include "../world-scene.h"
 #include "pipeline.h"
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <string>
 #include <vector>
 namespace wild::webgpu {
 using ActorContact = std::array<float, 8>;
@@ -20,6 +22,7 @@ struct ActorDraw {
     wild::actors::Pose pose;
     wild::actors::Material material;
     bool live = false;
+    const GuardianFacialPose *face = nullptr;
 };
 class ActorPass {
     struct Image {
@@ -28,7 +31,10 @@ class ActorPass {
     };
     struct Model {
         WGPUBuffer vb = nullptr, ib = nullptr, palette = nullptr;
-        WGPUBindGroup paletteGroup[2]{};
+        WGPUBindGroup paletteGroup[2]{}, facePalette[2]{};
+        WGPUBuffer deltas = nullptr;
+        size_t deltaBytes = 0;
+        std::vector<std::array<WGPUBindGroup, 2>> faceMaterials;
         std::vector<Image> images;
         std::vector<std::array<WGPUBindGroup, 2>> materialGroups;
         struct Mesh {
@@ -37,6 +43,15 @@ class ActorPass {
         std::vector<Mesh> meshes;
         std::vector<int> alpha;
         ~Model() {
+            for (auto &g : faceMaterials)
+                for (auto x : g)
+                    if (x)
+                        wgpuBindGroupRelease(x);
+            for (auto g : facePalette)
+                if (g)
+                    wgpuBindGroupRelease(g);
+            if (deltas)
+                wgpuBufferRelease(deltas);
             for (auto &g : materialGroups)
                 for (auto x : g)
                     if (x)
@@ -61,7 +76,17 @@ class ActorPass {
     struct DrawSlot {
 
         WGPUBindGroup viewGroup[2]{}, sceneGroup[2]{};
+        WGPUBuffer faceBuffer = nullptr;
+        WGPUBindGroup faceView[2]{}, faceScene[2]{};
         ~DrawSlot() {
+            for (auto x : faceView)
+                if (x)
+                    wgpuBindGroupRelease(x);
+            for (auto x : faceScene)
+                if (x)
+                    wgpuBindGroupRelease(x);
+            if (faceBuffer)
+                wgpuBufferRelease(faceBuffer);
             for (auto x : viewGroup)
                 if (x)
                     wgpuBindGroupRelease(x);
@@ -83,7 +108,11 @@ class ActorPass {
     WGPUDevice device_ = nullptr;
     WGPUQueue queue_ = nullptr;
     WGPUShaderModule vs_ = nullptr, ps_ = nullptr;
-    WGPURenderPipeline pipes_[2]{};
+    WGPURenderPipeline pipes_[2]{}, facePipes_[2]{};
+    WGPUShaderModule speaking_ = nullptr;
+    std::string speakingSource_;
+    WGPUTextureFormat format_ = WGPUTextureFormat_Undefined;
+    WGPUBindGroup liveFaceGroups_[2]{};
     WGPUBuffer camera_ = nullptr, scene_ = nullptr;
     WGPUSampler sampler_ = nullptr;
     WGPUTextureView day_ = nullptr, night_ = nullptr, shadow_ = nullptr;
@@ -149,6 +178,11 @@ class ActorPass {
                 return false;
             }
             wgpuQueueWriteBuffer(queue_, data, 0, bones.data(), bones.size() * sizeof(float));
+            for (auto &g : liveFaceGroups_) {
+                if (g)
+                    wgpuBindGroupRelease(g);
+                g = nullptr;
+            }
             for (auto g : liveGroups_)
                 if (g)
                     wgpuBindGroupRelease(g);
@@ -178,6 +212,104 @@ class ActorPass {
             return false;
         if (p.timing[3] < 0 && uint64_t(p.offsets[3]) + uint64_t(m.vertices) * 96 > bytes)
             return false;
+        return true;
+    }
+    bool ensureFacePipelines() {
+        if (facePipes_[0] && facePipes_[1])
+            return true;
+        if (!speaking_)
+            speaking_ = resources::shader(device_, speakingSource_.c_str());
+        if (!speaking_)
+            return false;
+        for (unsigned i = 0; i < 2; i++) {
+            auto d = wild::actors::description(format_ == WGPUTextureFormat_BGRA8Unorm
+                                                   ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
+                                                   : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                               i != 0);
+            facePipes_[i] = createPipeline(device_, d.info, speaking_, "speakingVS", ps_, "actorPS");
+            if (!facePipes_[i]) {
+                for (auto &p : facePipes_) {
+                    if (p)
+                        wgpuRenderPipelineRelease(p);
+                    p = nullptr;
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+    bool faceSlot(size_t i) {
+        auto &slot = *slots_[i];
+        if (slot.faceBuffer)
+            return true;
+        WGPUBuffer data = resources::buffer(device_, sizeof(GuardianFacialPose), WGPUBufferUsage_Uniform);
+        WGPUBindGroup view[2]{}, scene[2]{};
+        bool ok = !!data;
+        const size_t page = i / pageSize, offset = (i % pageSize) * stride;
+        for (unsigned p = 0; ok && p < 2; p++) {
+            WGPUBindGroupEntry v[3]{};
+            v[0].binding = 0;
+            v[0].buffer = camera_;
+            v[0].size = 64;
+            v[1].binding = 1;
+            v[1].buffer = pages_[page];
+            v[1].offset = offset;
+            v[1].size = sizeof(wild::actors::Pose);
+            v[2].binding = 2;
+            v[2].buffer = data;
+            v[2].size = sizeof(GuardianFacialPose);
+            WGPUBindGroupEntry f[2]{};
+            f[0].binding = 0;
+            f[0].buffer = scene_;
+            f[0].size = sizeof(wild::WorldScene);
+            f[1].binding = 1;
+            f[1].buffer = pages_[page];
+            f[1].offset = offset + 256;
+            f[1].size = sizeof(wild::actors::Material);
+            ok = resources::group(device_, facePipes_[p], view[p], 1, v, 3) &&
+                 resources::group(device_, facePipes_[p], scene[p], 3, f, 2);
+        }
+        if (!ok) {
+            for (auto x : view)
+                if (x)
+                    wgpuBindGroupRelease(x);
+            for (auto x : scene)
+                if (x)
+                    wgpuBindGroupRelease(x);
+            if (data)
+                wgpuBufferRelease(data);
+            return false;
+        }
+        slot.faceBuffer = data;
+        for (unsigned p = 0; p < 2; p++) {
+            slot.faceView[p] = view[p];
+            slot.faceScene[p] = scene[p];
+        }
+        return true;
+    }
+    bool faceLive() {
+        if (liveFaceGroups_[0] && liveFaceGroups_[1])
+            return true;
+        const auto &m = *models_[guardianId];
+        WGPUBindGroup groups[2]{};
+        WGPUBindGroupEntry e[2]{};
+        e[0].binding = 0;
+        e[0].buffer = liveBones_;
+        e[0].size = liveCapacity_ * sizeof(float);
+        e[1].binding = 1;
+        e[1].buffer = m.deltas;
+        e[1].size = m.deltaBytes;
+        bool ok = liveBones_ && m.deltas;
+        for (unsigned i = 0; ok && i < 2; i++)
+            ok = resources::group(device_, facePipes_[i], groups[i], 0, e, 2);
+        if (!ok) {
+            for (auto g : groups)
+                if (g)
+                    wgpuBindGroupRelease(g);
+            return false;
+        }
+        liveFaceGroups_[0] = groups[0];
+        liveFaceGroups_[1] = groups[1];
         return true;
     }
     bool slot() {
@@ -224,14 +356,22 @@ class ActorPass {
     ~ActorPass() { release(); }
     bool init(WGPUDevice dev, WGPUTextureFormat fmt, const char *vs, const char *ps, const char *diskVS,
               const char *diskPS, WGPUTextureView day, WGPUTextureView night, WGPUSampler sky,
-              WGPUTextureView shadow, WGPUSampler shadowSampler) {
+              WGPUTextureView shadow, WGPUSampler shadowSampler, const char *speakingVS) {
         static_assert(sizeof(wild::actors::Pose) == 224 && sizeof(wild::actors::Material) == 48 &&
                           sizeof(wild::WorldScene) == 576,
                       "WGSL uniforms");
-        if (device_ || !dev || !vs || !*vs || !ps || !*ps || !day || !night || !sky || !shadow ||
-            !shadowSampler || (fmt != WGPUTextureFormat_BGRA8Unorm && fmt != WGPUTextureFormat_RGBA8Unorm))
+        if (device_ || !dev || !vs || !*vs || !ps || !*ps || !speakingVS || !*speakingVS || !day || !night ||
+            !sky || !shadow || !shadowSampler ||
+            (fmt != WGPUTextureFormat_BGRA8Unorm && fmt != WGPUTextureFormat_RGBA8Unorm))
             return false;
         device_ = dev;
+        format_ = fmt;
+        try {
+            speakingSource_ = speakingVS;
+        } catch (...) {
+            release();
+            return false;
+        }
         day_ = day;
         night_ = night;
         sky_ = sky;
@@ -286,10 +426,14 @@ class ActorPass {
         }
         return true;
     }
-    bool upload(unsigned id, const ActorPackage &p, const ActorUpload &u) {
+    bool upload(unsigned id, const ActorPackage &p, const ActorUpload &u, const uint8_t *deltas = nullptr,
+                size_t deltaBytes = 0) {
         if (!device_ || id >= models_.size() || p.meshes.empty() || p.materials.empty() ||
             !u.vertices.bytes || !u.indices.bytes || !u.matrices.bytes || u.vertices.bytes > 0x7ffffffcu ||
             u.indices.bytes > 0x7ffffffcu || u.matrices.bytes > 0x7ffffffcu)
+            return false;
+        if ((deltas || deltaBytes) && (id != guardianId || !deltas || !deltaBytes || (deltaBytes % 4) ||
+                                       deltaBytes > 128u * 1024u * 1024u))
             return false;
         try {
             auto m = std::make_unique<Model>();
@@ -328,6 +472,27 @@ class ActorPass {
                 if (!resources::group(device_, pipes_[pipe], m->paletteGroup[pipe], 0, &e, 1))
                     return false;
             }
+            if (deltas) {
+                if (!ensureFacePipelines())
+                    return false;
+                m->deltas = resources::buffer(device_, deltaBytes, WGPUBufferUsage_Storage);
+                m->deltaBytes = deltaBytes;
+                if (!m->deltas)
+                    return false;
+                wgpuQueueWriteBuffer(queue_, m->deltas, 0, deltas, deltaBytes);
+                for (unsigned pipe = 0; pipe < 2; pipe++) {
+                    WGPUBindGroupEntry e[2]{};
+                    e[0].binding = 0;
+                    e[0].buffer = m->palette;
+                    e[0].size = u.matrices.bytes;
+                    e[1].binding = 1;
+                    e[1].buffer = m->deltas;
+                    e[1].size = deltaBytes;
+                    if (!resources::group(device_, facePipes_[pipe], m->facePalette[pipe], 0, e, 2))
+                        return false;
+                }
+                m->faceMaterials.resize(p.materials.size());
+            }
             static const uint8_t white[4] = {255, 255, 255, 255}, flat[4] = {128, 128, 255, 255};
             ActorImage fallbackWhite{1, 1, white}, fallbackFlat{1, 1, flat};
             m->materialGroups.resize(p.materials.size());
@@ -362,8 +527,17 @@ class ActorPass {
                     e[11].sampler = sampler_;
                     if (!resources::group(device_, pipes_[pipe], m->materialGroups[n][pipe], 2, e, 12))
                         return false;
+                    if (deltas &&
+                        !resources::group(device_, facePipes_[pipe], m->faceMaterials[n][pipe], 2, e, 12))
+                        return false;
                 }
             }
+            if (id == guardianId)
+                for (auto &g : liveFaceGroups_) {
+                    if (g)
+                        wgpuBindGroupRelease(g);
+                    g = nullptr;
+                }
             models_[id] = std::move(m);
             return true;
         } catch (...) {
@@ -381,6 +555,20 @@ class ActorPass {
         for (const auto &d : draws)
             if (d.model >= models_.size() || !models_[d.model] || d.mesh >= models_[d.model]->meshes.size())
                 return false;
+        static_assert(sizeof(GuardianFacialPose) == 272, "FacialPose WGSL layout");
+        bool facialLive = false;
+        for (const auto &d : draws)
+            if (d.face) {
+                if (d.model != guardianId || !models_[d.model]->deltas || d.face->count > 16)
+                    return false;
+                const auto &m = *models_[d.model];
+                const auto &mesh = m.meshes[d.mesh];
+                for (unsigned t = 0; t < d.face->count; t++)
+                    if (!std::isfinite(d.face->targets[t].weight) || d.face->targets[t].offset % 4 ||
+                        uint64_t(d.face->targets[t].offset) + uint64_t(mesh.vertices) * 24 > m.deltaBytes)
+                        return false;
+                facialLive = facialLive || d.live;
+            }
         bool needsLive = false;
         for (const auto &d : draws)
             if (d.live) {
@@ -399,6 +587,20 @@ class ActorPass {
         } catch (...) {
             return false;
         }
+        try {
+            for (size_t i = 0; i < draws.size(); i++)
+                if (draws[i].face && !faceSlot(i))
+                    return false;
+        } catch (...) {
+            return false;
+        }
+        if (facialLive && !faceLive())
+            return false;
+        if (changed)
+            for (size_t i = 0; i < draws.size(); i++)
+                if (draws[i].face)
+                    wgpuQueueWriteBuffer(queue_, slots_[i]->faceBuffer, 0, draws[i].face,
+                                         sizeof(GuardianFacialPose));
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 64);
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
         if (changed) {
@@ -433,20 +635,33 @@ class ActorPass {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, disks_, 0, contacts.size() * sizeof(ActorContact));
             wgpuRenderPassEncoderDraw(pass, 6, contacts.size(), 0, 0);
         }
+        WGPURenderPipeline bound = nullptr;
         for (unsigned blend = 0; blend < 2; blend++) {
-            wgpuRenderPassEncoderSetPipeline(pass, pipes_[blend]);
             for (size_t i = 0; i < draws.size(); i++) {
                 const auto &d = draws[i];
                 const auto &m = *models_[d.model];
                 const auto &mesh = m.meshes[d.mesh];
                 if ((m.alpha[mesh.material] == 2) != bool(blend))
                     continue;
+                const bool facial = d.face != nullptr;
+                const auto next = facial ? facePipes_[blend] : pipes_[blend];
+                if (next != bound) {
+                    wgpuRenderPassEncoderSetPipeline(pass, next);
+                    bound = next;
+                }
                 wgpuRenderPassEncoderSetBindGroup(
-                    pass, 0, d.live ? liveGroups_[blend] : m.paletteGroup[blend], 0, nullptr);
-                wgpuRenderPassEncoderSetBindGroup(pass, 1, slots_[i]->viewGroup[blend], 0, nullptr);
-                wgpuRenderPassEncoderSetBindGroup(pass, 2, m.materialGroups[mesh.material][blend], 0,
-                                                  nullptr);
-                wgpuRenderPassEncoderSetBindGroup(pass, 3, slots_[i]->sceneGroup[blend], 0, nullptr);
+                    pass, 0,
+                    facial ? (d.live ? liveFaceGroups_[blend] : m.facePalette[blend])
+                           : (d.live ? liveGroups_[blend] : m.paletteGroup[blend]),
+                    0, nullptr);
+                wgpuRenderPassEncoderSetBindGroup(
+                    pass, 1, facial ? slots_[i]->faceView[blend] : slots_[i]->viewGroup[blend], 0, nullptr);
+                wgpuRenderPassEncoderSetBindGroup(pass, 2,
+                                                  facial ? m.faceMaterials[mesh.material][blend]
+                                                         : m.materialGroups[mesh.material][blend],
+                                                  0, nullptr);
+                wgpuRenderPassEncoderSetBindGroup(
+                    pass, 3, facial ? slots_[i]->faceScene[blend] : slots_[i]->sceneGroup[blend], 0, nullptr);
                 wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, mesh.vo, uint64_t(mesh.vertices) * 60);
                 wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, WGPUIndexFormat_Uint32, mesh.io,
                                                     uint64_t(mesh.indices) * 4);
@@ -457,6 +672,11 @@ class ActorPass {
     }
     void release() noexcept {
         slots_.clear();
+        for (auto &g : liveFaceGroups_) {
+            if (g)
+                wgpuBindGroupRelease(g);
+            g = nullptr;
+        }
         for (auto &g : liveGroups_) {
             if (g)
                 wgpuBindGroupRelease(g);
@@ -492,6 +712,16 @@ class ActorPass {
         for (auto p : pipes_)
             if (p)
                 wgpuRenderPipelineRelease(p);
+        for (auto &p : facePipes_) {
+            if (p)
+                wgpuRenderPipelineRelease(p);
+            p = nullptr;
+        }
+        if (speaking_)
+            wgpuShaderModuleRelease(speaking_);
+        speaking_ = nullptr;
+        speakingSource_.clear();
+        format_ = WGPUTextureFormat_Undefined;
         if (vs_)
             wgpuShaderModuleRelease(vs_);
         if (ps_)

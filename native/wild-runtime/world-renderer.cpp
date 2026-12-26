@@ -19,6 +19,9 @@
 #include "actor-sample.h"
 #include "actor-pipeline.h"
 #include "cast-expression.h"
+#ifdef WILD_GUARDIAN_FACE_BANK
+#include "guardian-facial-pose.h"
+#endif
 #include "tutorial-guardian-gestures.h"
 #include "guardian-voice-pose.h"
 #include "upload-stager-sdl.h"
@@ -2518,21 +2521,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     continue;
 #ifdef WILD_GUARDIAN_FACE_BANK
                 if (talking) {
-                    // Nine visemes, one expression and up to two shells per eyelid.
-                    struct Target { Uint32 offset; float weight; Uint32 pad[2]; };
-                    struct { Uint32 count, pad[3]; Target targets[16]; } face{};
-                    static_assert(sizeof(face) == 17 * 16);
-                    for (const auto &part : asset.face->meshes) {
-                        if (part.name != mesh.name)
-                            continue;
-                        for (const auto &target : part.targets) {
-                            const float w = cast ? cast.weight(target.name) :
-                                float(GuardianFaceBank::weight(*facialSample, part, target.name));
-                            if (w > 0 && face.count < 16)
-                                face.targets[face.count++] = {Uint32(target.offset), w, {}};
-                        }
-                        break;
-                    }
+                    const auto face = guardianFacialPose(*asset.face, mesh.name, cast, facialSample ? &*facialSample : nullptr);
                     SDL_PushGPUVertexUniformData(cmd, 2, &face, sizeof(face));
                 }
 #endif

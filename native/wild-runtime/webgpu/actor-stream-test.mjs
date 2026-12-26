@@ -1,4 +1,6 @@
 import {test} from 'node:test';
+import {webcrypto} from 'node:crypto';
+globalThis.crypto ??= webcrypto;
 import assert from 'node:assert/strict';
 import {actorStream} from './actor-stream.mjs';
 function fixture(request = () => {throw Error('unexpected fetch')}) {
@@ -279,16 +281,34 @@ test('guardian loads lazily and late completion never revives expired gesture',a
  const m={HEAPU8:new Uint8Array(8192),_wildPlacementBuffer:()=>16,_wildActorBytes:n=>n?4096:0,
  _wildActors(n,bytes){const state=JSON.parse(new TextDecoder().decode(m.HEAPU8.subarray(16,16+n)));seen.push({state,binary:[...m.HEAPU8.slice(4096,4096+bytes)]});missing=state.gesture&&!hasGuardian?9:-1;return 1},
  _wildMissingActor:()=>missing,_wildActorName:id=>id===9?'guardian':'invalid',UTF8ToString:x=>x,
- _wildReserveActor:()=>6000,_wildInstallActor:id=>{assert.equal(id,9);hasGuardian=true;missing=-1;return 1}};
- const s=actorStream(m,()=>{},url=>{requests.push(url.href);return new Promise(resolve=>complete=resolve)});s.start();
+ _wildReserveActor:()=>6000,_wildReserveFace:()=>7000,_wildInstallActor:id=>{assert.equal(id,9);hasGuardian=true;missing=-1;return 1}};
+ const s=actorStream(m,()=>{},url=>{requests.push(url.href);if(url.pathname.endsWith('.wgf'))return Promise.resolve(new Response(new Uint8Array([8,9])));return new Promise(resolve=>complete=resolve)});s.start();
  s.publish({actors:[],elapsed:0});s.present();assert.equal(requests.length,0);
  const gesture={kind:'attack',at:1,origin:{x:1,y:2,z:3}};
  s.publish({actors:[],elapsed:1,gesture},new Uint8Array([5]));s.present();assert.equal(requests.length,1);assert(requests[0].endsWith('/actors/guardian.wga'));
  s.publish({actors:[],elapsed:4},new Uint8Array([7]));complete(new Response(new Uint8Array(32)));await s.settle();
  assert.equal(seen.at(-1).state.elapsed,4);assert(!('gesture' in seen.at(-1).state));assert.deepEqual(seen.at(-1).binary,[7]);assert(hasGuardian);
- s.publish({actors:[],elapsed:5,gesture});s.present();assert.equal(requests.length,1);assert.deepEqual(seen.at(-1).state.gesture,gesture);s.close();
+ s.publish({actors:[],elapsed:5,gesture});s.present();assert.equal(requests.length,2);assert.deepEqual(seen.at(-1).state.gesture,gesture);s.close();
 });
 test('closing while guardian is loading aborts without admission',async()=>{
  let done,signal,installed=false;const m={HEAPU8:new Uint8Array(8192),_wildPlacementBuffer:()=>16,_wildActorBytes:()=>4096,_wildActors:()=>1,_wildMissingActor:()=>9,_wildActorName:()=> 'guardian',UTF8ToString:x=>x,_wildReserveActor:()=>6000,_wildInstallActor:()=>{installed=true;return 1}};
  const s=actorStream(m,()=>{},(url,opt)=>{signal=opt.signal;return new Promise(resolve=>done=resolve)});s.start();s.publish({actors:[],elapsed:1,gesture:{kind:'shield'}});const pending=s.settle();s.close();assert(signal.aborted);done(new Response(new Uint8Array(32)));assert.equal(await pending,false);assert.equal(installed,false);
+});
+function faceFixture(faceRequest) {
+ let missing=9, installed=0;const m={HEAPU8:new Uint8Array(16384),_wildPlacementBuffer:()=>16,_wildActorBytes:()=>4096,_wildActors:()=>1,_wildMissingActor:()=>missing,_wildActorName:()=> 'guardian',UTF8ToString:x=>x,_wildReserveActor:()=>6000,_wildReserveFace:()=>7000,_wildInstallActor:()=>{installed++;missing=-1;return 1}};
+ const s=actorStream(m,()=>{},(url,opt)=>url.pathname.endsWith('.wgf')?faceRequest(url,opt):Promise.resolve(new Response(new Uint8Array(32).fill(3))));s.start();s.publish({actors:[],elapsed:1,gesture:{kind:'attack'}});return {s,m,getInstalled:()=>installed};
+}
+test('guardian face has real digest, survives heap growth and counts bytes',async()=>{
+ let resolveFace;const f=faceFixture(()=>new Promise(resolve=>resolveFace=resolve));const pending=f.s.settle();
+ while(!resolveFace)await new Promise(r=>setTimeout(r,0));const old=f.m.HEAPU8;f.m.HEAPU8=new Uint8Array(32768);f.m.HEAPU8.set(old);old.fill(0);
+ resolveFace(new Response(new Uint8Array([9,8,7])));const result=await pending;
+ const expected=new Uint8Array(await webcrypto.subtle.digest('SHA-256',new Uint8Array(32).fill(3)));
+ assert.deepEqual([...f.m.HEAPU8.slice(7000,7032)],[...expected]);assert.deepEqual([...f.m.HEAPU8.slice(7032,7035)],[9,8,7]);assert.equal(result.faceBytes,3);assert.equal(f.getInstalled(),1);f.s.close();
+});
+test('closing during face download prevents install',async()=>{
+ let done,signal;const f=faceFixture((url,opt)=>{signal=opt.signal;return new Promise(resolve=>done=resolve)});const pending=f.s.settle();while(!done)await new Promise(r=>setTimeout(r,0));f.s.close();assert(signal.aborted);done(new Response(new Uint8Array([1])));assert.equal(await pending,false);assert.equal(f.getInstalled(),0);
+});
+test('face overflow or allocation failure cannot install guardian',async()=>{
+ let f=faceFixture(()=>Promise.resolve(new Response(new Uint8Array([1]),{headers:{'Content-Length':String(16*1024*1024+1)}})));await assert.rejects(f.s.settle(),/face size/);assert.equal(f.getInstalled(),0);f.s.close();
+ f=faceFixture(()=>Promise.resolve(new Response(new Uint8Array([1]))));f.m._wildReserveFace=()=>0;await assert.rejects(f.s.settle(),/face allocation/);assert.equal(f.getInstalled(),0);f.s.close();
 });

@@ -1,5 +1,6 @@
 #pragma once
 #include "actor-assets.h"
+#include "worker-boots.h"
 #include "worker-lashes.h"
 #include "worker-ears.h"
 #include "older-rest.h"
@@ -11,7 +12,7 @@ namespace wild::actors {
 struct Preparation {
     std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette;
     wild::acting::LashChart lashes;
-    std::vector<uint8_t> earUV;
+    std::vector<uint8_t> earUV, bootWeights;
     std::vector<bool> color, normal;
     int lashSkin = -1, lashLids = -1;
     void prepare(const std::string &model, ActorPackage &data, ActorUpload &source) {
@@ -19,6 +20,9 @@ struct Preparation {
         // mesh material. Texture copies retain their sRGB/linear interpretation.
         static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
         static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
+
+        if (model == "youngFemale")
+            wild::acting::prepareBoots(data, source, bootWeights);
 
         if (model == "olderMale" || model == "olderFemale") {
             const bool woman = model == "olderFemale";

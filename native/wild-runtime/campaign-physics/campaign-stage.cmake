@@ -25,7 +25,7 @@ if(WILD_CAMPAIGN_WASM_DIR)
     add_custom_target(wild-shell-campaign
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-web.cjs"
               "${WILD_ASSET_ROOT}" "${WILD_CAMPAIGN_WASM_DIR}/shell" "${WILD_MOTION_DIR}"
-              "${WILD_SHELL_CAMPAIGN_DIR}" "${CMAKE_COMMAND}" "${WILD_SHELL_TOOLS}"
+              "${WILD_SHELL_CAMPAIGN_DIR}" "${CMAKE_COMMAND}" "${WILD_SHELL_TOOLS}" --reuse-identical
       DEPENDS wild-motion-packs VERBATIM)
   endif()
   # Reuse the complete native application and the same art, but never inherit
@@ -60,6 +60,7 @@ if(WILD_CAMPAIGN_WASM_DIR)
     target_compile_features(wild-v8-session PUBLIC cxx_std_17)
     target_link_libraries(wild-v8-session PRIVATE "${v8lib}/mini_racer.dll" ole32)
     target_link_libraries(wild-campaign-app PRIVATE wild-v8-session)
+    set_target_properties(wild-campaign-app PROPERTIES EXCLUDE_FROM_ALL FALSE)
     # Standalone protocol oracle, never shipped with the application.
     add_executable(wild-v8 EXCLUDE_FROM_ALL campaign-physics/shell/v8-runner.cpp)
     target_link_libraries(wild-v8 PRIVATE wild-v8-session)

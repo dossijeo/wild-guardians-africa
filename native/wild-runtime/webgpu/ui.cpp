@@ -199,16 +199,18 @@ struct Screen {
         return true;
     }
 #ifdef WILD_WEB_PROBE
-    bool closeup = false;
+    bool closeup = false, portrait = false;
+    float portraitYaw = 0;
     float subject[3]{};
 #endif
     bool installActor(unsigned id) {
         if (!terrainReady)
             return false;
         if (!actors.initialized) {
-            actors.initialized = actors.pass.init(
-                device, format, actorVertex, actorFragment, contactVertex, contactFragment, sky.dayView(),
-                sky.nightView(), sky.skySampler(), terrain.shadowView(), terrain.shadowSampler());
+            actors.initialized =
+                actors.pass.init(device, format, actorVertex, actorFragment, contactVertex, contactFragment,
+                                 sky.dayView(), sky.nightView(), sky.skySampler(), terrain.shadowView(),
+                                 terrain.shadowSampler(), speakingVertex);
         }
         if (!actors.initialized || !actors.install(id))
             return false;
@@ -523,6 +525,9 @@ EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.mis
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveActor(unsigned n) {
     return screen ? screen->actors.reserve(n) : nullptr;
 }
+EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveFace(unsigned n) {
+    return screen ? screen->actors.reserveFace(n) : nullptr;
+}
 EMSCRIPTEN_KEEPALIVE int wildInstallActor(unsigned id) { return screen && screen->installActor(id); }
 EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->place(size) : -1; }
 EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
@@ -530,6 +535,11 @@ EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyP
 #ifdef WILD_WEB_PROBE
 EMSCRIPTEN_KEEPALIVE unsigned wildMotionStat(unsigned field) {
     return screen ? screen->actors.motionStat(field) : 0;
+}
+EMSCRIPTEN_KEEPALIVE unsigned wildFacialTargets() { return screen ? screen->actors.targets() : 0; }
+EMSCRIPTEN_KEEPALIVE void wildExpression(int on) {
+    if (screen)
+        screen->actors.showFace(on != 0);
 }
 EMSCRIPTEN_KEEPALIVE unsigned wildBeamVertices() { return screen ? screen->beamVertices : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildGuardianDraws() { return screen ? screen->actors.guardianDraws() : 0; }
@@ -554,13 +564,15 @@ EMSCRIPTEN_KEEPALIVE int wildFrameSubject(int on) {
         screen->subject[1] = shield->y + shield->radius * .55f;
         screen->subject[2] = shield->z;
     } else if (on) {
-        const auto *actor = on == 4 ? screen->actors.guardian() : screen->actors.target(on == 2);
+        const auto *actor = (on == 4 || on == 5) ? screen->actors.guardian() : screen->actors.target(on == 2);
         if (!actor)
             return 0;
+        screen->portraitYaw = actor->yaw;
         screen->subject[0] = actor->x;
-        screen->subject[1] = actor->y + (on == 4 ? 0.f : on == 2 ? .35f : .85f);
+        screen->subject[1] = actor->y + (on == 5 ? .57f : on == 4 ? 0.f : on == 2 ? .35f : .85f);
         screen->subject[2] = actor->z;
     }
+    screen->portrait = on == 5;
     screen->closeup = on != 0;
     return 1;
 }
@@ -603,6 +615,12 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         if (screen->closeup) {
             focus = screen->subject;
             distance = 5.f;
+            if (screen->portrait) {
+                distance = 1.95f;
+                x = -std::sin(screen->portraitYaw);
+                z = -std::cos(screen->portraitYaw);
+                y = -.06f;
+            }
         }
 #endif
         if (screen->cameraDistance != distance) {

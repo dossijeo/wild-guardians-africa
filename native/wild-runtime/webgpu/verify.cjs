@@ -8,6 +8,7 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
+files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
 for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
   files.set('/actors/'+id+'.wga',path.join(actors,id+'.wga'));
 for (const name of fs.readdirSync(graphics))
@@ -203,8 +204,19 @@ async function night() {
       if(!meshes||!beams||off.lower===hands.lower||hands.lower===on.lower)
         throw Error('Guardian '+JSON.stringify({kind,meshes,beams,age:frame.elapsed-frame.gesture.at,off,hands,on}));
       if(window.captureGround)await window.captureGround('guardian-'+kind);
+      hud.frameSubject(5);
+      hud.expression(false);
+      const neutral=await check(frame,1280,720,false,binary);
+      if(hud.facialTargets())throw Error('Residual face targets');
+      if(window.captureGround)await window.captureGround('neutral-'+kind);
+      hud.expression(true);
+      const portrait=await check(frame,1280,720,false,binary);
+      const targets=hud.facialTargets();
+      if(window.captureGround)await window.captureGround('expression-'+kind);
+      if(!targets || neutral.lower===portrait.lower)
+        throw Error('Missing expression '+kind+' age='+(frame.elapsed-frame.gesture.at)+' targets='+targets);
       hud.frameSubject(false);
-      return {meshes,beams,vortex:true};
+      return {meshes,beams,vortex:true,targets};
     }
     async function compareSpell(label, frame, binary) {
       const empty = {...frame,gesture:null,defense:{...frame.defense,effects:[]}};
@@ -435,7 +447,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

@@ -2,7 +2,9 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
-La etapa privada de V8 conserva `campaign.inputs.json` junto a `wild-rules.js`. Es un registro de la compilación local con rutas de origen. Se excluye del paquete final y de la etapa web. Las etapas antiguas sin registro o sin lista de importaciones deben regenerarse en una carpeta nueva.
+Con `WILD_CAMPAIGN_WASM_DIR`, `WILD_V8_ROOT`, `WILD_SHELL_TOOLS` y `WILD_SHELL_CAMPAIGN_DIR` configurados, la compilación predeterminada incluye `wild-campaign-app`. El paquete ejecutable se prepara aparte con `wild-campaign-package`. El objetivo explícito `wild-native` conserva la referencia anterior. `wild-legacy-control` compila además los controles que necesitan ese motor. CTest prepara estos controles cuando se selecciona una de sus pruebas. Las pruebas específicas de V8 pueden ejecutarse sin esa preparación. Sin V8 se conserva la selección anterior.
+
+La etapa privada de V8 conserva `campaign.inputs.json` junto a `wild-rules.js`. Es un registro de la compilación local con rutas de origen. Se excluye del paquete final y de la etapa web. Las etapas antiguas sin registro o sin lista de importaciones deben regenerarse en una carpeta nueva. CMake permite reutilizar la carpeta cuando los archivos generados coinciden y el registro sigue validando las reglas. Un cambio de contenido exige indicar otra carpeta para conservar la anterior.
 
 Tanto al crear la etapa como antes de copiar la aplicación integrada se contrasta el SHA-256 de las reglas con el manifiesto y con el registro de esbuild. Se exige que la salida carezca de importaciones externas, que estén presentes las sustituciones de física, origen y plataforma, y que el grafo excluya los módulos de Node, Three y el solver antiguo. Para repetir el control con un registro de confianza, ejecutar desde Wild Runtime `node tools/audit-host-sources.cjs <etapa> <etapa>/campaign.inputs.json`. El registro requiere una compilación de confianza. El hash vincula los bytes de las reglas, pero no autentica a quien generó el registro. Las cargas dinámicas y el proceso real se comprueban por separado. Node sigue siendo una herramienta de compilación.
 
