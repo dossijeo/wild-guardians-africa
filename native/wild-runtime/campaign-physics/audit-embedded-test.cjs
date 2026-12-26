@@ -92,3 +92,33 @@ test('Delay-loaded DLLs and incomplete import tables', () => {
   b.writeUInt32LE(32, opt + 116 + 13 * 8);
   assert.throws(() => peImports(b), /unterminated/);
 });
+
+test('Check only selected files before staging an embedded campaign', t => {
+  const {checkAssets, checkBinary, runtimeAssets} = require('./preflight-embedded.cjs');
+  const root =
+      fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-inputs-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const put = (name, data) => fs.writeFileSync(path.join(root, name), data);
+  for (const name of runtimeAssets) {
+    if (path.extname(name))
+      put(name, name === 'SDL3.dll' ? pe() : 'asset');
+    else
+      fs.mkdirSync(path.join(root, name));
+  }
+  put('licenses/node.txt', 'not shipped');
+  put('node.exe', pe());
+  assert.equal(checkAssets(root).files, 4);
+  for (const name
+           of ['world/Node.EXE', 'media/libnode.dll', 'motion-packs/legacy.cjs', 'tutorial/three.module.js',
+               'opening/helper.dll']) {
+    put(name, 'unexpected');
+    assert.throws(() => checkAssets(root), /Unexpected executable/);
+    fs.unlinkSync(path.join(root, name));
+  }
+  put('SDL3.dll', pe('node.dll'));
+  assert.throws(() => checkAssets(root), /Unexpected Node import/);
+  put('application.exe', pe('mini_racer.dll'));
+  checkBinary(path.join(root, 'application.exe'));
+  put('application.exe', pe('LIBNODE.DLL'));
+  assert.throws(() => checkBinary(path.join(root, 'application.exe')), /Unexpected Node import/);
+});

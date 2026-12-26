@@ -155,7 +155,24 @@ struct Screen {
     wild::webgpu::ActorScene actors;
     wild::webgpu::DefensePass defense;
     wild::webgpu::VortexPass vortex;
+    TutorialPanelRect guideViewport;
+    double guideStart = -1;
+    float guideTime = 0;
     float cameraDistance = 38;
+    bool encodePortrait(WGPURenderPassEncoder pass, const float *vp, float w, float h) {
+        const auto *actor = actors.portrait();
+        if (!actor)
+            return true;
+        const auto &r = guideViewport;
+        wgpuRenderPassEncoderSetViewport(pass, r.x, r.y, r.w, r.h, 0, .0001f);
+#ifdef WILD_WEB_PROBE
+        if (!showVortex)
+            actor = nullptr;
+#endif
+        const bool ok = actors.drawPortrait(pass) && vortex.encode(pass, actor, vp, r.w, r.h, true);
+        wgpuRenderPassEncoderSetViewport(pass, 0, 0, w, h, 0, 1);
+        return ok;
+    }
 #ifdef WILD_WEB_PROBE
     unsigned beamVertices = 0;
     bool showVortex = true;
@@ -385,13 +402,15 @@ struct Screen {
         bool drawn = target && pass.draw(target, w, h, v, n, [&](WGPURenderPassEncoder encoder) {
             return !scene || !skyReady ||
                    (sky.encode(encoder, *scene) &&
-                    (!vp ||
-                     (terrain.encode(encoder, *scene, vp) &&
-                      (!propsReady || objects.encode(encoder, *scene, vp)) &&
-                      actors.encode(encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); }) &&
-                      (!waterReady || water.encode(encoder, *scene, vp)) &&
-                      (!defense.count() || defense.encode(encoder, *scene, vp)) &&
-                      vortex.encode(encoder, vortexActor(), vp, float(w), float(h)))));
+                    (!vp || (terrain.encode(encoder, *scene, vp) &&
+                             (!propsReady || objects.encode(encoder, *scene, vp)) &&
+                             actors.encode(
+                                 encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); },
+                                 guideViewport.w > 0, guideTime) &&
+                             (!waterReady || water.encode(encoder, *scene, vp)) &&
+                             (!defense.count() || defense.encode(encoder, *scene, vp)) &&
+                             vortex.encode(encoder, vortexActor(), vp, float(w), float(h)) &&
+                             encodePortrait(encoder, vp, float(w), float(h)))));
         });
         if (target)
             wgpuTextureViewRelease(target);
@@ -600,6 +619,8 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
     return screen->addPage(id, data.get(), bytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
+EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.portrait(); }
+EMSCRIPTEN_KEEPALIVE int wildGuidePage() { return screen && screen->actors.tutorial.nextPage(); }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
@@ -650,6 +671,14 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     auto &ui = screen->ui;
     ui.begin();
     drawHudHeader(ui, width, height, day, time, money, english != 0);
+    screen->guideViewport = screen->actors.tutorial.draw(ui, width, height);
+    if (screen->guideViewport.w > 0) {
+        const auto now = emscripten_get_now();
+        if (screen->guideStart < 0)
+            screen->guideStart = now;
+        screen->guideTime = float((now - screen->guideStart) * .001);
+    } else
+        screen->guideStart = -1;
     return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
                           screen->terrainReady ? vp : nullptr);
 }

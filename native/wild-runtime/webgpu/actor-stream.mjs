@@ -177,7 +177,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, elapsed, impactOwners, defense, gesture}, binary) {
+    publish({actors, elapsed, impactOwners, defense, gesture, tutorial, hiring}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -191,7 +191,15 @@ export function actorStream(
         if (binary?.buffer === module.HEAPU8.buffer) binary = binary.slice();
         submit();
       }
-      latest = {state: {actors, elapsed, impactOwners, effects: defense?.effects, gesture}, binary};
+      // Only the confirmed message crosses the presentation boundary. Never send profile records.
+      const state = {actors, elapsed, impactOwners, effects: defense?.effects, gesture};
+      if (tutorial) {
+        const key = hiring ? 'hiringNarration' : 'presentation';
+        state.tutorial = {[key]: tutorial[key] ?? null};
+        state.hiring = !!hiring;
+        state.english = !!english;
+      }
+      latest = {state, binary};
     },
     present,
     async settle() {

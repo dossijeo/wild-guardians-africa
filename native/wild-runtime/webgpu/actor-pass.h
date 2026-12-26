@@ -546,8 +546,8 @@ class ActorPass {
     }
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
                 const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts, bool changed,
-                const std::vector<float> &bones) {
-        if (!device_ || !pass || !vp || draws.size() > 65536)
+                const std::vector<float> &bones, size_t worldCount) {
+        if (worldCount > draws.size() || !device_ || !pass || !vp || draws.size() > 65536)
             return false;
         for (unsigned i = 0; i < 16; i++)
             if (!std::isfinite(vp[i]))
@@ -603,17 +603,22 @@ class ActorPass {
                                          sizeof(GuardianFacialPose));
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 64);
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
-        if (changed) {
-            for (size_t first = 0; first < draws.size(); first += pageSize) {
-                size_t used = std::min(pageSize, draws.size() - first);
-                for (size_t n = 0; n < used; ++n) {
-                    const auto &d = draws[first + n];
-                    auto *dst = staging_.data() + n * stride;
-                    std::memcpy(dst, &d.pose, sizeof(d.pose));
-                    std::memcpy(dst + 256, &d.material, sizeof(d.material));
-                }
-                wgpuQueueWriteBuffer(queue_, pages_[first / pageSize], 0, staging_.data(), used * stride);
+        // A paused tutorial still animates. Upload only its trailing slots
+        // without rewriting the world palettes or touching the contact disks.
+        for (size_t first = changed ? 0 : worldCount; first < draws.size();) {
+            const size_t pageOffset = first % pageSize;
+            const size_t used = std::min(pageSize - pageOffset, draws.size() - first);
+            for (size_t n = 0; n < used; ++n) {
+                const auto &d = draws[first + n];
+                auto *dst = staging_.data() + n * stride;
+                std::memcpy(dst, &d.pose, sizeof(d.pose));
+                std::memcpy(dst + 256, &d.material, sizeof(d.material));
             }
+            wgpuQueueWriteBuffer(queue_, pages_[first / pageSize], pageOffset * stride, staging_.data(),
+                                 used * stride);
+            first += used;
+        }
+        if (changed) {
             if (contacts.size() > diskCapacity_) {
                 auto count = std::max(contacts.size(), diskCapacity_ * 2 + 16);
                 auto next = resources::buffer(device_, count * sizeof(ActorContact), WGPUBufferUsage_Vertex);
@@ -635,9 +640,16 @@ class ActorPass {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, disks_, 0, contacts.size() * sizeof(ActorContact));
             wgpuRenderPassEncoderDraw(pass, 6, contacts.size(), 0, 0);
         }
+        return drawRange(pass, draws, 0, worldCount);
+    }
+    // Both ranges share the uploaded resources of this command buffer.
+    bool drawRange(WGPURenderPassEncoder pass, const std::vector<ActorDraw> &draws, size_t first,
+                   size_t end) {
+        if (end > draws.size() || end > slots_.size() || first > end)
+            return false;
         WGPURenderPipeline bound = nullptr;
         for (unsigned blend = 0; blend < 2; blend++) {
-            for (size_t i = 0; i < draws.size(); i++) {
+            for (size_t i = first; i < end; i++) {
                 const auto &d = draws[i];
                 const auto &m = *models_[d.model];
                 const auto &mesh = m.meshes[d.mesh];

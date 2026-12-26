@@ -312,3 +312,21 @@ test('face overflow or allocation failure cannot install guardian',async()=>{
  let f=faceFixture(()=>Promise.resolve(new Response(new Uint8Array([1]),{headers:{'Content-Length':String(16*1024*1024+1)}})));await assert.rejects(f.s.settle(),/face size/);assert.equal(f.getInstalled(),0);f.s.close();
  f=faceFixture(()=>Promise.resolve(new Response(new Uint8Array([1]))));f.m._wildReserveFace=()=>0;await assert.rejects(f.s.settle(),/face allocation/);assert.equal(f.getInstalled(),0);f.s.close();
 });
+
+test('tutorial projects only the selected reading, never the persistent profile', () => {
+  const {s,calls} = fixture();
+  const presentation = {id:'basic.introduction',text:'Hola'}, hiringNarration = {id:'basic.hiring',text:'Hire'};
+  const tutorial = {presentation,hiringNarration,profileRecords:['private']};
+  s.publish({...state(1,0),tutorial});
+  s.present();
+  s.publish({...state(1,0),tutorial,hiring:true}, undefined, true);
+  s.present();
+  s.publish(state(1,0));
+  s.present();
+  assert.deepEqual(calls[0].state.tutorial,{presentation});
+  assert.equal(calls[0].state.english,false);
+  assert.deepEqual(calls[1].state.tutorial,{hiringNarration});
+  assert.equal(calls[1].state.english,true);
+  assert.equal('tutorial' in calls[2].state,false);
+  s.close();
+});

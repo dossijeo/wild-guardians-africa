@@ -9,7 +9,7 @@ const first = 20 + 64 * n;
 if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !w || !h || w > 4096 ||
     h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
   throw Error('Invalid Wild UI atlas');
-const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white']);
+const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon']);
 const items = [], seen = new Set();
 for (let i = 0; i < n; ++i) {
   const at = 20 + i * 64;

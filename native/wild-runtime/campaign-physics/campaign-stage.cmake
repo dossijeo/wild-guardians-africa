@@ -99,6 +99,12 @@ if(WILD_CAMPAIGN_WASM_DIR)
     set(campaign_host "${CMAKE_BINARY_DIR}/campaign-stage" "${WILD_NODE_RUNTIME}" "${WILD_NODE_LICENSE}")
   endif()
   set(WILD_CAMPAIGN_APP_DIR "" CACHE PATH "Fresh private output directory for the full SDL campaign")
+  if(WILD_V8_ROOT)
+    add_custom_target(wild-campaign-preflight
+      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
+              "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} --preflight
+      DEPENDS wild-campaign-app VERBATIM)
+  endif()
   if(WILD_CAMPAIGN_APP_DIR)
     add_custom_target(wild-campaign-package
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"

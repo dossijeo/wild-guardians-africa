@@ -242,3 +242,9 @@ Esta aproximación discreta puede omitir contactos rápidos o entre relojes desf
 - `wg_step` recibe tiempo absoluto en segundos y presupuesto en pasos. Devuelve −1 al rechazar la actualización, 0 si quedan pasos por procesar y 1 a 5 para caída, rodamiento, incorporación animada, incorporación genérica y fin. Si quedan pasos, repetir con el mismo tiempo hasta completar. El anfitrión conserva la decisión de liberar el actor.
 - `wg_retains` predice si la caída actual seguirá activa tras un intervalo corto de simulación. Usa el mismo reloj y los mismos pasos pendientes, sin avanzar. Devuelve −1 si no puede responder.
 - `wg_origin` devuelve una vista de tres double. La paleta es opcional. `wg_joints` indica el número de matrices 4 × 4 de float, por columnas, a partir de `wg_palette`. Las vistas se toman de la memoria del módulo, caducan al mutar el estado o crecer la memoria y quedan inaccesibles si hay pasos pendientes. No se envían huesos por JSON en cada actualización.
+
+### Comprobación previa del host integrado
+
+Con WILD_V8_ROOT configurado, el objetivo explícito wild-campaign-preflight construye la aplicación y verifica las entradas antes de copiar los recursos. Se puede ejecutar aunque WILD_CAMPAIGN_APP_DIR no esté configurado o ya contenga una validación anterior. Comprueba el manifiesto, las fuentes incluidas, el origen de MiniRacer, ICU y su licencia, la coincidencia de los bancos de movimiento y la ausencia de Node en las importaciones PE normales y diferidas de los binarios seleccionados. Recorre solo las carpetas destinadas al paquete. El ejecutable de referencia puede coexistir en el árbol de compilación.
+
+El empaquetado privado ejecuta la misma comprobación y mantiene la auditoría posterior sobre los archivos copiados. Node sigue siendo una herramienta del build. Este control no acredita cargas dinámicas, licencias completas, disponibilidad en otras máquinas ni distribución pública.

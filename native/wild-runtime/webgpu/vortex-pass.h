@@ -18,8 +18,8 @@ class VortexPass {
     WGPUQueue queue_ = nullptr;
     WGPUShaderModule vertex_ = nullptr, fragment_ = nullptr;
     WGPURenderPipeline pipeline_ = nullptr;
-    WGPUBuffer uniforms_ = nullptr;
-    WGPUBindGroup groups_[2]{};
+    WGPUBuffer uniforms_[2]{};
+    WGPUBindGroup empty_ = nullptr, groups_[2]{};
 
   public:
     VortexPass() = default;
@@ -48,28 +48,34 @@ class VortexPass {
         desc.info.rasterizer_state.enable_depth_clip = true;
         desc.vortex();
         pipeline_ = createPipeline(dev, desc.info, vertex_, "vortexVS", fragment_, "vortexPS");
-        uniforms_ = resources::buffer(dev, sizeof(defense::GuardianVortex), WGPUBufferUsage_Uniform);
-        WGPUBindGroupEntry params{};
-        params.binding = 0;
-        params.buffer = uniforms_;
-        params.size = sizeof(defense::GuardianVortex);
-        if (!pipeline_ || !uniforms_ || !resources::group(dev, pipeline_, groups_[0], 0, nullptr, 0) ||
-            !resources::group(dev, pipeline_, groups_[1], 1, &params, 1)) {
+        if (!pipeline_ || !resources::group(dev, pipeline_, empty_, 0, nullptr, 0)) {
             release();
             return false;
         }
+        // World spell and tutorial can share a pass. Queue writes must not alias.
+        for (unsigned i = 0; i < 2; ++i) {
+            uniforms_[i] = resources::buffer(dev, sizeof(defense::GuardianVortex), WGPUBufferUsage_Uniform);
+            WGPUBindGroupEntry params{};
+            params.buffer = uniforms_[i];
+            params.size = sizeof(defense::GuardianVortex);
+            if (!uniforms_[i] || !resources::group(dev, pipeline_, groups_[i], 1, &params, 1)) {
+                release();
+                return false;
+            }
+        }
         return true;
     }
-    bool encode(WGPURenderPassEncoder pass, const WorldActor *actor, const float *vp, float w, float h) {
-        if (!actor || actor->time >= 2.2f)
+    bool encode(WGPURenderPassEncoder pass, const WorldActor *actor, const float *vp, float w, float h,
+                bool portrait = false) {
+        if (!actor || (!portrait && actor->time >= 2.2f))
             return true;
         if (!pipeline_)
             return false;
-        const auto u = defense::guardianVortex(*actor, vp, false, w, h);
-        wgpuQueueWriteBuffer(queue_, uniforms_, 0, &u, sizeof(u));
+        const auto u = defense::guardianVortex(*actor, vp, portrait, w, h);
+        wgpuQueueWriteBuffer(queue_, uniforms_[portrait], 0, &u, sizeof(u));
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
-        for (unsigned i = 0; i < 2; ++i)
-            wgpuRenderPassEncoderSetBindGroup(pass, i, groups_[i], 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(pass, 0, empty_, 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, groups_[portrait], 0, nullptr);
         wgpuRenderPassEncoderDraw(pass, defense::vortexVertices, 1, 0, 0);
         return true;
     }
@@ -79,8 +85,14 @@ class VortexPass {
                 wgpuBindGroupRelease(g);
             g = nullptr;
         }
-        if (uniforms_)
-            wgpuBufferRelease(uniforms_);
+        if (empty_)
+            wgpuBindGroupRelease(empty_);
+        empty_ = nullptr;
+        for (auto &b : uniforms_) {
+            if (b)
+                wgpuBufferRelease(b);
+            b = nullptr;
+        }
         if (pipeline_)
             wgpuRenderPipelineRelease(pipeline_);
         if (vertex_)
@@ -93,7 +105,6 @@ class VortexPass {
         queue_ = nullptr;
         vertex_ = fragment_ = nullptr;
         pipeline_ = nullptr;
-        uniforms_ = nullptr;
     }
 };
 } // namespace wild::webgpu

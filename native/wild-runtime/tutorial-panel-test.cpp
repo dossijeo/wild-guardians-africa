@@ -108,6 +108,18 @@ int main(int argc, char **argv) {
     p.apply(TutorialView{"intro", "", "es", "Texto", true});
     TutorialPanel panel(p);
     panel.resize(390, 844);
+    std::string longText;
+    for (int i = 0; i < 180; ++i)
+        longText += "palabra ";
+    p.apply(TutorialView{"first", "", "es", longText, true});
+    ui.begin();
+    panel.draw(ui);
+    CHECK(panel.nextPage() && panel.page() == 1);
+    p.apply(TutorialView{"second", "", "es", longText, true});
+    panel.resize(740, 360);
+    CHECK(panel.pageCount() > 1 && panel.page() == 0);
+    p.apply(TutorialView{"intro", "", "es", "Texto", true});
+    panel.resize(390, 844);
     auto b = panel.button();
     SDL_Event down{};
     down.type = SDL_EVENT_FINGER_DOWN;

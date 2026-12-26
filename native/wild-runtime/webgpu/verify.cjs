@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -43,6 +43,72 @@ const server = http.createServer((req, res) => {
       {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length':fs.statSync(file).size, 'Cache-Control': 'no-store'});
   fs.createReadStream(file).pipe(res);
 });
+// A fresh campaign runs to the next instruction before the renderer is
+// attached. Only QA retains the two views for the portrait comparisons.
+async function tutorial({snapshot, en}) {
+  const {tutorialSession} = await import('./tutorial-session.mjs');
+  const {hud, check} = window.presentation;
+  const worker = new Worker('./engine/campaign-worker.mjs', {type: 'module'});
+  let seq = 0, ground;
+  async function send(command) {
+    const id = ++seq;
+    let timer;
+    const data = await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(Error('Tutorial timeout ' + command.action)), 30000);
+      worker.onerror = e => reject(Error(e.message));
+      worker.onmessage = e => resolve(e.data);
+      worker.postMessage({id, command, initialTerrain: id === 1});
+    }).finally(() => clearTimeout(timer));
+    if (data.id !== id || data.error) throw Error(command.action + ' ' + (data.error || 'invalid id'));
+    if (id === 1) ground = data.ground;
+    const v = new DataView(data.frame), n = v.getUint32(4,true);
+    if (v.getUint32(0,false) !== 0x57475031 || v.byteLength !== 12+n || v.getUint32(8,true))
+      throw Error('Expected WGP1 without physical poses at tutorial start');
+    return JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame,12,n)));
+  }
+  let views;
+  try {
+    views = await tutorialSession(send,snapshot,en);
+  } finally {
+    worker.terminate();
+  }
+  const {first,second}=views;
+  if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
+      !await hud.loadPlacement(ground, first.placed)) throw Error('Tutorial scene unavailable');
+  hud.lightScene();
+  hud.startActors();
+  const lang = en?'en':'es';
+  hud.publish(first,1280,720,en);
+  const loaded=await hud.settleActors();
+  const start=await check(first,1280,720,en);
+  if (!loaded.faceBytes || !hud.guideVisible() || !hud.guardianDraws()) throw Error('Missing tutorial guide');
+  if (window.captureGround) await window.captureGround('intro-'+lang);
+  const from=hud.submitted;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(hud.submitted<=from) throw Error('Portrait stopped on a paused view');
+  const next=await check(second,1280,720,en);
+  if(start.hash!==next.hash || start.lower===next.lower || !hud.guideVisible())
+    throw Error('Tutorial view mismatch');
+  if(window.captureGround) await window.captureGround('center-'+lang);
+  await check(first,390,844,en);
+  if(window.captureGround) await window.captureGround('narrow-'+lang);
+  if(!hud.nextGuidePage()) throw Error('Expected paginated introduction');
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(window.captureGround) await window.captureGround('continued-'+lang);
+  await check(second,740,360,en);
+  if(window.captureGround) await window.captureGround('wide-'+lang);
+  if (!hud.nextGuidePage()) throw Error('New reading inherited previous page on resize');
+  // A view change that drops the tutorial must stop the redraw loop.
+  const cleared={...second};
+  delete cleared.tutorial;
+  await check(cleared,1280,720,en);
+  if(hud.guideVisible() || hud.guardianDraws()) throw Error('Guide survived dismissal');
+  const submitted=hud.submitted;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  if(hud.submitted!==submitted) throw Error('Redraw after dismissal');
+  const draws=await window.presentation.finish();
+  return {lang,draws,seq,loaded,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+}
 async function night() {
   const {hud, check} = window.presentation;
   const snapshot = await (await fetch('/raid-motion.json')).text();
@@ -440,14 +506,15 @@ async function run() {
       console.error(e);
     });
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
-    const result = await page.waitForSelector('output[data-status]');
+    const result = page.locator('output[data-status]');
+    await result.waitFor();
     console.log('graphics', await result.textContent());
     if (await result.getAttribute('data-status') !== 'pass')
       throw Error('graphics: ' + await result.textContent());
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -462,6 +529,24 @@ async function run() {
         await page.locator('#wild').screenshot({path: file + '.' + label + '.png'});
       }
       await page.evaluate(() => window.presentation.hud.view(-.47, .20, -.86));
+    }
+    if (process.env.WILD_TUTORIAL_SITES) {
+      // Only extract the first generated site, never a player's profile.
+      const source=fs.readFileSync(process.env.WILD_TUTORIAL_SITES,'utf8');
+      const first=source.indexOf(')WG",');
+      if(first<0) throw Error('Invalid generated site list');
+      const snapshot=Array.from(source.slice(0,first+4).matchAll(/R"WG\((.*?)\)WG"/g),m=>m[1]).join('');
+      if(JSON.parse(snapshot).elapsed!==0) throw Error('Expected a new village');
+      let spanish;
+      for(const en of [false,true]) {
+        const sample=await page.evaluate(tutorial,{snapshot,en});
+        console.log('tutorial',sample);
+        if(en && sample.first===spanish) throw Error('Tutorial translation missing');
+        spanish=sample.first;
+        await page.reload();
+        const ready=await page.waitForSelector('output[data-status]');
+        if(await ready.getAttribute('data-status')!=='pass') throw Error(await ready.textContent());
+      }
     }
     const report = await page.evaluate(night);
     console.log('release', JSON.stringify(report.impact.released));

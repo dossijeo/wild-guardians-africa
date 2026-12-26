@@ -18,7 +18,7 @@ class TutorialPanel {
     float dockLeft_ = 0;
     SDL_FingerID finger_ = 0;
     bool touch_ = false;
-    std::string key_;
+    std::optional<TutorialView> layout_;
     std::vector<std::vector<std::string>> pages_;
     static std::size_t chars(const std::string &s) {
         std::size_t n = 0;
@@ -70,17 +70,16 @@ class TutorialPanel {
     }
     void sync() {
         if (!presentation_.view()) {
-            key_.clear();
+            layout_.reset();
             pages_.clear();
             page_ = 0;
             cancelPointer();
             return;
         }
         const auto &v = *presentation_.view();
-        std::string k =
-            v.id + '\x1f' + v.variant + '\x1f' + v.language + '\x1f' + v.text + (v.canSkip ? "1" : "0");
-        if (k != key_) {
-            key_ = k;
+        if (!layout_ || layout_->id != v.id || layout_->variant != v.variant ||
+            layout_->language != v.language || layout_->text != v.text || layout_->canSkip != v.canSkip) {
+            layout_ = v;
             cancelPointer();
             paginate();
         }
@@ -88,10 +87,8 @@ class TutorialPanel {
     std::optional<TutorialDismiss> activate() {
         if (pages_.empty() || presentation_.waiting())
             return {};
-        if (page_ + 1 < int(pages_.size())) {
-            ++page_;
+        if (nextPage())
             return {};
-        }
         return presentation_.dismiss(false);
     }
 
@@ -102,6 +99,10 @@ class TutorialPanel {
         h = std::max(1, h);
         if (w == w_ && h == h_ && dockLeft_ == dockLeft)
             return;
+        // A new message can arrive with a resize. Only restore the reading
+        // offset of the same message, never that of the previous one.
+        if (page_ > 0)
+            sync();
         std::size_t oldWords = 0;
         for (int i = 0; i < page_ && i < int(pages_.size()); ++i)
             for (const auto &line : pages_[i]) {
@@ -113,7 +114,7 @@ class TutorialPanel {
         dockLeft_ = dockLeft;
         w_ = w;
         h_ = h;
-        key_.clear();
+        layout_.reset();
         sync();
         std::size_t seen = 0;
         for (int i = 0; i < int(pages_.size()); ++i) {
@@ -177,6 +178,12 @@ class TutorialPanel {
     float firstLine(std::size_t count) const {
         const auto r = panel();
         return r.y + (r.h - lineHeight() * (float(count) - 1.f)) * .5f;
+    }
+    bool nextPage() {
+        if (page_ + 1 >= int(pages_.size()) || presentation_.waiting())
+            return false;
+        ++page_;
+        return true;
     }
     int page() const { return page_; }
     int pageCount() const { return int(pages_.size()); }

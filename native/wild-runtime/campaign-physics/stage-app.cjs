@@ -1,13 +1,15 @@
 'use strict';
 // A separate playable tree. No mutable game or profile files are shared with the reference.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const {runtimeAssets,selected,preflight}=require('./preflight-embedded.cjs');
 const args = process.argv.slice(2);
 const embedded = args[5] === '--embedded';
+const checkOnly = embedded && args.length === 7 && args[6] === '--preflight';
 if (embedded) args.splice(5, 1);
 const [app, assets, engine, runner, license, output] = args.map(p => path.resolve(p));
 if (!output || args.length !== 6)
   throw Error('usage: stage-app.cjs <app> <runtime> <engine> <node> <node-license> <new-directory>');
-if (fs.existsSync(output)) throw Error('Campaign output already exists');
+if (!checkOnly && fs.existsSync(output)) throw Error('Campaign output already exists');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(engine, 'stage-manifest.json'), 'utf8'));
 if (embedded) require('../tools/audit-host-sources.cjs').audit(engine);
@@ -29,6 +31,13 @@ for (const entry of manifest.files) {
     throw Error('Changed campaign resource: ' + entry.path);
 }
 if (expected.size) throw Error('Incomplete campaign manifest');
+if (embedded) {
+  const inventory = preflight(app,assets,engine,runner,license,hash);
+  if(checkOnly){
+    console.log('Private embedded inputs verified. No package written.', inventory);
+    return;
+  }
+}
 for (const parent of [engine, assets]) {
   const rel = path.relative(parent, output);
   if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep))
@@ -41,17 +50,12 @@ function copy(file, name) {
   fs.copyFileSync(file, dst, fs.constants.COPYFILE_EXCL);
   return dst;
 }
-for (const name
-         of ['ambient', 'defense', 'gameplay-music', 'loading', 'media', 'motion-packs', 'opening',
-             'tutorial', 'world', 'wild-labs.wgl', 'wild-menu.wgn', 'wild-ui.wgu', 'SDL3.dll', 'licenses']) {
+for (const name of runtimeAssets) {
   fs.cpSync(path.join(assets, name), path.join(output, name), {
     recursive: true,
     errorOnExist: true,
     force: false,
-    filter: file => {
-      if (fs.lstatSync(file).isSymbolicLink()) throw Error('Unexpected runtime link: ' + file);
-      return name !== 'licenses' || !['node.txt', 'three.txt', 'rapier.txt'].includes(path.basename(file));
-    }
+    filter: file => selected(name,file)
   });
 }
 for (const entry of manifest.files) {

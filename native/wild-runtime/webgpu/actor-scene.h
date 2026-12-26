@@ -5,6 +5,7 @@
 #include "../actor-sample.h"
 #include "actor-pass.h"
 #include "actor-motion.h"
+#include "tutorial-hud.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -36,7 +37,28 @@ class ActorScene {
     std::vector<uint8_t> binary_;
     std::vector<float> bones_;
     ActorUpload pending_;
+    WorldActor guide_{"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0, 0, 0, 1, 0, {}};
+    size_t worldCount_ = 0;
     bool dirty_ = false;
+    bool appendPortrait(float seconds) {
+        const auto &m = *models_[guardianId];
+        if (!std::isfinite(seconds) || seconds < 0)
+            return false;
+        guide_.time = seconds;
+        wild::actors::Sample sample{};
+        const auto &actor = guide_;
+        if (!wild::actors::sample(m.package, actor, sample))
+            return false;
+        for (size_t j = 0; j < m.package.meshes.size(); ++j) {
+            ActorDraw draw{};
+            draw.model = guardianId;
+            draw.mesh = unsigned(j);
+            if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
+                                       draw.material, m.lashSkin, m.lashLids, false, true, 0))
+                draws_.push_back(draw);
+        }
+        return draws_.size() > worldCount_;
+    }
     template <class Height> bool buildDraws(Height heightAt) {
         draws_.clear();
         contacts_.clear();
@@ -118,6 +140,11 @@ class ActorScene {
 
   public:
     ActorPass pass;
+    TutorialHud tutorial;
+    const WorldActor *portrait() const { return draws_.size() > worldCount_ ? &guide_ : nullptr; }
+    bool drawPortrait(WGPURenderPassEncoder encoder) {
+        return pass.drawRange(encoder, draws_, worldCount_, draws_.size());
+    }
     const std::vector<WorldEffect> &effects() const { return view_.effects; }
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
@@ -132,7 +159,7 @@ class ActorScene {
             appendGuardianBeams(vertices, *actor, models_[guardianId]->package, view_.effects, distance);
     }
     int missing() const {
-        if (summoned() && !models_[guardianId])
+        if ((summoned() || tutorial.visible()) && !models_[guardianId])
             return guardianId;
         for (const auto &actor : view_.actors) {
             int id = actorIndex(actor.model);
@@ -155,7 +182,7 @@ class ActorScene {
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
         const bool ok = state.is_object() && view_.build(state, binary_, height);
         binary_.clear();
-        if (!ok || !motion_.accept(view_))
+        if (!ok || !motion_.accept(view_) || !tutorial.apply(state, state.value("english", false)))
             return false;
         dirty_ = true;
         return true;
@@ -212,10 +239,18 @@ class ActorScene {
     }
     template <class Height>
     bool encode(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp,
-                Height heightAt) {
-        if (dirty_ && !buildDraws(heightAt))
+                Height heightAt, bool showGuide, float seconds) {
+        if (dirty_) {
+            if (!buildDraws(heightAt))
+                return false;
+            worldCount_ = draws_.size();
+        } else {
+            draws_.resize(worldCount_);
+        }
+        if (showGuide && models_[guardianId] && !appendPortrait(seconds))
             return false;
-        if (!draws_.empty() && !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_))
+        if (!draws_.empty() &&
+            !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_, worldCount_))
             return false;
         dirty_ = false;
         return true;

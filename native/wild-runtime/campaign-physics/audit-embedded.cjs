@@ -204,7 +204,8 @@ function audit(
 }
 module.exports = {
   audit,
-  peImports
+  peImports,
+  nodeRuntime
 };
 if (require.main === module) {
   try {

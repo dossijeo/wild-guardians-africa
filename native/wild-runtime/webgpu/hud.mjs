@@ -25,6 +25,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz))
       throw Error('HUD draw failed');
     ++submitted;
+    // Keep the guide moving while the tutorial has paused the simulation.
+    if (module._wildGuideVisible()) refresh();
   }
   return {
     // The test may start or rotate the view before the panoramas arrive.
@@ -55,6 +57,14 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
           tiles.length > 25 * 9606 || !Number.isFinite(x) || !Number.isFinite(z))
         throw Error('Invalid terrain publication or session');
       terrainRequested = true;
+      // The sky preview looks up. Once the orbit is anchored at the
+      // village, the same direction would put its eye below the ground.
+      if (fy >= 0) {
+        const yaw = Math.atan2(-fx, -fz), pitch = .72;
+        fx = -Math.sin(yaw) * Math.cos(pitch);
+        fy = -Math.sin(pitch);
+        fz = -Math.cos(yaw) * Math.cos(pitch);
+      }
       const response = await fetch(new URL('./ground' + biome + '.rgba', import.meta.url));
       if (!response.ok) throw Error('Ground HTTP ' + response.status);
       const data = await response.arrayBuffer();
@@ -121,6 +131,12 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     },
     settlePlacement: placement.settle,
     startActors: actors.start,
+    guideVisible: () => !!module._wildGuideVisible(),
+    nextGuidePage() {
+      if (closed || !module._wildGuidePage()) return false;
+      refresh();
+      return true;
+    },
     settleActors: actors.settle,
     actorDraws: () => module._wildActorDraws(),
     liveDraws: () => module._wildLiveDraws(),
@@ -166,7 +182,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         throw Error('Invalid HUD view');
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
       placement.publish(state.placed);
-      actors.publish(state, binary);
+      actors.publish(state, binary, en);
       day = state.day;
       time = state.time;
       money = Math.trunc(state.money);
