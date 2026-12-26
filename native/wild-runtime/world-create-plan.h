@@ -9,6 +9,7 @@ enum class WorldCreateKind {
     Indices,
     Terrain,
     TerrainIndices,
+    Meshlets,
     Water,
     Instances,
     InstanceTransfer,
@@ -29,7 +30,8 @@ class WorldCreatePlan {
         steps = {{WorldCreateKind::Vertices},
                  {WorldCreateKind::Indices},
                  {WorldCreateKind::Terrain},
-                 {WorldCreateKind::TerrainIndices}};
+                 {WorldCreateKind::TerrainIndices},
+                 {WorldCreateKind::Meshlets}};
         if (water)
             steps.push_back({WorldCreateKind::Water});
         steps.push_back({WorldCreateKind::Instances});

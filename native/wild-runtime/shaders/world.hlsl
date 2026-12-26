@@ -38,7 +38,7 @@ Texture2D<float> sunMap : register(t1,space2);SamplerComparisonState sunSampler 
 // Los canales son matrices Skeleton.update column-major; los índices son
 // offsets de float4, no bytes. Cada submalla conserva su bind e inversa.
 // SDL D3D12 expone buffers de almacenamiento como SRV RAW de 32 bits.
-ByteAddressBuffer actorMatrices : register(t0,space0);
+ByteAddressBuffer vertexData : register(t0,space0);
 cbuffer ActorPose : register(b1,space1){float4x4 actorBind;float4 neckPivot;uint4 lookJoints;float4 actorPlacement;float4 actorTiming;uint4 actorOffsets;uint4 actorOffsets2;uint upperBody;uint lowerSpine;float2 torso;uint faceTraits;float mouthY;float invFaceHeight;uint faceJoints;float3 eyeCentre;float mouth;float2 gaze;float smile;float facePad;};
 Texture2D skyDay : register(t2,space2);SamplerState skyDaySampler : register(s2,space2);
 Texture2D skyNight : register(t3,space2);SamplerState skyNightSampler : register(s3,space2);
@@ -117,12 +117,21 @@ Out propVS(PropIn v){Out o;float c=cos(v.details.x),s=sin(v.details.x);float3 p=
     }
  }
  o.world=p;o.normal=n;o.p=mul(vp,float4(p,1));return o;}
+// The compacted attribute is an absolute index, independent of the backend's
+// interpretation of first_instance for built-in shader IDs.
+Out virtualPropVS(float3 p:TEXCOORD0, float3 n:TEXCOORD1, float2 uv:TEXCOORD2, uint id:TEXCOORD3) {
+    PropIn v;
+    v.p=p; v.n=n; v.uv=uv;
+    v.placement=asfloat(vertexData.Load4(id*32));
+    v.details=asfloat(vertexData.Load4(id*32+16));
+    return propVS(v);
+}
 struct ActorIn{float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;uint4 joints:TEXCOORD3;float4 weights:TEXCOORD4;float4 color:TEXCOORD5;};
 struct ActorOut{float4 p:SV_Position;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;float4 color:TEXCOORD3;float4 lash:TEXCOORD4;};
 float4x4 actorBone(uint bone,uint offset){
  uint i=offset+bone*4;
- return transpose(float4x4(asfloat(actorMatrices.Load4(i*16)),asfloat(actorMatrices.Load4((i+1)*16)),
-                           asfloat(actorMatrices.Load4((i+2)*16)),asfloat(actorMatrices.Load4((i+3)*16))));
+ return transpose(float4x4(asfloat(vertexData.Load4(i*16)),asfloat(vertexData.Load4((i+1)*16)),
+                           asfloat(vertexData.Load4((i+2)*16)),asfloat(vertexData.Load4((i+3)*16))));
 }
 float4x4 actorSample(uint bone){
  float4x4 a=actorBone(bone,actorOffsets.x),b=actorBone(bone,actorOffsets.y);
@@ -136,16 +145,16 @@ float4x4 actorSample(uint bone){
 ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
  if(mouth>0){
     uint offset=actorOffsets.w+vertex*24;
-    v.p+=asfloat(actorMatrices.Load3(offset))*mouth;
-    v.n+=asfloat(actorMatrices.Load3(offset+12))*mouth;
+    v.p+=asfloat(vertexData.Load3(offset))*mouth;
+    v.n+=asfloat(vertexData.Load3(offset+12))*mouth;
  }
  if(actorTiming.w<0){
     float stage=-actorTiming.w*4;
     uint lo=min((uint)stage,3u), hi=actorOffsets.w+vertex*96+lo*24;
     float3 dp=0,dn=0;
-    if(lo>0){dp=asfloat(actorMatrices.Load3(hi-24));dn=asfloat(actorMatrices.Load3(hi-12));}
-    v.p+=lerp(dp,asfloat(actorMatrices.Load3(hi)),stage-lo);
-    v.n+=lerp(dn,asfloat(actorMatrices.Load3(hi+12)),stage-lo);
+    if(lo>0){dp=asfloat(vertexData.Load3(hi-24));dn=asfloat(vertexData.Load3(hi-12));}
+    v.p+=lerp(dp,asfloat(vertexData.Load3(hi)),stage-lo);
+    v.n+=lerp(dn,asfloat(vertexData.Load3(hi+12)),stage-lo);
  }
  float4 lash=float4(v.p,facePad);
  // A single continuous field covers the skin, eyes, animated lids and mouth.

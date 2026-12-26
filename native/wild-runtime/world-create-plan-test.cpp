@@ -32,11 +32,12 @@ static void check(bool water, size_t textures) {
         CHECK(operations <= 2);
         ++frames;
     }
-    CHECK(count == 7 + (water ? 1 : 0) + textures && tex == textures);
+    CHECK(count == 8 + (water ? 1 : 0) + textures && tex == textures);
     CHECK(frames == (count + 1) / 2);
     CHECK(!plan.next());
     std::vector<WorldCreateKind> expected = {WorldCreateKind::Vertices, WorldCreateKind::Indices,
-                                             WorldCreateKind::Terrain, WorldCreateKind::TerrainIndices};
+                                             WorldCreateKind::Terrain, WorldCreateKind::TerrainIndices,
+                                             WorldCreateKind::Meshlets};
     if (water)
         expected.push_back(WorldCreateKind::Water);
     expected.insert(expected.end(), {WorldCreateKind::Instances, WorldCreateKind::InstanceTransfer,
