@@ -190,9 +190,15 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (closed || !module._wildShadows()) throw Error('Sun pass initialization failed');
       refresh();
     },
+    camera(action, dx = 0, dy = 0, oldX = 0, oldY = 0) {
+      if (closed || !module._wildCameraInput(action, dx, dy, oldX, oldY)) return false;
+      refresh();
+      return true;
+    },
     view(x, y, z) {
       if (closed || !Number.isFinite(Math.hypot(x, y, z)) || Math.hypot(x, z) < 1e-5)
         throw Error('Invalid camera direction');
+      module._wildCameraInput(0, 0, 0, 0, 0);
       fx = x;
       fy = y;
       fz = z;

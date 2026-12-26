@@ -1,6 +1,9 @@
 // send resolves only after the confirmed reply has been presented by the host.
 export function tutorialInput(canvas, hud, send) {
   const keyboard = canvas.ownerDocument?.defaultView ?? globalThis;
+  const previousTouch = canvas.style?.touchAction;
+  if (canvas.style && hud.camera) canvas.style.touchAction = 'none';
+  const canMove = () => !closed && !pending && !current && !!hud.camera;
   let tool = null, site = null, active = false;
   function showTool(rejected = false) {
     held = null;
@@ -91,6 +94,11 @@ export function tutorialInput(canvas, hud, send) {
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
     if (!current) {
       const k = e.key.toLowerCase();
+      if (canMove() && ['r', '+', '=', '-'].includes(k)) {
+        held = null;
+        if (hud.camera(k === 'r' ? 0 : 3, k === '-' ? -1 : 1)) e.preventDefault();
+        return;
+      }
       if (tool === 'center' && k === 'n') {
         e.preventDefault();
         submit({action: 'recommended'});
@@ -122,32 +130,81 @@ export function tutorialInput(canvas, hud, send) {
     activate(kind, keyOf(current));
   }
   function down(e) {
-    if (closed || pending || held || (!current && !tool) || e.button !== 0 || e.isPrimary === false) return;
+    if (closed || pending || (e.button !== 0 && e.button !== 2)) return;
     const kind = hit(e);
-    if (!kind || (kind === 2 && !current.canSkip)) return;
-    held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY};
+    const terrain = canMove() && (kind === 6 || !kind);
+    if (held) {
+      if (!terrain || !held.terrain || !held.touch || e.pointerType !== 'touch' ||
+          held.second || e.pointerId === held.pointer) return;
+      held.drag = true;
+      held.second = {pointer: e.pointerId, x: e.clientX, y: e.clientY};
+    } else {
+      if (e.isPrimary === false || (!terrain && (!kind || e.button !== 0)) ||
+          (kind === 2 && !current?.canSkip)) return;
+      held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY,
+              terrain, touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+    }
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch (_) {
     }
     e.preventDefault();
   }
+  function move(e) {
+    if (!held?.terrain || !canMove()) return;
+    const primary = held.pointer === e.pointerId;
+    if (!primary && held.second?.pointer !== e.pointerId) return;
+    const from = primary ? held : held.second;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if ((!dx && !dy) || (!held.drag && Math.hypot(dx, dy) <= 10)) return;
+    const r = canvas.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    held.drag = true;
+    const sx = canvas.width / r.width, sy = canvas.height / r.height;
+    if (held.second) {
+      const other = primary ? held.second : held;
+      hud.camera(4, (e.clientX - other.x) * sx, (e.clientY - other.y) * sy,
+                 (from.x - other.x) * sx, (from.y - other.y) * sy);
+    } else {
+      hud.camera(held.orbit ? 2 : 1, dx * sx, dy * sy);
+    }
+    from.x = e.clientX;
+    from.y = e.clientY;
+    e.preventDefault();
+  }
+  function wheel(e) {
+    if (!canMove() || e.ctrlKey || !Number.isFinite(e.deltaY) || !e.deltaY) return;
+    const delta = -e.deltaY / (e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100);
+    if (hud.camera(3, Math.max(-4, Math.min(4, delta)))) {
+      held = null;
+      e.preventDefault();
+    }
+  }
+  function context(e) {
+    if (canMove()) e.preventDefault();
+  }
   function up(e) {
-    if (!held || held.pointer !== e.pointerId) return;
+    if (!held) return;
+    if (held.second?.pointer === e.pointerId) return cancel(e);
+    if (held.pointer !== e.pointerId) return;
     const previous = held;
     held = null;
-    if (hit(e) !== previous.kind || pending) return;
+    if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
     if (Math.hypot(previous.x - e.clientX, previous.y - e.clientY) <= 10)
       place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
   }
   function cancel(e) {
-    if (!e || !held || e.pointerId === undefined || e.pointerId === held.pointer) held = null;
+    if (!e || !held || e.pointerId === undefined || e.pointerId === held.pointer ||
+        e.pointerId === held.second?.pointer) held = null;
   }
   keyboard.addEventListener('keydown', onKey);
   keyboard.addEventListener('blur', cancel);
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('wheel', wheel, {passive: false});
+  canvas.addEventListener('contextmenu', context);
   canvas.addEventListener('pointercancel', cancel);
   canvas.addEventListener('lostpointercapture', cancel);
   return {
@@ -182,6 +239,10 @@ export function tutorialInput(canvas, hud, send) {
       keyboard.removeEventListener('blur', cancel);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('wheel', wheel);
+      canvas.removeEventListener('contextmenu', context);
+      if (canvas.style && hud.camera) canvas.style.touchAction = previousTouch;
       canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('lostpointercapture', cancel);
     }

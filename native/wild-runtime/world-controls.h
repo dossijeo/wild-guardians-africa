@@ -2,6 +2,7 @@
 #pragma once
 #include "wild-ui.h"
 #include "world-frame.h"
+#include "world-camera-motion.h"
 #include "world-ground-pick.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -86,19 +87,11 @@ class WorldControls {
             back = true;
     }
     void pan(float dx, float dy) {
-        if (dx != 0 || dy != 0)
-            traveling = false;
-        float scale = camera.distance * .0017f, c = std::cos(camera.yaw), s = std::sin(camera.yaw);
-        camera.x = std::clamp(camera.x + (-dx * c + dy * s) * scale, homeX - 48, homeX + 48);
-        camera.z = std::clamp(camera.z + (dx * s + dy * c) * scale, homeZ - 48, homeZ + 48);
+        if (dx != 0 || dy != 0) traveling = false;
+        wild::panCamera(camera, homeX, homeZ, dx, dy);
     }
-    void orbit(float dx, float dy) {
-        camera.yaw -= dx * .006f;
-        camera.pitch = std::clamp(camera.pitch - dy * .006f, .101f, 1.5058f);
-    }
-    void zoom(float delta) {
-        camera.distance = std::clamp(camera.distance * std::exp(-delta * .12f), 4.f, 65.f);
-    }
+    void orbit(float dx, float dy) { wild::orbitCamera(camera, dx, dy); }
+    void zoom(float delta) { wild::zoomCamera(camera, delta); }
     int touchCount() const { return int(touches[0].active) + int(touches[1].active); }
     void touchMove(SDL_FingerID id, float x, float y) {
         int i = -1;
@@ -118,17 +111,8 @@ class WorldControls {
             int j = 1 - i;
             float ox = touches[i].x - touches[j].x, oy = touches[i].y - touches[j].y;
             float nx = x - touches[j].x, ny = y - touches[j].y;
-            float oldDist = std::hypot(ox, oy), newDist = std::hypot(nx, ny);
-            pan((x - touches[i].x) * .5f, (y - touches[i].y) * .5f);
-            if (oldDist > 4 && newDist > 4) {
-                camera.distance = std::clamp(camera.distance * oldDist / newDist, 4.f, 65.f);
-                float da = std::atan2(ny, nx) - std::atan2(oy, ox);
-                while (da > pi)
-                    da -= 2 * pi;
-                while (da < -pi)
-                    da += 2 * pi;
-                camera.yaw -= da;
-            }
+            if (x != touches[i].x || y != touches[i].y) traveling = false;
+            wild::pinchCamera(camera, homeX, homeZ, ox, oy, nx, ny);
         }
         touches[i].x = x;
         touches[i].y = y;
@@ -1758,16 +1742,7 @@ class WorldControls {
         }
     }
     void correctHeight() {
-        if (!world)
-            return;
-        float vertical = camera.distance * std::sin(camera.pitch),
-              horizontal = camera.distance * std::cos(camera.pitch);
-        float dx = std::sin(camera.yaw) * horizontal, dz = std::cos(camera.yaw) * horizontal;
-        camera.y = world->heightAt(camera.x, camera.z) + .18f;
-        for (int i = 1; i <= 32; ++i) {
-            float t = i / 32.f;
-            float h = world->heightAt(camera.x + dx * t, camera.z + dz * t) + .18f + 1.82f * t - vertical * t;
-            camera.y = std::max(camera.y, h);
-        }
+        if (!world) return;
+        wild::liftCamera(camera, [this](float x, float z) { return world->heightAt(x, z); });
     }
 };

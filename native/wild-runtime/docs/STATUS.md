@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**197 · Cámara interactiva en WebGPU.** Se comparten con Windows el desplazamiento, la órbita, el zoom, la pinza y la corrección por altura del terreno en C++. La cámara web responde sin órdenes al motor de campaña. Los eventos de movimiento se agrupan antes de calcular la altura en el cuadro siguiente.
+
+En Edge con WebGPU se verificó el giro, el zoom, el regreso al punto inicial y el desplazamiento mediante el ratón y el teclado. Con el encuadre cambiado, dos clics libres construyeron el centro y sembraron en la partida inglesa. La partida española mantuvo el vuelo del guardián y la colocación guiada. Ambas contrataron a cuatro personas y avanzaron. Una partida separada llegó al día 9 tras reabrirse. Pasaron 32 pruebas web y seis pruebas de Windows. La pinza se probó con eventos simulados. Falta validarla en una pantalla táctil.
+
 **196 · Colocación en el tutorial WebGPU.** Windows y WebGPU comparten el cálculo C++ del punto del terreno bajo el puntero. La web emplea la cámara del último cuadro dibujado, sin leer píxeles de la GPU. Construir y Cultivar admiten teclado y puntero. Si el jugador interrumpe la voz, puede elegir dónde sembrar. La campaña valida la ubicación.
 
 En Edge con WebGPU se probaron dos partidas nuevas. En inglés se cerraron las lecturas, se usó el botón de lugar recomendado para el centro y se sembró con un clic libre. En español se siguieron las indicaciones del guardián con el teclado. Ambas contrataron a cuatro personas y avanzaron el reloj tras la lectura de trabajo. Otra partida alcanzó el día 9 tras reabrir. Pasaron 31 pruebas web y seis pruebas de Windows. Se revisaron las capturas del selector y de la colocación. Queda por probar la construcción libre del centro en partida y el tacto en dispositivo físico.

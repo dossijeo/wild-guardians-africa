@@ -225,3 +225,38 @@ test('manual voice dismissal allows terrain input without a guardian target', as
   assert.equal(active, false);
   f.input.close();
 });
+
+test('camera moves never place a building, including a return to the start', () => {
+  const f = fixture();
+  const moves = [];
+  f.hud.camera = (...args) => { moves.push(args); return true; };
+  f.hud.guideHit = () => 6;
+  f.hud.groundPick = () => ({x: 4, z: 5});
+  const base = {day: 1, center: false, hiring: false, placed: {plants: []},
+                tutorial: {presentation: null}, guide: {toolKind: 'center', target: null}};
+  f.input.publish(base);
+  const emit = (event, x, button = 0, pointerId = 1, pointerType = 'mouse') =>
+    f.canvas.emit(event, {button, pointerId, clientX: x, clientY: 105, pointerType});
+  emit('pointerdown', 210);
+  emit('pointermove', 260);
+  emit('pointermove', 210);
+  emit('pointerup', 210);
+  emit('pointerdown', 210, 2);
+  emit('pointermove', 260, 2);
+  emit('pointerup', 260, 2);
+  emit('pointerdown', 160, 0, 1, 'touch');
+  emit('pointerdown', 260, 0, 2, 'touch');
+  emit('pointermove', 300, 0, 2, 'touch');
+  emit('pointerup', 300, 0, 2, 'touch');
+  emit('pointerup', 160, 0, 1, 'touch');
+  f.canvas.emit('wheel', {deltaY: -100});
+  f.win.emit('keydown', {key: 'r'});
+  assert.deepEqual(moves, [[1,100,0],[1,-100,0],[2,100,0],[4,280,0,200,0],[3,1],[0,1]]);
+  assert.deepEqual(f.sends, []);
+  f.input.publish(state());
+  f.canvas.emit('wheel', {deltaY: -100});
+  f.win.emit('keydown', {key: 'r'});
+  f.input.close();
+  f.canvas.emit('wheel', {deltaY: -100});
+  assert.equal(moves.length, 6);
+});

@@ -182,7 +182,24 @@ async function tutorial({snapshot, en}) {
   }
   const progress=hud.guideFlight();
   await repaint();
-  const {reply:built}=await interact(en?'recommended':'center',false,en?{x:205,y:686}:['Enter']);
+  if (en) {
+    const pick=()=>hud.groundPick(810,425,1280,720);
+    const original=pick();
+    if (!original) throw Error('Missing ground before camera input');
+    let prior=original;
+    for (const gesture of ['orbit','zoom','reset','pan','zoom']) {
+      await window.cameraGesture(gesture);
+      await repaint();
+      const p=pick();
+      if (!p || Math.hypot(p.x-prior.x,p.z-prior.z)<.05)
+        throw Error('Camera did not respond to '+gesture);
+      if (gesture==='reset' && Math.hypot(p.x-original.x,p.z-original.z)>.002)
+        throw Error('Recenter changed the home view');
+      prior=p;
+    }
+    if (window.captureGround) await window.captureGround('moved-'+lang);
+  }
+  const {reply:built}=await interact('center',false,en?{x:810,y:425}:['Enter']);
   if(built.note || !built.placed) throw Error('Center placement failed '+built.note);
   if(!built.center || hud.guideFlight()!==-1) throw Error('Center missing or flight survived tool change');
   let hired=0;
@@ -200,7 +217,7 @@ async function tutorial({snapshot, en}) {
     await repaint();
     if(hud.guideFlight()!==(en?-1:1000)) throw Error('Unexpected plant gesture');
     if(window.captureGround) await window.captureGround('plant-'+lang);
-    const {reply:staff}=await interact('plant',false,en?{x:1110,y:348}:['Enter']);
+    const {reply:staff}=await interact('plant',false,en?{x:655,y:535}:['Enter']);
     if(!staff.hiring || staff.placed?.plants?.length!==1 || staff.tutorial?.hiringNarration?.id!=='basic.hiring')
       throw Error('No hiring task');
     await window.tutorialKeys(['2','3','4']);
@@ -635,7 +652,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|site|plant|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -660,6 +677,17 @@ async function run() {
       if(JSON.parse(snapshot).elapsed!==0) throw Error('Expected a new village');
       await page.exposeFunction('advanceGuide', en => en ?
         page.locator('#wild').click({position:{x:650,y:650}}) : page.keyboard.press('Enter'));
+      await page.exposeFunction('cameraGesture', async kind => {
+        if (kind==='reset') return page.keyboard.press('r');
+        const box=await page.locator('#wild').boundingBox();
+        const x=box.x+650, y=box.y+320;
+        await page.mouse.move(x,y);
+        if (kind==='zoom') return page.mouse.wheel(0,-100);
+        const button=kind==='pan'?'left':'right';
+        await page.mouse.down({button});
+        await page.mouse.move(x+(button==='left'?-222:60), y+(button==='left'?115:-30), {steps:5});
+        await page.mouse.up({button});
+      });
       await page.exposeFunction('firstHire', () =>
         page.locator('#wild').click({position:{x:420,y:374}}));
       await page.exposeFunction('tutorialKeys', async keys=>{

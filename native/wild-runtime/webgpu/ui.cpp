@@ -3,6 +3,7 @@
 #include "ui-pass.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
+#include "../world-camera-motion.h"
 #include "../world-ground-pick.h"
 #include "../ground-grid.h"
 #include "terrain-pass.h"
@@ -152,6 +153,37 @@ struct Screen {
     bool skyReady = false, terrainReady = false;
     float focus[3]{}, bounds[4]{};
     WorldCamera drawnCamera{};
+    std::optional<WorldCamera> manualCamera;
+    std::uint64_t manualSequence = 0;
+    bool cameraDirty = false;
+
+    bool moveCamera(int action, float dx, float dy, float oldX, float oldY) {
+        if (!action) {
+            manualCamera.reset();
+            manualSequence = 0;
+            cameraDirty = false;
+            return true;
+        }
+        if (!drawnWidth || !terrainReady || !std::isfinite(dx) || !std::isfinite(dy) ||
+            !std::isfinite(oldX) || !std::isfinite(oldY))
+            return false;
+        // A gesture takes over from the current view, even halfway through a guided flight.
+        const auto seq = actors.tutorial.goal ? actors.tutorial.goal->sequence : 0;
+        auto cam = manualCamera && manualSequence == seq ? *manualCamera : drawnCamera;
+        switch (action) {
+        case 1: wild::panCamera(cam, focus[0], focus[2], dx, dy); break;
+        case 2: wild::orbitCamera(cam, dx, dy); break;
+        case 3: wild::zoomCamera(cam, dx); break;
+        case 4: wild::pinchCamera(cam, focus[0], focus[2], oldX, oldY, dx, dy); break;
+        default: return false;
+        }
+        if (!std::isfinite(cam.yaw) || !std::isfinite(cam.distance) || !std::isfinite(heightAt(cam.x,cam.z)))
+            return false;
+        manualCamera = cam;
+        manualSequence = seq;
+        cameraDirty = true;
+        return true;
+    }
     unsigned drawnWidth = 0, drawnHeight = 0;
     float pick[2]{};
     unsigned biome = 0;
@@ -636,6 +668,9 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
 EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) { return screen && screen->actors.tutorial.hire(id); }
 EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->actors.tutorial.count(i) : 0; }
+EMSCRIPTEN_KEEPALIVE int wildCameraInput(int action, float dx, float dy, float oldX, float oldY) {
+    return screen && screen->moveCamera(action, dx, dy, oldX, oldY);
+}
 EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int suggested, int rejected) {
     if (!screen) return;
     auto &tutorial = screen->actors.tutorial;
@@ -701,12 +736,24 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             }
         }
 #endif
+        WorldCamera cam{focus[0], focus[1], focus[2], std::atan2(-x, -z),
+                        std::atan2(-y, std::hypot(x, z)), distance};
+        if (screen->manualCamera && focus == screen->focus) {
+            // Coalesce terrain sampling to one sweep per changed image.
+            if (screen->cameraDirty) {
+                if (!wild::liftCamera(*screen->manualCamera,
+                                      [](float gx, float gz) { return screen->heightAt(gx, gz); }))
+                    return 0;
+                screen->cameraDirty = false;
+            }
+            cam = *screen->manualCamera;
+            distance = cam.distance;
+        }
         if (screen->cameraDistance != distance) {
             screen->cameraDistance = distance;
             if (screen->actors.guardian())
                 screen->defenseDirty = true;
         }
-        float followed[3];
         if (goal && !actors.summoned() && width >= 320 && height >= 240) {
             const double now = emscripten_get_now();
             if (goal->sequence != screen->flightSequence) {
@@ -719,18 +766,15 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             const float t = std::min(1.f, screen->flightAge / .6f);
             const float u = t * t * (3.f - 2.f * t);
             const float tx = float(goal->x), ty = float(goal->y), tz = float(goal->z);
-            followed[0] = focus[0] + (tx - focus[0]) * u;
-            followed[1] = focus[1] + (ty - focus[1]) * u;
-            followed[2] = focus[2] + (tz - focus[2]) * u;
-            focus = followed;
-            const WorldCamera cam{focus[0],focus[1],focus[2],std::atan2(-x,-z),
-                                  std::atan2(-y,std::hypot(x,z)),distance};
+            if (screen->manualSequence != goal->sequence) {
+                cam.x += (tx - cam.x) * u;
+                cam.y += (ty - cam.y) * u;
+                cam.z += (tz - cam.z) * u;
+            }
             actors.flight = wild::guideFlight(tx,ty,tz,cam,width,height,actors.tutorial.origin(width,height),
                 screen->flightAge,screen->flightAge,false,
                 [](float gx,float gz){ return screen->heightAt(gx,gz); });
         }
-        const WorldCamera cam{focus[0], focus[1], focus[2], std::atan2(-x, -z),
-                              std::atan2(-y, std::hypot(x, z)), distance};
         screen->drawnCamera = cam;
         if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
             return 0;
