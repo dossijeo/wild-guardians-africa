@@ -7,7 +7,7 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
-for (const f of ['index.html', 'wild-webgpu.js', 'wild-webgpu.wasm'])
+for (const f of ['index.html', 'hud.mjs', 'hud.wgu', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
 for (const f
          of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 async function night() {
+  const {hud, check} = window.presentation;
   const snapshot = await (await fetch('/raid-motion.json')).text();
   const open = () => new Worker('./engine/campaign-worker.mjs', {type: 'module'});
   let worker = open();
@@ -65,10 +66,13 @@ async function night() {
         (r.advanceUnconfirmed || r.advanceAck?.requestId !== requestId ||
          !(r.advanceAck.inputSecondsConsumed > 0 && r.advanceAck.inputSecondsConsumed <= command.seconds)))
       throw Error('advance receipt');
+    // The test caller drives commands independently, even during recovery.
+    if (command.action !== 'advance' || !r.impactOwners.rows.length) hud.publish(r, 1280, 720);
     return r;
   }
   try {
     const start = await send({action: 'start', snapshot});
+    const initialPixels = await check(start, 1280, 720);
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
     let r = await send({action: 'attack', targetId}), seen = false, released = false;
@@ -98,21 +102,31 @@ async function night() {
       return r;
     }
     const original = await finish(r), commands = seq;
+    const finalPixels = await check(original, 1280, 720);
+    if (initialPixels.hash === finalPixels.hash) throw Error('HUD did not follow campaign');
     worker.terminate();
     worker = open();
     const previous = session;
     seq = requestId = 0;
     session = undefined;
     const restored = await send({action: 'start', snapshot: saved.save});
+    const restoredPixels = await check(restored, 390, 844, true);
     if (previous === session) throw Error('reused session');
     for (const key of ['day', 'nights', 'time', 'elapsed', 'money', 'energy', 'raid'])
       if (JSON.stringify(restored[key]) !== JSON.stringify(saved[key])) throw Error('restore ' + key);
     const resumed = await finish(restored);
+    const replay = await check(resumed, 1280, 720);
+    if (replay.hash !== finalPixels.hash) throw Error('Different HUD after resume');
+    const draws = await window.presentation.finish();
     if (resumed.day !== original.day || resumed.nights !== original.nights ||
         resumed.result !== original.result)
       throw Error('different outcome');
     return {
       targetId,
+      draws,
+      first: initialPixels.hash,
+      last: finalPixels.hash,
+      restored: restoredPixels.hash,
       day: original.day,
       nights: original.nights,
       elapsed: original.elapsed,
@@ -141,6 +155,9 @@ async function run() {
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
     const result = await page.waitForSelector('output[data-status]');
     console.log('graphics', await result.textContent());
+    if (await result.getAttribute('data-status') !== 'pass')
+      throw Error('graphics: ' + await result.textContent());
+    if (process.env.WILD_HUD_PNG) await page.locator('#wild').screenshot({path: process.env.WILD_HUD_PNG});
     console.log('campaign', await page.evaluate(night));
     if (await result.getAttribute('data-status') !== 'pass' || errors.length)
       throw Error('graphics validation: ' + errors.join(';'));

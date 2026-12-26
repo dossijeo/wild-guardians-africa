@@ -1,6 +1,11 @@
 #pragma once
 
+#include "ui-vertex.h"
+#include <cstring>
+#include <cstdint>
+#ifndef __EMSCRIPTEN__
 #include "ui-renderer.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,11 +22,12 @@ struct WildUI {
         uint32_t x, y, w, h;
         float advance, bearingX, bearingY;
     };
-    Uint32 width = 0, height = 0;
+    uint32_t width = 0, height = 0;
     std::vector<uint8_t> pixels;
     std::vector<UiVertex> vertices;
     std::unordered_map<std::string, Entry> entries;
 
+#ifndef __EMSCRIPTEN__
     bool load() {
         const char* base = SDL_GetBasePath();
         if (!base) return false;
@@ -33,6 +39,26 @@ struct WildUI {
         std::vector<uint8_t> data(static_cast<size_t>(size));
         if (!file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size())))
             return SDL_SetError("Atlas truncado");
+        const char* required[] = {"white",        "logo",      "door-continue", "door-new", "door-options",
+                                  "door-library", "door-exit", "button",        "primary",  "panel",
+                                  "help",         "focus",     "biome0",        "biome1",   "biome2",
+                                  "biome3",       "biome4",    "biome5",        "culture0", "culture1",
+                                  "culture2",     "culture3",  "culture4"};
+        const auto* rgba = parseAtlas(data.data(), data.size(), required, SDL_SetError);
+        if (!rgba) return false;
+        pixels.assign(rgba, rgba + size_t(width) * height * 4);
+        return true;
+    }
+#endif
+    // The returned texels borrow the caller's storage until upload. Parsing
+    // validates the table and glyph metrics without duplicating the image.
+    template <size_t N, class Report>
+    const uint8_t* parseAtlas(const uint8_t* data, size_t size, const char* const (&required)[N], Report report) {
+        auto fail = [&](const char* format, auto... args) -> const uint8_t* {
+            report(format, args...);
+            return nullptr;
+        };
+        if (!data || size < 20 || size > 100 * 1024 * 1024) return fail("Tamaño de atlas inválido");
         auto u32 = [&](size_t p) {
             return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
                    (uint32_t(data[p + 3]) << 24);
@@ -43,38 +69,32 @@ struct WildUI {
             std::memcpy(&value, &bits, 4);
             return value;
         };
-        if (std::memcmp(data.data(), "WGUI", 4) || u32(4) != 1)
-            return SDL_SetError("Versión de atlas incompatible");
+        if (std::memcmp(data, "WGUI", 4) || u32(4) != 1)
+            return fail("Versión de atlas incompatible");
         width = u32(8);
         height = u32(12);
         const uint32_t count = u32(16);
         const uint64_t pixelBytes = uint64_t(width) * height * 4, offset = 20ull + uint64_t(count) * 64;
         if (!width || !height || width > 4096 || height > 4096 || count > 10000 ||
-            offset + pixelBytes != data.size())
-            return SDL_SetError("Cabecera de atlas inválida");
+            offset + pixelBytes != size)
+            return fail("Cabecera de atlas inválida");
         entries.clear();
         for (uint32_t i = 0; i < count; ++i) {
             size_t p = 20 + size_t(i) * 64, len = 0;
             while (len < 36 && data[p + len])
                 ++len;
-            if (!len || len == 36) return SDL_SetError("Nombre de sprite inválido");
-            std::string name(reinterpret_cast<const char*>(data.data() + p), len);
+            if (!len || len == 36) return fail("Nombre de sprite inválido");
+            std::string name(reinterpret_cast<const char*>(data + p), len);
             Entry e{u32(p + 36), u32(p + 40), u32(p + 44), u32(p + 48),
                     f32(p + 52), f32(p + 56), f32(p + 60)};
             if (!e.w || !e.h || uint64_t(e.x) + e.w > width || uint64_t(e.y) + e.h > height ||
                 !std::isfinite(e.advance) || !std::isfinite(e.bearingX) || !std::isfinite(e.bearingY) ||
                 !entries.emplace(name, e).second)
-                return SDL_SetError("Entrada de atlas inválida");
+                return fail("Entrada de atlas inválida");
         }
-        pixels.assign(data.begin() + static_cast<size_t>(offset), data.end());
-        const char* required[] = {"white",        "logo",      "door-continue", "door-new", "door-options",
-                                  "door-library", "door-exit", "button",        "primary",  "panel",
-                                  "help",         "focus",     "biome0",        "biome1",   "biome2",
-                                  "biome3",       "biome4",    "biome5",        "culture0", "culture1",
-                                  "culture2",     "culture3",  "culture4"};
         for (const char* name : required)
             if (entries.find(name) == entries.end())
-                return SDL_SetError("Atlas sin sprite requerido: %s", name);
+                return fail("Atlas sin sprite requerido: %s", name);
         const uint32_t extra[] = {225, 233, 237, 243, 250, 193, 201, 205, 211,
                                   218, 252, 220, 241, 209, 191, 161, 183};
         for (char prefix : {'b', 'g'}) {
@@ -86,11 +106,11 @@ struct WildUI {
                        std::abs(g.bearingY) <= 256 && g.w <= 512 && g.h <= 512;
             };
             for (uint32_t cp = 33; cp <= 126; ++cp)
-                if (!validGlyph(cp)) return SDL_SetError("Atlas sin glifo válido %c%u", prefix, cp);
+                if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
             for (uint32_t cp : extra)
-                if (!validGlyph(cp)) return SDL_SetError("Atlas sin glifo válido %c%u", prefix, cp);
+                if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
         }
-        return true;
+        return data + static_cast<size_t>(offset);
     }
     void begin() { vertices.clear(); }
     // Fade the complete composed UI, including panels, text and the veil.

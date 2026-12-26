@@ -25,7 +25,7 @@ function centerBox(s, y, template) {
     return [...lo,...hi];
 }
 
-export function prepareTerrain(m, handle, nav, animal, state, templates) {
+export function prepareTerrain(solver, handle, nav, animal, state, templates) {
     const {x,z} = animal;
     const field = nav.field;
     if (!Number.isFinite(x) || !Number.isFinite(z) || !field?.surface || !nav.propsAt)
@@ -34,9 +34,8 @@ export function prepareTerrain(m, handle, nav, animal, state, templates) {
     for (let j=cell(z-radius); j<=cell(z+radius); ++j) {
         for (let i=cell(x-radius); i<=cell(x+radius); ++i) {
             if ((i|0)!==i || (j|0)!==j) throw Error('Invalid terrain tile');
-            const ptr = m._wg_tile(handle,i,j);
-            if (!ptr) throw Error('Cannot allocate campaign terrain');
-            const grid = new Float32Array(m.HEAPU8.buffer,ptr,49*49);
+            const grid = solver.tile(handle,i,j);
+            if(!grid || grid.length!==49*49)throw Error('Cannot allocate campaign terrain');
             for (let k=0; k<grid.length; ++k) {
                 const h = field.surface(i*48-24+k%49,j*48-24+Math.floor(k/49));
                 if (!Number.isFinite(h)) throw Error('Missing campaign height');
@@ -63,9 +62,9 @@ export function prepareTerrain(m, handle, nav, animal, state, templates) {
         if (r > 0) solids.push({bounds:[p.x-r,y,p.z-r,p.x+r,y+3,p.z+r]});
     }
     function sync() {
-        m._wg_clear_boxes(handle);
+        solver.clearBoxes(handle);
         for (const solid of solids)
-            if (!m._wg_box(handle,...solid.bounds)) throw Error('Invalid campaign obstacle');
+            if (!solver.box(handle,...solid.bounds)) throw Error('Invalid campaign obstacle');
     }
     sync();
     return function pruneDestroyed() {

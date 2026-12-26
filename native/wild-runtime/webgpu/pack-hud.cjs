@@ -1,0 +1,57 @@
+'use strict';
+// Repack existing atlas rectangles losslessly. Keep both font families,
+// source metrics and a transparent gutter. Never rerasterize or rescale.
+const fs = require('node:fs');
+const [src, dst] = process.argv.slice(2);
+const atlas = fs.readFileSync(src);
+const w = atlas.readUInt32LE(8), h = atlas.readUInt32LE(12), n = atlas.readUInt32LE(16);
+const first = 20 + 64 * n;
+if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !w || !h || w > 4096 ||
+    h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
+  throw Error('Invalid Wild UI atlas');
+const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white']);
+const items = [], seen = new Set();
+for (let i = 0; i < n; ++i) {
+  const at = 20 + i * 64;
+  const name = atlas.toString('utf8', at, at + 36).split('\0')[0];
+  if (!names.has(name) && !(/^[gb][0-9]+$/).test(name)) continue;
+  const [x, y, width, height] = [36, 40, 44, 48].map(k => atlas.readUInt32LE(at + k));
+  if (!width || !height || x + width > w || y + height > h || seen.has(name))
+    throw Error('Invalid rectangle ' + name);
+  items.push({name, x, y, width, height, at});
+  seen.add(name);
+}
+for (const name of names)
+  if (!seen.has(name)) throw Error('Missing ' + name);
+items.sort((a, b) => b.height - a.height || b.width - a.width);
+const gutter = 2, width = Math.max(1024, ...items.map(i => i.width + 2 * gutter));
+let x = gutter, y = gutter, row = 0;
+for (const item of items) {
+  if (x + item.width + gutter > width) {
+    y += row + 2 * gutter;
+    x = gutter;
+    row = 0;
+  }
+  item.left = x;
+  item.top = y;
+  x += item.width + 2 * gutter;
+  row = Math.max(row, item.height);
+}
+const height = y + row + gutter;
+if (width > 4096 || height > 4096) throw Error('HUD atlas too large');
+const base = 20 + items.length * 64;
+const result = Buffer.alloc(base + width * height * 4);
+atlas.copy(result, 0, 0, 8);
+[width, height, items.length].forEach((value, i) => result.writeUInt32LE(value, 8 + 4 * i));
+items.forEach((v, i) => {
+  const at = 20 + 64 * i;
+  atlas.copy(result, at, v.at, v.at + 64);
+  result.writeUInt32LE(v.left, at + 36);
+  result.writeUInt32LE(v.top, at + 40);
+  for (let j = 0; j < v.height; ++j) {
+    const from = first + 4 * ((j + v.y) * w + v.x);
+    atlas.copy(result, base + 4 * ((j + v.top) * width + v.left), from, from + 4 * v.width);
+  }
+});
+fs.writeFileSync(dst, result);
+console.log('Wild UI HUD', width, height, items.length, result.length);

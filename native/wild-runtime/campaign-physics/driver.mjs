@@ -1,10 +1,9 @@
 // Campaign authority with optional read-only palette export.
-import {bindPoses, captureExit} from './frames.mjs';
 // The authority retains spell validation, the clock and logical footprints.
 // Only C++ advances the physical state. No model or rig is built in JS.
 import {platform} from './platform-node.mjs';
+import {createWasmSolver} from './wasm-solver.mjs';
 import {guardianImpactTime} from 'game/src/simulation/guardian-timing.js';
-import {bindCamera} from './camera.mjs';
 import {prepareTerrain} from './terrain.mjs';
 import {beginFall, updateFall, endFall} from './rules.mjs';
 
@@ -38,15 +37,6 @@ function remember(record, a, time) {
     } else row.path = a.path == null ? null : (record.empty ??= []);
 }
 
-const encoder = new TextEncoder();
-function input(m, handle, row) {
-    const bytes = encoder.encode(JSON.stringify(row));
-    const ptr = m._wg_input(handle, bytes.length);
-    if (!ptr) throw Error('Unsupported impact record');
-    m.HEAPU8.set(bytes, ptr);
-    return bytes.length;
-}
-
 export async function createWorkerBeastPhysics(game, nav, {
     actorId, actorIds = actorId === undefined ? [] : [actorId], allowEmpty, checkpoint = null,
     structureTemplates
@@ -63,15 +53,7 @@ export async function createWorkerBeastPhysics(game, nav, {
         }
     }
     const env = await platform();
-    const m = env.module;
-    m.FS.mkdir('/motion');
-    const installed = new Set();
-    function install(name) {
-        if (installed.has(name)) return;
-        // Each platform hands over a buffer once. MEMFS can retain the bytes directly.
-        m.FS.writeFile('/motion/' + name, env.read(name), {canOwn: true});
-        installed.add(name);
-    }
+    const solver = env.solver ?? createWasmSolver(env.module, env.read);
     const entries = new Map(), registry = new Map();
     let closed = false, steps = 0;
     function open() {
@@ -84,11 +66,7 @@ export async function createWorkerBeastPhysics(game, nav, {
         if (!animal || animal.status === 'gone' || !supported.has(animal.species) ||
             animal.magicDown || (!restoring && recent(animal, game.elapsed)))
             throw Error('Cannot admit animal into campaign physics');
-        install('recovery.bin');
-        install('recovery.json');
-        for (const suffix of ['wgm2','wgs1','wgc1','recovery.wgs1'])
-            install(animal.species + '.' + suffix);
-        const handle = m._wg_create();
+        const handle = solver.create(animal.species);
         if (!handle) throw Error('Cannot create campaign solver');
         registry.set(id, {animal, handle, last: null});
         return true;
@@ -98,7 +76,7 @@ export async function createWorkerBeastPhysics(game, nav, {
             if (record.animal.status !== 'gone' && state.raid?.animals.includes(record.animal)) continue;
             entries.delete(id);
             registry.delete(id);
-            m._wg_destroy(record.handle);
+            solver.release(record.handle);
         }
     }
     function assertEnvironment(targetId) {
@@ -109,47 +87,14 @@ export async function createWorkerBeastPhysics(game, nav, {
                 registry.get(a.id)?.animal !== a) throw Error('Unregistered physical actor');
         }
     }
-    // Reused for all steps; WASM views must be rebound after heap growth.
-    const active = new Array(128), restrike = new Uint8Array(128), groupResults = new Float64Array(128 * 4);
-    let cachedBuffer = null, cachedBytes = 0, cachedOffset = 0, heapView = null;
-    function memoryView() {
-        const bytes = m.HEAPU8;
-        if (cachedBuffer !== bytes.buffer || cachedOffset !== bytes.byteOffset || cachedBytes !== bytes.byteLength) {
-            cachedBuffer = bytes.buffer; cachedOffset = bytes.byteOffset; cachedBytes = bytes.byteLength;
-            heapView = new DataView(cachedBuffer, cachedOffset, cachedBytes);
-        }
-        return heapView;
-    }
-    function advanceGroup(count, now) {
-        const ptr = m._wg_group_input(count);
-        if (!ptr || ptr % 4 || ptr + count * 4 > m.HEAPU8.byteLength)
-            throw Error('Campaign group input unavailable');
-        let view = memoryView();
-        for (let i = 0; i < count; ++i) {
-            const handle = active[i].handle;
-            if (!Number.isInteger(handle) || handle <= 0 || handle > 0xffffffff)
-                throw Error('Invalid campaign group handle');
-            view.setUint32(ptr + i * 4, handle, true);
-        }
-        const output = m._wg_step_group(count, now, 32);
-        if (!output || output % 8 || output + count * 32 > m.HEAPU8.byteLength)
-            throw Error('Campaign group advance failed');
-        view = memoryView();
-        // Navigation and captureExit can mutate/grow WASM; keep a stable copy.
-        for (let i = 0; i < count * 4; ++i)
-            groupResults[i] = view.getFloat64(output + i * 8, true);
-        for (let i = 0; i < count; ++i) {
-            const k = i * 4, phase = groupResults[k];
-            if (!Number.isInteger(phase) || phase < 1 || phase > 5 ||
-                !Number.isFinite(groupResults[k+1]) || !Number.isFinite(groupResults[k+2]) ||
-                !Number.isFinite(groupResults[k+3])) throw Error('Invalid campaign group result');
-        }
-    }
+    const active = new Array(128), restrike = new Uint8Array(128);
+    let groupResults;
+    const advanceGroup = (count, now) => { groupResults = solver.group(active, count, now); };
     const manager = {
         entries, baked: {entries:new Map()}, retireDeparted,
         retainsFallThrough(id, dt) {
             const e = entries.get(id);
-            const result = e ? m._wg_retains(e.handle, dt) : -1;
+            const result = e ? solver.retains(e.handle, dt) : -1;
             return result === -1 ? null : result === 1;
         },
         step(state, dt) {
@@ -172,9 +117,9 @@ export async function createWorkerBeastPhysics(game, nav, {
                 const fresh = hit && now >= guardianImpactTime(hit) &&
                               recent(animal, now) && record.last !== hit.at;
                 if (fresh && !entries.has(id)) {
-                    record.prune = prepareTerrain(m, handle, nav, animal, state, structureTemplates);
+                    record.prune = prepareTerrain(solver, handle, nav, animal, state, structureTemplates);
                     if (record.contact?.magicImpact.at !== hit.at ||
-                        !m._wg_start(handle, input(m, handle, record.contact), record.sampleTime, now))
+                        !solver.start(handle, record.contact, record.sampleTime, now))
                         throw Error('Campaign impact launch rejected for ' + id);
                     record.last = hit.at;
                     entries.set(id, record);
@@ -194,7 +139,7 @@ export async function createWorkerBeastPhysics(game, nav, {
                 if (!restrike[i]) continue;
                 const record = active[i], animal = record.animal, hit = animal.magicImpact;
                 remember(record, animal, now);
-                if (!m._wg_strike(record.handle, input(m, record.handle, record.contact), animal.heading ?? 0, now))
+                if (!solver.strike(record.handle, record.contact, animal.heading ?? 0, now))
                     throw Error('Campaign restrike rejected for ' + animal.id);
                 record.last = hit.at;
                 struck = true;
@@ -206,33 +151,32 @@ export async function createWorkerBeastPhysics(game, nav, {
                 updateFall(animal, nav, phase, now, groupResults[k+1], groupResults[k+3], state);
                 record.poseTime = now;
                 if (phase === 5) {
-                    if (releasePoses) captureExit(m, record, now);
+                    if (releasePoses) solver.captureExit(record, now);
                     if (env.trace) {
-                        const ptr = m._wg_pair_stats();
-                        const totals = new Float64Array(m.HEAPU8.buffer, ptr, 5);
-                        console.error("PAIR_STATS", JSON.stringify(Array.from(totals)));
+                        console.error("PAIR_STATS", JSON.stringify(solver.pairStats()));
                     }
                     endFall(animal);
                     entries.delete(animal.id);
-                    m._wg_reset(record.handle);
+                    solver.reset(record.handle);
                 }
                 active[i] = null;
             }
         }
     };
-    const releaseCamera = bindCamera(m);
-    const releasePoses = env.frames ? bindPoses(m, entries) : null;
+    const releaseCamera = solver.bindCamera();
+    let releasePoses;
     function dispose() {
         if (closed) return;
         closed = true;
         releasePoses?.();
         releaseCamera();
         if (nav.beastPhysics === manager) delete nav.beastPhysics;
-        for (const r of registry.values()) m._wg_destroy(r.handle);
+        for (const r of registry.values()) solver.release(r.handle);
         entries.clear();
         registry.clear();
     }
     try {
+        if (env.frames) releasePoses = solver.bindPoses(entries);
         for (const id of pending) register(id, true);
         nav.beastPhysics = manager;
     } catch (error) { dispose(); throw error; }
