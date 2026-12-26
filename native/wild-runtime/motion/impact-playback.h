@@ -3,6 +3,7 @@
 #include "animal-bank.h"
 #include "palette-batch.h"
 #include "../campaign-loader.h"
+#include <cstdio>
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -20,7 +21,7 @@ class ImpactPlayback {
         std::string name, species;
         std::uint64_t id = 0, applied = 0;
         double entryTime = 0;
-        bool active = false, returning = false, bridge = false;
+        bool active = false, returning = false, bridge = false, blending = false, unavailable = false;
     };
     using Loaded = std::unique_ptr<ImpactPlayer>;
     BackgroundJob<Loaded> reader;
@@ -48,11 +49,16 @@ class ImpactPlayback {
         s.launch.reset();
         s.active = false;
     }
+    void unavailable(Slot &s, const char *why) noexcept {
+        s.unavailable = true;
+        ++stats.readFailures;
+        std::fprintf(stderr, "Impact asset %s (%s): %s\n", s.name.c_str(), s.species.c_str(), why);
+    }
     void schedule(AnimalBank &bank) {
         if (loading)
             return;
         for (auto &s : slots) {
-            if (s.species.empty() || s.returning || s.player)
+            if (s.species.empty() || s.returning || s.player || s.unavailable)
                 continue;
             // Keep the resident ordinary data alive even if the request is
             // cancelled and the bank closes before the I/O thread finishes.
@@ -60,7 +66,8 @@ class ImpactPlayback {
             if (!motion) {
                 bank.request(s.species);
                 bank.poll();
-                require(!bank.failed(), "Impact motion unavailable");
+                if (bank.failed(s.species))
+                    unavailable(s, "Motion unavailable");
                 continue;
             }
             std::shared_ptr<const ImpactAssets> assets;
@@ -73,18 +80,23 @@ class ImpactPlayback {
                 ++stats.reused;
             else
                 ++stats.loads;
-            reader.start(std::packaged_task<Loaded()>(
-                [dir = directory, motion = std::move(motion), assets = std::move(assets)] {
-                    return std::make_unique<ImpactPlayer>(
-                        assets ? assets : std::make_shared<const ImpactAssets>(dir, motion));
-                }));
-            loading = &s;
+            try {
+                reader.start(std::packaged_task<Loaded()>(
+                    [dir = directory, motion = std::move(motion), assets = std::move(assets)] {
+                        return std::make_unique<ImpactPlayer>(
+                            assets ? assets : std::make_shared<const ImpactAssets>(dir, motion));
+                    }));
+                loading = &s;
+            } catch (const std::exception &error) {
+                unavailable(s, error.what());
+            }
             break;
         }
     }
 
   public:
     struct Stats {
+        unsigned exitStarts = 0, exitFrames = 0, exitEnds = 0, readFailures = 0, failedFrames = 0;
         unsigned entered = 0, released = 0, pending = 0, drawn = 0, recovering = 0, failures = 0,
                  ordinaryAfter = 0, assetWait = 0, catchUp = 0, handoff = 0, loads = 0, reused = 0;
     } stats;
@@ -139,10 +151,17 @@ class ImpactPlayback {
                 s.returning = false;
                 ++stats.entered;
             } else if (event == OwnerEvent::released) {
+                s.blending = s.applied && s.player->beginExit(s.id, elapsed);
                 if (s.applied)
                     require(s.player->observe(event, s.tracker, s.id, elapsed, 0, frame),
                             "Native impact release failed");
-                cancel(s);
+                if (s.blending) {
+                    s.active = false;
+                    s.applied = 0;
+                    ++stats.exitStarts;
+                } else {
+                    cancel(s);
+                }
                 s.returning = true;
                 ++stats.released;
             } else if (event == OwnerEvent::waiting && !s.returning) {
@@ -170,8 +189,15 @@ class ImpactPlayback {
             if (loading->active)
                 --hold;
         } else if (loading) {
-            if (auto result = reader.poll()) {
-                loading->player = std::move(result);
+            try {
+                if (auto result = reader.poll()) {
+                    loading->player = std::move(result);
+                    loading = nullptr;
+                }
+            } catch (const std::exception &error) {
+                // A failed reader owns no palette. Omit only this animal until
+                // release. Do not retry every frame or stop the campaign clock.
+                unavailable(*loading, error.what());
                 loading = nullptr;
             }
         }
@@ -212,31 +238,36 @@ class ImpactPlayback {
                     s = {};
                 continue;
             }
+            ActorPalette pose{};
             if (s.returning) {
-                // After magicDown ends the session can still tag the pose for a
-                // few replies. Use the current clip, time and position supplied
-                // in that row until ordinary actor objects resume. Never reuse
-                // a released palette or hide the actor during this handoff.
+                // The ordinary target may be a compact clip row for a few
+                // replies. Blend from the last native recovery before switching
+                // the sampler back to the ordinary bank.
                 require((!row->sampleId || row->sampleId == s.id) && row->bones.empty() &&
                             row->model == s.species,
                         "Invalid impact exit");
                 s.bridge = !row->sampleId;
                 row->sampleId = s.id;
-                continue;
+                if (!s.blending)
+                    continue;
+                pose = s.player->exitSample(*row, elapsed, frame);
+            } else {
+                require(!row->sampleId && row->bones.empty() && row->model == s.species,
+                        "Conflicting impact sources");
+                if (!s.player || !s.player->ready()) {
+                    // A missing SampleRow alone would select the old baked animation.
+                    staged.erase(row);
+                    ++stats.pending;
+                    if (s.unavailable)
+                        ++stats.failedFrames;
+                    else if (s.player)
+                        ++stats.catchUp;
+                    else
+                        ++stats.assetWait;
+                    continue;
+                }
+                pose = s.player->palette(frame);
             }
-            require(!row->sampleId && row->bones.empty() && row->model == s.species,
-                    "Conflicting impact sources");
-            if (!s.player || !s.player->ready()) {
-                // A missing SampleRow alone would select the old baked animation.
-                staged.erase(row);
-                ++stats.pending;
-                if (s.player)
-                    ++stats.catchUp;
-                else
-                    ++stats.assetWait;
-                continue;
-            }
-            const auto pose = s.player->palette(frame);
             require(pose.id == s.id && pose.data && pose.count, "Missing projected impact");
             physical[count++] = pose;
             row->sampleId = pose.id;
@@ -259,7 +290,14 @@ class ImpactPlayback {
                     if (batch->id(i) == s.id)
                         found = true;
             if (s.returning && found) {
-                if (s.bridge)
+                if (s.blending) {
+                    ++stats.exitFrames;
+                    if (s.player->exitComplete()) {
+                        s.blending = false;
+                        ++stats.exitEnds;
+                    }
+                    ++stats.handoff;
+                } else if (s.bridge)
                     ++stats.handoff;
                 else {
                     ++stats.ordinaryAfter;

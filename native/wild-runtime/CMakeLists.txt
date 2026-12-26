@@ -415,6 +415,9 @@ if(BUILD_TESTING)
     ENVIRONMENT "WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
   add_test(NAME wild-raid-impact-test COMMAND wild-raid-view-test "${raid_snapshot}")
   add_test(NAME wild-raid-impact-pending-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  add_test(NAME wild-raid-impact-missing-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  set_tests_properties(wild-raid-impact-missing-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 180
+    ENVIRONMENT "WG_RAID_IMPACT_TEST=1;WG_RAID_IMPACT_MISSING=1;WG_RAID_IMPACT_ASSETS=${WILD_MOTION_DIR}/missing;WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
   add_test(NAME wild-raid-impact-pair-test COMMAND wild-raid-view-test "${raid_snapshot}")
   set_tests_properties(wild-raid-impact-test wild-raid-impact-pending-test wild-raid-impact-pair-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 180
     ENVIRONMENT "WG_RAID_IMPACT_TEST=1;WG_RAID_IMPACT_ASSETS=${WILD_MOTION_DIR};WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")

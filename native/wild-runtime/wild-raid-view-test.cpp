@@ -30,6 +30,7 @@
 #include "animation/tests/raid-motion-check.h"
 #include "animation/tests/raid-pose-trace.h"
 #include "animation/tests/raid-cost-trace.h"
+#include "animation/tests/raid-exit-check.h"
 
 struct RaidViewProbe {
     static WorldControls &controlsFor(WorldView &view) { return view.controls; }
@@ -42,6 +43,12 @@ struct RaidViewProbe {
             target |= batch->id(i) == 2599;
         if (target == waiting)
             throw std::runtime_error("Stale or missing native pose during impact");
+    }
+    static std::array<double, 3> hip(const WorldView &view) {
+        const auto pack = view.animalBank.share("warthog");
+        if (!pack || !view.animalDraw->batch())
+            throw std::runtime_error("Missing native actor for hip measurement");
+        return raid_test::hipPoint(pack->asset, *view.animalDraw->batch(), 2599);
     }
     static void sendAction(WorldView &view) { view.live.command(view.controls, view.card.game); }
     // Same camera operation as choosing a threat. Keep the saved attack in view.
@@ -542,7 +549,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                 stats.ordinaryAfter >= before.ordinaryAfter + 2) {
                 if (surface.pixels().size() != 640 * 360 * 4)
                     throw std::runtime_error("Pair readback failed");
-                if (stats.loads != 1 || stats.reused != 1 || !RaidViewProbe::ready(view))
+                if (stats.loads != 1 || stats.reused != 1 || stats.exitEnds != 2 || !RaidViewProbe::ready(view))
                     throw std::runtime_error("Expected shared assets and ordinary poses for both animals");
                 std::printf("RAID_IMPACT_PAIR loads=%u reused=%u pending=%u\n", stats.loads, stats.reused,
                             stats.pending);
@@ -603,7 +610,12 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             if (changed < 64)
                 throw std::runtime_error("Impact target not visible");
         };
-        bool recoveryReadback = false, handoffReadback = false;
+        const bool missing = SDL_getenv("WG_RAID_IMPACT_MISSING") != nullptr;
+        bool recoveryReadback = false, handoffReadback = false, middle = false;
+        std::array<double,3> lastHip{};
+        bool haveHip = false;
+        double start = -1, entryStep = -1, largestStep = 0;
+        unsigned advancesMissing = 0;
         unsigned progressingWhilePending = 0, lastPending = before.assetWait, omitted = before.pending;
         raid_test::CostTrace costs;
         deadline = SDL_GetTicks() + 150000;
@@ -618,6 +630,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                 throw std::runtime_error("Impact campaign clock invalid");
             if (now > previous) {
                 ++advances;
+                if (view.impactStats().failedFrames > omitted) ++advancesMissing;
                 if (view.impactStats().assetWait > lastPending) ++progressingWhilePending;
             }
             lastPending = view.impactStats().assetWait;
@@ -628,6 +641,38 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             omitted = stats.pending;
             if (stats.failures != before.failures)
                 throw std::runtime_error("Native impact reported a failure");
+            if (missing) {
+                if (stats.readFailures > 1 || stats.loads > 1 || stats.drawn || stats.exitStarts)
+                    throw std::runtime_error("Failed reader retried or published a pose");
+                if (stats.ordinaryAfter) {
+                    if (stats.readFailures != 1 || stats.released != 1 || advancesMissing < 2 ||
+                        !RaidViewProbe::ready(view))
+                        throw std::runtime_error("Missing asset prevented independent recovery");
+                    std::printf("RAID_MISSING failures=%u advances=%u omitted=%u returned=%u\n",
+                                stats.readFailures, advancesMissing, stats.failedFrames, stats.ordinaryAfter);
+                    return;
+                }
+                continue;
+            }
+            if (stats.readFailures)
+                throw std::runtime_error("Impact assets failed");
+            if (stats.recovering) {
+                const auto point = RaidViewProbe::hip(view);
+                if (haveHip && stats.released) {
+                    const double step = std::hypot(point[0]-lastHip[0],point[1]-lastHip[1],point[2]-lastHip[2]);
+                    if (start < 0) {
+                        start = now;
+                        entryStep = step;
+                    }
+                    largestStep = std::max(largestStep,step);
+                    if (now - start >= .15 && !middle) {
+                        inspect("middle");
+                        middle = true;
+                    }
+                }
+                lastHip = point;
+                haveHip = true;
+            }
             if (stats.drawn > before.drawn + 35 && !stats.recovering && !physicalReadback) {
                 inspect("fall");
                 physicalReadback = true;
@@ -652,6 +697,11 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                     throw std::runtime_error("No campaign progress while pending");
                 if (stats.entered != 1 || stats.released != 1)
                     throw std::runtime_error("Duplicate native impact");
+                std::printf("RAID_EXIT frames=%u startStep=%.6f largestStep=%.6f duration=%.6f\n",
+                            stats.exitFrames,entryStep,largestStep,now-start);
+                if (stats.exitStarts != 1 || stats.exitEnds != 1 || !middle || entryStep < 0 ||
+                    entryStep > .01 || now-start < .299)
+                    throw std::runtime_error("Recovery did not preserve the hip across release");
                 costs.report();
                 std::printf("RAID_IMPACT advancesWaiting=%u assetWait=%u catchUp=%u handoff=%u\n",
                             progressingWhilePending, stats.assetWait, stats.catchUp, stats.handoff);

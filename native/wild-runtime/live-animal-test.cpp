@@ -423,6 +423,7 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
         bank.poll();
         SDL_Delay(1);
     }
+    require(bank.failed("warthog") && !bank.failed("lion"), "Failure escaped its species");
     require(bank.failed() && !draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
             "missing pack was not reported");
     for (const auto &actor : inputs)

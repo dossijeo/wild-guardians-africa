@@ -1,6 +1,8 @@
 #pragma once
 #include "observed-impact-drive.h"
 #include "animal-motion.h"
+#include "exit-blend.h"
+#include "live-animal.h"
 #include "../animation/motion-file.h"
 #include "../animation/recovery.h"
 #include "../physics/collider-asset.h"
@@ -84,6 +86,7 @@ class ImpactPlayer {
     std::array<ImpactSlot, 1> slots_;
     ImpactSession session_;
     ObservedImpactDrive drive_;
+    ExitBlend exit_;
     std::vector<JointMatrix> scratch_;
     bool valid_ = false;
 
@@ -94,7 +97,8 @@ class ImpactPlayer {
           sampler_(assets_->motion->asset, assets_->motion->support),
           owner_(assets_->motion->asset, assets_->colliders, assets_->clip, assets_->recovery),
           slots_{{{assets_->motion->asset.species, &owner_}}}, session_(slots_.data(), slots_.size()),
-          drive_(session_, sampler_), scratch_(assets_->motion->asset.rig.jointCount()) {
+          drive_(session_, sampler_), exit_(assets_->motion->asset),
+          scratch_(assets_->motion->asset.rig.jointCount()) {
         if (scratch_.empty())
             throw std::invalid_argument("ImpactPlayer empty rig");
     }
@@ -102,6 +106,36 @@ class ImpactPlayer {
     ImpactPlayer &operator=(const ImpactPlayer &) = delete;
     ImpactPlayer(ImpactPlayer &&) = delete;
     ImpactPlayer &operator=(ImpactPlayer &&) = delete;
+    // Capture before the authority's release event invalidates the owner.
+    bool beginExit(std::uint64_t id, double elapsed) noexcept {
+        if (!id || !std::isfinite(elapsed) || elapsed < 0 || !ready() || !recovering())
+            return false;
+        const auto row = drive_.palette();
+        const auto pose = owner_.sequence().recoveryPose();
+        if (row.id != id || !pose.bones || !pose.count)
+            return false;
+        return exit_.start(id, pose, elapsed, .3);
+    }
+    // Samples the current ordinary pose even on repeated presentation times.
+    // The returned palette is borrowed until the next sample or destruction.
+    ActorPalette exitSample(const WorldActor &row, double elapsed, const WorldFrame &frame) noexcept {
+        if (!row.sampleId || row.model != assets_->motion->asset.species || !row.bones.empty() ||
+            row.motionId || !std::isfinite(elapsed) || elapsed < exit_.elapsed())
+            return {};
+        const auto prior = exit_.actorPalette();
+        if (!prior.id || prior.id != row.sampleId)
+            return {};
+        if (exit_.complete())
+            return elapsed == exit_.elapsed() ? prior : ActorPalette{};
+        if (!sampler_.sampleAction(row.sampleId, actionName(row.clip), row.time, row.x, row.z, row.yaw,
+                                   surface, const_cast<WorldFrame *>(&frame)))
+            return {};
+        const auto target = sampler_.launchPose();
+        if (!target.bones || !exit_.sample(row.sampleId, target, elapsed))
+            return {};
+        return exit_.actorPalette();
+    }
+    bool exitComplete() const noexcept { return exit_.complete(); }
     bool observe(OwnerEvent event, const ImpactTracker &tracker, std::uint64_t id, double elapsed,
                  unsigned budget, const WorldFrame &frame) noexcept {
         valid_ = false;

@@ -131,6 +131,12 @@ class AnimalBank {
                 return states_[i] == State::ready && entries_[i] ? entries_[i]->data : nullptr;
         return {};
     }
+    bool failed(std::string_view species) const noexcept {
+        for (std::size_t i = 0; i < names_.size(); ++i)
+            if (names_[i] == species)
+                return states_[i] == State::failed;
+        return true;
+    }
     bool failed() const noexcept { return failure_; }
     void close() {
         open_ = false;

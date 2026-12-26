@@ -166,6 +166,11 @@ class ImpactSequence {
     }
     // Borrowed until reset or the next launch.
     PoseView completedPose() const noexcept { return complete() ? roll_.view() : PoseView{}; }
+    // Borrowed current recovery pose, including a partial authored/generic rise.
+    PoseView recoveryPose() const noexcept {
+        return phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic || complete()
+                   ? roll_.view() : PoseView{};
+    }
     ActorPalette actorPalette() const noexcept {
         if (!id_)
             return {};
