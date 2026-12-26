@@ -126,6 +126,10 @@ inline float socialEyeHeight(const WorldActor &p) noexcept {
 inline void socialFocus(WorldActor &p,float age,float target,float greeting,float readiness=0.f) noexcept {
     const float follow=beat(age,.17f,.59f-.20f*p.energy(),1.1f,1.65f);
     const float focus=beat(age,.025f,.14f,1.18f,1.56f);
+    // A small head turn leaves most of the idle pose in the renderer.
+    // Yield that pose during eye contact, even for a face-on greeting.
+    p.restTilt*=1.f-follow;
+    p.restTurn*=1.f-follow;
     p.lift+=follow*(.52f*target-.45f*greeting);
     // A familiar listener lifts the chin slightly to make room for the nod.
     // Share the last part of upward travel with the chin before the

@@ -198,6 +198,8 @@ int main() {
         sample(18.94);
         check(world.actors()[1].mouth>world.actors()[0].mouth+.025f,
               "Concern masked the second speaker's reply");
+        check(!world.actors()[0].restTilt && !world.actors()[1].restTilt,
+              "Idle mood pulled the greeting away from eye contact");
         grow.erase("emotions");
         grow["exchange"].erase("affinity");
         sample(19.);
@@ -220,6 +222,8 @@ int main() {
         hud.speed = 1;
         sample(19.3);
         check(world.actors()[0].blink>.9f, "Keep the spontaneous blink");
+        check(world.actors()[0].restTurn>0 && world.actors()[0].restTurn<.09f,
+              "Idle turn must ease back after eye contact");
         sample(20.08);
         check(!world.actors()[0].gazeY && !world.actors()[1].gazeY,
               "Vertical gaze outlived the exchange");
