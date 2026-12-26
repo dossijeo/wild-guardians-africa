@@ -12,6 +12,14 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include "frame-trace.h"
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <psapi.h>
+#endif
 #include "wild-ui.h"
 #include "wild-menu.h"
 #include "world-view.h"
@@ -125,6 +133,13 @@ struct RaidViewProbe {
         trace.observe(campaignTime(view), view.live.actors(), *view.animalDraw->batch());
         return true;
     }
+    static bool sixResident(const WorldView &view) {
+        if (!view.active || !view.frame || !view.animalDraw || view.animalWarning ||
+            view.renderer.pendingActors() || view.renderer.assetWarning()) return false;
+        const auto *batch = view.animalDraw->batch();
+        const auto *rows = view.animalDraw->rows();
+        return batch && batch->size() == 6 && rows && rows->valid(view.live.actors());
+    }
     static bool nativeEnabled(const WorldView &view) { return bool(view.animalDraw); }
     static bool revealing(const WorldView &view) { return view.reveal.moving(); }
     static void report(const WorldView &view) {
@@ -228,6 +243,20 @@ struct Session {
         world->renderer.release();
     }
 };
+void reportMemory(const char *phase) {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS_EX info{};
+    info.cb = sizeof(info);
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&info), sizeof(info)))
+        throw std::runtime_error("Cannot sample process memory");
+    std::printf("RAID_MEMORY phase=%s working_set=%llu private=%llu peak_working_set=%llu\n", phase,
+                static_cast<unsigned long long>(info.WorkingSetSize),
+                static_cast<unsigned long long>(info.PrivateUsage),
+                static_cast<unsigned long long>(info.PeakWorkingSetSize));
+#else
+    std::printf("RAID_MEMORY phase=%s unavailable=1\n", phase);
+#endif
+}
 void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     Storage storage;
     WildUI ui;
@@ -263,6 +292,13 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     bool sent = false;
     // Inspect the start publication. Do not accumulate simulation time while
     // waiting for assets. Only the test controls the supplied delta.
+    const char *tracePath = SDL_getenv("WG_RAID_FRAME_TRACE");
+    const bool frameProfile = tracePath && *tracePath;
+    std::unique_ptr<FrameTrace> frameTrace;
+    if (frameProfile) {
+        frameTrace = std::make_unique<FrameTrace>();
+        reportMemory("before-residency");
+    }
     unsigned frames = 0;
     using Clock = std::chrono::steady_clock;
     const auto micros = [](auto end, auto begin) {
@@ -290,6 +326,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         auto *cmd = SDL_AcquireGPUCommandBuffer(device);
         if (!cmd)
             throw std::runtime_error(SDL_GetError());
+        const auto acquireEnd = Clock::now();
         const auto calls1 = allocation_test::calls;
         const auto prepareStart = Clock::now();
         bool ok = false;
@@ -312,6 +349,20 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             cost->push(dayTime != RaidViewProbe::campaignTime(view), micros(advanceEnd, advanceStart),
                        micros(prepareEnd, prepareStart), micros(submitEnd, prepareEnd), advanceCalls,
                        calls2 - calls1, submitCalls);
+        if (frameTrace) {
+            auto ns = [](auto a, auto b) -> std::uint64_t {
+                return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(a - b).count());
+            };
+            FrameSample sample{};
+            sample.endNs = ns(submitEnd, Clock::time_point{});
+            sample.sessionNs = ns(advanceEnd, advanceStart);
+            sample.acquireNs = ns(acquireEnd, advanceEnd);
+            sample.prepareNs = ns(prepareEnd, prepareStart);
+            sample.submitNs = ns(submitEnd, prepareEnd);
+            sample.scene = 2; sample.width = 640; sample.height = 360;
+            sample.pending = static_cast<unsigned>(view.renderer.pendingActors());
+            frameTrace->push(sample);
+        }
         ++frames;
         if (frames == 100)
             RaidViewProbe::report(view);
@@ -320,6 +371,31 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    if (frameProfile) {
+        reportMemory("resident-six");
+        RaidViewProbe::focus(view);
+        frameTrace->resetInterval();
+        const int initialDay = RaidViewProbe::campaignDay(view);
+        const double initialTime = RaidViewProbe::campaignTime(view);
+        double last = initialTime;
+        unsigned increments = 0;
+        for (unsigned i = 0; i < 180; ++i) {
+            render(1.f / 60);
+            const double now = RaidViewProbe::campaignTime(view);
+            if (!std::isfinite(now) || now < last || RaidViewProbe::campaignDay(view) != initialDay)
+                throw std::runtime_error("Invalid campaign clock in frame profile");
+            if (now > last) ++increments;
+            last = now;
+            if (!RaidViewProbe::sixResident(view))
+                throw std::runtime_error("Six animals no longer resident during frame profile");
+        }
+        if (increments < 2) throw std::runtime_error("Campaign did not advance during frame profile");
+        reportMemory("after-motion");
+        if (!frameTrace->write(tracePath, true)) throw std::runtime_error("Cannot create frame trace");
+        std::printf("RAID_FRAME_PROFILE frames=180 elapsed=%.6f increments=%u trace=%s\n",
+                    last - initialTime, increments, tracePath);
+        return;
+    }
     RaidViewProbe::focus(view);
     render();
     if (ui.vertices.empty())

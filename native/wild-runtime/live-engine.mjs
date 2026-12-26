@@ -59,6 +59,9 @@ const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
 const clips={Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
 let game, authority, sequence=0, nativeAnimals=false, traceImpact=false, impactViewSequence=0;
+// A checkpoint can retain the previous contact after its last physical pose.
+// No pre-contact frame belongs to the new presentation session.
+let resumedAt=-1;
 function referenceActors(s){
  const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
  for(const w of s.workers){
@@ -70,7 +73,7 @@ function referenceActors(s){
  }
  for(const a of s.raid?.animals??[]){
   if(a.status==='gone')continue;
-  if(nativeAnimals&&!a.magicDown&&!palettes.some(p=>p[0]===a.id)){
+  if(nativeAnimals&&!a.magicDown&&!poseOwner(a.id)){
    if(a.path!=null&&!Array.isArray(a.path))throw Error('Invalid animal path');
    const path=a.path==null?null:a.path.length?[{x:a.path[0].x,z:a.path[0].z}]:[];
    // Only the logical fields used by the native sampler cross the session pipe.
@@ -80,7 +83,7 @@ function referenceActors(s){
     const {animation,attackId,attackDuration,attackRemaining}=a;
     Object.assign(row,{animation,attackId,attackDuration,attackRemaining});
    }
-   if(a.magicImpact){
+   if(a.magicImpact&&!(resumedAt>=0&&Number.isFinite(a.magicImpact.impactAt)&&a.magicImpact.impactAt<resumedAt)){
     const {at,impactAt,point,direction,ground,intensity}=a.magicImpact;
     row.radius=a.radius;
     row.magicImpact={at,impactAt,point:{x:point.x,y:point.y,z:point.z},
@@ -108,6 +111,7 @@ async function begin(snapshot){
  let initial;
  if(state.workerNativeAuthorityCheckpoint){
   initial=savedNativeAuthorityOptions(snapshot);
+  resumedAt=state.elapsed;
  }else{
   const {culture,biome,slotId}=state;
   if(state.elapsed!==0||state.structures.length||state.workers.length||state.plants.length||state.day!==1)
@@ -152,7 +156,23 @@ function farmLookup(state){
 const sowProjection=new SowAudioProjection();
 const waterProjection=new WaterAudioProjection();
 const village=new VillageContacts();
-let palettes=[],gesture=null;
+let palettes=[],gesture=null,localPhysics=null;
+// When negotiated at startup, the presentation owns skin evaluation. Forward only
+// the local transforms on the same confirmed reply, never a renderer acknowledgement.
+function poseOwner(id){
+ return localPhysics ? localPhysics.some(p=>p.actorId===id) : palettes.some(p=>p[0]===id);
+}
+function confirmedLocals(reply,s){
+ const result=[];
+ for(const pose of reply.physicsPoses??(reply.physicsPose?[reply.physicsPose]:[])){
+  if(!pose.active)continue;
+  const actor=s.raid?.animals.find(a=>a.id===pose.actorId);
+  if(!actor||actor.status==='gone')continue;
+  const {actorId,active,root,model,bones}=pose;
+  result.push({actorId,active,root,model,bones});
+ }
+ return result;
+}
 let hiringNarration=null;
 let tutorialEnabled=false,tutorialLanguage='es',tutorialPresentation=null,tutorialResult=null,tutorialRecords=[];
 function acceptTutorial(data){
@@ -171,7 +191,7 @@ function impactOwners(s){
   if(!a.magicDown)continue;
   rows.push({id:a.id,species:a.species,phase:a.magicDown.phase,since:a.magicDown.since,
    at:a.magicImpact?.at??null,impactAt:a.magicImpact?.impactAt??null,
-   palette:palettes.some(p=>p[0]===a.id)});
+   palette:poseOwner(a.id)});
  }
  return {session,seq:++impactViewSequence,rows};
 }
@@ -191,11 +211,12 @@ function view(note='',extra={}){
   ...(village.exchange?{exchange:village.exchange}:{}),
   ...(village.rests?{rests:village.rests}:{}),
   ...(village.emotions.rows?{emotions:village.emotions.rows}:{}),
-  defense:defenseView(s),palettes,gesture,...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
+  defense:defenseView(s),palettes,gesture,...(localPhysics?{localPhysics}:{}),...(nativeAnimals?{nativeAnimals:1}:{}),...(traceImpact?{impactOwners:impactOwners(s)}:{}),...(tutorialEnabled?{tutorial:tutorialProjection()}:{}),...extra};
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
  if(input.nativeAnimals!==undefined&&(action!=='start'||input.nativeAnimals!==1||wildActors))throw Error('Invalid nativeAnimals option');
+ if(input.localPhysics!==undefined&&(action!=='start'||input.localPhysics!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid localPhysics option');
  if(input.traceImpact!==undefined&&(action!=='start'||input.traceImpact!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid traceImpact option');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
@@ -206,6 +227,7 @@ async function submit(input){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
   await begin(input.snapshot);
   nativeAnimals=input.nativeAnimals===1;
+  localPhysics=input.localPhysics===1?[]:null;
   traceImpact=input.traceImpact===1;impactViewSequence=0;
   waterProjection.reset();
   sowProjection.reset();
@@ -302,7 +324,8 @@ async function submit(input){
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
  if(!game.pauses.includes('hiring'))hiringNarration=null;
- palettes=await projection.confirmedPalettes(reply,game);
+ if(localPhysics)localPhysics=confirmedLocals(reply,game);
+ else palettes=await projection.confirmedPalettes(reply,game);
  // Start a gesture only for an accepted command, never when reopening a save.
  for(const {type,kind,presentation} of reply.events??[]){
   if(type==='SpellActivated'&&presentation?.contact)

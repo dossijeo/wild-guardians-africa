@@ -7,6 +7,7 @@
 #include "motion/live-animal.h"
 #include "motion/impact-owner.h"
 #include "motion/impact-tracker.h"
+#include "motion/impact-presentation.h"
 #include "animation/tests/impact-trace.h"
 #include "animation/tests/raid-observations.h"
 #include "animation/tests/raid-stream.h"
@@ -80,7 +81,7 @@ static std::uint64_t numericId(const std::string &id) {
 static void checkNativeLaunch(const std::string &snapshot, const std::filesystem::path &packs,
                               const Json &row, double at, const wild::motion::LiveHit &hit,
                               const wild::animation::ImpactTrace &trace,
-                              const wild::animation::RaidObservations &raidTrace) {
+                              const wild::animation::RaidObservations &raidTrace, const wild::motion::ImpactTracker &entryTracker) {
     using namespace wild;
     WorldActor actor;
     check(motion::decodeLiveAnimal(row, at, actor) && actor.sampleId == hit.id, "Native launch identity");
@@ -133,6 +134,40 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     std::cout << "native_fall id=" << hit.id << " steps=23\n";
     const auto recovery = animation::loadRecovery(asset, packs);
     const auto recoverySupport = animation::loadSupportFile(packs / (actor.model + ".recovery.wgs1"));
+    // Compare the adapter against the already validated C++ pose from the same
+    // pre-contact source. The session owns no campaign authority.
+    motion::AnimalSampler adapterSampler(asset, support);
+    auto adapterOwner = std::make_unique<motion::ConfirmedImpact>(asset, colliders, recovery, recoverySupport);
+    const motion::ImpactSlot adapterSlots[] = {{asset.species, adapterOwner.get()}};
+    motion::ImpactSession adapterSession(adapterSlots, 1);
+    check(entryTracker.owner().id == hit.id && entryTracker.owner().since == trace.since &&
+              entryTracker.sourceTime() == at && entryTracker.source() == row,
+          "Adapter owner or source mismatch");
+    check(motion::startObservedImpact(adapterSession, entryTracker, adapterSampler, surface, &frame),
+          "Observed impact adapter failed");
+    check(adapterSession.find(hit.id) == adapterOwner.get() && adapterOwner->active() &&
+              adapterOwner->confirmedAt() == trace.since &&
+              adapterOwner->sequence().phase() == motion::ImpactPhase::falling &&
+              adapterOwner->sequence().ticks() == 0,
+          "Adapter owner or start time mismatch");
+    const auto adapterPalette = adapterOwner->sequence().actorPalette();
+    const auto baselinePalette = sampler.actorPalette();
+    check(adapterPalette.id == hit.id && baselinePalette.id == hit.id && adapterPalette.data &&
+              baselinePalette.data && adapterPalette.count == baselinePalette.count,
+          "Adapter initial palette missing");
+    for (int k = 0; k < 3; ++k)
+        check(std::abs(adapterPalette.origin[k] - baselinePalette.origin[k]) <= 1e-8,
+              "Adapter initial origin mismatch");
+    for (std::size_t j = 0; j < adapterPalette.count; ++j)
+        for (int k = 0; k < 16; ++k)
+            check(std::isfinite(adapterPalette.data[j].v[k]) &&
+                      std::abs(adapterPalette.data[j].v[k] - baselinePalette.data[j].v[k]) <= 2e-5,
+                  "Adapter initial palette mismatch");
+    check(!motion::startObservedImpact(adapterSession, entryTracker, adapterSampler, surface, &frame) &&
+              adapterSession.group().size() == 1, "Adapter accepted duplicate owner");
+    check(adapterSession.release(hit.id) && !adapterSession.find(hit.id), "Adapter release failed");
+    std::cout << "OBSERVED_IMPACT_START id=" << hit.id << " source=" << at << " since=" << trace.since
+              << " matrices=" << adapterPalette.count << '\n';
     animation::checkImpactTrace(trace, asset, colliders, recovery, recoverySupport, pose, hit, actor.yaw,
                                 terrain, surface, &frame);
     animation::checkRaidStream(raidTrace, asset, colliders, recovery, recoverySupport, support, pose, hit,
@@ -504,6 +539,7 @@ int main(int argc, char **argv) {
         Json lastBefore = nativeActor(b, target);
         double lastBeforeTime = b.at("elapsed").get<double>();
         wild::motion::ImpactTracker tracker;
+        std::unique_ptr<wild::motion::ImpactTracker> entryTracker;
         wild::animation::ImpactTrace impactTrace;
         wild::animation::RaidObservations raidTrace;
         int entered = 0, active = 0, released = 0;
@@ -519,6 +555,7 @@ int main(int argc, char **argv) {
             check(event != Event::invalid && event != Event::unmatched, "unexpected tracker event");
             if (event == Event::entered) {
                 ++entered;
+                entryTracker = std::make_unique<wild::motion::ImpactTracker>(tracker);
                 firstOwnerView = traced;
                 firstOwnerTime = traced.at("elapsed").get<double>();
                 const auto &owner = tracker.owner();
@@ -748,8 +785,9 @@ int main(int argc, char **argv) {
         check(targetState.targetOrdinary, "Target failed to resume ordinary motion");
         standard.close();
         native.close();
+        check(entryTracker != nullptr, "Missing captured entry tracker");
         checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit,
-                          impactTrace, raidTrace);
+                          impactTrace, raidTrace, *entryTracker);
         std::cout << "PASS live guardian target=" << target << " at=" << hit.key << " cue=" << hit.hit.at
                   << " final=" << b.at("elapsed") << '\n';
         SDL_Quit();

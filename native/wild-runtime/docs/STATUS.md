@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**Impactos y guardados.** El modo de prueba localPhysics reconstruye la paleta con Wild Animation C++ a partir de las transformaciones confirmadas. En Sabana, día 8, las 36 poses del animal 2599 coincidieron con la ruta anterior en la caída y la recuperación (177419 frente a 188211 bytes de JSON de poses reserializadas). Se rechazó el guardado durante el golpe y se reabrió al terminar, sin volver a iniciar el impacto ya resuelto. El adaptador de arranque de física sigue en pruebas. La partida normal aún recibe las matrices del proceso de campaña. WG_RAID_FRAME_TRACE registra 180 cuadros con seis animales residentes y memoria del proceso SDL, con espera artificial y sin incluir el proceso de campaña.
+
 **Fase 11 en curso, componentes de 12 en pruebas.** Recursos y reglas del checkout web local en 92c92a24e con cambios locales preexistentes. No publicar la compilación como candidata limpia.
 
 - Windows Release D3D12, 107/107 CTest con WILD_GUARDIAN_FACE_BANK=ON y 36 capturas idénticas a las anteriores. El host acepta avances con identidad. En la configuración predeterminada LiveWorld sigue usando el reloj anterior. Con una variante privada del motor web se probó el corte al amanecer y, por separado, 500 avances confirmados de 0,15 s con dos empleados y dos recogidas.
