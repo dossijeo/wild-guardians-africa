@@ -107,6 +107,44 @@ inline Inclination reaction(State state, std::string_view species, uint64_t id,d
     return {};
 }
 
+// Waiting without a path holds the walking palette at frame zero.
+// Let a quiet animal check its surroundings, with a rest between checks.
+inline Inclination watch(std::string_view species,uint64_t id,double still) noexcept {
+    if (!(still>2.65) || !std::isfinite(still)) return {};
+    const uint32_t v=uint32_t(id)*2654435761u;
+    const double age=still-2.65-.006*((v>>8)&255);
+    if (age<=0) return {};
+    const double interval=4.8+.009*((v>>16)&255);
+    const double phase=std::fmod(age,2*interval);
+    const bool back=phase>=interval;
+    const float t=float(back ? phase-interval : phase);
+    if (t>=2.2f) return {};
+    const float side=((v&0x80000000u)!=0) == back ? 1.f : -1.f;
+    const float strength=(back?.72f:1.f)*(.83f+.17f*(v&255)/255.f);
+    auto pulse=[&](float a,float b,float c,float d){return strength*beat(t,a,b,c,d);};
+    if (species=="lion") {
+        const float turn=pulse(.15f,.64f,1.12f,2.14f);
+        return {-.043f*pulse(0,.41f,.84f,1.61f),side*.139f*turn,-side*.031f*turn};
+    }
+    if (species=="hyena") {
+        const float ear=pulse(0,.23f,.58f,1.12f);
+        return {-.041f*ear,side*.11f*ear,side*.105f*pulse(.13f,.4f,.69f,1.35f)};
+    }
+    if (species=="warthog") {
+        const float scent=pulse(.08f,.37f,.59f,1.21f);
+        return {-.088f*scent+.039f*pulse(.75f,1.03f,1.16f,1.62f),side*.073f*scent,0};
+    }
+    if (species=="buffalo") {
+        const float horns=pulse(.19f,.73f,.92f,1.94f);
+        return {.055f*pulse(0,.46f,.58f,1.32f),side*.086f*horns,-side*.067f*horns};
+    }
+    if (species=="rhino") {
+        const float lift=pulse(0,.76f,.93f,2.19f);
+        return {-.067f*lift,side*.044f*lift,side*.024f*lift};
+    }
+    return {};
+}
+
 // Inverse bind maps the model to the joint. Solve B * pivot = -translation
 // once per resident rig. Avoid assumptions about bone axes, scale or ordering.
 class HeadChain {

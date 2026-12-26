@@ -232,6 +232,17 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},7.15,owners.data(),owners.size()) &&
           !draw.batch(),"pending physical owners retained the running pose");
     check(draw.prepare(bank,terrain,actors,{},7.16) && close(),"stale arrival after physical ownership");
+    check(draw.prepare(bank,terrain,actors,{},9.66) && close(),"watch started before settling");
+    bool looked=false;
+    const auto watchCount=allocation_test::calls;
+    for (int i=0;i<36;++i) {
+        check(draw.prepare(bank,terrain,actors,{},9.76+i*.1),"waiting pose");
+        if (!close()) looked=true;
+    }
+    check(looked && watchCount==allocation_test::calls,"missing watch or heap during wait");
+    check(draw.prepare(bank,terrain,actors,{},18.16) && !close(),"missing return glance");
+    for (auto &a:actors) a.stance=State::none;
+    check(draw.prepare(bank,terrain,actors,{},18.16) && close(),"watch survived disabled acting");
     draw.clear();bank.shutdown();
 }
 static void olderFarmer(const fs::path &path) {

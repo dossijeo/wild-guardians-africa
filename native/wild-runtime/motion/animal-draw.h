@@ -22,9 +22,9 @@ class AnimalDraw {
         std::uint64_t id = 0;
         unsigned species = 0;
         WorldActor::Stance stance=WorldActor::Stance::none;
-        double since=0;
+        double since=0, stillSince=-1;
         ArrivalStop stop{};
-        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; stop={}; }
+        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; stillSince=-1; stop={}; }
     };
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
     SampleRows rows_{};
@@ -216,10 +216,15 @@ class AnimalDraw {
                 slot->stance=stance;
                 slot->since=elapsed;
             }
+            const bool still=stance==WorldActor::Stance::pause && actor.clip=="walk" && actor.time==0;
+            if (!still) slot->stillSince=-1;
+            else if (slot->stillSince<0 || elapsed<slot->stillSince) slot->stillSince=elapsed;
             auto data=row.data;
             std::array<JointMatrix,maxJoints> copy;
-            if (stance!=WorldActor::Stance::none && elapsed-slot->since<2.5) {
-                auto a=acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since);
+            if (stance!=WorldActor::Stance::none && (elapsed-slot->since<2.5 || still)) {
+                auto a=elapsed-slot->since<2.5
+                    ? acting::reaction(stance,actor.model,actor.sampleId,elapsed-slot->since)
+                    : acting::watch(actor.model,actor.sampleId,elapsed-slot->stillSince);
                 if (slot->stop.active(elapsed)) {
                     const auto motion=bank.share(actor.model);
                     if (motion && slot->stop.render(motion->asset,motion->support,sampler->launchPose(),
