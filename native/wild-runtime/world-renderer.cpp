@@ -26,6 +26,7 @@
 #include <atomic>
 #include <chrono>
 #include <future>
+#include <thread>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -389,7 +390,7 @@ const ActorClip *actorClip(const ActorPackage &asset, const std::string &model,
 bool finite(float v) { return std::isfinite(v); }
 
 bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &terrain,
-                         std::vector<uint32_t> &indices, std::vector<GroundVertex> &water) {
+                         std::vector<GroundVertex> &water) {
     if (chunk.heights.size() != 49 * 49 || chunk.colors.size() != 49 * 49 * 3 || chunk.water.size() % 9 ||
         chunk.water.size() > 3000000 || std::abs(double(chunk.cx)) > 1000000 ||
         std::abs(double(chunk.cz)) > 1000000)
@@ -405,7 +406,6 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
             return SDL_SetError("Agua no finita");
     if (terrain.size() + 49 * 49 > UINT32_MAX)
         return SDL_SetError("Terreno demasiado grande");
-    const Uint32 base = Uint32(terrain.size());
     for (int z = 0; z < 49; z++)
         for (int x = 0; x < 49; x++) {
             const int i = z * 49 + x;
@@ -417,11 +417,6 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
             const float wx = float(chunk.cx) * 48 + x - 24, wz = float(chunk.cz) * 48 + z - 24;
             terrain.push_back({wx, chunk.heights[i], wz, n.x, n.y, n.z, wx / 12, wz / 12, chunk.colors[i * 3],
                                chunk.colors[i * 3 + 1], chunk.colors[i * 3 + 2]});
-        }
-    for (int z = 0; z < 48; z++)
-        for (int x = 0; x < 48; x++) {
-            Uint32 a = base + z * 49 + x, b = a + 1, d = a + 49, c = d + 1;
-            indices.insert(indices.end(), {a, d, b, b, d, c});
         }
     for (size_t i = 0; i < chunk.water.size(); i += 3) {
         const float x = chunk.water[i], y = chunk.water[i + 1], z = chunk.water[i + 2];
@@ -565,14 +560,13 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
     out.terrain.reserve(frame.chunks.size() * 49 * 49);
-    out.indices.reserve(frame.chunks.size() * 48 * 48 * 6);
     out.bounds[0] = out.bounds[1] = std::numeric_limits<float>::max();
     out.bounds[2] = out.bounds[3] = -std::numeric_limits<float>::max();
     out.meadow.layout(frame);
     for (const auto &chunk : frame.chunks) {
         if (isCancelled())
             return SDL_SetError("Carga cancelada");
-        if (!appendChunkGeometry(chunk, out.terrain, out.indices, out.water))
+        if (!appendChunkGeometry(chunk, out.terrain, out.water))
             return false;
         out.meadow.add(chunk, out.terrain.data() + out.terrain.size() - 49 * 49);
         out.bounds[0] = std::min(out.bounds[0], float(chunk.cx) * 48 - 24);
@@ -588,12 +582,52 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
         vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
     }
-    // Keep material transitions and chunk boundaries in the simplifier's metric.
+    // Chunks can stream independently. Lock their common edges, including
+    // the outer rim, so neighbouring cuts cannot introduce a T-junction.
+    constexpr size_t grid = 49 * 49;
+    std::array<uint8_t, grid> locks{};
+    std::vector<uint32_t> topology;
+    topology.reserve(48 * 48 * 6);
+    for (Uint32 z = 0; z <= 48; ++z)
+        for (Uint32 x = 0; x <= 48; ++x) {
+            Uint32 a = z * 49 + x, b = a + 1, d = a + 49, c = d + 1;
+            locks[a] = x == 0 || z == 0 || x == 48 || z == 48;
+            if (x < 48 && z < 48)
+                topology.insert(topology.end(), {a, d, b, b, d, c});
+        }
     const float weights[] = {.15f,.15f,.15f, .01f,.01f, .5f,.5f,.5f, .5f,.5f};
-    auto ground = wild::geometry::build({out.terrain.data(), out.terrain.size(), sizeof(GroundVertex),
-                                         out.indices.data(), out.indices.size(), weights, 10});
-    out.indices = std::move(ground.indices);
-    out.meshlets = std::move(ground.meshlets);
+    std::vector<wild::geometry::Hierarchy> chunks(frame.chunks.size());
+    std::atomic_size_t next{0};
+    auto prepare = [&] {
+        while (!isCancelled()) {
+            const size_t i = next.fetch_add(1, std::memory_order_relaxed);
+            if (i >= chunks.size()) break;
+            chunks[i] = wild::geometry::build({out.terrain.data()+grid*i, grid, sizeof(GroundVertex),
+                                               topology.data(), topology.size(), weights, 10, 0, locks.data()});
+        }
+    };
+    try {
+        // Use the prefetch thread too. Merge in source order regardless of
+        // scheduling so synchronous and incremental loads have identical cuts.
+        const auto workers = std::min<size_t>(chunks.size(), std::min(4u, std::thread::hardware_concurrency()));
+        std::vector<std::future<void>> tasks;
+        for (size_t i = 1; i < workers; ++i)
+            tasks.push_back(std::async(std::launch::async, prepare));
+        prepare();
+        for (auto &t : tasks) t.get();
+    } catch (const std::exception &e) {
+        return SDL_SetError("Terrain hierarchy: %s", e.what());
+    }
+    out.indices.reserve(topology.size()*chunks.size()*2);
+    for (size_t i = 0; i < chunks.size(); ++i) {
+        if (isCancelled()) return SDL_SetError("Carga cancelada");
+        for (auto m : chunks[i].meshlets) {
+            m.firstIndex += Uint32(out.indices.size());
+            out.meshlets.push_back(m);
+        }
+        for (auto index : chunks[i].indices)
+            out.indices.push_back(index + Uint32(i*grid));
+    }
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
     out.fingerprint = geometryFingerprint(frame, cancelled);
