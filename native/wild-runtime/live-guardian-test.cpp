@@ -10,6 +10,7 @@
 #include "motion/impact-presentation.h"
 #include "motion/observed-impact-drive.h"
 #include "animation/tests/impact-trace.h"
+#include "animation/tests/campaign-impact-check.h"
 #include "animation/tests/raid-observations.h"
 #include "animation/tests/raid-stream.h"
 #include "animation/tests/raid-profile-check.h"
@@ -22,6 +23,7 @@
 #include "motion/palette-exchange.h"
 #include <memory>
 #include <cstring>
+#include <cstdlib>
 #include "motion/roll-root.h"
 #include "animation/tests/recovery-file.h"
 #include "animation/tests/count-new.h"
@@ -96,6 +98,7 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     campaign.culture = 0;
     campaign.snapshot = snapshot;
     WorldFrame frame = generateWorld(campaign);
+    motion::checkCampaignImpact(packs, row, at, hit.hit.at, frame, std::getenv("WG_EXPORT_CAMPAIGN_IMPACT"));
     auto surface = [](void *ctx, double x, double z) -> double {
         return static_cast<const WorldFrame *>(ctx)->heightAt(static_cast<float>(x), static_cast<float>(z));
     };

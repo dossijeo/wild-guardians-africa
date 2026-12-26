@@ -216,24 +216,7 @@ add_custom_target(wild-motion-packs DEPENDS ${WILD_MOTION_PACKS} "${WILD_ACTIONS
   "${WILD_IMPACT_HEADER}" "${WILD_RAGDOLL_HEADER}")
 
 # Platform-independent native motion. No SDL, renderer or scripting dependency.
-add_library(wild-physics STATIC physics/impact.cpp physics/ragdoll-links.cpp physics/ragdoll-frame.cpp
-  physics/body-binding.cpp physics/body-snapshot.cpp physics/body-launch.cpp physics/body-hinges.cpp
-  physics/collider-shape.cpp physics/collider-hull.cpp physics/collider-asset.cpp physics/collider-group.cpp
-  physics/fitted-launch.cpp physics/support-point.cpp physics/body-mass.cpp physics/convex-hull.cpp
-  physics/rigid-body.cpp physics/free-step.cpp
-  physics/anchor-constraints.cpp physics/angular-constraints.cpp physics/articulated-step.cpp
-  physics/prepare-contact.cpp physics/solve-contact.cpp
-  physics/terrain-plane.cpp physics/terrain-support.cpp physics/fall.cpp
-  physics/contact-offset.cpp physics/clear-offset.cpp)
-target_compile_features(wild-physics PUBLIC cxx_std_17)
-add_library(wild-animation STATIC animation/wild-animation.cpp animation/clip.cpp animation/motion-asset.cpp
-  animation/lion-walk.cpp animation/hoof-walk.cpp animation/support.cpp animation/support-lift.cpp
-  animation/recovery-bank.cpp animation/recovery-player.cpp
-  motion/rise-hip.cpp motion/rise-clearance.cpp
-  motion/cloth-binding.cpp motion/cloth-bend.cpp
-  motion/rise-envelope.cpp motion/rise-contacts.cpp)
-target_include_directories(wild-animation PRIVATE "${WILD_JSON_DIR}")
-target_compile_features(wild-animation PUBLIC cxx_std_17)
+include(motion-libraries.cmake)
 
 set(WILD_WALK_HEADER "${CMAKE_CURRENT_BINARY_DIR}/walk-data.h")
 add_custom_command(OUTPUT "${WILD_WALK_HEADER}"

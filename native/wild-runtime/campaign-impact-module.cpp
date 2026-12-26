@@ -1,0 +1,169 @@
+// Wasm boundary for the headless campaign driver. Each instance owns one
+// workspace. Data is supplied only on admission, terrain change or strike.
+// No callbacks, canvas, scene graph, renderer clock or per-tick JSON.
+#include "motion/campaign-impact.h"
+#include "motion/campaign-animal.h"
+#include "motion/live-hit.h"
+#include "physics/terrain-detail.h"
+#include <emscripten/emscripten.h>
+#include <array>
+#include <memory>
+#include <limits>
+#include <cmath>
+
+using namespace wild;
+namespace {
+constexpr unsigned samples = 49 * 49;
+struct Driver {
+    std::array<char, 8192> input;
+    std::unique_ptr<motion::ImpactAssets> assets;
+    std::unique_ptr<motion::CampaignImpact> player;
+    // Stable storage for tile samples. Growing the lookup table does not
+    // invalidate the pointers used by the fixed-step contact solver.
+    std::vector<std::unique_ptr<float[]>> pages;
+    std::vector<physics::TerrainTile> terrain;
+    std::vector<physics::ContactBox> obstacles;
+    std::uint64_t id = 0;
+    bool valid = false;
+    std::array<double, 3> origin{};
+    physics::TerrainView view() const noexcept {
+        return {terrain.data(), terrain.size(), {obstacles.data(), obstacles.size()}};
+    }
+    static double surface(void *ctx, double x, double z) noexcept {
+        double y, dx, dz;
+        return physics::terrain_detail::Sampler(static_cast<Driver *>(ctx)->view()).sample(x, z, y, dx, dz)
+                   ? y
+                   : std::numeric_limits<double>::quiet_NaN();
+    }
+};
+} // namespace
+#define WG extern "C" EMSCRIPTEN_KEEPALIVE
+WG Driver *wg_create() noexcept {
+    try {
+        return new Driver{};
+    } catch (...) {
+        return nullptr;
+    }
+}
+WG void wg_destroy(Driver *d) noexcept { delete d; }
+WG char *wg_input(Driver *d, unsigned bytes) noexcept {
+    return d && bytes && bytes <= d->input.size() ? d->input.data() : nullptr;
+}
+// The caller may write exactly 2401 floats between simulation steps.
+WG float *wg_tile(Driver *d, int x, int z) noexcept try {
+    if (!d)
+        return nullptr;
+    d->valid = false;
+    for (size_t i = 0; i < d->terrain.size(); ++i)
+        if (d->terrain[i].cx == x && d->terrain[i].cz == z)
+            return d->pages[i].get();
+    if (d->terrain.size() >= 256)
+        return nullptr;
+    auto page = std::make_unique<float[]>(samples);
+    if (d->pages.size() == d->pages.capacity())
+        d->pages.reserve(std::max<size_t>(8, d->pages.size() * 2));
+    d->terrain.push_back({x, z, page.get(), samples});
+    d->pages.push_back(std::move(page));
+    return d->pages.back().get();
+} catch (...) {
+    return nullptr;
+}
+WG void wg_clear_boxes(Driver *d) noexcept {
+    if (d) {
+        d->valid = false;
+        d->obstacles.clear();
+    }
+}
+WG int wg_box(Driver *d, double x, double y, double z, double X, double Y, double Z) noexcept try {
+    if (!d || d->obstacles.size() >= 4096)
+        return 0;
+    physics::ContactBox box{{x, y, z}, {X, Y, Z}};
+    for (unsigned i = 0; i < 3; i++)
+        if (!std::isfinite(box.min[i]) || !std::isfinite(box.max[i]) || box.min[i] >= box.max[i])
+            return 0;
+    d->obstacles.push_back(box);
+    d->valid = false;
+    return 1;
+} catch (...) {
+    return 0;
+}
+// Input is the ordinary campaign row with its confirmed magicImpact. The
+// canonical species whitelist is checked before composing any asset paths.
+WG int wg_start(Driver *d, unsigned bytes, double source, double since) noexcept try {
+    if (!wg_input(d, bytes) || d->id)
+        return 0;
+    const auto row = nlohmann::json::parse(d->input.data(), d->input.data() + bytes);
+    motion::CampaignAnimal animal{};
+    motion::LiveHit hit{};
+    if (motion::readCampaignAnimal(row, animal) != motion::AnimalRead::ready ||
+        !motion::readLiveHit(row, animal.state.id, hit) || source < hit.key)
+        return 0;
+    if (!d->assets || d->assets->motion->asset.species != animal.species) {
+        const std::filesystem::path packs("/motion");
+        auto motionData = std::make_shared<const motion::AnimalMotion>(packs, std::string(animal.species));
+        auto assets = std::make_unique<motion::ImpactAssets>(packs, std::move(motionData));
+        auto player = std::make_unique<motion::CampaignImpact>(*assets);
+        d->player = std::move(player);
+        d->assets = std::move(assets);
+    }
+    if (!d->player->start(animal, hit.hit, hit.radius, hit.key, source, since, Driver::surface, d))
+        return 0;
+    d->id = hit.id;
+    d->valid = false;
+    return 1;
+} catch (...) {
+    return 0;
+}
+// A second confirmed strike is an event, never a request to replace an
+// already-owned rig. The provider must advance to the confirmation first.
+WG int wg_strike(Driver *d, unsigned bytes, double heading, double confirmed) noexcept try {
+    if (!wg_input(d, bytes) || !d->id || !d->valid)
+        return 0;
+    const auto row = nlohmann::json::parse(d->input.data(), d->input.data() + bytes);
+    motion::LiveHit hit{};
+    if (!motion::readLiveHit(row, d->id, hit) || row.at("species") != d->assets->motion->asset.species ||
+        hit.key > hit.hit.at)
+        return 0;
+    const bool ok = d->player->strike(hit.hit, heading, confirmed);
+    if (ok || !d->player->ready())
+        d->valid = false;
+    return ok;
+} catch (...) {
+    return 0;
+}
+// -1 rejected, 0 debt pending, 1..5 falling, rolling, rising, generic, complete.
+WG int wg_step(Driver *d, double elapsed, unsigned budget) noexcept {
+    if (!d || !d->id)
+        return -1;
+    d->valid = false;
+    if (!d->player->update(elapsed, budget, d->view(), Driver::surface, d))
+        return -1;
+    if (!d->player->ready())
+        return 0;
+    if (!d->player->origin(Driver::surface, d, d->origin))
+        return -1;
+    d->valid = true;
+    return static_cast<int>(d->player->phase());
+}
+// This is a proposed body origin. The navigation owner alone may accept
+// displacement of the logical footprint.
+WG const double *wg_origin(const Driver *d) noexcept { return d && d->valid ? d->origin.data() : nullptr; }
+WG unsigned wg_joints(const Driver *d) noexcept {
+    return d && d->valid ? d->assets->motion->asset.rig.jointCount() : 0;
+}
+// Optional read-only view of packed column-major matrices, borrowed only
+// until the next mutation. No palette crosses the script boundary on step.
+WG const motion::JointMatrix *wg_palette(Driver *d) noexcept {
+    if (!d || !d->valid)
+        return nullptr;
+    const auto pose = d->player->palette(Driver::surface, d);
+    return pose.id == d->id && pose.count == wg_joints(d) ? pose.data : nullptr;
+}
+WG void wg_reset(Driver *d) noexcept {
+    if (!d)
+        return;
+    if (d->player)
+        d->player->reset();
+    d->id = 0;
+    d->valid = false;
+}

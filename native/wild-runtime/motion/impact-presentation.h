@@ -1,7 +1,6 @@
 #pragma once
-#include "impact-session.h"
+#include "grounded-impact.h"
 #include "impact-tracker.h"
-#include "animal-sampler.h"
 #include "campaign-animal.h"
 #include "live-hit.h"
 #include <cmath>
@@ -25,14 +24,7 @@ inline bool startObservedImpact(ImpactSession &session, const ImpactTracker &tra
         impact.hit.at != owner.impactAt || impact.hit.at > owner.since + 1e-8 ||
         tracker.sourceTime() >= impact.hit.at)
         return false;
-    // Capture the ordinary pose before the contact. sample() has no active
-    // reaction at this time and provides the corrected grounded launch pose.
-    if (!sampler.sample(animal.state, tracker.sourceTime(), surface, context, &impact.hit, impact.radius,
-                        impact.key))
-        return false;
-    const auto pose = sampler.launchPose();
-    if (!pose.bones || !pose.count)
-        return false;
-    return session.start(animal.species, owner.id, pose, impact.hit, animal.state.heading, owner.since);
+    return startGroundedImpact(session, sampler, animal, impact.hit, impact.radius, impact.key,
+                               tracker.sourceTime(), owner.since, surface, context);
 }
 } // namespace wild::motion

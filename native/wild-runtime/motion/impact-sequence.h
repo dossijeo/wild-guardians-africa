@@ -181,6 +181,43 @@ class ImpactSequence {
             return roll_.actorPalette(id_);
         return {};
     }
+    // The displaced pelvis is a candidate for navigation. Sampling it must
+    // neither project skin matrices nor require a presentation frame.
+    bool projectOrigin(animation::Surface surface, void *context,
+                       std::array<double, 3> &origin) const noexcept {
+        const auto row = actorPalette();
+        if (!row.data)
+            return false;
+        if (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic ||
+            phase_ == ImpactPhase::complete) {
+            const auto *contact = contacts();
+            if (!contact || (contact->shift.x == 0 && contact->shift.z == 0)) {
+                origin = row.origin;
+                return true;
+            }
+            if (!surface)
+                return false;
+            origin = {row.origin[0] + contact->shift.x, 0, row.origin[2] + contact->shift.z};
+            if (!std::isfinite(origin[0]) || !std::isfinite(origin[2]))
+                return false;
+            try {
+                origin[1] = surface(context, origin[0], origin[2]);
+            } catch (...) {
+                return false;
+            }
+            if (!std::isfinite(origin[1]))
+                return false;
+        } else {
+            if (!surface)
+                return false;
+            const auto &bodies = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
+            Transform root{};
+            if (!rollRoot(fall_.standing(), launch_.frame(), bodies[0].pose, 0., surface, context, root))
+                return false;
+            origin = {root.v[0], root.v[1], root.v[2]};
+        }
+        return true;
+    }
     // For publication only. Track the displaced pelvis so visibility and the contact
     // shadow follow the body without changing its world pose or physical origin.
     // Reuse one non-overlapping scratch span across serially published actors.
@@ -190,32 +227,11 @@ class ImpactSequence {
         if (!row.data)
             return row;
         std::array<double, 3> origin{};
-        if (phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic ||
-            phase_ == ImpactPhase::complete) {
-            const auto *contact = contacts();
-            if (!contact || (contact->shift.x == 0 && contact->shift.z == 0))
-                return row;
-            if (!surface)
-                return {};
-            origin = {row.origin[0] + contact->shift.x, 0, row.origin[2] + contact->shift.z};
-            if (!std::isfinite(origin[0]) || !std::isfinite(origin[2]))
-                return {};
-            try {
-                origin[1] = surface(context, origin[0], origin[2]);
-            } catch (...) {
-                return {};
-            }
-            if (!std::isfinite(origin[1]))
-                return {};
-        } else {
-            if (!surface)
-                return {};
-            const auto &bodies = phase_ == ImpactPhase::falling ? fall_.bodies() : roll_.session().bodies();
-            Transform root{};
-            if (!rollRoot(fall_.standing(), launch_.frame(), bodies[0].pose, 0., surface, context, root))
-                return {};
-            origin = {root.v[0], root.v[1], root.v[2]};
-        }
+        if (!projectOrigin(surface, context, origin))
+            return {};
+        if ((phase_ == ImpactPhase::rising || phase_ == ImpactPhase::generic || complete()) &&
+            origin == row.origin)
+            return row;
         if (!scratch || capacity < row.count)
             return {};
         for (std::size_t i = 0; i < row.count; ++i) {
