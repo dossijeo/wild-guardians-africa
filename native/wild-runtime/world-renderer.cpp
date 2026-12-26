@@ -5,9 +5,7 @@
 #include "world-renderer.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
-#include "world-shaders.h"
 #include "defense-effects.h"
-#include "vortex-shaders.h"
 #include "actor-assets.h"
 #include "worker-lashes.h"
 #include "cast-expression.h"
@@ -18,7 +16,7 @@
 #include "world-upload-sources.h"
 #include "world-create-plan.h"
 #include "world-retirement.h"
-#include <d3dcompiler.h>
+#include "shader-library.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -187,37 +185,11 @@ Matrix sunMatrix(const float bounds[4], float minY, float maxY) {
     m.x[15] = 1;
     return m;
 }
-SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profile, SDL_GPUShaderStage stage,
+SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShaderStage stage,
                        Uint32 uniforms, Uint32 samplers, Uint32 storageBuffers = 0,
-                       const char *source = worldShaders) {
-    ID3DBlob *code = nullptr;
-    ID3DBlob *diag = nullptr;
-    HRESULT r = D3DCompile(source, std::strlen(source), "world.hlsl", nullptr, nullptr, entry, profile,
-                           D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diag);
-    if (FAILED(r)) {
-        std::fprintf(stderr, "ERROR shader mundo %s: %s\n", entry,
-                     diag ? static_cast<const char *>(diag->GetBufferPointer()) : "D3DCompile");
-        if (diag)
-            diag->Release();
-        if (code)
-            code->Release();
-        SDL_SetError("No se pudo compilar el shader del mundo");
-        return nullptr;
-    }
-    if (diag)
-        diag->Release();
-    SDL_GPUShaderCreateInfo info{};
-    info.code = static_cast<const Uint8 *>(code->GetBufferPointer());
-    info.code_size = code->GetBufferSize();
-    info.entrypoint = entry;
-    info.format = SDL_GPU_SHADERFORMAT_DXBC;
-    info.stage = stage;
-    info.num_uniform_buffers = uniforms;
-    info.num_samplers = samplers;
-    info.num_storage_buffers = storageBuffers;
-    auto *out = SDL_CreateGPUShader(gpu, &info);
-    code->Release();
-    return out;
+                       const char *module = "world") {
+    return wild::shaders::create(gpu, module, entry,
+                                 stage, uniforms, samplers, storageBuffers);
 }
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum,
                const std::atomic_bool *cancelled) {
@@ -1152,17 +1124,17 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
 }
 
 bool WorldRenderer::Impl::pipelines() {
-    SDL_GPUShader *fullVS = compile(gpu, "screenVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
-                  *skyPS = compile(gpu, "skyPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
-                  *terrainVS = compile(gpu, "terrainVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *terrainPS = compile(gpu, "terrainPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
-                  *propVS = compile(gpu, "propVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *propPS = compile(gpu, "propPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
-                  *waterPS = compile(gpu, "waterPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
-                  *sunPS = compile(gpu, "sunPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
-                  *shadowVS = compile(gpu, "shadowVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *shadowPS = compile(gpu, "shadowPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
-                  *screenPS = compile(gpu, "screenPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+    SDL_GPUShader *fullVS = createShader(gpu, "screenVS", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
+                  *skyPS = createShader(gpu, "skyPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
+                  *terrainVS = createShader(gpu, "terrainVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *terrainPS = createShader(gpu, "terrainPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
+                  *propVS = createShader(gpu, "propVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *propPS = createShader(gpu, "propPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
+                  *waterPS = createShader(gpu, "waterPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
+                  *sunPS = createShader(gpu, "sunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
+                  *shadowVS = createShader(gpu, "shadowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *shadowPS = createShader(gpu, "shadowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
+                  *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     if (fullVS && skyPS && terrainVS && terrainPS && propVS && propPS && waterPS && sunPS && shadowVS &&
         shadowPS && screenPS) {
         SDL_GPUColorTargetDescription out{};
@@ -1661,8 +1633,8 @@ void WorldRenderer::effects(const std::vector<WorldEffect> &items) {
     impl->defenseEffects.assign(items.begin(), items.begin() + std::min<size_t>(items.size(), 128));
 }
 bool WorldRenderer::Impl::defenseInit() {
-    SDL_GPUShader *vs = compile(gpu, "defenseVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *ps = compile(gpu, "defensePS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
+    SDL_GPUShader *vs = createShader(gpu, "defenseVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *ps = createShader(gpu, "defensePS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
     if (!vs || !ps) {
         if (vs)
             SDL_ReleaseGPUShader(gpu, vs);
@@ -1706,8 +1678,8 @@ bool WorldRenderer::Impl::defenseInit() {
     SDL_ReleaseGPUShader(gpu, ps);
     if (!defensePipeline)
         return false;
-    vs = compile(gpu, "vortexVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0, vortexShaders);
-    ps = compile(gpu, "vortexPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0, vortexShaders);
+    vs = createShader(gpu, "vortexVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0, "vortex");
+    ps = createShader(gpu, "vortexPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0, "vortex");
     if (vs && ps) {
         p.vertex_shader = vs;
         p.fragment_shader = ps;
@@ -1878,8 +1850,8 @@ bool WorldRenderer::Impl::ensureInstanceCapacity(Uint32 capacity) {
 bool WorldRenderer::Impl::actorPipelines() {
     if (actorOpaque && actorBlend)
         return true;
-    SDL_GPUShader *vs = compile(gpu, "actorVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 2, 0, 1);
-    SDL_GPUShader *ps = compile(gpu, "actorPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 6);
+    SDL_GPUShader *vs = createShader(gpu, "actorVS", SDL_GPU_SHADERSTAGE_VERTEX, 2, 0, 1);
+    SDL_GPUShader *ps = createShader(gpu, "actorPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 6);
     if (!vs || !ps) {
         if (vs)
             SDL_ReleaseGPUShader(gpu, vs);
@@ -1924,7 +1896,7 @@ bool WorldRenderer::Impl::actorPipelines() {
     actorBlend = SDL_CreateGPUGraphicsPipeline(gpu, &p);
 #ifdef WILD_GUARDIAN_FACE_BANK
     if (actorOpaque && actorBlend) {
-        auto *faceVS = compile(gpu, "speakingVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 3, 0, 2);
+        auto *faceVS = createShader(gpu, "speakingVS", SDL_GPU_SHADERSTAGE_VERTEX, 3, 0, 2);
         if (faceVS) {
             p.vertex_shader = faceVS;
             speaking[1] = SDL_CreateGPUGraphicsPipeline(gpu, &p);

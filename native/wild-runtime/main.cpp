@@ -7,7 +7,6 @@
 #include <windows.h>
 #include <commdlg.h>
 #include "license-view.h"
-#include <d3dcompiler.h>
 
 #include <cstdio>
 #include <cstring>

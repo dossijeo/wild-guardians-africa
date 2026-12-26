@@ -27,7 +27,7 @@ target_link_libraries(wild-native PRIVATE wild-profile windowscodecs uuid comdlg
 add_library(wild-viewers STATIC labs.cpp media.cpp ui-renderer.cpp)
 target_compile_features(wild-viewers PUBLIC cxx_std_17)
 target_include_directories(wild-viewers PRIVATE "${WILD_JSON_DIR}")
-target_link_libraries(wild-viewers PUBLIC SDL3::SDL3-shared d3dcompiler windowscodecs uuid ole32)
+target_link_libraries(wild-viewers PUBLIC SDL3::SDL3-shared wild-dxbc windowscodecs uuid ole32)
 if(MSVC)
   target_compile_options(wild-viewers PRIVATE /utf-8)
 endif()

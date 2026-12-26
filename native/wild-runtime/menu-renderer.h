@@ -1,9 +1,8 @@
 #pragma once
 
 #include "assets.h"
-#include "menu-shaders.h"
 #include "journey.h"
-#include <d3dcompiler.h>
+#include "shader-library.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -36,31 +35,10 @@ struct MenuRenderer {
         gpu = nullptr;
     }
 
-    static SDL_GPUShader* shader(SDL_GPUDevice* dev, const char* entry, const char* profile,
+    static SDL_GPUShader* shader(SDL_GPUDevice* dev, const char* entry,
                                  SDL_GPUShaderStage stage, Uint32 uniforms, Uint32 samplers) {
-        ID3DBlob *code = nullptr, *diag = nullptr;
-        const HRESULT result =
-            D3DCompile(menuShaders, std::strlen(menuShaders), "menu.hlsl", nullptr, nullptr, entry, profile,
-                       D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diag);
-        if (FAILED(result)) {
-            std::fprintf(stderr, "ERROR shader %s: %s\n", entry,
-                         diag ? static_cast<const char*>(diag->GetBufferPointer()) : "D3DCompile failed");
-            if (diag) diag->Release();
-            if (code) code->Release();
-            return nullptr;
-        }
-        if (diag) diag->Release();
-        SDL_GPUShaderCreateInfo info{};
-        info.code = static_cast<const Uint8*>(code->GetBufferPointer());
-        info.code_size = code->GetBufferSize();
-        info.entrypoint = entry;
-        info.format = SDL_GPU_SHADERFORMAT_DXBC;
-        info.stage = stage;
-        info.num_uniform_buffers = uniforms;
-        info.num_samplers = samplers;
-        auto* output = SDL_CreateGPUShader(dev, &info);
-        code->Release();
-        return output;
+        return wild::shaders::create(dev, "menu", entry,
+                                 stage, uniforms, samplers);
     }
 
     bool init(SDL_GPUDevice* dev, SDL_GPUTextureFormat targetFormat, const WildAssets& a) {
@@ -166,14 +144,14 @@ struct MenuRenderer {
     }
 
     bool createPipelines(SDL_GPUTextureFormat format) {
-        SDL_GPUShader* mv = shader(gpu, "meshVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-        SDL_GPUShader* mp = shader(gpu, "meshPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3);
-        SDL_GPUShader* pv = shader(gpu, "screenVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
-        SDL_GPUShader* pp = shader(gpu, "platePS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-        SDL_GPUShader* gv = shader(gpu, "groundVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-        SDL_GPUShader* gp = shader(gpu, "groundPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-        SDL_GPUShader* lv = shader(gpu, "glowVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-        SDL_GPUShader* lp = shader(gpu, "glowPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
+        SDL_GPUShader* mv = shader(gpu, "meshVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+        SDL_GPUShader* mp = shader(gpu, "meshPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3);
+        SDL_GPUShader* pv = shader(gpu, "screenVS", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+        SDL_GPUShader* pp = shader(gpu, "platePS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+        SDL_GPUShader* gv = shader(gpu, "groundVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+        SDL_GPUShader* gp = shader(gpu, "groundPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
+        SDL_GPUShader* lv = shader(gpu, "glowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+        SDL_GPUShader* lp = shader(gpu, "glowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0);
         if (mv && mp && pv && pp && gv && gp && lv && lp) {
             SDL_GPUColorTargetDescription color{};
             color.format = format;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <SDL3/SDL.h>
-#include <d3dcompiler.h>
 #include <cstdint>
 #include <cstring>
 #include <vector>

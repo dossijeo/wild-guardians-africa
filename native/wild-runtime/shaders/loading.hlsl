@@ -1,5 +1,3 @@
-#pragma once
-static constexpr const char *loadingShaders = R"HLSL(
 cbuffer Camera : register(b0,space1) {float4x4 vp;float4 model;float4 transform;float4 particle;float4 bridgeDimensions;float4 bridgeState;};
 cbuffer Scene : register(b0,space3) {float4 scene;float4 exitInfo;float4 shadows[18];float4 shadowCount;};
 Texture2D map : register(t0,space2);SamplerState smp : register(s0,space2);
@@ -166,4 +164,3 @@ float4 sparklePS(P i):SV_Target{float r=dot(i.uv,i.uv);float alpha=(exp(-12*r)+p
  return float4(lerp(float3(1,.83,.38),float3(.57,.78,1),scene.w),alpha);}
 float4 screenPS(Q i):SV_Target{float4 c=map.Sample(smp,i.uv);
  return float4(c.rgb,saturate(exitInfo.w));}
-)HLSL";

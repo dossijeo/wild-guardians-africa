@@ -1,7 +1,4 @@
-#pragma once
-
 // SM 5.1: SDL GPU reserves spaces 0/1 for VS resources/uniforms and 2/3 for PS.
-static constexpr const char* menuShaders = R"HLSL(
 cbuffer Camera : register(b0, space1) { float4x4 viewProjection; float4 cameraParams; float4 cameraFireflies[4]; float4 cameraTrip; };
 cbuffer Scene : register(b0, space3) { float4 viewportTime; float4 imageInfo; float4 eyePosition; float4 sceneFireflies[4]; float4 plateMotion; float4 activeLamp; };
 Texture2D albedoTex : register(t0, space2);
@@ -334,4 +331,3 @@ float4 platePS(ScreenOut i) : SV_Target {
     }
     return color;
 }
-)HLSL";

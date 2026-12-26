@@ -1,5 +1,3 @@
-#pragma once
-static constexpr const char *worldShaders = R"HLSL(
 cbuffer Camera : register(b0,space1) {float4x4 vp;};
 // Tras worldBounds: hasta 12 entradas {x,y,z,peso}; peso cero desactiva la luz.
 cbuffer Scene : register(b0,space3) {
@@ -596,4 +594,3 @@ ShadowOut shadowVS(ShadowIn i,uint v:SV_VertexID){static const float2 a[6]={floa
  ShadowOut o;o.p=mul(vp,float4(p,1));o.uv=q;return o;}
 float4 shadowPS(ShadowOut i):SV_Target{float r=dot(i.uv,i.uv);return float4(.10,.075,.045,.28*exp(-r*2.7)*(1-smoothstep(.7,1,r)));}
 float4 screenPS(FullOut i):SV_Target{return map.Sample(smp,i.uv);}
-)HLSL";

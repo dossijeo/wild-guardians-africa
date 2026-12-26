@@ -5,7 +5,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <windows.h>
-#include <d3dcompiler.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

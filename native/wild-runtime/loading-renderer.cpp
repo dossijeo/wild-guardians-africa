@@ -2,9 +2,8 @@
 #define NOMINMAX
 #endif
 #include "loading-renderer.h"
-#include "loading-shaders.h"
 #include "growth-sample.h"
-#include <d3dcompiler.h>
+#include "shader-library.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -76,35 +75,10 @@ Matrix camera(const GardenFrame &f, float aspect) {
     p.x[14] = -nearZ * farZ / (farZ - nearZ);
     return multiply(p, view);
 }
-SDL_GPUShader *compile(SDL_GPUDevice *gpu, const char *entry, const char *profile, SDL_GPUShaderStage stage,
+SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShaderStage stage,
                        Uint32 uniforms, Uint32 samplers) {
-    ID3DBlob *code = nullptr;
-    ID3DBlob *diag = nullptr;
-    HRESULT r = D3DCompile(loadingShaders, std::strlen(loadingShaders), "loading.hlsl", nullptr, nullptr,
-                           entry, profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &diag);
-    if (FAILED(r)) {
-        std::fprintf(stderr, "ERROR shader carga %s: %s\n", entry,
-                     diag ? static_cast<const char *>(diag->GetBufferPointer()) : "D3DCompile");
-        if (diag)
-            diag->Release();
-        if (code)
-            code->Release();
-        SDL_SetError("No se pudo compilar el shader de carga");
-        return nullptr;
-    }
-    if (diag)
-        diag->Release();
-    SDL_GPUShaderCreateInfo info{};
-    info.code = static_cast<const Uint8 *>(code->GetBufferPointer());
-    info.code_size = code->GetBufferSize();
-    info.entrypoint = entry;
-    info.format = SDL_GPU_SHADERFORMAT_DXBC;
-    info.stage = stage;
-    info.num_uniform_buffers = uniforms;
-    info.num_samplers = samplers;
-    auto *out = SDL_CreateGPUShader(gpu, &info);
-    code->Release();
-    return out;
+    return wild::shaders::create(gpu, "loading", entry,
+                                 stage, uniforms, samplers);
 }
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
@@ -425,16 +399,16 @@ bool LoadingRenderer::Impl::loadMorph() {
 }
 
 bool LoadingRenderer::Impl::pipelines() {
-    SDL_GPUShader *screenVS = compile(gpu, "screenVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
-                  *skyPS = compile(gpu, "skyPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
-                  *groundVS = compile(gpu, "groundVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *groundPS = compile(gpu, "groundPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
-                  *plantVS = compile(gpu, "plantVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *bridgeVS = compile(gpu, "bridgeVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *plantPS = compile(gpu, "plantPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
-                  *sparkVS = compile(gpu, "sparkleVS", "vs_5_1", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
-                  *sparkPS = compile(gpu, "sparklePS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0),
-                  *screenPS = compile(gpu, "screenPS", "ps_5_1", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+    SDL_GPUShader *screenVS = createShader(gpu, "screenVS", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
+                  *skyPS = createShader(gpu, "skyPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
+                  *groundVS = createShader(gpu, "groundVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *groundPS = createShader(gpu, "groundPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
+                  *plantVS = createShader(gpu, "plantVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *bridgeVS = createShader(gpu, "bridgeVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *plantPS = createShader(gpu, "plantPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1),
+                  *sparkVS = createShader(gpu, "sparkleVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
+                  *sparkPS = createShader(gpu, "sparklePS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0),
+                  *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (screenVS && skyPS && groundVS && groundPS && plantVS && bridgeVS && plantPS && sparkVS && sparkPS &&
         screenPS) {
         SDL_GPUColorTargetDescription out{};

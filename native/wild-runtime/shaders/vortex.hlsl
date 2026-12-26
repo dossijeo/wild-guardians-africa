@@ -1,7 +1,5 @@
-#pragma once
 // GuardianVortexWebGPU. Procedural triangles replace both attribute buffers.
 // One additive draw per spirit, with depth testing and no depth writes.
-static constexpr const char *vortexShaders = R"HLSL(
 cbuffer Vortex : register(b0,space1) {
  float4x4 vp;
  float4 originTime; // xyz origin, visual clock
@@ -64,4 +62,3 @@ float4 vortexPS(Glow i):SV_Target{
  }
  return float4(i.tint.rgb,saturate(alpha*i.tint.a));
 }
-)HLSL";
