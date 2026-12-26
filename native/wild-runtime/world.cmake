@@ -39,6 +39,8 @@ add_custom_command(OUTPUT "${center}"
 add_library(wild-terrain STATIC world-terrain.cpp world-items.cpp "${center}")
 target_include_directories(wild-terrain PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(wild-terrain PUBLIC wild-spatial Threads::Threads)
+add_subdirectory(geometry)
+target_link_libraries(wild-viewers PRIVATE wild-geometry-gpu)
 target_sources(wild-viewers PRIVATE world-renderer.cpp)
 if(MSVC)
   target_compile_options(wild-spatial PRIVATE /utf-8 /bigobj)

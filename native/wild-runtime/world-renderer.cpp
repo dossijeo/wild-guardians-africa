@@ -19,6 +19,7 @@
 #include "world-create-plan.h"
 #include "world-retirement.h"
 #include "shader-library.h"
+#include "geometry/selection.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -283,9 +284,11 @@ struct GroundVertex {
 struct Instance {
     float x, y, z, scale, yaw, radius, scaleX, pad;
 };
+static_assert(sizeof(Instance) == 32);
 struct Mesh {
     std::string name;
     Uint32 texture = 0, vcount = 0, icount = 0, voffset = 0, ioffset = 0;
+    wild::geometry::Range clusters;
 };
 struct Texture {
     Uint32 w = 0, h = 0, levels = 1;
@@ -492,6 +495,7 @@ bool appendWGL(const std::filesystem::path &path, std::vector<Mesh> &meshes, std
 struct PreparedGeometry {
     std::vector<GroundVertex> terrain, water;
     std::vector<uint32_t> indices;
+    std::vector<wild::geometry::Meshlet> meshlets;
     Meadow meadow;
     float bounds[4]{};
     uint64_t fingerprint = 0;
@@ -576,6 +580,12 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
         vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
     }
+    // Keep material transitions and chunk boundaries in the simplifier's metric.
+    const float weights[] = {.15f,.15f,.15f, .01f,.01f, .5f,.5f,.5f, .5f,.5f};
+    auto ground = wild::geometry::build({out.terrain.data(), out.terrain.size(), sizeof(GroundVertex),
+                                         out.indices.data(), out.indices.size(), weights, 10});
+    out.indices = std::move(ground.indices);
+    out.meshlets = std::move(ground.meshlets);
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
     out.fingerprint = geometryFingerprint(frame, cancelled);
@@ -588,6 +598,7 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
 // CPU-only. Decode each package before opening the next one so raw WGL
 // files do not accumulate. No GPU handle is created until loadFrame.
 struct WorldPreparedAssets {
+    std::vector<wild::geometry::Meshlet> clusters;
     int biome = -1, culture = -1;
     bool water = false;
     std::vector<Mesh> meshes;
@@ -612,6 +623,22 @@ struct WorldPreparedAssets {
             !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), meshes, textures,
                        byName, vertexData, indexData, cancelled))
             return false;
+        std::vector<uint8_t> elements;
+        const float weights[] = {.12f, .12f, .12f, .3f, .3f};
+        for (auto &mesh : meshes) {
+            if (cancelled && cancelled->load(std::memory_order_relaxed))
+                return SDL_SetError("Carga cancelada");
+            auto h = wild::geometry::build({vertexData.data() + mesh.voffset, mesh.vcount, 32,
+                                           indexData.data() + mesh.ioffset, mesh.icount, weights, 5, 24});
+            if (elements.size() + h.indices.size() * 4 > UINT32_MAX)
+                return SDL_SetError("Virtual geometry index buffer too large");
+            mesh.ioffset = Uint32(elements.size());
+            mesh.clusters = {Uint32(clusters.size()), Uint32(h.meshlets.size())};
+            clusters.insert(clusters.end(), h.meshlets.begin(), h.meshlets.end());
+            const auto *bytes = reinterpret_cast<const uint8_t *>(h.indices.data());
+            elements.insert(elements.end(), bytes, bytes + h.indices.size() * 4);
+        }
+        indexData = std::move(elements);
         const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
                                      bool panorama = false) {
             Texture t;
@@ -637,6 +664,11 @@ struct WorldPreparedAssets {
 };
 
 struct WorldRenderer::Impl {
+    wild::geometry::Selection selection;
+    wild::geometry::Range groundClusters{};
+    std::vector<wild::geometry::Batch> dispatches;
+    std::vector<wild::geometry::Meshlet> clusterData;
+    SDL_GPUBuffer *clusterBuffer = nullptr;
     std::vector<size_t> actorIdScratch;
     struct ResourceSizes {
         Uint32 vertices, indices, terrain, terrainIndices, water;
@@ -738,7 +770,7 @@ struct WorldRenderer::Impl {
     std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
     std::vector<Batch> batches;
-    Uint32 terrainIndexCount = 0, waterCount = 0, instanceCapacity = 0, visibleCount = 0, groundTexture = 0;
+    Uint32 waterCount = 0, instanceCapacity = 0, visibleCount = 0, groundTexture = 0;
     int biome = 0;
     float night = 0, bounds[4]{}, lamps[48]{};
     Matrix sunVP{};
@@ -829,10 +861,14 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
         return buffer(terrainVertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.terrain);
     case WorldCreateKind::TerrainIndices:
         return buffer(terrainIndices, SDL_GPU_BUFFERUSAGE_INDEX, sizes.terrainIndices);
+    case WorldCreateKind::Meshlets:
+        return buffer(clusterBuffer, SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,
+                      Uint32(clusterData.size() * sizeof(wild::geometry::Meshlet)));
     case WorldCreateKind::Water:
         return buffer(waterVertices, SDL_GPU_BUFFERUSAGE_VERTEX, sizes.water);
     case WorldCreateKind::Instances:
-        return buffer(instances, SDL_GPU_BUFFERUSAGE_VERTEX, instanceCapacity * Uint32(sizeof(Instance)));
+        return buffer(instances, SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,
+                      instanceCapacity * Uint32(sizeof(Instance)));
     case WorldCreateKind::InstanceTransfer: {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -881,7 +917,8 @@ bool WorldRenderer::Impl::startWorldUpload() {
     try {
         auto &source = *worldCreate;
         std::vector<WorldUploadPayload> payloads;
-        payloads.reserve(6 + textures.size());
+        payloads.reserve(7 + textures.size());
+        addWorldBuffer(payloads, std::move(clusterData), clusterBuffer);
         addWorldBuffer(payloads, std::move(source.vertexData), vertices);
         addWorldBuffer(payloads, std::move(source.indexData), indices);
         addWorldBuffer(payloads, std::move(source.terrainData), terrainVertices);
@@ -922,6 +959,10 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     }
     auto terrainData = std::move(assets->geometry->terrain);
     auto terrainIndex = std::move(assets->geometry->indices);
+    clusterData = std::move(assets->clusters);
+    const auto &land = assets->geometry->meshlets;
+    groundClusters = {Uint32(clusterData.size()), Uint32(land.size())};
+    clusterData.insert(clusterData.end(), land.begin(), land.end());
     auto waterData = std::move(assets->geometry->water);
     meadow = std::move(assets->geometry->meadow);
     std::copy(std::begin(assets->geometry->bounds), std::end(assets->geometry->bounds), bounds);
@@ -1017,7 +1058,6 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         maxY = std::max(maxY, v.y);
     }
     sunVP = sunMatrix(bounds, minY - 15, maxY + 100);
-    terrainIndexCount = Uint32(terrainIndex.size());
     waterCount = Uint32(waterData.size());
     biome = frame.biome;
     night = frame.night;
@@ -1025,7 +1065,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const uint64_t groundBytes = uint64_t(terrainData.size()) * sizeof(GroundVertex),
                    groundIndexBytes = uint64_t(terrainIndex.size()) * 4;
     const uint64_t waterBytes = uint64_t(waterData.size()) * sizeof(GroundVertex);
-    uint64_t total = vertexData.size() + indexData.size() + groundBytes + groundIndexBytes + waterBytes +
+    const uint64_t clusterBytes = clusterData.size() * sizeof(wild::geometry::Meshlet);
+    uint64_t total = vertexData.size() + indexData.size() + groundBytes + groundIndexBytes + waterBytes + clusterBytes +
                      sunInstances.size() * sizeof(Instance);
     for (const auto &t : textures)
         total += t.pixels.size();
@@ -1060,6 +1101,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const auto io = upload.buffer(indexData.data(), indexData.size());
     const auto go = upload.buffer(terrainData.data(), size_t(groundBytes));
     const auto gio = upload.buffer(terrainIndex.data(), size_t(groundIndexBytes));
+    const auto co = upload.buffer(clusterData.data(), size_t(clusterBytes));
     const auto wo = upload.buffer(waterData.data(), size_t(waterBytes));
     const auto sunOffset = upload.buffer(sunInstances.data(), sunInstances.size() * sizeof(Instance));
     std::vector<Uint32> textureOffsets;
@@ -1089,6 +1131,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     pushBuffer(indices, io, Uint32(indexData.size()));
     pushBuffer(terrainVertices, go, Uint32(groundBytes));
     pushBuffer(terrainIndices, gio, Uint32(groundIndexBytes));
+    pushBuffer(clusterBuffer, co, Uint32(clusterBytes));
+    std::vector<wild::geometry::Meshlet>().swap(clusterData);
     if (waterBytes)
         pushBuffer(waterVertices, wo, Uint32(waterBytes));
     if (!sunInstances.empty())
@@ -1126,6 +1170,10 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
 }
 
 bool WorldRenderer::Impl::pipelines() {
+    size_t size = 0;
+    const auto *code = wild::shaders::find("geometry", "selectCS", size);
+    if (!selection.init(gpu, SDL_GPU_SHADERFORMAT_DXBC, code, size, "selectCS"))
+        return false;
     SDL_GPUShader *fullVS = createShader(gpu, "screenVS", SDL_GPU_SHADERSTAGE_VERTEX, 0, 0),
                   *skyPS = createShader(gpu, "skyPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *terrainVS = createShader(gpu, "terrainVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
@@ -1327,6 +1375,12 @@ void WorldRenderer::Impl::clearScene() {
         SDL_ReleaseGPUBuffer(gpu, terrainVertices);
     if (terrainIndices)
         SDL_ReleaseGPUBuffer(gpu, terrainIndices);
+    if (clusterBuffer)
+        SDL_ReleaseGPUBuffer(gpu, clusterBuffer);
+    clusterBuffer = nullptr;
+    selection.clear();
+    dispatches.clear();
+    std::vector<wild::geometry::Meshlet>().swap(clusterData);
     if (waterVertices)
         SDL_ReleaseGPUBuffer(gpu, waterVertices);
     if (instances)
@@ -1372,7 +1426,7 @@ void WorldRenderer::Impl::clearScene() {
     pending = 0;
     actorAssets.clear();
     batches.clear();
-    terrainIndexCount = waterCount = instanceCapacity = visibleCount = 0;
+    waterCount = instanceCapacity = visibleCount = 0;
     loaded = prepared = sunDirty = false;
 }
 void WorldRenderer::Impl::destroy() {
@@ -1829,7 +1883,7 @@ bool WorldRenderer::Impl::ensureInstanceCapacity(Uint32 capacity) {
     if (capacity <= instanceCapacity)
         return true;
     SDL_GPUBufferCreateInfo b{};
-    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+    b.usage = SDL_GPU_BUFFERUSAGE_VERTEX | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ;
     b.size = capacity * sizeof(Instance);
     SDL_GPUBuffer *newBuffer = SDL_CreateGPUBuffer(gpu, &b);
     if (!newBuffer)
@@ -3017,6 +3071,22 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         SDL_UploadToGPUBuffer(copy, &src, &dst, true);
         SDL_EndGPUCopyPass(copy);
     }
+    // Keep the contact pass on the original instance stream. Main geometry
+    // consumes the GPU-compacted stream and its per-material indirect ranges.
+    p.dispatches.clear();
+    p.dispatches.push_back({p.groundClusters, {}});
+    for (const auto &batch : p.batches) {
+        const auto &m = p.meshes[batch.mesh];
+        const bool grass = batch.first >= contacts;
+        const float displacement = grass ? 3.f : (pulseCount && m.name.rfind("crop:", 0) == 0 ? 1.f : 0.f);
+        p.dispatches.push_back({m.clusters, {batch.first, batch.count}, displacement});
+    }
+    const auto view = wild::geometry::View::perspective(vp.x, eye.x, eye.y, eye.z,
+                                                       .5f * h / std::tan(worldHalfFov), 1.f);
+    if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, 128ull << 20)) {
+        error = SDL_GetError();
+        return false;
+    }
     SDL_GPUColorTargetInfo color{};
     color.texture = p.color;
     color.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -3102,7 +3172,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
     SDL_BindGPUIndexBuffer(pass, &terrainI, SDL_GPU_INDEXELEMENTSIZE_32BIT);
     SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
-    SDL_DrawGPUIndexedPrimitives(pass, p.terrainIndexCount, 1, 0, 0, 0);
+    p.selection.draw(pass, p.dispatches.front());
     if (p.visibleCount) {
         SDL_BindGPUGraphicsPipeline(pass, p.shadows);
         SDL_GPUBufferBinding all{p.instances, 0};
@@ -3110,10 +3180,11 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         if (contacts)
             SDL_DrawGPUPrimitives(pass, 6, contacts, 0, 0);
         SDL_BindGPUGraphicsPipeline(pass, p.props);
+        size_t dispatch = 1;
         for (const auto &batch : p.batches) {
             const auto &m = p.meshes[batch.mesh];
             SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
-                                               {p.instances, batch.first * Uint32(sizeof(Instance))}};
+                                               {p.selection.instanceBuffer(), 0}};
             SDL_GPUBufferBinding index{p.indices, m.ioffset};
             SDL_GPUTextureSamplerBinding tex[] = {
                 {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
@@ -3123,7 +3194,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
             SDL_BindGPUIndexBuffer(pass, &index, SDL_GPU_INDEXELEMENTSIZE_32BIT);
             SDL_BindGPUFragmentSamplers(pass, 0, tex, 4);
-            SDL_DrawGPUIndexedPrimitives(pass, m.icount, batch.count, 0, 0, 0);
+            p.selection.draw(pass, p.dispatches[dispatch++]);
         }
     }
     p.drawActors(cmd, pass);
