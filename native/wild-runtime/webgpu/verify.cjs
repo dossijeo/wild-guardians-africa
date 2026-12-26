@@ -54,8 +54,7 @@ const server = http.createServer((req, res) => {
       {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length':fs.statSync(file).size, 'Cache-Control': 'no-store'});
   fs.createReadStream(file).pipe(res);
 });
-// A fresh campaign runs to the next instruction before the renderer is
-// attached. Only QA retains the two views for the portrait comparisons.
+// Advance the campaign only after a gesture on each reading.
 async function tutorial({snapshot, en}) {
   const {tutorialSession} = await import('./tutorial-session.mjs');
   const {hud, check} = window.presentation;
@@ -81,7 +80,7 @@ async function tutorial({snapshot, en}) {
   const {tutorialInput}=await import('./tutorial-input.mjs');
   let controls;
   try {
-  const {first,second}=await tutorialSession(send,snapshot,en);
+  const {first,advance}=await tutorialSession(send,snapshot,en);
   if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
       !await hud.loadPlacement(ground, first.placed)) throw Error('Tutorial scene unavailable');
   hud.lightScene();
@@ -106,39 +105,45 @@ async function tutorial({snapshot, en}) {
   const from=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(hud.submitted<=from) throw Error('Portrait stopped on a paused view');
-  const next=await check(second,1280,720,en);
-  if(start.hash!==next.hash || start.lower===next.lower || !hud.guideVisible())
-    throw Error('Tutorial view mismatch');
-  const centerVoice=await spoken();
-  if (voice.voiceId===centerVoice.voiceId) throw Error('Old voice retained');
-  if(window.captureGround) await window.captureGround('center-'+lang);
   await check(first,390,844,en);
   if(window.captureGround) await window.captureGround('narrow-'+lang);
   if(!hud.nextGuidePage()) throw Error('Expected paginated introduction');
   await new Promise(resolve=>requestAnimationFrame(resolve));
   if(window.captureGround) await window.captureGround('continued-'+lang);
+  await check(first,1280,720,en);
+  let onCommand;
+  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command));
+  controls.publish(first);
+  async function interact(expected) {
+    let timer;
+    const completion=new Promise((resolve,reject)=>{
+      onCommand=async command=>{
+        try {
+          if(hud.guideVoice()) throw Error('Manual advance did not interrupt audio');
+          const reply=await advance(command,expected);
+          const view=await check(reply,1280,720,en);
+          controls.publish(reply);
+          resolve({reply,view});
+        } catch(error){reject(error);}
+      };
+      timer=setTimeout(()=>reject(Error('Guide control timeout')),10000);
+    });
+    try {
+      const [result]=await Promise.all([completion,window.advanceGuide(en)]);
+      return result;
+    } finally {clearTimeout(timer);}
+  }
+  const {reply:second,view:next}=await interact('basic.center');
+  if(start.hash!==next.hash || start.lower===next.lower || !hud.guideVisible())
+    throw Error('Tutorial view mismatch');
+  const centerVoice=await spoken();
+  if (voice.voiceId===centerVoice.voiceId) throw Error('Old voice retained');
+  if(window.captureGround) await window.captureGround('center-'+lang);
   await check(second,740,360,en);
   if(window.captureGround) await window.captureGround('wide-'+lang);
   if (!hud.nextGuidePage()) throw Error('New reading inherited previous page on resize');
-  // Deliver a real browser gesture and consume the next confirmed publication.
   await check(second,1280,720,en);
-  const completed = new Promise((resolve,reject)=>{
-    controls=tutorialInput(document.querySelector('#wild'),hud,async command=>{
-      try {
-        if(hud.guideVoice()) throw Error('Manual advance did not interrupt audio');
-        const reply=await send(command);
-        if(reply.tutorial?.value!==true) throw Error('Manual dismissal rejected');
-        await check(reply,1280,720,en);
-        resolve();
-      } catch(error){reject(error);}
-    });
-    controls.publish(second);
-  });
-  await window.advanceGuide(en);
-  let timer;
-  await Promise.race([completed,new Promise((_,reject)=>{
-    timer=setTimeout(()=>reject(Error('Guide control timeout')),10000);
-  })]).finally(()=>clearTimeout(timer));
+  await interact();
   if(hud.guideVisible() || hud.guardianDraws()) throw Error('Guide survived dismissal');
   const submitted=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

@@ -77,6 +77,7 @@ export function tutorialVoice(options = {}) {
         const bytes = await (await response(new URL(item.path, indexURL), abort.signal)).arrayBuffer();
         if (!valid()) return;
         const buffer = await context.decodeAudioData(bytes);
+        if (valid() && options.beforeStart) await options.beforeStart(abort.signal);
         if (!valid()) return;
         const source = context.createBufferSource();
         source.buffer = buffer;

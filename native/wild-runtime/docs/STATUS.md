@@ -1,4 +1,8 @@
-# Estado de Wild Runtime · 26 de diciembre de 2026
+# Estado de Wild Runtime · 27 de diciembre de 2026
+
+**192 · Inicio de voz y avance del tutorial en WebGPU.** Se ha separado el arranque de la locución de la carga del mundo. Solo el audio espera al retrato y la preparación de sus gestos. La espera se cancela al cambiar de lectura. El control de Edge avanza la campaña con el teclado en español y el puntero en inglés, antes de pedir la indicación del centro y al cerrarla. Ya no se adelanta la campaña para obtener las capturas.
+
+Pasaron 29 pruebas web y la campaña de ocho noches con reapertura del guardado. En la primera comprobación de la introducción con expresión facial activa, programada a partir de 0,25 s de voz, el reloj marcó 0,26 s en español y 0,28 s en inglés frente a 1,76 y 1,91 s. Estas cifras indican qué parte de la frase se había reproducido, no miden la espera total de carga. Falta contrastar la salida física del audio y completar la guía sobre el terreno.
 
 **191 · Voz del guardián en la superficie WebGPU y control del paquete integrado.** El reloj de Web Audio alimenta los gestos y la expresión en C++ sin intercambiar matrices por JavaScript. Al hablar durante una pausa se actualiza solo la parte dinámica de la paleta. La entrada por teclado y puntero respeta el mensaje confirmado. En Edge se probaron la introducción y la indicación del centro en español e inglés, con voz activa, objetivos faciales y cierre manual. Se verificaron 40 registros de voz y 29 pruebas web. En frío la primera lectura ya llevaba 1,76–1,91 s al comprobar la expresión. Quedan pendientes la sincronización del inicio, la escucha en hardware y el recorrido completo.
 

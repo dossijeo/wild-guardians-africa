@@ -3,7 +3,25 @@ import {tutorialVoice} from './tutorial-voice.mjs';
 // The audio clock is the only per-frame input. Skeleton and mouth curves
 // remain in the renderer; no JS arrays of transforms cross this boundary.
 export function guideAudio(module, refresh) {
-  const voice = tutorialVoice();
+  let resume;
+  const voice = tutorialVoice({
+    async beforeStart(signal) {
+      // Only gate local playback. Campaign replies and input stay independent.
+      if (closed || signal.aborted) return;
+      if (!module._wildGuideVisible()) {
+        await new Promise(resolve => {
+          const wake = () => {
+            signal.removeEventListener('abort', wake);
+            if (resume === wake) resume = null;
+            resolve();
+          };
+          resume = wake;
+          signal.addEventListener('abort', wake, {once: true});
+        });
+      }
+      if (!closed && !signal.aborted) await (preparing ??= install());
+    }
+  });
   const controller = new AbortController();
   let preparing, ready = false, bound = null, closed = false;
   async function load(name, limit) {
@@ -37,12 +55,9 @@ export function guideAudio(module, refresh) {
     observe: voice.observe,
     tick() {
       if (closed) return -1;
+      if (resume && module._wildGuideVisible()) resume();
       const span = voice.observe();
-      if (!span) return -1;
-      if (!ready) {
-        if (module._wildGuideVisible()) preparing ??= install();
-        return -1;
-      }
+      if (!ready || !span) return -1;
       if (bound !== span.voiceId) {
         const id = new TextEncoder().encode(span.voiceId);
         const p = id.length <= 128 && module._wildPlacementBuffer(id.length);

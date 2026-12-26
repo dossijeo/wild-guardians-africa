@@ -20,17 +20,16 @@ export async function tutorialSession(send, snapshot, en = false) {
       {action: 'start', snapshot, tutorial: {enabled: true, seen: [], language: en ? 'en' : 'es'}});
   reading(start, 'basic.introduction');
   const first = await request({action: 'tutorialPresent', narrating: null});
-  const p = reading(first, 'basic.introduction');
-  let second = await request({
-    action: 'tutorialDismiss',
-    messageId: p.id,
-    variant: p.variant ?? null,
-    automatic: false,
-    narrating: null
-  });
-  if (second.tutorial.value !== true) throw Error('Tutorial dismissal was not accepted');
-  // update can be required by the scheduling contract; do not fabricate a reading.
-  if (!second.tutorial.presentation) second = await request({action: 'tutorialUpdate', narrating: null});
-  reading(second, 'basic.center');
-  return {first, second};
+  reading(first, 'basic.introduction');
+  // Wait for input. A scheduled reading may require one additional update.
+  async function advance(command, expected) {
+    let reply = await request({...command, narrating: null});
+    if (reply.tutorial.value !== true) throw Error('Tutorial input was rejected');
+    if (expected) {
+      if (!reply.tutorial.presentation) reply = await request({action: 'tutorialUpdate', narrating: null});
+      reading(reply, expected);
+    }
+    return reply;
+  }
+  return {first, advance};
 }

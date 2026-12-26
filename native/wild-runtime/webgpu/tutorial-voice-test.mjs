@@ -60,12 +60,36 @@ const fetch = async (url, {signal}) => {
     ok: true, arrayBuffer: async () => new ArrayBuffer(4)
   }
 };
-const voice = tutorialVoice({fetch, createContext: () => ctx, warn: s => warnings.push(s)});
+let gate, unblock;
+const voice = tutorialVoice({
+  fetch, createContext: () => ctx, warn: s => warnings.push(s),
+  beforeStart(signal) {
+    if (gate) return new Promise(resolve => {
+      unblock = resolve;
+      signal.addEventListener('abort', resolve, {once: true});
+      gate(signal);
+    });
+  }
+});
 const state = r => ({hiring: false, tutorial: {presentation: {id: r.id, variant: r.variant, text: r.text}}});
 voice.publish(state(es));
 check(calls.length === 0, 'fetch before enable');
+let entered = new Promise(resolve => gate = resolve);
 check(await voice.enable(), 'enable');
+const firstSignal = await entered;
+check(!voice.observe() && !sources.length, 'no sound before portrait');
+voice.publish(null);
+check(firstSignal.aborted, 'dismiss during preparation');
 await voice.settle();
+check(!sources.length, 'no late playback');
+entered = new Promise(resolve => gate = resolve);
+voice.publish(state(es));
+await entered;
+ctx.currentTime += 2;
+gate = null;
+unblock();
+await voice.settle();
+check(voice.observe()?.seconds === 0, 'clock starts after preparation');
 check(voice.observe()?.voiceId === es.voiceId, 'spanish');
 ctx.currentTime += .75;
 check(voice.observe().seconds === .75, 'audio clock');
