@@ -630,6 +630,8 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
     return screen->addPage(id, data.get(), bytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
+EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) { return screen && screen->actors.tutorial.hire(id); }
+EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->actors.tutorial.count(i) : 0; }
 EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) {
     return screen ? screen->actors.tutorial.hit(x, y) : 0;
 }
@@ -731,7 +733,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     ui.begin();
     drawHudHeader(ui, width, height, day, time, money, english != 0);
     screen->actors.played(voiceSeconds);
-    screen->guideViewport = screen->actors.tutorial.draw(ui, width, height);
+    screen->guideViewport = screen->actors.tutorial.draw(ui, width, height, money);
     if (screen->guideViewport.w > 0) {
         const auto now = emscripten_get_now();
         if (screen->guideStart < 0)

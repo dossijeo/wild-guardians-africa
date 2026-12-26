@@ -114,13 +114,15 @@ async function tutorial({snapshot, en}) {
   let onCommand;
   controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command));
   controls.publish(first);
-  async function interact(expected, automatic=false) {
+  async function interact(expected, automatic=false, keys=null) {
     let timer;
     const completion=new Promise((resolve,reject)=>{
       onCommand=async command=>{
         try {
-          if(hud.guideVoice() || command.automatic!==automatic) throw Error('Invalid end of reading');
-          const reply=await advance(command,expected);
+          if(hud.guideVoice() || (keys ? command.action!==expected : command.automatic!==automatic))
+            throw Error('Unexpected tutorial input '+JSON.stringify(command));
+          const reply=keys ? await send(command) : await advance(command,expected);
+          if(reply.note) throw Error(command.action+' rejected: '+reply.note);
           const view=await check(reply,1280,720,en);
           controls.publish(reply);
           resolve({reply,view});
@@ -129,7 +131,7 @@ async function tutorial({snapshot, en}) {
       timer=setTimeout(()=>reject(Error('Guide control timeout')),automatic?60000:10000);
     });
     try {
-      const [result]=await Promise.all([completion,automatic ? null : window.advanceGuide(en)]);
+      const [result]=await Promise.all([completion,automatic ? null : keys ? window.tutorialKeys(keys) : window.advanceGuide(en)]);
       return result;
     } finally {clearTimeout(timer);}
   }
@@ -148,11 +150,11 @@ async function tutorial({snapshot, en}) {
   const submitted=hud.submitted;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   if(hud.submitted!==submitted) throw Error('Redraw after dismissal');
-  const goal=await send({action:'tutorialGuide',toolKind:'center'});
+  const {reply:goal}=await interact('tutorialGuide',false,['b']);
   if(en && goal.guide?.target!==null) throw Error('Manual dismissal should suppress the site');
   if(!en) {
     if(goal.guide?.target?.target!=='center-site') throw Error('Missing center site '+JSON.stringify(goal.guide));
-    await check(goal,1280,720,en);
+
     let progress=hud.guideFlight(), moving=false;
     const until=performance.now()+8000;
     while(progress<1000 && performance.now()<until) {
@@ -166,12 +168,40 @@ async function tutorial({snapshot, en}) {
     if(window.captureGround) await window.captureGround('site-'+lang);
   }
   const progress=hud.guideFlight();
-  const built=await send({action:'recommended'});
+  const {reply:built}=await interact(en?'recommended':'center',false,[en?'n':'Enter']);
   if(built.note || !built.placed) throw Error('Center placement failed '+built.note);
-  await check(built,1280,720,en);
-  if(hud.guideFlight()!==-1) throw Error('Flight survived tool change');
+  if(!built.center || hud.guideFlight()!==-1) throw Error('Center missing or flight survived tool change');
+  let hired=0;
+  if(!en) {
+    if(built.tutorial?.presentation?.id!=='basic.plant') throw Error('No planting reading '+JSON.stringify(built.tutorial));
+    await spoken();
+    await interact(undefined,true);
+    const {reply:plant}=await interact('tutorialGuide',false,['c']);
+    if(plant.guide?.target?.target!=='plant-site') throw Error('No planting site');
+    const until=performance.now()+8000;
+    while(hud.guideFlight()<1000 && performance.now()<until)
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    if(hud.guideFlight()!==1000) throw Error('Missing plant gesture');
+    if(window.captureGround) await window.captureGround('plant-'+lang);
+    const {reply:staff}=await interact('plant',false,['Enter']);
+    if(!staff.hiring || staff.placed?.plants?.length!==1 || staff.tutorial?.hiringNarration?.id!=='basic.hiring')
+      throw Error('No hiring task');
+    await window.tutorialKeys(['2','3','4']);
+    await window.firstHire();
+    await check(staff,390,844,en);
+    if(window.captureGround) await window.captureGround('hire-narrow-'+lang);
+    await check(staff,1280,720,en);
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(window.captureGround) await window.captureGround('hire-'+lang);
+    const {reply:team}=await interact('hire',false,['Enter']);
+    if(team.hiring || team.workers!==4 || team.tutorial.presentation?.id!=='basic.work')
+      throw Error('Missing team or work lesson');
+    hired=team.workers;
+    await hud.settleActors();
+    if(window.captureGround) await window.captureGround('work-'+lang);
+  }
   const draws=await window.presentation.finish();
-  return {lang,draws,seq,loaded,voice,centerVoice,progress,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {lang,draws,seq,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
     controls?.close();
     worker.terminate();
@@ -582,7 +612,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|site)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|site|plant|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -607,6 +637,11 @@ async function run() {
       if(JSON.parse(snapshot).elapsed!==0) throw Error('Expected a new village');
       await page.exposeFunction('advanceGuide', en => en ?
         page.locator('#wild').click({position:{x:650,y:650}}) : page.keyboard.press('Enter'));
+      await page.exposeFunction('firstHire', () =>
+        page.locator('#wild').click({position:{x:420,y:374}}));
+      await page.exposeFunction('tutorialKeys', async keys=>{
+        for(const key of keys) await page.keyboard.press(key);
+      });
       let spanish;
       for(const en of [false,true]) {
         await page.evaluate(()=>{

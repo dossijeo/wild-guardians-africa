@@ -151,3 +151,30 @@ test('synchronous send exception permits retry', () => {
   assert.equal(calls, 2);
   input.close();
 });
+
+test('placement uses only the current tool and a confirmed site', async () => {
+  const f = fixture();
+  const base = {day: 1, center: true, hiring: false, placed: {plants: []}, tutorial: {presentation: null}};
+  const guide = {toolKind: 'plant', target: {target: 'plant-site', position: [10, 3, 5]}};
+  const key = key => f.win.emit('keydown', {key});
+  f.input.publish(base);
+  key('b');
+  key('Enter');
+  key('c');
+  key('c');
+  assert.deepEqual(f.sends, [{action: 'tutorialGuide', toolKind: 'plant'}]);
+  f.resolve();
+  await tick();
+  f.input.publish({...base, guide: {...guide, toolKind: 'center'}});
+  key('Enter');
+  f.input.publish({...base, guide});
+  f.input.publish(base);
+  key('Enter');
+  assert.equal(f.sends.length, 1);
+  f.input.publish({...base, guide});
+  key('Enter');
+  key('Enter');
+  assert.equal(f.sends.length, 2);
+  assert.deepEqual(f.sends[1], {action: 'plant', crop: 0, x: 10, z: 5});
+  f.input.close();
+});

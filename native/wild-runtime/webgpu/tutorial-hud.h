@@ -2,6 +2,7 @@
 #include <SDL3/SDL_events.h>
 #include "../tutorial-panel.h"
 #include "../guide-query.h"
+#include "../world-controls.h"
 #include <json.hpp>
 #include <optional>
 #include <string>
@@ -9,7 +10,10 @@ namespace wild::webgpu {
 class TutorialHud {
     TutorialPresentation presentation_;
     TutorialPanel panel_{presentation_};
-    bool drawn_ = false;
+    bool drawn_ = false, hiring_ = false, english_ = false;
+    WorldControls staff_;
+    Campaign view_;
+    std::string instruction_;
 
   public:
     std::optional<GuideTarget> goal;
@@ -20,6 +24,13 @@ class TutorialHud {
     bool apply(const nlohmann::json &state, bool english) {
         try {
             goal.reset();
+            const bool hiring = state.contains("tutorial") && state.value("hiring", false);
+            if (hiring != hiring_) {
+                staff_ = WorldControls{};
+                drawn_ = false;
+            }
+            hiring_ = hiring;
+            english_ = english;
             if (!state.is_object())
                 return false;
             if (!state.contains("tutorial")) {
@@ -30,6 +41,19 @@ class TutorialHud {
             if (!t.is_object() || !state.contains("hiring") || !state.at("hiring").is_boolean())
                 return false;
             const auto &p = t.at(state.at("hiring").get<bool>() ? "hiringNarration" : "presentation");
+            if (hiring_) {
+                presentation_.apply(std::nullopt);
+                if (state.contains("wages")) {
+                    const auto &wages = state.at("wages");
+                    if (!wages.is_array() || wages.size() != 2) return false;
+                    for (const auto &w : wages)
+                        if (!w.is_number_integer() || w < 0 || w > 100000) return false;
+                    staff_.live.youngWage = wages.at(0).get<int>();
+                    staff_.live.olderWage = wages.at(1).get<int>();
+                }
+                instruction_ = p.is_null() ? std::string() : p.at("text").get<std::string>();
+                return instruction_.size() <= 65536;
+            }
             if (p.is_null()) {
                 if (!state.at("hiring").get<bool>() && state.contains("guide")) {
                     const auto &g = state.at("guide");
@@ -64,7 +88,15 @@ class TutorialHud {
         }
     }
     bool visible() const { return presentation_.view().has_value(); }
-    TutorialPanelRect draw(WildUI &ui, int w, int h) {
+    bool hire(int id) { return hiring_ && drawn_ && staff_.hiringInput(id); }
+    int count(unsigned i) const { return i < 4 && hiring_ ? staff_.crew[i] : 0; }
+    TutorialPanelRect draw(WildUI &ui, int w, int h, int money) {
+        if (hiring_) {
+            drawn_ = w >= 320 && h >= 240;
+            view_.money = money;
+            if (drawn_) staff_.drawHiringPanel(ui, view_, english_, w, h, instruction_);
+            return {};
+        }
         drawn_ = visible() && w >= 320 && h >= 240;
         if (!drawn_)
             return {};
@@ -73,6 +105,7 @@ class TutorialHud {
         return panel_.guardian();
     }
     int hit(float x, float y) const {
+        if (hiring_ && drawn_) return std::max(0, staff_.hiringHit(x, y));
         if (!drawn_ || !visible())
             return 0;
         if (panel_.canSkip() && panel_.skipButton().contains(x, y))

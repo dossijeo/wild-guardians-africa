@@ -52,7 +52,7 @@ class WorldControls {
     float travelX = 0, travelZ = 0, travelAge = 0;
     float travelDestX = 0, travelDestZ = 0;
     int page = 0, tool = 0, liveArmed = -1, liveFocus = 0, hoverCard = -1;
-    bool wallStarted = false, pointerAim = false;
+    bool wallStarted = false, pointerAim = false, standaloneHiring = false;
     float cursorX = 0, cursorY = 0;
     float pressX = 0, pressY = 0;
     bool groundGesture = false;
@@ -204,6 +204,31 @@ class WorldControls {
     }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
     // Presentation only; changing a page never consumes the tutorial ticket.
+    // Standalone hosts provide the confirmed balance and own navigation.
+    // Reuse the same cards, hiring rules and hit regions without a world camera.
+    void drawHiringPanel(WildUI &ui, const Campaign &view, bool en, int w, int h,
+                         const std::string &instruction) {
+        standaloneHiring = true;
+        live.hiring = true;
+        game = &view;
+        english = en;
+        const bool changed = width != w || height != h;
+        width = w;
+        height = h;
+        if (changed && instruction == hiringInstruction_) reflowHiringInstruction();
+        setHiringInstruction(instruction);
+        drawLive(ui, false, false);
+        game = nullptr;
+    }
+    int hiringHit(float x, float y) const {
+        return standaloneHiring ? itemAt(x, y) : -1;
+    }
+    bool hiringInput(int id) {
+        if (!standaloneHiring) return false;
+        action.clear();
+        if (!editHiringPage(id)) editCrew(id);
+        return action == "hire";
+    }
     void setHiringInstruction(const std::string &text) {
         if (hiringInstruction_ == text) return;
         hiringInstruction_ = text; hiringPage_ = 0; reflowHiringInstruction();
@@ -735,7 +760,7 @@ class WorldControls {
                 add(161, compactHiring() ? grid.x + grid.w - grid.pad - 44 : W / 2 + 48, y, 44, 44);
             }
             float cy = grid.footer();
-            bool canLeave = live.hiring || live.extra;
+            bool canLeave = !standaloneHiring && (live.hiring || live.extra);
             float w = std::min(146.f, (grid.w - 2 * grid.pad - 14) / 2);
             add(80, W / 2 + (canLeave ? 7 : -w / 2), cy, w, 44);
             if (canLeave)
@@ -809,6 +834,43 @@ class WorldControls {
                 return it->id;
         return -1;
     }
+    bool editHiringPage(int id) {
+        if (live.hiring && id == 160 && hiringPage_ > 0) {
+            --hiringPage_;
+            return true;
+        }
+        if (live.hiring && id == 161 && hiringPage_ + 1 < hiringPageCount()) {
+            ++hiringPage_;
+            return true;
+        }
+        return false;
+    }
+    bool editCrew(int id) {
+        if (id >= 60 && id < 64) {
+            crew[id - 60] = std::max(0, crew[id - 60] - 1);
+            return true;
+        }
+        if (id >= 70 && id < 74) {
+            int i = id - 70;
+            const int end[] = {250, 300, 250, 300};
+            if ((live.hiring || game->time < end[i]) && crew[i] < 999)
+                crew[i]++;
+            return true;
+        }
+        if (id == 80) {
+            int count = 0;
+            bool ended = false;
+            const int end[] = {250, 300, 250, 300};
+            for (int i = 0; i < 4; i++) {
+                count += crew[i];
+                ended |= !live.hiring && crew[i] > 0 && game->time >= end[i];
+            }
+            if (count > 0 && !ended)
+                action = live.hiring ? "hire" : "extra";
+            return true;
+        }
+        return false;
+    }
     void choose(int id) {
         hoverCard = -1;
         if (live.busy && id != 19 && id != 81 && id != 82 && id != 160 && id != 161)
@@ -818,14 +880,7 @@ class WorldControls {
             if (id == 171) back = true;
             return;
         }
-        if (live.hiring && id == 160 && hiringPage_ > 0) {
-            --hiringPage_;
-            return;
-        }
-        if (live.hiring && id == 161 && hiringPage_ + 1 < hiringPageCount()) {
-            ++hiringPage_;
-            return;
-        }
+        if (editHiringPage(id)) return;
         // Opening a different sheet invalidates the keyboard target underneath it.
         if (id == 10 || id == 13 || id == 14 || id == 15 || id == 21 || id == 101) {
             liveFocus = 0;
@@ -1008,29 +1063,7 @@ class WorldControls {
             }
             return;
         }
-        if (id >= 60 && id < 64) {
-            crew[id - 60] = std::max(0, crew[id - 60] - 1);
-            return;
-        }
-        if (id >= 70 && id < 74) {
-            int i = id - 70;
-            const int end[] = {250, 300, 250, 300};
-            if ((live.hiring || game->time < end[i]) && crew[i] < 999)
-                crew[i]++;
-            return;
-        }
-        if (id == 80) {
-            int count = 0;
-            bool ended = false;
-            const int end[] = {250, 300, 250, 300};
-            for (int i = 0; i < 4; i++) {
-                count += crew[i];
-                ended |= !live.hiring && crew[i] > 0 && game->time >= end[i];
-            }
-            if (count > 0 && !ended)
-                action = live.hiring ? "hire" : "extra";
-            return;
-        }
+        if (editCrew(id)) return;
         if (id == 81) {
             page = 0;
             return;

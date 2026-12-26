@@ -138,6 +138,12 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     guideVoice: guide.observe,
     guideSpeaking: () => !!module._wildGuideSpeaking(),
     interruptGuide: guide.interrupt,
+    hireInput(id) {
+      if (closed) return;
+      const submit = module._wildHireInput(id);
+      refresh();
+      if (submit) return [0,1,2,3].map(i=>module._wildHireCount(i));
+    },
     guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
     guideFlight: () => module._wildGuideFlight(),
