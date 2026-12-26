@@ -9,6 +9,7 @@
 #include "defense-effects.h"
 #include "vortex-shaders.h"
 #include "actor-assets.h"
+#include "worker-lashes.h"
 #include "tutorial-guardian-gestures.h"
 #include "guardian-voice-pose.h"
 #include "upload-stager-sdl.h"
@@ -348,6 +349,7 @@ struct ActorGpu {
     ActorPackage data;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
     std::vector<ActorGpuImage> images;
+    int lashSkin = -1, lashLids = -1;
 };
 ActorGpu::~ActorGpu() {
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -2006,6 +2008,17 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     // mesh material. Texture copies retain their sRGB/linear interpretation.
     static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
     static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
+    // The WGA uses scalar roughness and no metal map on these two surfaces.
+    // Reuse that linear slot, with unit roughness restored in the pixel shader.
+    wild::acting::LashChart lashes;
+    if (model == "youngFemale" && lashes.build(data,source)) {
+        const int index = int(source.images.size());
+        asset->lashSkin = lashes.face;
+        asset->lashLids = lashes.lid;
+        data.materials[lashes.face].metallicRoughness = index;
+        data.materials[lashes.lid].metallicRoughness = index;
+        source.images.push_back({lashes.width,lashes.height,lashes.pixels.data()});
+    }
     const int white = int(source.images.size());
     source.images.push_back({1, 1, whitePixel});
     const int flat = int(source.images.size());
@@ -2752,6 +2765,10 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     pose.lowerSpine = asset.data.lowerSpine;
                     pose.torsoTurn = entity.torsoTurn + (1-attention)*entity.restTurn*.24f;
                     pose.torsoTilt = entity.torsoTilt + (1-attention)*entity.restTilt*.32f;
+                }
+                if (int(mesh.material) == asset.lashSkin || int(mesh.material) == asset.lashLids) {
+                    const float blink = live || portrait ? 0.f : std::clamp(entity.blink, 0.f, 1.f);
+                    pose.pad = (1.f + blink) * (int(mesh.material) == asset.lashLids ? -1.f : 1.f);
                 }
                 pose.timing[0] = entity.yaw;
                 pose.timing[1] = fraction;

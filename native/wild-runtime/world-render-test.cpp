@@ -2016,6 +2016,36 @@ int main(int argc, char **argv) {
                             study.pitch = .06f;
                             auto face = a;
                             face.faceTraits = 0x80808080u;
+                            if (face.model == "youngFemale") {
+                                auto eyes = study;
+                                eyes.pitch = .01f;
+                                eyes.y = y + 1.33f;
+                                eyes.distance = 1.10f;
+                                std::vector<uint8_t> open, prior;
+                                for (int step : {0, 1, 2, 3, 4, 0}) {
+                                    face.blink = step*.25f;
+                                    std::vector<uint8_t> view;
+                                    if (!r.renderer.update({face},frame.night) || !capture(r,eyes,view))
+                                        return 1;
+                                    if (!step && !open.empty()) {
+                                        if (view != open) return 1;
+                                        break;
+                                    }
+                                    if (!step) open = view;
+                                    else if (changed(prior,view)<20) return 1;
+                                    if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE"))
+                                        if (!saveParityPng(fs::u8path(dir),"youngFemale-lids-"+
+                                                std::to_string(step*25)+".png",view)) return 1;
+                                    if (const char *dir = SDL_getenv("WG_ACTOR_CAPTURE")) {
+                                        auto side = eyes;
+                                        side.yaw += .88f;
+                                        if (!capture(r,side,prior) ||
+                                            !saveParityPng(fs::u8path(dir),"youngFemale-oblique-"+
+                                                std::to_string(step*25)+".png",prior)) return 1;
+                                    }
+                                    prior = std::move(view);
+                                }
+                            }
                             for (const std::string mood : {"joy","fatigue","concern","relief"}) {
                                 auto actor = face;
                                 actor.expressMood(mood=="joy",mood=="fatigue",mood=="concern",mood=="relief",false);

@@ -120,7 +120,7 @@ Out propVS(PropIn v){Out o;float c=cos(v.details.x),s=sin(v.details.x);float3 p=
  }
  o.world=p;o.normal=n;o.p=mul(vp,float4(p,1));return o;}
 struct ActorIn{float3 p:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;uint4 joints:TEXCOORD3;float4 weights:TEXCOORD4;float4 color:TEXCOORD5;};
-struct ActorOut{float4 p:SV_Position;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;float4 color:TEXCOORD3;};
+struct ActorOut{float4 p:SV_Position;float3 world:TEXCOORD0;float3 normal:TEXCOORD1;float2 uv:TEXCOORD2;float4 color:TEXCOORD3;float4 lash:TEXCOORD4;};
 float4x4 actorBone(uint bone,uint offset){
  uint i=offset+bone*4;
  return transpose(float4x4(asfloat(actorMatrices.Load4(i*16)),asfloat(actorMatrices.Load4((i+1)*16)),
@@ -149,6 +149,7 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
     v.p+=lerp(dp,asfloat(actorMatrices.Load3(hi)),stage-lo);
     v.n+=lerp(dn,asfloat(actorMatrices.Load3(hi+12)),stage-lo);
  }
+ float4 lash=float4(v.p,facePad);
  // A single continuous field covers the skin, eyes, animated lids and mouth.
  // Evaluate after expression deltas but before skinning. All four rigs share bind axes.
  if(faceTraits!=0){
@@ -236,7 +237,7 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
  }
  float c=cos(actorTiming.x),s=sin(actorTiming.x);
  p.xz=float2(p.x*c+p.z*s,-p.x*s+p.z*c);n.xz=float2(n.x*c+n.z*s,-n.x*s+n.z*c);
- ActorOut o;o.world=p+actorPlacement.xyz;o.normal=n;o.uv=v.uv;o.color=v.color;o.p=mul(vp,float4(o.world,1));
+ ActorOut o;o.lash=lash;o.world=p+actorPlacement.xyz;o.normal=n;o.uv=v.uv;o.color=v.color;o.p=mul(vp,float4(o.world,1));
  if(actorTiming.w>.5) o.p=float4(p.xy/.56,.5-p.z*.4,1);
  return o;
 }
@@ -337,6 +338,37 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
  float4 tex=map.Sample(smp,i.uv)*actorFactor*i.color;
  float3 sampled=detailA.Sample(detailSamplerA,i.uv).xyz*2-1;
  float4 mr=detailB.Sample(detailSamplerB,i.uv);
+ // Chart in the original head coordinates, before identity warp and skinning.
+ // Positive tag = painted face, negative = animated upper lid. The two
+ // surfaces meet on the same ink line and never draw a second outline.
+ float2 chart=float2(abs(i.lash.x)*1400-40+(i.lash.x>0?256:0),150+(1.30352-i.lash.y)*1400);
+ float2 pixel=float2(1./512.,1./256.);
+ float2 gradX=ddx(i.lash.xy)*float2(i.lash.x>0?1400:-1400,-1400)*pixel;
+ float2 gradY=ddy(i.lash.xy)*float2(i.lash.x>0?1400:-1400,-1400)*pixel;
+ if(abs(i.lash.w)>.5){
+  mr=1;
+  float t=abs(i.lash.w)-1;
+  if(t>0 && abs(i.lash.x)>.042 && abs(i.lash.x)<.2 && i.lash.z>.14 && chart.y>28 && chart.y<248){
+   float2 uv=(chart+.5)*pixel;
+   float4 motion=detailB.SampleLevel(detailSamplerB,float2(uv.x,.5/256.),0)*255.-64.;
+   float4 skin=detailB.SampleLevel(detailSamplerB,float2(uv.x,1.5/256.),0);
+   float stage=t*4;
+   uint k=min((uint)stage,3u);
+   float4 from=float4(0,motion.xyz);
+   float travel=lerp(from[k],motion[k],stage-k);
+   float edge=skin.a*255.;
+   float src=edge+(chart.y-travel-edge)*(1+.48*t);
+   float blend=smoothstep(0,.085,t);
+   float3 pigment=tex.rgb;
+   if(i.lash.w>0){
+    float region=detailB.SampleGrad(detailSamplerB,uv,gradX,gradY).r;
+    float ink=region*(1-smoothstep(.30,.49,pigment.r));
+    pigment=lerp(pigment,pow(max(0,(skin.rgb+.055)/1.055),2.4),ink);
+   }
+   float coverage=detailB.SampleGrad(detailSamplerB,float2(uv.x,(max(20.,src)+.5)/256.),gradX,gradY).a;
+   tex.rgb=lerp(tex.rgb,lerp(pigment,float3(.004,.003,.003),coverage),blend);
+  }
+ }
  float3 dx=ddx(i.world),dy=ddy(i.world);float2 du=ddx(i.uv),dv=ddy(i.uv);
  if(actorSurface.x<.5&&!front)discard;
  if(actorSurface.z>.5&&actorSurface.z<1.5)clip(tex.a-actorSurface.w);
