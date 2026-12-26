@@ -4,6 +4,7 @@
 #include "motion/animal-draw.h"
 #include "village-acting.h"
 #include "worker-lashes.h"
+#include "worker-ears.h"
 #include "older-rest.h"
 #include "worker-grip.h"
 #include "older-lids.h"
@@ -306,11 +307,58 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
     check(!grip::prepare(model, data, source, retry), "Grip applied twice");
     source.matrices.slices = original;
 }
+static void earTest(const ActorPackage &data, ActorUpload &source) {
+    auto original = source.vertices.slices;
+    auto bytes = source.vertices.bytes;
+    std::vector<uint8_t> scratch;
+    check(separateEarUV(data, source, scratch), "Ear seam missing");
+    check(bytes == source.vertices.bytes, "Head stream grew");
+    size_t changed = 0, shaded = 0;
+    for (size_t i = 0; i < original.size(); ++i) {
+        auto &slice = source.vertices.slices[i];
+        if (i != 17) {
+            check(slice.data == original[i].data, "Ear changed another mesh");
+            continue;
+        }
+        const auto &im = source.images[data.materials[data.meshes[i].material].albedo];
+        for (size_t k = 0; k < data.meshes[i].vertices; ++k) {
+            auto *a = original[i].data + k * 60, *b = slice.data + k * 60;
+            check(!std::memcmp(a, b, 24) && !std::memcmp(a + 32, b + 32, 24) && a[59] == b[59],
+                  "Ear changed geometry, weights or alpha");
+            if (std::memcmp(a + 56, b + 56, 3)) {
+                ++shaded;
+                float xyz[3];
+                std::memcpy(xyz, b, sizeof xyz);
+                check(xyz[0] > .19f && xyz[1] > 1.28f && xyz[1] < 1.43f && std::abs(xyz[2]) < .08f &&
+                          b[56] >= 170 && b[56] == b[57] && b[57] == b[58],
+                      "Ear crease shading outside local fold");
+            }
+            if (k == 1212 || k == 1213 || k == 838 || k == 835 || k == 836 || k == 842 || k == 845 ||
+                k == 848 || k == 850 || k == 851 || k == 1226 || k == 1229)
+                check(!std::memcmp(a + 24, b + 24, 8), "Lost original ear relief");
+            if (!std::memcmp(a + 24, b + 24, 8))
+                continue;
+            ++changed;
+            float v[8];
+            std::memcpy(v, b, sizeof v);
+            check(std::abs(v[0]) > .17f && v[1] > 1.28f && v[1] < 1.43f && std::abs(v[2]) < .08f,
+                  "Outside ear seam");
+            check(v[6] >= 0 && v[6] < 1 && v[7] >= 0 && v[7] < 1, "Ear atlas bounds");
+            if (std::abs(v[0]) > .221f)
+                check(im.pixels[(size_t(v[7] * 2048) * 2048 + size_t(v[6] * 2048)) * 4] > 75,
+                      "Hair on helix");
+        }
+    }
+    check(changed == 62 && shaded == 28 && !separateEarUV(data, source, scratch),
+          "Ear seam count or duplicate repair");
+    source.vertices.slices = original;
+}
 static void idleLoop(const fs::path &path) {
     ActorPackage data;
     ActorUpload source;
     std::string err;
     check(readActorPackage(path, data, source, err), "Idle worker load");
+    if (path.stem() == "youngMale") earTest(data, source);
     std::vector<float> rest, closed;
     if (path.stem() == "olderMale" || path.stem() == "olderFemale")
         check(wild::acting::olderRest(data, source, rest, false, path.stem() == "olderFemale"),

@@ -8,6 +8,7 @@
 #include "defense-effects.h"
 #include "actor-assets.h"
 #include "worker-lashes.h"
+#include "worker-ears.h"
 #include "older-rest.h"
 #include "worker-grip.h"
 #include "older-lids.h"
@@ -2098,6 +2099,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         data.materials[lashes.lid].metallicRoughness = index;
         source.images.push_back({lashes.width,lashes.height,lashes.pixels.data()});
     }
+    std::vector<uint8_t> earUV;
+    if (model == "youngMale")
+        wild::acting::separateEarUV(data, source, earUV);
     const int white = int(source.images.size());
     source.images.push_back({1, 1, whitePixel});
     const int flat = int(source.images.size());
