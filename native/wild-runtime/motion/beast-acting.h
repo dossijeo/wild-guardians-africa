@@ -19,8 +19,38 @@ inline Inclination reaction(State state, std::string_view species, uint64_t id,d
     t*=.9f+.2f*((v>>16)&255)/255.f;
     const float power=(.82f+.18f*(v&255)/255.f) *
                       (state==State::pause ? 1.f : state==State::leave ? .84f : .65f);
-    const float sideLook=side*(state==State::leave ? 1.24f : state==State::pause ? 1.f : .53f);
+    const float sideLook=side*(state==State::pause ? 1.f : .53f);
     auto pulse=[&](float a,float b,float c,float d){return power*beat(t,a,b,c,d);};
+    // Departure reads as a backward check, not another arrival.
+    // Keep the muzzle moving forward on the run and release before 1.9 s.
+    if (state==State::leave) {
+        if (species=="lion") {
+            const float watch=pulse(.03f,.32f,.69f,1.22f);
+            return {-.072f*watch+.063f*pulse(.71f,.96f,1.f,1.35f),
+                    side*.236f*watch,side*.043f*pulse(.17f,.46f,.64f,1.04f)};
+        }
+        if (species=="hyena") {
+            const float check=pulse(0,.19f,.32f,.65f);
+            return {-.066f*check+.064f*pulse(.32f,.5f,.54f,.8f),
+                    side*.28f*check,side*.14f*pulse(.08f,.27f,.34f,.7f)};
+        }
+        if (species=="warthog") {
+            const float duck=pulse(0,.18f,.28f,.61f);
+            return {.105f*duck-.083f*pulse(.32f,.53f,.58f,.87f),
+                    side*.13f*pulse(.12f,.34f,.39f,.74f),-side*.052f*duck};
+        }
+        if (species=="buffalo") {
+            const float swing=pulse(.13f,.46f,.62f,1.21f);
+            return {.096f*pulse(0,.31f,.42f,.93f),side*.176f*swing,
+                    side*(.052f*pulse(0,.25f,.31f,.59f)-.104f*pulse(.33f,.64f,.72f,1.3f))};
+        }
+        if (species=="rhino") {
+            const float drive=pulse(0,.34f,.63f,1.28f);
+            return {.135f*drive-.032f*pulse(.92f,1.16f,1.2f,1.46f),
+                    side*.076f*pulse(.22f,.58f,.72f,1.25f),-side*.031f*drive};
+        }
+        return {};
+    }
     if (species=="lion") { // Hold the gaze; a slow lift followed by a quiet tuck.
         float lift=pulse(0,.35f,.83f,1.53f),settle=pulse(.91f,1.19f,1.25f,1.63f);
         return {-.127f*lift+.04f*settle,sideLook*.16f*pulse(.13f,.46f,.81f,1.38f),side*.034f*lift};

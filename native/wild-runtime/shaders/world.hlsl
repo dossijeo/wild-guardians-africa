@@ -353,7 +353,10 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
    float stage=t*4;
    uint k=min((uint)stage,3u);
    float4 from=float4(0,motion.xyz);
-   float travel=lerp(from[k],motion[k],stage-k);
+   // The visible rim reaches the crease before the lid mesh finishes folding.
+   // Match its speed at the last key and ease into the closed lash line.
+   float close=saturate(stage-3.);
+   float travel=lerp(from[k],motion[k],stage-k+close*(1.-close));
    float edge=skin.a*255.;
    float src=edge+(chart.y-travel-edge)*(1+.48*t);
    float blend=smoothstep(0,.085,t);

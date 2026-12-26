@@ -46,6 +46,38 @@ static void guardian(const fs::path &path) {
         std::cout<<clip<<" changed head family "<<changed<<" joints\n";
     }
 }
+static void cadence() {
+    const auto early=accent("Explain",.10f,1);
+    const auto returning=accent("Explain",.57f,1);
+    check(early.eyes<0 && returning.eyes>0,"guide gaze should return");
+    check(accent("Warning",.24f,1).innerTips<0 && !accent("Warning",.24f,1).tips,
+          "feather timing collapsed");
+    std::vector<WorldActor> people(1);
+    auto &p=people[0];
+    p.faceTraits=42;
+    for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+        p.model=model;
+        p.clip="water";
+        p.temperament=0;
+        contact(people,"splash",0,0,.165f);
+        check(p.blink>.72f,"missing splash squeeze");
+        p.blink=p.gazeY=p.mouth=0;
+        contact(people,"splash",0,0,.549f);
+        check(!p.blink && !p.gazeY && !p.mouth,"contact cut at end");
+        p.clip="idle";
+        acknowledge(p,Notice::repair,.20f);
+        check(p.gazeY<-.12f && !p.torsoTilt,"eyes must lead shoulders");
+        p.gazeY=p.lift=0;
+    }
+    for (auto species:{"lion","hyena","warthog","buffalo","rhino"}) {
+        for (uint64_t id=1;id<=256;++id) {
+            const auto peak=reaction(State::leave,species,id,.52);
+            const auto end=reaction(State::leave,species,id,1.9);
+            check(std::abs(peak.yaw)>.0001f,"missing departure check");
+            check(!end.pitch && !end.yaw && !end.roll,"departure cut at end");
+        }
+    }
+}
 static void spells() {
     check(!castExpression("Tutorial_Idle",.7f),"cast expression leaked into guide");
     check(castExpression("Spell_Attack",.3f).focus>.4f,"attack focus");
@@ -172,7 +204,7 @@ static void lashes(const fs::path &path) {
 int main(int argc,char **argv) {
     try {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
-        guardian(argv[1]);spells();workers();beasts(argv[2]);lashes(argv[3]);
+        guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         std::cout<<"Character acting OK\n";
         return 0;
     } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

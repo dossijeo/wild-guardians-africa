@@ -15,7 +15,7 @@ inline float beat(float t, float start, float peak, float release, float end) no
 }
 
 struct Speech {
-    float pitch=0, turn=0, roll=0, eyes=0, tips=0;
+    float pitch=0, turn=0, roll=0, eyes=0, tips=0, innerTips=0;
 };
 inline Speech accent(std::string_view clip,float u,float weight) noexcept {
     if (!(weight>0 && u>0 && u<1)) return {};
@@ -23,16 +23,20 @@ inline Speech accent(std::string_view clip,float u,float weight) noexcept {
     const float emphasis=weight*beat(u,.14f,.34f,.45f,.73f);
     const float settle=weight*beat(u,.48f,.66f,.69f,.95f);
     const float follow=weight*(beat(u,.26f,.43f,.48f,.66f)-.6f*beat(u,.56f,.73f,.75f,.97f));
+    // The short inner feathers brake first. The longer outside pair
+    // finishes the movement after the head changes direction.
+    const float inner=weight*(beat(u,.21f,.38f,.43f,.61f)-.54f*beat(u,.51f,.68f,.7f,.91f));
     const float focus=weight*beat(u,.01f,.09f,.18f,.41f);
+    const float returnLook=weight*beat(u,.49f,.57f,.62f,.78f);
     if (clip=="Warning") // Pull back before the shorter, more decisive accent.
         return {.104f*emphasis-.060f*gather-.035f*settle, 0, -.024f*emphasis,
-                 .036f*focus,-.135f*follow};
+                 .036f*focus-.023f*returnLook,-.135f*follow,-.097f*inner};
     if (clip=="Enthusiasm")
         return {.067f*gather-.098f*emphasis+.043f*settle, .046f*emphasis,
-                .077f*emphasis-.033f*settle,-.048f*focus,.19f*follow};
+                .077f*emphasis-.033f*settle,-.048f*focus+.038f*returnLook,.19f*follow,.137f*inner};
     if (clip=="Explain")
         return {.043f*emphasis-.022f*settle,-.074f*emphasis+.027f*settle,
-                -.059f*emphasis,.065f*focus,.094f*follow};
+                -.059f*emphasis,-.055f*focus+.047f*returnLook,.094f*follow,.068f*inner};
     return {};
 }
 

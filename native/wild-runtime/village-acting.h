@@ -17,18 +17,20 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
     if (kind==Notice::arrival) {
         const float hello=beat(t,.16f,.34f,.48f,.84f)*(.52f+.48f*p.sociability());
         p.smile=std::max(p.smile,.71f*hello);
-        p.mouth=std::max(p.mouth,.16f*hello);
+        p.mouth=std::max(p.mouth,.19f*beat(t,.23f,.37f,.41f,.59f)*hello);
+        p.torsoTilt+=.022f*beat(t,.29f,.47f,.52f,.94f);
         p.lift+=.06f*hello-.046f*beat(t,.46f,.61f,.64f,.89f);
     } else if (kind==Notice::repair) {
         const float inspect=beat(t,.12f,.35f,.48f,.68f);
-        p.gazeY-=.36f*inspect;
+        p.gazeY-=.36f*beat(t,.045f,.21f,.4f,.60f);
+        p.torsoTilt-=.025f*beat(t,.24f,.45f,.53f,.82f);
         p.lift-=.084f*inspect;
         p.smile=std::max(p.smile,.33f*beat(t,.48f,.69f,.75f,.98f));
     } else {
         const float wonder=beat(t,.1f,.32f,.48f,.72f)*(.43f+.57f*p.curiosity());
-        p.gazeY+=.41f*wonder;
+        p.gazeY+=.41f*beat(t,.04f,.18f,.39f,.64f)*(.43f+.57f*p.curiosity());
         p.lift+=.11f*wonder;
-        p.mouth=std::max(p.mouth,.35f*wonder);
+        p.mouth=std::max(p.mouth,.35f*wonder*beat(t,.18f,.32f,.45f,.62f));
         p.smile=std::max(p.smile,.57f*beat(t,.42f,.66f,.73f,1.f));
     }
 }
@@ -54,19 +56,32 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
     }
     if (!nearest) return;
     auto &p=*nearest;
-    const float t=age-.06f*(1-p.energy());
-    const float glance=beat(t,.015f,.12f,.24f,.45f);
+    // Distinct timing for the four authored faces. Energy still separates
+    // individuals within a profile. Keep the last release inside the marker.
+    const bool deliberate=p.model=="olderFemale", brisk=p.model=="youngMale";
+    const bool steady=p.model=="olderMale", curious=p.model=="youngFemale";
+    const float pace=brisk ? 1.16f : curious ? 1.08f : deliberate ? .98f : 1.f;
+    const float t=(age-.052f*(1-p.energy()))*pace;
+    const float glance=beat(t,.015f,.12f,sow || deliberate ? .31f : .24f,.45f);
     const float effort=beat(t,.035f,.138f,.165f,.37f);
-    const float release=beat(t,.145f,.268f,.29f,.48f);
+    const float release=lift || steady ? beat(t,.183f,.29f,.35f,.48f) :
+                                       beat(t,.145f,.268f,.29f,.48f);
     // Max/min composition is commutative across repeated markers.
-    p.gazeY=std::min(p.gazeY,-(.17f+.19f*p.curiosity())*glance);
+    if (glance>0)
+        p.gazeY=std::min(p.gazeY,-(.17f+.19f*p.curiosity()+(curious?.08f:0.f))*glance);
     if (wet || sow) {
-        if (wet) p.blink=std::max(p.blink,(.55f+.27f*(1-p.energy()))*effort);
+        if (wet) {
+            // A fast protective squeeze and a slower reopening after the splash.
+            const float flinch=beat(t,.024f,.103f,.15f,deliberate?.41f:.34f);
+            p.blink=std::max(p.blink,(.55f+.27f*(1-p.energy()))*flinch);
+        }
         p.mouth=std::max(p.mouth,(wet?.16f:.09f)*release);
     } else if (found) {
+        if (p.smile>=0)
+            p.smile=std::max(p.smile,(.18f+.21f*p.sociability())*beat(t,.11f,.29f,.34f,.48f));
         p.mouth=std::max(p.mouth,(.14f+.14f*p.sociability())*release);
     } else {
-        p.blink=std::max(p.blink,.29f*effort);
+        p.blink=std::max(p.blink,lift ? .34f*beat(t,.045f,.16f,.24f,.41f) : .29f*effort);
         p.mouth=std::max(p.mouth,(.32f-.12f*p.energy())*release);
     }
 }
@@ -80,7 +95,9 @@ inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float famili
     b.mouth=std::max(b.mouth,b.smile*(.16f+.15f*b.sociability())*beat(u,.34f,.48f,.54f,.80f));
     const float answer=beat(u,.57f,.73f,.78f,.98f);
     a.lift-=answer*(.032f+.032f*familiarity);
-    a.torsoTilt-=answer*.021f;
+    a.torsoTilt-=beat(u,.65f,.82f,.86f,1.08f)*.021f;
+    // The listener releases the nod before the shoulders settle.
+    b.torsoTilt-=.024f*familiarity*beat(u,.46f,.68f,.74f,1.04f);
     if (familiarity>.45f)
         a.blink=std::max(a.blink,.84f*beat(u,.49f,.57f,.58f,.72f));
 }

@@ -284,7 +284,7 @@ class GuardianVoicePose {
                 wild::acting::turnJoint(nodes[eye].q,1,a.eyes-.62f*a.turn);
             }
             for (size_t i=0;i<tips.size();++i) if (tips[i]>=0)
-                wild::acting::turnJoint(nodes[tips[i]].q,0,a.tips*(i==0 || i==3 ? 1.f : .72f));
+                wild::acting::turnJoint(nodes[tips[i]].q,0,(i==0 || i==3) ? a.tips : a.innerTips);
         }
         world.clear();
         for (const auto &n : nodes) {

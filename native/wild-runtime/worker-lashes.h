@@ -127,6 +127,13 @@ struct LashChart {
                 }
                 for (int y=28;y<=168;++y) {
                     auto *p=&pixels[(y*width+col)*4];
+                    // A cool fleck from the adjoining UV island sits above the outer fan.
+                    // Erase only on the painted side, never transfer it as moving pigment.
+                    if (!side && x>=230 && x<=242 && y>=54 && y<=65 && y<upper &&
+                        depth[y*width+col]>.14f && p[0]<p[1] && p[2]>70) {
+                        p[0]=255;
+                        continue;
+                    }
                     if (depth[y*width+col]<=.14f || y<upper || y>end+2 || x<66) {p[0]=0;continue;}
                     float ink=std::clamp((161.f-p[0])/148.f,0.f,1.f);
                     p[3]=uint8_t(ink*255+.5f);
