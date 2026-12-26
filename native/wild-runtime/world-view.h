@@ -414,7 +414,7 @@ class WorldView {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
 #ifdef WILD_RAID_VIEW_TEST
-        impact.advance(*frame);
+        impact.advance(*frame, animalBank);
 #endif
 #ifdef WILD_GAMEPLAY_MUSIC
         updateMusic();

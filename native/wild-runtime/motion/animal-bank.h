@@ -1,6 +1,6 @@
 #pragma once
 #include "animal-sampler.h"
-#include "../animation/motion-file.h"
+#include "animal-motion.h"
 #include "../campaign-loader.h"
 #include <array>
 #include <cstdio>
@@ -15,15 +15,10 @@ namespace wild::motion {
 // Single caller. Assets and sampler occupy a stable allocation until close().
 class AnimalBank {
     struct Loaded {
-        animation::MotionAsset asset;
-        animation::SupportAsset support;
+        std::shared_ptr<const AnimalMotion> data;
         AnimalSampler sampler;
         Loaded(const std::filesystem::path &dir, const std::string &name)
-            : asset(animation::loadMotionFile(dir / (name + ".wgm2"))),
-              support(animation::loadSupportFile(dir / (name + ".wgs1"))), sampler(asset, support) {
-            if (asset.species != name || support.species != name)
-                throw std::runtime_error("Species mismatch");
-        }
+            : data(std::make_shared<const AnimalMotion>(dir, name)), sampler(data->asset, data->support) {}
     };
     struct Draft {
         std::unique_ptr<Loaded> data;
@@ -126,6 +121,15 @@ class AnimalBank {
                 return nullptr;
             }
         return nullptr;
+    }
+    // Observe residency without requesting, polling, or starting a load.
+    std::shared_ptr<const AnimalMotion> share(std::string_view species) const noexcept {
+        if (!open_)
+            return {};
+        for (std::size_t i = 0; i < names_.size(); ++i)
+            if (names_[i] == species)
+                return states_[i] == State::ready && entries_[i] ? entries_[i]->data : nullptr;
+        return {};
     }
     bool failed() const noexcept { return failure_; }
     void close() {

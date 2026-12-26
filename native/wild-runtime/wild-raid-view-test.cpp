@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -221,6 +222,42 @@ struct RaidViewProbe {
         const auto *batch = view.animalDraw->batch();
         const auto *rows = view.animalDraw->rows();
         return batch && batch->size() == 6 && rows && rows->valid(view.live.actors());
+    }
+    static unsigned impactPairMask(const WorldView &view) {
+        const auto *poses = view.impact.poses();
+        const auto count = view.impact.size();
+        if (count && !poses)
+            throw std::runtime_error("Missing impact palettes");
+        unsigned mask = 0;
+        const wild::motion::ActorPalette *a = nullptr, *b = nullptr;
+        for (size_t i = 0; i < count; ++i) {
+            if (poses[i].id == 2599) {
+                if (a)
+                    throw std::runtime_error("Duplicate 2599");
+                a = &poses[i];
+                mask |= 1;
+            }
+            if (poses[i].id == 2600) {
+                if (b)
+                    throw std::runtime_error("Duplicate 2600");
+                b = &poses[i];
+                mask |= 2;
+            }
+        }
+        if ((a && (!a->data || !a->count)) || (b && (!b->data || !b->count)) ||
+            (a && b && a->data == b->data))
+            throw std::runtime_error("Invalid shared impact palette");
+        const auto *batch = view.animalDraw->batch();
+        for (size_t i = 0; i < count; ++i) {
+            const auto &p = poses[i];
+            size_t j = 0;
+            while (batch && j < batch->size() && batch->id(j) != p.id)
+                ++j;
+            if (!batch || j == batch->size() || batch->count(j) != p.count || batch->origin(j) != p.origin ||
+                std::memcmp(batch->data() + batch->offset(j), p.data, p.count * sizeof(*p.data)) != 0)
+                throw std::runtime_error("Impact palette mismatch in draw batch");
+        }
+        return mask;
     }
     static bool nativeEnabled(const WorldView &view) { return bool(view.animalDraw); }
     static bool revealing(const WorldView &view) { return view.reveal.moving(); }
@@ -456,6 +493,66 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    const char *pairFlag = SDL_getenv("WG_RAID_IMPACT_PAIR");
+    const char *impactMode = SDL_getenv("WG_RAID_IMPACT_TEST");
+    if (pairFlag && std::string_view(pairFlag) == "1" && impactMode && std::string_view(impactMode) == "1") {
+        if (musicRun || frameProfile)
+            throw std::runtime_error("Pair mode must run separately");
+        auto &controls = RaidViewProbe::controlsFor(view);
+        const auto before = view.impactStats();
+        const int day = RaidViewProbe::campaignDay(view);
+        double previous = RaidViewProbe::campaignTime(view);
+        unsigned advances = 0, seen = 0, returned = 0, sent = 0;
+        unsigned overlap = 0;
+        deadline = SDL_GetTicks() + 150000;
+        for (unsigned frame = 0; frame < 18000 && SDL_GetTicks() < deadline; ++frame) {
+            const auto &hud = controls.live;
+            if (sent < 2 && hud.active && !hud.busy && hud.enabled[3] && controls.action.empty()) {
+                const char *id = sent ? "animal-2600" : "animal-2599";
+                const auto target = std::find_if(hud.beasts.begin(), hud.beasts.end(),
+                                                 [&](const auto &v) { return v.id == id && v.eligible; });
+                if (target != hud.beasts.end()) {
+                    controls.focusCenter(target->x, target->z, false);
+                    controls.targetId = id;
+                    controls.action = "attack";
+                    RaidViewProbe::sendAction(view);
+                    ++sent;
+                }
+            }
+            render(1.f / 60);
+            const auto now = RaidViewProbe::campaignTime(view);
+            if (!std::isfinite(now) || now < previous || RaidViewProbe::campaignDay(view) != day)
+                throw std::runtime_error("Pair campaign clock invalid");
+            if (now > previous)
+                ++advances;
+            previous = now;
+            const auto stats = view.impactStats();
+            if (stats.failures != before.failures)
+                throw std::runtime_error("Pair impact failure");
+            const unsigned mask = RaidViewProbe::impactPairMask(view);
+            seen |= mask;
+            if (mask == 3)
+                ++overlap;
+            if (overlap)
+                returned |= (seen & ~mask);
+            if (stats.released && !overlap)
+                throw std::runtime_error("Pair released before overlap");
+            if (sent == 2 && overlap && returned == 3 && advances >= 2 &&
+                stats.entered >= before.entered + 2 && stats.released >= before.released + 2 &&
+                stats.ordinaryAfter >= before.ordinaryAfter + 2) {
+                if (surface.pixels().size() != 640 * 360 * 4)
+                    throw std::runtime_error("Pair readback failed");
+                if (stats.loads != 1 || stats.reused != 1 || !RaidViewProbe::ready(view))
+                    throw std::runtime_error("Expected shared assets and ordinary poses for both animals");
+                std::printf("RAID_IMPACT_PAIR loads=%u reused=%u pending=%u\n", stats.loads, stats.reused,
+                            stats.pending);
+                std::printf("RAID_IMPACT_PAIR frames=%u overlap=%u returned=%u advances=%u\n", frame + 1,
+                            overlap, returned, advances);
+                return;
+            }
+        }
+        throw std::runtime_error("Impact pair did not overlap and return before timeout");
+    }
     const char *impactFlag = SDL_getenv("WG_RAID_IMPACT_TEST");
     if (impactFlag && std::string_view(impactFlag) == "1") {
         if (musicRun || frameProfile)

@@ -289,6 +289,7 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
         inputs.push_back(actor);
     }
     require(inputs.size() == 6, "six draw inputs");
+    require(!bank.share("warthog"), "unrequested motion is resident");
     const auto original = inputs;
     // Only poll can install a finished job. The first draw polls before it requests the model.
     require(draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),
@@ -399,7 +400,16 @@ static void checkDraw(const std::string &snapshot, const std::array<Json, 4> &vi
     require(draw.rows() && draw.rows()->valid(inputs) && draw.batch() && draw.batch()->size() == 6,
             "stale mixed rows in next frame");
     draw.clear();
+    auto lease = bank.share("warthog");
+    require(lease && lease == bank.share("warthog") &&
+                &lease->asset == &bank.request("warthog")->asset(),
+            "ordinary sampler does not share the resident motion");
+    std::weak_ptr<const wild::motion::AnimalMotion> retired = lease;
     bank.close();
+    require(!bank.share("warthog") && lease->asset.species == "warthog" && lease->support.species == "warthog",
+            "motion lease lost across close");
+    lease.reset();
+    require(retired.expired(), "closed bank retained motion after last owner");
     require(!draw.batch() && !draw.rows(), "closed draw retained palettes or rows");
     bank.open(directory);
     require(draw.prepare(bank, frame, inputs) && !draw.batch() && !draw.rows(),

@@ -1,5 +1,6 @@
 #pragma once
 #include "impact-player.h"
+#include "animal-bank.h"
 #include "palette-batch.h"
 #include "../campaign-loader.h"
 #include <algorithm>
@@ -47,14 +48,36 @@ class ImpactPlayback {
         s.launch.reset();
         s.active = false;
     }
-    void schedule() {
+    void schedule(AnimalBank &bank) {
         if (loading)
             return;
         for (auto &s : slots) {
             if (s.species.empty() || s.returning || s.player)
                 continue;
+            // Keep the resident ordinary data alive even if the request is
+            // cancelled and the bank closes before the I/O thread finishes.
+            auto motion = bank.share(s.species);
+            if (!motion) {
+                bank.request(s.species);
+                bank.poll();
+                require(!bank.failed(), "Impact motion unavailable");
+                continue;
+            }
+            std::shared_ptr<const ImpactAssets> assets;
+            for (const auto &other : slots)
+                if (other.player && other.species == s.species) {
+                    assets = other.player->sharedAssets();
+                    break;
+                }
+            if (assets)
+                ++stats.reused;
+            else
+                ++stats.loads;
             reader.start(std::packaged_task<Loaded()>(
-                [dir = directory, name = s.species] { return std::make_unique<ImpactPlayer>(dir, name); }));
+                [dir = directory, motion = std::move(motion), assets = std::move(assets)] {
+                    return std::make_unique<ImpactPlayer>(
+                        assets ? assets : std::make_shared<const ImpactAssets>(dir, motion));
+                }));
             loading = &s;
             break;
         }
@@ -63,7 +86,7 @@ class ImpactPlayback {
   public:
     struct Stats {
         unsigned entered = 0, released = 0, pending = 0, drawn = 0, recovering = 0, failures = 0,
-                 ordinaryAfter = 0, assetWait = 0, catchUp = 0, handoff = 0;
+                 ordinaryAfter = 0, assetWait = 0, catchUp = 0, handoff = 0, loads = 0, reused = 0;
     } stats;
     void open(std::filesystem::path dir, unsigned delayFrames = 0) {
         close();
@@ -136,12 +159,11 @@ class ImpactPlayback {
                 ++active;
         }
         require(active == view.at("impactOwners").at("rows").size(), "Missing launch before ownership");
-        schedule();
     }
 
     // One bounded step allowance per owner and update, independent of the number
     // of draw passes. A late resource catches up from its original confirmed time.
-    void advance(const WorldFrame &frame) {
+    void advance(const WorldFrame &frame, AnimalBank &bank) {
         if (!enabled())
             return;
         if (loading && hold) {
@@ -151,9 +173,9 @@ class ImpactPlayback {
             if (auto result = reader.poll()) {
                 loading->player = std::move(result);
                 loading = nullptr;
-                schedule();
             }
         }
+        schedule(bank);
         constexpr unsigned budget = 12;
         for (auto &s : slots) {
             if (!s.active || !s.player)
@@ -196,7 +218,8 @@ class ImpactPlayback {
                 // in that row until ordinary actor objects resume. Never reuse
                 // a released palette or hide the actor during this handoff.
                 require((!row->sampleId || row->sampleId == s.id) && row->bones.empty() &&
-                            row->model == s.species, "Invalid impact exit");
+                            row->model == s.species,
+                        "Invalid impact exit");
                 s.bridge = !row->sampleId;
                 row->sampleId = s.id;
                 continue;

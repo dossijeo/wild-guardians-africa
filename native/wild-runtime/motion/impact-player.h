@@ -1,5 +1,6 @@
 #pragma once
 #include "observed-impact-drive.h"
+#include "animal-motion.h"
 #include "../animation/motion-file.h"
 #include "../animation/recovery.h"
 #include "../physics/collider-asset.h"
@@ -8,26 +9,54 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace wild::motion {
-// Single-owner workspace. Construct off the render thread; calls borrow the
-// supplied frame only for their duration. Palette expires at the next call.
-class ImpactPlayer {
-    static physics::ColliderAsset readCollidersFile(const std::filesystem::path &dir,
-                                                    const std::string &name) {
+// Immutable species resources can be shared by independent actor workspaces.
+struct ImpactAssets {
+    const std::shared_ptr<const AnimalMotion> motion;
+    const physics::ColliderAsset colliders;
+    const animation::RecoveryClip clip;
+    const animation::SupportAsset recovery;
+
+  private:
+    static const AnimalMotion &checked(const std::shared_ptr<const AnimalMotion> &value) {
+        if (!value || value->asset.species.empty() || value->support.species != value->asset.species)
+            throw std::invalid_argument("Missing or inconsistent animal motion");
+        return *value;
+    }
+    static physics::ColliderAsset loadCollider(const std::filesystem::path &dir, const std::string &name) {
         const auto bytes =
             animation::motion_file_detail::readBounded(dir / (name + ".wgc1"), 72 + 32 + 4096 * 36);
         return physics::readColliders(bytes.data(), bytes.size());
     }
-    static animation::RecoveryClip readClip(const std::filesystem::path &dir,
+    static animation::RecoveryClip loadClip(const std::filesystem::path &dir,
                                             const animation::MotionAsset &asset) {
         const auto manifest = animation::motion_file_detail::readBounded(dir / "recovery.json", 1u << 20);
         const auto bytes = animation::motion_file_detail::readBounded(dir / "recovery.bin", 8u << 20);
         return animation::readRecovery(std::string(manifest.begin(), manifest.end()), bytes.data(),
                                        bytes.size(), asset.species, asset.boneNames);
+    }
+
+  public:
+    ImpactAssets(const std::filesystem::path &packs, std::shared_ptr<const AnimalMotion> source)
+        : motion(std::move(source)), colliders(loadCollider(packs, checked(motion).asset.species)),
+          clip(loadClip(packs, checked(motion).asset)),
+          recovery(animation::loadSupportFile(packs / (checked(motion).asset.species + ".recovery.wgs1"))) {
+        const auto &name = motion->asset.species;
+        if (colliders.species != name || clip.species != name || recovery.species != name)
+            throw std::invalid_argument("Impact asset species mismatch");
+    }
+};
+// One stable workspace per actor. Assets outlive all borrowed solver state.
+class ImpactPlayer {
+    static std::shared_ptr<const ImpactAssets> checkedAssets(std::shared_ptr<const ImpactAssets> assets) {
+        if (!assets || !assets->motion)
+            throw std::invalid_argument("Missing impact assets");
+        return assets;
     }
     static double surface(void *context, double x, double z) noexcept {
         if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x) > std::numeric_limits<float>::max() ||
@@ -49,10 +78,7 @@ class ImpactPlayer {
         view = {out.data(), frame.chunks.size()};
         return true;
     }
-    animation::MotionAsset asset_;
-    physics::ColliderAsset colliders_;
-    animation::RecoveryClip clip_;
-    animation::SupportAsset recovery_, support_;
+    std::shared_ptr<const ImpactAssets> assets_;
     AnimalSampler sampler_;
     ConfirmedImpact owner_;
     std::array<ImpactSlot, 1> slots_;
@@ -62,17 +88,15 @@ class ImpactPlayer {
     bool valid_ = false;
 
   public:
-    ImpactPlayer(const std::filesystem::path &packs, const std::string &species)
-        : asset_(animation::loadMotionFile(packs / (species + ".wgm2"))),
-          colliders_(readCollidersFile(packs, species)), clip_(readClip(packs, asset_)),
-          recovery_(animation::loadSupportFile(packs / (species + ".recovery.wgs1"))),
-          support_(animation::loadSupportFile(packs / (species + ".wgs1"))), sampler_(asset_, support_),
-          owner_(asset_, colliders_, clip_, recovery_), slots_{{{asset_.species, &owner_}}},
-          session_(slots_.data(), slots_.size()), drive_(session_, sampler_),
-          scratch_(asset_.rig.jointCount()) {
-        if (species.empty() || asset_.species != species || colliders_.species != species ||
-            recovery_.species != species || support_.species != species || scratch_.empty())
-            throw std::invalid_argument("ImpactPlayer asset mismatch");
+    const auto &sharedAssets() const noexcept { return assets_; }
+    explicit ImpactPlayer(std::shared_ptr<const ImpactAssets> assets)
+        : assets_(checkedAssets(std::move(assets))),
+          sampler_(assets_->motion->asset, assets_->motion->support),
+          owner_(assets_->motion->asset, assets_->colliders, assets_->clip, assets_->recovery),
+          slots_{{{assets_->motion->asset.species, &owner_}}}, session_(slots_.data(), slots_.size()),
+          drive_(session_, sampler_), scratch_(assets_->motion->asset.rig.jointCount()) {
+        if (scratch_.empty())
+            throw std::invalid_argument("ImpactPlayer empty rig");
     }
     ImpactPlayer(const ImpactPlayer &) = delete;
     ImpactPlayer &operator=(const ImpactPlayer &) = delete;
