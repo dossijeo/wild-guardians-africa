@@ -142,6 +142,9 @@ class ImpactTracker {
             return OwnerEvent::invalid;
         }
     }
+    bool follows(const std::string &session, std::uint64_t id, std::uint64_t seq, double elapsed) const noexcept {
+        return trackedId_ == id && session_ == session && lastSeq_ > seq && lastElapsed_ == elapsed;
+    }
     const nlohmann::json &source() const noexcept { return source_; }
     double sourceTime() const noexcept { return sourceTime_; }
     const ImpactOwner &owner() const noexcept { return owner_; }

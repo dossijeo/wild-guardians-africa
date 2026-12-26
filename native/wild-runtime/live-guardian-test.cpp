@@ -8,6 +8,7 @@
 #include "motion/impact-owner.h"
 #include "motion/impact-tracker.h"
 #include "motion/impact-presentation.h"
+#include "motion/observed-impact-drive.h"
 #include "animation/tests/impact-trace.h"
 #include "animation/tests/raid-observations.h"
 #include "animation/tests/raid-stream.h"
@@ -81,7 +82,9 @@ static std::uint64_t numericId(const std::string &id) {
 static void checkNativeLaunch(const std::string &snapshot, const std::filesystem::path &packs,
                               const Json &row, double at, const wild::motion::LiveHit &hit,
                               const wild::animation::ImpactTrace &trace,
-                              const wild::animation::RaidObservations &raidTrace, const wild::motion::ImpactTracker &entryTracker) {
+                              const wild::animation::RaidObservations &raidTrace,
+                              const wild::motion::ImpactTracker &entryTracker,
+                              const std::vector<Json> &driveViews) {
     using namespace wild;
     WorldActor actor;
     check(motion::decodeLiveAnimal(row, at, actor) && actor.sampleId == hit.id, "Native launch identity");
@@ -168,6 +171,65 @@ static void checkNativeLaunch(const std::string &snapshot, const std::filesystem
     check(adapterSession.release(hit.id) && !adapterSession.find(hit.id), "Adapter release failed");
     std::cout << "OBSERVED_IMPACT_START id=" << hit.id << " source=" << at << " since=" << trace.since
               << " matrices=" << adapterPalette.count << '\n';
+    {
+        auto driveOwner =
+            std::make_unique<motion::ConfirmedImpact>(asset, colliders, recovery, recoverySupport);
+        motion::AnimalSampler driveSampler(asset, support);
+        const motion::ImpactSlot driveSlots[] = {{asset.species, driveOwner.get()}};
+        motion::ImpactSession driveSession(driveSlots, 1);
+        motion::ObservedImpactDrive drive(driveSession, driveSampler);
+        check(!driveViews.empty(), "Missing observed drive input");
+        auto replayTracker = entryTracker;
+        check(drive.observe(motion::OwnerEvent::entered, replayTracker, hit.id,
+                            driveViews.front().at("elapsed").get<double>(), 2, terrain, surface, &frame),
+              "Observed drive entry failed");
+        std::size_t published = 0, recovering = 0;
+        for (std::size_t i = 0; i < driveViews.size(); ++i) {
+            const auto &view = driveViews[i];
+            const double t = view.at("elapsed").get<double>();
+            if (i) {
+                const auto event = replayTracker.observe(view, hit.id);
+                check(event == motion::OwnerEvent::active || event == motion::OwnerEvent::released,
+                      "Observed drive replay event invalid");
+                check(drive.observe(event, replayTracker, hit.id, t, 2, terrain, surface, &frame),
+                      "Observed drive replay failed");
+                if (event == motion::OwnerEvent::released) {
+                    check(!drive.palette().data, "Released drive retained pose");
+                    break;
+                }
+            }
+            if (i == 0) {
+                motion::ImpactTracker unrelated;
+                check(!drive.observe(motion::OwnerEvent::released, unrelated, hit.id, t, 2, terrain, surface,
+                                     &frame) &&
+                          driveSession.find(hit.id) && !drive.palette().data,
+                      "Unrelated release accepted");
+                check(drive.drain(t, 2, terrain, surface, &frame),
+                      "Observed drive failed after rejected release");
+            }
+            unsigned drains = 0;
+            while (!driveSession.group().ready()) {
+                check(++drains < 4096 && drive.drain(t, 2, terrain, surface, &frame),
+                      "Observed drive debt failed");
+            }
+            const auto sample = drive.palette();
+            check(sample.id == hit.id && sample.data && sample.count == asset.rig.jointCount(),
+                  "Observed drive palette missing");
+            for (double v : sample.origin)
+                check(std::isfinite(v), "Observed drive origin nonfinite");
+            for (std::size_t j = 0; j < sample.count; ++j)
+                for (float v : sample.data[j].v)
+                    check(std::isfinite(v), "Observed drive matrix nonfinite");
+            ++published;
+            const auto phase = driveOwner->sequence().phase();
+            if (phase == motion::ImpactPhase::rising || phase == motion::ImpactPhase::generic ||
+                phase == motion::ImpactPhase::complete)
+                ++recovering;
+        }
+        check(published > 1 && recovering && !drive.palette().data && !driveSession.find(hit.id),
+              "Observed drive lifecycle incomplete");
+        std::cout << "OBSERVED_DRIVE palettes=" << published << " recovery=" << recovering << '\n';
+    }
     animation::checkImpactTrace(trace, asset, colliders, recovery, recoverySupport, pose, hit, actor.yaw,
                                 terrain, surface, &frame);
     animation::checkRaidStream(raidTrace, asset, colliders, recovery, recoverySupport, support, pose, hit,
@@ -540,6 +602,7 @@ int main(int argc, char **argv) {
         double lastBeforeTime = b.at("elapsed").get<double>();
         wild::motion::ImpactTracker tracker;
         std::unique_ptr<wild::motion::ImpactTracker> entryTracker;
+        std::vector<Json> driveViews;
         wild::animation::ImpactTrace impactTrace;
         wild::animation::RaidObservations raidTrace;
         int entered = 0, active = 0, released = 0;
@@ -573,6 +636,9 @@ int main(int argc, char **argv) {
                 impactTrace.releasedAt = traced.at("elapsed").get<double>();
                 raidTrace.released = wild::animation::observeRaid(traced);
             }
+            if (event == Event::entered || event == Event::active || event == Event::released)
+                driveViews.push_back({{"impactOwners", traced.at("impactOwners")},
+                                      {"elapsed", traced.at("elapsed")}, {"actors", traced.at("actors")}});
             if (event == Event::entered || event == Event::active) {
                 const auto &owner = tracker.owner();
                 raidTrace.active.push_back(wild::animation::observeRaid(traced));
@@ -787,7 +853,7 @@ int main(int argc, char **argv) {
         native.close();
         check(entryTracker != nullptr, "Missing captured entry tracker");
         checkNativeLaunch(snapshot, std::filesystem::u8path(argv[2]), lastBefore, lastBeforeTime, hit,
-                          impactTrace, raidTrace, *entryTracker);
+                          impactTrace, raidTrace, *entryTracker, driveViews);
         std::cout << "PASS live guardian target=" << target << " at=" << hit.key << " cue=" << hit.hit.at
                   << " final=" << b.at("elapsed") << '\n';
         SDL_Quit();

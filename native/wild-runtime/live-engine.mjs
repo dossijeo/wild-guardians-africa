@@ -157,11 +157,19 @@ function farmLookup(state){
 const sowProjection=new SowAudioProjection();
 const waterProjection=new WaterAudioProjection();
 const village=new VillageContacts();
-let palettes=[],gesture=null,localPhysics=null;
+let palettes=[],gesture=null,localPhysics=null,impactMetadataOnly=false,metadataOwners=null;
 // When negotiated at startup, the presentation owns skin evaluation. Forward only
 // the local transforms on the same confirmed reply, never a renderer acknowledgement.
 function poseOwner(id){
- return localPhysics ? localPhysics.some(p=>p.actorId===id) : palettes.some(p=>p[0]===id);
+ return impactMetadataOnly ? metadataOwners.has(id) : localPhysics ? localPhysics.some(p=>p.actorId===id) : palettes.some(p=>p[0]===id);
+}
+// Preserve only owner identities from this confirmed reply, never physical TRS.
+function confirmOwnerIds(reply,s){
+ metadataOwners.clear();
+ const animals=s.raid?.animals;
+ if(!animals?.length)return;
+ for(const pose of reply.physicsPoses??(reply.physicsPose?[reply.physicsPose]:[]))
+  if(pose.active&&animals.some(a=>a.id===pose.actorId&&a.status!=='gone'))metadataOwners.add(pose.actorId);
 }
 function confirmedLocals(reply,s){
  const result=[];
@@ -219,6 +227,7 @@ async function submit(input){
  if(input.nativeAnimals!==undefined&&(action!=='start'||input.nativeAnimals!==1||wildActors))throw Error('Invalid nativeAnimals option');
  if(input.localPhysics!==undefined&&(action!=='start'||input.localPhysics!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid localPhysics option');
  if(input.traceImpact!==undefined&&(action!=='start'||input.traceImpact!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid traceImpact option');
+ if(input.impactMetadataOnly!==undefined&&(action!=='start'||input.impactMetadataOnly!==1||input.nativeAnimals!==1||input.traceImpact!==1||input.localPhysics!==undefined||wildActors))throw Error('Invalid impactMetadataOnly option');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
     !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
@@ -231,6 +240,8 @@ async function submit(input){
   nativeAnimals=input.nativeAnimals===1;
   localPhysics=input.localPhysics===1?[]:null;
   traceImpact=input.traceImpact===1;impactViewSequence=0;
+  impactMetadataOnly=input.impactMetadataOnly===1;
+  metadataOwners=impactMetadataOnly?new Set():null;
   waterProjection.reset();
   sowProjection.reset();
   harvestProjection.reset();
@@ -331,7 +342,8 @@ async function submit(input){
   game=JSON.parse(updated.liveSnapshot??updated.snapshot);acceptTutorial(updated.value);
  }
  if(!game.pauses.includes('hiring'))hiringNarration=null;
- if(localPhysics)localPhysics=confirmedLocals(reply,game);
+ if(impactMetadataOnly){confirmOwnerIds(reply,game);palettes.length=0;}
+ else if(localPhysics)localPhysics=confirmedLocals(reply,game);
  else palettes=await projection.confirmedPalettes(reply,game);
  // Start a gesture only for an accepted command, never when reopening a save.
  for(const {type,kind,presentation} of reply.events??[]){

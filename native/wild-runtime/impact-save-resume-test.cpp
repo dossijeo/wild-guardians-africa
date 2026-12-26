@@ -17,7 +17,7 @@ static void check(bool ok, const char *message) {
     if (!ok)
         throw std::runtime_error(message);
 }
-static Json request(LivePipe &pipe, const Json &value) {
+static Json request(LivePipe &pipe, const Json &value, size_t *bytes = nullptr) {
     pipe.send(value.dump());
     const auto deadline = SDL_GetTicks() + 45000;
     std::string text;
@@ -26,15 +26,19 @@ static Json request(LivePipe &pipe, const Json &value) {
             throw std::runtime_error("LivePipe timeout");
         SDL_Delay(1);
     }
+    if (bytes)
+        *bytes = text.size();
     auto response = Json::parse(text);
     if (response.contains("error"))
         throw std::runtime_error(response.at("error").dump());
     return response;
 }
-// The two processes see the same orders. One sends finished palettes and
-// the other sends only local transforms. Neither process waits for a renderer.
+// Three independent campaign processes receive identical inputs without a renderer.
+// Compare the production reply, confirmed transforms and contact metadata alone.
 class LocalControl {
-    LivePipe local;
+    LivePipe local, metadata;
+    wild::motion::ImpactTracker observed;
+    size_t entries = 0, releases = 0, samples = 0, referenceBytes = 0, metadataBytes = 0;
     std::filesystem::path packs;
     std::unique_ptr<wild::animation::MotionAsset> asset;
     std::unique_ptr<wild::motion::ConfirmedPoseAdapter> adapter;
@@ -105,9 +109,37 @@ class LocalControl {
     }
 
   public:
-    explicit LocalControl(std::filesystem::path directory) : packs(std::move(directory)) { local.open(); }
+    explicit LocalControl(std::filesystem::path directory) : packs(std::move(directory)) {
+        local.open();
+        metadata.open();
+    }
     Json paired(LivePipe &reference, const Json &command) {
-        auto result = request(reference, command);
+        using wild::motion::OwnerEvent;
+        size_t fullBytes = 0, compactBytes = 0;
+        auto result = request(reference, command, &fullBytes);
+        auto ownerRequest = command;
+        if (command.at("action") == "start")
+            ownerRequest["impactMetadataOnly"] = 1;
+        const auto info = request(metadata, ownerRequest, &compactBytes);
+        check(info.at("palettes") == Json::array() && !info.contains("localPhysics") &&
+                  !info.contains("physicsPose") && !info.contains("physicsPoses"),
+              "Pose data escaped metadata mode");
+        for (auto key : {"elapsed", "day", "money", "actors", "pauses", "result", "note"})
+            check(result.at(key) == info.at(key), "Divergent metadata response");
+        for (auto key : {"seq", "rows"})
+            check(result.at("impactOwners").at(key) == info.at("impactOwners").at(key),
+                  "Missing or stale physical ownership");
+        check(result.contains("save") == info.contains("save"), "Save policy changed");
+        const auto event = observed.observe(info, 2599);
+        check(event != OwnerEvent::invalid && event != OwnerEvent::unmatched,
+              "Tracker cannot follow the metadata stream");
+        entries += event == OwnerEvent::entered;
+        releases += event == OwnerEvent::released;
+        if (!result.at("palettes").empty()) {
+            referenceBytes += fullBytes;
+            metadataBytes += compactBytes;
+            ++samples;
+        }
         auto alternate = command;
         if (command.at("action") == "start")
             alternate["localPhysics"] = 1;
@@ -116,6 +148,12 @@ class LocalControl {
     }
     void finish() {
         local.close();
+        metadata.close();
+        check(entries == 1 && releases == 1 && samples == frames && metadataBytes < referenceBytes,
+              "Expected one complete impact with smaller replies");
+        std::cout << "IMPACT_METADATA frames=" << samples << " referenceBytes=" << referenceBytes
+                  << " metadataBytes=" << metadataBytes << " entries=" << entries << " releases=" << releases
+                  << '\n';
         check(frames > 2, "No pose sequence");
         std::cout << "LOCAL_TRS frames=" << frames << " maxError=" << maxError << " localBytes=" << localBytes
                   << " legacyBytes=" << legacyBytes << '\n';
