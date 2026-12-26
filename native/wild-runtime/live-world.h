@@ -72,6 +72,7 @@ class LiveWorld {
     std::string sent;
     Json queued;
     double elapsed = 0, accumulated = 0;
+    float workerSpan = 0;
     float blend = 1, period = .05f, notice = 0;
     bool english = false, stopped = false;
 #ifdef WILD_NATIVE_ANIMALS
@@ -409,7 +410,11 @@ class LiveWorld {
             animalHits_.clear();
         }
 #endif
-        period = std::clamp(float(at - elapsed) / h.speed, .016f, .25f);
+        // before is the last displayed pose, possibly partway through a publication.
+        const float gap = float(at - elapsed);
+        workerSpan = gap > 0 && gap <= .25f && h.speed < 5
+            ? std::min(.25f, gap + (1-blend)*workerSpan) : 0.f;
+        period = std::clamp(gap / h.speed, .016f, .25f);
         elapsed = at;
         h.active = true;
         if (!visualOnly)
@@ -695,8 +700,12 @@ class LiveWorld {
             a.x += (prev->x - a.x) * tail;
             a.z += (prev->z - a.z) * tail;
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;
-            if (a.clip == prev->clip && a.time >= prev->time)
-                a.time += (prev->time - a.time) * tail;
+            if (a.clip == prev->clip) {
+                if (a.time >= prev->time)
+                    a.time += (prev->time - a.time) * tail;
+                else if (a.faceTraits)
+                    a.time = wild::acting::wrapWorkerTime(*prev, a, workerSpan, blend);
+            }
             if (a.clip == "idle" && prev->clip == a.clip) {
                 a.restTurn += (prev->restTurn - a.restTurn) * tail;
                 a.restTilt += (prev->restTilt - a.restTilt) * tail;
@@ -835,6 +844,7 @@ class LiveWorld {
             animalClockReady_ = false;
 #endif
             elapsed = 0;
+            workerSpan = 0;
             countVillageUnits(frame);
         }
         receiveImpl(game, frame, controls, json, true);
@@ -931,6 +941,7 @@ class LiveWorld {
         profileAvailable = true;
         tutorialEnabled = authorityPaused = guidePaused = false;
         elapsed = accumulated = 0;
+        workerSpan = 0;
         blend = 1;
         stopped = false;
         notice = 0;

@@ -2080,6 +2080,9 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         wild::acting::olderRest(data, source, waterPalette, true);
         wild::acting::olderLids(data, source, lidDeltas);
     }
+    std::vector<float> idlePalette;
+    if (model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale")
+        wild::acting::closeWorkerIdle(data, source, idlePalette);
     // The WGA uses scalar roughness and no metal map on these two surfaces.
     // Reuse that linear slot, with unit roughness restored in the pixel shader.
     wild::acting::LashChart lashes;

@@ -7,6 +7,26 @@ inline bool worker(const WorldActor &p) noexcept {
     return p.faceTraits && p.recoveryExit==0 && p.bones.empty() && !p.motionId && !p.sampleId &&
            p.clip!="fall" && p.clip!="getup";
 }
+// Only locomotion and passive loops have continuous phase across a wrap.
+// Never bridge work events, clip changes, or a new pose owner.
+inline float wrapWorkerTime(const WorldActor &prev, const WorldActor &next,
+                            float span, float blend) noexcept {
+    if (!(span > 0 && span <= .25f) || !worker(next) || !worker(prev) ||
+        prev.faceTraits != next.faceTraits || prev.model != next.model || prev.clip != next.clip)
+        return next.time;
+    const bool walking = next.clip == "walk" || next.clip == "carry";
+    const float duration = walking ? 2.875f : next.clip == "run" ? 2.f/3.f :
+                           next.clip == "idle" ? 3.8f : next.clip == "alert" ? 97.f/24.f : 0.f;
+    // Walking and carrying advance by distance at up to 1.5 cycles of
+    // animation time per simulation second. Reject backwards seeks.
+    const float step = duration - prev.time + next.time;
+    if (!(next.time >= 0 && prev.time > next.time && prev.time <= duration &&
+          step <= (walking ? 1.5f : 1.f)*span + .0001f))
+        return next.time;
+    const float t = prev.time + blend*step;
+    return t < duration ? t : t-duration;
+}
+
 enum class Notice { arrival, repair, blessing };
 
 // Let a small welcome soften fatigue without erasing serious concern.

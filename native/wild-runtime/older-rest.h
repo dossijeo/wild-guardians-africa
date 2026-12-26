@@ -168,4 +168,68 @@ inline bool olderRest(const ActorPackage &asset, ActorUpload &upload, std::vecto
     }
     return false;
 }
+
+// The four worker Idle banks drift at the wrap. Preserve the exact entry
+// used by recovery, and close the upper body over the last 1.2 seconds.
+// Only the upload view changes. The WGA and the palette size stay fixed.
+inline bool closeWorkerIdle(const ActorPackage &asset, ActorUpload &upload,
+                            std::vector<float> &scratch) {
+    constexpr size_t stride = 28 * 16, last = 114, span = 36;
+    for (size_t i = 0; i < asset.clips.size(); ++i) {
+        const auto &c = asset.clips[i];
+        if (c.name != "Idle") continue;
+        if (!asset.neckPivot[3] || !c.loop || c.frames != last + 1 || c.layers != 1 || c.bones.size() != 28 ||
+            !c.attachments.empty() || std::abs(c.duration - 3.8) > .0001 ||
+            c.bones[2] != "mixamorigSpine1" || c.bones[17] != "mixamorigRightHandMiddle4" ||
+            c.bones[18] != "mixamorigLeftUpLeg" || i >= upload.matrices.slices.size())
+            return false;
+        auto &slice = upload.matrices.slices[i];
+        if (!slice.data || slice.length != (last + 1) * stride * sizeof(float)) return false;
+        scratch.resize((last + 1) * stride);
+        std::memcpy(scratch.data(), slice.data, slice.length);
+        const float *first = scratch.data(), *end = first + last * stride;
+        float drift = 0;
+        for (size_t k = 2 * 16; k < 18 * 16; ++k)
+            drift = std::max(drift, std::abs(end[k] - first[k]));
+        if (drift < .001f || drift > .09f) return false;
+        // Hermite residual matches the outgoing velocity to the first step.
+        // Leave the hips, feet and all other clips untouched.
+        for (size_t k = 2 * 16; k < 18 * 16; ++k) {
+            const float delta = first[k] - end[k];
+            const float slope = (first[stride+k] - first[k]) -
+                                (end[k] - first[(last-1)*stride+k]);
+            for (size_t j = 1; j < span; ++j) {
+                const float t = float(j) / span;
+                scratch[(last-span+j)*stride+k] += t*t*((3-2*t)*delta + (t-1)*span*slope);
+            }
+            scratch[last*stride+k] = first[k];
+        }
+        // One polar iteration removes the small shear of the Hermite blend.
+        // Keep the blended position at the bind-space neck fixed.
+        for (size_t j = last-span+1; j < last; ++j) {
+            for (size_t bone = 2; bone < 18; ++bone) {
+                auto *m = scratch.data() + j*stride + bone*16;
+                float fix[3][3]{};
+                for (int u = 0; u < 3; ++u) {
+                    for (int v = 0; v < 3; ++v) {
+                        float error = u == v ? 1.f : 0.f;
+                        for (int k = 0; k < 3; ++k)
+                            error -= m[4*u+k]*m[4*v+k];
+                        if (std::abs(error) > .005f) return false;
+                        for (int k = 0; k < 3; ++k)
+                            fix[u][k] += .5f*error*m[4*v+k];
+                    }
+                }
+                for (int u = 0; u < 3; ++u)
+                    for (int k = 0; k < 3; ++k) {
+                        m[4*u+k] += fix[u][k];
+                        m[12+k] -= fix[u][k]*asset.neckPivot[u];
+                    }
+            }
+        }
+        slice.data = reinterpret_cast<const uint8_t *>(scratch.data());
+        return true;
+    }
+    return false;
+}
 } // namespace wild::acting

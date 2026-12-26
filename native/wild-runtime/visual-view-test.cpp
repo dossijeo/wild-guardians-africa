@@ -335,6 +335,32 @@ int main() {
         sample(37.2);
         check(world.actors().at(0).stance==WorldActor::Stance::none,"Attacking with a reaction");
 #endif
+        // A 50 ms interval straddles the gait boundary. The root and feet
+        // must stay at the same interpolation fraction on both sides.
+        grow["actors"] = J::array({J::array({"worker-1","youngFemale","walk",2,4,0,2.83,0})});
+        grow["gesture"] = nullptr;
+        hud.speed = 1;
+        hud.paused = false;
+        sample(38.);
+        auto partialStep = [&](double at, double phase, float dt) {
+            grow["elapsed"] = at;
+            grow["actors"][0][6] = phase;
+            check(pub.publish(2,++seq,grow.dump()) &&
+                  world.projectPublished(game,frame,controls,pub,pub.read(2),2), "Step publication");
+            world.interpolatePublished(frame,dt);
+            return world.actors()[0].time;
+        };
+        grow["actors"][0][3] = 2.1;
+        check(std::abs(partialStep(38.05,.03,.025f)-2.8675f)<.00001f &&
+              std::abs(world.actors()[0].x-2.05f)<.00001f, "Walk wrap outran the root");
+        check(std::abs(partialStep(38.10,.105,.025f)-.04875f)<.00001f,
+              "Early publication lost the unfinished step");
+        world.interpolatePublished(frame,1);
+        check(world.actors()[0].time==.105f, "Gait failed to reach published phase");
+        check(partialStep(38.15,.02,0)==.02f, "Backward seek became a full step");
+        grow["actors"][0][2]="harvest";
+        partialStep(38.20,3.59,1);
+        check(partialStep(38.25,.01,0)==.01f, "Work marker interpolated as a gait");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

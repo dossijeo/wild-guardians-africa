@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**Animación 23 y 24a · Continuidad de los aldeanos.** Se cierra el ciclo de reposo de los cuatro perfiles al preparar las matrices, sin cambiar las caderas, pies ni el primer cuadro. Marcha, transporte, carrera, reposo y alerta interpolan el paso por cero cuando la fase concuerda con el reloj. El control de publicación cubre una segunda actualización anticipada y distingue un retroceso de fase y el reinicio de una tarea. Se generaron 32 tomas de reposo y 32 de marcha y transporte con D3D12. Las muestras del sombrero y de la caja conservan la continuidad a través del cambio de ciclo. La hierba limita la inspección de los pies. Pasaron los controles de actuación, vista, sesión, guardián, incursión y seis biomas.
+
 **172 · Prueba de campaña hasta el amanecer.** Se siguieron seis jabalíes del día 8 de Sabana desde el tiempo 500,26 hasta la contratación del día 9. El [recorrido de prueba](../campaign-physics/README.md) lanza dos ataques válidos, guarda tras las dos recuperaciones y vuelve a abrir el mismo guardado en procesos nuevos. Con y sin posturas binarias coincidieron las 161 respuestas en reloj, recibos, economía, defensa y propietarios. También coincidieron las dos ramas reabiertas en 86 respuestas. Las cinco ejecuciones terminaron en contratación, con saldo 124 y energía 13.
 
 | Anfitrión Node 20.19 | Bytes de salida, incluido guardado | p50 / p95 de avance (ms) | RSS máximo muestreado / final (MiB) |

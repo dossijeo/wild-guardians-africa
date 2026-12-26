@@ -245,6 +245,53 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},18.16) && close(),"watch survived disabled acting");
     draw.clear();bank.shutdown();
 }
+static void idleLoop(const fs::path &path) {
+    ActorPackage data;
+    ActorUpload source;
+    std::string err;
+    check(readActorPackage(path, data, source, err), "Idle worker load");
+    std::vector<float> rest, closed;
+    if (path.stem() == "olderMale")
+        check(wild::acting::olderRest(data, source, rest, false), "Older worker relaxed arms");
+    const auto original = source.matrices.slices;
+    const auto bytes = source.matrices.bytes;
+    check(wild::acting::closeWorkerIdle(data, source, closed), "Missing idle loop correction");
+    check(bytes == source.matrices.bytes, "Idle palette grew");
+    constexpr size_t stride = 28 * 16;
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        const auto &slice = source.matrices.slices[i];
+        if (data.clips[i].name != "Idle") {
+            check(slice.data == original[i].data, "Idle affected another clip");
+            continue;
+        }
+        check(!std::memcmp(slice.data, original[i].data, 79 * stride * sizeof(float)),
+              "Idle changed the recovery target");
+        for (size_t j = 79; j <= 114; ++j) {
+            const size_t off = j * stride * sizeof(float);
+            check(!std::memcmp(slice.data + off, original[i].data + off, 32 * sizeof(float)) &&
+                  !std::memcmp(slice.data + off + 288 * sizeof(float),
+                               original[i].data + off + 288 * sizeof(float), 160 * sizeof(float)),
+                  "Idle moved hips or feet");
+        }
+        for (size_t j = 79; j < 114; ++j)
+            for (size_t bone = 2; bone < 18; ++bone) {
+                auto *m = closed.data() + j*stride + 16*bone;
+                for (int u = 0; u < 3; ++u)
+                    for (int v = u; v < 3; ++v) {
+                        float dot = 0;
+                        for (int k = 0; k < 3; ++k) dot += m[4*u+k]*m[4*v+k];
+                        check(std::abs(dot - (u==v ? 1.f : 0.f)) < .00004f, "Idle shear");
+                    }
+            }
+        for (size_t k = 32; k < 288; ++k) {
+            const float v0 = closed[stride+k] - closed[k];
+            const float v1 = closed[114*stride+k] - closed[113*stride+k];
+            check(closed[k] == closed[114*stride+k] && std::abs(v1-v0) < .0005f,
+                  "Idle wrap lost position or velocity");
+        }
+    }
+}
+
 static void olderFarmer(const fs::path &path) {
     ActorPackage data;
     ActorUpload source;
@@ -328,6 +375,8 @@ int main(int argc,char **argv) {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
+        for (const char *id : {"olderMale", "olderFemale", "youngMale", "youngFemale"})
+            idleLoop(fs::u8path(argv[3]).parent_path() / (std::string(id) + ".wga"));
         std::cout<<"Character acting OK\n";
         return 0;
     } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
