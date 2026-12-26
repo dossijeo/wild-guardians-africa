@@ -183,8 +183,10 @@ class UiPass {
         }
         return true;
     }
+    // Record world and UI in order into a single render pass and submission.
+    template <class Background>
     bool draw(WGPUTextureView target, unsigned width, unsigned height, const UiVertex *vertices,
-              std::size_t count) {
+              std::size_t count, Background &&background) {
         if (!device_ || !target || !width || !height || width > 8192 || height > 8192 ||
             (count && !vertices) || count > std::numeric_limits<std::uint32_t>::max() ||
             count > maxVertexBytes / sizeof(UiVertex))
@@ -218,6 +220,12 @@ class UiPass {
         if (!pass) {
             wgpuCommandEncoderRelease(encoder);
             return error("render pass creation failed");
+        }
+        if (!background(pass)) {
+            wgpuRenderPassEncoderEnd(pass);
+            wgpuRenderPassEncoderRelease(pass);
+            wgpuCommandEncoderRelease(encoder);
+            return error("background encoding failed");
         }
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
         for (unsigned i = 0; i < 4; i++)

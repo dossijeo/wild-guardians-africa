@@ -1,6 +1,7 @@
 #pragma once
 #include "campaign-core.h"
 #include <array>
+#include <algorithm>
 #include <atomic>
 #include <utility>
 #include <cstddef>
@@ -165,8 +166,8 @@ class NativeSolver {
         return ok;
     }
     // Phases are copied into caller storage; no allocations or JSON each step.
-    bool step(const Handle *handles, std::size_t count, double elapsed, unsigned budget,
-              int *phases) noexcept {
+    bool step(const Handle *handles, std::size_t count, double elapsed, unsigned budget, int *phases,
+              double *results = nullptr) noexcept {
         if (closed_ || !handles || !phases || !count || count > slots_.size())
             return false;
         std::array<Slot *, 128> accepted{};
@@ -191,6 +192,8 @@ class NativeSolver {
             return false;
         for (std::size_t i = 0; i < count; ++i) {
             phases[i] = static_cast<int>(result[4 * i]);
+            if (results)
+                std::copy_n(result + 4 * i, 4, results + 4 * i);
             accepted[i]->ready = true;
         }
         return true;
@@ -215,6 +218,11 @@ class NativeSolver {
             return {};
         const auto *p = wg_exit(s->driver, acceptedX, acceptedZ);
         return p ? Exit{p, n} : Exit{};
+    }
+    // -1 means unavailable or invalid handle, matching wg_retains.
+    int retains(Handle h, double dt) noexcept {
+        auto *s = slot(h);
+        return s && s->active && s->ready ? wg_retains(s->driver, dt) : -1;
     }
     bool reset(Handle h) noexcept {
         auto *s = slot(h);

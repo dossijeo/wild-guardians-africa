@@ -7,7 +7,9 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
-for (const f of ['index.html', 'hud.mjs', 'hud.wgu', 'wild-webgpu.js', 'wild-webgpu.wasm'])
+for (const f
+         of ['index.html', 'hud.mjs', 'hud.wgu', 'sky-day.rgba', 'sky-night.rgba', 'wild-webgpu.js',
+             'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
 for (const f
          of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
@@ -157,7 +159,21 @@ async function run() {
     console.log('graphics', await result.textContent());
     if (await result.getAttribute('data-status') !== 'pass')
       throw Error('graphics: ' + await result.textContent());
-    if (process.env.WILD_HUD_PNG) await page.locator('#wild').screenshot({path: process.env.WILD_HUD_PNG});
+    if (process.env.WILD_HUD_PNG) {
+      const file = process.env.WILD_HUD_PNG;
+      await page.locator('#wild').screenshot({path: file});
+      // Match the native world-render-test checkSky cameras for visual comparison.
+      for (const [label, yaw, time] of [['day', .5, 0], ['night', .5, 420], ['yaw', .85, 0]]) {
+        await page.evaluate(async ([angle, t]) => {
+          const {hud, check} = window.presentation;
+          const pitch = .12;
+          hud.view(-Math.sin(angle)*Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle)*Math.cos(pitch));
+          await check({day: 1, time: t, money: 1250}, 640, 360);
+        }, [yaw, time]);
+        await page.locator('#wild').screenshot({path: file + '.' + label + '.png'});
+      }
+      await page.evaluate(() => window.presentation.hud.view(-.47, .20, -.86));
+    }
     console.log('campaign', await page.evaluate(night));
     if (await result.getAttribute('data-status') !== 'pass' || errors.length)
       throw Error('graphics validation: ' + errors.join(';'));

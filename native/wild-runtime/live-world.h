@@ -1,5 +1,6 @@
 #pragma once
 #include "world-controls.h"
+#include "world-scene.h"
 #include "gameplay-music-inbox.h"
 #include "village-acting.h"
 #include "world-items-json.h"
@@ -685,14 +686,7 @@ class LiveWorld {
         game.plants = int(placed.at("plants").size());
         frame.items.resize(units);
         populatePlacedWorld(frame, placed);
-        const double t = game.time;
-        frame.night = t >= 300       ? float(1 - std::exp(-(t - 300) * 2.4))
-                      : game.day > 1 ? float(std::exp(-t * 2.4))
-                                     : 0;
-        if (frame.night < .0001f)
-            frame.night = 0;
-        if (frame.night > .9999f)
-            frame.night = 1;
+        frame.night = wild::worldNight(game.time, game.day);
     }
     void receive(Campaign &game, WorldFrame &frame, WorldControls &controls, const Json &j) {
         receiveImpl(game, frame, controls, j, false);

@@ -41,11 +41,30 @@ async function render() {
         hash=Math.imul(hash^rgba[i],16777619);
       }
       if(colored<1500)return reject(Error('HUD is empty'));
-      resolve({colored,hash});
+      // Only sample the right edge below the header. No world geometry is drawn yet.
+      image.width=64; image.height=64;
+      ctx.drawImage(canvas,w-64,Math.floor(h*.55),64,64,0,0,64,64);
+      const sky=ctx.getImageData(0,0,64,64).data;
+      let patch=0,light=0;
+      for(let i=0;i<sky.length;i+=4){
+        patch=Math.imul(patch^sky[i]^sky[i+1]<<8^sky[i+2]<<16,16777619);
+        light+=sky[i]+sky[i+1]+sky[i+2];
+      }
+      resolve({colored,hash,patch,light:Math.round(light/12288)});
     }));
   }
   const state={day:1,time:0,money:1250};
+  const before=await check(state,1280,720);
+  if(!await hud.loadSky())throw Error('Sky cancelled');
   const first=await check(state,1280,720);
+  const updated=await check({...state,money:875},1280,720);
+  if(first.hash===updated.hash||first.patch!==updated.patch)throw Error('HUD composition failed');
+  hud.view(.78,.20,.63);
+  const turned=await check(state,1280,720);
+  hud.view(-.47,.20,-.86);
+  const night=await check({...state,time:420},1280,720);
+  if(before.patch===first.patch||first.patch===turned.patch||first.patch===night.patch||
+     first.light<=night.light)throw Error('Sky day/night/view mismatch '+JSON.stringify({before,first,turned,night}));
   const portrait=await check(state,390,844);
   await check(state,740,360,true);
   const restored=await check(state,1280,720);
@@ -58,7 +77,7 @@ async function render() {
     if(error)throw error;
     return hud.submitted;
   }};
-  return {format:bgra?'bgra8unorm':'rgba8unorm', adapter:adapter.info?.architecture, pixels,first,portrait};
+  return {format:bgra?'bgra8unorm':'rgba8unorm', adapter:adapter.info?.architecture, pixels,first,portrait,turned,night};
 }
 render().then(data=>{ output.value=JSON.stringify(data); output.dataset.status='pass'; })
   .catch(e=>{ output.value=e.message; output.dataset.status='error'; console.error(e); });

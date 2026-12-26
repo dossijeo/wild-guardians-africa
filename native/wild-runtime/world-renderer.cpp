@@ -3,6 +3,8 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "sky-pipeline.h"
+#include "world-scene.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
@@ -131,7 +133,7 @@ Matrix multiply(const Matrix &a, const Matrix &b) {
                 c.x[x * 4 + y] += a.x[k * 4 + y] * b.x[x * 4 + k];
     return c;
 }
-constexpr float worldHalfFov = 20.f * 3.14159265f / 180.f;
+using wild::worldHalfFov;
 Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
     // The reveal looks up. Gameplay input retains its own orbit limits.
     float pitch = std::clamp(c.pitch, -1.50f, 1.48f), distance = std::clamp(c.distance, 2.f, 300.f);
@@ -1218,20 +1220,13 @@ bool WorldRenderer::Impl::pipelines() {
                   *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     if (fullVS && skyPS && terrainVS && terrainPS && propVS && virtualVS && propPS && waterPS && sunPS && shadowVS &&
         shadowPS && screenPS) {
-        SDL_GPUColorTargetDescription out{};
-        out.format = format;
-        SDL_GPUGraphicsPipelineCreateInfo p{};
-        p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-        p.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-        p.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-        p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        p.target_info.color_target_descriptions = &out;
-        p.target_info.num_color_targets = 1;
-        p.target_info.has_depth_stencil_target = true;
-        p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+        auto backdrop = wild::sky::description(format);
+        auto &out = backdrop.color;
+        auto &p = backdrop.info;
         p.vertex_shader = fullVS;
         p.fragment_shader = skyPS;
         sky = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        p.rasterizer_state.enable_depth_clip = false; // Preserve terrain and object state.
         SDL_GPUVertexBufferDescription gv{};
         gv.slot = 0;
         gv.pitch = sizeof(GroundVertex);
@@ -3022,6 +3017,11 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     V3 eye, forward;
     Matrix vp = cameraMatrix(cam, float(w) / h, eye, forward);
+    wild::WorldScene scene{};
+    if (!wild::setWorldView(scene, forward.x, forward.y, forward.z, w, h)) {
+        error = "Invalid world view";
+        return false;
+    }
     auto &visible = p.visibleInstances;
     visible.clear();
     visible.reserve(p.instanceCapacity);
@@ -3154,19 +3154,6 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     const float palettes[6][3] = {{.74f, .72f, .60f}, {.67f, .75f, .69f}, {.65f, .73f, .68f},
                                   {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};
-    struct Scene {
-        float eyeNight[4], visual[4], fog[4], bounds[4], lamps[48], sunVP[16], footprints[12][4];
-        float viewForward[4], viewRight[4], viewUp[4], fluidOffset[4];
-    } scene{};
-    const V3 right = unit(cross(forward, {0, 1, 0})), up = cross(right, forward);
-    auto axis = [](float *dst, V3 v, float scale) {
-        dst[0] = v.x * scale;
-        dst[1] = v.y * scale;
-        dst[2] = v.z * scale;
-    };
-    axis(scene.viewForward, forward, 1);
-    axis(scene.viewRight, right, std::tan(worldHalfFov) * float(w) / h);
-    axis(scene.viewUp, up, std::tan(worldHalfFov));
     // world-atmosphere.js waterSeed, before conversion to float.
     scene.fluidOffset[0] = (p.waterSeed % 1031u) * .031f;
     scene.fluidOffset[1] = ((p.waterSeed >> 12) % 937u) * .037f;

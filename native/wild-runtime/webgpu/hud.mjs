@@ -9,12 +9,47 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   if (!module._wildOpen(bgra)) throw Error('HUD initialization failed');
   let closed = false, pending = 0, submitted = 0;
   let day, time, money, width, height, english;
+  let fx = -.47, fy = .20, fz = -.86;
+  let loading = false;
+  function refresh() {
+    if (!closed && width && !pending) pending = requestAnimationFrame(paint);
+  }
   function paint() {
     pending = 0;
-    if (!module._wildDraw(width, height, day, time, money, english)) throw Error('HUD draw failed');
+    if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz))
+      throw Error('HUD draw failed');
     ++submitted;
   }
   return {
+    // The test may start or rotate the view before the panoramas arrive.
+    // Upload once and request a repaint without requesting a campaign tick.
+    async loadSky() {
+      if (closed || loading) throw Error('Sky already requested or HUD closed');
+      loading = true;
+      const size = 2048 * 1024 * 4;
+      const base = module._wildReserve(2 * size);
+      if (!base) throw Error('Cannot reserve panorama staging');
+      const names = ['sky-day.rgba', 'sky-night.rgba'];
+      for (let i = 0; i < names.length; ++i) {
+        const response = await fetch(new URL(names[i], import.meta.url));
+        if (!response.ok) throw Error('Sky HTTP ' + response.status);
+        const data = await response.arrayBuffer();
+        if (closed) return false;
+        if (data.byteLength !== size) throw Error('Invalid panorama size');
+        module.HEAPU8.set(new Uint8Array(data), base + i * size);
+      }
+      if (!module._wildSky()) throw Error('Sky initialization failed');
+      refresh();
+      return true;
+    },
+    view(x, y, z) {
+      if (closed || !Number.isFinite(Math.hypot(x, y, z)) || Math.hypot(x, z) < 1e-5)
+        throw Error('Invalid camera direction');
+      fx = x;
+      fy = y;
+      fz = z;
+      refresh();
+    },
     get submitted() {
       return submitted;
     },
@@ -32,7 +67,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       width = w;
       height = h;
       english = !!en;
-      if (!pending) pending = requestAnimationFrame(paint);
+      refresh();
     },
     close() {
       if (closed) return;

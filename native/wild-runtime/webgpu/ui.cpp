@@ -1,6 +1,8 @@
 #include "../wild-ui.h"
 #include "../hud-header.h"
 #include "ui-pass.h"
+#include "sky-pass.h"
+#include "../world-scene.h"
 #include "shaders.h"
 #include <emscripten/emscripten.h>
 #include <emscripten/html5_webgpu.h>
@@ -8,9 +10,12 @@
 #include <memory>
 
 namespace {
+constexpr unsigned panoramaSize = 2048 * 1024 * 4;
 struct Screen {
     WildUI ui;
     wild::webgpu::UiPass pass;
+    wild::webgpu::SkyPass sky;
+    bool skyReady = false;
     WGPUDevice device = nullptr;
     WGPUSurface surface = nullptr;
     WGPUTextureFormat format{};
@@ -34,7 +39,8 @@ struct Screen {
         wgpuInstanceRelease(instance);
         return surface != nullptr;
     }
-    bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n) {
+    bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n,
+                const wild::WorldScene *scene = nullptr) {
         if (!w || !h || w > 8192 || h > 8192)
             return false;
         if (w != width || h != height) {
@@ -54,13 +60,16 @@ struct Screen {
         if (!next.texture)
             return false;
         auto target = wgpuTextureCreateView(next.texture, nullptr);
-        bool drawn = target && pass.draw(target, w, h, v, n);
+        bool drawn = target && pass.draw(target, w, h, v, n, [&](WGPURenderPassEncoder encoder) {
+            return !scene || !skyReady || sky.encode(encoder, *scene);
+        });
         if (target)
             wgpuTextureViewRelease(target);
         wgpuTextureRelease(next.texture);
         return drawn;
     }
     ~Screen() {
+        sky.release();
         pass.release();
         if (surface)
             wgpuSurfaceRelease(surface);
@@ -77,7 +86,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     upload.reset();
     bytes = 0;
-    if (screen || n < 20 || n > 100u * 1024 * 1024)
+    if ((screen && (screen->skyReady || n != 2 * panoramaSize)) || n < 20 || n > 100u * 1024 * 1024)
         return nullptr;
     upload.reset(new (std::nothrow) uint8_t[n]);
     if (upload)
@@ -103,15 +112,27 @@ EMSCRIPTEN_KEEPALIVE int wildOpen(int bgra) {
     screen = std::move(s);
     return 1;
 }
+EMSCRIPTEN_KEEPALIVE int wildSky() {
+    if (!screen || screen->skyReady || !upload || bytes != 2 * panoramaSize)
+        return 0;
+    auto data = std::move(upload);
+    screen->skyReady = screen->sky.init(screen->device, screen->format, skyVertex, skyFragment, data.get(),
+                                        data.get() + panoramaSize);
+    return screen->skyReady;
+}
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
-                                  int english) {
+                                  int english, float x, float y, float z) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
         !std::isfinite(time))
         return 0;
+    wild::WorldScene scene{};
+    if (!wild::setWorldView(scene, x, y, z, width, height))
+        return 0;
+    scene.eyeNight[3] = wild::worldNight(time, day);
     auto &ui = screen->ui;
     ui.begin();
     drawHudHeader(ui, width, height, day, time, money, english != 0);
-    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size());
+    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene);
 }
 EMSCRIPTEN_KEEPALIVE void wildClose() {
     upload.reset();

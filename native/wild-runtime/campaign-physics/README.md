@@ -20,6 +20,21 @@ Remove-Item Env:WG_EXPORT_CAMPAIGN_IMPACT
 
 La exportación es opcional, rechaza sobrescrituras y se reserva al ejecutable de prueba. Incluye la posición final y la duración nativas solo como referencia para las comprobaciones del anfitrión. La prueba ejecuta dos ciclos con distintos presupuestos de pasos y frecuencias de lectura de la paleta. Comprueba el agotamiento del presupuesto, rechaza la repetición del mismo golpe y un reloj que retrocede, y comprueba que al reiniciar desaparezca la postura anterior.
 
+## Comparación del mismo impacto con C++ de escritorio
+
+La captura es una herramienta de validación. Usa el motor de un paquete de campaña de desarrollo y una copia de un guardado con una incursión y un blanco válido. El directorio de destino del archivo debe existir y el archivo debe ser nuevo.
+
+```powershell
+cmake --build "$native" --config Release --target wild-solver-replay
+& "$app/engine/node.exe" campaign-physics/record-night.cjs "$app/engine" "$app/motion-packs" "$snapshot" "$trace"
+if ($LASTEXITCODE) { throw "No se pudo capturar el contacto" }
+& "$native/bin/Release/wild-solver-replay.exe" "$app/motion-packs" "$trace"
+```
+
+El primer comando de ejecución envuelve al proveedor WASM en una copia temporal del paquete. Comprueba que el punto de conexión aparece exactamente una vez y falla si cambia. El registro v1 contiene eventos en orden, identificadores lógicos, datos de contacto, alturas capturadas después de rellenar cada bloque, obstáculos y respuestas. El proceso de juego normal no registra ni lee estos archivos.
+
+La segunda ejecución usa C++ directamente, sin Node ni WASM. Comprueba cada fase, las vistas de pose disponibles, las respuestas de retención y la liberación de identificadores. Informa de las desviaciones de posición para su revisión. Esta comparación cubre el tramo de física observado hasta que termina el impacto. Las decisiones de campaña y navegación proceden de la captura. La aplicación de escritorio aún necesita el anfitrión de reglas.
+
 ## Incursión en campaña sin dibujante
 
 Con `$web` apuntando a la raíz del proyecto que suministra los recursos y las reglas de campaña, y con el ejecutable ordinario de comparación ya construido, se puede crear otra carpeta de pruebas desde el mismo directorio.
