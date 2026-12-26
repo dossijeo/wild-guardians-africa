@@ -1,0 +1,42 @@
+# Wild Virtual Geometry
+
+El módulo C++17 construye jerarquías de triángulos y selecciona sus mallas visibles en SDL_GPU. La biblioteca de CPU funciona sin ventana, simulación ni dependencia de SDL. El host aporta los datos, los materiales y el artefacto compilado para el backend.
+
+## Construcción
+
+Desde este directorio se puede compilar y probar la biblioteca de CPU por separado.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Con `-DWILD_GEOMETRY_GPU=ON` se añade el selector y su ejecutable de prueba. Se necesita el paquete compartido SDL3 3.4. La aplicación Windows ya lo incluye. CMake descarga [meshoptimizer v1.3](https://github.com/zeux/meshoptimizer/tree/v1.3) con una suma SHA-256 fijada. Para compilar sin red se puede pasar `-DFETCHCONTENT_SOURCE_DIR_MESHOPTIMIZER=/ruta/a/meshoptimizer-1.3`. Debe incluir `demo/clusterlod.h`. El paquete del juego lleva la [licencia MIT](https://github.com/zeux/meshoptimizer/blob/v1.3/LICENSE.md) en `licenses/meshoptimizer.txt`.
+
+## Datos y simplificación
+
+Cada llamada a `build` recibe un grupo de triángulos con el mismo material, posiciones float3 e índices uint32. Los atributos ponderados siguen a la posición. Se pueden proteger discontinuidades de UV y bloquear vértices de borde. Se mantienen los vértices originales para que los materiales y las interpolaciones sigan usando la misma representación.
+
+[clusterlod](https://github.com/zeux/meshoptimizer/blob/v1.3/demo/clusterlod.h) agrupa meshlets de hasta 128 triángulos, bloquea las fronteras entre grupos, simplifica y vuelve a particionar. El índice de cada grupo enlaza con las sustituciones de menor detalle. Los errores y las esferas que gobiernan las transiciones se comparten entre los dos lados de cada sustitución. La esfera que usa el frustum se ajusta por separado a los triángulos del meshlet.
+
+Para un error absoluto `e`, escala máxima `s`, distancia a la esfera `d` y focal en píxeles `f`, se estima `e × s × f / max(d, 0.0001)`. Se dibuja un meshlet cuando su error cabe en la tolerancia y el de su sustitución la supera. Esta estimación depende de la cámara y de la resolución. No acota las diferencias de color de una textura con transparencia.
+
+## Residencia
+
+Las páginas agrupan los índices y registros que deben cambiar juntos. Las raíces van primero, seguidas de refinamientos en orden inverso de construcción. `residentPages` calcula cuántas caben en un presupuesto en bytes. El presupuesto excluye vértices y memoria temporal. `pack` genera una nueva tabla compacta y conserva la representación gruesa donde falta un refinamiento. Un presupuesto inferior al conjunto raíz produce un error. El host puede preparar el siguiente conjunto fuera del hilo de render y publicar la tabla junto con sus índices cuando termine la subida.
+
+El adaptador WGL genera paquetes WVG1 durante el build. Contienen el directorio, las referencias a refinamientos y los datos de las páginas. El mundo precarga los paquetes de su bioma, aldea y objetos compartidos. El terreno se genera por sector con el contorno bloqueado. La subida incremental comparte el plan de recursos del renderizador. Actualmente se mantienen residentes todas las páginas del mundo cargado. La selección de páginas bajo presión está disponible en la biblioteca de CPU, sin un servicio de lectura de disco por demanda en segundo plano.
+
+## Ejecución GPU
+
+1. Crear el pipeline con el binario de `../shaders/geometry.hlsl` y el nombre de entrada del formato de destino. El código de la aplicación Windows usa DXBC directo de FXC. El target `wild-shaders-geometry` del proyecto de shaders usa SDL_shadercross y Tint para generar los demás artefactos desde la misma fuente.
+2. Subir los registros de 64 bytes y, para instancias, la transformación de 32 bytes descrita en `selection.h`. Usar buffers con `COMPUTE_STORAGE_READ`. El buffer de transformaciones necesita además `GRAPHICS_STORAGE_READ` si se consulta en el vertex shader. Los lotes sin instancias se expresan en coordenadas mundiales.
+3. Pasar una matriz columna mayor con profundidad de 0 a 1 y la focal vertical en píxeles. Llamar a `record` después de la subida y antes del pase gráfico. El selector recicla buffers para los argumentos y los índices de instancia. El límite temporal cubre una versión lógica de ambos buffers. SDL puede mantener copias en vuelo.
+4. Vincular el buffer de índices del objeto y su material. En lotes instanciados se consume `instanceIndices()` como atributo uint32 con frecuencia de instancia. `draw` envía los comandos del lote. La pasada de sombras puede reutilizar la porción inicial de índices originales para proyectar también objetos fuera de cámara.
+
+Los grupos de trabajo escriben intervalos independientes, sin contador global, lectura de vuelta ni espera de CPU. Los argumentos de 20 bytes siguen [SDL_GPUIndexedIndirectDrawCommand](https://wiki.libsdl.org/SDL3/SDL_GPUIndexedIndirectDrawCommand). La compactación usa `first_instance` y atributos de instancia. No depende del valor de `SV_InstanceID`, del ancho de una wave ni de mesh shaders. Con Vulkan se debe mantener habilitado `drawIndirectFirstInstance` en la [creación del dispositivo](https://wiki.libsdl.org/SDL3/SDL_CreateGPUDeviceWithProperties). Las vinculaciones siguen las [convenciones de SDL para compute](https://wiki.libsdl.org/SDL3/SDL_CreateGPUComputePipeline).
+
+## Validación
+
+`wild-geometry-test` comprueba topología, orientación, error proyectado, cobertura de las esferas y presupuestos. `wild-world-geometry-pack-test` comprueba el empaquetado. `wild-geometry-gpu-test direct3d12 archivo.runtime.dxbc` y `wild-geometry-gpu-test vulkan archivo.spv` leen los comandos en una prueba aislada para verificar la selección, el descarte fuera de cámara, el orden estable y los lotes de tamaño irregular. La generación de MSL y WGSL no implica ejecución en Metal o WebGPU.
