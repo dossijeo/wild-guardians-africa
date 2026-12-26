@@ -636,6 +636,20 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
         auto &controls = RaidViewProbe::controlsFor(view);
         const auto before = view.impactStats();
         const int day = RaidViewProbe::campaignDay(view);
+        const auto requested = [](const char *name) {
+            const char *value = std::getenv(name);
+            return value && std::string_view(value) == "1";
+        };
+        const bool threaded = campaignFrames && requested("WG_NATIVE_THREAD_CLOCK");
+        const bool stall = requested("WG_RAID_STALL");
+        if (stall && (!threaded || frameProfile))
+            throw std::runtime_error("Draw stall requires a separate threaded run");
+        if (threaded) {
+            if (!RaidViewProbe::session(view).validationStatus() || !controls.live.paused)
+                throw std::runtime_error("Campaign session did not start paused on the owner thread");
+            controls.action = "pause";
+            RaidViewProbe::sendAction(view);
+        }
         double previous = RaidViewProbe::campaignTime(view);
         unsigned advances = 0, seen = 0, returned = 0, sent = 0;
         unsigned overlap = 0;
@@ -681,6 +695,16 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                 if ((active | ordinary) != 3 || (active & returned) || stats.entered)
                     throw std::runtime_error("Missing actor or stale body in framed pair");
                 seen |= active;
+                if (active == 3 && !overlap && stall) {
+                    const auto first = RaidViewProbe::session(view).validationStatus().value().clock.inputs;
+                    SDL_Delay(300);
+                    const auto last = RaidViewProbe::session(view).validationStatus().value().clock.inputs;
+                    if (last.count <= first.count || last.consumed <= first.consumed)
+                        throw std::runtime_error("Campaign did not advance while draw was stalled");
+                    std::printf("RAID_THREAD stall_ms=300 receipts=%llu advanced=%.6f\n",
+                                static_cast<unsigned long long>(last.count - first.count),
+                                last.consumed - first.consumed);
+                }
                 if (active == 3)
                     ++overlap;
                 returned |= seen & ordinary;

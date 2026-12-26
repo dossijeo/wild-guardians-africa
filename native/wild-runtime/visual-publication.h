@@ -5,6 +5,10 @@
 #include <string>
 #include <utility>
 
+namespace wild::campaign {
+struct FrameBody;
+}
+
 // Single producer; reader retains at most one returned Pair. Only visual
 // snapshots belong here: ordered commands, events and errors need another lane.
 class VisualPublication {
@@ -12,6 +16,7 @@ class VisualPublication {
     struct Snapshot {
         std::uint64_t session, sequence;
         std::string payload;
+        std::shared_ptr<const wild::campaign::FrameBody> body{};
     };
     struct Pair {
         std::uint64_t session;
@@ -29,11 +34,13 @@ class VisualPublication {
         lastSequence_ = 0;
         return true;
     }
-    bool publish(std::uint64_t session, std::uint64_t sequence, std::string payload) {
+    bool publish(std::uint64_t session, std::uint64_t sequence, std::string payload,
+                 std::shared_ptr<const wild::campaign::FrameBody> body = {}) {
         std::lock_guard<std::mutex> lock(mu_);
         if (!open_ || session != session_ || !sequence || sequence <= lastSequence_)
             return false;
-        auto item = std::make_shared<const Snapshot>(Snapshot{session, sequence, std::move(payload)});
+        auto item = std::make_shared<const Snapshot>(
+            Snapshot{session, sequence, std::move(payload), std::move(body)});
         auto previous = current_ ? current_->latest : nullptr;
         current_ = std::make_shared<const Pair>(Pair{session, std::move(previous), std::move(item)});
         lastSequence_ = sequence;

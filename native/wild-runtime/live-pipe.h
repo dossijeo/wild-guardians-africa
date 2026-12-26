@@ -48,6 +48,14 @@ class LivePipe {
         return dir && *dir;
     }
     bool framed() const noexcept { return framed_; }
+    // Called only by SessionOwner, on the thread that drained this reply.
+    // Publish before the next request can recycle the reader's binary storage.
+    std::shared_ptr<const wild::campaign::FrameBody> captureFrame(const nlohmann::json &reply) {
+        if (!framed_ || reply.contains("error"))
+            return {};
+        decodeFrame(reply);
+        return frames.publish();
+    }
 #endif
     LivePipe() = default;
     LivePipe(const LivePipe &) = delete;

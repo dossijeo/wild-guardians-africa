@@ -82,6 +82,41 @@ Al terminar una recuperación, el campo opcional `impactOwners.exits` describe l
 
 La prueba SDL de dos animales comprueba que ambos reciben sus posturas durante el mismo intervalo, que se conserva su identidad y que vuelven al muestreo normal. Para comprobar el contacto físico se usa también `frames-test.cjs`. Sobre el mismo guardado, cursa los mismos dos ataques en los dos órdenes con dos segundos de separación. Comprueba tanto la pareja apartada como la que entra en contacto, y compara esta última con la simulación sin salida de posturas. El modo sin dibujo conserva su protocolo de líneas y nunca solicita la paleta. La versión instalada sigue sin activar este canal experimental.
 
+## Reloj autónomo con SDL3
+
+El objetivo opcional `wild-campaign-stage` usa las reglas, el WASM espacial y los datos de una misma revisión Git de Wild Runtime. El proyecto puede estar en un checkout parcial. La carpeta web suministra las herramientas de compilación con el mismo `package-lock.json`. La revisión nativa incluye los recibos de consumo de tiempo de la autoridad. Una respuesta `advanceUnconfirmed` impide continuar en este modo. Calcular el tiempo consumido a partir del dibujo ocultaría ese fallo.
+
+En un build configurado para Windows, con los directorios del ejemplo anterior y el solver compilado, ejecutar desde `native/wild-runtime` en una consola de prueba nueva.
+
+```powershell
+cmake -S . -B "$native" "-DWILD_CAMPAIGN_WASM_DIR=$wasm"
+cmake --build "$native" --config Release --target wild-campaign-stage wild-raid-view-test
+$stage = Join-Path $native 'campaign-stage'
+$bin = Join-Path $native 'bin/Release'
+node campaign-physics/repeated-hit.cjs "$stage/campaign.cjs" "$stage" "$bin/motion-packs" "$native/raid-motion.json"
+$env:WG_CAMPAIGN_ENGINE = $stage
+$env:WG_CAMPAIGN_PHYSICS = $stage
+$env:WG_MOTION_PACKS = "$bin/motion-packs"
+$env:SDL_AUDIO_DRIVER = 'dummy'
+$env:WG_NATIVE_TUTORIAL = '0'
+$env:WG_NATIVE_IMPACTS = '0'
+$env:WG_NATIVE_THREAD_PAUSED = '1'
+$env:WG_NATIVE_THREAD_CLOCK = '1'
+$env:WG_RAID_IMPACT_PAIR = '1'
+$env:WG_RAID_STALL = '1'
+& "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+$env:WG_RAID_STALL = '0'
+$env:WG_RAID_FRAME_TRACE = Join-Path ([System.IO.Path]::GetTempPath()) ("owner-" + [guid]::NewGuid() + ".csv")
+& "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+node trace-summary.cjs "$env:WG_RAID_FRAME_TRACE"
+```
+
+El directorio `campaign-stage` contiene seis recursos y un manifiesto de tamaños y SHA-256. El ejecutable de prueba aporta Node y los bancos. El paquete instalado en `engine` se conserva. El empaquetador rechaza dependencias de Three.js y Rapier en el grafo, verifica el binario del solver y genera el manifiesto sin rutas locales.
+
+Solo el hilo de sesión lee el transporte. Consume una vez la parte binaria de cada respuesta antes de que pueda reutilizarse el lector, incluso cuando la entrega de efectos necesita reintentarse. La publicación visual empareja el estado con sus matrices inmutables. Una vista posterior puede reemplazar a otra. Las transiciones de salida se comparten durante un máximo de 300 ms de campaña y se descartan al cambiar de especie, desaparecer el actor o empezar otra caída. El historial admite hasta 256 salidas y el consumidor reconoce cada una por identidad. Las poses vacías no requieren reservar una vista binaria. Aún se copian las matrices al formato del dibujante.
+
+La primera prueba SDL suspende el dibujo 300 ms cuando ambos cuerpos están activos. Exige avance del contador de recibos y del tiempo consumido. La segunda mide otra ejecución desde el mismo guardado hasta la contratación. La prueba de golpes sucesivos exige dos marcas de impacto distintas sobre la misma bestia, rechazo de un objetivo inválido y avance tras la recuperación.
+
 ## Paso compartido de los cuerpos dinámicos
 
 El anfitrión admite los golpes antes de entregar juntos los actores activos a Wild Physics. Cada uno conserva su hora de entrada, su terreno y su postura. La llamada acumula la deuda de simulación y consume primero los pasos más antiguos. Antes de integrar cada paso de 1/60 s, los actores que van a avanzar juntos en caída o rodadura se comparan por sus cajas envolventes. Entre partes de actores diferentes se aproximan los volúmenes por cápsulas orientadas. Los contactos aplican impulsos normales y de rozamiento con respuesta angular. La separación se corrige con velocidad limitada para conservar las articulaciones. Después actúan las restricciones habituales del terreno y las articulaciones.

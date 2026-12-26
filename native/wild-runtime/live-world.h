@@ -32,6 +32,25 @@ class LiveWorld {
     using Json = nlohmann::json;
     std::unique_ptr<LivePipe> pipe = std::make_unique<LivePipe>();
     AsyncStart<LivePipe> starter;
+#ifdef WILD_RAID_VIEW_TEST
+    bool threadedFrames_ = false;
+    std::shared_ptr<const wild::campaign::FrameBody> projectedBody_;
+    std::vector<wild::campaign::ExitView> projectedExits_;
+    void acceptBody(std::shared_ptr<const wild::campaign::FrameBody> body) {
+        // A short recovery tail can span several publications. Consume
+        // each immutable exit once, even when intermediate views were skipped.
+        projectedExits_.clear();
+        if (body) {
+            for (const auto &exit : body->exits) {
+                if (projectedBody_ && std::find(projectedBody_->exits.begin(),
+                        projectedBody_->exits.end(), exit) != projectedBody_->exits.end())
+                    continue;
+                projectedExits_.push_back(*exit);
+            }
+        }
+        projectedBody_ = std::move(body);
+    }
+#endif
     bool startingPipe = false, applicationSuspended = false;
     Json startRequest;
     Uint64 requestNs = 0, dispatchNs = 0;
@@ -508,13 +527,22 @@ class LiveWorld {
 #ifdef WILD_RAID_VIEW_TEST
             // The navigation owner may shorten a physical displacement. Use
             // the accepted XZ and only the vertical origin from the solver.
-            if (pipe->framed() && !actor.sampleId && actor.id.rfind("animal-", 0) == 0) {
-                auto *pose = pipe->frames.find(actor.id);
-                if (!pose)
-                    continue;
-                actor.y = static_cast<float>(pose->origin[1]);
-                actor.yaw = 0;
-                actor.bones = std::move(pose->bones);
+            if (!actor.sampleId && actor.id.rfind("animal-", 0) == 0) {
+                if (threadedFrames_) {
+                    const auto *pose = projectedBody_ ? projectedBody_->find(actor.id) : nullptr;
+                    if (!pose)
+                        continue;
+                    actor.y = static_cast<float>(pose->origin[1]);
+                    actor.yaw = 0;
+                    actor.bones = pose->bones;
+                } else if (pipe->framed()) {
+                    auto *pose = pipe->frames.find(actor.id);
+                    if (!pose)
+                        continue;
+                    actor.y = static_cast<float>(pose->origin[1]);
+                    actor.yaw = 0;
+                    actor.bones = std::move(pose->bones);
+                }
             }
 #endif
             for (const auto &pose : j.at("palettes")) {
@@ -798,6 +826,8 @@ class LiveWorld {
 #endif
 #ifdef WILD_RAID_VIEW_TEST
     std::vector<wild::campaign::ExitView> takeCampaignExits() {
+        if (threadedFrames_)
+            return std::exchange(projectedExits_, {});
         if (!pipe || !pipe->framed())
             return {};
         return pipe->frames.takeExits();
@@ -847,6 +877,13 @@ class LiveWorld {
             workerSpan = 0;
             countVillageUnits(frame);
         }
+#ifdef WILD_RAID_VIEW_TEST
+        if (threadedFrames_) {
+            if (session != projectedSession)
+                projectedBody_.reset();
+            acceptBody(view->latest->body);
+        }
+#endif
         receiveImpl(game, frame, controls, json, true);
         projectedSession = session;
         projectedSequence = view->latest->sequence;
@@ -902,6 +939,11 @@ class LiveWorld {
         water.reset();
     }
     void close() {
+#ifdef WILD_RAID_VIEW_TEST
+        threadedFrames_ = false;
+        projectedBody_.reset();
+        projectedExits_.clear();
+#endif
         score.reset();
         pendingMovie = 0;
         moviePlaying = false;
@@ -1062,7 +1104,8 @@ class LiveWorld {
 #endif
 #ifdef WILD_RAID_VIEW_TEST
                 if (LivePipe::useCampaignFrames()) {
-                    if (selection.threaded || !nativeAnimals || impactPlayback)
+                    threadedFrames_ = selection.threaded;
+                    if (!nativeAnimals || impactPlayback)
                         throw std::runtime_error("Campaign frames require one simulation owner");
                     request["traceImpact"] = 1;
                     request["impactMetadataOnly"] = 1;

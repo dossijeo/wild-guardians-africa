@@ -4,8 +4,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 async function main() {
-  if (process.argv.length !== 4) throw Error('Usage: node build-host.cjs <web-root> <new-output-dir>');
-  const root = fs.realpathSync(process.argv[2]);
+  if (![4,5].includes(process.argv.length)) throw Error('Usage: node build-host.cjs <web-root> <new-output-dir> [game-source-root]');
+  const tools = fs.realpathSync(process.argv[2]);
+  const root = process.argv[4] ? fs.realpathSync(process.argv[4]) : tools;
+  const modules = fs.realpathSync(path.join(tools, 'node_modules'));
+  if (tools !== root && !fs.readFileSync(path.join(root, 'package-lock.json'))
+      .equals(fs.readFileSync(path.join(tools, 'package-lock.json'))))
+    throw Error('Source and tool package-lock.json differ');
   const out = path.resolve(process.argv[3]);
   const runtime = fs.realpathSync(path.join(__dirname, '..'));
   const authority = fs.realpathSync(path.join(root, 'src/simulation/simulation-authority.js'));
@@ -13,7 +18,7 @@ async function main() {
     ['./worker-beast-physics.js', 'driver.mjs'],
     ['./guardian-origin-query.js','guardian-origin.mjs']
   ]);
-  const esbuild = require(path.join(root, 'node_modules/esbuild'));
+  const esbuild = require(path.join(modules, 'esbuild'));
   const files = ['src/world/wild-engine/spatial-savanna.wasm', 'public/content/destruction.json',
     'public/content/worker-center-templates.json'];
   for (const f of files) fs.accessSync(path.join(root, f), fs.constants.R_OK);
@@ -27,7 +32,7 @@ async function main() {
     });
   }};
   const result = await esbuild.build({entryPoints: [path.join(runtime, 'live-engine.mjs')],
-    bundle: true, alias: {game: root}, absWorkingDir: root, metafile: true,
+    bundle: true, alias: {game: root}, absWorkingDir: root, nodePaths: [modules], metafile: true,
     platform: 'node', target: 'node20', format: 'cjs',
     define: {'import.meta.env': '{"DEV":false}', 'import.meta.url': '"file:///campaign.cjs"',
       '__WILD_ACTORS__': 'false', '__WILD_CAMPAIGN_PHYSICS__': 'true'}, loader: {'.wasm': 'empty'},
@@ -35,6 +40,11 @@ async function main() {
     outfile: path.join(out, 'campaign.cjs'), write: false});
   const inputs = Object.keys(result.metafile.inputs).filter(p => !p.startsWith('<'));
   const normalized = inputs.map(p => ({name: p, real: fs.realpathSync(path.resolve(root, p))}));
+  for (const {real} of normalized) {
+    if (![root, modules, runtime].some(dir => real.startsWith(dir + path.sep)) ||
+        (real.split(path.sep).includes('node_modules') && !real.startsWith(modules + path.sep)))
+      throw Error('Input outside selected campaign sources: ' + real);
+  }
   const entry = Object.values(result.metafile.outputs).find(o => o.entryPoint);
   if (!entry || !entry.bytes || redirects.size!==ports.size) throw Error('Incomplete campaign build');
   const bytes = Object.fromEntries(Object.entries(entry.inputs).map(([name,value])=>[name,value.bytesInOutput]));

@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <utility>
 
 // Construct and call every method on the session's dedicated owner thread.
 // Transport must expose nonblocking send(string), poll(string&) and bounded close().
@@ -44,6 +46,8 @@ template <class Transport> class SessionOwner {
     // Before any normal command, on the transport owner thread only.
     bool startCampaign(const Json &request) {
         checkThread();
+        if (startupCaptureFailed_)
+            throw std::runtime_error("start frame capture failed");
         if (startupDone_)
             return true;
         if (!startupSent_) {
@@ -58,6 +62,12 @@ template <class Transport> class SessionOwner {
             if (!transport_.poll(raw))
                 return false;
             startupReply_ = Json::parse(raw);
+            try {
+                startupBody_ = capture(*startupReply_);
+            } catch (...) {
+                startupCaptureFailed_ = true;
+                throw;
+            }
         }
         if (!startupReply_->is_object())
             throw std::runtime_error("invalid start response");
@@ -70,13 +80,17 @@ template <class Transport> class SessionOwner {
         if (startupReply_->contains("error"))
             throw std::runtime_error(startupReply_->at("error").get<std::string>());
         Json view = std::move(*startupReply_);
-        if (!publishView(view))
+        if (!publishView(view, startupBody_))
             throw std::runtime_error("start visual rejected");
         startupReply_.reset();
+        startupBody_.reset();
         startupDone_ = true;
         return true;
     }
-    InputTotals inputTotals() const { checkThread(); return inputTotals_; }
+    InputTotals inputTotals() const {
+        checkThread();
+        return inputTotals_;
+    }
     bool boundaryBlocked() const {
         checkThread();
         return clock_.boundaryBlocked();
@@ -98,9 +112,11 @@ template <class Transport> class SessionOwner {
                 clock_.faulted() || state_ == State::Unknown,
                 clock_.backlog(),
                 clock_.pending() && action_ == "advance" ? sentSeconds_ : 0,
-                clock_.speed(), inputTotals_
+                clock_.speed(),
+                inputTotals_
 #ifdef WILD_VALIDATE_THREAD_CLOCK
-                , saveQueuedDuringAdvance_
+                ,
+                saveQueuedDuringAdvance_
 #endif
         };
     }
@@ -245,6 +261,7 @@ template <class Transport> class SessionOwner {
                     return;
                 raw_ = std::move(raw);
                 local_ = Json::parse(raw_);
+                localBody_ = capture(*local_);
                 flush();
             }
         } catch (...) {
@@ -317,8 +334,8 @@ template <class Transport> class SessionOwner {
             const bool fullAdvance = !bad && action_ == "advance" && applied == sentSeconds_ &&
                                      local_->contains("advanceAck") &&
                                      !local_->at("advanceAck").contains("inputStopReason");
-            auto status = effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *effectReply,
-                                          fullAdvance);
+            auto status =
+                effects_.submit(session_, sequence_ + 1, effectIdentity_, action_, *effectReply, fullAdvance);
             if (status == ResponseEffects::Status::full)
                 return;
             if (status != ResponseEffects::Status::accepted) {
@@ -346,12 +363,14 @@ template <class Transport> class SessionOwner {
             local_.reset();
             raw_.clear();
             if (!bad && action_ == "tutorialGuide") {
+                localBody_.reset();
                 clock_.completeCommand();
             } else if (!bad) {
-                if (!publishView(view)) {
+                if (!publishView(view, localBody_)) {
                     unknown();
                     return;
                 }
+                localBody_.reset();
                 if (action_ == "advance") {
                     clock_.completeAdvance(applied);
                     ++inputTotals_.count;
@@ -441,11 +460,22 @@ template <class Transport> class SessionOwner {
                reply.at("pauses").is_array() && reply.at("pauses").empty() && reply.contains("result") &&
                reply.at("result").is_null() && reply.contains("raid") && reply.at("raid") == false;
     }
-    bool publishView(Json &view) {
+    template <class T, class = void> struct HasCapture : std::false_type {};
+    template <class T>
+    struct HasCapture<T,
+                      std::void_t<decltype(std::declval<T &>().captureFrame(std::declval<const Json &>()))>>
+        : std::true_type {};
+    std::shared_ptr<const wild::campaign::FrameBody> capture(const Json &reply) {
+        if constexpr (HasCapture<Transport>::value)
+            return transport_.captureFrame(reply);
+        else
+            return {};
+    }
+    bool publishView(Json &view, std::shared_ptr<const wild::campaign::FrameBody> body = {}) {
         for (auto field : {"save", "cues", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
             view.erase(field);
-        return visual_.publish(session_, sequence_, view.dump());
+        return visual_.publish(session_, sequence_, view.dump(), std::move(body));
     }
     static bool validCommand(const Json &j) {
         if (!j.is_object() || !j.contains("action") || !j.at("action").is_string() || j.dump().size() > 8192)
@@ -505,7 +535,8 @@ template <class Transport> class SessionOwner {
                 continue;
             if (a == "wall" && (k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
                 continue;
-            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair") && k == "targetId")
+            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair") &&
+                k == "targetId")
                 continue;
             if ((a == "tutorialDismiss" || a == "tutorialSkip") &&
                 (k == "messageId" || k == "variant" || k == "automatic" || k == "narrating"))
@@ -557,6 +588,7 @@ template <class Transport> class SessionOwner {
         state_ = State::Closed;
     }
     void unknown() {
+        localBody_.reset();
         pausedResidue_ = false;
         hiringBoundaryDay_.reset();
         failed_ = true;
@@ -568,8 +600,9 @@ template <class Transport> class SessionOwner {
     Transport &transport_;
     VisualPublication &visual_;
     ResponseEffects &effects_;
-    bool startupSent_ = false, startupDone_ = false;
+    bool startupSent_ = false, startupDone_ = false, startupCaptureFailed_ = false;
     std::optional<Json> startupReply_;
+    std::shared_ptr<const wild::campaign::FrameBody> startupBody_, localBody_;
     uint64_t session_, sequence_ = 0, requestId_ = 0;
     std::thread::id owner_;
     SessionClock clock_;
