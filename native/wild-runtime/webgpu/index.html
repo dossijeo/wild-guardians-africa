@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Wild Renderer · WebGPU validation</title>
+<canvas id="wild" width="320" height="180"></canvas><output id="result">Starting…</output>
+<script src="wild-webgpu.js"></script>
+<script type="module">
+const output = document.querySelector('#result');
+async function render() {
+  const adapter = await navigator.gpu?.requestAdapter();
+  if (!adapter) throw Error('WebGPU unavailable');
+  const device = await adapter.requestDevice();
+  const module = await createWildGpu({preinitializedWebGPUDevice: device});
+  device.pushErrorScope('validation');
+  const bgra = navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm';
+  const submitted = module._wildDraw(bgra);
+  const image = document.createElement('canvas');
+  image.width = 320;
+  image.height = 180;
+  const ctx = image.getContext('2d');
+  ctx.drawImage(document.querySelector('#wild'), 0, 0);
+  await device.queue.onSubmittedWorkDone();
+  const error = await device.popErrorScope();
+  if (error || !submitted) throw error ?? Error('Frame rejected');
+  // Opaque atlas texel, translucent texel and a clear pixel outside the quad.
+  const pixels = [[80,50],[240,50],[5,5]].map(([x,y])=>Array.from(ctx.getImageData(x,y,1,1).data));
+  const expected = [[238,174,79],[31,99,81],[16,24,32]];
+  if (expected.some((rgb,i)=>rgb.some((n,c)=>Math.abs(n-pixels[i][c])>2)))
+    throw Error('Unexpected framebuffer '+JSON.stringify(pixels));
+  return {format:bgra?'bgra8unorm':'rgba8unorm', adapter:adapter.info?.architecture, pixels};
+}
+render().then(data=>{ output.value=JSON.stringify(data); output.dataset.status='pass'; })
+  .catch(e=>{ output.value=e.message; output.dataset.status='error'; console.error(e); });
+</script></html>

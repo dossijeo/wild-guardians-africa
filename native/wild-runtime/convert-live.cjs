@@ -23,7 +23,7 @@ const files=['src/world/wild-engine/spatial-savanna.wasm','public/content/destru
  'public/content/guardian/ragdoll-fallback/falls.bin'];
 for(const id of require('./actors-clips.cjs').animals)
  files.push('public/content/character-preview/'+id+'/preview.glb');
-const result=esbuild.buildSync({entryPoints:[path.join(__dirname,'live-engine.mjs')],bundle:true,
+const result=esbuild.buildSync({entryPoints:[path.join(__dirname,'live-node.mjs')],bundle:true,
  alias:{game:sourceRoot,...(wild?{'three/addons/libs/meshopt_decoder.module.js':'meshoptimizer/decoder'}:{})},absWorkingDir:root,metafile:true,platform:'node',target:'node20',format:'cjs',
  define:{'import.meta.env':'{"DEV":false}','import.meta.url':'"file:///campaign.cjs"','__WILD_ACTORS__':wild?'true':'false'},
  loader:{'.wasm':'empty'},logOverride:{'empty-import-meta':'silent'},outfile:code,

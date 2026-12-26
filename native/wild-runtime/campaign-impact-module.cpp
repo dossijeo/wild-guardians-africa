@@ -1,4 +1,4 @@
-// Wasm boundary for the headless campaign driver. Each instance owns one
+// Native and Wasm boundary for the headless campaign driver. Each instance owns one
 // workspace. Data is supplied only on admission, terrain change or strike.
 // No callbacks, canvas, scene graph, renderer clock or per-tick JSON.
 #include "motion/campaign-impact.h"
@@ -7,14 +7,13 @@
 #include "physics/terrain-detail.h"
 #include "physics/pair-world.h"
 #include <utility>
-#include <emscripten/emscripten.h>
+#include "campaign-physics/campaign-core.h"
 #include <array>
 #include <memory>
 #include <limits>
 #include <cmath>
 
 using namespace wild;
-namespace {
 constexpr unsigned samples = 49 * 49;
 struct Driver {
     std::array<char, 8192> input;
@@ -25,6 +24,7 @@ struct Driver {
     std::vector<std::unique_ptr<float[]>> pages;
     std::vector<physics::TerrainTile> terrain;
     std::vector<physics::ContactBox> obstacles;
+    std::filesystem::path motionPath = std::filesystem::u8path("/motion");
     std::uint64_t id = 0;
     bool valid = false;
     std::array<double, 3> origin{};
@@ -38,8 +38,7 @@ struct Driver {
                    : std::numeric_limits<double>::quiet_NaN();
     }
 };
-} // namespace
-#define WG extern "C" EMSCRIPTEN_KEEPALIVE
+#define WG WG_API
 WG Driver *wg_create() noexcept {
     try {
         return new Driver{};
@@ -48,6 +47,13 @@ WG Driver *wg_create() noexcept {
     }
 }
 WG void wg_destroy(Driver *d) noexcept { delete d; }
+WG int wg_set_motion_path(Driver *d, const char *path) noexcept try {
+    if (!d || d->id || !path || !*path) return 0;
+    auto next = std::filesystem::u8path(path);
+    if (!std::filesystem::is_directory(next)) return 0;
+    d->player.reset(); d->assets.reset(); d->motionPath = std::move(next); d->valid = false;
+    return 1;
+} catch (...) { return 0; }
 WG char *wg_input(Driver *d, unsigned bytes) noexcept {
     return d && bytes && bytes <= d->input.size() ? d->input.data() : nullptr;
 }
@@ -101,7 +107,7 @@ WG int wg_start(Driver *d, unsigned bytes, double source, double since) noexcept
         !motion::readLiveHit(row, animal.state.id, hit) || source < hit.key)
         return 0;
     if (!d->assets || d->assets->motion->asset.species != animal.species) {
-        const std::filesystem::path packs("/motion");
+        const auto &packs = d->motionPath;
         auto motionData = std::make_shared<const motion::AnimalMotion>(packs, std::string(animal.species));
         auto assets = std::make_unique<motion::ImpactAssets>(packs, std::move(motionData));
         auto player = std::make_unique<motion::CampaignImpact>(*assets);
@@ -152,7 +158,9 @@ namespace {
 // consumed outside the call that submitted them. Only the script boundary
 // knows about handles; the contact pass sees the same rigs as the solver.
 constexpr unsigned groupLimit = 128;
+#if defined(__EMSCRIPTEN__)
 static_assert(sizeof(Driver *) == sizeof(std::uint32_t));
+#endif
 struct StepGroup {
     unsigned submitted = 0;
     std::array<Driver *, groupLimit> actors{};

@@ -1,15 +1,14 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include "ui-vertex.h"
 #include <cstdint>
 #include <cstring>
 #include <vector>
 
 // Positions are in swapchain pixels, UVs in atlas coordinates. Negative U
 // draws an untextured rectangle. Straight-alpha RGBA, in painter's order.
-struct UiVertex {
-    float x, y, u, v, r, g, b, a, u0, v0, u1, v1;
-};
+
 
 class UiRenderer {
   public:

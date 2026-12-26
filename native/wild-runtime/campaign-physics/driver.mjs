@@ -2,9 +2,7 @@
 import {bindPoses, captureExit} from './frames.mjs';
 // The authority retains spell validation, the clock and logical footprints.
 // Only C++ advances the physical state. No model or rig is built in JS.
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {platform} from './platform-node.mjs';
 import {guardianImpactTime} from 'game/src/simulation/guardian-timing.js';
 import {bindCamera} from './camera.mjs';
 import {prepareTerrain} from './terrain.mjs';
@@ -40,8 +38,9 @@ function remember(record, a, time) {
     } else row.path = a.path == null ? null : (record.empty ??= []);
 }
 
+const encoder = new TextEncoder();
 function input(m, handle, row) {
-    const bytes = Buffer.from(JSON.stringify(row));
+    const bytes = encoder.encode(JSON.stringify(row));
     const ptr = m._wg_input(handle, bytes.length);
     if (!ptr) throw Error('Unsupported impact record');
     m.HEAPU8.set(bytes, ptr);
@@ -63,16 +62,14 @@ export async function createWorkerBeastPhysics(game, nav, {
             pending.add(a.id);
         }
     }
-    const {WG_CAMPAIGN_PHYSICS, WG_MOTION_PACKS} = process.env;
-    if (!WG_CAMPAIGN_PHYSICS || !WG_MOTION_PACKS) throw Error('Missing campaign physics paths');
-    const url = pathToFileURL(resolve(WG_CAMPAIGN_PHYSICS, 'wild-campaign-physics.mjs'));
-    const {default: createModule} = await import(url.href);
-    const m = await createModule();
+    const env = await platform();
+    const m = env.module;
     m.FS.mkdir('/motion');
     const installed = new Set();
     function install(name) {
         if (installed.has(name)) return;
-        m.FS.writeFile('/motion/' + name, readFileSync(resolve(WG_MOTION_PACKS, name)));
+        // Each platform hands over a buffer once. MEMFS can retain the bytes directly.
+        m.FS.writeFile('/motion/' + name, env.read(name), {canOwn: true});
         installed.add(name);
     }
     const entries = new Map(), registry = new Map();
@@ -210,7 +207,7 @@ export async function createWorkerBeastPhysics(game, nav, {
                 record.poseTime = now;
                 if (phase === 5) {
                     if (releasePoses) captureExit(m, record, now);
-                    if (process.env.WG_CAMPAIGN_PAIR_TRACE === "1") {
+                    if (env.trace) {
                         const ptr = m._wg_pair_stats();
                         const totals = new Float64Array(m.HEAPU8.buffer, ptr, 5);
                         console.error("PAIR_STATS", JSON.stringify(Array.from(totals)));
@@ -224,7 +221,7 @@ export async function createWorkerBeastPhysics(game, nav, {
         }
     };
     const releaseCamera = bindCamera(m);
-    const releasePoses = process.env.WG_CAMPAIGN_FRAMES === "1" ? bindPoses(m, entries) : null;
+    const releasePoses = env.frames ? bindPoses(m, entries) : null;
     function dispose() {
         if (closed) return;
         closed = true;

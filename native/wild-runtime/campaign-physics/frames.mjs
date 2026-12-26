@@ -48,10 +48,10 @@ function pose(row, elapsed, service) {
 // Only one command can be outstanding. Each actor has its own solver and
 // storage. Take views after all palette requests (the WASM heap can grow),
 // drain synchronously before the next mutation, never queue borrowed data.
-const header = Buffer.alloc(12);
-header.write('WGP1', 0, 'ascii');
+
 const chunks = [];
-export function writeFrame(reply, writeAll) {
+const encoder = new TextEncoder();
+export function encodeFrame(reply) {
   chunks.length = 0;
   let total = 0;
   // These rows belong only to the outgoing view, never to the saved game.
@@ -74,17 +74,23 @@ export function writeFrame(reply, writeAll) {
       total += bytes.length;
     }
   }
-  const json = Buffer.from(JSON.stringify(reply), 'utf8');
+  const json = encoder.encode(JSON.stringify(reply));
   if (!json.length || json.length > MAX_JSON) throw RangeError('Campaign frame JSON exceeds limit');
-  header.writeUInt32LE(json.length, 4);
-  header.writeUInt32LE(total, 8);
-  writeAll(header);
-  writeAll(json);
+  const frame = new Uint8Array(12 + json.length + total);
+  const header = new DataView(frame.buffer);
+  header.setUint32(0, 0x57475031, false); // WGP1
+  header.setUint32(4,json.length,true); header.setUint32(8,total,true);
+  frame.set(json,12);
+  let offset=12+json.length;
   for (const {origin, matrices, matrixBytes} of chunks) {
     const heap = binding.module.HEAPU8;
-    writeAll(heap.subarray(origin, origin + 24));
-    writeAll(heap.subarray(matrices, matrices + matrixBytes));
+    frame.set(heap.subarray(origin,origin+24),offset); offset+=24;
+    frame.set(heap.subarray(matrices,matrices+matrixBytes),offset); offset+=matrixBytes;
   }
-  for (const {id} of reply.impactOwners?.exits ?? []) writeAll(binding.exits.get(id).bytes);
+  for (const {id} of reply.impactOwners?.exits ?? []) {
+    const bytes=binding.exits.get(id).bytes;frame.set(bytes,offset);offset+=bytes.length;
+  }
   binding?.exits.clear();
+  return frame.buffer;
 }
+export function writeFrame(reply, writeAll) { writeAll(new Uint8Array(encodeFrame(reply))); }

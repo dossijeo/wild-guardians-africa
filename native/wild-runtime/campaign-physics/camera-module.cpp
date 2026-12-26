@@ -2,14 +2,14 @@
 // output only until the next call. The module handles one authority at a time.
 #include "camera.h"
 #include <algorithm>
-#include <emscripten/emscripten.h>
+#include "campaign-core.h"
 
 namespace {
 wild::camera::View view;
 double data[25 + 64 * 4];
 } // namespace
 
-#define WG extern "C" EMSCRIPTEN_KEEPALIVE
+#define WG WG_API
 WG double *wg_camera_data() noexcept { return data; }
 WG int wg_camera_open(unsigned count) noexcept { return count <= 64 && view.open(data, count); }
 WG double wg_camera_right_x() noexcept { return view.rightX(); }

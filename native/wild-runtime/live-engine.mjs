@@ -1,9 +1,4 @@
-// The same production authority drives this headless host and the browser
-// worker. All input is serialized on one pipe; only confirmed poses leave it.
-import {readFileSync, readSync, writeSync} from 'node:fs';
-import {join} from 'node:path';
-import {StringDecoder} from 'node:string_decoder';
-import {randomUUID} from 'node:crypto';
+// Rules and confirmed views are shared by the desktop and browser hosts.
 import {createSimulationAuthority} from 'game/src/simulation/simulation-authority.js';
 import {executeWithDrawClock} from 'game/src/simulation/advance-draw-clock-boundary.js';
 import {prepareFreshWorkerBootstrapFromOptions} from 'game/src/simulation/fresh-worker-bootstrap.js';
@@ -14,7 +9,6 @@ import {RECOVERY_EXIT_SECONDS} from 'game/src/simulation/worker-recovery.js';
 import workforce from 'game/public/content/worker-actions.json';
 import {BALANCE as balance} from 'game/src/simulation/balance.js';
 import villages from 'game/public/content/villages.json';
-import {ANIMAL_ACTIONS} from 'game/src/simulation/animal-actions-data.js';
 import {defenseView,defenseCommand,defenseCues} from './defense.mjs';
 import {musicPublication} from './music-facts.mjs';
 import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
@@ -33,31 +27,15 @@ const {workerPose,animalPose,decodeCharacterPreview,confirmedPalettes} =
  (typeof __WILD_CAMPAIGN_PHYSICS__ !== 'undefined' && __WILD_CAMPAIGN_PHYSICS__)
  ? require('./campaign-physics/clips.mjs') : require('./reference-poses.mjs');
 
-// The simulation may request only its own immutable local physics data.
-const allowed=new Set(['/content/worker-center-templates.json','/content/destruction.json',
- '/content/guardian/recovery/recovery.json','/content/guardian/recovery/recovery.bin',
- '/content/guardian/ragdoll-fallback/falls.json','/content/guardian/ragdoll-fallback/falls.bin']);
-const rigs=new Map(['warthog','lion','rhino','buffalo','hyena'].map(species=>[ANIMAL_ACTIONS.animals[species].url,species]));
-const decoded=new Map();
-globalThis.fetch=async name=>{
- const species=rigs.get(name);
- if(species){
-  if(!decodeCharacterPreview)throw Error('Character preview unavailable in headless authority');
-  if(!decoded.has(species)){
-   const bytes=readFileSync(join(__dirname,'content','character-preview',species,'preview.glb'));
-   decoded.set(species,decodeCharacterPreview(bytes));
-  }
-  return new Response(await decoded.get(species));
- }
- if(!allowed.has(name))throw Error('Missing local simulation resource: '+String(name).slice(0,128));
- return new Response(readFileSync(join(__dirname,name)));
-};
+export function openCampaign(platform) {
+const {randomUUID,readPreview,loadSpatial}=platform;
+platform.installResources?.(decodeCharacterPreview);
 const session=randomUUID();
 // Eliminated by esbuild in the ordinary host. The experimental projection
 // reads only the same local immutable preview resources as the authority.
 const wildActors=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__);
 const projection=(typeof __WILD_ACTORS__ !== 'undefined' && __WILD_ACTORS__) ? require('./actors/live-projection.mjs').createLiveProjection({
- readPreview:species=>readFileSync(join(__dirname,'content','character-preview',species,'preview.glb')),
+ readPreview,
  decoder:require('meshoptimizer/decoder').MeshoptDecoder
 }) : {actors:referenceActors,confirmedPalettes};
 const profiles=['youngMale','youngFemale','olderMale','olderFemale'];
@@ -105,7 +83,7 @@ function referenceActors(s){
 }
 async function begin(snapshot){
  if(authority)throw Error('A session already exists');
- const wasm=new WebAssembly.Module(readFileSync(join(__dirname,'spatial-savanna.wasm')));
+ const wasm=await loadSpatial();
  const state=JSON.parse(snapshot);
  if(Object.hasOwn(state,'villageBonds')){
   village.reset(state.villageBonds);
@@ -398,51 +376,5 @@ async function submit(input){
   ...(musicEvents&&action!=='tutorialGuide'?{music:musicPublication(game,confirmedEvents,sequence,action==='start')}:{ }),
   ...(harvestAudio.length?{harvestAudio}:{}),...(sowAudio.length?{sowAudio}:{}),...(waterAudio.length?{waterAudio}:{}),cues:defenseCues(confirmedEvents,game),...(action==='tutorialGuide'?{guide:{toolKind:input.toolKind,sequence:reply.sequence,target:reply.value??null,...(reply.rejection?{rejection:reply.rejection}:{})}}:{})});
 }
-// SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
-// expects overlapped handles. Only this dedicated child blocks between commands.
-const writeFrame=(typeof __WILD_CAMPAIGN_PHYSICS__ !== 'undefined' && __WILD_CAMPAIGN_PHYSICS__ &&
- process.env.WG_CAMPAIGN_FRAMES==='1') ? require('./campaign-physics/frames.mjs').writeFrame : null;
-function publish(result){
- if(writeFrame)return writeFrame(result,writeAll);
- writeAll(Buffer.from(JSON.stringify(result)+'\n'));
+return {submit,close:()=>authority?.dispose()};
 }
-function writeAll(payload){
- for(let offset=0;offset<payload.length;){
-  const count=writeSync(1,payload,offset,Math.min(payload.length-offset,32768));
-  if(!count)throw Error('Closed campaign output');
-  offset+=count;
- }
-}
-// Sample the headless child only, after the synchronous reply is drained.
-// Diagnostics stay outside the pose stream and never initiate a collection.
-const nightProfile=process.env.WG_NIGHT_PROFILE==='1';
-let sampledRows=0,replyCount=0;
-function sampleHost(action,reply){
- const rows=reply.impactOwners?.rows.length??0;
- if(++replyCount%32===0||rows!==sampledRows||action!=='advance'||reply.hiring){
-  const sample={seq:replyCount,elapsed:reply.elapsed,rows,...process.memoryUsage()};
-  writeSync(2,'NIGHT_MEMORY '+JSON.stringify(sample)+'\n');
- }
- sampledRows=rows;
-}
-async function main(){
- const chunk=Buffer.alloc(32768), decoder=new StringDecoder('utf8');
- let line='';
- for(;;){
-  const count=readSync(0,chunk,0,chunk.length,null);
-  if(!count)return;
-  line+=decoder.write(chunk.subarray(0,count));
-  if(line.length>96*1024*1024)throw Error('Excessive session request');
-  for(let index;(index=line.indexOf('\n'))>=0;){
-   const command=JSON.parse(line.slice(0,index));
-   line=line.slice(index+1);
-   const reply=await submit(command);
-   publish(reply);
-   if(nightProfile)sampleHost(command.action,reply);
-  }
- }
-}
-main().catch(error=>{
- publish({error:String(error?.message||error).slice(0,512)});
- process.exitCode=1;
-}).finally(()=>authority?.dispose());

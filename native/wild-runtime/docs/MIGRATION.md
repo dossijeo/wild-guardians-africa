@@ -2,6 +2,12 @@
 
 La migración incluye el juego completo. El tutorial y el sonido forman parte de la entrega jugable. La instrumentación y la cobertura de catálogo por sí solas no bastan.
 
+## Prioridad activa · retirada de Node y salida WebGPU
+
+1. Compartir la autoridad de campaña entre anfitriones. Ejecutar el mismo guardado con y sin dibujo y exigir avance confirmado, recuperación, guardado y reanudación. En navegador usar un worker de módulo con C++/WASM. En escritorio conectar directamente el núcleo C++ con el estado de campaña y aislar las reglas que todavía precisan JavaScript. Retirar el proceso hijo solo tras validar las reglas y la persistencia sin él. Medir memoria privada conjunta, picos y tiempo entre cuadros antes de eliminar el camino anterior.
+2. Compartir las descripciones públicas de SDL_GPU y las entradas HLSL. Mantener el dibujo de Windows sobre SDL3 y D3D12. En navegador traducir los descriptores a WebGPU en C++, reutilizar WGSL generado y validar estado, texturas, poses e iluminación sobre el mismo contenido. Seguir desde la [prueba de interfaz](../webgpu/README.md) hacia recursos persistentes, atlas, HUD y escena 3D. Conservar la estética de SDL3.
+3. Separar los estados de preparación gráfica del avance lógico. Medir el tiempo de arranque, la residencia y la cadencia con partidas representativas. Los scripts de conversión y pruebas solo intervienen al construir o validar. La retirada de Node en el juego tiene prioridad sobre sustituir esas herramientas.
+
 | Orden | Responsable inicial | Resultado verificable |
 | --- | --- | --- |
 | 11 · Medición | Astra, Terra 3 y 4 | Tiempos de sesión real. Ampliar a primera incursión, espera de GPU, memoria y reloj. |

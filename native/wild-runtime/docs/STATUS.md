@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**176 · Campaña web sin Node y primer dibujo desde SDL_GPU.** Se separaron el anfitrión de escritorio y el worker de navegador de la misma autoridad. Edge 159 ejecutó dos guardados de incursión con WASM para entorno worker, sin Node, Three ni Rapier en el juego. En ambas partidas lanzó un ataque, confirmó el avance y las poses WGP1, observó la recuperación, guardó, llegó a contratación y repitió desde el guardado en un segundo worker. Día 8 a 9, 46 984 bytes de poses y 130/94 órdenes. Día 1 a 2, 45 616 bytes y 187/152 órdenes. El paquete web descarga 22 archivos de movimiento (5 505 236 bytes) al comenzar. Hay que medir la residencia y la latencia.
+
+El [adaptador de WebGPU](../webgpu/README.md) compilado con Emscripten 3.1.64 usa el descriptor de la UI SDL3 y el WGSL generado desde HLSL. En Edge sobre Turing, BGRA8, las dos pasadas dieron los valores esperados en muestras opaca (238,174,79), semitransparente (31,99,81) y exterior (16,24,32). Prueba de dibujo aislada con textura sintética. Quedan el atlas, las actualizaciones continuas, la escena 3D y la presentación de los estados de campaña.
+
+Windows pasó 15/15 controles, la apertura omitida hasta el tutorial en D3D12 con audio virtual y la noche 8 con reanudación. La biblioteca C++ nativa de física y cámara procesó una entrada real de impacto y la recuperación en terreno plano sin Node ni WASM. El ejecutable de escritorio aún inicia Node para las reglas. Node también interviene en construcción y pruebas. Sin medición nueva de memoria ni de tirones.
+
 **175 · Medición de la aplicación completa.** El modo `--smoke-night` importa una copia temporal de una partida y usa los controles normales hasta la contratación. En Windows, ejecutar `tools/measure-night.ps1 -Executable <exe> -Snapshot <partida> -Destination <directorio nuevo>` con PowerShell 7. El guion mide el intervalo entre envíos de cuadros durante la incursión y muestrea memoria cada 250 ms desde el arranque hasta la salida, con audio virtual.
 
 Una pasada por variante del mismo guardado del día 8 a velocidad 5, sin lanzar ataques, D3D12 a 1280 × 720 en GTX 1660, dio los siguientes resultados. El pico conjunto usa la suma de memoria privada de ambos procesos en cada muestra. El conjunto residente del hijo es una métrica distinta.

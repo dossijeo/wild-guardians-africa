@@ -7,6 +7,15 @@ if(WILD_CAMPAIGN_WASM_DIR)
             "${WILD_ASSET_ROOT}" "${WILD_CAMPAIGN_WASM_DIR}" "${CMAKE_BINARY_DIR}" "${CMAKE_COMMAND}"
     VERBATIM)
 
+  set(WILD_WEB_CAMPAIGN_DIR "" CACHE PATH "Fresh output directory for the standalone browser worker")
+  if(WILD_WEB_CAMPAIGN_DIR)
+    add_custom_target(wild-web-campaign
+      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-web.cjs"
+              "${WILD_ASSET_ROOT}" "${WILD_CAMPAIGN_WASM_DIR}/worker" "${WILD_MOTION_DIR}"
+              "${WILD_WEB_CAMPAIGN_DIR}" "${CMAKE_COMMAND}"
+      DEPENDS wild-motion-packs VERBATIM)
+  endif()
+
   # Reuse the complete native application and the same art, but never inherit
   # the legacy campaign or the local playback of a second physics simulation.
   get_target_property(app_sources wild-native SOURCES)
@@ -35,7 +44,29 @@ if(WILD_CAMPAIGN_WASM_DIR)
   endif()
 endif()
 
+add_library(wild-campaign-core STATIC EXCLUDE_FROM_ALL campaign-impact-module.cpp campaign-physics/camera-module.cpp)
+target_compile_features(wild-campaign-core PUBLIC cxx_std_17)
+target_link_libraries(wild-campaign-core PRIVATE wild-animation wild-physics)
+target_include_directories(wild-campaign-core PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}"
+  animation physics campaign-physics)
+add_dependencies(wild-campaign-core wild-motion-packs)
+
 if(BUILD_TESTING)
+  add_executable(wild-campaign-core-test campaign-physics/campaign-core-test.cpp)
+  target_include_directories(wild-campaign-core-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-campaign-core-test PRIVATE wild-campaign-core)
+  add_executable(wild-ui-pipeline-test ui-pipeline-test.cpp)
+  target_compile_features(wild-ui-pipeline-test PRIVATE cxx_std_17)
+  target_link_libraries(wild-ui-pipeline-test PRIVATE SDL3::SDL3-shared)
+  add_dependencies(wild-ui-pipeline-test wild-sdl)
+  foreach(name IN ITEMS campaign-core ui-pipeline)
+    set_target_properties(wild-${name}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+    if(MINGW)
+      target_link_options(wild-${name}-test PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+  endforeach()
+  add_test(NAME wild-campaign-core-test COMMAND wild-campaign-core-test "${WILD_MOTION_DIR}")
+  add_test(NAME wild-ui-pipeline-test COMMAND wild-ui-pipeline-test)
   foreach(name IN ITEMS campaign-exits animal-draw wgp-animal queue-limits)
     add_executable(wild-${name}-test ${name}-test.cpp)
     enable_native_animals(wild-${name}-test)

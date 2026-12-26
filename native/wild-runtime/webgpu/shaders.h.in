@@ -1,0 +1,3 @@
+#pragma once
+constexpr char vertexSource[] = R"wgsl(@vs_main@)wgsl";
+constexpr char fragmentSource[] = R"wgsl(@ps_main@)wgsl";

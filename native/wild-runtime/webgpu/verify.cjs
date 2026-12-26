@@ -1,0 +1,155 @@
+'use strict';
+// Developer-only integration test. Serve only whitelisted build files on loopback.
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const [graphics, simulation, snapshot, lib, channel = 'msedge'] = process.argv.slice(2);
+if (!snapshot)
+  throw Error(
+      'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
+const {chromium} = require(lib || 'playwright-core');
+const files = new Map([['/raid-motion.json', snapshot]]);
+for (const f of ['index.html', 'wild-webgpu.js', 'wild-webgpu.wasm'])
+  files.set('/' + f, path.join(graphics, f));
+for (const f
+         of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
+             'wild-campaign-physics.wasm', 'content/destruction.json', 'content/worker-center-templates.json',
+             ...require('../campaign-physics/web-resources.cjs').resources.map(n => 'motion-packs/' + n)])
+  files.set('/engine/' + f, path.join(simulation, f));
+for (const f of files.values()) fs.accessSync(f);
+const types = {
+  '.wasm': 'application/wasm',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.html': 'text/html',
+  '.json': 'application/json'
+};
+const server = http.createServer((req, res) => {
+  if (req.headers.host !== '127.0.0.1:' + server.address().port || !files.has(req.url)) {
+    if (req.url !== '/favicon.ico') console.error('Miss', req.url);
+    res.writeHead(req.url === '/favicon.ico' ? 204 : 404).end();
+    return;
+  }
+  const file = files.get(req.url);
+  res.writeHead(
+      200,
+      {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store'});
+  fs.createReadStream(file).pipe(res);
+});
+async function night() {
+  const snapshot = await (await fetch('/raid-motion.json')).text();
+  const open = () => new Worker('./engine/campaign-worker.mjs', {type: 'module'});
+  let worker = open();
+  let seq = 0, requestId = 0, bytes = 0, session;
+  async function send(command) {
+    const id = ++seq;
+    let timer;
+    const data = await new Promise((resolve, reject) => {
+                   timer = setTimeout(() => reject(Error('Timeout: ' + command.action)), 30000);
+                   worker.onerror = e => reject(Error(e.message + ' at ' + e.filename + ':' + e.lineno));
+                   worker.onmessage = e => resolve(e.data);
+                   worker.postMessage({id, command});
+                 }).finally(() => clearTimeout(timer));
+    if (data.id !== id || data.error) throw Error(command.action + ' ' + (data.error || 'invalid id'));
+    if (command.action === 'close') {
+      if (!data.closed) throw Error('close');
+      return;
+    }
+    const buf = data.frame, v = new DataView(buf), n = v.getUint32(4, true), b = v.getUint32(8, true);
+    if (v.getUint32(0, false) !== 0x57475031 || 12 + n + b !== buf.byteLength) throw Error('Invalid WGP1');
+    bytes += b;
+    const r = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, n)));
+    if (r.error) throw Error(r.error);
+    session ??= r.impactOwners.session;
+    if (!session || session !== r.impactOwners.session || r.impactOwners.seq !== id)
+      throw Error('session mismatch');
+    if (command.action === 'advance' &&
+        (r.advanceUnconfirmed || r.advanceAck?.requestId !== requestId ||
+         !(r.advanceAck.inputSecondsConsumed > 0 && r.advanceAck.inputSecondsConsumed <= command.seconds)))
+      throw Error('advance receipt');
+    return r;
+  }
+  try {
+    const start = await send({action: 'start', snapshot});
+    const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
+    if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
+    let r = await send({action: 'attack', targetId}), seen = false, released = false;
+    if (r.note) throw Error(r.note);
+    for (let i = 0; i < 100; i++) {
+      r = await send({action: 'advance', requestId: ++requestId, seconds: .25});
+      if (r.impactOwners.rows.some(a => a.id === targetId))
+        seen = true;
+      else if (seen) {
+        released = true;
+        break;
+      }
+    }
+    if (!released || !bytes) throw Error('impact incomplete');
+    const saved = await send({action: 'save'});
+    if (!saved.save || saved.elapsed !== r.elapsed) throw Error('invalid checkpoint');
+    async function finish(r) {
+      for (let i = 0; i < 1200 && !r.hiring; i++) {
+        if (r.result || r.pauses.length) throw Error('unexpected end');
+        const prev = r.elapsed;
+        r = await send({action: 'advance', requestId: ++requestId, seconds: 1});
+        if (r.elapsed <= prev) throw Error('clock stalled');
+      }
+      if (!r.hiring || r.raid || r.nights !== start.nights + 1 || r.day !== start.day + 1)
+        throw Error('no dawn');
+      await send({action: 'close'});
+      return r;
+    }
+    const original = await finish(r), commands = seq;
+    worker.terminate();
+    worker = open();
+    const previous = session;
+    seq = requestId = 0;
+    session = undefined;
+    const restored = await send({action: 'start', snapshot: saved.save});
+    if (previous === session) throw Error('reused session');
+    for (const key of ['day', 'nights', 'time', 'elapsed', 'money', 'energy', 'raid'])
+      if (JSON.stringify(restored[key]) !== JSON.stringify(saved[key])) throw Error('restore ' + key);
+    const resumed = await finish(restored);
+    if (resumed.day !== original.day || resumed.nights !== original.nights ||
+        resumed.result !== original.result)
+      throw Error('different outcome');
+    return {
+      targetId,
+      day: original.day,
+      nights: original.nights,
+      elapsed: original.elapsed,
+      bytes,
+      commands,
+      reopenedCommands: seq
+    };
+  } finally {
+    worker.terminate();
+  }
+}
+async function run() {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({channel, headless: true, timeout: 20000});
+    console.log('browser', browser.version());
+    const page = await browser.newPage(), errors = [];
+    page.on('console', m => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    page.on('pageerror', e => {
+      errors.push(e.message);
+      console.error(e);
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
+    const result = await page.waitForSelector('output[data-status]');
+    console.log('graphics', await result.textContent());
+    console.log('campaign', await page.evaluate(night));
+    if (await result.getAttribute('data-status') !== 'pass' || errors.length)
+      throw Error('graphics validation: ' + errors.join(';'));
+  } finally {
+    server.close();
+    await browser?.close();
+  }
+}
+run().catch(e => {
+  console.error(e);
+  process.exitCode = 1;
+});
