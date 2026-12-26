@@ -517,13 +517,13 @@ class LiveWorld {
                     actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
                     actor.blink = blinkAt(actor.faceTraits,elapsed);
                 if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
-                    const float effort = .5f+.5f*std::sin(actor.time*(3.f+2.f*actor.energy())+(actor.faceTraits&255)*.025f);
+                    const float effort = wild::acting::workEffort(actor);
                     if (h.raid && actor.clip == "run") {
                         actor.mouth = .36f+.20f*effort;
                         actor.smile = -.55f;
                     } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
                         actor.mouth = (.24f-.12f*actor.energy())*effort;
-                        actor.smile = -(.29f-.14f*actor.energy())*effort;
+                        actor.smile = wild::acting::effortSmile(actor,effort);
                     }
                 }
                 if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
@@ -615,7 +615,7 @@ class LiveWorld {
                 e.age = row.at(3); e.duration = row.at(4);
                 e.y = frame.heightAt(e.x, e.z);
                 if (acting && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
-                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age);
+                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,elapsed-e.age);
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));
             }

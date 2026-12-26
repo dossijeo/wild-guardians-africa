@@ -35,9 +35,16 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
     }
 }
 
+inline float workEffort(const WorldActor &p) noexcept {
+    return .5f+.5f*std::sin(p.time*(3.f+2.f*p.energy())+(p.faceTraits&255)*.025f);
+}
+inline float effortSmile(const WorldActor &p,float effort) noexcept {
+    return -(.29f-.14f*p.energy())*effort;
+}
+
 // One responsive face per published contact. No IK, gaze targeting of the
 // hands, new task clock, or attempt to infer delivery from a walk cycle.
-inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age) noexcept {
+inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,double started=0.) noexcept {
     const bool wet=kind=="splash", found=kind=="leaf", sow=kind=="seed", lift=kind=="lift";
     if (!(wet || found || sow || lift || kind=="soil") || !(age>=0 && age<.55f)) return;
     WorldActor *nearest=nullptr;
@@ -61,14 +68,18 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
     const bool deliberate=p.model=="olderFemale", brisk=p.model=="youngMale";
     const bool steady=p.model=="olderMale", curious=p.model=="youngFemale";
     const float pace=brisk ? 1.16f : curious ? 1.08f : deliberate ? .98f : 1.f;
+    // The marker origin stays fixed across frames, pauses and skipped views.
+    // Vary the recovery more than the initial reflex. Never retime the clip.
+    const float accent=float(std::sin(started*2.37+(p.faceTraits&255)*.025));
     const float t=(age-.052f*(1-p.energy()))*pace;
-    const float glance=beat(t,.015f,.12f,sow || deliberate ? .31f : .24f,.45f);
+    const float settle=t+.036f*accent*beat(t,.10f,.26f,.32f,.48f);
+    const float glance=beat(settle,.015f,.12f,sow || deliberate ? .31f : .24f,.45f);
     const float effort=beat(t,.035f,.138f,.165f,.37f);
-    const float release=lift || steady ? beat(t,.183f,.29f,.35f,.48f) :
-                                       beat(t,.145f,.268f,.29f,.48f);
+    const float release=lift || steady ? beat(settle,.183f,.29f,.35f,.48f) :
+                                       beat(settle,.145f,.268f,.29f,.48f);
     // Max/min composition is commutative across repeated markers.
     if (glance>0)
-        p.gazeY=std::min(p.gazeY,-(.17f+.19f*p.curiosity()+(curious?.08f:0.f))*glance);
+        p.gazeY=std::min(p.gazeY,-(.17f+.19f*p.curiosity()+(curious?.08f:0.f))*(1.f+.17f*accent)*glance);
     if (wet || sow) {
         if (wet) {
             // A fast protective squeeze and a slower reopening after the splash.
@@ -76,16 +87,22 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
             // The older man's spherical lids already cover the iris at ~0.65.
             // Keep a splash distinct from a full spontaneous blink.
             const float squeeze=steady ? .416f+.104f*(1-p.energy()) : .55f+.27f*(1-p.energy());
-            p.blink=std::max(p.blink,squeeze*flinch);
+            p.blink=std::max(p.blink,squeeze*(.85f+.15f*accent)*flinch);
         }
-        p.mouth=std::max(p.mouth,(wet?.16f:.09f)*release);
+        p.mouth=std::max(p.mouth,(wet?.16f:.09f)*(1.f-.35f*accent)*release);
     } else if (found) {
-        if (p.smile>=0)
-            p.smile=std::max(p.smile,(.18f+.21f*p.sociability())*beat(t,.11f,.29f,.34f,.48f));
-        p.mouth=std::max(p.mouth,(.14f+.14f*p.sociability())*release);
+        // Harvest already carries a negative effort smile. Release that
+        // baseline gradually, leaving stronger negative moods untouched.
+        const float base=effortSmile(p,workEffort(p));
+        if (p.smile>=base) {
+            const float joy=(.18f+.21f*p.sociability())*(1.f-.33f*accent);
+            const float see=beat(settle,.11f,.29f,.34f,.48f);
+            p.smile=std::max(p.smile,base+(joy-base)*see);
+        }
+        p.mouth=std::max(p.mouth,(.14f+.14f*p.sociability())*(1.f+.28f*accent)*release);
     } else {
-        p.blink=std::max(p.blink,lift ? .34f*beat(t,.045f,.16f,.24f,.41f) : .29f*effort);
-        p.mouth=std::max(p.mouth,(.32f-.12f*p.energy())*release);
+        p.blink=std::max(p.blink,(1.f+.22f*accent)*(lift ? .34f*beat(settle,.045f,.16f,.24f,.41f) : .29f*effort));
+        p.mouth=std::max(p.mouth,(.32f-.12f*p.energy())*(1.f-.21f*accent)*release);
     }
 }
 

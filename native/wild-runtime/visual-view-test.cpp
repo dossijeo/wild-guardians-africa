@@ -275,7 +275,17 @@ int main() {
         sample(36.1);
         check(!world.actors()[0].gazeY,"Fast play retained a contact");
         hud.speed=1;
+        grow["actors"][0][2]="harvest";
+        grow["village"]=J::array({J::array({"leaf",2,4,.31,.55})});
+        sample(36.2);
+        const float firstPick=world.actors()[0].smile;
+        check(firstPick>.10f,"Harvest effort masked the pick");
+        grow["emotions"]={{"worker-99",{0,0,220,0}}};
+        sample(36.3);
+        check(world.actors()[0].smile<-.5f,"Harvest erased concern");
+        grow.erase("emotions");
         grow.erase("village");
+        grow["actors"][0][2]="water";
         grow["gesture"]={{"kind","shield"},{"at",36.1},{"origin",nullptr},
                          {"contact",{{"x",2},{"z",3},{"y",2}}}};
         grow["raid"]=true;
