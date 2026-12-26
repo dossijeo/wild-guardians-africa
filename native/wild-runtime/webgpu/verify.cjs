@@ -8,7 +8,7 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -100,10 +100,16 @@ async function night() {
       i += n + 97 * 97;
     }
     if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
-    ground = null;
     const sunlit = await check(daytime, 1280, 720);
     if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
     if (window.captureGround) await window.captureGround('day');
+    const objects = ground.props.length / 7;
+    if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
+    ground = null;
+    const landscape = await check(daytime, 1280, 720);
+    if (objects && landscape.lower === sunlit.lower && landscape.patch === sunlit.patch)
+      throw Error('No visible instances in validation view');
+    if (window.captureGround) await window.captureGround('objects');
     let animated = 0;
     if (nearWater) {
       const {x, z, distance} = nearWater;
@@ -116,7 +122,7 @@ async function night() {
       hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
     }
     const initialPixels = await check(start, 1280, 720);
-    if (initialPixels.patch === sunlit.patch) throw Error('Static ground lighting');
+    if (initialPixels.patch === landscape.patch) throw Error('Static ground lighting');
     if (window.captureGround) await window.captureGround('raid');
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
@@ -171,6 +177,7 @@ async function night() {
       chunks,
       terrainBytes,
       waterBytes,
+      objects,
       animated,
       groundLight: [sunlit.light, initialPixels.light],
       draws,
@@ -210,7 +217,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'water', 'water3'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'water', 'water3', 'objects'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

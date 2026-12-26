@@ -5,7 +5,7 @@
 #include "world-renderer.h"
 #include "sky-pipeline.h"
 #include "world-camera.h"
-#include "terrain-pipeline.h"
+#include "prop-pipeline.h"
 #include "ground-grid.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
@@ -1204,15 +1204,13 @@ bool WorldRenderer::Impl::pipelines() {
                                              {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24},
                                              {3, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 0},
                                              {4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 16}};
-        const SDL_GPUVertexAttribute selected[] = {pa[0], pa[1], pa[2], {3, 1, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 0}};
-        pv[1].pitch = sizeof(Uint32);
-        p.vertex_shader = virtualVS;
-        p.fragment_shader = propPS;
-        p.vertex_input_state = {pv, 2, selected, 4};
+        auto objects = wild::props::description(format);
+        objects.info.rasterizer_state.enable_depth_clip = false;
+        objects.info.vertex_shader = virtualVS;
+        objects.info.fragment_shader = propPS;
+        props = SDL_CreateGPUGraphicsPipeline(gpu, &objects.info);
         p.depth_stencil_state.enable_depth_write = true;
         out.blend_state = {};
-        props = SDL_CreateGPUGraphicsPipeline(gpu, &p);
-        pv[1].pitch = sizeof(Instance);
         p.vertex_shader = propVS;
         p.vertex_input_state = {pv, 2, pa, 5};
         p.fragment_shader = sunPS;

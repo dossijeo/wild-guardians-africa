@@ -1,0 +1,122 @@
+#pragma once
+#include "frame-reader.h"
+#include "frame-session.h"
+#include <condition_variable>
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
+namespace wild::campaign {
+// Single-producer, single-consumer. The VM owns its handles on one thread.
+// SessionOwner can still service pause and drain requests while JS is running.
+// FrameReader and the input slot change hands only under the mailbox lock.
+template <class Session> class LocalTransport {
+    enum class State { Idle, Requested, Complete, Failed };
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    State state_ = State::Idle;
+    bool stop_ = false;
+    std::string command_;
+    std::exception_ptr failure_;
+    std::thread thread_;
+    FrameReader reader_;
+
+    void serve(std::filesystem::path root) noexcept {
+        try {
+            Session engine(root, root.parent_path());
+            for (;;) {
+                {
+                    std::unique_lock lock(mutex_);
+                    changed_.wait(lock, [&] { return stop_ || state_ == State::Requested; });
+                    if (state_ != State::Requested)
+                        break;
+                }
+                // A request already handed to the VM is never replayed on retirement.
+                const auto reply = engine.submit(command_);
+                reader_.reset();
+                if (!reader_.append(reply.data(), reply.size()) || !reader_.ready())
+                    throw std::runtime_error("Invalid campaign output frame");
+                std::lock_guard lock(mutex_);
+                state_ = State::Complete;
+            }
+            engine.close();
+        } catch (...) {
+            std::lock_guard lock(mutex_);
+            failure_ = std::current_exception();
+            state_ = State::Failed;
+        }
+    }
+
+  public:
+    FrameSession frames;
+    LocalTransport() = default;
+    LocalTransport(const LocalTransport &) = delete;
+    LocalTransport &operator=(const LocalTransport &) = delete;
+    ~LocalTransport() { close(); }
+    void openAt(const std::filesystem::path &root) {
+        close();
+        thread_ = std::thread(&LocalTransport::serve, this, root);
+    }
+    bool running() const noexcept { return thread_.joinable(); }
+    bool busy() {
+        std::lock_guard lock(mutex_);
+        return state_ != State::Idle;
+    }
+    void send(std::string text) {
+        if (!running() || text.empty() || text.size() > 96u * 1024 * 1024 ||
+            text.find('\n') != std::string::npos)
+            throw std::runtime_error("Invalid campaign request");
+        {
+            std::lock_guard lock(mutex_);
+            if (failure_)
+                std::rethrow_exception(failure_);
+            if (state_ != State::Idle)
+                throw std::logic_error("Campaign request already pending");
+            command_ = std::move(text);
+            state_ = State::Requested;
+        }
+        changed_.notify_one();
+    }
+    bool poll(std::string &response) {
+        std::lock_guard lock(mutex_);
+        if (failure_)
+            std::rethrow_exception(failure_);
+        if (state_ != State::Complete)
+            return false;
+        reader_.swapJson(response);
+        state_ = State::Idle;
+        return true;
+    }
+    // Consume on SessionOwner before sending the next command.
+    void decodeFrame(const nlohmann::json &reply) {
+        if (!reply.contains("error"))
+            frames.accept(reply, reader_.binary());
+    }
+    std::shared_ptr<const FrameBody> captureFrame(const nlohmann::json &reply) {
+        if (reply.contains("error"))
+            return {};
+        decodeFrame(reply);
+        return frames.publish();
+    }
+    void close() noexcept {
+        if (!running())
+            return;
+        {
+            std::lock_guard lock(mutex_);
+            stop_ = true;
+        }
+        changed_.notify_one();
+        thread_.join();
+        stop_ = false;
+        state_ = State::Idle;
+        failure_ = {};
+        command_.clear();
+        reader_.reset();
+        frames = {};
+    }
+};
+} // namespace wild::campaign

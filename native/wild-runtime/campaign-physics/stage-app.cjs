@@ -58,10 +58,10 @@ for (const entry of manifest.files) {
   if (hash(dst) !== entry.sha256) throw Error('Copy mismatch: ' + entry.path);
 }
 const exe = copy(app, 'wild-campaign-app.exe'),
-      runtime = copy(runner, embedded ? 'engine/wild-v8.exe' : 'engine/node.exe');
+      runtime = copy(runner, embedded ? 'mini_racer.dll' : 'engine/node.exe');
 if (embedded) {
   const dir = path.join(license, 'mini_racer-0.14.1.data/purelib/py_mini_racer');
-  copy(path.join(dir, 'mini_racer.dll'), 'engine/mini_racer.dll');
+  if (hash(runtime) !== '9a63534671beffc351e025b8a53b4cfd95c172841b1b8b1cc99b40c9dc706b37') throw Error('V8 DLL mismatch');
   copy(path.join(dir, 'icudtl.dat'), 'engine/icudtl.dat');
   copy(path.join(license, 'mini_racer-0.14.1.dist-info/licenses/LICENSE'), 'licenses/mini-racer.txt');
   for (const name of require('./web-resources.cjs').resources) {
@@ -75,7 +75,7 @@ fs.mkdirSync(path.join(output, 'private-profile'));
 const receipt = {
   profile: 'private-profile',
   exeSha256: hash(exe),
-  [embedded ? 'v8HostSha256' : 'nodeSha256']: hash(runtime),
+  [embedded ? 'v8LibrarySha256' : 'nodeSha256']: hash(runtime),
   engine: manifest
 };
 fs.writeFileSync(

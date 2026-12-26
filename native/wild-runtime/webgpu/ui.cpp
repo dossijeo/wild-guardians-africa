@@ -6,6 +6,7 @@
 #include "../ground-grid.h"
 #include "terrain-pass.h"
 #include "water-pass.h"
+#include "prop-pass.h"
 #include "../water-bed.h"
 #include <array>
 #include "shaders.h"
@@ -32,6 +33,8 @@ struct Screen {
     bool skyReady = false, terrainReady = false;
     float focus[3]{}, bounds[4]{};
     unsigned biome = 0;
+    wild::webgpu::PropPass objects;
+    bool propsReady = false;
     wild::webgpu::WaterPass water;
     bool waterReady = false;
     unsigned waterSeed = 0;
@@ -195,6 +198,7 @@ struct Screen {
             return !scene || !skyReady ||
                    (sky.encode(encoder, *scene) &&
                     (!vp || (terrain.encode(encoder, *scene, vp) &&
+                             (!propsReady || objects.encode(encoder, *scene, vp)) &&
                              (!waterReady || water.encode(encoder, *scene, vp)))));
         });
         if (target)
@@ -203,6 +207,7 @@ struct Screen {
         return drawn;
     }
     ~Screen() {
+        objects.release();
         water.release();
         terrain.release();
         sky.release();
@@ -222,9 +227,11 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     upload.reset();
     bytes = 0;
-    if (screen && (screen->terrainReady || (!screen->skyReady && n != 2 * panoramaSize) ||
-                   (screen->skyReady &&
-                    (n <= groundBytes || n > groundBytes + 25 * tileBytes + waterMaps + 16 * 1024 * 1024))))
+    if (screen && (screen->propsReady ||
+                   (screen->terrainReady ? n > 48 * 1024 * 1024
+                    : !screen->skyReady ? n != 2 * panoramaSize
+                                        : (n <= groundBytes ||
+                                           n > groundBytes + 25 * tileBytes + waterMaps + 16 * 1024 * 1024))))
         return nullptr;
     if (n < 20 || n > 100u * 1024 * 1024)
         return nullptr;
@@ -271,6 +278,26 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
         return 0;
     screen->waterSeed = seed;
     return !words || screen->loadWater(data.get(), words, (bytes - extra - groundBytes) / tileBytes);
+}
+EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
+    if (!screen || !screen->terrainReady || screen->propsReady || !upload || screen->biome != biome ||
+        !count || count > 65536)
+        return 0;
+    auto data = std::move(upload);
+    auto instanceBytes = count * 7 * sizeof(float);
+    if (bytes <= instanceBytes)
+        return 0;
+    std::vector<wild::webgpu::PropMesh> meshes;
+    std::vector<wild::webgpu::PropTexture> textures;
+    if (!wild::webgpu::propPack(data.get() + instanceBytes, bytes - instanceBytes, meshes, textures))
+        return 0;
+    const auto &sky = screen->sky;
+    const auto &terrain = screen->terrain;
+    screen->propsReady =
+        screen->objects.init(screen->device, screen->format, propVertex, propFragment, sky.dayView(),
+                             sky.nightView(), sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(),
+                             meshes, textures, reinterpret_cast<const float *>(data.get()), count);
+    return screen->propsReady;
 }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z) {

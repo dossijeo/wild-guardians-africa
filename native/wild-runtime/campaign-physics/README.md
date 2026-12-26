@@ -25,14 +25,20 @@ Usar d8 para Windows x64 (probado con 16.2.85) con archivos de confianza. El ide
 
 ## Aplicación Windows con anfitrión C++ de campaña
 
-La opción privada de validación `WILD_V8_ROOT` sustituye el ejecutable Node de la campaña por `engine/wild-v8.exe`. El anfitrión usa la [API C de MiniRacer](https://github.com/bpcreech/PyMiniRacer/blob/v0.14.1/src/v8_py_frontend/exports.h) en un proceso separado. Sigue habiendo un motor JavaScript con recolector, dos módulos WASM y transporte WGP1. El proceso de presentación sigue siendo independiente. No hacen falta Python, Node ni d8 en la máquina del jugador para esta variante. Los conversores, el empaquetado y el controlador de las pruebas siguen usando Node.
+La opción privada de validación `WILD_V8_ROOT` enlaza el anfitrión C++ con la [API C de MiniRacer](https://github.com/bpcreech/PyMiniRacer/blob/v0.14.1/src/v8_py_frontend/exports.h) dentro de la aplicación. La campaña funciona sin lanzar Node ni otro proceso. El recolector de JavaScript y los dos módulos WASM siguen presentes. Los conversores, el empaquetado y parte de las pruebas siguen usando Node.
+
+`LocalTransport` separa la ejecución de V8 del propietario de la sesión mediante un único hueco para la orden pendiente. El propietario conserva el reloj, las pausas, los recibos y la publicación de vistas sin depender del render. La generación de WGP1 continúa en JavaScript. El lector consume la memoria prestada del resultado sin pasar por entrada y salida estándar. Sigue copiando el JSON y los datos de poses a su almacenamiento. El cierre drena la orden admitida, libera la máquina virtual y permite crear un contexto nuevo. Una segunda campaña simultánea se rechaza. Hay un único inicio global de V8 con el mismo archivo ICU.
+
+La ruta de consola `wild-v8` reutiliza esa biblioteca para contrastar guardados con los comprobadores de protocolo. No se distribuye con el juego. La prueba `wild-v8-session-test` crea dos contextos sucesivos y verifica que se rechazan tanto el solapamiento como las órdenes inválidas. `wild-local-transport-test` comprueba la entrega, el fallo, la retirada y la reapertura del buzón.
 
 En Windows x64, extraer el contenido de [mini_racer 0.14.1](https://pypi.org/project/mini-racer/0.14.1/) en una carpeta externa `$MR`. Archivo probado `mini_racer-0.14.1-py3-none-win_amd64.whl`, SHA256 `4abd58c62c9955988dbc0cbf5a798914334fe570d2b192f8890bec20135ab6d1`. CMake verifica la DLL y los datos ICU. Preparar el destino WASM y las herramientas externas con los comandos anteriores. Asignar rutas nuevas a `$LOCAL`, `$APP` y `$MEASURE` en cada empaquetado.
 
 ```powershell
 cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL" "-DWILD_V8_ROOT=$MR" "-DWILD_CAMPAIGN_APP_DIR=$APP"
-cmake --build "$NATIVE" --target wild-campaign-package
-node campaign-physics/receipt-night.cjs "$APP/engine" "$APP/motion-packs" "$SAVE" --embedded
+cmake --build "$NATIVE" --target wild-campaign-package wild-v8 wild-v8-session-test wild-local-transport-test
+ctest --test-dir "$NATIVE" -R "^wild-(v8-session|local-transport)-test$" --output-on-failure
+Copy-Item "$NATIVE/wild-v8.exe","$NATIVE/mini_racer.dll" -Destination $LOCAL
+node campaign-physics/receipt-night.cjs "$LOCAL" "$LOCAL/motion-packs" "$SAVE" --embedded
 & ./tools/measure-night.ps1 -Executable "$APP/wild-campaign-app.exe" -Snapshot "$SAVE" -Destination "$MEASURE"
 ```
 

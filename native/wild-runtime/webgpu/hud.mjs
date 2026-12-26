@@ -10,7 +10,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let closed = false, pending = 0, submitted = 0;
   let day, time, money, width, height, english;
   let fx = -.47, fy = .20, fz = -.86;
-  let loading = false, skyReady = false, terrainRequested = false;
+  let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   function refresh() {
     if (!closed && width && !pending) pending = requestAnimationFrame(paint);
   }
@@ -83,6 +83,29 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       module.HEAPU8.set(new Uint8Array(waterData.buffer, waterData.byteOffset, waterData.byteLength), offset);
       if (!module._wildTerrain(biome, x, z, seed, waterData.length))
         throw Error('Terrain initialization failed');
+      terrainIndex = biome;
+      refresh();
+      return true;
+    },
+    async loadProps({biome, props}) {
+      if (closed || terrainIndex < 0 || terrainIndex !== biome || propsRequested ||
+          !(props instanceof Float32Array) || props.length % 7 || props.length > 65536 * 7)
+        throw Error('Invalid object publication or session');
+      propsRequested = true;
+      if (!props.length) return true;
+      const response = await fetch(new URL('./props' + biome + '.wgl', import.meta.url));
+      if (!response.ok) throw Error('Objects HTTP ' + response.status);
+      const n = Number(response.headers.get('Content-Length'));
+      const limit = 48 * 1024 * 1024 - props.byteLength;
+      if (n > limit) throw Error('Oversized object package');
+      const data = await response.arrayBuffer();
+      if (closed) return false;
+      if (!data.byteLength || data.byteLength > limit) throw Error('Invalid object package');
+      const base = module._wildReserve(data.byteLength + props.byteLength);
+      if (!base) throw Error('Cannot reserve object staging');
+      module.HEAPU8.set(new Uint8Array(props.buffer, props.byteOffset, props.byteLength), base);
+      module.HEAPU8.set(new Uint8Array(data), base + props.byteLength);
+      if (!module._wildProps(biome, props.length / 7)) throw Error('Object initialization failed');
       refresh();
       return true;
     },

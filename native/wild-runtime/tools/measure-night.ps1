@@ -26,11 +26,12 @@ $game = [Diagnostics.Process]::Start($config)
 $standard = $game.StandardOutput.ReadToEndAsync()
 $errors = $game.StandardError.ReadToEndAsync()
 $measurements = [Collections.Generic.List[object]]::new()
+$direct = Test-Path -LiteralPath (Join-Path (Split-Path -Parent $exe) 'mini_racer.dll')
 $child = $null
 try {
     while (!$game.WaitForExit(250)) {
         if ($watch.Elapsed.TotalSeconds -gt 200) { throw 'Campaign timeout' }
-        if (!$child) {
+        if (!$child -and (!$direct -or $measurements.Count % 12 -eq 0)) {
             $pidGame = $game.Id
             $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId=$pidGame AND (Name='node.exe' OR Name='wild-v8.exe')" |
                 Select-Object -First 1
@@ -69,7 +70,8 @@ $rows = @(Import-Csv -LiteralPath "$dir/frames.csv" | Where-Object {
 if ($rows.Count -lt 2) { throw 'Missing playable samples' }
 $times = @($rows | Select-Object -Skip 1 | ForEach-Object { [double]$_.frame_ns / 1e6 } | Sort-Object)
 $withChild = @($measurements | Where-Object workerPrivate -gt 0)
-if (!$withChild.Count) { throw 'Missing campaign process samples' }
+if ($direct -and $withChild.Count) { throw 'Unexpected child engine' }
+if (!$direct -and !$withChild.Count) { throw 'Missing campaign process samples' }
 function Get-MaximumMiB($Values) {
     if ($Values) { [Math]::Round(($Values | Measure-Object -Maximum).Maximum / 1MB, 1) }
 }
@@ -86,7 +88,7 @@ function Get-MaximumMiB($Values) {
     over33ms = @($times | Where-Object { $_ -gt (1000/30) }).Count
     over50ms = @($times | Where-Object { $_ -gt 50 }).Count
     samples = $measurements.Count
-    worker = $engine.Name
+    worker = if ($direct) { 'in-process' } else { $engine.Name }
     workerSamples = $withChild.Count
     appMaxResidentMiB = Get-MaximumMiB $measurements.appResident
     workerMaxResidentMiB = Get-MaximumMiB $withChild.workerResident

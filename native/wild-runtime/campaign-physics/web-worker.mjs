@@ -63,7 +63,26 @@ function terrainSnapshot({x, z, biome, chunks, seed, field}) {
     }
     ++id;
   }
-  return {x, z, biome, tiles, waterData, seed};
+  let count = 0;
+  for (const {instances} of chunks.values())
+    for (const group of instances) count += group.length;
+  if (count > 65536) throw Error('Too many resident objects');
+  const props = new Float32Array(count * 7);
+  let pos = 0;
+  for (const {instances} of chunks.values()) {
+    for (const group of instances) {
+      for (const item of group) {
+        props[pos++] = item.x;
+        props[pos++] = item.y;
+        props[pos++] = item.z;
+        props[pos++] = item.scale;
+        props[pos++] = item.yaw;
+        props[pos++] = item.radius;
+        props[pos++] = item.slot;
+      }
+    }
+  }
+  return {x, z, biome, tiles, waterData, seed, props};
 }
 const session = openCampaign({
   observeInitialTerrain,
@@ -108,7 +127,7 @@ self.onmessage = async ({data}) => {
     }
     self.postMessage(
         {id, frame, ground, terrainError},
-        ground ? [frame, ground.tiles.buffer, ground.waterData.buffer] : [frame]);
+        ground ? [frame, ground.tiles.buffer, ground.waterData.buffer, ground.props.buffer] : [frame]);
   } catch (error) {
     self.postMessage({id: data?.id, error: String(error?.message ?? error).slice(0, 512)});
     if (!closed) await session.close();

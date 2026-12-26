@@ -23,6 +23,32 @@ inline WGPUTexture texture(WGPUDevice dev, WGPUTextureFormat fmt, unsigned w, un
     d.usage = usage;
     return wgpuDeviceCreateTexture(dev, &d);
 }
+// scratch can alias the source or hold only the first reduced level.
+inline void uploadSquare(WGPUQueue queue, WGPUTexture image, const uint8_t *pixels, unsigned width,
+                         uint8_t *scratch) {
+    WGPUImageCopyTexture dest{};
+    dest.texture = image;
+    dest.aspect = WGPUTextureAspect_All;
+    WGPUTextureDataLayout layout{};
+    // writeTexture snapshots its input. Reuse the consumed RGBA8 staging
+    // area for each smaller level, with no additional download or readback.
+    for (unsigned side = width; side; side >>= 1) {
+        layout.bytesPerRow = side * 4;
+        layout.rowsPerImage = side;
+        const WGPUExtent3D size{side, side, 1};
+        wgpuQueueWriteTexture(queue, &dest, pixels, side * side * 4, &layout, &size);
+        ++dest.mipLevel;
+        unsigned dst = 0;
+        for (unsigned y = 0; y + 1 < side; y += 2)
+            for (unsigned x = 0; x + 1 < side; x += 2) {
+                auto src = pixels + 4 * (y * side + x);
+                for (unsigned c = 0; c < 4; ++c)
+                    scratch[dst++] =
+                        uint8_t((src[c] + src[c + 4] + src[c + side * 4] + src[c + side * 4 + 4] + 2) / 4);
+            }
+        pixels = scratch;
+    }
+}
 inline WGPUBuffer buffer(WGPUDevice dev, std::uint64_t size, WGPUBufferUsageFlags usage) {
     WGPUBufferDescriptor d{};
     d.size = size;

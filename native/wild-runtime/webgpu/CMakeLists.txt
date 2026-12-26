@@ -4,7 +4,7 @@ if(NOT EMSCRIPTEN OR NOT EXISTS "${WILD_SDL_INCLUDE}/SDL3/SDL_gpu.h")
   message(FATAL_ERROR "Use Emscripten and set WILD_SDL_INCLUDE to SDL3 headers")
 endif()
 # Consume the same shader-cross/Tint build artifacts as the renderer.
-foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS)
+foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS virtualPropVS propPS)
   if(stage MATCHES "_main$")
     set(family ui)
   else()
@@ -38,11 +38,12 @@ add_custom_command(OUTPUT "${hud}"
   DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
 foreach(biome RANGE 0 5)
   set(pack "${art}/world/biome${biome}.wgl")
+  set(props "${CMAKE_CURRENT_BINARY_DIR}/props${biome}.wgl")
   set(tile "${CMAKE_CURRENT_BINARY_DIR}/ground${biome}.rgba")
-  add_custom_command(OUTPUT "${tile}"
-    COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}"
+  add_custom_command(OUTPUT "${tile}" "${props}"
+    COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}" "${props}"
     DEPENDS pack-ground.cjs "${pack}" VERBATIM)
-  list(APPEND tiles "${tile}")
+  list(APPEND tiles "${tile}" "${props}")
 endforeach()
 add_executable(wild-webgpu ui.cpp "${hud}" ${tiles})
 configure_file(hud.mjs hud.mjs COPYONLY)

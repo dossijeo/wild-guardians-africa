@@ -1,0 +1,117 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <cmath>
+#include <string>
+#include <vector>
+#include <array>
+#include <limits>
+namespace wild::webgpu {
+struct PropMesh {
+    const void *vertices;
+    unsigned vertexCount;
+    const void *indices;
+    unsigned indexCount, texture;
+};
+struct PropTexture {
+    const uint8_t *pixels;
+    unsigned width, height;
+};
+inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &meshes,
+                     std::vector<PropTexture> &textures) {
+    try {
+        if (!data || bytes < 24 || bytes > 256u * 1024u * 1024u || std::memcmp(data, "WGL1", 4))
+            return false;
+        auto u = [&](size_t p) {
+            return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
+                   (uint32_t(data[p + 3]) << 24);
+        };
+        if (u(4) != 1 || u(16) != bytes)
+            return false;
+        const uint32_t count = u(8), tn = u(12);
+        if (count > 2000 || tn > 256)
+            return false;
+        const size_t header = 24 + size_t(count) * 96 + size_t(tn) * 16;
+        if (header > bytes)
+            return false;
+        struct Tex {
+            unsigned w, h, off, n;
+        };
+        std::vector<Tex> all;
+        all.reserve(tn);
+        for (unsigned i = 0; i < tn; i++) {
+            size_t p = 24 + size_t(count) * 96 + size_t(i) * 16;
+            Tex t{u(p), u(p + 4), u(p + 8), u(p + 12)};
+            if (!t.w || !t.h || t.w > 2048 || t.h > 2048 || uint64_t(t.w) * t.h * 4 != t.n ||
+                t.off < header || uint64_t(t.off) + t.n > bytes)
+                return false;
+            all.push_back(t);
+        }
+        std::array<PropMesh, 20> found{};
+        std::array<bool, 20> seen{};
+        std::vector<std::string> names;
+        names.reserve(count);
+        std::vector<PropTexture> outTex;
+        for (unsigned i = 0; i < count; i++) {
+            size_t p = 24 + size_t(i) * 96, len = 0;
+            while (len < 48 && data[p + len])
+                len++;
+            if (!len || len == 48)
+                return false;
+            std::string name(reinterpret_cast<const char *>(data + p), len);
+            for (const auto &old : names)
+                if (old == name)
+                    return false;
+            names.push_back(name);
+            unsigned tid = u(p + 48), vc = u(p + 52), ic = u(p + 56), vo = u(p + 60), io = u(p + 64);
+            if (tid >= tn || !vc || vc > 2000000 || !ic || ic > 6000000 || ic % 3 || vo < header ||
+                io < header || uint64_t(vo) + uint64_t(vc) * 32 > bytes ||
+                uint64_t(io) + uint64_t(ic) * 4 > bytes)
+                return false;
+            if (name.rfind("prop:", 0) != 0)
+                continue;
+            const auto suffix = name.substr(5);
+            if (suffix.empty() || suffix.size() > 2 || (suffix.size() > 1 && suffix[0] == '0'))
+                return false;
+            unsigned slot = 0;
+            for (char c : suffix) {
+                if (c < '0' || c > '9')
+                    return false;
+                slot = slot * 10 + unsigned(c - '0');
+            }
+            if (slot >= 20 || seen[slot])
+                return false;
+            seen[slot] = true;
+            for (size_t j = 0; j < size_t(vc) * 8; j++) {
+                uint32_t bits = u(size_t(vo) + j * 4);
+                float f;
+                std::memcpy(&f, &bits, 4);
+                if (!std::isfinite(f))
+                    return false;
+            }
+            for (size_t j = 0; j < ic; j++)
+                if (u(size_t(io) + j * 4) >= vc)
+                    return false;
+            const auto &t = all[tid];
+            unsigned tex = 0;
+            for (; tex < outTex.size(); tex++)
+                if (outTex[tex].width == t.w && outTex[tex].height == t.h &&
+                    !std::memcmp(outTex[tex].pixels, data + t.off, t.n))
+                    break;
+            if (tex == outTex.size())
+                outTex.push_back({data + t.off, t.w, t.h});
+            found[slot] = {data + vo, vc, data + io, ic, tex};
+        }
+        for (bool v : seen)
+            if (!v)
+                return false;
+        std::vector<PropMesh> out(found.begin(), found.end());
+        meshes.swap(out);
+        textures.swap(outTex);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+} // namespace wild::webgpu
