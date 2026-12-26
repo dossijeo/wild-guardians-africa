@@ -248,3 +248,11 @@ Esta aproximación discreta puede omitir contactos rápidos o entre relojes desf
 Con WILD_V8_ROOT configurado, el objetivo explícito wild-campaign-preflight construye la aplicación y verifica las entradas antes de copiar los recursos. Se puede ejecutar aunque WILD_CAMPAIGN_APP_DIR no esté configurado o ya contenga una validación anterior. Comprueba el manifiesto, las fuentes incluidas, el origen de MiniRacer, ICU y su licencia, la coincidencia de los bancos de movimiento y la ausencia de Node en las importaciones PE normales y diferidas de los binarios seleccionados. Recorre solo las carpetas destinadas al paquete. El ejecutable de referencia puede coexistir en el árbol de compilación.
 
 El empaquetado privado ejecuta la misma comprobación y mantiene la auditoría posterior sobre los archivos copiados. Node sigue siendo una herramienta del build. Este control no acredita cargas dinámicas, licencias completas, disponibilidad en otras máquinas ni distribución pública.
+
+## Perfiles y dependencias de la campaña integrada
+
+Con la configuración V8 y las pruebas habilitadas, compilar `wild-v8-campaign-test` y ejecutar `ctest --test-dir <build> -R "^wild-v8-(profile|graph)-test$" --output-on-failure`. Para probar los recursos de una distribución previa, ejecutar `wild-v8-campaign-test.exe <paquete>/engine --profile` con las bibliotecas de prueba accesibles.
+
+El ejecutable abre sesiones V8 en hilo sin lanzar Node. Usa el cargador de campaña y dos perfiles temporales para guardar, cargar, importar y continuar. Compara el reloj, saldo, energía, población, construcciones y estado de incursión, además del contenido de las ranuras. La prueba cubre la campaña sin la ventana SDL ni el audio.
+
+Con Ninja, la segunda prueba inspecciona el grafo generado para `all` y `wild-campaign-app` mediante `ninja -t graph`. Comprueba también que el control explícito `wild-legacy-control` conserva la dependencia de `wild-live`. Este control estático no inspecciona procesos, comandos ni cargas dinámicas.

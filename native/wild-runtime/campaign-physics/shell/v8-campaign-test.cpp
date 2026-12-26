@@ -1,4 +1,5 @@
 #include "v8-session.h"
+#include "../../campaign-loader.h"
 #include "../frame-reader.h"
 #include "../local-transport.h"
 #include <atomic>
@@ -129,10 +130,135 @@ struct Runner {
         throw std::runtime_error("dawn timeout");
     }
 };
+// Exercise the same loader and atomic slot publication as the native menu.
+// All input is generated in this process. No user save or profile is opened.
+namespace fs = std::filesystem;
+struct PrivateProfiles {
+    fs::path root;
+    PrivateProfiles() {
+        const auto parent = fs::canonical(fs::temp_directory_path());
+        const auto name = L"wild-v8-profile-" + std::to_wstring(Clock::now().time_since_epoch().count());
+        root = parent / name;
+        check(root.parent_path() == parent && fs::create_directory(root), "private directory");
+    }
+    PrivateProfiles(const PrivateProfiles &) = delete;
+    ~PrivateProfiles() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+        if (ec)
+            std::cerr << "Profile cleanup: " << ec.message() << '\n';
+    }
+};
+static Campaign loadCampaign(Profile profile, CampaignLoader::Source source, std::string slot = {},
+                             fs::path file = {}) {
+    CampaignLoader loader;
+    loader.request(std::move(profile), source, 0, 0, std::move(slot), std::move(file));
+    const auto deadline = Clock::now() + std::chrono::seconds(10);
+    while (Clock::now() < deadline) {
+        if (auto draft = loader.poll())
+            return draft->finish();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    throw std::runtime_error("profile loader timeout");
+}
+static Json startProfile(Runner &runner, const Campaign &campaign, bool tutorial) {
+    Json command{{"action", "start"},
+                 {"snapshot", campaign.snapshot},
+                 {"nativeAnimals", 1},
+                 {"traceImpact", 1},
+                 {"impactMetadataOnly", 1}};
+    if (tutorial)
+        command["tutorial"] = {{"enabled", true}, {"language", "es"}, {"seen", Json::array()}};
+    return runner.send(command);
+}
+template <class F> void mustReject(F f, const char *why) {
+    try {
+        f();
+    } catch (const std::exception &) {
+        return;
+    }
+    throw std::runtime_error(why);
+}
+static void profileTrip(const fs::path &root) {
+    using Source = CampaignLoader::Source;
+    PrivateProfiles temp;
+    Profile local{temp.root / L"partida"}, destination{temp.root / L"importada-\u00f1"};
+    const auto initial = loadCampaign(local, Source::Village);
+    Json saved;
+    std::string first;
+    {
+        Runner runner(root);
+        auto state = startProfile(runner, initial, true);
+        first = runner.identity;
+        check(state.at("tutorial").at("presentation").at("id") == "basic.introduction", "new game");
+        runner.send({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+        check(runner.send({{"action", "recommended"}}).at("center").get<bool>(), "center rejected");
+        const auto guide = runner.send({{"action", "tutorialGuide"}, {"toolKind", "plant"}});
+        const auto &p = guide.at("guide").at("target").at("position");
+        auto planting = runner.send({{"action", "plant"}, {"x", p.at(0)}, {"z", p.at(2)}, {"crop", 0}});
+        check(planting.at("hiring").get<bool>(), "initial hiring");
+        auto team = runner.send({{"action", "hire"}, {"crew", {1, 1, 1, 1}}});
+        check(team.at("workers") == 4, "hire rejected");
+        state = runner.send({{"action", "tutorialDismiss"}, {"messageId", "basic.work"}});
+        for (int i = 0; i < 36; i++)
+            state = runner.advance(state, .25);
+        saved = runner.send({{"action", "save"}});
+        check(saved.contains("save") && saved.at("elapsed") == state.at("elapsed"), "checkpoint missing");
+        runner.close();
+    }
+    const auto slot = local.saveCopy(saved.at("save").get<std::string>());
+    check(slot.id != initial.id && slot.workers == 4 && slot.plants == 1, "invalid new slot");
+    const auto source = local.root / "slots" / ("slot-" + slot.id + ".json");
+    const auto loaded = loadCampaign(local, Source::Slot, slot.id);
+    check(loaded.snapshot == slot.snapshot && local.load(initial.id).snapshot == initial.snapshot,
+          "local save bytes changed");
+    const auto imported = loadCampaign(destination, Source::Import, {}, source);
+    check(imported.snapshot == slot.snapshot && imported.id == slot.id, "import changed checkpoint");
+    check(destination.importCopy(source).snapshot == imported.snapshot, "same import not idempotent");
+    mustReject([&] { local.saveCopy(slot.snapshot); }, "duplicate save replaced slot");
+    const auto conflict = temp.root / "conflict.json";
+    {
+        std::ofstream out(conflict, std::ios::binary);
+        out << slot.snapshot << '\n';
+    }
+    mustReject([&] { destination.prepareImport(conflict); }, "conflicting import accepted");
+    {
+        std::ofstream out(conflict, std::ios::binary);
+        out << "{\"saveVersion\":";
+    }
+    mustReject([&] { destination.prepareImport(conflict); }, "truncated import accepted");
+    bool damaged = false;
+    check(destination.list(damaged).size() == 1 && !damaged && local.list(damaged).size() == 2 && !damaged,
+          "unexpected slots after rejected imports");
+    for (const auto *profile : {&local, &destination}) {
+        const auto restored = loadCampaign(*profile, Source::Slot, slot.id);
+        check(restored.snapshot == slot.snapshot, "slot modified");
+        Runner runner(root);
+        auto resumed = startProfile(runner, restored, false);
+        check(first != runner.identity, "session identity reused");
+        first = runner.identity;
+        for (const char *key :
+             {"day", "nights", "time", "elapsed", "money", "energy", "workers", "placed", "raid"})
+            check(saved.at(key) == resumed.at(key), key);
+        auto next = runner.advance(resumed, .25);
+        check(next.at("workers") == 4 && next.at("center").get<bool>(), "lost village");
+        runner.close();
+        check(profile->load(slot.id).snapshot == slot.snapshot, "load mutated source");
+    }
+    std::cout << "V8_PROFILE_OK workers=4 plants=1 sessions=3 elapsed=" << saved.at("elapsed")
+              << " bytes=" << slot.snapshot.size() << '\n';
+}
+
 int wmain(int argc, wchar_t **argv) {
     try {
+        if (argc == 3 && std::wstring(argv[2]) == L"--profile") {
+            threaded = true;
+            profileTrip(std::filesystem::path(argv[1]));
+            return 0;
+        }
         if (argc != 3 && argc != 4)
-            throw std::runtime_error("usage: test <shell-directory> <snapshot> [--threaded]");
+            throw std::runtime_error(
+                "usage: test <shell-directory> <snapshot> [--threaded] or test <shell-directory> --profile");
         threaded = argc == 4 && std::wstring(argv[3]) == L"--threaded";
         if (argc == 4 && !threaded)
             throw std::runtime_error("invalid option");
