@@ -8,6 +8,8 @@
 #include "defense-effects.h"
 #include "actor-assets.h"
 #include "worker-lashes.h"
+#include "older-rest.h"
+#include "older-lids.h"
 #include "cast-expression.h"
 #include "tutorial-guardian-gestures.h"
 #include "guardian-voice-pose.h"
@@ -1981,6 +1983,12 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     // mesh material. Texture copies retain their sRGB/linear interpretation.
     static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
     static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
+    std::vector<float> restPalette, waterPalette, lidDeltas;
+    if (model == "olderMale") {
+        wild::acting::olderRest(data, source, restPalette, false);
+        wild::acting::olderRest(data, source, waterPalette, true);
+        wild::acting::olderLids(data, source, lidDeltas);
+    }
     // The WGA uses scalar roughness and no metal map on these two surfaces.
     // Reuse that linear slot, with unit roughness restored in the pixel shader.
     wild::acting::LashChart lashes;

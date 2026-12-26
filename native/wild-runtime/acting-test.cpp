@@ -4,6 +4,8 @@
 #include "motion/animal-draw.h"
 #include "village-acting.h"
 #include "worker-lashes.h"
+#include "older-rest.h"
+#include "older-lids.h"
 #include <chrono>
 #include <cstring>
 #include <iostream>
@@ -60,7 +62,12 @@ static void cadence() {
         p.clip="water";
         p.temperament=0;
         contact(people,"splash",0,0,.165f);
-        check(p.blink>.72f,"missing splash squeeze");
+        if (p.model=="olderMale") {
+            check(p.blink>.50f && p.blink<.53f,"splash sealed the older man's eyes");
+            p.blink=1;
+            contact(people,"splash",0,0,.165f);
+            check(p.blink==1,"splash suppressed spontaneous blink");
+        } else check(p.blink>.72f,"missing splash squeeze");
         p.blink=p.gazeY=p.mouth=0;
         contact(people,"splash",0,0,.549f);
         check(!p.blink && !p.gazeY && !p.mouth,"contact cut at end");
@@ -187,6 +194,43 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},5.44) && same(),"disabled pose still changed");
     draw.clear();bank.shutdown();
 }
+static void olderFarmer(const fs::path &path) {
+    ActorPackage data;
+    ActorUpload source;
+    std::string error;
+    if (!readActorPackage(path, data, source, error)) throw std::runtime_error(error);
+    const auto original = source.matrices.slices;
+    std::vector<float> rest, water, lids;
+    check(olderRest(data, source, rest, false) && olderRest(data, source, water, true) &&
+          olderLids(data, source, lids), "older farmer pose or lid mapping unavailable");
+    int changed = 0;
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        const auto &clip = data.clips[i];
+        const auto &slice = source.matrices.slices[i];
+        const auto &before = original[i];
+        const bool watering = clip.name == "Water";
+        const bool walking = clip.name == "Walk_Skip" || clip.name == "Run";
+        const bool rising = clip.name == "Worker_GetUp";
+        if (!watering && !walking && !rising && clip.name != "Idle") {
+            check(slice.data == before.data, "unrelated pose modified");
+            continue;
+        }
+        check(slice.length == before.length && std::memcmp(slice.data, before.data, slice.length),
+              "missing arm correction");
+        ++changed;
+        const size_t stride = clip.bones.size() + clip.attachments.size();
+        for (size_t row = 0; row < clip.frames * clip.layers; ++row) {
+            for (size_t j = 0; j < stride; ++j) {
+                const bool affected = (j >= 9 && j <= 12) || (!watering && j >= 14 && j <= 17);
+                if (affected && (!walking || row >= clip.frames) && (!rising || row >= 90)) continue;
+                const auto k = (row * stride + j) * 64;
+                check(!std::memcmp(slice.data + k, before.data + k, 64),
+                      "arm correction changed grip, prop, normal locomotion or unrelated joint");
+            }
+        }
+    }
+    check(changed == 5, "incomplete older farmer motion set");
+}
 static void lashes(const fs::path &path) {
     ActorPackage data; ActorUpload source; std::string error;
     if (!readActorPackage(path,data,source,error)) throw std::runtime_error(error);
@@ -205,6 +249,7 @@ int main(int argc,char **argv) {
     try {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
+        olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
         std::cout<<"Character acting OK\n";
         return 0;
     } catch (const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

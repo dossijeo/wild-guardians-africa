@@ -73,7 +73,10 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
         if (wet) {
             // A fast protective squeeze and a slower reopening after the splash.
             const float flinch=beat(t,.024f,.103f,.15f,deliberate?.41f:.34f);
-            p.blink=std::max(p.blink,(.55f+.27f*(1-p.energy()))*flinch);
+            // The older man's spherical lids already cover the iris at ~0.65.
+            // Keep a splash distinct from a full spontaneous blink.
+            const float squeeze=steady ? .416f+.104f*(1-p.energy()) : .55f+.27f*(1-p.energy());
+            p.blink=std::max(p.blink,squeeze*flinch);
         }
         p.mouth=std::max(p.mouth,(wet?.16f:.09f)*release);
     } else if (found) {

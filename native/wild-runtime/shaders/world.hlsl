@@ -210,7 +210,10 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
     }
     float weight=smoothstep(0,.95,dot(mask,v.weights));
     float3 pivot=mul(actorSample(lookJoints.x),neckPivot).xyz*actorPlacement.w;
-    float2 follow=torso*saturate(dot(body,v.weights));
+    // A relaxed hand hangs below the waist. Fade out the additive turn
+    // down the arm so that a glance doesn't twist the fingertips at the hip.
+    float hang=smoothstep(.57,.84,p.y/max(.001,pivot.y));
+    float2 follow=torso*(saturate(dot(body,v.weights))*hang);
     float2 turn=(asfloat(actorOffsets2.zw)-follow)*weight;
     float2 cs=cos(turn),sn=sin(turn);
     if(weight>0){
