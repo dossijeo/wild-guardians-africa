@@ -1,10 +1,18 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**169 · Una sola simulación de impactos con salida SDL3.** En el [ensayo de incursión](../campaign-physics/README.md), Wild Physics avanza en la autoridad de campaña. El ejecutable de prueba recibe el origen y las matrices binarias del mismo cuerpo que resuelve el impacto, sin animar un segundo esqueleto en JavaScript. La versión instalada permanece en la ruta anterior.
+
+En Sabana, día 8, seis jabalíes, las 60 respuestas comparadas con y sin dibujo conservaron los campos de campaña comprobados. Se recibieron 40 muestras físicas, incluido el guardado rechazado durante la caída y la recuperación posterior. El segundo guardado fue aceptado. El canal añadió 55 860 bytes a las 60 respuestas frente al anfitrión sin posturas. Se generaron 23 capturas D3D12. En otra partida se observaron dos derribos simultáneos durante 385 cuadros de 599 y ambos volvieron al muestreo ordinario. Pasaron 8 pruebas CTest en Windows.
+
+Cuatro recorridos de 12 segundos simulados en el mismo guardado, a 640 × 360 fuera de pantalla, en orden ordinario, experimental, experimental y ordinario. Al muestrear cada 200 ms los bytes privados conjuntos de la aplicación y su proceso Node, los máximos observados fueron 922, 769, 774 y 924 MiB respectivamente. La mayor diferencia corresponde a Node. El percentil 95 de CPU de la llamada de avance en cuadros con publicación, entre los primeros 512, fue 592, 453, 479 y 686 µs. Este muestreo puede omitir picos. No mide memoria de vídeo ni garantiza fluidez. En otra ejecución experimental la preparación de un cuadro llegó a 39,8 ms.
+
+Queda revisar la salida de recuperación. Las capturas a 8,02 y 8,50 segundos muestran un cambio de orientación al volver a marcha. Las dos rutas también difieren en duración de las fases. Antes de activar la variante faltan la transición visual, las pruebas con contactos entre cuerpos y el control de memoria de una partida prolongada.
+
 **168 · Campaña experimental sin Three.js ni Rapier.** La [compilación de prueba](../campaign-physics/README.md) verifica las dependencias de entrada y registra 3 877 311 bytes de JavaScript. Esta cifra excluye WebAssembly y recursos. Las consultas de cámara y proyección de volúmenes para situar al guardián usan Wild Physics en C++. La campaña publica etiquetas y tiempos de animación sin construir esqueletos en JavaScript.
 
 Las 16 consultas de posición coincidieron con la referencia. En español e inglés se compararon 5 respuestas del guardado y 44 por partida nueva, incluido el tutorial con centro, siembra, contratación y 9 segundos con los cuatro perfiles de trabajador. Se repitió la incursión del día 8 con 60 respuestas, caída, rodamiento, recuperación y reapertura del guardado. Ambos procesos devolvieron 56 avances sin confirmación explícita. Pasaron 7 pruebas de Windows, incluido el renderizado de mundo del ejecutable ordinario.
 
-La aplicación sigue usando la ruta anterior para las posturas físicas. Falta entregar la paleta calculada por la autoridad a SDL sin repetir la simulación, validar choques simultáneos y medir memoria y fluidez en una partida con imagen.
+En el lote 168 la aplicación aún usaba la ruta anterior para las posturas físicas. Quedaba entregar la paleta calculada por la autoridad a SDL sin repetir la simulación, validar choques simultáneos y medir memoria y fluidez en una partida con imagen.
 
 **167 · La campaña utiliza la física C++ sin dibujante en una variante de prueba.** El [anfitrión experimental](../campaign-physics/README.md) sustituye el controlador de bestias en el empaquetado. En el ataque al jabalí 2599 del día 8, la autoridad de campaña avanzó la caída, el rodamiento y la recuperación con el módulo de Wild Physics. No hizo falta simular el golpe por segunda vez, construir un esqueleto en JavaScript ni publicar matrices. Se observó el primer estado físico a los 4700,51 s y la vuelta a la marcha a los 4708,86 s.
 

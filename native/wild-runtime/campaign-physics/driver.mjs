@@ -1,4 +1,5 @@
-// Headless campaign experiment. Reject clients that expect render poses.
+// Campaign authority with optional read-only palette export.
+import {bindPoses} from './frames.mjs';
 // The authority retains spell validation, the clock and logical footprints.
 // Only C++ advances the physical state. No model or rig is built in JS.
 import {readFileSync} from 'node:fs';
@@ -165,6 +166,7 @@ export async function createWorkerBeastPhysics(game, nav, {
                     record.position = new Float64Array(record.heap, origin, 3);
                 }
                 updateFall(animal, nav, phase, now, record.position[0], record.position[2], state);
+                record.poseTime = now;
                 if (phase === 5) {
                     endFall(animal);
                     entries.delete(id);
@@ -174,9 +176,11 @@ export async function createWorkerBeastPhysics(game, nav, {
         }
     };
     const releaseCamera = bindCamera(m);
+    const releasePoses = process.env.WG_CAMPAIGN_FRAMES === "1" ? bindPoses(m, entries) : null;
     function dispose() {
         if (closed) return;
         closed = true;
+        releasePoses?.();
         releaseCamera();
         if (nav.beastPhysics === manager) delete nav.beastPhysics;
         for (const r of registry.values()) m._wg_destroy(r.handle);

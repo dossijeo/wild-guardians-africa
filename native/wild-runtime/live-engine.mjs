@@ -400,8 +400,13 @@ async function submit(input){
 }
 // SDL passes synchronous Win32 pipe handles. Node's async stream wrapper
 // expects overlapped handles. Only this dedicated child blocks between commands.
+const writeFrame=(typeof __WILD_CAMPAIGN_PHYSICS__ !== 'undefined' && __WILD_CAMPAIGN_PHYSICS__ &&
+ process.env.WG_CAMPAIGN_FRAMES==='1') ? require('./campaign-physics/frames.mjs').writeFrame : null;
 function publish(result){
- const payload=Buffer.from(JSON.stringify(result)+'\n');
+ if(writeFrame)return writeFrame(result,writeAll);
+ writeAll(Buffer.from(JSON.stringify(result)+'\n'));
+}
+function writeAll(payload){
  for(let offset=0;offset<payload.length;){
   const count=writeSync(1,payload,offset,Math.min(payload.length-offset,32768));
   if(!count)throw Error('Closed campaign output');

@@ -504,6 +504,9 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    const bool campaignFrames = LivePipe::useCampaignFrames();
+    if (campaignFrames && RaidViewProbe::replaying(view))
+        throw std::runtime_error("Competing physical owners");
     const char *compareFlag = SDL_getenv("WG_RAID_IMPACT_COMPARE");
     if (compareFlag && std::string_view(compareFlag) == "1") {
         if (musicRun || frameProfile)
@@ -594,14 +597,17 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                 if (native && !restore && !unreadable &&
                     (sawBones || stats.drawn == before.drawn || !stats.recovering))
                     throw std::runtime_error("Missing native recovery or unexpected palette");
+                if (campaignFrames && (!sawBones || maxMatrices != 21 || !totalMatrices ||
+                                       stats.entered || !RaidViewProbe::ready(view)))
+                    throw std::runtime_error("Missing binary campaign recovery or duplicate solver");
                 reportMemory("compare-after");
                 costs.report();
                 std::printf(
                     "RAID_COMPARE native=%d frames=%u elapsed=%.6f advances=%u energy_before=%d "
                     "energy_after=%d "
-                    "hit=%d bone_frames=%u max_matrices=%zu advanced_matrices=%zu sampled_cost_frames=%u\n",
+                    "hit=%d bone_frames=%u max_matrices=%zu advanced_matrices=%zu sampled_cost_frames=%u framed=%d\n",
                     int(native), framesCompare, now - start, advances, energy, controls.live.energy, int(hit),
-                    boneFrames, maxMatrices, totalMatrices, std::min(framesCompare, 512u));
+                    boneFrames, maxMatrices, totalMatrices, std::min(framesCompare, 512u), int(campaignFrames));
                 return;
             }
         }
@@ -609,7 +615,8 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     }
     const char *pairFlag = SDL_getenv("WG_RAID_IMPACT_PAIR");
     const char *impactMode = SDL_getenv("WG_RAID_IMPACT_TEST");
-    if (pairFlag && std::string_view(pairFlag) == "1" && impactMode && std::string_view(impactMode) == "1") {
+    if (pairFlag && std::string_view(pairFlag) == "1" &&
+        (campaignFrames || (impactMode && std::string_view(impactMode) == "1"))) {
         if (musicRun || frameProfile)
             throw std::runtime_error("Pair mode must run separately");
         auto &controls = RaidViewProbe::controlsFor(view);
@@ -643,6 +650,34 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             const auto stats = view.impactStats();
             if (stats.failures != before.failures)
                 throw std::runtime_error("Pair impact failure");
+            if (campaignFrames) {
+                unsigned active = 0, ordinary = 0;
+                for (const auto &actor : RaidViewProbe::session(view).actors()) {
+                    unsigned bit = actor.id == "animal-2599" ? 1 : actor.id == "animal-2600" ? 2 : 0;
+                    if (!bit)
+                        continue;
+                    if (actor.bones.size() == 21 * 16 && !actor.sampleId)
+                        active |= bit;
+                    else if (actor.bones.empty() && actor.sampleId)
+                        ordinary |= bit;
+                }
+                if ((active | ordinary) != 3 || (active & returned) || stats.entered)
+                    throw std::runtime_error("Missing actor or stale body in framed pair");
+                seen |= active;
+                if (active == 3)
+                    ++overlap;
+                returned |= seen & ordinary;
+                if (returned && !overlap)
+                    throw std::runtime_error("Campaign pair released before overlap");
+                if (sent == 2 && overlap && returned == 3 && advances >= 2 && RaidViewProbe::ready(view)) {
+                    if (surface.pixels().size() != 640 * 360 * 4)
+                        throw std::runtime_error("Campaign pair readback failed");
+                    std::printf("RAID_CAMPAIGN_PAIR frames=%u overlap=%u returned=%u advances=%u\n",
+                                frame + 1, overlap, returned, advances);
+                    return;
+                }
+                continue;
+            }
             const unsigned mask = RaidViewProbe::impactPairMask(view);
             seen |= mask;
             if (mask == 3)

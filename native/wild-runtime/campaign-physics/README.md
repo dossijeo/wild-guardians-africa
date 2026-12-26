@@ -2,7 +2,7 @@
 
 El proyecto compila las mismas bibliotecas de física y animación que la aplicación SDL3. La prueba toma el último estado ordinario de una bestia antes del contacto, la hora prevista del golpe y las alturas del mundo de una incursión real. A partir de ahí el módulo resuelve la caída y la recuperación con su propio reloj de paso fijo. El llamante suministra tiempo de simulación y un límite de pasos. Puede omitir todas las consultas de dibujo.
 
-El ejecutable instalado sigue usando el controlador anterior. Un anfitrión de prueba integra el módulo en la autoridad de campaña. Cada sesión se identifica como `impactMetadataOnly` y rechaza el retorno al transporte de matrices. La posición que devuelve el módulo es una propuesta para navegación. Cuando está activo el control de huella de Guardián, la campaña comprueba el segmento con `tryGuardianLanding` y limita el desplazamiento al prefijo libre.
+El ejecutable instalado sigue usando el controlador anterior. Un anfitrión de prueba integra el módulo en la autoridad de campaña. Cada sesión se identifica como `impactMetadataOnly` y rechaza el retorno al transporte de matrices por JSON. La posición que devuelve el módulo es una propuesta para navegación. Cuando está activo el control de huella de Guardián, la campaña comprueba el segmento con `tryGuardianLanding` y limita el desplazamiento al prefijo libre.
 
 ## Compilación y prueba
 
@@ -33,13 +33,39 @@ node campaign-physics/guide-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "
 node campaign-physics/camera-test.cjs "$web" "$wasm"
 ```
 
-El empaquetador sustituye el controlador de bestias y la consulta del origen del guardián dentro de la autoridad. El anfitrión solicita solo los identificadores y tiempos de animación. Las operaciones de cámara y la proyección de volúmenes del guardián se ejecutan en el módulo C++. El registro `campaign.inputs.json` contiene las fuentes, su contribución en bytes y el hash de la salida. La compilación falla si faltan las sustituciones o si detecta Three.js, Rapier o la física de combate anterior entre las entradas. Esta variante todavía carece de entrega de posturas físicas a SDL y se mantiene separada del motor instalado.
+El empaquetador sustituye el controlador de bestias y la consulta del origen del guardián dentro de la autoridad. El anfitrión solicita solo los identificadores y tiempos de animación. Las operaciones de cámara y la proyección de volúmenes del guardián se ejecutan en el módulo C++. El registro `campaign.inputs.json` contiene las fuentes, su contribución en bytes y el hash de la salida. La compilación falla si faltan las sustituciones o si detecta Three.js, Rapier o la física de combate anterior entre las entradas. Esta variante se mantiene separada del motor instalado.
 
 La prueba de guía usa el guardado y las partidas iniciales de `$native/generated/world-sites.h` para contrastar la apertura, colocación del centro, siembra y contratación en ambos idiomas. La prueba de cámara usa Three.js únicamente en el proceso de comparación con la referencia. Contrasta las posiciones propuestas con dos proporciones de pantalla y varias orientaciones, incluidos obstáculos y zonas reservadas.
 
 El gestor registra cada animal al admitirlo y conserva la última muestra de estado anterior al contacto. En el contacto envía una sola vez los campos del golpe y los sectores de terreno cercanos. Las cajas proceden de las plantillas de centro, límites de muros y obstáculos del terreno. Si se destruye una estructura se retira su caja. En los pasos siguientes se lee la raíz directamente en la memoria del módulo. La campaña conserva la atribución del golpe, la interrupción de la ruta, la reserva de espacio y el fin del derribo. Una pausa o la falta de imágenes no alimenta otro reloj.
 
 La prueba compara una incursión de Sabana desde el mismo guardado en dos procesos. Comprueba el rechazo del guardado durante la caída, los mensajes del reloj, las pausas, la energía, el saldo, la salida de recuperación y la reapertura del guardado posterior en otro proceso. El estado físico y las trayectorias pueden diferir. El ensayo no mide tiempos de fotograma. La prueba aún no cubre choques entre varios cuerpos derribados, el segundo golpe, cambios de terreno durante la caída, orientación al recuperar, un guardado con cuerpo activo ni entrega de la pose a SDL. La preparación de recursos en este anfitrión sigue siendo síncrona.
+
+## Incursión con SDL3 y posturas binarias
+
+Con el mismo directorio experimental, compilar `wild-campaign-frame-test` y `wild-raid-view-test`. El primero comprueba la recepción por fragmentos, identidad de sesión y actores, orden de las respuestas, errores de longitud, valores no finitos y liberación de poses. El segundo usa el lector real de SDL3 y la cámara de campaña. Ejecutar en una sesión de PowerShell de prueba.
+
+```powershell
+node campaign-physics/frames-test.cjs "$experiment" "$wasm" "$bin/motion-packs" "$native/raid-motion.json"
+$env:WG_CAMPAIGN_ENGINE = $experiment
+$env:WG_CAMPAIGN_PHYSICS = $wasm
+$env:WG_MOTION_PACKS = "$bin/motion-packs"
+$env:WG_NATIVE_IMPACTS = '0'
+$env:WG_NATIVE_THREAD_PAUSED = '0'
+$env:WG_NATIVE_TUTORIAL = '0'
+$env:SDL_AUDIO_DRIVER = 'dummy'
+$env:WG_RAID_IMPACT_COMPARE = '1'
+& "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+$env:WG_RAID_IMPACT_COMPARE = '0'
+$env:WG_RAID_IMPACT_PAIR = '1'
+& "$bin/wild-raid-view-test.exe" "$native/raid-motion.json"
+```
+
+Solo el ejecutable de prueba admite `WG_CAMPAIGN_ENGINE`. Al elegirlo usa el Node local, establece `WG_CAMPAIGN_FRAMES=1` en el proceso hijo y exige un único simulador. La campaña sigue produciendo las respuestas habituales. Al publicarlas, la capa de transporte consulta las matrices calculadas por Wild Physics para el instante y propietario confirmados. Escribe directamente vistas prestadas del módulo antes de la siguiente mutación. No hay un acuse de dibujo ni una segunda ejecución del impacto. Persiste el coste de transporte entre procesos y de la copia en el consumidor. La escritura síncrona puede esperar si se deja de vaciar la tubería.
+
+Cada respuesta WGP1 contiene una cabecera de 12 bytes con la firma ASCII, la longitud del JSON UTF-8 y la del bloque binario en dos enteros sin signo de 32 bits. Se permiten hasta 96 MiB de JSON sin salto final y 4 MiB binarios. Los campos numéricos binarios usan orden de bytes little-endian. Cada fila de `impactOwners.rows` con `joints` positivo aporta un origen de tres valores de 64 bits en coma flotante y una matriz de 16 valores de 32 bits por articulación en orden de columnas. La fila con cero articulaciones no aporta bytes. El consumidor omite ese cuerpo hasta una respuesta válida, sin retener la postura anterior. La posición horizontal aceptada por navegación prevalece sobre la propuesta del cuerpo.
+
+La orden de prueba para dos animales comprueba que ambos reciben sus posturas durante el mismo intervalo, que se conserva su identidad y que vuelven al muestreo normal. No demuestra una colisión entre ambos. El modo sin dibujo conserva su protocolo de líneas y nunca solicita la paleta. La versión instalada sigue sin activar este canal experimental.
 
 ## Interfaz experimental
 

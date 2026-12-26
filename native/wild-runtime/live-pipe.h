@@ -4,10 +4,18 @@
 #include <string>
 #include <stdexcept>
 #include <algorithm>
+#ifdef WILD_RAID_VIEW_TEST
+#include "campaign-physics/frame-reader.h"
+#include "campaign-physics/frame-session.h"
+#endif
 
 // Private local pipe. One outstanding command at a time; the UI and the GPU
 // never wait for the simulation to advance, prepare a route or return a save.
 class LivePipe {
+#ifdef WILD_RAID_VIEW_TEST
+    wild::campaign::FrameReader reader_;
+    bool framed_ = false;
+#endif
     SDL_Process *host = nullptr;
     SDL_IOStream *input = nullptr, *output = nullptr;
     std::string outgoing, incoming;
@@ -33,6 +41,14 @@ class LivePipe {
     }
 
   public:
+#ifdef WILD_RAID_VIEW_TEST
+    wild::campaign::FrameSession frames;
+    static bool useCampaignFrames() noexcept {
+        const auto *dir = SDL_getenv("WG_CAMPAIGN_ENGINE");
+        return dir && *dir;
+    }
+    bool framed() const noexcept { return framed_; }
+#endif
     LivePipe() = default;
     LivePipe(const LivePipe &) = delete;
     LivePipe &operator=(const LivePipe &) = delete;
@@ -47,6 +63,11 @@ class LivePipe {
             }
             SDL_DestroyProcess(host);
         }
+#ifdef WILD_RAID_VIEW_TEST
+        reader_.reset();
+        frames = {};
+        framed_ = false;
+#endif
         host = nullptr;
         input = output = nullptr;
         deadline = 0;
@@ -62,13 +83,25 @@ class LivePipe {
         if (!path)
             fail("Missing application path");
         auto base = std::filesystem::u8path(path) / "engine";
-        const auto exe = (base / "node.exe").u8string(), app = (base / "campaign.cjs").u8string();
+        const auto exe = (base / "node.exe").u8string();
+#ifdef WILD_RAID_VIEW_TEST
+        framed_ = useCampaignFrames();
+        if (framed_)
+            base = std::filesystem::u8path(SDL_getenv("WG_CAMPAIGN_ENGINE"));
+#endif
+        const auto app = (base / "campaign.cjs").u8string();
         const char *args[] = {exe.c_str(), "--no-warnings", app.c_str(), nullptr};
         SDL_Environment *env = SDL_CreateEnvironment(true);
         if (!env)
             fail("Cannot create session environment");
         for (const char *key : {"NODE_OPTIONS", "NODE_PATH", "NODE_V8_COVERAGE", "NODE_REDIRECT_WARNINGS"})
             SDL_UnsetEnvironmentVariable(env, key);
+#ifdef WILD_RAID_VIEW_TEST
+        if (framed_ && !SDL_SetEnvironmentVariable(env, "WG_CAMPAIGN_FRAMES", "1", true)) {
+            SDL_DestroyEnvironment(env);
+            fail("Cannot select campaign frame protocol");
+        }
+#endif
         const auto p = SDL_CreateProperties();
         const bool ok =
             SDL_SetPointerProperty(p, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args) &&
@@ -87,6 +120,10 @@ class LivePipe {
     void send(std::string text) {
         if (!host || busy() || text.size() > limit || text.find('\n') != std::string::npos)
             throw std::runtime_error("Invalid campaign request");
+#ifdef WILD_RAID_VIEW_TEST
+        if (framed_)
+            reader_.reset();
+#endif
         outgoing = std::move(text);
         outgoing.push_back('\n');
         written = 0;
@@ -95,6 +132,12 @@ class LivePipe {
         // A short write or NOT_READY leaves the exact remainder for the next poll.
         writePending(1);
     }
+#ifdef WILD_RAID_VIEW_TEST
+    void decodeFrame(const nlohmann::json &reply) {
+        if (framed_ && !reply.contains("error"))
+            frames.accept(reply, reader_.binary());
+    }
+#endif
     bool poll(std::string &response) {
         if (!busy())
             return false;
@@ -109,6 +152,19 @@ class LivePipe {
                     return false;
                 fail("Campaign engine output closed");
             }
+#ifdef WILD_RAID_VIEW_TEST
+            if (framed_) {
+                if (!reader_.append(data, count))
+                    fail("Invalid campaign output frame");
+                if (!reader_.ready())
+                    continue;
+                reader_.swapJson(response);
+                outgoing.clear();
+                written = 0;
+                deadline = 0;
+                return true;
+            }
+#endif
             incoming.append(data, count);
             if (incoming.size() > limit)
                 fail("Excessive session response");

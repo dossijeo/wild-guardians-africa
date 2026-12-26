@@ -1,0 +1,123 @@
+#include "frame-reader.h"
+#include "frame-session.h"
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using wild::campaign::FrameReader;
+static void check(bool value, const char *why) {
+    if (!value)
+        throw std::runtime_error(why);
+}
+static std::string frame(std::uint32_t j, std::uint32_t b) {
+    std::string s = "WGP1";
+    for (auto v : {j, b})
+        for (int i = 0; i < 4; i++)
+            s.push_back(char(v >> (8 * i)));
+    return s;
+}
+static void sessionChecks() {
+    using Json = nlohmann::json;
+    wild::campaign::FrameSession session;
+    auto reply = Json::parse(R"({"impactOwners":{"session":"A","seq":1,"rows":[
+        {"id":"animal-1","phase":"falling","species":"lion","since":3,"palette":false,"joints":1},
+        {"id":"animal-2","phase":"rolling","species":"rhino","since":2,"palette":false,"joints":1}]},
+        "elapsed":4,"palettes":[],"actors":[["animal-2","rhino"],["animal-1","lion"]]})");
+    constexpr unsigned size = 24 + 64;
+    std::vector<uint8_t> bytes(2 * size);
+    bytes[26] = 0x80;
+    bytes[27] = 0x3f; // float 1
+    bytes[size + 6] = 0xf0;
+    bytes[size + 7] = 0x3f; // double 1
+    session.accept(reply, bytes);
+    auto checkFirst = [&] {
+        check(session.find("animal-1") && session.find("animal-1")->bones.at(0) == 1 &&
+                  session.find("animal-2") && session.find("animal-2")->origin[0] == 1,
+              "pair identity");
+    };
+    auto reject = [&](const Json &j, const std::vector<uint8_t> &b) {
+        try {
+            session.accept(j, b);
+        } catch (const std::exception &) {
+            checkFirst();
+            return;
+        }
+        throw std::runtime_error("invalid frame accepted");
+    };
+    checkFirst();
+    reject(reply, bytes);
+    auto &meta = reply.at("impactOwners");
+    meta["seq"] = 2u;
+    meta["session"] = "B";
+    reject(reply, bytes);
+    meta["session"] = "A";
+    reply["elapsed"] = 3;
+    reject(reply, bytes);
+    reply["elapsed"] = 4;
+    auto &rows = meta["rows"];
+    rows[1]["id"] = "animal-1";
+    reject(reply, bytes);
+    rows[1]["id"] = "animal-2";
+    rows[1]["species"] = "lion";
+    reject(reply, bytes);
+    rows[1]["species"] = "rhino";
+    bytes[27] = 0x7f;
+    reject(reply, bytes);
+    bytes[27] = 0x3f;
+    bytes.pop_back();
+    reject(reply, bytes);
+    bytes.resize(size);
+    rows[1]["joints"] = 0;
+    session.accept(reply, bytes);
+    check(session.find("animal-1") && !session.find("animal-2"), "missing pose reused");
+    meta["seq"] = 3u;
+    rows.clear();
+    session.accept(reply, {});
+    check(!session.find("animal-1"), "released actor retained");
+}
+int main() {
+    try {
+        sessionChecks();
+        const auto packet = frame(2, 3) + std::string("{}\0\nX", 5);
+        for (std::size_t stride = 1; stride <= packet.size(); ++stride) {
+            FrameReader r;
+            for (std::size_t i = 0; i < packet.size(); i += stride)
+                check(r.append(packet.data() + i, std::min(stride, packet.size() - i)), "fragment");
+            check(r.ready() && r.json() == "{}" && r.binary() == std::vector<std::uint8_t>({0, 10, 'X'}),
+                  "contents");
+            check(!r.append("x", 1) && !r.ready() && !r.append(nullptr, 0), "excess sticky");
+            r.reset();
+            check(!r.ready() && r.append(packet.data(), packet.size()) && r.ready(), "reset");
+        }
+        FrameReader r;
+        auto bad = frame(0, 0);
+        check(!r.append(bad.data(), bad.size()), "zero json");
+        r.reset();
+        bad = frame(96u * 1024u * 1024u + 1, 0);
+        check(!r.append(bad.data(), bad.size()), "json limit");
+        r.reset();
+        bad = frame(1, 4u * 1024u * 1024u + 1);
+        check(!r.append(bad.data(), bad.size()), "binary limit");
+        r.reset();
+        bad = frame(1, 0) + "\n";
+        check(!r.append(bad.data(), bad.size()), "json LF");
+        r.reset();
+        bad = frame(1, 0) + "xx";
+        check(!r.append(bad.data(), bad.size()), "same fragment excess");
+        r.reset();
+        bad = frame(1, 0) + "x";
+        check(r.append(bad.data(), bad.size()) && r.ready(), "valid retry");
+        r.reset();
+        check(!r.append(nullptr, 1), "null fragment");
+        r.reset();
+        bad = frame(1, 0);
+        bad[0] = 'x';
+        check(!r.append(bad.data(), bad.size()), "magic");
+        std::cout << "frame-reader OK\n";
+        return 0;
+    } catch (const std::exception &e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

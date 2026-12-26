@@ -500,6 +500,18 @@ class LiveWorld {
                 }
             }
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
+#ifdef WILD_RAID_VIEW_TEST
+            // The navigation owner may shorten a physical displacement. Use
+            // the accepted XZ and only the vertical origin from the solver.
+            if (pipe->framed() && !actor.sampleId && actor.id.rfind("animal-", 0) == 0) {
+                auto *pose = pipe->frames.find(actor.id);
+                if (!pose)
+                    continue;
+                actor.y = static_cast<float>(pose->origin[1]);
+                actor.yaw = 0;
+                actor.bones = std::move(pose->bones);
+            }
+#endif
             for (const auto &pose : j.at("palettes")) {
                 if (pose.at(0) != actor.id)
                     continue;
@@ -1025,6 +1037,14 @@ class LiveWorld {
                     request["impactMetadataOnly"] = 1;
                 }
 #endif
+#ifdef WILD_RAID_VIEW_TEST
+                if (LivePipe::useCampaignFrames()) {
+                    if (selection.threaded || !nativeAnimals || impactPlayback)
+                        throw std::runtime_error("Campaign frames require one simulation owner");
+                    request["traceImpact"] = 1;
+                    request["impactMetadataOnly"] = 1;
+                }
+#endif
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);
@@ -1137,6 +1157,9 @@ class LiveWorld {
             std::string response;
             if (pipe->poll(response)) {
                 const auto reply = Json::parse(response);
+#ifdef WILD_RAID_VIEW_TEST
+                pipe->decodeFrame(reply);
+#endif
                 if (sent == "tutorialGuide" && issuedGuide) {
                     // An observation cannot reset interpolation, advance the clock or replay events.
                     if (reply.contains("error"))
