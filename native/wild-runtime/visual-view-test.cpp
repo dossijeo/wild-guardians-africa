@@ -163,6 +163,11 @@ int main() {
         grow.erase("village");
         sample(14.4);
         check(!world.actors()[0].lift && world.actors()[1].lift > 0, "Only a neighbour notices arrival");
+        grow["emotions"]={{"worker-2",{0,0,220,0}}};
+        sample(14.42);
+        check(world.actors()[1].smile<-.7f && world.actors()[1].lift>0,
+              "Arrival masked concern or lost attention");
+        grow.erase("emotions");
         grow["actors"][1][2] = "Dig";
         sample(14.5);
         check(!world.actors()[1].lift && !world.actors()[0].lift, "Repair overrides local attention");
@@ -185,6 +190,11 @@ int main() {
         const auto &listener = world.actors()[1];
         check(listener.lift<0 && listener.lift+listener.gazeY/3.2f>0,
               "Recognition nod dropped the shorter listener's gaze below level");
+        grow["emotions"]={{"worker-1",{0,0,220,0}},{"worker-2",{255,0,0,0}}};
+        sample(18.92);
+        check(world.actors()[0].smile<-.7f && world.actors()[0].mouth>.22f &&
+              world.actors()[1].smile>.7f, "Dialogue replaced the published mood");
+        grow.erase("emotions");
         grow["exchange"].erase("affinity");
         sample(19.);
         check(world.actors()[0].smile > 0 && world.actors()[1].mouth > 0, "Missing social expression");

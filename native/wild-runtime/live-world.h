@@ -596,14 +596,15 @@ class LiveWorld {
                 const float base = .32f+.66f*p.sociability();
                 return base + (1-base)*.76f*familiarity;
             };
+            const float moodA=a.smile, moodB=b.smile;
             a.smile = std::clamp(a.lift/.055f,0.f,1.f)*warmth(a);
             b.smile = std::clamp(-b.lift/.07f,0.f,1.f)*warmth(b);
             // Brief recognition nod, after the eyes have met. Never alter the root.
             const float phase = std::clamp((t-delay-.33f)/.52f,0.f,1.f);
             const float nod = std::sin(3.14159265f*phase);
             b.lift -= .13f*familiarity*nod*nod;
-            a.mouth = .18f*a.smile;
-            b.mouth = .12f*b.smile;
+            a.mouth = std::max(a.mouth,.18f*a.smile);
+            b.mouth = std::max(b.mouth,.12f*b.smile);
             if (acting) {
                 // Yield to a nearby spontaneous blink. Compare centres once in
                 // exchange time so the weight stays fixed through the gesture.
@@ -615,6 +616,9 @@ class LiveWorld {
                 }
                 wild::acting::reply(a,b,t,delay,familiarity,room);
             }
+            // Speech follows the exchange, independently of the resting smile.
+            a.smile=wild::acting::greetingSmile(moodA,a.smile);
+            b.smile=wild::acting::greetingSmile(moodB,b.smile);
         }
         summon(gesture, frame, observerIndex, controls.allowsActing() && h.speed<5);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.

@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**Animación 20 · Expresión y ánimo.** El saludo y la conversación respetan el ánimo publicado. Una preocupación fuerte conserva el gesto mientras los personajes miran, asienten y hablan. Pasaron los controles de proyección y sesión. Se generaron 80 capturas D3D12 con cuatro estados de ánimo, llegada, reparación, bendición y conversación, en los dos órdenes de interlocutores y desde dos ángulos. Son estímulos controlados del canal de presentación.
+
 **169 · Una sola simulación de impactos con salida SDL3.** En el [ensayo de incursión](../campaign-physics/README.md), Wild Physics avanza en la autoridad de campaña. El ejecutable de prueba recibe el origen y las matrices binarias del mismo cuerpo que resuelve el impacto, sin animar un segundo esqueleto en JavaScript. La versión instalada permanece en la ruta anterior.
 
 En Sabana, día 8, seis jabalíes, las 60 respuestas comparadas con y sin dibujo conservaron los campos de campaña comprobados. Se recibieron 40 muestras físicas, incluido el guardado rechazado durante la caída y la recuperación posterior. El segundo guardado fue aceptado. El canal añadió 55 860 bytes a las 60 respuestas frente al anfitrión sin posturas. Se generaron 23 capturas D3D12. En otra partida se observaron dos derribos simultáneos durante 385 cuadros de 599 y ambos volvieron al muestreo ordinario. Pasaron 8 pruebas CTest en Windows.

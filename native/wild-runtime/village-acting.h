@@ -9,6 +9,13 @@ inline bool worker(const WorldActor &p) noexcept {
 }
 enum class Notice { arrival, repair, blessing };
 
+// Let a small welcome soften fatigue without erasing serious concern.
+// A silent cue always returns the original expression, even below zero.
+inline float greetingSmile(float mood,float cue) noexcept {
+    if (mood>=0) return std::max(mood,cue);
+    return mood+cue*std::max(0.f,1.f+1.6f*mood);
+}
+
 // Keep the existing neighbour selection and look-at target. Arrival is a
 // welcome; a finished repair gets a short appraisal; a blessing opens the face.
 inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
@@ -16,7 +23,7 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
     const float t=age-.055f*(1-p.energy());
     if (kind==Notice::arrival) {
         const float hello=beat(t,.16f,.34f,.48f,.84f)*(.52f+.48f*p.sociability());
-        p.smile=std::max(p.smile,.71f*hello);
+        p.smile=greetingSmile(p.smile,.71f*hello);
         p.mouth=std::max(p.mouth,.19f*beat(t,.23f,.37f,.41f,.59f)*hello);
         p.torsoTilt+=.022f*beat(t,.29f,.47f,.52f,.94f);
         p.lift+=.06f*hello-.046f*beat(t,.46f,.61f,.64f,.89f);
@@ -25,13 +32,13 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
         p.gazeY-=.36f*beat(t,.045f,.21f,.4f,.60f);
         p.torsoTilt-=.025f*beat(t,.24f,.45f,.53f,.82f);
         p.lift-=.084f*inspect;
-        p.smile=std::max(p.smile,.33f*beat(t,.48f,.69f,.75f,.98f));
+        p.smile=greetingSmile(p.smile,.33f*beat(t,.48f,.69f,.75f,.98f));
     } else {
         const float wonder=beat(t,.1f,.32f,.48f,.72f)*(.43f+.57f*p.curiosity());
         p.gazeY+=.41f*beat(t,.04f,.18f,.39f,.64f)*(.43f+.57f*p.curiosity());
         p.lift+=.11f*wonder;
         p.mouth=std::max(p.mouth,.35f*wonder*beat(t,.18f,.32f,.45f,.62f));
-        p.smile=std::max(p.smile,.57f*beat(t,.42f,.66f,.73f,1.f));
+        p.smile=greetingSmile(p.smile,.57f*beat(t,.42f,.66f,.73f,1.f));
     }
 }
 
