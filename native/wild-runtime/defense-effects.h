@@ -131,9 +131,10 @@ struct DefenseTerrain {
         return fallback;
     }
 };
-inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect> &effects,
-                                                  const DefenseTerrain &terrain) {
-    std::vector<DefenseVertex> out;
+template<class Terrain>
+inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const Terrain &terrain,
+                                 std::vector<DefenseVertex> &out) {
+    out.clear();
     constexpr float pi = 3.14159265359f;
     auto tri = [&](DefenseVertex a, DefenseVertex b, DefenseVertex c) {
         out.push_back(a);
@@ -304,5 +305,10 @@ inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect>
                  .48f * fade);
         }
     }
+}
+inline std::vector<DefenseVertex> defenseGeometry(const std::vector<WorldEffect> &effects,
+                                                  const DefenseTerrain &terrain) {
+    std::vector<DefenseVertex> out;
+    buildDefenseGeometry(effects, terrain, out);
     return out;
 }

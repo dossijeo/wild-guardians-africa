@@ -1,5 +1,6 @@
 #pragma once
 #include "world-controls.h"
+#include "defense-view.h"
 #include "world-scene.h"
 #include "gameplay-music-inbox.h"
 #include "village-acting.h"
@@ -193,19 +194,8 @@ class LiveWorld {
             h.canRepair = d.at("canRepair");
             targets("repairs", h.repairs);
         }
-        effects.clear();
-        for (const auto &v : d.at("effects")) {
-            WorldEffect e;
-            e.kind = v.at(0);
-            e.x = v.at(1);
-            e.z = v.at(2);
-            e.y = frame.heightAt(e.x, e.z);
-            e.radius = v.at(3);
-            e.age = v.at(4);
-            e.duration = v.at(5);
-            if (std::isfinite(e.y))
-                effects.push_back(std::move(e));
-        }
+        if (!readDefenseEffects(d.at("effects"), [&](float x, float z) { return frame.heightAt(x, z); }, effects))
+            throw std::runtime_error("Invalid campaign effects");
     }
     static uint32_t faceTraits(const std::string &person) {
         // Mix the persistent person ID, not the daily contract or drawing order.

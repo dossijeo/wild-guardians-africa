@@ -68,7 +68,13 @@ $rows = @(Import-Csv -LiteralPath "$dir/frames.csv" | Where-Object {
     [long]$_.end_ns -gt $start -and [long]$_.end_ns -le $end -and $_.scene -eq 2
 })
 if ($rows.Count -lt 2) { throw 'Missing playable samples' }
+foreach ($row in $rows) {
+    if ($row.width -ne $rows[0].width -or $row.height -ne $rows[0].height) {
+        throw 'Resolution changed during night'
+    }
+}
 $times = @($rows | Select-Object -Skip 1 | ForEach-Object { [double]$_.frame_ns / 1e6 } | Sort-Object)
+if ($times[0] -le 0) { throw 'Discontinuous night trace' }
 $withChild = @($measurements | Where-Object workerPrivate -gt 0)
 if ($direct -and $withChild.Count) { throw 'Unexpected child engine' }
 if (!$direct -and !$withChild.Count) { throw 'Missing campaign process samples' }
@@ -94,5 +100,8 @@ function Get-MaximumMiB($Values) {
     workerMaxResidentMiB = Get-MaximumMiB $withChild.workerResident
     appMaxPrivateMiB = Get-MaximumMiB $measurements.appPrivate
     workerMaxPrivateMiB = Get-MaximumMiB $withChild.workerPrivate
+    # Samples before process creation or during shutdown may contain only
+    # the application. Check whether the overall maximum was paired.
+    pairedMaxPrivateMiB = Get-MaximumMiB ($withChild | ForEach-Object { $_.appPrivate + $_.workerPrivate })
     combinedMaxPrivateMiB = Get-MaximumMiB ($measurements | ForEach-Object { $_.appPrivate + $_.workerPrivate })
 } | ConvertTo-Json | Tee-Object -FilePath "$dir/summary.json"

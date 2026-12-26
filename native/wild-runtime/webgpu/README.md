@@ -54,6 +54,14 @@ El presentador utiliza el mismo muestreo C++ de las bestias que SDL3. Antes del 
 
 El catálogo incluye cuatro perfiles de granjero y cinco especies. Faltan el guardián, la actuación completa, los niveles de textura y la expulsión de modelos. La preparación y la subida al terminar una descarga todavía son síncronas. La prueba compara el mismo encuadre con y sin personajes para comprobar visibilidad. No mide la fluidez.
 
+### Efectos de defensa
+
+La publicación de actores incluye `defense.effects` con las posiciones, radios y edades confirmadas. La vista C++ utiliza el mismo lector de filas, generador de vértices, descriptor SDL_GPU y fuentes `defenseVS` y `defensePS` de `shaders/world.hlsl` que Windows. La superficie web interpola sobre los bloques de terreno residentes. No duplica sus alturas ni pide trabajo a la simulación.
+
+El pase se prepara con el terreno y dibuja después del agua con mezcla alfa y prueba de profundidad sin escritura. En navegador se activa el recorte de profundidad habitual de WebGPU porque el dispositivo se solicita sin la extensión opcional `depth-clip-control`. La capacidad del búfer se reutiliza. Al recibir una lista vacía se descarta el recuento anterior y los giros de cámara solo actualizan los uniformes del pase.
+
+El control de imagen quita temporalmente una clase de efecto en la vista y vuelve a dibujar el mismo estado completo. Exige una variación de vértices y de píxeles bajo el HUD. El escudo tarda 0,35 s en empezar a aparecer y 0,90 s en alcanzar su opacidad estable. La prueba usa el reloj confirmado de una incursión independiente para no cambiar el guardado del ataque. El guardián y sus haces aún no forman parte del pase web.
+
 ## Compilación
 
 Se ha probado con Emscripten 3.1.64 y cabeceras SDL 3.4.22. Usar la versión de `webgpu.h` del SDK. Este primer destino usa su API `USE_WEBGPU`. No se ha comprobado la compatibilidad con otras revisiones de Dawn. Partir de la raíz de Wild Runtime, con el entorno emsdk activo y los artefactos WGSL de la UI y el mundo del proyecto de shaders. El atlas indicado debe tener a su lado el directorio `world` con las dos panorámicas, water-slope.rgba, environment-day.rgba, environment-night.rgba y los paquetes biome0.wgl a biome5.wgl y village0.wgl a village4.wgl. También necesita wild-labs.wgl junto al atlas, el directorio de json.hpp y las reglas de cultivo generadas al configurar el proyecto nativo. No modificar esos artefactos.

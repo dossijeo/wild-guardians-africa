@@ -11,6 +11,7 @@
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
+#include "defense-pipeline.h"
 #include "actor-assets.h"
 #include "actor-prepare.h"
 #include "actor-sample.h"
@@ -1572,37 +1573,11 @@ bool WorldRenderer::Impl::defenseInit() {
             SDL_ReleaseGPUShader(gpu, ps);
         return false;
     }
-    SDL_GPUVertexBufferDescription vb{};
-    vb.slot = 0;
-    vb.pitch = sizeof(DefenseVertex);
-    vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0},
-                                      {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 12},
-                                      {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 28}};
-    SDL_GPUColorTargetDescription out{};
-    out.format = format;
-    out.blend_state.enable_blend = true;
-    out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-    out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-    out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-    out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-    SDL_GPUGraphicsPipelineCreateInfo p{};
+    auto description = wild::defense::description(format);
+    auto &p = description.info;
+    auto &out = description.color;
     p.vertex_shader = vs;
     p.fragment_shader = ps;
-    p.vertex_input_state = {&vb, 1, attrs, 3};
-    p.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    p.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-    p.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    p.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    p.target_info.color_target_descriptions = &out;
-    p.target_info.num_color_targets = 1;
-    p.target_info.has_depth_stencil_target = true;
-    p.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    p.depth_stencil_state.enable_depth_test = true;
-    p.depth_stencil_state.enable_depth_write = false;
-    p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     defensePipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
     SDL_ReleaseGPUShader(gpu, vs);
     SDL_ReleaseGPUShader(gpu, ps);

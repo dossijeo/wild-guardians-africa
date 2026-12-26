@@ -146,7 +146,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, elapsed, impactOwners}, binary) {
+    publish({actors, elapsed, impactOwners, defense}, binary) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -160,7 +160,7 @@ export function actorStream(
         if (binary?.buffer === module.HEAPU8.buffer) binary = binary.slice();
         submit();
       }
-      latest = {state: {actors, elapsed, impactOwners}, binary};
+      latest = {state: {actors, elapsed, impactOwners, effects: defense?.effects}, binary};
     },
     present,
     async settle() {

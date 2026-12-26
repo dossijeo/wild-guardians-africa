@@ -11,6 +11,7 @@
 #include "../world-sun.h"
 #include "placement-plan.h"
 #include "actor-scene.h"
+#include "defense-pass.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -151,6 +152,28 @@ struct Screen {
     unsigned biome = 0;
     wild::webgpu::PropPass objects;
     wild::webgpu::ActorScene actors;
+    wild::webgpu::DefensePass defense;
+    std::vector<DefenseVertex> vertices;
+    bool defenseDirty = false;
+    bool prepareDefense() {
+        if (!defenseDirty)
+            return true;
+        const auto &effects = actors.effects();
+        if (!effects.empty() || defense.count()) {
+            struct Surface {
+                const Screen &screen;
+                float height(float x, float z, float fallback) const {
+                    const auto y = screen.heightAt(x, z);
+                    return std::isfinite(y) ? y : fallback;
+                }
+            };
+            buildDefenseGeometry(effects, Surface{*this}, vertices);
+            if (!defense.update(vertices))
+                return false;
+        }
+        defenseDirty = false;
+        return true;
+    }
 #ifdef WILD_WEB_PROBE
     bool closeup = false;
     float subject[3]{};
@@ -322,6 +345,8 @@ struct Screen {
             width = w;
             height = h;
         }
+        if (vp && !prepareDefense())
+            return false;
         WGPUSurfaceTexture next{};
         wgpuSurfaceGetCurrentTexture(surface, &next);
         if (!next.texture)
@@ -334,7 +359,8 @@ struct Screen {
                      (terrain.encode(encoder, *scene, vp) &&
                       (!propsReady || objects.encode(encoder, *scene, vp)) &&
                       actors.encode(encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); }) &&
-                      (!waterReady || water.encode(encoder, *scene, vp)))));
+                      (!waterReady || water.encode(encoder, *scene, vp)) &&
+                      (!defense.count() || defense.encode(encoder, *scene, vp)))));
         });
         if (target)
             wgpuTextureViewRelease(target);
@@ -342,6 +368,7 @@ struct Screen {
         return drawn;
     }
     ~Screen() {
+        defense.release();
         actors.pass.release();
         objects.release();
         water.release();
@@ -411,6 +438,8 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
     const unsigned extra = words ? waterMaps + words * sizeof(float) : 0;
     if (bytes <= extra || !screen->loadGround(index, x, z, data.get(), bytes - extra))
         return 0;
+    if (!screen->defense.init(screen->device, screen->format, defenseVertex, defenseFragment))
+        return 0;
     screen->waterSeed = seed;
     return !words || screen->loadWater(data.get(), words, (bytes - extra - groundBytes) / tileBytes);
 }
@@ -447,8 +476,11 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildActorBytes(unsigned size) {
 EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     if (!screen || !screen->terrainReady || !size || size > screen->staging.size())
         return 0;
-    return screen->actors.publish(screen->staging.data(), size, bytes,
-                                  [](float x, float z) { return screen->heightAt(x, z); });
+    if (!screen->actors.publish(screen->staging.data(), size, bytes,
+                                [](float x, float z) { return screen->heightAt(x, z); }))
+        return 0;
+    screen->defenseDirty = true;
+    return 1;
 }
 EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveMotion(unsigned a, unsigned b) {
@@ -467,13 +499,23 @@ EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyP
 EMSCRIPTEN_KEEPALIVE unsigned wildMotionStat(unsigned field) {
     return screen ? screen->actors.motionStat(field) : 0;
 }
+EMSCRIPTEN_KEEPALIVE unsigned wildDefenseVertices() { return screen ? screen->defense.count() : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildActorDraws() { return screen ? screen->actors.draws() : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildLiveDraws() { return screen ? screen->actors.liveDraws() : 0; }
 // QA can hold a camera fixed on a published subject, including the comparison without actors.
 EMSCRIPTEN_KEEPALIVE int wildFrameSubject(int on) {
     if (!screen)
         return 0;
-    if (on) {
+    if (on == 3) {
+        const auto &effects = screen->actors.effects();
+        const auto shield = std::find_if(effects.begin(), effects.end(),
+                                         [](const WorldEffect &e) { return e.kind == "shield"; });
+        if (shield == effects.end())
+            return 0;
+        screen->subject[0] = shield->x;
+        screen->subject[1] = shield->y + shield->radius * .55f;
+        screen->subject[2] = shield->z;
+    } else if (on) {
         const auto *actor = screen->actors.target(on == 2);
         if (!actor)
             return 0;

@@ -4,7 +4,7 @@ if(NOT EMSCRIPTEN OR NOT EXISTS "${WILD_SDL_INCLUDE}/SDL3/SDL_gpu.h")
   message(FATAL_ERROR "Use Emscripten and set WILD_SDL_INCLUDE to SDL3 headers")
 endif()
 # Consume the same shader-cross/Tint build artifacts as the renderer.
-foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS virtualPropVS propPS sunPS actorVS actorPS shadowVS shadowPS)
+foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS waterPS virtualPropVS propPS sunPS actorVS actorPS shadowVS shadowPS defenseVS defensePS)
   if(stage MATCHES "_main$")
     set(family ui)
   else()

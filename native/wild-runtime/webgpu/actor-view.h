@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-frame.h"
+#include "../defense-view.h"
 #include "../motion/live-hit.h"
 #include "../motion/live-animal.h"
 #include "../campaign-physics/palette-view.h"
@@ -33,6 +34,7 @@ struct ActorView {
     std::string session;
     std::vector<motion::LiveHit> hits, nextHits;
     std::vector<WorldActor> actors, next;
+    std::vector<WorldEffect> effects, nextEffects;
     std::vector<std::string> ids;
     // Validated exits from this publication only; never carried into the next frame.
     std::vector<wild::campaign::ExitView> exits;
@@ -167,6 +169,11 @@ struct ActorView {
             std::sort(ids.begin(), ids.end());
             if (std::adjacent_find(ids.begin(), ids.end()) != ids.end())
                 return false;
+            nextEffects.clear();
+            const auto published = state.find("effects");
+            if (published != state.end() && !readDefenseEffects(*published, heightAt, nextEffects))
+                return false;
+            effects.swap(nextEffects);
             actors.swap(next);
             hits.swap(nextHits);
             this->elapsed = elapsed;

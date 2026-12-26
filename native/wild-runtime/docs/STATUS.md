@@ -1,5 +1,18 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**187 · Defensa en WebGPU y comparación de las dos variantes de Windows.** La superficie web usa el lector, la geometría y el descriptor SDL_GPU de defensa compartidos con Windows. Los shaders se generan a partir de HLSL. En Edge 159 se comprobó el cambio de imagen al activar y retirar solo el efecto bajo prueba. En dos partidas de Sabana el pulso del ataque añadió 816 vértices y el escudo 5 664. Se respetaron los 0,35 s previos a la aparición de la cúpula. Pasaron 17 pruebas de carga web y seis pruebas nativas. Quedan por validar otras magias en partida y por incorporar el guardián y sus haces al navegador.
+
+Dos recorridos por variante en la misma GTX 1660, Direct3D 12 a 1280 × 720, con orden invertido en el segundo par. Mismo guardado, comienzo en el segundo 500,262561 del día 8 a velocidad 5 y fin al amanecer del día 9. El [comparador](../tools/compare-nights.ps1) en modo `-CampaignWindow` valida esos límites y el adaptador mediante los registros. La duración real se informa como resultado. La prueba por tiempo real rechazó comparar la primera pareja por diferir en más del 5 %.
+
+| Orden | Host | Tiempo real | Intervalos | p95 | p99 | Máximo | >50 ms | Pico privado |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Node | 22,30 s | 667 | 34,04 ms | 41,09 ms | 55,84 ms | 2 | 840,6 MiB |
+| 2 | Integrado | 20,01 s | 599 | 34,12 ms | 39,59 ms | 45,72 ms | 0 | 793,3 MiB |
+| 3 | Integrado | 20,00 s | 599 | 33,99 ms | 38,87 ms | 43,10 ms | 0 | 790,2 MiB |
+| 4 | Node | 22,29 s | 668 | 34,04 ms | 38,91 ms | 46,07 ms | 0 | 841,1 MiB |
+
+La memoria privada incluye la ejecución completa y suma aplicación e hijo en el mismo sondeo para Node. Se observaron 47,3 y 50,9 MiB menos en la variante integrada. La mediana de cuadro se mantuvo cerca de 33,3 ms en los cuatro casos. La duración menor del tramo con V8 integrado no equivale a más cuadros por segundo. Son dos pares en un equipo, con audio simulado y sin comprobar distribución. La variante con Node sigue disponible para contraste.
+
 **186 · Animación de bestias compartida y observación del proceso de juego.** WebGPU usa ahora el muestreo C++ de SDL3 para las bestias y su mezcla de 0,30 s al terminar la recuperación. El presentador pidió 191 087 bytes de movimiento y apoyo del jabalí en cada campaña. En Edge 159, las dos incursiones de Sabana terminaron con una mezcla iniciada y completada por golpe, sin errores. Se guardó y reanudó hasta los días 9 y 2. De 19 capturas previas cambiaron las seis que incluían bestias. Pasaron 16 pruebas de carga web. Faltan las demás especies en partida y mediciones de cadencia. El worker y la vista aún decodifican sus propios bancos.
 
 En la variante Windows con V8 integrado pasaron cinco pruebas nativas y se comprobó el salto de la apertura al tutorial. Una noche en Direct3D 12 a 1280 × 720 terminó el día 9 con 600 cuadros. En 62 muestras se observaron SDL3 y MiniRacer del paquete y ningún módulo o hijo directo de Node ni proceso auxiliar wild-v8. El muestreo no descarta procesos breves. Siguen pendientes la distribución, la verificación en equipos limpios y la retirada del camino anterior.

@@ -99,6 +99,7 @@ class ActorScene {
 
   public:
     ActorPass pass;
+    const std::vector<WorldEffect> &effects() const { return view_.effects; }
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
     int missing() const {

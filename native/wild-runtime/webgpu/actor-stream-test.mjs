@@ -58,6 +58,16 @@ test('an exit submission growing the heap cannot detach the replacement payload'
   assert.deepEqual(calls.map(x => x.binary), [[9], [3, 5]]);
   s.close();
 });
+test('only the current confirmed effects accompany the actor view', () => {
+  const {s,calls} = fixture();
+  const first = state(1,1), next = state(1,2), effects = [['shield',3,4,2,0,20]];
+  s.publish({...first, defense: {effects, enabled: [true]}});
+  s.present();
+  s.publish({...next, defense: {effects: []}});
+  s.present();
+  assert.deepEqual(calls.map(c=>c.state), [{...first,effects}, {...next,effects:[]}]);
+  s.close();
+});
 test('coalesces paired state and bytes including owned actor', () => {
   const {s, calls} = fixture();
   s.publish(state(1, 1), new Uint8Array([1]));

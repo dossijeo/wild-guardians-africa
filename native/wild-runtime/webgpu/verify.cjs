@@ -187,6 +187,20 @@ async function night() {
     // Only the verifier blocks for a comparison. The camera, lighting and
     // other actors stay fixed while we toggle the physical owner in the view.
     const impact = {};
+    async function compareSpell(label, frame, binary) {
+      const empty = {...frame,defense:{...frame.defense,effects:[]}};
+      await check(empty,1280,720,false,binary);
+      if(hud.defenseVertices()) throw Error('Residual defense geometry');
+      const kind=label==='pulse'?'attack':label;
+      const effects=frame.defense.effects.filter(e=>e[0]!==kind);
+      const off=await check({...frame,defense:{...frame.defense,effects}},1280,720,false,binary);
+      const other=hud.defenseVertices();
+      const on=await check(frame,1280,720,false,binary);
+      const vertices=hud.defenseVertices()-other;
+      if(vertices<=0 || on.lower===off.lower)throw Error('Missing effect '+label+' vertices='+vertices);
+      if(window.captureGround)await window.captureGround(label);
+      return vertices;
+    }
     for (let i = 0; i < 100; i++) {
       r = await send({action: 'advance', requestId: ++requestId, seconds: .25});
       const owner = r.impactOwners.rows.find(a => a.id === targetId);
@@ -207,6 +221,8 @@ async function night() {
         const live = hud.liveDraws();
         if (!live || on.lower===off.lower)throw Error('Invisible impact '+owner.phase);
         impact[owner.phase]={live,lower:on.lower,bytes:lastBinary.length};
+        if(!impact.pulse && r.defense.effects.some(effect=>effect[0]==='attack'))
+          impact.pulse=await compareSpell('pulse',daylight,lastBinary);
         if(window.captureGround)await window.captureGround(owner.phase);
         hud.frameSubject(false);
       } else if (seen) {
@@ -316,6 +332,34 @@ async function night() {
     if(!moved.actors.length)throw Error('Missing second worker pose');
     await subject(moved,'worker-next');
     await send({action:'close'});
+    const reopenedCommands=seq;
+    // A separate raid exercises the shield without changing the saved strike trajectory.
+    if(start.defense.enabled[0]) {
+      worker.terminate();
+      worker=open();
+      seq=requestId=0;
+      session=undefined;
+      const fresh=await send({action:'start',snapshot});
+      const crop=fresh.defense.crops?.[0];
+      const center=JSON.parse(snapshot).structures.find(s=>s.kind==='center');
+      if(!crop&&!center)throw Error('Missing shield centre');
+      const cast=await send({action:'shield',x:crop?crop[1]:center.x,z:crop?crop[2]:center.z+1});
+      if(cast.note || !cast.defense.effects.some(e=>e[0]==='shield'))throw Error('Shield '+cast.note);
+      await hud.settlePlacement();
+      await hud.settleActors();
+      // The original dome fades in from .35 to .90 simulation seconds.
+      let active=cast;
+      for(let step=0;step<12 && active.elapsed-cast.elapsed<.95;step++)
+        active=await send({action:'advance',requestId:++requestId,seconds:.25});
+      if(!active.defense.effects.some(e=>e[0]==='shield'&&e[4]>=.9))throw Error('Inactive shield');
+      await check(active,1280,720,false,lastBinary);
+      hud.frameSubject(3);
+      impact.shield=await compareSpell('shield',active,lastBinary);
+      hud.frameSubject(false);
+      if(!hud.defenseVertices())throw Error('Shield vanished');
+      await send({action:'close'});
+    }
+    if(!impact.pulse)throw Error('No confirmed attack pulse');
     const draws = await window.presentation.finish();
     if (resumed.day !== original.day || resumed.nights !== original.nights ||
         resumed.result !== original.result)
@@ -342,7 +386,7 @@ async function night() {
       elapsed: original.elapsed,
       bytes,
       commands,
-      reopenedCommands: seq
+      reopenedCommands
     };
   } finally {
     worker.terminate();
@@ -370,7 +414,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

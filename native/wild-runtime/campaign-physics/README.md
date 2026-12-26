@@ -2,6 +2,14 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
+Para comparar la variante con Node y la integrada, construir ambas desde las mismas fuentes. Ejecutar `tools/measure-night.ps1` en serie con el mismo guardado y una carpeta de destino distinta para cada ejecución. El control de Node se lanza desde `wild-native.exe` con su motor instalado. La candidata se lanza desde el paquete de validación con `mini_racer.dll`. En PowerShell 7, con rutas absolutas a los informes, ejecutar
+
+```powershell
+& ./tools/compare-nights.ps1 -Baseline "$CONTROL/summary.json" -Candidate "$MEASURE/summary.json" -CampaignWindow
+```
+
+La comparación exige los mismos bytes del guardado y la misma resolución. Mide los intervalos de la noche jugable y el pico observado de memoria privada de toda la ejecución. Para Node, la muestra del pico debe incluir el ejecutable y el hijo en el mismo sondeo. El muestreo puede omitir picos breves. El informe expresa el cambio de la candidata respecto al control. Con `-CampaignWindow` se leen los archivos `output.log` junto a los informes y se cotejan adaptador, backend, resolución, velocidad, día y hora de inicio y final. La duración real es entonces otra medida del rendimiento. El modo sin registros compara ventanas de tiempo real y rechaza diferencias superiores al mayor de 1 s y el 5 % del tiempo más largo.
+
 Para contrastar la auditoría estática con el proceso real, definir `OBSERVE` como ruta absoluta a un directorio nuevo. La prueba `observe-host.ps1` lanza una noche con perfil independiente y audio simulado. Registra módulos e hijos directos en `observation.json` y exige que SDL3 y MiniRacer procedan de la carpeta de la aplicación. Falla si detecta Node o el ejecutable auxiliar de V8, si no puede inspeccionar el proceso o si la noche no termina. El muestreo puede omitir cargas breves y nietos. Mantener el informe en local porque contiene rutas del equipo. Medir tiempos de cuadro en una ejecución aparte.
 
 El anfitrión local admite una sesión de campaña por entorno JavaScript. La aplicación proporciona lectura de recursos, creación de identificadores, el módulo espacial y una fábrica de física. La sesión acepta una orden a la vez, publica el protocolo WGP1 y libera los adaptadores al cerrar. Las reglas se empaquetan desde el mismo grafo que en el worker. La ruta de pruebas ejecuta las reglas en [d8, la consola de desarrollo de V8](https://v8.dev/docs/d8), con los dos módulos WASM. Sirve para localizar las dependencias de Node antes de cambiar el anfitrión de escritorio. El destino habitual de Windows todavía usa su proceso Node. La opción de validación con V8 se describe a continuación.
