@@ -684,6 +684,12 @@ La envolvente de cada cuerpo contiene 96 puntos de soporte que pueden repetirse.
 
 `TerrainView.solids` presta al motor una lista de cajas alineadas con los ejes. Cada subpaso calcula los seis puntos extremos por cuerpo una vez y compara sus proyecciones con las cajas activas. La cara de mayor separación determina el contacto con un margen de 5 cm. El solucionador aplica hasta tres contactos de caja por cuerpo además del terreno. Si se supera el límite, se rechaza el paso entero. El almacenamiento tiene tamaño fijo y se inicializa solo al recibir cajas. La prueba por ejes puede anticipar contacto en esquinas. La corrección final de posición sigue dedicada al terreno y no se garantiza detección continua frente a paredes. Falta suministrar obstáculos de campaña y colisiones entre animales.
 
+## Apertura de una partida con poblado
+
+El reproductor de presentación consume el MP4 original desde opening. En Windows, Media Foundation se carga dinámicamente en un hilo de decodificación. La cola acotada reutiliza tres imágenes BGRA y el reloj de reproducción parte de la primera imagen. CMake genera la pista PCM estéreo para SDL con FFmpeg durante la compilación. Si falta el decodificador se conserva el jardín interactivo. El vídeo se puede omitir con Intro, Espacio, Escape o el control de pantalla.
+
+El mundo se prepara en paralelo. La transición al cielo espera tanto el fin u omisión del vídeo como la disponibilidad del mundo. Solo al entrar en la partida se inicia el tutorial conforme al perfil. La simulación sigue siendo independiente de los recursos audiovisuales.
+
 ## Salida de Three.js en Windows y web
 
 El objetivo es compartir el dibujo de Wild Runtime entre SDL_GPU sobre D3D12 en Windows y SDL_GPU sobre WebGPU en el navegador. Mantener el estilo visual de SDL3. La simulación publica estados confirmados y puede avanzar sin conocer el dispositivo, la residencia de texturas o la disponibilidad de un modelo.

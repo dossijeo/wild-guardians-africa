@@ -27,6 +27,7 @@ class WorldView {
     Uint64 uploadStarted = 0, maxPump = 0;
     unsigned uploadPolls = 0;
     WorldControls controls;
+    bool introDrawn = false;
     LiveWorld live;
 #ifdef WILD_NATIVE_ANIMALS
     wild::motion::AnimalBank animalBank;
@@ -112,6 +113,7 @@ class WorldView {
     bool active = false;
     float gardenOpacity() const { return reveal.gardenOpacity(); }
     bool fresh() const { return card.fresh; }
+    bool showingIntroduction() const { return introDrawn; }
     bool ready() const { return bool(frame); }
 #ifdef WILD_RAID_VIEW_TEST
     friend struct RaidViewProbe;
@@ -208,7 +210,7 @@ class WorldView {
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
-        live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live);
+        live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live, fresh);
 #ifdef WILD_NATIVE_ANIMALS
         if (const auto *dir = SDL_getenv("WG_NATIVE_MOTION_DIR"); dir && *dir) {
             const auto directory = std::filesystem::u8path(dir);
@@ -238,6 +240,10 @@ class WorldView {
         itemsChanged = false;
         elapsed = 0;
         reveal.start(settings.reduced);
+        if(fresh && controls.live.available){
+            controls.action="play";
+            live.command(controls,card.game);
+        }
         guideSequence = 0;
     }
     void suspend(bool paused) {
@@ -389,6 +395,7 @@ class WorldView {
         card.inPlay = controls.live.active;
     }
     bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
+        introDrawn = false;
         controls.resize(w, h);
         if (!suspended)
             reveal.tick(dt);
@@ -471,7 +478,10 @@ class WorldView {
         else {
             controls.draw(ui, renderer.assetWarning(), showReading());
             if (showReading()) {
+                const auto before = ui.vertices.size();
                 tutorial.panel().draw(ui);
+                introDrawn = controls.live.active && live.reading.view()->id == "basic.introduction" &&
+                             ui.vertices.size() > before;
             }
         }
         return true;

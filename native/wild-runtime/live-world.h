@@ -815,13 +815,13 @@ class LiveWorld {
         stopped = false;
         notice = 0;
     }
-    void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, float gain, LiveHud &h) {
+    void open(Campaign &game, WorldFrame &frame, Profile storage, bool en, float gain, LiveHud &h, bool fresh=false) {
         close();
         sound.open(gain);
         english = en;
         profile = std::move(storage);
         const char *tutorialFlag = std::getenv("WG_NATIVE_TUTORIAL");
-        tutorialEnabled = tutorialFlag && std::string(tutorialFlag) == "1";
+        tutorialEnabled = tutorialFlag ? std::string(tutorialFlag) == "1" : fresh;
         countVillageUnits(frame);
         auto s = Json::parse(game.snapshot);
         h = {};

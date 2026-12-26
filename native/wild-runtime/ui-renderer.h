@@ -17,19 +17,20 @@ class UiRenderer {
     static constexpr Uint32 maxVertices = 6 * 8192;
 
     bool init(SDL_GPUDevice *device, SDL_GPUTextureFormat format, const uint8_t *pixels, Uint32 width,
-              Uint32 height, bool pencil = false) {
+              Uint32 height, bool pencil = false, bool streamingBgra = false) {
         gpu_ = device;
         pencil_ = pencil;
         atlasWidth_ = width;
         atlasHeight_ = height;
-        if (!pixels || !width || !height || width > 8192 || height > 8192 ||
+        if ((!pixels && !streamingBgra) || !width || !height || width > 8192 || height > 8192 ||
             uint64_t(width) * height * 4 > UINT32_MAX) {
             SDL_SetError("Atlas de interfaz inválido");
             return false;
         }
         SDL_GPUTextureCreateInfo textureInfo{};
         textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
-        textureInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        textureInfo.format =
+            streamingBgra ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
         textureInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
         textureInfo.width = width;
         textureInfo.height = height;
@@ -41,7 +42,8 @@ class UiRenderer {
             return false;
         SDL_GPUBufferCreateInfo bufferInfo{};
         bufferInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-        bufferInfo.size = maxVertices * sizeof(UiVertex);
+        capacity_ = streamingBgra ? 12 : maxVertices;
+        bufferInfo.size = capacity_ * sizeof(UiVertex);
         vertices_ = SDL_CreateGPUBuffer(gpu_, &bufferInfo);
         SDL_GPUTransferBufferCreateInfo transferInfo{};
         transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -55,15 +57,44 @@ class UiRenderer {
         samplerInfo.address_mode_u = samplerInfo.address_mode_v = samplerInfo.address_mode_w =
             SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         sampler_ = SDL_CreateGPUSampler(gpu_, &samplerInfo);
-        if (!sampler_ || !uploadAtlas(pixels, width, height))
+        if (streamingBgra) {
+            transferInfo.size = width * height * 4;
+            videoTransfer_ = SDL_CreateGPUTransferBuffer(gpu_, &transferInfo);
+            if (!videoTransfer_)
+                return false;
+        }
+        if (!sampler_ || (!streamingBgra && !uploadAtlas(pixels, width, height)))
             return false;
         return createPipeline(format);
+    }
+
+    // Cycle staging storage and texture independently of in-flight frames.
+    bool uploadFrame(SDL_GPUCommandBuffer *cmd, const uint8_t *pixels) {
+        if (!videoTransfer_ || !pixels)
+            return false;
+        void *mapped = SDL_MapGPUTransferBuffer(gpu_, videoTransfer_, true);
+        if (!mapped)
+            return false;
+        std::memcpy(mapped, pixels, atlasWidth_ * atlasHeight_ * 4u);
+        SDL_UnmapGPUTransferBuffer(gpu_, videoTransfer_);
+        auto *copy = SDL_BeginGPUCopyPass(cmd);
+        if (!copy)
+            return false;
+        SDL_GPUTextureTransferInfo source{videoTransfer_, 0, atlasWidth_, atlasHeight_};
+        SDL_GPUTextureRegion dst{};
+        dst.texture = atlas_;
+        dst.w = atlasWidth_;
+        dst.h = atlasHeight_;
+        dst.d = 1;
+        SDL_UploadToGPUTexture(copy, &source, &dst, true);
+        SDL_EndGPUCopyPass(copy);
+        return true;
     }
 
     // Must be called before beginning the render pass for this command buffer.
     bool prepare(SDL_GPUCommandBuffer *cmd, const std::vector<UiVertex> &input) {
         count_ = 0;
-        if (input.size() > maxVertices || input.size() % 3) {
+        if (input.size() > capacity_ || input.size() % 3) {
             SDL_SetError("Demasiados vértices de interfaz o triángulo incompleto");
             return false;
         }
@@ -120,6 +151,8 @@ class UiRenderer {
             SDL_ReleaseGPUBuffer(gpu_, vertices_);
         if (transfer_)
             SDL_ReleaseGPUTransferBuffer(gpu_, transfer_);
+        if (videoTransfer_)
+            SDL_ReleaseGPUTransferBuffer(gpu_, videoTransfer_);
         gpu_ = nullptr;
     }
 
@@ -128,9 +161,9 @@ class UiRenderer {
     SDL_GPUTexture *atlas_ = nullptr;
     SDL_GPUSampler *sampler_ = nullptr;
     SDL_GPUBuffer *vertices_ = nullptr;
-    SDL_GPUTransferBuffer *transfer_ = nullptr;
+    SDL_GPUTransferBuffer *transfer_ = nullptr, *videoTransfer_ = nullptr;
     SDL_GPUGraphicsPipeline *pipeline_ = nullptr;
-    Uint32 count_ = 0;
+    Uint32 count_ = 0, capacity_ = maxVertices;
     Uint32 atlasWidth_ = 0, atlasHeight_ = 0;
     bool pencil_ = false;
 

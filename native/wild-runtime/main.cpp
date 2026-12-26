@@ -310,7 +310,7 @@ struct App {
                               : id == "random" ? Source::New
                               : id == "load"   ? Source::Slot
                                                : Source::Import,
-                              Preferences::from(m), m.slotId, path);
+                              Preferences::from(m), m.slotId, path, id == "start");
                 audio();
             } else if (id == "erase" || id == "retry") {
                 if (id == "erase")
@@ -596,7 +596,7 @@ int main(int argc, char **argv) {
     std::fprintf(stderr, "WG_MENU_NO_3D=%d (diagnostic build)\n", int(omitMenu3d));
 #endif
     bool smoke = false;
-    bool smokeInput = false, smokeGarden = false;
+    bool smokeInput = false, smokeGarden = false, smokeOpening = false, skipOpening = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--smoke") == 0)
             smoke = true;
@@ -604,12 +604,16 @@ int main(int argc, char **argv) {
             smokeInput = true;
         else if (std::strcmp(argv[i], "--smoke-garden") == 0)
             smokeGarden = true;
+        else if (std::strcmp(argv[i], "--smoke-opening") == 0)
+            smokeOpening = true;
+        else if (std::strcmp(argv[i], "--smoke-opening-skip") == 0)
+            smokeOpening = skipOpening = true;
         else {
-            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input | --smoke-garden]\n");
+            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input | --smoke-garden | --smoke-opening | --smoke-opening-skip]\n");
             return 2;
         }
     }
-    if (int(smoke) + int(smokeInput) + int(smokeGarden) > 1) {
+    if (int(smoke) + int(smokeInput) + int(smokeGarden) + int(smokeOpening) > 1) {
         std::fprintf(stderr, "ERROR: elige una prueba por ejecución\n");
         return 2;
     }
@@ -625,12 +629,12 @@ int main(int argc, char **argv) {
         }
     } test;
     App app;
-    app.automated = smoke || smokeInput || smokeGarden;
+    app.automated = smoke || smokeInput || smokeGarden || smokeOpening;
     if (!initialize(app))
         return 1;
     if (smokeInput)
         app.wildMenu.reduced = true;
-    if (smokeGarden) {
+    if (smokeGarden || smokeOpening) {
         try {
             const auto temp = std::filesystem::temp_directory_path() /
                               ("wild-garden-" + std::to_string(GetCurrentProcessId()) + "-" +
@@ -639,7 +643,8 @@ int main(int argc, char **argv) {
                 return 1;
             test.root = temp;
             app.profile.root = temp;
-            app.loading.begin(app.profile, LoadingScreen::Source::New, Preferences{}, {}, {});
+            app.loading.begin(app.profile, smokeOpening ? LoadingScreen::Source::Village : LoadingScreen::Source::New,
+                              Preferences{}, {}, {}, smokeOpening);
             app.audio();
         } catch (const std::exception &e) {
             std::fprintf(stderr, "ERROR smoke-garden: %s\n", e.what());
@@ -659,6 +664,8 @@ int main(int argc, char **argv) {
     bool showUI = true;
     bool drewUI = false;
     int inputPhase = 0;
+    double openingTime = -1;
+    bool openingSound = false, preparedDuringMovie = false;
     SessionTrace trace;
     GpuFenceSession gpuTrace(app.gpu);
 
@@ -863,7 +870,7 @@ int main(int argc, char **argv) {
         if (!paused)
             time += dt;
         previous = now;
-        if (app.automated && SDL_GetTicks() - start > 20000) {
+        if (app.automated && SDL_GetTicks() - start > (smokeOpening ? 75000 : 20000)) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
         }
@@ -1010,6 +1017,12 @@ int main(int argc, char **argv) {
                 return 1;
             }
         }
+        if (app.world.active && app.loading.movieReveal() && app.world.gardenOpacity()>0) {
+            const float alpha=app.world.gardenOpacity();
+            const auto corner=[&](float x,float y){app.ui.vertices.push_back({x,y,-1,0,0,0,0,alpha,0,0,1,1});};
+            corner(0,0);corner(float(width),0);corner(float(width),float(height));
+            corner(0,0);corner(float(width),float(height));corner(0,float(height));
+        }
         if (!app.uiRenderer.prepare(cmd, app.ui.vertices)) {
             const std::string original = SDL_GetError();
             SDL_SubmitGPUCommandBuffer(cmd);
@@ -1082,6 +1095,37 @@ int main(int argc, char **argv) {
         ++submissions;
         drewUI |= showUI && !app.ui.vertices.empty();
 
+        if (smokeOpening) {
+            if (app.loading.active) {
+                const auto *movie = app.loading.opening();
+                if (!movie) {
+                    std::fprintf(stderr, "ERROR smoke-opening: movie unavailable\n");
+                    return 1;
+                }
+                if (movie->playing()) {
+                    openingTime = movie->time();
+                    openingSound |= movie->withAudio();
+                    preparedDuringMovie |= app.world.ready();
+                    if (skipOpening && inputPhase == 0 && openingTime > .5) {
+                        SDL_Event press{};
+                        press.type = SDL_EVENT_KEY_DOWN;
+                        press.key.key = SDLK_SPACE;
+                        if (!SDL_PushEvent(&press)) return 1;
+                        inputPhase = 1;
+                    }
+                }
+            } else if (!app.world.active || !app.world.fresh() || !app.loading.movieReveal()) {
+                std::fprintf(stderr, "ERROR smoke-opening: transition failed\n");
+                return 1;
+            } else if (app.world.showingIntroduction() && !app.ui.vertices.empty()) {
+                if (!openingSound || !app.waitIdle() || openingTime < .45 ||
+                    (skipOpening ? inputPhase != 1 || openingTime >= 41. : openingTime < 41.7 || !preparedDuringMovie))
+                    return 1;
+                std::printf("smoke-opening=ok audio=1 tutorial=basic.introduction skip=%d seconds=%.3f prepared=%d submissions=%u\n",
+                            skipOpening, openingTime, preparedDuringMovie, submissions);
+                return 0;
+            }
+        }
         if (smokeGarden) {
             if (inputPhase == 3) {
                 if (app.loading.active || app.world.active || !app.waitIdle())

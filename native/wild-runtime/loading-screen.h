@@ -1,5 +1,6 @@
 #pragma once
 #include "campaign-loader.h"
+#include "opening-player.h"
 #include "loading-garden.h"
 #include "loading-renderer.h"
 #include "loading-sound.h"
@@ -9,6 +10,11 @@
 
 class LoadingScreen {
     CampaignLoader loader;
+    SDL_GPUDevice *device = nullptr;
+    SDL_GPUTextureFormat targetFormat{};
+    std::unique_ptr<OpeningPlayer> movie;
+    bool fromMovie = false;
+
     LoadingGarden garden;
     LoadingRenderer renderer;
     LoadingSound sound;
@@ -30,6 +36,8 @@ class LoadingScreen {
     Source source = Source::New;
     bool active = false;
     bool init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
+        device = gpu;
+        targetFormat = format;
         if (renderer.init(gpu, format))
             return true;
         SDL_Log("Loading renderer: %s", renderer.error.c_str());
@@ -41,7 +49,7 @@ class LoadingScreen {
         renderer.release();
     }
     void begin(const Profile &profile, Source kind, const Preferences &settings, const std::string &slot,
-               const std::filesystem::path &path) {
+               const std::filesystem::path &path, bool playOpening = true) {
         source = kind;
         reduced = settings.reduced;
         biome = settings.biome;
@@ -51,18 +59,42 @@ class LoadingScreen {
         garden.reset(settings.english, reduced);
         loader.request(profile, kind, biome, settings.culture, slot, path);
         active = true;
+        fromMovie = false;
+        if (playOpening && (kind == Source::New || kind == Source::Village)) {
+            try {
+                auto player = std::make_unique<OpeningPlayer>();
+                if (player->open(device, targetFormat, settings))
+                    movie = std::move(player);
+                else
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Opening unavailable, using garden: %s",
+                                SDL_GetError());
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Opening unavailable: %s", e.what());
+            }
+        }
     }
-    void suspend(bool paused) { sound.suspend(paused); }
+    const OpeningPlayer *opening() const { return movie.get(); }
+    bool movieReveal() const { return fromMovie; }
+    void suspend(bool paused) {
+        sound.suspend(paused);
+        if (movie)
+            movie->suspend(paused);
+    }
     void stopAmbient() { sound.stop(); }
     void cancel() {
         if (!active)
             return;
         active = false;
+        movie.reset();
         loader.cancel();
         draft.reset();
         sound.stop();
     }
     void event(const SDL_Event &ev, int width, int height) {
+        if (movie) {
+            movie->event(ev, width, height);
+            return;
+        }
         if (width > 0 && height > 0)
             garden.resize(width, height);
         if (transition > 0 && ev.type != SDL_EVENT_KEY_DOWN)
@@ -86,7 +118,8 @@ class LoadingScreen {
                 const auto &state = draft->preview();
                 biome = state.biome;
                 night = nightLevel(state);
-                sound.start(night >= .5f, gain);
+                if (!movie)
+                    sound.start(night >= .5f, gain);
                 return true;
             }
         }
@@ -95,6 +128,21 @@ class LoadingScreen {
     // Snapshot I/O and GPU admission gate growth. The progress animation shows
     // the garden coming to maturity, never a speculative world download.
     void prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int width, int height, float dt, bool worldReady) {
+        if (movie) {
+            const auto result = movie->prepare(cmd, ui, width, height, draft && worldReady && presented);
+            if (result == OpeningPlayer::Result::playing)
+                return;
+            if (result == OpeningPlayer::Result::finished) {
+                fromMovie = true;
+                transition = 1;
+                return;
+            }
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Opening decode or upload failed. Using the interactive garden.");
+            movie.reset();
+            if (draft)
+                sound.start(night >= .5f, gain);
+        }
         garden.resize(width, height);
         elapsed += dt;
         const bool available = draft && presented && worldReady;
@@ -123,14 +171,21 @@ class LoadingScreen {
         }
     }
     void draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int w, int h, float opacity = 1.f) {
-        renderer.draw(cmd, pass, w, h, opacity);
+        if (movie)
+            movie->draw(cmd, pass, w, h);
+        else if (!fromMovie)
+            renderer.draw(cmd, pass, w, h, opacity);
     }
     bool complete() const { return active && transition >= 1.f; }
     Campaign finish() {
         if (!complete() || !draft)
             throw std::logic_error("Incomplete loading");
         auto state = draft->finish();
-        SDL_Log("garden complete plants=%zu", plantCount());
+        if (movie) {
+            SDL_Log("Opening complete time=%.3f", movie->time());
+            movie.reset();
+        } else
+            SDL_Log("garden complete plants=%zu", plantCount());
         draft.reset();
         active = false; // keep the ambient loop through the world transition
         return state;

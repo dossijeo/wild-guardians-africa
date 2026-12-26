@@ -1,4 +1,4 @@
-# Estado de Wild Runtime · 22 de diciembre de 2026
+# Estado de Wild Runtime · 26 de diciembre de 2026
 
 **Fase 11 en curso, componentes de 12 en pruebas.** Recursos y reglas del checkout web local en 92c92a24e con cambios locales preexistentes. No publicar la compilación como candidata limpia.
 
@@ -298,6 +298,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **155 · Descarte de obstáculos y reacción de cuerpos reales.** La simulación omite proyecciones cuando ninguna caja puede tocar la pieza. En diez pasos contra una pared sintética las cinco especies reaccionaron, con penetración máxima observada de 1,31 cm para el jabalí. Con 16 cajas lejanas se conservó la trayectoria libre y las medianas de un paso preparado pasaron de 204–220 a 217–233 µs. Verificados terrain-contact, impact-launch y live-guardian. Estos tiempos no miden un cuadro de partida.
 
-**Siguiente lote.** Apertura de partida con vídeo y carga en paralelo. Se preserva el tutorial y la transición al cielo de SDL3.
+**Apertura de partida.** Windows Release D3D12, 5/5 controles de arranque. La película v3 de 42 s y la omisión temprana conducen a basic.introduction con el panel presentado. En la pasada completa el poblado estuvo listo antes del final. La omisión a los 0,5 s esperó la carga hasta los 2,4 s. Audio con controlador simulado, pendiente escucha en hardware. La previsualización de terreno y las partidas guardadas mantienen el jardín.
+
+**Siguiente lote.** Generación de shaders desde HLSL y activación de la animación C++ con los bancos completos. La versión SDL3 actual guía las decisiones artísticas.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
