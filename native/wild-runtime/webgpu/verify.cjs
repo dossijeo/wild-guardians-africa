@@ -7,6 +7,8 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
+for (const name of fs.readdirSync(graphics))
+  if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
          of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
@@ -105,11 +107,20 @@ async function night() {
     if (window.captureGround) await window.captureGround('day');
     const objects = ground.props.length / 7;
     if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
-    ground = null;
     const landscape = await check(daytime, 1280, 720);
     if (objects && landscape.lower === sunlit.lower && landscape.patch === sunlit.patch)
       throw Error('No visible instances in validation view');
     if (window.captureGround) await window.captureGround('objects');
+    const placement = await hud.loadPlacement(ground, start.placed);
+    ground = null;
+    if (!placement || !placement.count || !placement.pages) throw Error('No resident settlement');
+    const village = await check(daytime, 1280, 720);
+    if (village.lower === landscape.lower) throw Error('No visible settlement');
+    if (window.captureGround) await window.captureGround('village');
+    hud.lightScene();
+    const shadows = await check(daytime, 1280, 720);
+    if (shadows.lower === village.lower) throw Error('Sun pass did not change receiver pixels');
+    if (window.captureGround) await window.captureGround('sun');
     let animated = 0;
     if (nearWater) {
       const {x, z, distance} = nearWater;
@@ -178,6 +189,8 @@ async function night() {
       terrainBytes,
       waterBytes,
       objects,
+      placement,
+      sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],
       draws,
@@ -217,7 +230,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid', 'water', 'water3', 'objects'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

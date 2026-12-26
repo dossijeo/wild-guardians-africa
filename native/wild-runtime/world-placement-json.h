@@ -1,0 +1,169 @@
+#pragma once
+#include "world-placement.h"
+#include <json.hpp>
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
+namespace wild {
+namespace placement_detail {
+using Json = nlohmann::json;
+inline const Json *field(const Json &v, const char *name) {
+    if (!v.is_object())
+        return nullptr;
+    auto i = v.find(name);
+    return i == v.end() ? nullptr : &*i;
+}
+inline bool text(const Json &v, const char *name, std::string &out) {
+    const auto *p = field(v, name);
+    if (!p || !p->is_string())
+        return false;
+    out = p->get<std::string>();
+    return true;
+}
+inline bool number(const Json &v, const char *name, double &out) {
+    const auto *p = field(v, name);
+    if (!p || !p->is_number())
+        return false;
+    out = p->get<double>();
+    return std::isfinite(out);
+}
+inline bool optionalNumber(const Json &v, const char *name, double fallback, double &out) {
+    const auto *p = field(v, name);
+    if (!p) {
+        out = fallback;
+        return true;
+    }
+    if (!p->is_number())
+        return false;
+    out = p->get<double>();
+    return std::isfinite(out);
+}
+inline bool optionalBool(const Json &v, const char *name, bool fallback, bool &out) {
+    const auto *p = field(v, name);
+    if (!p) {
+        out = fallback;
+        return true;
+    }
+    if (!p->is_boolean())
+        return false;
+    out = p->get<bool>();
+    return true;
+}
+inline bool fraction(const std::string &species, double seconds, float &out) {
+    static const std::pair<const char *, double> rules[] = {
+#include "crop-rules.inc"
+    };
+    for (const auto &[id, duration] : rules)
+        if (species == id) {
+            out = float(std::clamp(seconds / duration, 0., 1.));
+            return true;
+        }
+    return false;
+}
+inline int stage(float g) {
+    constexpr float m[] = {.065f, .27f, .53f, .78f, 1.f};
+    int i = 0;
+    while (i < 4 && g >= m[i] + .81f * (m[i + 1] - m[i]))
+        ++i;
+    return i + 1;
+}
+} // namespace placement_detail
+// Invalid data leaves out untouched. Unresident ground omits only that item.
+// Memory allocation failures are outside the invalid-data contract.
+template <class Height>
+bool placeWorld(std::vector<WorldItem> &out, const nlohmann::json &state, bool includeVillages, float focusX,
+                float focusZ, Height heightAt) {
+    using namespace placement_detail;
+    if (!state.is_object() || !std::isfinite(focusX) || !std::isfinite(focusZ) || out.size() > 65536)
+        return false;
+    const auto *structures = field(state, "structures"), *plants = field(state, "plants"),
+               *villages = field(state, "villages");
+    if (!structures || !structures->is_array() || !plants || !plants->is_array() ||
+        (includeVillages && (!villages || !villages->is_array())))
+        return false;
+    // Reuse the caller's capacity across live updates. Discard only the new suffix on failure.
+    struct Rollback {
+        std::vector<WorldItem> &items;
+        size_t keep;
+        ~Rollback() { items.resize(keep); }
+    } rollback{out, out.size()};
+    auto place = [&](const Json &a, std::string mesh, float radius, float scale = 1.f, float scaleX = 1.f) {
+        double xd, zd, yd;
+        if (!number(a, "x", xd) || !number(a, "z", zd) || !optionalNumber(a, "yaw", 0, yd))
+            return false;
+        const float x = float(xd), z = float(zd), yaw = float(yd);
+        if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(yaw) || !std::isfinite(radius) ||
+            !std::isfinite(scale) || scale <= 0 || scale > 10 || !std::isfinite(scaleX) || scaleX <= 0 ||
+            scaleX > 10)
+            return false;
+        if (std::abs(x - focusX) > 150 || std::abs(z - focusZ) > 150)
+            return true;
+        const float ground = heightAt(x, z);
+        if (!std::isfinite(ground))
+            return true;
+        if (out.size() >= 65536)
+            return false;
+        out.push_back({std::move(mesh), x, ground + .012f, z, scale, yaw, radius, scaleX});
+        return true;
+    };
+    if (includeVillages)
+        for (const auto &v : *villages) {
+            const auto *buildings = field(v, "buildings");
+            if (!buildings || !buildings->is_array())
+                return false;
+            for (const auto &unit : *buildings) {
+                std::string key;
+                double radius;
+                if (!text(unit, "key", key) || !optionalNumber(unit, "radius", 2, radius) ||
+                    !place(unit, "unit:" + key, std::clamp(float(radius), .1f, 12.f)))
+                    return false;
+            }
+        }
+    for (const auto &s : *structures) {
+        std::string kind, status;
+        if (!text(s, "kind", kind) || !text(s, "status", status))
+            return false;
+        const bool ruined = status == "ruined";
+        if (kind == "center" && !ruined) {
+            std::string culture;
+            if (!text(s, "culture", culture) || !place(s, "house:" + culture, 4.f))
+                return false;
+        }
+        if (kind == "wall") {
+            double hp, maxHp, xscale;
+            bool gate;
+            std::string material;
+            if (!number(s, "hp", hp) || !number(s, "maxHp", maxHp) || !optionalBool(s, "gate", false, gate) ||
+                !text(s, "material", material) || !optionalNumber(s, "baseScaleX", 1, xscale))
+                return false;
+            const bool damaged = float(hp) <= .5f * float(maxHp);
+            const char *part = ruined ? "_destruido" : gate ? "_puerta" : damaged ? "_danado" : "_intacto";
+            const float size = !gate                                           ? 1.f
+                               : material == "reforzado"                       ? 1.6f
+                               : (material == "piedra" || material == "adobe") ? 1.4f
+                                                                               : 1.f;
+            if (!place(s, "wall:" + material + part, 1.15f, size, float(xscale)))
+                return false;
+        }
+    }
+    for (const auto &p : *plants) {
+        const auto *alive = field(p, "alive");
+        if (!alive || !alive->is_boolean())
+            return false;
+        if (!alive->get<bool>())
+            continue;
+        std::string species;
+        double growth;
+        float g;
+        if (!text(p, "species", species) || !number(p, "growth", growth) || !fraction(species, growth, g) ||
+            !place(p, "crop:" + species + ":" + std::to_string(stage(g)), .52f,
+                   std::clamp(g / .065f, .2f, 1.f)))
+            return false;
+    }
+    rollback.keep = out.size();
+    return true;
+}
+} // namespace wild

@@ -7,6 +7,7 @@
 #include <vector>
 #include <array>
 #include <limits>
+#include <algorithm>
 namespace wild::webgpu {
 struct PropMesh {
     const void *vertices;
@@ -18,9 +19,17 @@ struct PropTexture {
     const uint8_t *pixels;
     unsigned width, height;
 };
-inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &meshes,
-                     std::vector<PropTexture> &textures) {
+inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<std::string> &requested,
+                          std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
+                          bool strictProps) {
     try {
+        if (requested.empty() || requested.size() > 2000)
+            return false;
+        for (size_t i = 0; i < requested.size(); ++i)
+            if (requested[i].empty() || requested[i].size() >= 48 ||
+                requested[i].find('\0') != std::string::npos ||
+                std::find(requested.begin(), requested.begin() + i, requested[i]) != requested.begin() + i)
+                return false;
         if (!data || bytes < 24 || bytes > 256u * 1024u * 1024u || std::memcmp(data, "WGL1", 4))
             return false;
         auto u = [&](size_t p) {
@@ -48,8 +57,8 @@ inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &m
                 return false;
             all.push_back(t);
         }
-        std::array<PropMesh, 20> found{};
-        std::array<bool, 20> seen{};
+        std::vector<PropMesh> found(requested.size());
+        std::vector<bool> seen(requested.size(), false);
         std::vector<std::string> names;
         names.reserve(count);
         std::vector<PropTexture> outTex;
@@ -69,18 +78,24 @@ inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &m
                 io < header || uint64_t(vo) + uint64_t(vc) * 32 > bytes ||
                 uint64_t(io) + uint64_t(ic) * 4 > bytes)
                 return false;
-            if (name.rfind("prop:", 0) != 0)
-                continue;
-            const auto suffix = name.substr(5);
-            if (suffix.empty() || suffix.size() > 2 || (suffix.size() > 1 && suffix[0] == '0'))
-                return false;
-            unsigned slot = 0;
-            for (char c : suffix) {
-                if (c < '0' || c > '9')
+            if (strictProps && name.rfind("prop:", 0) == 0) {
+                auto suffix = name.substr(5);
+                if (suffix.empty() || suffix.size() > 2 || (suffix.size() > 1 && suffix[0] == '0'))
                     return false;
-                slot = slot * 10 + unsigned(c - '0');
+                unsigned number = 0;
+                for (char c : suffix) {
+                    if (c < '0' || c > '9')
+                        return false;
+                    number = number * 10 + unsigned(c - '0');
+                }
+                if (number >= 20)
+                    return false;
             }
-            if (slot >= 20 || seen[slot])
+            auto selected = std::find(requested.begin(), requested.end(), name);
+            if (selected == requested.end())
+                continue;
+            const size_t slot = size_t(selected - requested.begin());
+            if (seen[slot])
                 return false;
             seen[slot] = true;
             for (size_t j = 0; j < size_t(vc) * 8; j++) {
@@ -106,10 +121,25 @@ inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &m
         for (bool v : seen)
             if (!v)
                 return false;
-        std::vector<PropMesh> out(found.begin(), found.end());
-        meshes.swap(out);
+        meshes.swap(found);
         textures.swap(outTex);
         return true;
+    } catch (...) {
+        return false;
+    }
+}
+inline bool namedPack(const uint8_t *data, size_t bytes, const std::vector<std::string> &names,
+                      std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures) {
+    return namedPackImpl(data, bytes, names, meshes, textures, false);
+}
+inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &meshes,
+                     std::vector<PropTexture> &textures) {
+    try {
+        std::vector<std::string> names;
+        names.reserve(20);
+        for (int i = 0; i < 20; i++)
+            names.push_back("prop:" + std::to_string(i));
+        return namedPackImpl(data, bytes, names, meshes, textures, true);
     } catch (...) {
         return false;
     }

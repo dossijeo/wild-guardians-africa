@@ -8,6 +8,8 @@
 #include "water-pass.h"
 #include "prop-pass.h"
 #include "../water-bed.h"
+#include "../world-sun.h"
+#include "../world-placement-json.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -25,7 +27,95 @@ struct WetTile {
     std::array<float, grid> heights;
     std::vector<float> water;
 };
+struct Page {
+    unsigned id;
+    std::vector<std::string> names;
+    std::vector<float> instances;
+};
 struct Screen {
+    std::vector<WetTile> tiles;
+    wild::sun::Matrix sun{};
+    float lamps[48]{};
+    bool placementReady = false, shadowsReady = false;
+    std::vector<Page> pages;
+
+    float heightAt(float x, float z) const {
+        const double cx = std::floor((double(x) + 24) / 48), cz = std::floor((double(z) + 24) / 48);
+        for (const auto &t : tiles)
+            if (t.cx == cx && t.cz == cz)
+                return wild::tileHeight(t.heights, double(x) - cx * 48 + 24, double(z) - cz * 48 + 24);
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+
+    int place(const uint8_t *src, size_t size) {
+        if (!terrainReady || placementReady || size > 8 * 1024 * 1024)
+            return -1;
+        const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
+        std::vector<WorldItem> items;
+        if (!wild::placeWorld(items, state, true, focus[0], focus[2],
+                              [&](float x, float z) { return heightAt(x, z); }))
+            return -1;
+        static constexpr struct {
+            const char *name;
+            unsigned id;
+        } catalog[] = {
+#include "placement-map.inc"
+        };
+        std::vector<Page> required;
+        int lamp = 0;
+        float active[48]{};
+        for (const auto &item : items) {
+            const auto entry = std::find_if(std::begin(catalog), std::end(catalog),
+                                            [&](const auto &e) { return item.mesh == e.name; });
+            if (entry == std::end(catalog))
+                return -1;
+            auto p = std::find_if(required.begin(), required.end(),
+                                  [&](const Page &page) { return page.id == entry->id; });
+            if (p == required.end()) {
+                required.push_back({entry->id, {}, {}});
+                p = std::prev(required.end());
+            }
+            const auto i = std::find(p->names.begin(), p->names.end(), item.mesh);
+            const auto slot = i - p->names.begin();
+            if (i == p->names.end())
+                p->names.push_back(item.mesh);
+            p->instances.insert(p->instances.end(), {item.x, item.y, item.z, item.scale, item.yaw,
+                                                     item.radius, float(slot), item.scaleX});
+            wild::sun::addEntrance(item, active, lamp);
+        }
+        std::copy_n(active, 48, lamps);
+        pages = std::move(required);
+        std::vector<WetTile>().swap(tiles);
+        placementReady = true;
+        return int(items.size());
+    }
+
+    bool addPage(unsigned id, const uint8_t *src, size_t size) {
+        if (pages.empty() || pages.back().id != id)
+            return false;
+        const Page &page = pages.back();
+        std::vector<wild::webgpu::PropMesh> meshes;
+        std::vector<wild::webgpu::PropTexture> textures;
+        if (!wild::webgpu::namedPack(src, size, page.names, meshes, textures))
+            return false;
+        if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
+                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures,
+                            page.instances.data(), page.instances.size() / 8, 8))
+            return false;
+        propsReady = true;
+        pages.pop_back();
+        return true;
+    }
+
+    bool prepareSun() {
+        if (!placementReady || !pages.empty() || shadowsReady)
+            return false;
+        if (propsReady && !objects.prepareSun(sunFragment, sun.x))
+            return false;
+        shadowsReady =
+            terrain.renderShadow([&](auto pass) { return !propsReady || objects.encodeSun(pass); });
+        return shadowsReady;
+    }
     WildUI ui;
     wild::webgpu::UiPass pass;
     wild::webgpu::SkyPass sky;
@@ -41,15 +131,7 @@ struct Screen {
     float low = 0, span = 0;
     bool loadWater(const uint8_t *src, unsigned length, unsigned count) {
         constexpr unsigned samples = 97 * 97;
-        std::vector<WetTile> chunks(count);
-        for (unsigned k = 0; k < count; k++) {
-            const auto data = src + groundBytes + k * tileBytes;
-            float cell[2];
-            std::memcpy(cell, data, sizeof(cell));
-            chunks[k].cx = int(cell[0]);
-            chunks[k].cz = int(cell[1]);
-            std::memcpy(chunks[k].heights.data(), data + sizeof(cell), sizeof(float) * grid);
-        }
+        auto &chunks = tiles;
         const auto maps = src + groundBytes + count * tileBytes;
         const auto payload = maps + waterMaps;
         std::vector<wild::GroundVertex> vertices;
@@ -92,6 +174,8 @@ struct Screen {
                               unsigned(bounds[2] - bounds[0]) / 48, unsigned(bounds[3] - bounds[1]) / 48,
                               sample))
             return false;
+        for (auto &t : tiles)
+            std::vector<float>().swap(t.water);
         low = bed.low;
         span = bed.span;
         waterReady = water.init(device, format, terrainVertex, waterFragment, sky.dayView(), sky.nightView(),
@@ -109,6 +193,8 @@ struct Screen {
         std::vector<uint32_t> indices;
         vertices.reserve(count * grid);
         indices.reserve(count * 48 * 48 * 6);
+        tiles.resize(count);
+        float minY = std::numeric_limits<float>::max(), maxY = -minY;
         float nearest = std::numeric_limits<float>::max();
         bounds[0] = bounds[1] = nearest;
         bounds[2] = bounds[3] = -nearest;
@@ -123,12 +209,17 @@ struct Screen {
                     return false;
             const int cx = int(tile[0]), cz = int(tile[1]);
             const float *heights = tile.data() + 2;
+            tiles[j].cx = cx;
+            tiles[j].cz = cz;
+            std::copy_n(heights, grid, tiles[j].heights.begin());
             wild::groundIndices(indices, vertices.size());
             for (int row = 0; row < 49; ++row)
                 for (int col = 0; col < 49; ++col) {
                     auto v = wild::groundVertex(cx, cz, col, row, heights, heights + grid);
                     wild::groundUV(v, index);
                     vertices.push_back(v);
+                    minY = std::min(minY, v.y);
+                    maxY = std::max(maxY, v.y);
                     const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
                     if (d < nearest) {
                         nearest = d;
@@ -144,6 +235,7 @@ struct Screen {
         }
         if (nearest > 1)
             return false;
+        sun = wild::sun::sunMatrix(bounds, minY - 15, maxY + 100);
         biome = index;
         terrainReady = terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(),
                                     sky.nightView(), sky.skySampler(), src, 1024, 1024, vertices.data(),
@@ -227,7 +319,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     upload.reset();
     bytes = 0;
-    if (screen && (screen->propsReady ||
+    if (screen && (screen->shadowsReady ||
                    (screen->terrainReady ? n > 48 * 1024 * 1024
                     : !screen->skyReady ? n != 2 * panoramaSize
                                         : (n <= groundBytes ||
@@ -280,8 +372,8 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
     return !words || screen->loadWater(data.get(), words, (bytes - extra - groundBytes) / tileBytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
-    if (!screen || !screen->terrainReady || screen->propsReady || !upload || screen->biome != biome ||
-        !count || count > 65536)
+    if (!screen || !screen->terrainReady || screen->placementReady || screen->propsReady || !upload ||
+        screen->biome != biome || !count || count > 65536)
         return 0;
     auto data = std::move(upload);
     auto instanceBytes = count * 7 * sizeof(float);
@@ -293,12 +385,28 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
         return 0;
     const auto &sky = screen->sky;
     const auto &terrain = screen->terrain;
-    screen->propsReady =
-        screen->objects.init(screen->device, screen->format, propVertex, propFragment, sky.dayView(),
-                             sky.nightView(), sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(),
-                             meshes, textures, reinterpret_cast<const float *>(data.get()), count);
+    screen->propsReady = screen->objects.append(screen->device, screen->format, propVertex, propFragment,
+                                                sky.dayView(), sky.nightView(), sky.skySampler(),
+                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
+                                                textures, reinterpret_cast<const float *>(data.get()), count);
     return screen->propsReady;
 }
+EMSCRIPTEN_KEEPALIVE int wildPlace() {
+    if (!screen || !upload)
+        return -1;
+    auto data = std::move(upload);
+    return screen->place(data.get(), bytes);
+}
+EMSCRIPTEN_KEEPALIVE int wildPage() {
+    return !screen || screen->pages.empty() ? -1 : int(screen->pages.back().id);
+}
+EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
+    if (!screen || !upload)
+        return 0;
+    auto data = std::move(upload);
+    return screen->addPage(id, data.get(), bytes);
+}
+EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
@@ -313,8 +421,13 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                              std::atan2(-y, std::hypot(x, z)), 38, width, height, scene, vp))
             return 0;
         scene.visual[0] = float(time);
-        scene.sunVP[12] = 4.f;
-        scene.sunVP[15] = 1.f;
+        if (screen->shadowsReady)
+            std::copy_n(screen->sun.x, 16, scene.sunVP);
+        else {
+            scene.sunVP[12] = 4.f;
+            scene.sunVP[15] = 1.f;
+        }
+        std::copy_n(screen->lamps, 48, scene.lamps);
         wild::setWaterField(scene, screen->waterSeed, screen->low, screen->span);
         scene.visual[1] = float(screen->biome);
         scene.visual[2] = float(width);

@@ -4,6 +4,7 @@
 #include "pipeline.h"
 #include "pass-resources.h"
 #include "prop-pack.h"
+#include <memory>
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -21,21 +22,104 @@ class PropPass {
     struct Texture {
         WGPUTexture tex = nullptr;
         WGPUTextureView view = nullptr;
-        WGPUBindGroup group = nullptr;
+        WGPUBindGroup group = nullptr, sunGroup = nullptr;
     };
+
+    // Geometry and texture lifetimes follow each resident page. Pipelines,
+    // samplers and per-view uploads are shared across all pages.
+    struct Batch {
+        std::vector<Mesh> meshes_;
+        std::vector<Texture> textures_;
+        WGPUBuffer instances_ = nullptr, ids_ = nullptr;
+        WGPUBindGroup group0_ = nullptr, sunGroup0_ = nullptr;
+        uint64_t storageBytes_ = 0, idBytes_ = 0;
+        Batch() = default;
+        Batch(const Batch &) = delete;
+        Batch &operator=(const Batch &) = delete;
+        void releaseSun() {
+            for (auto &t : textures_) {
+                if (t.sunGroup)
+                    wgpuBindGroupRelease(t.sunGroup);
+                t.sunGroup = nullptr;
+            }
+            if (sunGroup0_)
+                wgpuBindGroupRelease(sunGroup0_);
+
+            sunGroup0_ = nullptr;
+        }
+        ~Batch() {
+            releaseSun();
+            for (auto &t : textures_) {
+                if (t.group)
+                    wgpuBindGroupRelease(t.group);
+                if (t.view)
+                    wgpuTextureViewRelease(t.view);
+                if (t.tex)
+                    wgpuTextureRelease(t.tex);
+            }
+            textures_.clear();
+            for (auto &m : meshes_) {
+                if (m.vb)
+                    wgpuBufferRelease(m.vb);
+                if (m.ib)
+                    wgpuBufferRelease(m.ib);
+                m = {};
+            }
+            meshes_.clear();
+            if (group0_)
+                wgpuBindGroupRelease(group0_);
+            if (instances_)
+                wgpuBufferRelease(instances_);
+            if (ids_)
+                wgpuBufferRelease(ids_);
+        }
+        void draw(WGPURenderPassEncoder pass, bool sun) const {
+            wgpuRenderPassEncoderSetBindGroup(pass, 0, sun ? sunGroup0_ : group0_, 0, nullptr);
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, 0, idBytes_);
+            for (const auto &m : meshes_)
+                if (m.count) {
+                    wgpuRenderPassEncoderSetBindGroup(
+                        pass, 2, sun ? textures_[m.texture].sunGroup : textures_[m.texture].group, 0,
+                        nullptr);
+                    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, 0, m.vbSize);
+                    wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, WGPUIndexFormat_Uint32, 0, m.ibSize);
+                    wgpuRenderPassEncoderDrawIndexed(pass, m.indexCount, m.count, 0, 0, m.first);
+                }
+        }
+    };
+    std::vector<std::unique_ptr<Batch>> pages_;
     WGPUDevice device_ = nullptr;
     WGPUQueue queue_ = nullptr;
     WGPUShaderModule vs_ = nullptr, ps_ = nullptr;
     WGPURenderPipeline pipeline_ = nullptr;
-    WGPUBuffer instances_ = nullptr, ids_ = nullptr, camera_ = nullptr, scene_ = nullptr;
+    WGPUBuffer camera_ = nullptr, scene_ = nullptr;
     WGPUSampler sampler_ = nullptr;
-    WGPUBindGroup group0_ = nullptr, group1_ = nullptr, group3_ = nullptr;
-    std::array<Mesh, 20> meshes_{};
-    std::vector<Texture> textures_;
-    uint64_t idBytes_ = 0;
+    WGPUBindGroup group1_ = nullptr, group3_ = nullptr;
+    WGPUTextureFormat format_ = WGPUTextureFormat_Undefined;
+    WGPURenderPipeline sunPipeline_ = nullptr;
+    WGPUShaderModule sunShader_ = nullptr;
+    WGPUBuffer sunCamera_ = nullptr;
+    WGPUBindGroup sunGroup1_ = nullptr;
     static constexpr uint64_t maxBuffer = 0x7ffffffcu;
     bool group(WGPUBindGroup &g, unsigned n, const WGPUBindGroupEntry *e, size_t count) {
         return resources::group(device_, pipeline_, g, n, e, count);
+    }
+    void releaseSun() noexcept {
+
+        for (auto &page : pages_)
+            page->releaseSun();
+        if (sunGroup1_)
+            wgpuBindGroupRelease(sunGroup1_);
+        if (sunCamera_)
+            wgpuBufferRelease(sunCamera_);
+        if (sunPipeline_)
+            wgpuRenderPipelineRelease(sunPipeline_);
+        if (sunShader_)
+            wgpuShaderModuleRelease(sunShader_);
+        sunGroup1_ = nullptr;
+        sunCamera_ = nullptr;
+        sunPipeline_ = nullptr;
+        sunShader_ = nullptr;
     }
     bool uploadTexture(const PropTexture &src, Texture &dst, std::vector<uint8_t> &scratch) {
         unsigned levels = 1;
@@ -58,13 +142,15 @@ class PropPass {
     PropPass(PropPass &&) = delete;
     PropPass &operator=(PropPass &&) = delete;
     ~PropPass() { release(); }
-    bool init(WGPUDevice dev, WGPUTextureFormat format, const char *vs, const char *ps, WGPUTextureView day,
-              WGPUTextureView night, WGPUSampler skySampler, WGPUTextureView shadow,
-              WGPUSampler shadowSampler, const std::vector<PropMesh> &meshes,
-              const std::vector<PropTexture> &textures, const float *instances, unsigned count) {
-        if (device_ || !dev || !vs || !*vs || !ps || !*ps || !day || !night || !skySampler || !shadow ||
-            !shadowSampler || meshes.size() != 20 || textures.empty() || (!instances && count) ||
-            count > 200000 ||
+    bool append(WGPUDevice dev, WGPUTextureFormat format, const char *vs, const char *ps, WGPUTextureView day,
+                WGPUTextureView night, WGPUSampler skySampler, WGPUTextureView shadow,
+                WGPUSampler shadowSampler, const std::vector<PropMesh> &meshes,
+                const std::vector<PropTexture> &textures, const float *instances, unsigned count,
+                unsigned stride = 7) {
+        if (sunPipeline_ || (device_ && (dev != device_ || format != format_)) || !dev || !vs || !*vs ||
+            !ps || !*ps || !day || !night || !skySampler || !shadow || !shadowSampler ||
+            (meshes.empty() || meshes.size() > 256) || (stride != 7 && stride != 8) || textures.empty() ||
+            (!instances && count) || count > 200000 ||
             (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_BGRA8Unorm))
             return false;
         static_assert(sizeof(wild::WorldScene) == 576, "Scene WGSL layout");
@@ -86,78 +172,104 @@ class PropPass {
             }
         }
         try {
-            std::array<std::vector<std::array<float, 8>>, 20> batches;
+            std::vector<std::vector<std::array<float, 8>>> batches(meshes.size());
             for (unsigned i = 0; i < count; i++) {
-                const float *p = instances + size_t(i) * 7;
-                for (unsigned j = 0; j < 7; j++)
+                const float *p = instances + size_t(i) * stride;
+                for (unsigned j = 0; j < stride; j++)
                     if (!std::isfinite(p[j]))
                         return false;
-                if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= 20 || std::floor(p[6]) != p[6])
+                if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= meshes.size() || std::floor(p[6]) != p[6] ||
+                    (stride == 8 && p[7] <= 0))
                     return false;
-                batches[unsigned(p[6])].push_back({p[0], p[1], p[2], p[3], p[4], p[5], 1.f, 0.f});
+                batches[unsigned(p[6])].push_back(
+                    {p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, 0.f});
             }
+
+            auto owned = std::make_unique<Batch>();
+            Batch &batch = *owned;
+            batch.meshes_.resize(meshes.size());
             std::vector<std::array<float, 8>> compact;
             compact.reserve(count);
             std::vector<uint32_t> ids;
             ids.reserve(count);
-            for (unsigned i = 0; i < 20; i++) {
-                meshes_[i].first = unsigned(compact.size());
-                meshes_[i].count = unsigned(batches[i].size());
+            for (unsigned i = 0; i < meshes.size(); i++) {
+                batch.meshes_[i].first = unsigned(compact.size());
+                batch.meshes_[i].count = unsigned(batches[i].size());
                 for (const auto &item : batches[i]) {
                     ids.push_back(unsigned(compact.size()));
                     compact.push_back(item);
                 }
             }
-            device_ = dev;
-            queue_ = wgpuDeviceGetQueue(dev);
-            vs_ = resources::shader(dev, vs);
-            ps_ = resources::shader(dev, ps);
-            if (!queue_ || !vs_ || !ps_) {
-                release();
-                return false;
-            }
-            auto desc = wild::props::description(format == WGPUTextureFormat_BGRA8Unorm
-                                                     ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
-                                                     : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
-            pipeline_ = createPipeline(dev, desc.info, vs_, "virtualPropVS", ps_, "propPS");
-            if (!pipeline_) {
-                release();
-                return false;
-            }
-            std::vector<uint8_t> scratch;
-            textures_.resize(textures.size());
-            for (size_t i = 0; i < textures.size(); i++)
-                if (!uploadTexture(textures[i], textures_[i], scratch)) {
+
+            if (!device_) {
+                device_ = dev;
+                format_ = format;
+                queue_ = wgpuDeviceGetQueue(dev);
+                vs_ = resources::shader(dev, vs);
+                ps_ = resources::shader(dev, ps);
+                if (!queue_ || !vs_ || !ps_) {
                     release();
                     return false;
                 }
-            WGPUSamplerDescriptor sd{};
-            sd.addressModeU = sd.addressModeV = sd.addressModeW = WGPUAddressMode_ClampToEdge;
-            sd.minFilter = sd.magFilter = WGPUFilterMode_Linear;
-            sd.mipmapFilter = WGPUMipmapFilterMode_Linear;
-            sd.lodMaxClamp = 16;
-            sd.maxAnisotropy = 1;
-            sampler_ = wgpuDeviceCreateSampler(dev, &sd);
+                auto desc = wild::props::description(format == WGPUTextureFormat_BGRA8Unorm
+                                                         ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
+                                                         : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+                pipeline_ = createPipeline(dev, desc.info, vs_, "virtualPropVS", ps_, "propPS");
+                if (!pipeline_) {
+                    release();
+                    return false;
+                }
+                WGPUSamplerDescriptor sd{};
+                sd.addressModeU = sd.addressModeV = sd.addressModeW = WGPUAddressMode_ClampToEdge;
+                sd.minFilter = sd.magFilter = WGPUFilterMode_Linear;
+                sd.mipmapFilter = WGPUMipmapFilterMode_Linear;
+                sd.lodMaxClamp = 16;
+                sd.maxAnisotropy = 1;
+                sampler_ = wgpuDeviceCreateSampler(dev, &sd);
+
+                camera_ = resources::buffer(device_, 64, WGPUBufferUsage_Uniform);
+                scene_ = resources::buffer(device_, sizeof(wild::WorldScene), WGPUBufferUsage_Uniform);
+                if (!sampler_ || !camera_ || !scene_) {
+                    release();
+                    return false;
+                }
+                WGPUBindGroupEntry e1{};
+                e1.binding = 0;
+                e1.buffer = camera_;
+                e1.size = 64;
+                WGPUBindGroupEntry e3{};
+                e3.binding = 0;
+                e3.buffer = scene_;
+                e3.size = sizeof(wild::WorldScene);
+                if (!group(group1_, 1, &e1, 1) || !group(group3_, 3, &e3, 1)) {
+                    release();
+                    return false;
+                }
+            }
+            std::vector<uint8_t> scratch;
+            batch.textures_.resize(textures.size());
+            for (size_t i = 0; i < textures.size(); i++)
+                if (!uploadTexture(textures[i], batch.textures_[i], scratch)) {
+                    return false;
+                }
             auto buffer = [&](uint64_t n, WGPUBufferUsageFlags usage) {
                 return resources::buffer(dev, n, usage);
             };
             uint64_t storageBytes = std::max<uint64_t>(32, uint64_t(count) * 32);
-            idBytes_ = std::max<uint64_t>(4, uint64_t(count) * 4);
-            instances_ = buffer(storageBytes, WGPUBufferUsage_Storage);
-            ids_ = buffer(idBytes_, WGPUBufferUsage_Vertex);
-            camera_ = buffer(64, WGPUBufferUsage_Uniform);
-            scene_ = buffer(sizeof(wild::WorldScene), WGPUBufferUsage_Uniform);
-            if (!sampler_ || !instances_ || !ids_ || !camera_ || !scene_) {
-                release();
+            batch.storageBytes_ = storageBytes;
+            batch.idBytes_ = std::max<uint64_t>(4, uint64_t(count) * 4);
+            batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage);
+            batch.ids_ = buffer(batch.idBytes_, WGPUBufferUsage_Vertex);
+
+            if (!batch.instances_ || !batch.ids_)
                 return false;
-            }
             if (count) {
-                wgpuQueueWriteBuffer(queue_, instances_, 0, compact.data(), count * 32u);
-                wgpuQueueWriteBuffer(queue_, ids_, 0, ids.data(), count * 4u);
+                wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact.data(), count * 32u);
+                wgpuQueueWriteBuffer(queue_, batch.ids_, 0, ids.data(), count * 4u);
             }
-            for (unsigned i = 0; i < 20; i++) {
+            for (unsigned i = 0; i < meshes.size(); i++) {
                 const auto &s = meshes[i];
-                auto &d = meshes_[i];
+                auto &d = batch.meshes_[i];
                 d.vbSize = uint64_t(s.vertexCount) * 32;
                 d.ibSize = uint64_t(s.indexCount) * 4;
                 d.indexCount = s.indexCount;
@@ -165,7 +277,6 @@ class PropPass {
                 d.vb = buffer(d.vbSize, WGPUBufferUsage_Vertex);
                 d.ib = buffer(d.ibSize, WGPUBufferUsage_Index);
                 if (!d.vb || !d.ib) {
-                    release();
                     return false;
                 }
                 wgpuQueueWriteBuffer(queue_, d.vb, 0, s.vertices, size_t(d.vbSize));
@@ -173,21 +284,12 @@ class PropPass {
             }
             WGPUBindGroupEntry e0{};
             e0.binding = 0;
-            e0.buffer = instances_;
+            e0.buffer = batch.instances_;
             e0.size = storageBytes;
-            WGPUBindGroupEntry e1{};
-            e1.binding = 0;
-            e1.buffer = camera_;
-            e1.size = 64;
-            WGPUBindGroupEntry e3{};
-            e3.binding = 0;
-            e3.buffer = scene_;
-            e3.size = sizeof(wild::WorldScene);
-            if (!group(group0_, 0, &e0, 1) || !group(group1_, 1, &e1, 1) || !group(group3_, 3, &e3, 1)) {
-                release();
+
+            if (!group(batch.group0_, 0, &e0, 1))
                 return false;
-            }
-            for (auto &t : textures_) {
+            for (auto &t : batch.textures_) {
                 WGPUBindGroupEntry e[8]{};
                 for (unsigned i = 0; i < 8; i++)
                     e[i].binding = i;
@@ -200,13 +302,13 @@ class PropPass {
                 e[6].textureView = night;
                 e[7].sampler = skySampler;
                 if (!group(t.group, 2, e, 8)) {
-                    release();
                     return false;
                 }
             }
+
+            pages_.push_back(std::move(owned));
             return true;
         } catch (...) {
-            release();
             return false;
         }
     }
@@ -225,46 +327,92 @@ class PropPass {
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 64);
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
-        wgpuRenderPassEncoderSetBindGroup(pass, 0, group0_, 0, nullptr);
         wgpuRenderPassEncoderSetBindGroup(pass, 1, group1_, 0, nullptr);
         wgpuRenderPassEncoderSetBindGroup(pass, 3, group3_, 0, nullptr);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, 0, idBytes_);
-        for (const auto &m : meshes_)
-            if (m.count) {
-                wgpuRenderPassEncoderSetBindGroup(pass, 2, textures_[m.texture].group, 0, nullptr);
-                wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, 0, m.vbSize);
-                wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, WGPUIndexFormat_Uint32, 0, m.ibSize);
-                wgpuRenderPassEncoderDrawIndexed(pass, m.indexCount, m.count, 0, 0, m.first);
+        for (auto &page : pages_)
+            page->draw(pass, false);
+        return true;
+    }
+    // The enclosing command buffer must be submitted before changing sunVP again.
+    bool prepareSun(const char *sunFragment, const float *sunVP) {
+        if (!device_ || !sunFragment || !*sunFragment || !sunVP)
+            return false;
+        for (unsigned i = 0; i < 16; ++i)
+            if (!std::isfinite(sunVP[i]))
+                return false;
+        if (sunPipeline_) {
+            wgpuQueueWriteBuffer(queue_, sunCamera_, 0, sunVP, 64);
+            return true;
+        }
+        sunShader_ = resources::shader(device_, sunFragment);
+        if (!sunShader_)
+            return false;
+        auto desc = wild::props::description(format_ == WGPUTextureFormat_BGRA8Unorm
+                                                 ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
+                                                 : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+        desc.info.target_info.num_color_targets = 0;
+        desc.info.target_info.color_target_descriptions = nullptr;
+        sunPipeline_ = createPipeline(device_, desc.info, vs_, "virtualPropVS", sunShader_, "sunPS");
+        if (!sunPipeline_) {
+            releaseSun();
+            return false;
+        }
+        sunCamera_ = resources::buffer(device_, 64, WGPUBufferUsage_Uniform);
+        if (!sunCamera_) {
+            releaseSun();
+            return false;
+        }
+
+        WGPUBindGroupEntry e1{};
+        e1.binding = 0;
+        e1.buffer = sunCamera_;
+        e1.size = 64;
+        if (!resources::group(device_, sunPipeline_, sunGroup1_, 1, &e1, 1)) {
+            releaseSun();
+            return false;
+        }
+        for (auto &page : pages_) {
+            auto &batch = *page;
+            WGPUBindGroupEntry e0{};
+            e0.binding = 0;
+            e0.buffer = batch.instances_;
+            e0.size = batch.storageBytes_;
+            if (!resources::group(device_, sunPipeline_, batch.sunGroup0_, 0, &e0, 1)) {
+                releaseSun();
+                return false;
             }
+            for (auto &t : batch.textures_) {
+                WGPUBindGroupEntry entries[2]{};
+                entries[0].binding = 0;
+                entries[0].textureView = t.view;
+                entries[1].binding = 1;
+                entries[1].sampler = sampler_;
+                if (!resources::group(device_, sunPipeline_, t.sunGroup, 2, entries, 2)) {
+                    releaseSun();
+                    return false;
+                }
+            }
+        }
+        wgpuQueueWriteBuffer(queue_, sunCamera_, 0, sunVP, 64);
+        return true;
+    }
+    bool encodeSun(WGPURenderPassEncoder pass) {
+        if (!device_ || !sunPipeline_ || !pass)
+            return false;
+        wgpuRenderPassEncoderSetPipeline(pass, sunPipeline_);
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, sunGroup1_, 0, nullptr);
+        for (auto &page : pages_)
+            page->draw(pass, true);
         return true;
     }
     void release() noexcept {
-        for (auto &t : textures_) {
-            if (t.group)
-                wgpuBindGroupRelease(t.group);
-            if (t.view)
-                wgpuTextureViewRelease(t.view);
-            if (t.tex)
-                wgpuTextureRelease(t.tex);
-        }
-        textures_.clear();
-        for (auto &m : meshes_) {
-            if (m.vb)
-                wgpuBufferRelease(m.vb);
-            if (m.ib)
-                wgpuBufferRelease(m.ib);
-            m = {};
-        }
-        if (group0_)
-            wgpuBindGroupRelease(group0_);
+        releaseSun();
+
+        pages_.clear();
         if (group1_)
             wgpuBindGroupRelease(group1_);
         if (group3_)
             wgpuBindGroupRelease(group3_);
-        if (instances_)
-            wgpuBufferRelease(instances_);
-        if (ids_)
-            wgpuBufferRelease(ids_);
         if (camera_)
             wgpuBufferRelease(camera_);
         if (scene_)
@@ -283,10 +431,10 @@ class PropPass {
         queue_ = nullptr;
         vs_ = ps_ = nullptr;
         pipeline_ = nullptr;
-        instances_ = ids_ = camera_ = scene_ = nullptr;
+        camera_ = scene_ = nullptr;
         sampler_ = nullptr;
-        group0_ = group1_ = group3_ = nullptr;
-        idBytes_ = 0;
+        group1_ = group3_ = nullptr;
+        format_ = WGPUTextureFormat_Undefined;
     }
 };
 } // namespace wild::webgpu

@@ -1,5 +1,6 @@
 #pragma once
 #include "profile.h"
+#include "world-placement.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -15,10 +16,6 @@ struct WorldChunk {
     std::vector<float> heights, colors, water; // 49*49, 49*49*3, triangle list xyz absolute
     std::vector<unsigned char> mask;           // 35*35*4
     std::vector<WorldProp> props;
-};
-struct WorldItem {
-    std::string mesh; // name as stored in WGL or world resources
-    float x = 0, y = 0, z = 0, scale = 1, yaw = 0, radius = 0, scaleX = 1;
 };
 struct WorldActor {
     std::string id, model, clip;

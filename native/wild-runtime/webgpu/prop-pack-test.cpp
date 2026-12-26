@@ -51,6 +51,38 @@ int main(int argc, char **argv) {
             check(!wild::webgpu::propPack(copy.data(), copy.size(), m, t), "invalid index");
             std::cout << "biome " << i << " PASS textures=" << t.size() << '\n';
         }
+        const auto world = std::filesystem::u8path(argv[1]);
+        for (int file = 0; file < 6; file++) {
+            auto f = file < 5 ? world / ("village" + std::to_string(file) + ".wgl")
+                              : world.parent_path() / "wild-labs.wgl";
+            std::ifstream in(f, std::ios::binary);
+            check(bool(in), "named file");
+            std::vector<uint8_t> b((std::istreambuf_iterator<char>(in)), {});
+            auto u = [&](size_t p) {
+                return unsigned(b[p]) | (unsigned(b[p + 1]) << 8) | (unsigned(b[p + 2]) << 16) |
+                       (unsigned(b[p + 3]) << 24);
+            };
+            unsigned count = u(8);
+            check(count >= 2, "named count");
+            auto name = [&](unsigned i) {
+                const char *p = reinterpret_cast<const char *>(b.data() + 24 + size_t(i) * 96);
+                return std::string(p);
+            };
+            std::vector<std::string> n{name(count - 1), name(0)};
+            std::vector<wild::webgpu::PropMesh> m;
+            std::vector<wild::webgpu::PropTexture> t;
+            check(wild::webgpu::namedPack(b.data(), b.size(), n, m, t), "named selection");
+            check(m.size() == 2 && m[0].vertices == b.data() + u(24 + size_t(count - 1) * 96 + 60) &&
+                      m[1].vertices == b.data() + u(24 + 60),
+                  "requested order");
+            auto first = m[0].vertices;
+            check(!wild::webgpu::namedPack(b.data(), b.size(), {n[0], n[0]}, m, t) && m[0].vertices == first,
+                  "duplicate requested");
+            check(!wild::webgpu::namedPack(b.data(), b.size(), {"missing"}, m, t), "missing name");
+            check(!wild::webgpu::namedPack(b.data(), b.size(), {}, m, t), "empty request");
+            for (const auto &tex : t)
+                std::cout << f.filename().u8string() << " atlas " << tex.width << "x" << tex.height << '\n';
+        }
         return 0;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';

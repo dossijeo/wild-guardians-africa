@@ -41,7 +41,9 @@ class TerrainPass {
     bool group(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
         return resources::group(device_, pipeline_, groups_[index], index, entries, count);
     }
-    bool clearShadow() {
+
+  public:
+    template <class Draw> bool renderShadow(Draw draw) {
         auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
         if (!encoder)
             return false;
@@ -57,15 +59,17 @@ class TerrainPass {
             wgpuCommandEncoderRelease(encoder);
             return false;
         }
+        const bool ok = draw(pass);
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
         auto commands = wgpuCommandEncoderFinish(encoder, nullptr);
         wgpuCommandEncoderRelease(encoder);
         if (!commands)
             return false;
-        wgpuQueueSubmit(queue_, 1, &commands);
+        if (ok)
+            wgpuQueueSubmit(queue_, 1, &commands);
         wgpuCommandBufferRelease(commands);
-        return true;
+        return ok;
     }
 
   public:
@@ -120,7 +124,7 @@ class TerrainPass {
             ++levels;
         ground_ = texture(device_, WGPUTextureFormat_RGBA8Unorm, width, height,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
-        shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, 1, 1,
+        shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, 2048, 2048,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment);
         if (ground_)
             groundView_ = wgpuTextureCreateView(ground_, nullptr);
@@ -155,7 +159,7 @@ class TerrainPass {
         resources::uploadSquare(queue_, ground_, ground, width, ground);
         wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices, static_cast<std::size_t>(vertexBytes));
         wgpuQueueWriteBuffer(queue_, indices_, 0, indices, static_cast<std::size_t>(indexBytes));
-        if (!clearShadow()) {
+        if (!renderShadow([](auto) { return true; })) {
             release();
             return error("shadow clear failed");
         }
@@ -200,20 +204,14 @@ class TerrainPass {
         for (unsigned i = 0; i < 16; ++i)
             if (!std::isfinite(vp[i]))
                 return error("invalid camera matrix");
-        // Force homogeneous sun coordinates x/w=4, safely outside the shadow map.
-        wild::WorldScene unshadowed = scene;
-        for (float &v : unshadowed.sunVP)
-            v = 0;
-        unshadowed.sunVP[12] = 4.f;
-        unshadowed.sunVP[15] = 1.f;
-        for (std::size_t i = 0; i < sizeof(unshadowed); i += sizeof(float)) {
+        for (std::size_t i = 0; i < sizeof(scene); i += sizeof(float)) {
             float value;
-            std::memcpy(&value, reinterpret_cast<const unsigned char *>(&unshadowed) + i, sizeof(value));
+            std::memcpy(&value, reinterpret_cast<const unsigned char *>(&scene) + i, sizeof(value));
             if (!std::isfinite(value))
                 return error("invalid scene uniform");
         }
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 16 * sizeof(float));
-        wgpuQueueWriteBuffer(queue_, scene_, 0, &unshadowed, sizeof(unshadowed));
+        wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
         for (unsigned i = 0; i < 4; i++)
             wgpuRenderPassEncoderSetBindGroup(pass, i, groups_[i], 0, nullptr);

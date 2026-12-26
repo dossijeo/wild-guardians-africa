@@ -109,6 +109,38 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       refresh();
       return true;
     },
+    async loadPlacement({villages}, {structures, plants}) {
+      if (closed || !propsRequested || !Array.isArray(villages) || !Array.isArray(structures) ||
+          !Array.isArray(plants)) throw Error('Invalid settlement publication');
+      const payload = new TextEncoder().encode(JSON.stringify({villages, structures, plants}));
+      const base = module._wildReserve(payload.length);
+      if (!base) throw Error('Placement staging unavailable');
+      module.HEAPU8.set(payload, base);
+      const count = module._wildPlace();
+      if (count < 0) throw Error('Invalid placement');
+      let pages = 0, bytes = 0;
+      // Fetch one atlas at a time. A closed view never writes into a new session.
+      for (let id; (id = module._wildPage()) >= 0;) {
+        const response = await fetch(new URL('./placed' + id + '.wgl', import.meta.url));
+        if (!response.ok) throw Error('Placement HTTP ' + response.status);
+        if (Number(response.headers.get('Content-Length')) > 48 * 1024 * 1024)
+          throw Error('Oversized placement page');
+        const data = await response.arrayBuffer();
+        if (closed) return false;
+        const ptr = module._wildReserve(data.byteLength);
+        if (!ptr) throw Error('Placement page staging unavailable');
+        module.HEAPU8.set(new Uint8Array(data), ptr);
+        if (!module._wildLoadPage(id)) throw Error('Invalid placement page ' + id);
+        bytes += data.byteLength;
+        ++pages;
+        refresh();
+      }
+      return {count, pages, bytes};
+    },
+    lightScene() {
+      if (closed || !module._wildShadows()) throw Error('Sun pass initialization failed');
+      refresh();
+    },
     view(x, y, z) {
       if (closed || !Number.isFinite(Math.hypot(x, y, z)) || Math.hypot(x, z) < 1e-5)
         throw Error('Invalid camera direction');

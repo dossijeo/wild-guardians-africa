@@ -17,6 +17,9 @@ function observeInitialTerrain(state) {
   const {x, z} = focus;
   Object.assign(initial, {x, z, biome: selector.biomes.findIndex(b => b.id === state.biome)});
   const cx = Math.round(x / 48), cz = Math.round(z / 48);
+  initial.villages = state.villages.map(v => ({
+    buildings: v.buildings.map(({key, x, z, yaw, radius}) => ({key, x, z, yaw, radius}))
+  }));
   initial.seed = Number(state.seed) >>> 0;
   return (chunk, elapsed, field) => {
     if (!initial || Math.abs(chunk.cx - cx) > 2 || Math.abs(chunk.cz - cz) > 2) return;
@@ -28,7 +31,7 @@ function observeInitialTerrain(state) {
       initial.chunks.set(key, chunk);
   };
 }
-function terrainSnapshot({x, z, biome, chunks, seed, field}) {
+function terrainSnapshot({x, z, biome, chunks, seed, field, villages}) {
   const grid = 49 * 49;
   const tiles = new Float32Array(chunks.size * (2 + grid * 4));
   let p = 0;
@@ -82,7 +85,7 @@ function terrainSnapshot({x, z, biome, chunks, seed, field}) {
       }
     }
   }
-  return {x, z, biome, tiles, waterData, seed, props};
+  return {x, z, biome, tiles, waterData, seed, props, villages};
 }
 const session = openCampaign({
   observeInitialTerrain,
