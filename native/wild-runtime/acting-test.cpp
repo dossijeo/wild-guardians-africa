@@ -78,6 +78,12 @@ static void cadence() {
     }
     for (auto species:{"lion","hyena","warthog","buffalo","rhino"}) {
         for (uint64_t id=1;id<=256;++id) {
+            const auto approach=reaction(State::enter,species,id,.44);
+            const auto waiting=reaction(State::pause,species,id,.44);
+            const auto forward=reaction(State::enter,species,id,1.9);
+            check(std::abs(approach.yaw)>.001f &&
+                  approach.roll*waiting.roll<=0,"entrance repeated waiting posture");
+            check(!forward.pitch && !forward.yaw && !forward.roll,"entrance did not settle");
             const auto peak=reaction(State::leave,species,id,.52);
             const auto end=reaction(State::leave,species,id,1.9);
             check(std::abs(peak.yaw)>.0001f,"missing departure check");

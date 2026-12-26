@@ -21,6 +21,38 @@ inline Inclination reaction(State state, std::string_view species, uint64_t id,d
                       (state==State::pause ? 1.f : state==State::leave ? .84f : .65f);
     const float sideLook=side*(state==State::pause ? 1.f : .53f);
     auto pulse=[&](float a,float b,float c,float d){return power*beat(t,a,b,c,d);};
+    // Keep forward attention on approach. Individuals differ in how
+    // long they check the flank before lining up with the path again.
+    if (state==State::enter) {
+        const float hold=.17f*((v>>24)&63)/63.f;
+        if (species=="lion") {
+            const float scan=pulse(.03f,.29f,.42f+hold,1.02f+hold);
+            return {-.094f*scan+.055f*pulse(.62f+hold,.86f+hold,.91f+hold,1.31f+hold),
+                    side*.205f*scan,-side*.055f*pulse(.11f,.33f,.41f+hold,.88f+hold)};
+        }
+        if (species=="hyena") {
+            const float listen=pulse(.02f,.22f,.28f+hold,.71f+hold);
+            return {.054f*listen-.103f*pulse(.38f+hold,.55f+hold,.60f+hold,.86f+hold),
+                    side*.206f*listen,
+                    -side*.157f*pulse(.09f,.29f,.36f+hold,.78f+hold)};
+        }
+        if (species=="warthog") {
+            const float lead=pulse(.01f,.22f,.33f+hold,.79f+hold);
+            return {-.118f*lead+.087f*pulse(.48f+hold,.65f+hold,.70f+hold,.99f+hold),
+                    side*.148f*lead,-side*.069f*lead};
+        }
+        if (species=="buffalo") {
+            const float horns=pulse(.07f,.39f,.53f+hold,1.09f+hold);
+            return {-.082f*horns+.093f*pulse(.64f+hold,.91f+hold,.99f+hold,1.33f+hold),
+                    side*.139f*horns,side*.114f*pulse(.015f,.29f,.39f+hold,.93f+hold)};
+        }
+        if (species=="rhino") {
+            const float lead=pulse(.04f,.41f,.59f+hold,1.18f+hold);
+            return {-.077f*lead+.119f*pulse(.59f+hold,.87f+hold,.98f+hold,1.31f+hold),
+                    side*.094f*lead,-side*.053f*lead};
+        }
+        return {};
+    }
     // Departure reads as a backward check, not another arrival.
     // Keep the muzzle moving forward on the run and release before 1.9 s.
     if (state==State::leave) {
