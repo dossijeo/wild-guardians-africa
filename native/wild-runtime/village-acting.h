@@ -137,13 +137,19 @@ inline void socialFocus(WorldActor &p,float age,float target,float greeting,floa
     p.gazeY=focus*std::clamp(gain*(target-p.lift),-.52f,up);
 }
 
+// Give each turn its own lip movement above the resting expression.
+// Leave already wide open mouths alone.
+inline float speechOpening(float rest, float cue) noexcept {
+    return rest + cue*std::clamp(1.f-2.f*rest,0.f,1.f);
+}
+
 // The talker waits for the response, lets go of the smile, then answers it.
 // Do not replace the listener's recognition nod or the existing eye lead.
 inline void reply(WorldActor &a, WorldActor &b, float t,float delay,float familiarity,float blinkRoom=1.f) noexcept {
     if (!worker(a) || !worker(b) || a.clip!="idle" || b.clip!="idle") return;
     const float u=t-delay;
-    a.mouth=std::max(a.mouth,a.smile*(.19f+.15f*a.sociability())*beat(t,.19f,.32f,.36f,.55f));
-    b.mouth=std::max(b.mouth,b.smile*(.16f+.15f*b.sociability())*beat(u,.34f,.48f,.54f,.80f));
+    a.mouth=speechOpening(a.mouth,a.smile*(.19f+.15f*a.sociability())*beat(t,.19f,.32f,.36f,.55f));
+    b.mouth=speechOpening(b.mouth,b.smile*(.16f+.15f*b.sociability())*beat(u,.34f,.48f,.54f,.80f));
     const float answer=beat(u,.57f,.73f,.78f,.98f);
     a.lift-=answer*(.032f+.032f*familiarity);
     a.torsoTilt-=beat(u,.65f,.82f,.86f,1.08f)*.021f;

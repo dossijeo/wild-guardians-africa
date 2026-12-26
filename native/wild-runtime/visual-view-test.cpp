@@ -194,6 +194,10 @@ int main() {
         sample(18.92);
         check(world.actors()[0].smile<-.7f && world.actors()[0].mouth>.22f &&
               world.actors()[1].smile>.7f, "Dialogue replaced the published mood");
+        grow["emotions"]["worker-2"] = {0,0,220,0};
+        sample(18.94);
+        check(world.actors()[1].mouth>world.actors()[0].mouth+.025f,
+              "Concern masked the second speaker's reply");
         grow.erase("emotions");
         grow["exchange"].erase("affinity");
         sample(19.);

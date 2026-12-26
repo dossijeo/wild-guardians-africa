@@ -603,9 +603,10 @@ class LiveWorld {
             const float phase = std::clamp((t-delay-.33f)/.52f,0.f,1.f);
             const float nod = std::sin(3.14159265f*phase);
             b.lift -= .13f*familiarity*nod*nod;
-            a.mouth = std::max(a.mouth,.18f*a.smile);
-            b.mouth = std::max(b.mouth,.12f*b.smile);
-            if (acting) {
+            if (!acting) {
+                a.mouth = std::max(a.mouth,.18f*a.smile);
+                b.mouth = std::max(b.mouth,.12f*b.smile);
+            } else {
                 // Yield to a nearby spontaneous blink. Compare centres once in
                 // exchange time so the weight stays fixed through the gesture.
                 float room = 1.f;
