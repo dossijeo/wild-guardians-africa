@@ -1,0 +1,314 @@
+{
+  "rect": {
+    "left": 245,
+    "top": 90,
+    "width": 345,
+    "height": 345
+  },
+  "range": "8-bit sRGB channels; Y decoded to linear; mask max(on - off) >= 5 codes",
+  "measurements": {
+    "gl-early": {
+      "repeat": {
+        "pixels": 9,
+        "integratedLinearY": 0.12845846118710924,
+        "meanRGBDelta": [
+          7.222222222222222,
+          5.777777777777778,
+          4.111111111111111
+        ]
+      },
+      "ribbons": {
+        "pixels": 6644,
+        "integratedLinearY": 2920.4046854527064,
+        "meanRGBDelta": [
+          24.771974714027696,
+          87.04831426851294,
+          122.0671282360024
+        ]
+      },
+      "motes": {
+        "pixels": 6324,
+        "integratedLinearY": 1048.32436127693,
+        "meanRGBDelta": [
+          9.53415559772296,
+          38.695445920303605,
+          43.61954459203036
+        ]
+      }
+    },
+    "gl-east": {
+      "repeat": {
+        "pixels": 3,
+        "integratedLinearY": 0.06273828797520556,
+        "meanRGBDelta": [
+          8,
+          5,
+          2.6666666666666665
+        ]
+      },
+      "ribbons": {
+        "pixels": 6548,
+        "integratedLinearY": 1752.3048412968956,
+        "meanRGBDelta": [
+          13.89034819792303,
+          58.37156383628589,
+          65.25824679291387
+        ]
+      },
+      "motes": {
+        "pixels": 3277,
+        "integratedLinearY": 447.61507773020287,
+        "meanRGBDelta": [
+          8.877021666158072,
+          34.613976197741835,
+          39.793103448275865
+        ]
+      }
+    },
+    "gl-pulse": {
+      "repeat": {
+        "pixels": 6,
+        "integratedLinearY": 0.059689281638394556,
+        "meanRGBDelta": [
+          7.333333333333333,
+          0.5,
+          -3.6666666666666665
+        ]
+      },
+      "ribbons": {
+        "pixels": 6715,
+        "integratedLinearY": 1135.6668232961379,
+        "meanRGBDelta": [
+          8.30856291883842,
+          39.56783320923306,
+          40.09486224869695
+        ]
+      },
+      "motes": {
+        "pixels": 5288,
+        "integratedLinearY": 811.3258945246719,
+        "meanRGBDelta": [
+          8.778744326777609,
+          35.99905446293495,
+          39.94913010590015
+        ]
+      }
+    },
+    "gpu-early": {
+      "repeat": {
+        "pixels": 23,
+        "integratedLinearY": 1.0073733908378497,
+        "meanRGBDelta": [
+          9.347826086956522,
+          8.782608695652174,
+          24.73913043478261
+        ]
+      },
+      "ribbons": {
+        "pixels": 6666,
+        "integratedLinearY": 2919.7221498974172,
+        "meanRGBDelta": [
+          24.702520252025202,
+          86.74647464746475,
+          121.6938193819382
+        ]
+      },
+      "motes": {
+        "pixels": 6312,
+        "integratedLinearY": 1044.798302186643,
+        "meanRGBDelta": [
+          9.548795944233207,
+          38.659854245880865,
+          43.65288339670469
+        ]
+      }
+    },
+    "gpu-east": {
+      "repeat": {
+        "pixels": 0,
+        "integratedLinearY": 0,
+        "meanRGBDelta": null
+      },
+      "ribbons": {
+        "pixels": 6198,
+        "integratedLinearY": 1745.5917209112233,
+        "meanRGBDelta": [
+          13.77541142303969,
+          61.68780251694095,
+          66.48547918683447
+        ]
+      },
+      "motes": {
+        "pixels": 3040,
+        "integratedLinearY": 442.6928464663326,
+        "meanRGBDelta": [
+          8.891447368421053,
+          37.11118421052632,
+          40.91151315789474
+        ]
+      }
+    },
+    "gpu-pulse": {
+      "repeat": {
+        "pixels": 6,
+        "integratedLinearY": 0.3420498434018435,
+        "meanRGBDelta": [
+          8.166666666666666,
+          12.166666666666666,
+          10
+        ]
+      },
+      "ribbons": {
+        "pixels": 6757,
+        "integratedLinearY": 1141.977503239436,
+        "meanRGBDelta": [
+          8.388190025159094,
+          39.335503921858816,
+          40.351931330472105
+        ]
+      },
+      "motes": {
+        "pixels": 5341,
+        "integratedLinearY": 813.8871028764175,
+        "meanRGBDelta": [
+          8.787305747987268,
+          35.673469387755105,
+          39.837670848155774
+        ]
+      }
+    }
+  },
+  "receipts": {
+    "gl": {
+      "saveSHA256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": false
+      },
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true
+      },
+      "shots": [
+        {
+          "name": "early",
+          "age": 0.4,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": null,
+          "sequence": null
+        },
+        {
+          "name": "east",
+          "age": 1,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": null,
+          "sequence": null
+        },
+        {
+          "name": "pulse",
+          "age": 2.05,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": null,
+          "sequence": null
+        }
+      ]
+    },
+    "gpu": {
+      "saveSHA256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "initial": {
+        "elapsed": 19.39999999999992,
+        "target": "plant-900098",
+        "charge": 100,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "worker": true
+      },
+      "begin": {
+        "placement": {
+          "origin": {
+            "x": -11.627790346543367,
+            "y": 19.15307616511796,
+            "z": 7.187488272238529
+          },
+          "contact": {
+            "x": -14,
+            "y": 17.128699493408202,
+            "z": 5.7
+          }
+        },
+        "ok": true,
+        "seq": 183
+      },
+      "shots": [
+        {
+          "name": "early",
+          "age": 0.4,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": {
+            "sequence": 195,
+            "terrainGeneration": 12,
+            "selectableGeneration": 642,
+            "cameraVersion": 48,
+            "viewportVersion": 1
+          },
+          "sequence": 66
+        },
+        {
+          "name": "east",
+          "age": 1,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": {
+            "sequence": 232,
+            "terrainGeneration": 12,
+            "selectableGeneration": 750,
+            "cameraVersion": 48,
+            "viewportVersion": 1
+          },
+          "sequence": 101
+        },
+        {
+          "name": "pulse",
+          "age": 2.05,
+          "command": "qa-visual-awakening",
+          "provisional": false,
+          "yaw": 1.1902899496825317,
+          "frame": {
+            "sequence": 268,
+            "terrainGeneration": 12,
+            "selectableGeneration": 849,
+            "cameraVersion": 48,
+            "viewportVersion": 1
+          },
+          "sequence": 135
+        }
+      ]
+    }
+  }
+}

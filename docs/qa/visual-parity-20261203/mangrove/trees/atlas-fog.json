@@ -1,0 +1,417 @@
+{
+  "save": "../../saves/manglares.json.gz",
+  "scene": "Medium, NVIDIA, fixed Continue save, 832 x 512. The panel crops [60,0,400,120] from ordinary WebGL, previous WebGPU, integrated WebGPU. Rows are day, dusk and night. Separate WebGL material probes marked fully opaque tree impostors in magenta; no material probe in the measured RGB frames. Camera and both clocks coincide for the four versions per hour.",
+  "units": "RGB8 display values. MAE averages absolute per-channel differences against WebGL. Exact counts require equality in all three channels. Within one allows a maximum difference of one in any channel. For opaque and interior, use the mask within the upper 148 rows omitting the first row and side columns. Interior requires the four adjacent pixels inside that same material in both mask submissions. White in the mask is interior, gray is its edge.",
+  "cause": "The approved WebGL material mixes distance fog after the display transfer. The ordinary WebGPU distant atlas previously omitted this stage. The integrated version shares the regional depth curve and linear day/night palette with the ground. Each surface updates one display fog color on a phase change; all admitted tree batches use that color. The two atlas passes still sample eight texels and use the original coverage alpha.",
+  "scope": "Proves fog/color of fully opaque Manglares impostors in these three views. Remaining whole-frame error includes transition foliage, cast shadows, water and the intentional settlement color change. The probes did not isolate frame time.",
+  "hours": {
+    "day": {
+      "out": {
+        "whole": {
+          "pixels": 425984,
+          "maeBefore": 2.253104185446715,
+          "maeAfter": 1.873245630508814,
+          "rgbExact": 296402,
+          "rgbWithinOne": 348432,
+          "p95MaxChannel": 20,
+          "maxChannel": 156
+        },
+        "upper": {
+          "pixels": 123136,
+          "maeBefore": 3.926972344941095,
+          "maeAfter": 2.6128670738045736,
+          "rgbExact": 64577,
+          "rgbWithinOne": 86260,
+          "p95MaxChannel": 23,
+          "maxChannel": 156
+        },
+        "opaque": {
+          "pixels": 15822,
+          "maeBefore": 8.539733704125059,
+          "maeAfter": 0.00823747524543884,
+          "rgbExact": 15666,
+          "rgbWithinOne": 15809,
+          "p95MaxChannel": 0,
+          "maxChannel": 26
+        },
+        "interior": {
+          "pixels": 12341,
+          "maeBefore": 8.366069740431623,
+          "maeAfter": 0.003403289846851957,
+          "rgbExact": 12228,
+          "rgbWithinOne": 12341,
+          "p95MaxChannel": 0,
+          "maxChannel": 1
+        }
+      },
+      "frames": [
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 100,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 100,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            215,
+            220
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 100,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            221,
+            226
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 100,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        }
+      ],
+      "sha256": {
+        "gl-old": "ef55f78e91e9ecc824f72f7e55dd7dc7a2f48d4a21c588615befb0f01207a7e3",
+        "gpu-palm-band": "f5a28b10a4059d6abc644953ce2ca4ef6d5d73b468757dba167b4580cc470ea5",
+        "gpu-palm-fog-shared": "c075d4780f8b51599b71d2ea614d702500174a7afe8e5982c514b3d335493273",
+        "gl-palm-opaque": "e7d99b62afd52ff06366c475f33a96c95cdc385d46c534bbf845ea38248b0b0e"
+      }
+    },
+    "dusk": {
+      "out": {
+        "whole": {
+          "pixels": 425984,
+          "maeBefore": 1.773116674178686,
+          "maeAfter": 1.4817152756911058,
+          "rgbExact": 295607,
+          "rgbWithinOne": 348270,
+          "p95MaxChannel": 15,
+          "maxChannel": 121
+        },
+        "upper": {
+          "pixels": 123136,
+          "maeBefore": 2.9700574974012475,
+          "maeAfter": 1.9619634658697158,
+          "rgbExact": 64719,
+          "rgbWithinOne": 87579,
+          "p95MaxChannel": 17,
+          "maxChannel": 121
+        },
+        "opaque": {
+          "pixels": 17134,
+          "maeBefore": 6.106727364693981,
+          "maeAfter": 0.004571806544492432,
+          "rgbExact": 17022,
+          "rgbWithinOne": 17127,
+          "p95MaxChannel": 0,
+          "maxChannel": 22
+        },
+        "interior": {
+          "pixels": 14130,
+          "maeBefore": 5.922316584100024,
+          "maeAfter": 0.002264685067232838,
+          "rgbExact": 14042,
+          "rgbWithinOne": 14130,
+          "p95MaxChannel": 0,
+          "maxChannel": 1
+        }
+      },
+      "frames": [
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            212,
+            218
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            213,
+            219
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        }
+      ],
+      "sha256": {
+        "gl-old": "12319ef89cd05bf69b59442ae4c70e4b3130dc9594cf3984027191c4ec487dbf",
+        "gpu-palm-band": "e0ee9c89cfa3e4631610ce5b02a793d33feea35f464de1bfb5b3c5b88ccaa8ae",
+        "gpu-palm-fog-shared": "33fc59d8970e7439eaaed2c77d062342bb0eddbccae5dc58177e9b125ce85144",
+        "gl-palm-opaque": "e46c58f479dc41ef5dd93b3345abd0f2dfed5ee751163c4274ee780ba20875e5"
+      }
+    },
+    "night": {
+      "out": {
+        "whole": {
+          "pixels": 425984,
+          "maeBefore": 1.2650263859675481,
+          "maeAfter": 1.1510213216145833,
+          "rgbExact": 298817,
+          "rgbWithinOne": 353328,
+          "p95MaxChannel": 10,
+          "maxChannel": 107
+        },
+        "upper": {
+          "pixels": 123136,
+          "maeBefore": 1.808983562889813,
+          "maeAfter": 1.4145876645876645,
+          "rgbExact": 67588,
+          "rgbWithinOne": 91724,
+          "p95MaxChannel": 10,
+          "maxChannel": 95
+        },
+        "opaque": {
+          "pixels": 17918,
+          "maeBefore": 2.403579268519552,
+          "maeAfter": 0.00556237675335789,
+          "rgbExact": 17794,
+          "rgbWithinOne": 17909,
+          "p95MaxChannel": 0,
+          "maxChannel": 24
+        },
+        "interior": {
+          "pixels": 15028,
+          "maeBefore": 2.4039348771182683,
+          "maeAfter": 0.003393665158371041,
+          "rgbExact": 14929,
+          "rgbWithinOne": 15026,
+          "p95MaxChannel": 0,
+          "maxChannel": 19
+        }
+      },
+      "frames": [
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 400,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 400,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            236,
+            243
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 400,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            219,
+            224
+          ],
+          "offered": [
+            170,
+            170
+          ]
+        },
+        {
+          "camera": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "target": [
+            60,
+            6.319999933242798,
+            0
+          ],
+          "time": 400,
+          "elapsed": 533.5000000000095,
+          "draw": [
+            null,
+            null
+          ],
+          "offered": [
+            null,
+            null
+          ]
+        }
+      ],
+      "sha256": {
+        "gl-old": "f648d9960114bf9e6cf920da4a9adfe6c3cae9b4aabcc949de9d3b61e5be35c0",
+        "gpu-palm-band": "1613c2ca37dad5916bcfb1a35d8d94bfb9c3685bfc11d0130a5897d2a790abe1",
+        "gpu-palm-fog": "2235037aecee1a73e27ef2ac37db0f0e5578945d34a3e6532cfa678a6e775584",
+        "gl-palm-opaque": "78bf85d62ccd3ecb9dfc19360c26348464b23fc76f5900990e21200f921571fb"
+      }
+    }
+  }
+}

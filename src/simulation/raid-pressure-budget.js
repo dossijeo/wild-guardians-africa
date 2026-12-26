@@ -1,9 +1,10 @@
 // Pure, unintegrated candidate. No clock, state, command or damage mutations.
+import {ACTIVE_WAVE_LIMIT} from './raid-wave-profile.js';
 import {BALANCE as B} from './balance.js';
 import v1Pressure from '../../content/balance/raid_pressure_v1.json' assert {type:'json'};
 // The v3 pure-function defaults remain available for existing saved plans.
 // Live night preparation selects activeRaidPressureCandidate() instead.
-export const RAID_PRESSURE_CANDIDATE=Object.freeze({version:3,emaAlpha:1/3,referenceSpacing:1.5,referenceConeRadians:Math.PI/2,peripheralWeight:.5,qMeanMultiplier:1.5,activeWaveLimit:16,countPower:.5,introCountStart:8,introCountRise:2,hitPressureSteps:4});
+export const RAID_PRESSURE_CANDIDATE=Object.freeze({version:3,emaAlpha:1/3,referenceSpacing:1.5,referenceConeRadians:Math.PI/2,peripheralWeight:.5,qMeanMultiplier:1.5,activeWaveLimit:ACTIVE_WAVE_LIMIT,countPower:.5,introCountStart:8,introCountRise:2,hitPressureSteps:4});
 const v1Scale=Object.freeze({id:v1Pressure.id,
  signature:JSON.stringify([v1Pressure.halfSaturation,v1Pressure.count,
   v1Pressure.hits,v1Pressure.structure]),

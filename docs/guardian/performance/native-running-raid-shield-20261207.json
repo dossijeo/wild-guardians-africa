@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-07",
+  "base": "168ec9f1de1fb0314a08f06147493edc5fc5bcf6",
+  "scope": "Sabana 712, facóquero único con los civiles refugiados. Hosted, autoridad, Surface y Draw de NVIDIA con qualifyAnimalCrop, qualifyRunningShield y qualifyShieldExpiry. El arnés retiene READY de la cúpula y luego READY del paquete en dos puntos distintos. La captura termina después de adquirir el primer ataque protegido y drenar.",
+  "fixture": "tests/fixtures/sabana712-d1-native-active-raid.json.gz",
+  "mechanism": "Surface transfiere el ticket de admisión de la cúpula reservada al lote que contiene la pose de parada acreditada en la cabeza del FIFO. Una sola captura y un solo commit coordinan a ambos propietarios. El lote anterior pierde su capacidad de publicar o cancelar el participante transferido.",
+  "cpu": { "passed": 81, "failed": 0, "skipped": 0 },
+  "build": { "profile": "webgpu-worker with native lifecycle and remote Draw", "chunks": 46, "writtenToDisk": false },
+  "nvidia": {
+    "rawSha256": "46c4024c7e21d7f245fb99c5ef1e3e975564c061b473b0e98387e7c38367fcb1",
+    "launcherSha256": "8a36fead7f8ac39ee9aa0bb49261d24dc0c03eccc805f166e8b2bc95fa34425a",
+    "browserSha256": "a41094e627191dfcf63dc0335698e05bc913adede9695e9ee82ff75c50343a0a",
+    "workerSha256": "f01f970ea9b7f65dbf89258183d40184e00a52066ff40623941be3f07fd1d8a6",
+    "geometryAndCaptureRequest": 2,
+    "privateGeometry": { "from": 375.0000000000071, "through": 375.2000000000069, "phaseFrom": 4.497729763870326, "phaseThrough": 4.697729763870144 },
+    "firstKind3Submit": { "frame": 55, "ticket": 3, "at": 375.2500000000069, "retiredTicket": 2, "retiredGeneration": 3, "pose": [84, 29.564805694450865], "phase": 4.747729763870098, "oldBindingAbsent": true },
+    "successorApproach": { "frame": 56, "ticket": 5, "generation": 8, "body": 1, "target": "plant-373", "age": 0 },
+    "protectedStrike": { "frame": 199, "ticket": 7, "body": 1, "target": "plant-373", "age": 0 },
+    "activationCount": 1,
+    "drained": true
+  }
+}

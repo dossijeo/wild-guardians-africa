@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "f5ed40db36dc29e8690818f9a6838c4b0a8a80cf",
+  "snapshotSha256": "69727122aa00cd5059d277be6c26b10c54bc82207565bc4fc0b7b8a6cd3fb9ae",
+  "wasm": {
+    "standaloneSha256": "f297fa200f075244fd85d185a557c86a05117217b6855ac26156e61610c88e43",
+    "threadedSha256": "7ca9d62c00f4d575871ebdbf94aff0101109589cd2ddffafd9b33baba419fbdb"
+  },
+  "cpu": {
+    "scope": "Same Game, source request and deterministic Draw fixture. Attempts at the native Task14 proof, without counting READY revalidation.",
+    "before": {
+      "attempts": 214,
+      "stationaryConflicts": 172,
+      "trajectoryConflicts": 41,
+      "admitted": {
+        "result": 1,
+        "reason": 0,
+        "blocker": 0,
+        "at": 41.30000000000089,
+        "sequence": 9
+      }
+    },
+    "after": {
+      "attempts": 61,
+      "stationaryConflicts": 19,
+      "trajectoryConflicts": 41,
+      "admitted": {
+        "result": 1,
+        "reason": 0,
+        "blocker": 0,
+        "at": 41.30000000000089,
+        "sequence": 9
+      }
+    }
+  },
+  "nvidia": {
+    "scope": "Edge with live WebGPU Worker, production Surface and Draw, and standalone WASM.",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 117.2000000178814
+      }
+    },
+    "endpointWait": [
+      {
+        "waiting": true,
+        "actorId": "worker-900012",
+        "bodyId": 2,
+        "elapsed": 25.60000000000001
+      },
+      {
+        "waiting": false,
+        "actorId": "worker-900012",
+        "bodyId": 2,
+        "elapsed": 41.75000000000093
+      }
+    ],
+    "idleReadyHeldAt": 41.4000000000009,
+    "parkedPose": [
+      -10.600000381469727,
+      11.300000190734863,
+      0.1721906395368351,
+      26.23857856351181,
+      23.25,
+      9.5,
+      40
+    ],
+    "harvesterPose": [
+      -14,
+      13.4,
+      0.37,
+      7.125,
+      23.25,
+      9.5,
+      40
+    ],
+    "taskId": 1000002,
+    "requestSequence": 7,
+    "gateId": 1000000,
+    "gateCrossing": {
+      "at": 58.50000000000236,
+      "x": -13.949600219726562,
+      "z": 8.405996492248105,
+      "opening": 1
+    },
+    "physicalSubmissions": [
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 9,
+        "sequence": 333,
+        "elapsed": 41.75000000000093,
+        "start": false,
+        "carry": false,
+        "settled": false,
+        "gates": [
+          1000000
+        ],
+        "stroll": 900011,
+        "body": 1,
+        "relativeTime": null
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 11,
+        "sequence": 348,
+        "elapsed": 43.550000000001084,
+        "start": true,
+        "carry": false,
+        "settled": false,
+        "gates": [
+          1000000
+        ],
+        "stroll": 900011,
+        "body": 2,
+        "relativeTime": 0
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 17,
+        "sequence": 411,
+        "elapsed": 53.80000000000196,
+        "start": false,
+        "carry": true,
+        "settled": false,
+        "gates": [
+          1000000
+        ],
+        "stroll": null,
+        "body": 2,
+        "relativeTime": 0
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 19,
+        "sequence": 485,
+        "elapsed": 62.450000000002696,
+        "start": false,
+        "carry": false,
+        "settled": true,
+        "gates": [
+          1000000
+        ],
+        "stroll": null,
+        "body": null,
+        "relativeTime": null
+      }
+    ],
+    "delivery": {
+      "id": "event-29211",
+      "crateId": 1000003,
+      "bodyId": 2,
+      "elapsed": 62.450000000002696,
+      "cropPicks": 1,
+      "deliveries": 1,
+      "ledgerCredits": 1
+    },
+    "preservedOriginalRigGeometry": true,
+    "drained": true,
+    "errors": []
+  },
+  "limits": "The proof suppresses only known stationary endpoint conflicts. The CPU counts do not measure display cadence. The NVIDIA run is a functional observation without a matched hardware baseline.",
+  "evidence": {
+    "task14-endpoint-wait-nvidia-20261201.json": "a318a53a1b1417aea71750635a4b792151336ad4ab3620baf8f1bdce041e058e",
+    "endpoint-wait-base.tap": "fc7e3199847926f67ae51eb1f154eef926d65e021a195062d273d9217b4bd0cc",
+    "endpoint-wait-wait.tap": "1bd751ee58086f7573bb9723f17428cd0bde3638fcf2fca6da9854639f93b1de",
+    "count-endpoint-wait.mjs": "ba1d3ed497d8ef000ae66e50d917686901cd2d0313bf93e86557847118ab4199",
+    "endpoint-wait-nvidia.mjs": "59e9fb5eef7b1d1f8ec0fb42274d97c08f8590bc7a574da49228af47499d33b8"
+  }
+}

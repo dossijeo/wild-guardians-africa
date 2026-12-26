@@ -1,0 +1,167 @@
+{
+  "sourceRevision": "b46fa95cbcb54a6a9ba11df9be1e0d63e51d1807",
+  "fixtureRevision": "a12511721ef5862df87e469dfcfb07adb39d5b40",
+  "scenario": {
+    "biome": "desierto",
+    "seed": 712,
+    "culture": "mapungubwe",
+    "origin": "Fresh selector bootstrap with the paid work center, two crops and one automatic enclosure.",
+    "runtime": "Game, canonical standalone WASM, production authority, terrain and Draw Host, deterministic GPU queue."
+  },
+  "fixtureRegression": {
+    "scope": "The same headless Draw presented the first retreat absence. On the second closure the previous fixture still attached its retained record of that retired animal.",
+    "firstRejectedTime": 901.9999999996617,
+    "hostRejection": "Animal crop preparation lacks its current native source",
+    "directedResult": {
+      "baselineFailures": 1,
+      "candidatePasses": 1
+    },
+    "adjacentRegression": {
+      "passed": 34,
+      "failed": 0,
+      "skipped": 0
+    },
+    "command": "node --test --test-name-pattern=\"cycles again on the next paid shift\" tests/native-barrier-authority.test.js",
+    "artifacts": {
+      "configured-profile-deterministic-before.json": "b4b6ced2db022ffa4734edf6b6075c591e2f9c609020f849310457e6bec55ef3",
+      "configured-profile-second-close-before.tap": "4a6d485305d4bcf6f7265e5d19f8eacf09e0180766be7ed6a7de11f78ac1bced",
+      "configured-profile-second-close.tap": "db9d8b40a5329bafca4004bdde6a920997cc5a11b6f08d5443ac7ca0081f5e9a",
+      "configured-profile-gate-regressions.tap": "5f5639472e65f9f870a213fbd0106ad26efe02c2e065ac6c8e6f40c074b36e85"
+    }
+  },
+  "pairedReplay": {
+    "commandSha256": "0c742094ff7282a962d6afab77c0b259846c929b977a9af1a1e243912d8f7305",
+    "finalStateSha256": "9f4521d9c1f4ab0f26ab0a764b9bf1a770168344d7afd6dc0f57d6d9fde0a328",
+    "logicalHits": 14,
+    "scope": "Game and canonical standalone WASM with production MessagePorts, terrain and Draw Host. The GPU queue is deterministic. Draw authority epoch UUID is compared by role; the full Game snapshots are hashed unmodified.",
+    "boundaries": [
+      {
+        "day": 1,
+        "elapsed": 432.95181618882435,
+        "openings": [
+          {
+            "id": "structure-7",
+            "gateOpen": 0
+          }
+        ],
+        "state": "f7eeec2291dfdd5adb6422ce6b88eff017b45a873cc5c5c3d93bb254f5a02af1",
+        "events": "05474d7dded5701e00e6f654d0069de41dff4ab7523638542023579108f93f26",
+        "frame": {
+          "sequence": 40,
+          "time": 432.95181618882435,
+          "world": {
+            "version": 1,
+            "nativeSession": 1,
+            "ticket": 77,
+            "effectiveTime": 420.151816188836
+          }
+        },
+        "hpAfterLastHit": 560
+      },
+      {
+        "day": 2,
+        "elapsed": 1092.8065619668218,
+        "openings": [
+          {
+            "id": "structure-7",
+            "gateOpen": 0
+          }
+        ],
+        "state": "88b88f4db8df4db0f52c75571dff4c5705deb7d419a82ab02b40a5a6f5b88af6",
+        "events": "6849d8e21fd36d1dc79e395123be599c113f2c6d2c8336af95c3f6e7f8212b77",
+        "frame": {
+          "sequence": 84,
+          "time": 1092.8065619668218,
+          "world": {
+            "version": 1,
+            "nativeSession": 1,
+            "ticket": 162,
+            "effectiveTime": 1075.6865619668374
+          }
+        },
+        "hpAfterLastHit": 485
+      },
+      {
+        "day": 3,
+        "elapsed": 1717.2383308335156,
+        "openings": [
+          {
+            "id": "structure-7",
+            "gateOpen": 0
+          }
+        ],
+        "state": "5f7d15f8b1e4b65c292fd1aca4300ba62c37d7fc7759a77608cda8b5354ecdfd",
+        "events": "93bc636ec072e2ca0304635ba41994e883a934a6fd9b4ecb5fa645de92ce2f20",
+        "frame": {
+          "sequence": 121,
+          "time": 1717.2383308335156,
+          "world": {
+            "version": 1,
+            "nativeSession": 1,
+            "ticket": 233,
+            "effectiveTime": 1701.1983308335302
+          }
+        },
+        "hpAfterLastHit": 345
+      },
+      {
+        "day": 4,
+        "elapsed": 2206.182475815239,
+        "openings": [
+          {
+            "id": "structure-7",
+            "gateOpen": 0
+          }
+        ],
+        "state": "3e38341a8169edf2626ce20b106fdfe6fe654be16e9b5d5bf6e3a7b805b136fc",
+        "events": "996a2998f5dec9ca084e35e67fd65dcf8014b6b027f872d0e62f3877bd603cf6",
+        "frame": {
+          "sequence": 138,
+          "time": 2206.182475815239,
+          "world": {
+            "version": 1,
+            "nativeSession": 1,
+            "ticket": 265,
+            "effectiveTime": 2189.94247581518
+          }
+        },
+        "hpAfterLastHit": 185
+      },
+      {
+        "day": 5,
+        "elapsed": 2796.3057055870318,
+        "openings": [
+          {
+            "id": "structure-7",
+            "gateOpen": 0
+          }
+        ],
+        "state": "9f4521d9c1f4ab0f26ab0a764b9bf1a770168344d7afd6dc0f57d6d9fde0a328",
+        "events": "00607c0431490cfe47948241d96879b495b57d062137642fddd5ba355ab9917c",
+        "frame": {
+          "sequence": 150,
+          "time": 2796.3057055870318,
+          "world": {
+            "version": 1,
+            "nativeSession": 1,
+            "ticket": 286,
+            "effectiveTime": 2782.605705586982
+          }
+        },
+        "hpAfterLastHit": 125
+      }
+    ],
+    "final": {
+      "day": 5,
+      "elapsed": 2796.3057055870318,
+      "result": "defeat"
+    },
+    "artifacts": {
+      "configured-profile-deterministic-a.json": "08c44bc7ca8cbae4a2f8f80c26556c78c02b4d875a831f6054e2d7bb009a0663",
+      "configured-profile-deterministic-b.json": "284a904f85a2d0cedd89152f744b7faccda9b9d51dc4da9fa75f1c009baebf65",
+      "replay-configured-profile-deterministic.mjs": "c891bf69382d0cc43691b3f9c81158737a4e47d9d8fc4265ac0a2c22d8215b25",
+      "compare-configured-profile-deterministic.mjs": "8cd8af7c21d5e609085344658d294fc64142f9278c191dd1237f6d3a1db37544"
+    }
+  },
+  "remaining": "The paired replay uses a deterministic Draw queue. The configured renderer on physical WebGPU, pixel parity and the long integrated campaign are separate acceptance cuts."
+}

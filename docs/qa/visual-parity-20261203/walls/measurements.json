@@ -1,0 +1,68 @@
+{
+  "save": "docs/qa/visual-parity-20261203/saves/desierto-fases.json.gz",
+  "sha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "biome": "desierto",
+  "pose": {
+    "position": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "target": [
+      60,
+      20.44037437438965,
+      0
+    ],
+    "biome": "desierto",
+    "quality": "media",
+    "clock": 100,
+    "elapsed": 10.900000000000013,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "draw": 201,
+  "settlements": {
+    "closed": false,
+    "villages": 1,
+    "units": 10,
+    "centers": 1,
+    "walls": 116,
+    "damagedCenters": 0,
+    "selectableReady": true,
+    "provisional": 0,
+    "previewHistorySaturated": false,
+    "destruction": [],
+    "banks": 3,
+    "failure": null,
+    "textureFailure": null,
+    "villagePreviews": 1,
+    "villageTextured": 1,
+    "centerPreviews": 1,
+    "centerTextured": 1,
+    "wallPreviews": 1,
+    "wallTextured": 1
+  },
+  "webGLMaterials": 116,
+  "shaderObserved": 56,
+  "mask": "RGB R>=250, G<=5, B>=250 in both ID frames. Four axial neighbours must also match both.",
+  "interiorPixels": 7687,
+  "before": {
+    "mae": 52.40392871081046,
+    "Y": 0.005703081457893754,
+    "refY": 0.0709793148001081
+  },
+  "after": {
+    "mae": 6.500238497896882,
+    "Y": 0.06186514663449584,
+    "refY": 0.0709793148001081
+  },
+  "images": {
+    "webgl": "wall-reference-desierto",
+    "webgpu-before": "terrain-sky-after-desierto-day",
+    "webgpu-after": "terrain-sky-wall-grade-desierto-day",
+    "webgl-mask": "wall-reference-desierto-ids",
+    "webgpu-mask": "terrain-sky-walls-desierto-day"
+  }
+}

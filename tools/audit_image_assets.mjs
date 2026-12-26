@@ -83,7 +83,8 @@ export function farAtlasImageReferences(manifest,consumerText){
    if(!Number.isSafeInteger(entry.slot)||entry.slot<0||slots.has(entry.slot))throw Error('Far atlas slot requires review');slots.add(entry.slot);
    for(const phase of ['day','night']){
     const path=entry[phase]?.replace(/^\.\//,'');
-    if(path!==`assets/far-vegetation/${biome}-${entry.slot}-${phase}.webp`)throw Error('Far atlas path requires review');
+    const cleaned=(biome==='savanna'&&entry.slot===1||biome==='grand_river'&&[1,3].includes(entry.slot))&&path===`assets/far-vegetation/cleaned-20261101/${biome}-${entry.slot}-${phase}.webp`;
+    if(path!==`assets/far-vegetation/${biome}-${entry.slot}-${phase}.webp`&&!cleaned)throw Error('Far atlas path requires review');
     refs.push({path,reference:{catalog:'content/far-vegetation.json',field:`biomes.${biome}[${entry.slot}].${phase}`,consumer:'src/rendering/far-vegetation.js',role:'color-atlas',requiresAtlasExport:true}});
    }
   }
@@ -168,19 +169,22 @@ export async function auditImageAssets(){
   for(const {path,reference} of biomeTextureReferences(payload,publicPath(file))){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
  }
  // These catalogs describe visual UI/sky/crop pictures, never data textures.
- for(const catalog of ['crop-thumbnails','menu','selector','skies']){
+ for(const catalog of ['crop-thumbnails','menu','selector','skies','retired-crop-thumbnails']){
   const visit=(value,field)=>{
    if(typeof value==='string'&&/^\/?assets\//.test(value)&&imageExtension.test(value)){
     const path=value.replace(/^\//,''),refs=knownRoles.get(path)??[];refs.push({catalog,field,role:'color'});knownRoles.set(path,refs);
    }else if(value&&typeof value==='object')for(const [key,next] of Object.entries(value))visit(next,field?field+'.'+key:key);
   };
-  visit(JSON.parse(await readFile(resolve(root,'public/content/'+catalog+'.json'),'utf8')),'');
+  // The retired portrait aliases remain auditable as authoring references.
+  const directory=catalog==='retired-crop-thumbnails'?'content/manifests':'public/content';
+  visit(JSON.parse(await readFile(resolve(root,directory,catalog+'.json'),'utf8')),'');
  }
  const nativeCatalogs={};
  for(const name of ['villages','walls','vfx'])nativeCatalogs[name]=JSON.parse(await readFile(resolve(root,'public/content/'+name+'.json'),'utf8'));
- nativeCatalogs.menuHtml=await readFile(resolve(root,'public/menu/index.html'),'utf8');
+ const {logo}=JSON.parse(await readFile(resolve(root,'public/content/menu.json'),'utf8'));
  for(const {path,reference} of nativeCatalogImageReferences(nativeCatalogs)){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
- const displayRefs=displayImageReferences({handsText:await readFile(resolve(root,'src/rendering/hands-native.js'),'utf8'),guardianText:await readFile(resolve(root,'src/ui/guardian-native.js'),'utf8'),destructionText:await readFile(resolve(root,'public/library/destruction/script-5.js'),'utf8'),supportProbeText:await readFile(resolve(root,'public/library/crops/script-3.js'),'utf8')});
+ const displayRefs=displayImageReferences({handsText:await readFile(resolve(root,'src/rendering/hands-native.js'),'utf8'),guardianText:await readFile(resolve(root,'src/ui/guardian-native.js'),'utf8')});
+ if(logo)displayRefs.push({path:logo.replace(/^\//,''),reference:{catalog:'content/menu.json',field:'logo',role:'color'}});
  for(const file of publicFiles.filter(file=>extname(file).toLowerCase()==='.html'))displayRefs.push(...displayImageReferences({markup:await readFile(file,'utf8'),catalog:publicPath(file)}));
  for(const {path,reference} of displayRefs){const refs=knownRoles.get(path)??[];refs.push(reference);knownRoles.set(path,refs);}
  const imageVariants=JSON.parse(await readFile(resolve(root,'content/manifests/image-runtime.json'),'utf8'));

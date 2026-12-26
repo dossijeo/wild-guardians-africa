@@ -21,7 +21,7 @@ fn main() {
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished
                 && std::env::args().any(|arg| arg == "--exit-qa-report") && webview.label() == "main" {
-                let _ = webview.eval(include_str!("../exit-qa.js"));
+                let _ = webview.eval(concat!(include_str!("../menu-qa.js"), "\n", include_str!("../exit-qa.js")));
             }
             if payload.event() == tauri::webview::PageLoadEvent::Finished
                 && std::env::args().any(|arg| arg == "--smoke-report")
@@ -40,7 +40,7 @@ fn main() {
                 if std::env::args().any(|arg| arg == "--smoke-pthreads") {
                     let _ = webview.eval(include_str!("../pthread-smoke.js"));
                 } else {
-                    let _ = webview.eval(include_str!("../smoke.js"));
+                    let _ = webview.eval(concat!(include_str!("../menu-qa.js"), "\n", include_str!("../smoke.js")));
                 }
             }
         })

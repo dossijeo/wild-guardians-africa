@@ -1,0 +1,743 @@
+{
+  "command": "QA_ENCLOSURE=1 QA_RETREAT_THREADS=0|1 QA_OUTPUT=<new file> node20 tools/guardian/audit-astra-encounter.mjs",
+  "fixtureSha256": "7458e14bf77fc361e216dec3570e0e27fda869d1a9232897316906de19c58d5a",
+  "standalone": "36b05793368ce67d59dbab823ec3fddeb3beca67c0085c3fb431abf4cd8f982b",
+  "pthread": "b0a924be951503a25dccf02729b6a02b8d304a5dc301262ebe8069a0eab28fd9",
+  "loader": "d60b8c46e6aa709600e2fb1993033d9f3f29d06ecb93afd4864b18b5c49e5c69",
+  "runs": [
+    {
+      "requestedThreads": 0,
+      "rawSha256": "e2138e1c320dc708c3fcc7ed13717cd377c13d34e7c57ac4fd787fd9be0bdab8",
+      "status": "passed",
+      "checkpoint": 3,
+      "start": 140.39999999999802,
+      "gpu": {
+        "vendorId": 4318,
+        "deviceId": 8580,
+        "subSysId": 291977282,
+        "revision": 161,
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1660",
+        "driverVendor": "NVIDIA",
+        "driverVersion": "32.0.15.8129"
+      },
+      "backend": {
+        "backend": "WebGPU",
+        "device": {
+          "adapter": {
+            "vendor": "nvidia",
+            "architecture": "turing",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": null
+          },
+          "maxVertexBuffers": 8
+        }
+      },
+      "peak": 4,
+      "firstSubmissions": [
+        {
+          "frame": 606,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 150.15751200298772
+        },
+        {
+          "frame": 640,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 153.40751200298845
+        },
+        {
+          "frame": 746,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 156.90751200298925
+        },
+        {
+          "frame": 789,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 158.4075120029896
+        },
+        {
+          "frame": 908,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 163.40751200299073
+        },
+        {
+          "frame": 945,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 164.70751200299102
+        },
+        {
+          "frame": 1010,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 166.8575120029915
+        },
+        {
+          "frame": 1060,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 168.85751200299197
+        },
+        {
+          "frame": 1100,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 170.15751200299226
+        },
+        {
+          "frame": 1238,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 175.1075120029934
+        },
+        {
+          "frame": 1275,
+          "actor": 92,
+          "body": 2,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 176.35751200299367
+        },
+        {
+          "frame": 1403,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 181.45751200299483
+        },
+        {
+          "frame": 1455,
+          "actor": 92,
+          "body": 2,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 183.15751200299522
+        },
+        {
+          "frame": 1517,
+          "actor": 94,
+          "body": 4,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 185.20751200299568
+        },
+        {
+          "frame": 1574,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 187.5075120029962
+        },
+        {
+          "frame": 1601,
+          "actor": 93,
+          "body": 3,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 188.4075120029964
+        },
+        {
+          "frame": 1743,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 194.15751200299772
+        },
+        {
+          "frame": 1773,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 195.15751200299795
+        },
+        {
+          "frame": 1809,
+          "actor": 94,
+          "body": 4,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 196.35751200299822
+        },
+        {
+          "frame": 1853,
+          "actor": 93,
+          "body": 3,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 197.80751200299855
+        },
+        {
+          "frame": 1875,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 198.9575120029988
+        },
+        {
+          "frame": 1952,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 201.9575120029995
+        }
+      ],
+      "damage": [
+        [
+          "animal-91",
+          "structure-83",
+          100,
+          83,
+          161.62751200299033
+        ],
+        [
+          "animal-91",
+          "structure-83",
+          83,
+          66,
+          167.92751200299176
+        ],
+        [
+          "animal-91",
+          "structure-83",
+          66,
+          49,
+          171.70751200299262
+        ],
+        [
+          "animal-92",
+          "structure-2",
+          600,
+          583,
+          179.5775120029944
+        ],
+        [
+          "animal-92",
+          "structure-2",
+          583,
+          566,
+          186.37751200299596
+        ],
+        [
+          "animal-94",
+          "structure-2",
+          566,
+          549,
+          189.75751200299672
+        ],
+        [
+          "animal-93",
+          "structure-2",
+          549,
+          532,
+          189.95751200299676
+        ],
+        [
+          "animal-94",
+          "structure-2",
+          532,
+          515,
+          197.90751200299857
+        ],
+        [
+          "animal-93",
+          "structure-2",
+          515,
+          498,
+          201.0275120029993
+        ]
+      ],
+      "strikes": [
+        [
+          "attack-96",
+          "structure-83",
+          161.62751200299033
+        ],
+        [
+          "attack-100",
+          "structure-83",
+          167.92751200299176
+        ],
+        [
+          "attack-103",
+          "structure-83",
+          171.70751200299262
+        ],
+        [
+          "attack-107",
+          "structure-2",
+          179.5775120029944
+        ],
+        [
+          "attack-111",
+          "structure-2",
+          186.37751200299596
+        ],
+        [
+          "attack-112",
+          "structure-2",
+          189.75751200299672
+        ],
+        [
+          "attack-116",
+          "structure-2",
+          189.95751200299676
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          197.90751200299857
+        ],
+        [
+          "attack-122",
+          "structure-2",
+          201.0275120029993
+        ]
+      ],
+      "retreats": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "raidEnded": 206.7975120030006,
+      "terminal": {
+        "clock": 206.84751200300062,
+        "sequence": 181,
+        "bindings": 0
+      },
+      "gpuErrors": 0,
+      "errors": [],
+      "console": [
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    },
+    {
+      "requestedThreads": 1,
+      "rawSha256": "e3a4e463de643263d482c2ca4f77022320077699603f5be93b03daede6d822d8",
+      "status": "passed",
+      "checkpoint": 3,
+      "start": 140.39999999999802,
+      "gpu": {
+        "vendorId": 4318,
+        "deviceId": 8580,
+        "subSysId": 291977282,
+        "revision": 161,
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1660",
+        "driverVendor": "NVIDIA",
+        "driverVersion": "32.0.15.8129"
+      },
+      "backend": {
+        "backend": "WebGPU",
+        "device": {
+          "adapter": {
+            "vendor": "nvidia",
+            "architecture": "turing",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": null
+          },
+          "maxVertexBuffers": 8
+        }
+      },
+      "peak": 4,
+      "firstSubmissions": [
+        {
+          "frame": 545,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 144.00751200298632
+        },
+        {
+          "frame": 606,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 150.40751200298777
+        },
+        {
+          "frame": 696,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 155.20751200298886
+        },
+        {
+          "frame": 739,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 156.60751200298918
+        },
+        {
+          "frame": 851,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 161.30751200299025
+        },
+        {
+          "frame": 882,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 162.4075120029905
+        },
+        {
+          "frame": 966,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 165.20751200299114
+        },
+        {
+          "frame": 999,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 166.70751200299148
+        },
+        {
+          "frame": 1036,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 167.90751200299175
+        },
+        {
+          "frame": 1140,
+          "actor": 92,
+          "body": 2,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 172.20751200299273
+        },
+        {
+          "frame": 1181,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 173.60751200299305
+        },
+        {
+          "frame": 1312,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 179.1575120029943
+        },
+        {
+          "frame": 1351,
+          "actor": 92,
+          "body": 2,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 180.4575120029946
+        },
+        {
+          "frame": 1434,
+          "actor": 94,
+          "body": 4,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 183.25751200299524
+        },
+        {
+          "frame": 1514,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 186.95751200299608
+        },
+        {
+          "frame": 1590,
+          "actor": 93,
+          "body": 3,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 190.0575120029968
+        },
+        {
+          "frame": 1619,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 190.90751200299698
+        },
+        {
+          "frame": 1677,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 194.30751200299775
+        },
+        {
+          "frame": 1702,
+          "actor": 94,
+          "body": 4,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 195.20751200299796
+        },
+        {
+          "frame": 1736,
+          "actor": 93,
+          "body": 3,
+          "kind": 27,
+          "purpose": "center",
+          "age": 0,
+          "time": 196.3075120029982
+        },
+        {
+          "frame": 1770,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 197.80751200299855
+        },
+        {
+          "frame": 1839,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "retreat",
+          "age": 0,
+          "time": 200.45751200299915
+        }
+      ],
+      "damage": [
+        [
+          "animal-91",
+          "structure-83",
+          100,
+          83,
+          159.82751200298992
+        ],
+        [
+          "animal-91",
+          "structure-83",
+          83,
+          66,
+          165.62751200299124
+        ],
+        [
+          "animal-91",
+          "structure-83",
+          66,
+          49,
+          169.4575120029921
+        ],
+        [
+          "animal-92",
+          "structure-2",
+          600,
+          583,
+          175.42751200299347
+        ],
+        [
+          "animal-92",
+          "structure-2",
+          583,
+          566,
+          183.67751200299534
+        ],
+        [
+          "animal-94",
+          "structure-2",
+          566,
+          549,
+          187.80751200299628
+        ],
+        [
+          "animal-93",
+          "structure-2",
+          549,
+          532,
+          191.60751200299714
+        ],
+        [
+          "animal-94",
+          "structure-2",
+          532,
+          515,
+          196.7575120029983
+        ],
+        [
+          "animal-93",
+          "structure-2",
+          515,
+          498,
+          199.52751200299895
+        ]
+      ],
+      "strikes": [
+        [
+          "attack-96",
+          "structure-83",
+          159.82751200298992
+        ],
+        [
+          "attack-100",
+          "structure-83",
+          165.62751200299124
+        ],
+        [
+          "attack-103",
+          "structure-83",
+          169.4575120029921
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          175.42751200299347
+        ],
+        [
+          "attack-111",
+          "structure-2",
+          183.67751200299534
+        ],
+        [
+          "attack-112",
+          "structure-2",
+          187.80751200299628
+        ],
+        [
+          "attack-118",
+          "structure-2",
+          191.60751200299714
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          196.7575120029983
+        ],
+        [
+          "attack-122",
+          "structure-2",
+          199.52751200299895
+        ]
+      ],
+      "retreats": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "raidEnded": 205.64751200300034,
+      "terminal": {
+        "clock": 206.44751200300036,
+        "sequence": 196,
+        "bindings": 0
+      },
+      "gpuErrors": 0,
+      "errors": [],
+      "console": [
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        [
+          "http://127.0.0.1:5314/favicon.ico",
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      ]
+    }
+  ]
+}

@@ -39,7 +39,9 @@ const num=v=>Number(v.toFixed(4));
 function settlementBlend410(s,x,z){
  const dx=x-s.x,dz=z-s.z,c=Math.cos(s.yaw),n=Math.sin(s.yaw);
  const xx=dx*c-dz*n,zz=dx*n+dz*c;
- const edge=Math.max(Math.abs(xx)-(s.hx||14),Math.abs(zz)-(s.hz||14));
+ // Same rounded foundation and six-metre shoulder as native settlementEdge.
+ const hx=s.hx||14,hz=s.hz||14,r=Math.min(3,hx,hz);
+ const edge=Math.hypot(Math.max(0,Math.abs(xx)-hx+r),Math.max(0,Math.abs(zz)-hz+r))-r;
  return 1-smooth(0,6,edge);
 }
 const NO_SETTLEMENT_SITE=Object.freeze({x:1e30,z:1e30,y:0,yaw:0,clearRadius:0,softRadius:0,haloRadius:0});

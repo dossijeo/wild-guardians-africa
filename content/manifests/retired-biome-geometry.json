@@ -1,11 +1,12 @@
 {
-  "source": "Approved five-biome tree replacement; original geometry retained for QA. Canyon unchanged.",
+  "source": "Original biome geometry retained for QA. Only the current packs ship.",
   "archiveOnly": [
     "/assets/4e10ebce0a685de1093c67c72bad0d59267ff103364876ebb92a7a159ee914a8.bin",
     "/assets/61a6be6eadef4d83409ac08134fee38d884a44a4c5accb506755629692d38050.bin",
     "/assets/25ffba9634e2a099a010bde67d4331ebe225eb0016a2ef3a688ec82de6be1362.bin",
     "/assets/f278bc4941cff8067377349be9de61491f09aea771e99603cf8721101f38ade7.bin",
-    "/assets/0a9a0e82c3d1b18ffb41c0e0d4628e5bc91355ae041029df48b62f1871798f04.bin"
+    "/assets/0a9a0e82c3d1b18ffb41c0e0d4628e5bc91355ae041029df48b62f1871798f04.bin",
+    "/assets/da0a0bf5ff1a7f03bc8f3be219cfa74e11b637aba845e436f69612876c21259d.bin"
   ],
   "records": [
     {
@@ -37,6 +38,12 @@
       "archive": "/assets/0a9a0e82c3d1b18ffb41c0e0d4628e5bc91355ae041029df48b62f1871798f04.bin",
       "current": "/assets/trees-20261026/volcanoes.bin",
       "bytes": 6266000
+    },
+    {
+      "biome": "canyons",
+      "archive": "/assets/da0a0bf5ff1a7f03bc8f3be219cfa74e11b637aba845e436f69612876c21259d.bin",
+      "current": "/assets/trees-20261026/canyons.bin",
+      "bytes": 6245132
     }
   ]
 }

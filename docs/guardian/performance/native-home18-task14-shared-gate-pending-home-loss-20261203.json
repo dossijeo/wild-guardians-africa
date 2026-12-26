@@ -1,0 +1,132 @@
+{
+  "base": "235aa0095ba4f30f8038944224fa4bb40ae48038",
+  "rawSha256": "d86a4475ec58f04cf910c35a3bdeb26285518d38d0a600071123f52d11c9955d",
+  "sources": {
+    "src/rendering/remote-webgpu-host.js": "5052753cec491666ef3dafaa3c8b95e8dc898f8e34dc342fec8050fad2f4e19d",
+    "src/simulation/native-intent-production.js": "7fdb31db471ffb0b20e27e9299d4079c02749f2c210aaff608c8586956a4078f",
+    "src/simulation/simulation-authority-client.js": "998faafd3a409d7dc94e3f2ef01f627546aa60feec7b6d3085093249364b81a6",
+    "src/simulation/simulation-authority.js": "1cd03bd75000d6966d5487d34c09ce7470845caca2d29a1ffe9f3251f36dc7da",
+    "src/world/native-pending-worker-recovery.js": "4f4031bd116359e6e90cbedd6b8006c3955db9f14022392be2456324eb09c1aa",
+    "src/world/native-worker-route-recovery.js": "fa05d4dcae0a0f87de3e41d31ba7cfca8c03786ad2d87b689227081813f07f43",
+    "tests/native-terminal-worker-task-recovery.test.js": "0aa86521c9b6553ab1a9f3a26a13ba4030557ebfa74b426c4aa89959d6278a29"
+  },
+  "harnessSha256": "55a4ff8f649b374cf9de80409d0470c5a126893625ac228e9ec9b9ac1ec6b457",
+  "scope": "Edge and real NVIDIA Draw. Public Continue with the game clock kept at the saved origin by the harness. Product loading reveal is allowed to pause. The probe holds the first Home18 READY message, makes ordinary snapshot requests and destroys the first device.",
+  "at": 10.900000000000013,
+  "adapter": "nvidia",
+  "slot": "spatial-campaign",
+  "prior": {
+    "screen": "loading",
+    "pauses": [
+      "loading-reveal"
+    ],
+    "checkpoint": 1,
+    "publication": 36,
+    "taskDraw": 15,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "efad02e3-446a-4ef9-b0ac-3a9a7a621152/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 10.900000000000013
+    },
+    "poses": [
+      {
+        "id": "worker-900011",
+        "taskId": "task-1000002",
+        "nativeRouteAdmission": "native-task",
+        "x": -15.609512967556139,
+        "z": 6.361720448454362,
+        "heading": -0.058755822715722744,
+        "runPhase": 0,
+        "walkPhase": 0.22500000000001655,
+        "carryPhase": 0,
+        "runRemaining": 0
+      },
+      {
+        "id": "worker-900012",
+        "taskId": null,
+        "nativeRouteAdmission": "pending-home-resources",
+        "x": -14.246024109895668,
+        "z": 3.253853433482726,
+        "heading": 0.07369428013990369,
+        "runPhase": 0,
+        "walkPhase": 0.07500000000000107,
+        "carryPhase": 0,
+        "runRemaining": 0
+      }
+    ],
+    "homeReadyTicket": 3,
+    "homePreparationCancelled": true
+  },
+  "pendingHome": {
+    "actorId": 900012,
+    "bodyId": 2,
+    "requestSequence": 2,
+    "origin": {
+      "x": -14.246024109895668,
+      "z": 3.253853433482726,
+      "yaw": 0.07369428013990369,
+      "radius": 0.28,
+      "runPhase": 0,
+      "walkPhase": 0.07500000000000107,
+      "carryPhase": 0,
+      "runRemaining": 0
+    },
+    "goal": {
+      "villageId": 1,
+      "x": -12,
+      "z": 16.2
+    }
+  },
+  "replacement": {
+    "hold": 40,
+    "taskDraw": 1,
+    "taskBodyId": 1,
+    "taskAge": 0,
+    "gate": {
+      "gateId": 1000000,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "efad02e3-446a-4ef9-b0ac-3a9a7a621152/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 10.900000000000013
+      }
+    },
+    "fences": [
+      {
+        "fenceId": 1,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      },
+      {
+        "fenceId": 2,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      }
+    ],
+    "homeReadyTicket": 4,
+    "homeAcquiredTicket": 5,
+    "homeFirstDraw": 2,
+    "homeAge": 0,
+    "publication": 42
+  },
+  "resumed": {
+    "elapsed": 11.250000000000005,
+    "draw": 12,
+    "home19": {
+      "elapsed": 24.05000000000002,
+      "draw": 85,
+      "ticket": 11,
+      "bodyId": 2,
+      "retiredSequence": 8,
+      "remainingCarryBodyId": 1
+    }
+  },
+  "picking": "Deterministic Host exercise in the regression. The physical run does not sample the picker.",
+  "drain": {
+    "disposed": true
+  },
+  "unexpectedErrors": []
+}

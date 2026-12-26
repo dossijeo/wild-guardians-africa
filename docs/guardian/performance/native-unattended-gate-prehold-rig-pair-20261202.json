@@ -1,0 +1,484 @@
+{
+  "scope": "Focused Route26 with independent Hosted pacing; one baseline and one candidate per mode; not a cadence test",
+  "holdMsDelta": {
+    "gate": -2980.584716796875,
+    "gate-resume": -2792.85498046875
+  },
+  "cases": [
+    {
+      "mode": "gate",
+      "trial": "2e-checkpoint-flow",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "f7595f1592668ac051182bc74d0f8e6b44e9a6b2aa946a8a9691651c67269f12",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": null,
+      "hold": {
+        "start": {
+          "kind": "checkpoint-flow",
+          "session": "584cc826-53fd-4874-ad8f-8fd25ed840d6",
+          "stage": "hold-start",
+          "sequence": 1722,
+          "holding": true,
+          "at": 1796201944642.7102
+        },
+        "end": {
+          "kind": "checkpoint-flow",
+          "session": "584cc826-53fd-4874-ad8f-8fd25ed840d6",
+          "stage": "hold-release",
+          "sequence": 1722,
+          "holding": false,
+          "at": 1796201949976.83
+        },
+        "ms": 5334.119873046875
+      },
+      "preholdStart": 1796201944638.34,
+      "phases": {
+        "surface-entry": 1796201944638.34,
+        "publication-ready": 1796201944642,
+        "participants-ready": 1796201947667.5251,
+        "packet-ready": 1796201949402.945,
+        "opportunity-request": 1796201949404.0051,
+        "opportunity-ready": 1796201949436.655,
+        "quiescence-ack": 1796201949953.245
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.60181618887924,
+        "acquired": 372.60181618887924,
+        "firstDraw": 372.60181618887924,
+        "prepareToReadySeconds": 2.0499999999981355,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4977.06005859375,
+        "readyToResultMs": 558.675048828125
+      },
+      "pressure": [
+        {
+          "at": 1796201948530.87,
+          "reason": "candidate-pressure",
+          "journalEntries": 127,
+          "candidateSequence": 1756
+        }
+      ],
+      "checkpoints": [],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "b6dfcd34-a826-4372-b110-561994275fc3/1"
+        ],
+        "maxElapsed": 372.60181618887924,
+        "maxSequence": 810,
+        "maxHarvestAge": null
+      }
+    },
+    {
+      "mode": "gate",
+      "trial": "54bc-prehold",
+      "revision": "54bc95078d703fc85824f16a8af88fdf3f6f875d",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "45c085f9ccc209ac3b7c1ce17c14444fe4d4e35a643099b48cee74ea29500ee7",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": {
+        "kind": "route-prehold-rig",
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "0cba979e-b656-4e7d-825e-a6b84931fbd7/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 370.5518161888811
+        },
+        "sequence": 1804,
+        "at": 1796203253067.285
+      },
+      "hold": {
+        "start": {
+          "kind": "checkpoint-flow",
+          "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+          "stage": "hold-start",
+          "sequence": 1804,
+          "holding": true,
+          "at": 1796203253067.4548
+        },
+        "end": {
+          "kind": "checkpoint-flow",
+          "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+          "stage": "hold-release",
+          "sequence": 1804,
+          "holding": false,
+          "at": 1796203255420.99
+        },
+        "ms": 2353.53515625
+      },
+      "preholdStart": 1796203249324.095,
+      "phases": {
+        "surface-entry": 1796203253063.1648,
+        "publication-ready": 1796203253065.4248,
+        "participants-ready": 1796203253079.635,
+        "packet-ready": 1796203254843.9248,
+        "opportunity-request": 1796203254845.165,
+        "opportunity-ready": 1796203254875.915,
+        "quiescence-ack": 1796203255399.905
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 373.3018161888786,
+        "acquired": 373.4018161888785,
+        "firstDraw": 373.4018161888785,
+        "prepareToReadySeconds": 2.749999999997499,
+        "readyToAcquiredSeconds": 0.09999999999990905,
+        "prepareToReadyMs": 5520.574951171875,
+        "readyToResultMs": 565.800048828125
+      },
+      "pressure": [
+        {
+          "at": 1796203255067.42,
+          "reason": "candidate-pressure",
+          "journalEntries": 127,
+          "candidateSequence": 1821
+        }
+      ],
+      "checkpoints": [
+        {
+          "sequence": 1756,
+          "stages": [
+            {
+              "kind": "checkpoint-flow",
+              "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+              "stage": "surface-receipt",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203249610.74
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+              "stage": "surface-commit",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203250376.4648
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+              "stage": "surface-ack",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203250480.0798,
+              "deferred": false
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+              "stage": "host-ack",
+              "sequence": 1756,
+              "deferred": false,
+              "accepted": true,
+              "at": 1796203250482.82
+            }
+          ]
+        },
+        {
+          "sequence": 1821,
+          "stages": [
+            {
+              "kind": "checkpoint-flow",
+              "session": "3eb4541c-f0ae-4943-9120-a3b4f54978a6",
+              "stage": "surface-receipt",
+              "sequence": 1821,
+              "holding": false,
+              "at": 1796203252140.23
+            }
+          ]
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "0cba979e-b656-4e7d-825e-a6b84931fbd7/1"
+        ],
+        "maxElapsed": 373.4018161888785,
+        "maxSequence": 830,
+        "maxHarvestAge": null
+      }
+    },
+    {
+      "mode": "gate-resume",
+      "trial": "2e-checkpoint-flow",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "0f35cf2e92a3215c672255ea9eb0629165df31c7f87d118d1464ecb9d8cbe9fd",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": null,
+      "hold": {
+        "start": {
+          "kind": "checkpoint-flow",
+          "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+          "stage": "hold-start",
+          "sequence": 1678,
+          "holding": true,
+          "at": 1796202098536.78
+        },
+        "end": {
+          "kind": "checkpoint-flow",
+          "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+          "stage": "hold-release",
+          "sequence": 1678,
+          "holding": false,
+          "at": 1796202103424.02
+        },
+        "ms": 4887.239990234375
+      },
+      "preholdStart": 1796202098530.83,
+      "phases": {
+        "surface-entry": 1796202098530.83,
+        "publication-ready": 1796202098535.685,
+        "participants-ready": 1796202101203.54,
+        "packet-ready": 1796202102852.83,
+        "opportunity-request": 1796202102853.895,
+        "opportunity-ready": 1796202102868.315,
+        "quiescence-ack": 1796202103397.015
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 371.80181618887997,
+        "acquired": 371.80181618887997,
+        "firstDraw": 371.80181618887997,
+        "prepareToReadySeconds": 1.2499999999988631,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4405.465087890625,
+        "readyToResultMs": 555.10498046875
+      },
+      "pressure": [
+        {
+          "at": 1796202100930.195,
+          "reason": "candidate-pressure",
+          "journalEntries": 127,
+          "candidateSequence": 1691
+        }
+      ],
+      "checkpoints": [
+        {
+          "sequence": 1691,
+          "stages": [
+            {
+              "kind": "checkpoint-flow",
+              "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+              "stage": "surface-receipt",
+              "sequence": 1691,
+              "holding": true,
+              "at": 1796202099257.7551
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+              "stage": "surface-commit",
+              "sequence": 1691,
+              "holding": false,
+              "at": 1796202103469.1301
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+              "stage": "surface-ack",
+              "sequence": 1691,
+              "holding": false,
+              "at": 1796202103548.6902,
+              "deferred": false
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+              "stage": "host-ack",
+              "sequence": 1691,
+              "deferred": false,
+              "accepted": true,
+              "at": 1796202103550.36
+            }
+          ]
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "ab0e141c-c609-4c7f-99c6-304dfb01b283/1"
+        ],
+        "maxElapsed": 373.1018161888788,
+        "maxSequence": 805,
+        "maxHarvestAge": null
+      }
+    },
+    {
+      "mode": "gate-resume",
+      "trial": "54bc-prehold",
+      "revision": "54bc95078d703fc85824f16a8af88fdf3f6f875d",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "7ccdad775c626fd5650818c504600e2b977060a81be4f82f0646ddc08ff244a1",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": {
+        "kind": "route-prehold-rig",
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "f8c8b56c-6b8c-44e4-9cb1-0300fc6ceadf/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 370.5518161888811
+        },
+        "sequence": 1821,
+        "at": 1796203406486.735
+      },
+      "hold": {
+        "start": {
+          "kind": "checkpoint-flow",
+          "session": "31187127-7c42-43b3-9732-8cba728fec49",
+          "stage": "hold-start",
+          "sequence": 1821,
+          "holding": true,
+          "at": 1796203406486.865
+        },
+        "end": {
+          "kind": "checkpoint-flow",
+          "session": "31187127-7c42-43b3-9732-8cba728fec49",
+          "stage": "hold-release",
+          "sequence": 1821,
+          "holding": false,
+          "at": 1796203408581.25
+        },
+        "ms": 2094.385009765625
+      },
+      "preholdStart": 1796203402960.91,
+      "phases": {
+        "surface-entry": 1796203406483.18,
+        "publication-ready": 1796203406485.445,
+        "participants-ready": 1796203406494.58,
+        "packet-ready": 1796203407973.26,
+        "opportunity-request": 1796203407974.26,
+        "opportunity-ready": 1796203408005.235,
+        "quiescence-ack": 1796203408557.31
+      },
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 373.1018161888788,
+        "acquired": 373.35181618887856,
+        "firstDraw": 373.35181618887856,
+        "prepareToReadySeconds": 2.549999999997681,
+        "readyToAcquiredSeconds": 0.24999999999977263,
+        "prepareToReadyMs": 5013.005126953125,
+        "readyToResultMs": 592.43994140625
+      },
+      "pressure": [],
+      "checkpoints": [
+        {
+          "sequence": 1756,
+          "stages": [
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-receipt",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203403298.32
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-commit",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203403728.875
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-ack",
+              "sequence": 1756,
+              "holding": false,
+              "at": 1796203403784.33,
+              "deferred": false
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "host-ack",
+              "sequence": 1756,
+              "deferred": false,
+              "accepted": true,
+              "at": 1796203403785.28
+            }
+          ]
+        },
+        {
+          "sequence": 1821,
+          "stages": [
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-receipt",
+              "sequence": 1821,
+              "holding": false,
+              "at": 1796203405221.905
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-commit",
+              "sequence": 1821,
+              "holding": false,
+              "at": 1796203406038.095
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "surface-ack",
+              "sequence": 1821,
+              "holding": false,
+              "at": 1796203406099.45,
+              "deferred": false
+            },
+            {
+              "kind": "checkpoint-flow",
+              "session": "31187127-7c42-43b3-9732-8cba728fec49",
+              "stage": "host-ack",
+              "sequence": 1821,
+              "deferred": false,
+              "accepted": true,
+              "at": 1796203406102.47
+            }
+          ]
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "f8c8b56c-6b8c-44e4-9cb1-0300fc6ceadf/1"
+        ],
+        "maxElapsed": 373.45181618887847,
+        "maxSequence": 825,
+        "maxHarvestAge": null
+      }
+    }
+  ]
+}

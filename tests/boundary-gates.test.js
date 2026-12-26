@@ -14,7 +14,9 @@ import {BALANCE} from '../src/simulation/balance.js';
 const options={smooth:false,snap:false};
 function flat(){
  const nav=new Navigation(712,'sabana',{});nav.field={blocked:()=>false,slope:()=>0,surface:()=>0};nav.propsAt=()=>[];
- const s=Game.newGame({seed:712});Game.placeStructure(s,'center',{x:-10,z:-10},nav);return {s,nav};
+ const s=Game.newGame({seed:712});
+ // Keep the protected village entrance clear of the closing segment at the origin.
+ s.villages[0].entry={x:-4,z:4};Game.placeStructure(s,'center',{x:-10,z:-10},nav);return {s,nav};
 }
 function house(s,nav){s.villages[0].buildings=[{key:'boundary-house',kind:'Casa',x:10,z:4,radius:4,footprint:[{x:8,z:0},{x:12,z:0},{x:12,z:8},{x:8,z:8}]}];nav.setState(s);}
 const ushape=[[10,0],[0,0],[0,8],[10,8]];
@@ -51,6 +53,7 @@ test('closing a mixed-material perimeter converts the latest new piece and prese
  assert.equal(plan.pieces.at(-1).gate,true);Game.buildWallChain(s,'close','piedra',[[0,8],[0,0]],nav,options);
  assert.deepEqual(s.structures.slice(0,older.length),older);const gate=s.structures.find(c=>c.autoGate);
  assert.equal(gate.material,'piedra');assert.equal(gate.maxHp,wallSpec('piedra').gate_hp);assert.equal(gate.cost,wallSpec('piedra').cost);assert.equal(s.ledger.entries.close.n,String(-plan.cost));
+ assert.ok(nav.path({x:-4,z:4},{x:4,z:4},.28,null,true));assert.ok(nav.path({x:4,z:4},{x:-4,z:4},.28,null,true));
  const unchanged=structuredClone(s.structures.filter(c=>c.id!==gate.id));Game.removeWall(s,'remove',gate.id,nav);
  assert.equal(s.structures.filter(c=>c.autoGate).length,0);assert.deepEqual(s.structures,unchanged);
  Game.placeStructure(s,'rebuild',{kind:'wall',material:'piedra',x:gate.x,z:gate.z,yaw:gate.yaw},nav);
@@ -121,4 +124,15 @@ test('an obstructed approach to an existing door does not make the planner creat
  // Simulate a blocked approach without changing the already built door.
  const canHost=p=>p.kind!=='gate';
  assert.equal(ensureBoundaryGates(layout,nav,canHost,()=>true),0);assert.deepEqual(layout.pieces,before);
+});
+
+
+test('the village entrance remains open when it prevents a wall from closing',()=>{
+ const {s,nav}=flat();s.villages[0].entry={x:0,z:0};nav.setState(s);
+ Game.buildWallChain(s,'first','zarzas',[[0,0],[8,0],[8,8],[0,8]],nav,options);
+ const older=structuredClone(s.structures),plan=Game.previewWallChain(s,'piedra',[[0,8],[0,0]],nav,options);
+ assert.equal(plan.gates,0);assert.ok(plan.blockedPieces.some(p=>nav.wallPlacement(p).reason==='La entrada del poblado debe quedar libre'));
+ Game.buildWallChain(s,'close','piedra',[[0,8],[0,0]],nav,options);
+ assert.deepEqual(s.structures.slice(0,older.length),older);
+ assert.ok(nav.path({x:-4,z:4},{x:4,z:4},.28,null,true));assert.ok(nav.path({x:4,z:4},{x:-4,z:4},.28,null,true));
 });

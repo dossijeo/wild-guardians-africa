@@ -1,0 +1,189 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --civil-shield",
+  "fixture": "sabana714-d3-before-paid-harvest",
+  "scope": "Independent viewer. Effect status and the last draw clock are separate readings. No pixel test. The observation serial counts motion packets only.",
+  "cast": 1200.049999999463,
+  "active": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 0,
+      "ready": 0,
+      "visible": 0,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 4,
+        "sequence": 61,
+        "elapsed": 1203.6499999994596,
+        "count": 2,
+        "requestedPrograms": 1
+      },
+      "programs": 0,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 0,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [
+      {
+        "id": "spell-19",
+        "family": "shield",
+        "time": 4.4500000000000455,
+        "visible": true,
+        "sprites": 10,
+        "fragments": 0,
+        "geometryVertices": 5568
+      }
+    ],
+    "workers": {
+      "closed": false,
+      "count": 2,
+      "ready": 0,
+      "pending": 2,
+      "native": 0,
+      "nativePreparing": 1,
+      "assets": {
+        "closed": false,
+        "idle": {
+          "idle": 0,
+          "estimatedBytes": 0,
+          "maxBytes": 100663296
+        },
+        "textureFailure": null,
+        "profiles": [
+          {
+            "profile": "youngMale",
+            "ready": true,
+            "textured": true,
+            "refs": 2,
+            "pending": 0
+          }
+        ]
+      }
+    },
+    "draw": {
+      "revision": 235,
+      "generation": 34,
+      "elapsed": 1204.4999999994589,
+      "epoch": 1199.999999999463,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 148,
+      "generation": 34,
+      "elapsed": 1205.302570067819,
+      "epoch": 0,
+      "sequence": 4
+    },
+    "observedBindings": 0,
+    "bindings": 0,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "facts": [
+    [
+      "SpellActivated",
+      1200.049999999463
+    ],
+    [
+      "CropPicked",
+      1233.4999999994325
+    ],
+    [
+      "CrateDelivered",
+      1237.5999999994287
+    ]
+  ],
+  "final": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 0,
+      "ready": 0,
+      "visible": 0,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 19,
+        "sequence": 537,
+        "elapsed": 1237.6999999994287,
+        "count": 2,
+        "requestedPrograms": 2
+      },
+      "programs": 0,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 0,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [],
+    "workers": {
+      "closed": false,
+      "count": 2,
+      "ready": 2,
+      "pending": 0,
+      "native": 2,
+      "nativePreparing": 0,
+      "assets": {
+        "closed": false,
+        "idle": {
+          "idle": 0,
+          "estimatedBytes": 0,
+          "maxBytes": 100663296
+        },
+        "textureFailure": null,
+        "profiles": [
+          {
+            "profile": "youngMale",
+            "ready": true,
+            "textured": true,
+            "refs": 2,
+            "pending": 0
+          }
+        ]
+      }
+    },
+    "draw": {
+      "revision": 1227,
+      "generation": 138,
+      "elapsed": 1237.6999999994287,
+      "epoch": 1199.999999999463,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 1140,
+      "generation": 138,
+      "elapsed": 1237.6999999994287,
+      "epoch": 0,
+      "sequence": 19
+    },
+    "observedBindings": 8,
+    "bindings": 24,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "errors": []
+}

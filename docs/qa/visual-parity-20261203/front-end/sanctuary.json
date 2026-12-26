@@ -1,0 +1,84 @@
+{
+  "gl": {
+    "scene": "/menu/index.html",
+    "context": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL",
+    "pose": {
+      "eye": [
+        0.3457296752929688,
+        7.689922332763672,
+        24.694976806640625
+      ],
+      "target": [
+        0,
+        4.85,
+        0
+      ],
+      "shift": [
+        0.0002899764720110942,
+        0.012495668767529389
+      ]
+    },
+    "options": {
+      "sun": 0.24,
+      "glow": 0.95,
+      "firePower": 1.15,
+      "fireflies": true,
+      "quality": "balanced",
+      "reduced": false
+    },
+    "resolution": [
+      832,
+      512
+    ],
+    "triangles": 85356,
+    "HDR": true,
+    "state": "home",
+    "errors": []
+  },
+  "gpu": {
+    "scene": "/menu/index.html",
+    "context": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "WebKit WebGL",
+    "pose": {
+      "eye": [
+        0.3457296752929688,
+        7.689922332763672,
+        24.694976806640625
+      ],
+      "target": [
+        0,
+        4.85,
+        0
+      ],
+      "shift": [
+        0.0002899764720110942,
+        0.012495668767529389
+      ]
+    },
+    "options": {
+      "sun": 0.24,
+      "glow": 0.95,
+      "firePower": 1.15,
+      "fireflies": true,
+      "quality": "balanced",
+      "reduced": false
+    },
+    "resolution": [
+      832,
+      512
+    ],
+    "triangles": 85356,
+    "HDR": true,
+    "state": "home",
+    "errors": []
+  },
+  "comparison": {
+    "width": 832,
+    "height": 512,
+    "menuTime": 4,
+    "meanAbsoluteErrorRGB8": 0,
+    "pixelsDifferent": 0,
+    "poseMatches": true
+  }
+}

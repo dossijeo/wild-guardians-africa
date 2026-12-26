@@ -1,0 +1,49 @@
+{
+  "biome": "gran-canon",
+  "seed": 712,
+  "culture": "mapungubwe",
+  "requestedSite": [-94, 164],
+  "routeComparison": {
+    "departure": [-26.381986999511717, 138.57230564951897],
+    "existingVillage": {"id": "village-1", "routePoints": 89, "routeLength": 87.63760590368835},
+    "candidateRouteStatus": "unknown",
+    "departureWeakComponent": 1,
+    "candidateWeakComponent": 7,
+    "bothComponentsOpenToUnloadedTerrain": true,
+    "candidateCompetitiveBoundsWithMargin": [-104.1248178011349, 121.4107405407995, -16.25716919837683, 181.1615651087195],
+    "competitiveBoundsResidentChunks": ["-2,3", "-1,3", "0,3", "-2,4", "-1,4", "0,4"],
+    "authorityRetainedCenterVillage": "village-1",
+    "baselineRejection": "Spatial navigation needs more resident chunks",
+    "negativeControls": ["missing chunk inside the distance bound", "shared weak component", "unknown endpoint connector", "no certified alternative"]
+  },
+  "regression": {"tests": 46, "passed": 46, "failed": 0, "skipped": 0},
+  "nvidia": {
+    "adapter": "NVIDIA Turing",
+    "scope": "Edge with physical Preparer and Draw, an authored Gran Cañón opening advanced to postgame eligibility by the harness, and a paid worker on Farm23",
+    "readyHeldMilliseconds": 250,
+    "authorityTimeAtPreparedDraw": 3.9499999999999944,
+    "ticket": 3,
+    "firstDrawSequence": 65,
+    "preparedTerrainRegions": 16,
+    "drawnVillageMeshes": 10,
+    "pickedVillage": "village-5",
+    "pickSequence": 219,
+    "retainedFarm": {"bodyId": 1, "generation": 2, "executionEpoch": 3.749999999999995, "firstAge": 0.19999998807907104, "laterAge": 0.6399999856948853},
+    "balanceBefore": "199970",
+    "balanceAfter": "149970",
+    "villageCountAfter": 2,
+    "villageFoundedEvents": 1,
+    "duplicateApplied": false,
+    "checkpointVersion": 4,
+    "checkpointPolygons": 17,
+    "drainedDraws": 499,
+    "nativeErrors": [],
+    "browserErrors": ["HTTP 404 without a reported resource URL"]
+  },
+  "evidenceSha256": {
+    "canyon-competing-route-base.tap": "624546ae57f3044c9f45152d83327f59d5ab039145cbc863e46a13905bc66ebd",
+    "canyon-competing-route-foundation-base.tap": "14a9832cebcf71917bace9ca1fe16164f222d269dbdb96edaeb1c5435bed8baf",
+    "canyon-competing-route-impact.tap": "c32da5702e1f2bcd99d70ff2a59447533f151e9124acf633039b9109e25b9727",
+    "canyon-competing-route-nvidia.json": "b48ac53540c3f6cd256e487cd16b28efa369e437fbb7ff259116e814686dd24b"
+  }
+}

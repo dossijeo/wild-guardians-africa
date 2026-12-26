@@ -1,0 +1,224 @@
+{
+  "base": "f1c24535368cf22df7128154657d93bec42d71a3",
+  "entry": "Continuar, Desierto 983, día 15, idioma español, calidad media",
+  "viewport": [
+    1280,
+    788
+  ],
+  "saveSHA256": "4ca728fa5fbb5fdab7988a56a455caffe3c3645e1f9b592fb160bf3bc6fe9066",
+  "finding": "El diálogo y el canvas ya están visibles mientras el Worker del avatar aún prepara el modelo. En la preimagen el primer dibujo llegó entre los puntos de observación de 1,5 y 3 s. En producto el avatar ya había dibujado antes de la primera observación del diálogo.",
+  "cases": [
+    {
+      "profile": "baseline",
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-reproduction.json",
+        "sha256": "9da1d3667425ea2c4144bc2932b8c1719d567cfc867e312dd67ae3558d23ab39"
+      },
+      "key": "mechanic.defenses:reading:after-raid",
+      "message": "No confundas silencio con paz. Prepara la finca para otras incursiones: en Construir, une módulos y puertas sin cerrar caminos. Los animales dañan cultivos y estructuras; pagarás las reparaciones cuando llegue el trabajador.",
+      "samples": [
+        {
+          "targetOffsetMs": 0,
+          "visibleCss": true,
+          "opacity": 0.0308078,
+          "backend": null,
+          "ready": false,
+          "frameRequests": 0,
+          "triangles": null
+        },
+        {
+          "targetOffsetMs": 250,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": null,
+          "ready": false,
+          "frameRequests": 0,
+          "triangles": null
+        },
+        {
+          "targetOffsetMs": 750,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": null,
+          "ready": false,
+          "frameRequests": 0,
+          "triangles": null
+        },
+        {
+          "targetOffsetMs": 1500,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": null,
+          "ready": false,
+          "frameRequests": 0,
+          "triangles": null
+        },
+        {
+          "targetOffsetMs": 3000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 26,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 6000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 116,
+          "triangles": 26209
+        }
+      ],
+      "capture750ms": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-750.png",
+        "sha256": "ee6c2c74e5a061a460f31ec7a41c624a1089c62a1c4045c83ea919ec51f44059"
+      }
+    },
+    {
+      "profile": "opt-in warm-up",
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-warm-reproduction.json",
+        "sha256": "a32ce19d5c9c5457129acf2f5888a39e7adf84ea5add2287e5f8416de3c12532"
+      },
+      "key": "mechanic.defenses:reading:after-raid",
+      "message": "No confundas silencio con paz. Prepara la finca para otras incursiones: en Construir, une módulos y puertas sin cerrar caminos. Los animales dañan cultivos y estructuras; pagarás las reparaciones cuando llegue el trabajador.",
+      "samples": [
+        {
+          "targetOffsetMs": 0,
+          "visibleCss": true,
+          "opacity": 0,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 4,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 250,
+          "visibleCss": true,
+          "opacity": 0.998755,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 15,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 750,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 16,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 1500,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 37,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 3000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 82,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 6000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 172,
+          "triangles": 26209
+        }
+      ],
+      "capture750ms": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-warm-750.png",
+        "sha256": "ea6bbafb8a5940a4af6b5ff8c88ef8ea04a933918a828b0cc4cc92af20e5c13a"
+      }
+    },
+    {
+      "profile": "ordinary warm-up",
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-product-reproduction.json",
+        "sha256": "589f6e2ad1c808a73ef54003c7e59e5a1d35218c47b2b1871c6908510731e3a9"
+      },
+      "key": "mechanic.defenses:reading:after-raid",
+      "message": "No confundas silencio con paz. Prepara la finca para otras incursiones: en Construir, une módulos y puertas sin cerrar caminos. Los animales dañan cultivos y estructuras; pagarás las reparaciones cuando llegue el trabajador.",
+      "samples": [
+        {
+          "targetOffsetMs": 0,
+          "visibleCss": true,
+          "opacity": 0,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 3,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 250,
+          "visibleCss": true,
+          "opacity": 0.7215,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 13,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 750,
+          "visibleCss": true,
+          "opacity": 0.998752,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 19,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 1500,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 40,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 3000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 85,
+          "triangles": 26209
+        },
+        {
+          "targetOffsetMs": 6000,
+          "visibleCss": true,
+          "opacity": 1,
+          "backend": "webgpu-worker",
+          "ready": true,
+          "frameRequests": 175,
+          "triangles": 26209
+        }
+      ],
+      "capture750ms": {
+        "path": ".cache/a6-pending-wall-ruin/guardian-warning-product-750.png",
+        "sha256": "2ad577ca75a7c78a08cad1add663236646b627bb049a7ff41efb75762ac89dff"
+      }
+    }
+  ],
+  "verification": {
+    "tests": "51/51",
+    "build": "Vite WebGPU Worker y empaquetado",
+    "scope": "Tres aperturas independientes de Edge. Los offsets aproximan observaciones tras detectar el diálogo visible, no el tiempo total de carga."
+  }
+}

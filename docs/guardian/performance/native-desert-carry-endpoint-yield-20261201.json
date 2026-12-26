@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "9ad2b26c09a0a766cc0b89b69ea51f9fb2731352",
+  "snapshotSha256": "7b77249ea35003ed7dd308d43e554cd6a208fc5c2a176ed6625f0447b513d421",
+  "wasm": {
+    "standaloneSha256": "143ce313c2ab1a9701015f44c9fc82a1dd74ffce0e3b3512cfe12fac1c4aec68",
+    "threadedSha256": "5fab20ad5295dc4f0afdd46e27f21eb321c85f538eba939a62461a101802ea6d"
+  },
+  "cpu": {
+    "scope": "Restored completed Harvest15, native Game and deterministic production Draw.",
+    "baseline": "The stationary occupant stays in place at its first WATCH boundary.",
+    "candidate": {
+      "firstWatchEnd": 25.047856752024817,
+      "holdAt": 25.14785675202484,
+      "destination": {
+        "x": -7.0539816351338605,
+        "z": 0.19297611217065783
+      },
+      "action": 4,
+      "strollAt": 25.547856752024845,
+      "carryAt": 26.247856752024855,
+      "deliveryAt": 27.547856752024874,
+      "body": 1
+    }
+  },
+  "nvidia": {
+    "scope": "Edge with live WebGPU Worker, production Surface and Draw, and standalone WASM.",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 84.09999999403954
+      }
+    },
+    "firstWatchEnd": 26.947856752024844,
+    "strollRequestedAt": 26.947856752024865,
+    "idleReadyHeldAt": 28.247856752024884,
+    "parkedPose": [
+      -7.053981781005859,
+      0.19297611713409424,
+      1.5846843098508003,
+      58.41907746191682,
+      23.125,
+      9.5,
+      0
+    ],
+    "harvesterPose": [
+      -5.800000190734863,
+      0.20000000298023224,
+      0.7853976791094822,
+      53.64678512803708,
+      24.791666666666668,
+      9.5,
+      0
+    ],
+    "taskId": "task-920001",
+    "blocker": {
+      "actorId": 900013,
+      "bodyId": 2,
+      "destination": {
+        "x": -7.206270217895508,
+        "z": -1.2221126556396484
+      }
+    },
+    "sourceAction": 4,
+    "originTimes": {
+      "action": 22.647856752024804,
+      "stroll": 28.59785675202489,
+      "carry": 31.847856752024935,
+      "settlement": 34.097856752025116
+    },
+    "destination": {
+      "x": -7.0539816351338605,
+      "z": 0.19297611217065783
+    },
+    "physicalSubmissions": [
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 2,
+        "sequence": 16,
+        "elapsed": 22.647856752024804,
+        "start": false,
+        "carry": false,
+        "action": true,
+        "settled": false,
+        "gates": [],
+        "stroll": null,
+        "body": 1,
+        "relativeTime": 0
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 8,
+        "sequence": 39,
+        "elapsed": 28.59785675202489,
+        "start": false,
+        "carry": false,
+        "action": true,
+        "settled": false,
+        "gates": [],
+        "stroll": 900013,
+        "body": 1,
+        "relativeTime": 0
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 10,
+        "sequence": 45,
+        "elapsed": 31.897856752024936,
+        "start": false,
+        "carry": true,
+        "action": false,
+        "settled": false,
+        "gates": [],
+        "stroll": 900013,
+        "body": 1,
+        "relativeTime": 0.04999999701976776
+      },
+      {
+        "kind": "physical-crop-idle-yield-draw",
+        "ticket": 14,
+        "sequence": 52,
+        "elapsed": 34.097856752025116,
+        "start": false,
+        "carry": false,
+        "action": false,
+        "settled": true,
+        "gates": [],
+        "stroll": null,
+        "body": null,
+        "relativeTime": null
+      }
+    ],
+    "delivery": {
+      "id": "event-29208",
+      "targetId": "crate-1000000",
+      "workerId": "worker-900011",
+      "bodyId": 1,
+      "elapsed": 34.097856752025116,
+      "cropPicks": 1,
+      "deliveries": 1,
+      "ledgerCredits": 1
+    },
+    "preservedOriginalRigGeometry": true,
+    "drained": true,
+    "errors": []
+  },
+  "limits": "Completed Harvest15 with an idle worker of the same center, with a safe local path. The path did not use a gate; previous traffic cases cover a gated Carry. The first observed Carry frame already used a positive age. These results qualify traffic and effect ordering, without asserting an age-zero draw or display cadence.",
+  "evidence": {
+    "carry-stationary-nvidia-20261201.json": "9c0a324b31b7830915ab238df603a187aa964d8048fcce5baeac1f0dcb92801f",
+    "carry-stationary-red.tap": "71a25c1e463b295b9c84fd2af8aac3951dc7b72fbe2c26ed21cfb998531eb497",
+    "carry-stationary-final-focal.tap": "abbb21345e7ecc2c4e1957f804ad9d8fd8dfd780c50ee6411c652c02b21ff036",
+    "carry-stationary-nvidia.mjs": "faeee76bd53e59633a853f6af4be4ad89829d4562763f2dd4116a0b48cfe9d57",
+    "browser-carry-stationary-yield.js": "d11bd682636260afc90c474fba25c693e2eb31a00120d0812fb510b6df531dd8"
+  }
+}

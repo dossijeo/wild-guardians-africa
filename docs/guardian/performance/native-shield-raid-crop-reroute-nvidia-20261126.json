@@ -1,0 +1,360 @@
+{
+  "scenario": "Sabana712, animal-396 approaches plant-373 and Shield (84,21) intersects the future corridor",
+  "qualification": [
+    "qualifyAnimalCrop",
+    "qualifyRunningShield",
+    "qualifyShieldExpiry"
+  ],
+  "device": {
+    "name": "NVIDIA GeForce GTX 1660",
+    "architecture": "turing",
+    "display": [
+      3840,
+      2160,
+      30
+    ],
+    "canvas": [
+      640,
+      480
+    ],
+    "edge": "158.0.4370.33"
+  },
+  "input": {
+    "file": "tests/fixtures/sabana712-d1-native-active-raid.json.gz",
+    "sha256": "8520884802b64d0bd89644ddcb4252dad60a0ba1b81b77ffc722a53fe95e5c81"
+  },
+  "native": {
+    "standalone": "a5ac715e711ebcd270e59260017ea1e2444b1cbfce65288a7a5e401272b43f4a",
+    "pthread": "be9bbc44eec7848a527f5e32e1999b65b5ada6ae0564b7c78c2d6d2b3cd323ae"
+  },
+  "source": {
+    "sequence": 49,
+    "clockElapsed": 375.0000000000071,
+    "presentationElapsed": 375,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 375.0000000000071
+    },
+    "bindings": [
+      {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 375.0000000000071
+          },
+          "sourceControlSequence": 10,
+          "endTime": 391.3467996957248,
+          "actorId": 396,
+          "bodyId": 1,
+          "targetId": 373,
+          "centerId": 2,
+          "requestSequence": 10,
+          "slot": 0,
+          "generation": 3,
+          "radius": 1.1,
+          "x": 84,
+          "z": 30.51480569445,
+          "phase": 4.497729763870326,
+          "yaw": 3.141592653589793,
+          "targetX": 90,
+          "targetZ": 7.5,
+          "centerX": 83,
+          "centerZ": 0
+        },
+        "relativeTime": 0,
+        "semantic": "relative",
+        "epoch": 375.0000000000071,
+        "executionEpoch": 375.0000000000071,
+        "elapsed": 375.0000000000071
+      }
+    ]
+  },
+  "prepared": {
+    "version": 1,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 375.0000000000071
+    },
+    "slot": 0,
+    "actorId": 396,
+    "assignmentSequence": 11,
+    "generation": 3,
+    "bodyId": 1,
+    "targetId": 373,
+    "routeTicket": 2,
+    "x": 84,
+    "z": 30.51480569445,
+    "phase": 4.497729763870326,
+    "yaw": 3.141592653589793
+  },
+  "timings": {
+    "requestToReadyMs": 1771.699951171875,
+    "readyToCommitMs": 391.5,
+    "commitToFirstSubmitMs": 7,
+    "all": {
+      "intervals": 471,
+      "above16_667ms": 471,
+      "maxMs": 39.199951171875
+    },
+    "shield": {
+      "intervals": 16,
+      "above16_667ms": 16,
+      "maxMs": 35.2998046875
+    },
+    "detour": {
+      "intervals": 128,
+      "above16_667ms": 128,
+      "maxMs": 36.7998046875
+    }
+  },
+  "shield": {
+    "spellId": "spell-397",
+    "polygonId": 10,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 375.0000000000071
+    },
+    "submit": {
+      "at": 1795651623677.6,
+      "sequence": 50,
+      "trigger": "raf",
+      "nativeWorldBoundary": {
+        "version": 1,
+        "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 375.0000000000071
+      },
+      "intervalMs": 33.199951171875,
+      "drawMs": 3.599853515625,
+      "replay": false,
+      "clockElapsed": 375.0000000000071,
+      "safeUntil": 375.0000000000071,
+      "cameraVersion": null
+    },
+    "bindings": [],
+    "firstEffect": {
+      "id": "spell-397",
+      "family": "shield",
+      "time": 0,
+      "visible": true,
+      "sprites": 10,
+      "fragments": 0,
+      "geometryVertices": 0
+    },
+    "settledEffect": {
+      "id": "spell-397",
+      "family": "shield",
+      "time": 4.049999999999992,
+      "visible": true,
+      "sprites": 10,
+      "fragments": 0,
+      "geometryVertices": 5568
+    }
+  },
+  "detour": {
+    "acquisition": {
+      "version": 1,
+      "reference": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 375.0000000000071
+        },
+        "sourceControlSequence": 13,
+        "endTime": 387.38373966153466,
+        "actorId": 396,
+        "bodyId": 1,
+        "targetId": 373,
+        "centerId": 2,
+        "requestSequence": 13,
+        "slot": 0,
+        "generation": 8,
+        "radius": 1.1,
+        "x": 84,
+        "z": 30.51480569445,
+        "phase": 4.497729763870326,
+        "yaw": 3.141592653589793,
+        "targetX": 90,
+        "targetZ": 7.5,
+        "centerX": 83,
+        "centerZ": 0
+      },
+      "preparedReference": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 375.0000000000071
+        },
+        "sourceControlSequence": 13,
+        "endTime": 387.38373966153466,
+        "actorId": 396,
+        "bodyId": 1,
+        "targetId": 373,
+        "centerId": 2,
+        "requestSequence": 13,
+        "slot": 0,
+        "generation": 8,
+        "radius": 1.1,
+        "x": 84,
+        "z": 30.51480569445,
+        "phase": 4.497729763870326,
+        "yaw": 3.141592653589793,
+        "targetX": 90,
+        "targetZ": 7.5,
+        "centerX": 83,
+        "centerZ": 0
+      },
+      "assignmentSequence": 14
+    },
+    "firstSubmit": {
+      "at": 1795651624210.9001,
+      "sequence": 51,
+      "trigger": "raf",
+      "nativeWorldBoundary": {
+        "version": 1,
+        "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 375.0000000000071
+      },
+      "intervalMs": 33.2001953125,
+      "drawMs": 2.89990234375,
+      "replay": false,
+      "clockElapsed": 375.05000000000706,
+      "safeUntil": 375.05000000000706,
+      "cameraVersion": null
+    },
+    "presentedBinding": {
+      "nativeAnimalCrop": {
+        "version": 1,
+        "kind": 26,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "fb58a1bb-ba24-4c7c-8456-5a693aa57128/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 375.0000000000071
+        },
+        "sourceControlSequence": 13,
+        "endTime": 387.38373966153466,
+        "actorId": 396,
+        "bodyId": 1,
+        "targetId": 373,
+        "centerId": 2,
+        "requestSequence": 13,
+        "slot": 0,
+        "generation": 8,
+        "radius": 1.1,
+        "x": 84,
+        "z": 30.51480569445,
+        "phase": 4.497729763870326,
+        "yaw": 3.141592653589793,
+        "targetX": 90,
+        "targetZ": 7.5,
+        "centerX": 83,
+        "centerZ": 0
+      },
+      "relativeTime": 0.3499999940395355,
+      "semantic": "relative",
+      "epoch": 375.0000000000071,
+      "executionEpoch": 375.0000000000071,
+      "elapsed": 375.34999999404664
+    }
+  },
+  "confirmed": {
+    "checkpoint": {
+      "sequence": 87,
+      "elapsed": 379.0500000000034
+    },
+    "animal": {
+      "id": "animal-396",
+      "x": 87.40034287468377,
+      "z": 21.328147690736017,
+      "heading": 2.9065576914306024,
+      "motionPhase": 8.547729763866641,
+      "targetId": "plant-373",
+      "hitsRemaining": 2,
+      "reservation": "crop:plant-373"
+    },
+    "exactSpellActivated": 1,
+    "unchangedLedger": true,
+    "drained": true,
+    "errors": []
+  },
+  "controlWithoutPreparedDispatch": {
+    "lastStage": "hold Shield READY",
+    "failure": "Animal crop preparation lacks its current native source",
+    "receiptSha256": "95c606b4df5b210a09a7378098457d5ebf138fac2a1b335665d18e177ac19d2c",
+    "fixedBy": "Use the existing hosted preparation flag and reject unprepared casts when a native raid route owns the actor."
+  },
+  "synchronousPreparationStalls20261130": {
+    "revision": "09b6eede86b5b87648a910dd80733dc256969d48",
+    "scope": "The hosted Shield qualification reuses the original Sabana save, facóquero rig, renderer, Authority and Draw. The real Prepare Worker runs the existing test-only busy loop. The first block begins on delivery of the held READY with the clock suspended. The second begins on the fresh Route26 with the clock running.",
+    "wasm": {
+      "standalone": "6042feb04f2e14f8336f89ef2d858a67afdc8666c763061ee1dbd484134a3c68",
+      "pthread": "33efdc6b60515d0ab9b847aedd5fa4cbcd7359cc4ea0938a5be167204d16f8b2"
+    },
+    "device": {"vendor": "nvidia", "architecture": "turing", "edge": "158.0.4370.45", "canvas": [640,480], "refreshHz": 30},
+    "firstRun": {
+      "wallMs": 500.10009765625, "revocationAfterStartMs": 35.7001953125,
+      "firstNewSubmitAfterStartMs": 38.300048828125, "firstNewFrame": 48,
+      "submissionsDuringBlock": 15, "oldSubmissionsAfterRevocation": 0, "drained": true,
+      "receiptSha256": "880ea0db79cf0a0bfb0e02eefc33cf0edb5272f16afb5877200e3f6866afca8c",
+      "traceSha256": "b8711e711df6c83a2303d0a5abf80a54af2df21119179a8b177963190c36ed4e"
+    },
+    "secondRun": {
+      "revocationBlock": {
+        "wallMs": 500, "revocationAfterStartMs": 37.199951171875,
+        "at": 375.0000000000071, "actor": 396, "body": 1, "slot": 0, "generation": 3,
+        "oldTicket": 2, "newTicket": 3, "polygonId": 10,
+        "firstNewSubmitAfterStartMs": 39.699951171875, "firstNewFrame": 51,
+        "submissionsDuringBlock": 15, "oldSubmissionsAfterRevocation": 0
+      },
+      "movingBlock": {
+        "wallMs": 500, "ticket": 5, "generation": 8, "actor": 396, "body": 1, "target": 373,
+        "samePacketSequence": 53, "allReplays": true, "replayCount": 15,
+        "firstClockElapsed": 375.95000000000624, "lastClockElapsed": 376.4500000000058,
+        "pastSafeUntil": 0, "backwardSamples": 0, "maxSubmitIntervalMs": 33.400146484375
+      },
+      "checkpoint": {"sequence": 88, "elapsed": 379.1000000000034},
+      "shieldActivations": 1, "gpuErrors": 0, "pageErrors": 0, "drained": true,
+      "receiptSha256": "0238a69af8c2e8f45a612c7857a98c9d1f9703bedf3473eac17da05114f258a2",
+      "traceSha256": "be9f2dfcc986e649aabd5fa515fa4b4980a67c1f6257318b0664d4b2c5c3eb26"
+    },
+    "traceCompleteness": {"runs": 2, "lostEventsReported": false},
+    "frameTargetMs": 16.666666666666668,
+    "open": "This evidence covers gate D for the qualified facóquero and Shield path. Other mutations, ordinary Shield activation, and integrated 60 FPS acceptance remain open. Timing comes from Host submissions."
+  },
+  "trace": {
+    "anchor": 1795651609548,
+    "complete": true,
+    "dataLossOccurred": false,
+    "peakBufferUsage": 0.12695980072021484,
+    "exportedBytes": 19851643,
+    "sha256": "3e51c67baf42037c95be965876d672f75208a0bd1edfcd1cbfe85e262c0d6711",
+    "rawReceiptSha256": "f206bf56fc24140bb5dbb82bab939e8966170b0e653d5a39b8c76ee07d7e88fa"
+  }
+}

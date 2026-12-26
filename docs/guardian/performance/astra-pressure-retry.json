@@ -1,0 +1,305 @@
+{
+  "audit": "tools/guardian/audit-astra-encounter.mjs",
+  "QA_CANCEL_RIG": 1,
+  "QA_RETREAT_THREADS": 1,
+  "device": "NVIDIA GeForce GTX 1660",
+  "notes": "Local Edge WebGPU. The client timeout is real. Only the release of the first preparation is delayed by QA, until the retry enters Surface. Mesh counts are main-camera submissions, not visible pixel counts. Threads denotes the requested URL option.",
+  "runs": [
+    {
+      "flag": "QA_ENCLOSURE",
+      "sha256": "2e27345021d025e2f51d77b5504bb461a0d9dbca112b59e43a7ab38bbf322ffd",
+      "comparison": {
+        "sha256": "c4441a106f6dec86852ec7ce412bdaf2cba401f4d8cf495abc3a0416894a1243",
+        "matchingAttackTargetTimesAndEnd": true,
+        "baselineStoppedOnOldPeakAssertion": true
+      },
+      "start": 140.39999999999802,
+      "attempts": [
+        {
+          "actorId": 91,
+          "ticket": 1,
+          "at": 140.50751200298552,
+          "minSequence": 11
+        },
+        {
+          "actorId": 91,
+          "ticket": 2,
+          "at": 140.50751200298552,
+          "minSequence": 14,
+          "applied": 14
+        }
+      ],
+      "peak": 3,
+      "waiting": {
+        "frame": {
+          "sequence": 36,
+          "at": 141.15751200298567,
+          "rows": [
+            {
+              "id": "animal-91",
+              "x": 2.4794790455605478,
+              "z": 12.896013123845663,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-92",
+              "x": -1.4711239234355393,
+              "z": 13.333253300658908,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-93",
+              "x": -4.5267120728232895,
+              "z": 14,
+              "visible": true,
+              "drawn": 4
+            },
+            {
+              "id": "animal-94",
+              "x": 5.677519209305063,
+              "z": 13.69269190411596,
+              "visible": true,
+              "drawn": 4
+            }
+          ]
+        },
+        "wait": {
+          "actor": 94,
+          "body": 4,
+          "x": 5.677519209305063,
+          "z": 13.69269190411596,
+          "at": 140.65751200298556,
+          "conflict": [
+            2,
+            3,
+            93,
+            150.5605630799626,
+            2,
+            3
+          ]
+        },
+        "active": [
+          91,
+          92,
+          93
+        ]
+      },
+      "first": [
+        {
+          "frame": 626,
+          "actor": 91,
+          "body": 1,
+          "kind": 26,
+          "purpose": "wall",
+          "age": 0,
+          "time": 140.50751200298552
+        },
+        {
+          "frame": 656,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 140.55751200298553
+        },
+        {
+          "frame": 677,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 140.60751200298554
+        },
+        {
+          "frame": 1213,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 158.5075120029896
+        }
+      ],
+      "attackTargetTime": [
+        [
+          "attack-96",
+          "structure-83",
+          146.82751200298696
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          150.12751200298771
+        ],
+        [
+          "attack-100",
+          "structure-2",
+          151.25751200298797
+        ],
+        [
+          "attack-103",
+          "structure-83",
+          153.42751200298846
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          154.57751200298873
+        ],
+        [
+          "attack-113",
+          "structure-2",
+          163.00751200299064
+        ],
+        [
+          "attack-117",
+          "structure-2",
+          164.657512002991
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          173.407512002993
+        ],
+        [
+          "attack-124",
+          "structure-2",
+          176.72751200299376
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-92",
+        "animal-93",
+        "animal-94"
+      ],
+      "end": 184.84751200299561,
+      "remainingBindings": 0,
+      "gpuErrors": 0
+    },
+    {
+      "flag": "QA_RESTORE_WAVE",
+      "sha256": "d03dae4c7e8089b5dbb46a65b2a38f6f20938058c2d86ae3a2a20b141b6a26e1",
+      "comparison": {
+        "sha256": "a50e5adc210f60e901591ad81cd39045e607b045fe1988b065df60e91e591aae",
+        "matchingAttackTargetTimesAndEnd": true,
+        "baselineStoppedOnOldPeakAssertion": false
+      },
+      "start": 151.00000000000344,
+      "attempts": [
+        {
+          "actorId": 92,
+          "ticket": 1,
+          "at": 151.00000000000344,
+          "minSequence": 1
+        },
+        {
+          "actorId": 92,
+          "ticket": 2,
+          "at": 151.00000000000344,
+          "minSequence": 40,
+          "applied": 1
+        }
+      ],
+      "peak": 4,
+      "first": [
+        {
+          "frame": 687,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 730,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 780,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 970,
+          "actor": 93,
+          "body": 3,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 153.9000000000041
+        }
+      ],
+      "attackTargetTime": [
+        [
+          "attack-95",
+          "structure-83",
+          153.420000000004
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          156.72000000000475
+        ],
+        [
+          "attack-102",
+          "structure-83",
+          158.3500000000051
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          168.32000000000738
+        ],
+        [
+          "attack-109",
+          "structure-2",
+          171.62000000000813
+        ],
+        [
+          "attack-115",
+          "structure-2",
+          177.50000000000946
+        ],
+        [
+          "attack-114",
+          "structure-2",
+          177.50000000000946
+        ],
+        [
+          "attack-120",
+          "structure-2",
+          179.20000000000985
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          180.92000000001025
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "end": 187.39000000001172,
+      "remainingBindings": 0,
+      "gpuErrors": 0
+    }
+  ]
+}

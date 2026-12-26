@@ -1,0 +1,46 @@
+{
+  "revision": "fed68ff725d98415cb27ea82b18c83762d1075bf",
+  "scope": "Desert 712, configured ordinary native worker profile, Edge with a NVIDIA Turing Draw worker. Continue loads the current civil Home from a public checkpoint at elapsed 250.25. The authored day time is 317.70 so the Game-generated night raid starts at 323 while the worker is in the open aperture of the paid enclosure.",
+  "fixture": "tests/fixtures/desierto712-enclosure-before-home.json.gz",
+  "test": "tests/native-desert-gated-night-flight.test.js",
+  "browser": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "civilHome": {"sequence": 29, "rate": 5, "actorId": 21, "bodyId": 1, "assignmentSequence": 3, "ticket": 2, "gateIds": [7]},
+    "spawn": {"id": "event-36", "elapsed": 255.55000000002562, "x": 97.12669372558594, "z": -5.0719699801094436, "rate": 1},
+    "flightHome": {"bodyId": 1, "assignmentSequence": 6, "ticket": 4, "gateIds": [7], "effectiveTime": 259.54000000002253},
+    "shared": {"sequence": 44, "elapsed": 262.99311499026, "rate": 1, "gateId": 7, "homeAge": 3.4531149864196777, "route26": {"bodyId": 2, "ticket": 6, "firstAge": 0}},
+    "home19": {"elapsed": 269.4900000000135, "x": 88, "z": 0},
+    "hits": [
+      {"attackId": "attack-38", "targetId": "structure-2", "elapsed": 304.7399999999814, "hp": 580},
+      {"attackId": "attack-41", "targetId": "structure-2", "elapsed": 311.9399999999749, "hp": 560}
+    ],
+    "raidEndedAt": 327.22999999996097,
+    "rateOneDrawSamplesDuringRaid": 341,
+    "absence": {"sequence": 452, "elapsed": 327.279999999961, "rate": 5},
+    "survivingCrops": ["plant-3", "plant-5"],
+    "ledgerBalance": 230,
+    "drained": true,
+    "pageErrors": [],
+    "consoleDiagnostics": ["favicon.ico HTTP 404 in the menu", "favicon.ico HTTP 404 in the game"]
+  },
+  "cpu": {
+    "flightTestsPassed": 2,
+    "regressionTestsPassed": 61,
+    "readyRetainedForLogicalSeconds": 0.2,
+    "samePoseDuringReady": true,
+    "loadedMixedCheckpointWithGateReservedByHome": true
+  },
+  "movingLeaf": {
+    "directControl": {"elapsed": 251.7500000000268, "opening": 0.13860353271155645, "originResult": -2, "homeRequestResult": -2, "retainedStateUnchanged": true},
+    "gameControl": {"spawnAt": 251.75000000002646, "opening": 0.13860353271098802, "nextStep": "Native task game cohort contains an unsupported mover"}
+  },
+  "limits": "The cold mixed checkpoint is covered with deterministic Draw. The physical case covers an already open leaf; the moving-leaf handoff and cold mixed checkpoint with a real device remain open.",
+  "sha256": {
+    "native-desert-occupied-night-gate-20261201-extended.json": "9b70947b596c9520b3c531e2fdb65c0b132d413becfa42b5863ea43855e578ab",
+    "moving-night-baseline.json": "878ff94db0b33d190b5a86be4d76100819a5e68f8b0dedc8035f47798b441bff",
+    "moving-leaf-closed-start.json": "cbf78c25e0af7200a23ac9a488f74bf011c1e434f12505a9430e23d395818bf4",
+    "gated-home-night-occupied.save.json": "0fef3819557105cae187324a0e52942573adfd1d1af7109a47dc204d16ae8faf",
+    "focal.tap": "e42aa8af7c874980d7e12c3b8b6b5bab23cfa8062b3b85d2dccb6e3f4b6e287d",
+    "regression.tap": "469d8236260e6ef08d5e59d188803168bb2aeb6e4e7aea83076f9c90ac72caa9"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-06",
+  "source": "8180fe982aea51abe4ac7bb7b9b5e17690452680",
+  "scope": "Desierto 983, mismo guardado de Adobe pagado, Game, WASM y Host de Draw con cola determinista. El caso nace con cuatro golpes pendientes. Contraste dirigido al tiempo y la pose de la huida, y a los hechos posteriores bajo el candidato.",
+  "saveSha256": "a56e44f450c86676cc8c1855a9943675a0524d2b4b8022fa6403424c3c121ad7",
+  "hardwareReferences": {
+    "earlier": "native-fixed-adobe-day-flight-20261203.json",
+    "later": "native-fixed-adobe-north-shift-drain-20261206.json",
+    "farmEndInBoth": 16.111111287717463,
+    "earlierHomeProposal": { "at": 16.44999999999988, "sourceZ": 5.199999809265137 },
+    "laterHomeProposal": { "at": 15.19999999999989, "sourceZ": 6.292000000000116 },
+    "earlierFirstStopResult": { "status": "stale", "at": 14.24999999999991, "ticket": 3 },
+    "scope": "Las capturas corresponden a revisiones e instrumentación diferentes. Identifican la primera desviación observada en ese tramo y motivan el aislamiento de CPU."
+  },
+  "currentAuthority": {
+    "sameSpawnEvent": "event-29210",
+    "sameSpawnAt": 13.399999999999928,
+    "sameFirstStopPreparedAt": 13.399999999999928,
+    "sameFarmEnd": 16.111111287717463,
+    "noExtraHold": { "homeAt": 13.549999999999924, "homeSourceZ": 8.02000000000008, "body": 1, "stopCommits": 1 },
+    "holdAcross65AdvanceAttempts": { "homeAt": 16.749999999999883, "homeSourceZ": 5.199999809265137, "body": 1, "stopCommits": 0 },
+    "receiptSha256": "b3195f6272a28bc57f61edef71bfd8073f504117693fa00d308c7a97e03fb8c3",
+    "harnessSha256": "676cbf5300712e1c5310b5e11dfafe6a3c392fab3b52029f04434b7a08582dcf"
+  },
+  "privateCandidate": {
+    "scope": "Extiende al vano fijo la frontera de nacimiento ya usada para Stop24, Home18 y Approach26 en Desierto sin motor activo. El arnés compara READY directo con READY retenido durante 65 turnos del Host determinista. La retención del candidato mantiene pendiente el avance en esa frontera.",
+    "homeAt": 13.399999999999928,
+    "homeSourceZ": 8.128000000000076,
+    "homeBody": 1,
+    "stopCommitsPerRun": 1,
+    "studyMatched": ["RaidSpawned", "pose y fase de Home18", "StructureHit", "AnimalLogicalHit", "RaidEnded"],
+    "hitTimes": [37.350000000000556, 39.100000000000705, 43.85000000000111, 47.770000000001446],
+    "centerHpAfterEachHit": [580, 560, 540, 520],
+    "raidEndedAt": 55.69000000000212,
+    "receiptSha256": "346e395ffb10087810946fd82b1a2ef9054cf6579eebfd631579aa9250b331b9",
+    "harnessSha256": "3357293d139f2b0be92a9761aa87d9ad1679ff407c2f936ebe554c28241dddaf",
+    "loaderSha256": "e80c01f3a8068be867ec10efad64d700e75110f647fe630b19f4cc887b5e5cdd",
+    "remaining": "Validar el corte antes de GO y la readmisión de Stop24, Home18 y Approach26 con reemplazo de Draw. Falta contraste NVIDIA del candidato y revisión del arranque que no usa este vano. El código de producto conserva la referencia."
+  },
+  "currentAuthorityRegression": {
+    "gateWallAndRuin": { "passed": 658, "skipped": 0, "source": "3368f4f1fa457ae1585f29c86bf7e8f653beae8f" },
+    "workerStartupAndCampaignOpening": { "passed": 26, "skipped": 0, "source": "8180fe982aea51abe4ac7bb7b9b5e17690452680" }
+  }
+}

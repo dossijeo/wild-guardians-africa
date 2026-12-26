@@ -1,0 +1,1122 @@
+{
+  "baseline": "874f8a2d17dd8654be30783360207002359bf05e",
+  "qualification": "Two physical headless runs. The 60 Hz cadence requirement remains open.",
+  "savedWorldSha256": "1bde6661683136c7fba4b2aa087ef58304adfaaa32a1687d50b73c436b58133a",
+  "standaloneWasmSha256": "c26f2fbf9456f2a766c40cf49b772e07273ed2a4c277a21149f5105afe704c08",
+  "threadedWasmSha256": "603e426c78bc77fa6abcf776d8bd7f68d3c0dd65d13770e10d744c5a05d18b65",
+  "localSourceSha256": {
+    "src/rendering/character-preload.js": "b1637fb2ed5d0cf0aa12a1ab5eac5923319a0096413071d28376992314be2835",
+    "src/rendering/destruction-native.js": "363ffd6447b051739da75d65a6a2be1431094f0df588361158de83023ceab7b4",
+    "src/rendering/scene.js": "1cfefd4f86dee90af82300fe6762a29408d798dbb852605f5b30a45493c198da"
+  },
+  "scope": {
+    "entry": "Continue the scheduled-opening save in Desierto 259 and let Hosted run until Dawn at t1200.",
+    "browser": "Edge headless with independent browser profiles, 1024x768 at DPR 1, NVIDIA Turing. OS and driver caches were uncontrolled.",
+    "scenario": "Microevents off in QA. The joint frame has Home18, Approach26 and the scheduled gate motor at the saved clock. The raid interval starts at this frame and ends at the first package without the animal.",
+    "timestamps": "Continue timing starts just before the Playwright click request. Submit timestamps follow a successful call to the real GPU queue. Draw CPU intervals are elapsed time from draw entry to submit return. Replays are included.",
+    "conditions": "Intervals above budget are grouped by intervening outcomes recorded by the Host. A callback completing its preceding successful submit is not a blocked opportunity. A gap without blocked callbacks has no scheduler cause assigned.",
+    "fences": "Waits are the last 128 completed queue fences at drain, including possible earlier queued work.",
+    "unavailable": [
+      "GPU execution duration per frame",
+      "viz compositor timing",
+      "display presentation",
+      "reason the callback arrived late"
+    ]
+  },
+  "budgetMs": 16.666666666666668,
+  "runs": [
+    {
+      "rawSha256": "c581130d9a01fe5077816f8174526ba07526990d6bb7f1d6650f9657b1ec0ad1",
+      "viewport": [
+        1024,
+        768
+      ],
+      "nvidia": "turing",
+      "start": {
+        "beforeContinueToFirstSubmitMs": 13587.035,
+        "beforeContinueToJointMs": 32519.69,
+        "firstToJointMs": 18932.655,
+        "firstSequence": 1,
+        "jointSequence": 62
+      },
+      "whole": {
+        "submitIntervals": {
+          "count": 3174,
+          "aboveBudget": 3171,
+          "aboveBudgetPlusPointOne": 3171,
+          "mean": 33.775,
+          "p50": 33.325,
+          "p95": 34.79,
+          "p99": 36.77,
+          "max": 594.52
+        },
+        "rafIntervals": {
+          "count": 3188,
+          "aboveBudget": 3185,
+          "aboveBudgetPlusPointOne": 3185,
+          "mean": 33.616,
+          "p50": 33.33,
+          "p95": 34.855,
+          "p99": 36.72,
+          "max": 594.12
+        },
+        "drawStartToSubmit": {
+          "count": 3175,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.69,
+          "p50": 0.5,
+          "p95": 1.655,
+          "p99": 2.345,
+          "max": 4.815
+        },
+        "rafOutcomes": {
+          "mutation-hold": 1,
+          "stale-binding": 15,
+          "submitted": 3173
+        },
+        "submits": 3175,
+        "replays": 2681,
+        "overBudgetByObservedCondition": {
+          "mutation-hold": 1,
+          "no intervening blocked RAF": 3166,
+          "stale-binding": 4
+        },
+        "worst": [
+          {
+            "ms": 594.52,
+            "from": 76,
+            "to": 77,
+            "startTime": 927.2999999996166,
+            "endTime": 928.0999999996159,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 591.38,
+            "cpuUntilSubmit": 3.14,
+            "receivedToDraw": 539.64
+          },
+          {
+            "ms": 326.73,
+            "from": 75,
+            "to": 76,
+            "startTime": 927.1499999996167,
+            "endTime": 927.2999999996166,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 323.445,
+            "cpuUntilSubmit": 3.285,
+            "receivedToDraw": 159
+          },
+          {
+            "ms": 234.51,
+            "from": 257,
+            "to": 259,
+            "startTime": 950.9499999995951,
+            "endTime": 951.1499999995949,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 8,
+            "outcomes": {
+              "stale-binding": 6,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 232.755,
+            "cpuUntilSubmit": 1.755,
+            "receivedToDraw": 57.48
+          },
+          {
+            "ms": 133.64,
+            "from": 287,
+            "to": 289,
+            "startTime": 956.7499999995898,
+            "endTime": 956.9499999995896,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 12,
+            "outcomes": {
+              "stale-binding": 3,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 131.205,
+            "cpuUntilSubmit": 2.435,
+            "receivedToDraw": 49.4
+          }
+        ]
+      },
+      "startup": {
+        "submitIntervals": {
+          "count": 568,
+          "aboveBudget": 567,
+          "aboveBudgetPlusPointOne": 567,
+          "mean": 33.332,
+          "p50": 33.335,
+          "p95": 33.925,
+          "p99": 35.66,
+          "max": 59.715
+        },
+        "rafIntervals": {
+          "count": 567,
+          "aboveBudget": 566,
+          "aboveBudgetPlusPointOne": 566,
+          "mean": 33.333,
+          "p50": 33.335,
+          "p95": 33.55,
+          "p99": 34.965,
+          "max": 59.94
+        },
+        "drawStartToSubmit": {
+          "count": 569,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.705,
+          "p50": 0.28,
+          "p95": 1.785,
+          "p99": 2.195,
+          "max": 4.73
+        },
+        "rafOutcomes": {
+          "mutation-hold": 1,
+          "submitted": 567
+        },
+        "submits": 569,
+        "replays": 507,
+        "overBudgetByObservedCondition": {
+          "mutation-hold": 1,
+          "no intervening blocked RAF": 566
+        },
+        "worst": [
+          {
+            "ms": 59.715,
+            "from": 59,
+            "to": 59,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 58.2,
+            "cpuUntilSubmit": 1.515,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 40.685,
+            "from": 59,
+            "to": 60,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": false,
+            "trigger": "mutation-release",
+            "ticket": 2,
+            "outcomes": {
+              "mutation-hold": 1
+            },
+            "holdIds": [
+              1
+            ],
+            "timeBeforeNextDraw": 38.41,
+            "cpuUntilSubmit": 2.275,
+            "receivedToDraw": 120.725
+          },
+          {
+            "ms": 37.45,
+            "from": 59,
+            "to": 59,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 32.72,
+            "cpuUntilSubmit": 4.73,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 36.76,
+            "from": 59,
+            "to": 59,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 35.23,
+            "cpuUntilSubmit": 1.53,
+            "receivedToDraw": null
+          }
+        ]
+      },
+      "raid": {
+        "submitIntervals": {
+          "count": 1216,
+          "aboveBudget": 1214,
+          "aboveBudgetPlusPointOne": 1214,
+          "mean": 34.485,
+          "p50": 33.295,
+          "p95": 35.32,
+          "p99": 39.345,
+          "max": 594.52
+        },
+        "rafIntervals": {
+          "count": 1230,
+          "aboveBudget": 1228,
+          "aboveBudgetPlusPointOne": 1228,
+          "mean": 34.065,
+          "p50": 33.335,
+          "p95": 35.275,
+          "p99": 38.195,
+          "max": 594.12
+        },
+        "drawStartToSubmit": {
+          "count": 1217,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.938,
+          "p50": 0.81,
+          "p95": 1.905,
+          "p99": 2.655,
+          "max": 4.815
+        },
+        "rafOutcomes": {
+          "stale-binding": 15,
+          "submitted": 1216
+        },
+        "submits": 1217,
+        "replays": 921,
+        "overBudgetByObservedCondition": {
+          "no intervening blocked RAF": 1210,
+          "stale-binding": 4
+        },
+        "worst": [
+          {
+            "ms": 594.52,
+            "from": 76,
+            "to": 77,
+            "startTime": 927.2999999996166,
+            "endTime": 928.0999999996159,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 591.38,
+            "cpuUntilSubmit": 3.14,
+            "receivedToDraw": 539.64
+          },
+          {
+            "ms": 326.73,
+            "from": 75,
+            "to": 76,
+            "startTime": 927.1499999996167,
+            "endTime": 927.2999999996166,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 323.445,
+            "cpuUntilSubmit": 3.285,
+            "receivedToDraw": 159
+          },
+          {
+            "ms": 234.51,
+            "from": 257,
+            "to": 259,
+            "startTime": 950.9499999995951,
+            "endTime": 951.1499999995949,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 8,
+            "outcomes": {
+              "stale-binding": 6,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 232.755,
+            "cpuUntilSubmit": 1.755,
+            "receivedToDraw": 57.48
+          },
+          {
+            "ms": 133.64,
+            "from": 287,
+            "to": 289,
+            "startTime": 956.7499999995898,
+            "endTime": 956.9499999995896,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 12,
+            "outcomes": {
+              "stale-binding": 3,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 131.205,
+            "cpuUntilSubmit": 2.435,
+            "receivedToDraw": 49.4
+          }
+        ]
+      },
+      "restOfNight": {
+        "submitIntervals": {
+          "count": 1390,
+          "aboveBudget": 1390,
+          "aboveBudgetPlusPointOne": 1390,
+          "mean": 33.335,
+          "p50": 33.33,
+          "p95": 34.455,
+          "p99": 35.36,
+          "max": 38.26
+        },
+        "rafIntervals": {
+          "count": 1389,
+          "aboveBudget": 1389,
+          "aboveBudgetPlusPointOne": 1389,
+          "mean": 33.333,
+          "p50": 33.33,
+          "p95": 34.43,
+          "p99": 35.34,
+          "max": 38.08
+        },
+        "drawStartToSubmit": {
+          "count": 1391,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.468,
+          "p50": 0.41,
+          "p95": 0.89,
+          "p99": 1.2,
+          "max": 3.85
+        },
+        "rafOutcomes": {
+          "submitted": 1390
+        },
+        "submits": 1391,
+        "replays": 1253,
+        "overBudgetByObservedCondition": {
+          "no intervening blocked RAF": 1390
+        },
+        "worst": [
+          {
+            "ms": 38.26,
+            "from": 469,
+            "to": 469,
+            "startTime": 1147.5927014155952,
+            "endTime": 1147.7831262202828,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 37.855,
+            "cpuUntilSubmit": 0.405,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 37.895,
+            "from": 467,
+            "to": 467,
+            "startTime": 1144.254526366767,
+            "endTime": 1144.4441760249701,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 37.525,
+            "cpuUntilSubmit": 0.37,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 37.24,
+            "from": 372,
+            "to": 372,
+            "startTime": 984.2519262691109,
+            "endTime": 984.4381005855171,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.945,
+            "cpuUntilSubmit": 0.295,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 36.885,
+            "from": 481,
+            "to": 481,
+            "startTime": 1166.4185009761422,
+            "endTime": 1166.6038757320016,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.635,
+            "cpuUntilSubmit": 0.25,
+            "receivedToDraw": null
+          }
+        ]
+      },
+      "lastFenceWaits": {
+        "count": 128,
+        "aboveBudget": 6,
+        "aboveBudgetPlusPointOne": 6,
+        "mean": 5.467,
+        "p50": 4.36,
+        "p95": 15.595,
+        "p99": 25.595,
+        "max": 28.52
+      },
+      "noAuthorityOrDrawFaults": true,
+      "drained": true,
+      "rawName": "cadence-one.nvidia.json",
+      "firstAbsenceSequence": 361,
+      "dawnSequence": 498,
+      "dawnTime": 1199.9999999994486,
+      "firstWaits": [
+        {
+          "packet": 77,
+          "resourcesWaitMs": 0.005,
+          "admissionToDrawMs": 517.08,
+          "endFrameReturnToSendStartMs": 10.525
+        },
+        {
+          "packet": 76,
+          "resourcesWaitMs": 0.01,
+          "admissionToDrawMs": 137.715,
+          "endFrameReturnToSendStartMs": 139.855
+        }
+      ]
+    },
+    {
+      "rawSha256": "0b81e812dc959f601640662c3d3cd92f367edd8a797d6eb2debe9a99049107e1",
+      "viewport": [
+        1024,
+        768
+      ],
+      "nvidia": "turing",
+      "start": {
+        "beforeContinueToFirstSubmitMs": 13673.355,
+        "beforeContinueToJointMs": 29506.205,
+        "firstToJointMs": 15832.85,
+        "firstSequence": 1,
+        "jointSequence": 58
+      },
+      "whole": {
+        "submitIntervals": {
+          "count": 3087,
+          "aboveBudget": 3085,
+          "aboveBudgetPlusPointOne": 3085,
+          "mean": 33.776,
+          "p50": 33.32,
+          "p95": 34.915,
+          "p99": 37.275,
+          "max": 527.255
+        },
+        "rafIntervals": {
+          "count": 3101,
+          "aboveBudget": 3099,
+          "aboveBudgetPlusPointOne": 3099,
+          "mean": 33.613,
+          "p50": 33.335,
+          "p95": 34.995,
+          "p99": 37.1,
+          "max": 525.505
+        },
+        "drawStartToSubmit": {
+          "count": 3088,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.729,
+          "p50": 0.545,
+          "p95": 1.71,
+          "p99": 2.57,
+          "max": 4.815
+        },
+        "rafOutcomes": {
+          "mutation-hold": 1,
+          "stale-binding": 15,
+          "submitted": 3086
+        },
+        "submits": 3088,
+        "replays": 2530,
+        "overBudgetByObservedCondition": {
+          "mutation-hold": 1,
+          "no intervening blocked RAF": 3080,
+          "stale-binding": 4
+        },
+        "worst": [
+          {
+            "ms": 527.255,
+            "from": 73,
+            "to": 74,
+            "startTime": 927.2999999996166,
+            "endTime": 928.0499999996159,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 522.97,
+            "cpuUntilSubmit": 4.285,
+            "receivedToDraw": 508.15
+          },
+          {
+            "ms": 288.955,
+            "from": 72,
+            "to": 73,
+            "startTime": 927.1499999996167,
+            "endTime": 927.2999999996166,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 286.235,
+            "cpuUntilSubmit": 2.72,
+            "receivedToDraw": 169.655
+          },
+          {
+            "ms": 203.14,
+            "from": 250,
+            "to": 252,
+            "startTime": 950.9499999995951,
+            "endTime": 951.1499999995949,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 8,
+            "outcomes": {
+              "stale-binding": 5,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 199.355,
+            "cpuUntilSubmit": 3.785,
+            "receivedToDraw": 49.28
+          },
+          {
+            "ms": 168.385,
+            "from": 294,
+            "to": 296,
+            "startTime": 959.6499999995872,
+            "endTime": 959.849999999587,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 16,
+            "outcomes": {
+              "stale-binding": 4
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 166.06,
+            "cpuUntilSubmit": 2.325,
+            "receivedToDraw": 51.52
+          }
+        ]
+      },
+      "startup": {
+        "submitIntervals": {
+          "count": 474,
+          "aboveBudget": 474,
+          "aboveBudgetPlusPointOne": 474,
+          "mean": 33.403,
+          "p50": 33.33,
+          "p95": 33.89,
+          "p99": 36.62,
+          "max": 69.665
+        },
+        "rafIntervals": {
+          "count": 473,
+          "aboveBudget": 473,
+          "aboveBudgetPlusPointOne": 473,
+          "mean": 33.404,
+          "p50": 33.335,
+          "p95": 33.55,
+          "p99": 35.745,
+          "max": 69.49
+        },
+        "drawStartToSubmit": {
+          "count": 475,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.836,
+          "p50": 0.915,
+          "p95": 1.87,
+          "p99": 2.31,
+          "max": 2.645
+        },
+        "rafOutcomes": {
+          "mutation-hold": 1,
+          "submitted": 473
+        },
+        "submits": 475,
+        "replays": 417,
+        "overBudgetByObservedCondition": {
+          "mutation-hold": 1,
+          "no intervening blocked RAF": 473
+        },
+        "worst": [
+          {
+            "ms": 69.665,
+            "from": 56,
+            "to": 56,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 67.74,
+            "cpuUntilSubmit": 1.925,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 41.215,
+            "from": 56,
+            "to": 57,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": false,
+            "trigger": "mutation-release",
+            "ticket": 2,
+            "outcomes": {
+              "mutation-hold": 1
+            },
+            "holdIds": [
+              1
+            ],
+            "timeBeforeNextDraw": 39.165,
+            "cpuUntilSubmit": 2.05,
+            "receivedToDraw": 114.78
+          },
+          {
+            "ms": 38.505,
+            "from": 56,
+            "to": 56,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.9,
+            "cpuUntilSubmit": 1.605,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 37.84,
+            "from": 56,
+            "to": 56,
+            "startTime": 927.0499999996168,
+            "endTime": 927.0499999996168,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": null,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.32,
+            "cpuUntilSubmit": 1.52,
+            "receivedToDraw": null
+          }
+        ]
+      },
+      "raid": {
+        "submitIntervals": {
+          "count": 1228,
+          "aboveBudget": 1226,
+          "aboveBudgetPlusPointOne": 1226,
+          "mean": 34.419,
+          "p50": 33.285,
+          "p95": 35.37,
+          "p99": 39.875,
+          "max": 527.255
+        },
+        "rafIntervals": {
+          "count": 1242,
+          "aboveBudget": 1240,
+          "aboveBudgetPlusPointOne": 1240,
+          "mean": 34.004,
+          "p50": 33.335,
+          "p95": 35.32,
+          "p99": 38.385,
+          "max": 525.505
+        },
+        "drawStartToSubmit": {
+          "count": 1229,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.963,
+          "p50": 0.805,
+          "p95": 2.03,
+          "p99": 2.905,
+          "max": 4.815
+        },
+        "rafOutcomes": {
+          "stale-binding": 15,
+          "submitted": 1228
+        },
+        "submits": 1229,
+        "replays": 936,
+        "overBudgetByObservedCondition": {
+          "no intervening blocked RAF": 1222,
+          "stale-binding": 4
+        },
+        "worst": [
+          {
+            "ms": 527.255,
+            "from": 73,
+            "to": 74,
+            "startTime": 927.2999999996166,
+            "endTime": 928.0499999996159,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 522.97,
+            "cpuUntilSubmit": 4.285,
+            "receivedToDraw": 508.15
+          },
+          {
+            "ms": 288.955,
+            "from": 72,
+            "to": 73,
+            "startTime": 927.1499999996167,
+            "endTime": 927.2999999996166,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 4,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 286.235,
+            "cpuUntilSubmit": 2.72,
+            "receivedToDraw": 169.655
+          },
+          {
+            "ms": 203.14,
+            "from": 250,
+            "to": 252,
+            "startTime": 950.9499999995951,
+            "endTime": 951.1499999995949,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 8,
+            "outcomes": {
+              "stale-binding": 5,
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 199.355,
+            "cpuUntilSubmit": 3.785,
+            "receivedToDraw": 49.28
+          },
+          {
+            "ms": 168.385,
+            "from": 294,
+            "to": 296,
+            "startTime": 959.6499999995872,
+            "endTime": 959.849999999587,
+            "replay": false,
+            "trigger": "raf",
+            "ticket": 16,
+            "outcomes": {
+              "stale-binding": 4
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 166.06,
+            "cpuUntilSubmit": 2.325,
+            "receivedToDraw": 51.52
+          }
+        ]
+      },
+      "restOfNight": {
+        "submitIntervals": {
+          "count": 1385,
+          "aboveBudget": 1385,
+          "aboveBudgetPlusPointOne": 1385,
+          "mean": 33.332,
+          "p50": 33.33,
+          "p95": 34.775,
+          "p99": 35.805,
+          "max": 39.5
+        },
+        "rafIntervals": {
+          "count": 1384,
+          "aboveBudget": 1384,
+          "aboveBudgetPlusPointOne": 1384,
+          "mean": 33.334,
+          "p50": 33.33,
+          "p95": 34.9,
+          "p99": 35.91,
+          "max": 39.545
+        },
+        "drawStartToSubmit": {
+          "count": 1386,
+          "aboveBudget": 0,
+          "aboveBudgetPlusPointOne": 0,
+          "mean": 0.488,
+          "p50": 0.41,
+          "p95": 0.93,
+          "p99": 1.38,
+          "max": 2.715
+        },
+        "rafOutcomes": {
+          "submitted": 1385
+        },
+        "submits": 1386,
+        "replays": 1177,
+        "overBudgetByObservedCondition": {
+          "no intervening blocked RAF": 1385
+        },
+        "worst": [
+          {
+            "ms": 39.5,
+            "from": 516,
+            "to": 516,
+            "startTime": 1149.6291003413767,
+            "endTime": 1149.8268249507514,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 39.1,
+            "cpuUntilSubmit": 0.4,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 37.63,
+            "from": 466,
+            "to": 466,
+            "startTime": 1094.296049804267,
+            "endTime": 1094.4848498530953,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 37.305,
+            "cpuUntilSubmit": 0.325,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 37.275,
+            "from": 517,
+            "to": 517,
+            "startTime": 1150.6320495601265,
+            "endTime": 1150.8192749019233,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {
+              "submitted": 1
+            },
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.95,
+            "cpuUntilSubmit": 0.325,
+            "receivedToDraw": null
+          },
+          {
+            "ms": 36.955,
+            "from": 469,
+            "to": 469,
+            "startTime": 1097.7957995601266,
+            "endTime": 1097.9814245601265,
+            "replay": true,
+            "trigger": "raf",
+            "ticket": 19,
+            "outcomes": {},
+            "holdIds": [],
+            "timeBeforeNextDraw": 36.66,
+            "cpuUntilSubmit": 0.295,
+            "receivedToDraw": null
+          }
+        ]
+      },
+      "lastFenceWaits": {
+        "count": 128,
+        "aboveBudget": 3,
+        "aboveBudgetPlusPointOne": 3,
+        "mean": 4.809,
+        "p50": 3.695,
+        "p95": 12.665,
+        "p99": 20.495,
+        "max": 27.57
+      },
+      "noAuthorityOrDrawFaults": true,
+      "drained": true,
+      "rawName": "cadence-two.nvidia.json",
+      "firstAbsenceSequence": 354,
+      "dawnSequence": 562,
+      "dawnTime": 1199.9999999994197,
+      "firstWaits": [
+        {
+          "packet": 74,
+          "resourcesWaitMs": 0.005,
+          "admissionToDrawMs": 486.785,
+          "endFrameReturnToSendStartMs": 0.3
+        },
+        {
+          "packet": 73,
+          "resourcesWaitMs": 0.01,
+          "admissionToDrawMs": 136.485,
+          "endFrameReturnToSendStartMs": 63.685
+        }
+      ]
+    }
+  ],
+  "resumeTrace": {
+    "browser": "Microsoft Edge 158.0.4370.61, headless, NVIDIA Turing for WebGPU in all three sessions.",
+    "scenario": "Three independent browser profiles with the same scheduled-opening save and joint frame at saved clock. The middle session alone used --disable-gpu-rasterization. The other flags and viewport matched the two full night recordings. OS and driver caches were uncontrolled.",
+    "window": "From the joint submit through the first submit 15 packet sequence numbers later. Replays are included. CDP returned all three captures without reported data loss.",
+    "timing": "Spans use the CDP monotonic clock. Listed offsets in worst are relative to the preceding submit mark. The two default runs each showed no intervening Draw callback before the callback that submits. The two late Draw callbacks took 5.589 and 4.703 ms from FireAnimationFrame entry to return.",
+    "finding": "With the default browser flags both maxima were replays of the same packet 74. Each overlapped a raster flush in CrGpuMain with much less recorded thread time than elapsed time. The next Viz BeginFrame then reached Draw. In the middle session Chromium raster flushes were absent, WebGPU still used NVIDIA, and the maximum was 100.394 ms. This isolates a rasterization-related contributor to this headless startup stall. It leaves the painted layer, wait mechanism and 60 Hz presentation open.",
+    "closeScope": "The first trace completed before the ordinary menu call. The game stayed open with saveAvailable false and the probe timed out waiting for a drain. The next two probes closed the browser after the trace. Drain evidence comes from the two complete runs through Dawn above.",
+    "runs": [
+      {
+        "tag": "resume-trace-one",
+        "traceHash": "ebfe946a3d24b203f86f9bcaf745e2f76ec943106abbb5b182e42991daf93766",
+        "spanMs": 2090.509,
+        "frameMarks": 39,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 23,
+        "maxRasterFlush": {
+          "atMs": 92.975,
+          "wallMs": 439.841,
+          "threadMs": 38.535
+        },
+        "worst": {
+          "ms": 543.159,
+          "from": 74,
+          "to": 74,
+          "longestRequest": {
+            "atMs": 90.765,
+            "wallMs": 442.088,
+            "threadMs": 40.646
+          },
+          "firstViz": {
+            "atMs": 537.373,
+            "wallMs": 0.15,
+            "threadMs": 0.133
+          },
+          "firstDrawRaf": {
+            "atMs": 537.609,
+            "wallMs": 5.589,
+            "threadMs": 5.016
+          },
+          "drawRafs": [
+            537.649
+          ]
+        },
+        "fullTraceLargestMs": 543.159,
+        "close": "Error: Timed out: Draw drain"
+      },
+      {
+        "tag": "resume-raster-control",
+        "traceHash": "966cf10dea40589be2649a0215e6ace1a7bf7cbbc733e9730610b1bc7aa044c2",
+        "spanMs": 1369.872,
+        "frameMarks": 40,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 0,
+        "maxRasterFlush": null,
+        "worst": {
+          "ms": 100.394,
+          "from": 74,
+          "to": 75,
+          "longestRequest": {
+            "atMs": 95.075,
+            "wallMs": 2.155,
+            "threadMs": 1.315
+          },
+          "firstViz": {
+            "atMs": 14.674,
+            "wallMs": 0.083,
+            "threadMs": 0.078
+          },
+          "firstDrawRaf": {
+            "atMs": 94.374,
+            "wallMs": 6.708,
+            "threadMs": 6.667
+          },
+          "drawRafs": [
+            94.417
+          ]
+        },
+        "fullTraceLargestMs": 100.394,
+        "close": "browser"
+      },
+      {
+        "tag": "resume-raster-repeat",
+        "traceHash": "d85723e05f641c6e7ab54d3e117e91b9bf6a36e7fbb6ffb61e4d13d930cb55b5",
+        "spanMs": 2169.055,
+        "frameMarks": 41,
+        "joint": 60,
+        "adapter": "turing",
+        "rasterFlushes": 24,
+        "maxRasterFlush": {
+          "atMs": 89.562,
+          "wallMs": 433.859,
+          "threadMs": 39.75
+        },
+        "worst": {
+          "ms": 575.783,
+          "from": 74,
+          "to": 74,
+          "longestRequest": {
+            "atMs": 87.922,
+            "wallMs": 435.538,
+            "threadMs": 41.418
+          },
+          "firstViz": {
+            "atMs": 570.839,
+            "wallMs": 0.101,
+            "threadMs": 0.088
+          },
+          "firstDrawRaf": {
+            "atMs": 571.117,
+            "wallMs": 4.703,
+            "threadMs": 4.664
+          },
+          "drawRafs": [
+            571.166
+          ]
+        },
+        "fullTraceLargestMs": 575.783,
+        "close": "browser"
+      }
+    ]
+  }
+}

@@ -1,0 +1,488 @@
+{
+  "baseline": "e0c076a59",
+  "size": [
+    832,
+    512
+  ],
+  "space": "sRGB byte RGB MAE, Rec.709 linear luminance",
+  "mask": "R>=250, G<=5, B>=250 on both masks, plus four axial neighbours. Rectangles refer to 832x512 frames.",
+  "subjects": {
+    "worker": {
+      "save": "desert-millet-harvest.json.gz",
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "pose": {
+        "position": [
+          -10.9,
+          19.628699493408202,
+          18.600000190734864
+        ],
+        "target": [
+          -14,
+          17.978699493408204,
+          13.800000190734863
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 109.39999999999947,
+        "elapsed": 19.39999999999992,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 340,
+        "top": 145,
+        "width": 190,
+        "height": 246
+      },
+      "stats": {
+        "subject": "worker",
+        "gl": 5529,
+        "gpu": 5657,
+        "common": 3861,
+        "interior": 3198,
+        "bounds": [
+          389,
+          194,
+          440,
+          354
+        ],
+        "worker-before": {
+          "mae": 57.358557431728165,
+          "p95": 102.33333333333333,
+          "Y": 0.008855407399653807,
+          "refY": 0.08812001298218931,
+          "draw": 65
+        },
+        "worker-after": {
+          "mae": 30.655722326454033,
+          "p95": 78.33333333333333,
+          "Y": 0.05831866897939758,
+          "refY": 0.08812001298218931,
+          "draw": 62
+        }
+      },
+      "evidence": {
+        "glMaterials": [
+          {
+            "name": "Actor eyelid original fur",
+            "roughness": 0.949999988079071,
+            "metalness": 0,
+            "flags": []
+          },
+          {
+            "name": "BakedMaterial.001",
+            "roughness": 1,
+            "metalness": 1,
+            "atlasWidth": 2048,
+            "flags": []
+          },
+          {
+            "name": "Kofi head continuous skin shading",
+            "roughness": 0.8199999928474426,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": []
+          },
+          {
+            "name": "Worker oral tissue",
+            "roughness": 0.75,
+            "metalness": 0,
+            "flags": []
+          }
+        ],
+        "gpuDraws": [
+          65,
+          62
+        ],
+        "errors": [
+          [],
+          []
+        ],
+        "cropStages": [
+          {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          }
+        ]
+      }
+    },
+    "crop": {
+      "save": "desert-millet-harvest.json.gz",
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "pose": {
+        "position": [
+          -10.9,
+          19.628699493408202,
+          18.6
+        ],
+        "target": [
+          -14,
+          17.978699493408204,
+          13.8
+        ],
+        "biome": "desierto",
+        "quality": "media",
+        "clock": 109.39999999999947,
+        "elapsed": 19.39999999999992,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 320,
+        "top": 150,
+        "width": 360,
+        "height": 245
+      },
+      "stats": {
+        "subject": "crop",
+        "gl": 6263,
+        "gpu": 5539,
+        "common": 5095,
+        "interior": 4002,
+        "bounds": [
+          353,
+          180,
+          642,
+          382
+        ],
+        "crop-before": {
+          "mae": 51.7936031984008,
+          "p95": 74.33333333333333,
+          "Y": 0.006564730624016654,
+          "refY": 0.07832492512850787,
+          "draw": 66
+        },
+        "crop-after": {
+          "mae": 8.934616025320674,
+          "p95": 23.666666666666668,
+          "Y": 0.06826192026272335,
+          "refY": 0.07832492512850787,
+          "draw": 62
+        }
+      },
+      "evidence": {
+        "glMaterials": [
+          {
+            "name": "atlas_1",
+            "roughness": 0.91,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": [
+              "blessingInstance",
+              "shader"
+            ]
+          },
+          {
+            "name": "atlas_1",
+            "roughness": 0.91,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": [
+              "blessingInstance",
+              "shader"
+            ]
+          }
+        ],
+        "gpuDraws": [
+          66,
+          62
+        ],
+        "errors": [
+          [],
+          []
+        ],
+        "cropStages": [
+          {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          },
+          {
+            "closed": false,
+            "ready": true,
+            "bridgeReady": true,
+            "confirmedPlants": 2,
+            "provisional": 0,
+            "provisionalHistorySaturated": false,
+            "plants": 2,
+            "batches": 2,
+            "activeStages": [
+              25,
+              29
+            ],
+            "activeBridges": [],
+            "failure": null
+          }
+        ]
+      }
+    },
+    "hyena": {
+      "save": "savanna-hyena-strike.json.gz",
+      "sha256": "b3ac17cfddb1fdf7a40cee1aa92ce81bdad54f284db26ba5dd8b84e2f06189f4",
+      "pose": {
+        "position": [
+          86.1,
+          9.368869972229003,
+          8.2390766620636
+        ],
+        "target": [
+          83,
+          7.718869972229004,
+          3.4390766620635986
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 496.6755832075921,
+        "elapsed": 1096.6755832072004,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "rect": {
+        "left": 340,
+        "top": 130,
+        "width": 240,
+        "height": 270
+      },
+      "stats": {
+        "subject": "hyena",
+        "gl": 16690,
+        "gpu": 16652,
+        "common": 16042,
+        "interior": 15162,
+        "bounds": [
+          393,
+          163,
+          531,
+          380
+        ],
+        "hyena-before": {
+          "mae": 24.589060370223805,
+          "p95": 65,
+          "Y": 0.0067119235565044665,
+          "refY": 0.030571643608143406,
+          "draw": 83
+        },
+        "hyena-after": {
+          "mae": 15.125379237567603,
+          "p95": 45,
+          "Y": 0.030085735468391384,
+          "refY": 0.030571643608143406,
+          "draw": 92
+        }
+      },
+      "evidence": {
+        "glMaterials": [
+          {
+            "name": "Material_0 muzzle repair authoring",
+            "roughness": 0.8500000238418579,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": [
+              "beastSurface",
+              "furLightingMask"
+            ]
+          },
+          {
+            "name": "Mane repairs muzzle repair authoring",
+            "roughness": 0.8999999761581421,
+            "metalness": 0,
+            "flags": [
+              "beastSurface",
+              "furLightingMask"
+            ]
+          },
+          {
+            "name": "Oral surfaces",
+            "roughness": 0.8500000238418579,
+            "metalness": 0,
+            "flags": [
+              "beastSurface",
+              "furLightingMask"
+            ]
+          },
+          {
+            "name": "Original fur eyelid atlas",
+            "roughness": 0.8500000238418579,
+            "metalness": 0,
+            "atlasWidth": 2048,
+            "flags": [
+              "beastSurface",
+              "furLightingMask"
+            ]
+          }
+        ],
+        "gpuDraws": [
+          83,
+          92
+        ],
+        "errors": [
+          [],
+          []
+        ],
+        "gpuFrames": [
+          {
+            "sequence": 83,
+            "clockElapsed": 1096.6755832072004,
+            "presentationElapsed": 1096.675537109375,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "352f2aea-d47f-4e43-9a10-b73ece586e3a/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 1096.6755832072004
+            },
+            "bindings": [
+              {
+                "nativeAnimalCrop": {
+                  "version": 1,
+                  "kind": 27,
+                  "worldBoundary": {
+                    "version": 1,
+                    "authorityEpoch": "352f2aea-d47f-4e43-9a10-b73ece586e3a/1",
+                    "nativeSession": 1,
+                    "ticket": 1,
+                    "effectiveTime": 1096.6755832072004
+                  },
+                  "sourceControlSequence": 3,
+                  "endTime": 1099.683916539292,
+                  "purpose": "center",
+                  "restore": {
+                    "attackId": 75,
+                    "clip": 1,
+                    "duration": 3.20833333209157,
+                    "remaining": 3.008333332091752,
+                    "requestedAt": 1096.6755832072004
+                  },
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "actorId": 36,
+                  "bodyId": 1,
+                  "targetId": 2,
+                  "centerId": 2,
+                  "requestSequence": 3,
+                  "radius": 0.9,
+                  "x": 83,
+                  "z": 3.4390766620635986,
+                  "phase": 24.71111636023194,
+                  "yaw": 3.141592653589793,
+                  "targetX": 83,
+                  "targetZ": 0,
+                  "centerX": 83,
+                  "centerZ": 0
+                },
+                "relativeTime": 0,
+                "semantic": "relative",
+                "epoch": 1096.6755832072004,
+                "executionEpoch": 1096.6755832072004,
+                "elapsed": 1096.6755832072004
+              }
+            ]
+          },
+          {
+            "sequence": 92,
+            "clockElapsed": 1096.6755832072004,
+            "presentationElapsed": 1096.675537109375,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "64851066-daeb-484b-9199-ea6160443d86/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 1096.6755832072004
+            },
+            "bindings": [
+              {
+                "nativeAnimalCrop": {
+                  "version": 1,
+                  "kind": 27,
+                  "worldBoundary": {
+                    "version": 1,
+                    "authorityEpoch": "64851066-daeb-484b-9199-ea6160443d86/1",
+                    "nativeSession": 1,
+                    "ticket": 1,
+                    "effectiveTime": 1096.6755832072004
+                  },
+                  "sourceControlSequence": 3,
+                  "endTime": 1099.683916539292,
+                  "purpose": "center",
+                  "restore": {
+                    "attackId": 75,
+                    "clip": 1,
+                    "duration": 3.20833333209157,
+                    "remaining": 3.008333332091752,
+                    "requestedAt": 1096.6755832072004
+                  },
+                  "clip": 1,
+                  "duration": 3.20833333209157,
+                  "actorId": 36,
+                  "bodyId": 1,
+                  "targetId": 2,
+                  "centerId": 2,
+                  "requestSequence": 3,
+                  "radius": 0.9,
+                  "x": 83,
+                  "z": 3.4390766620635986,
+                  "phase": 24.71111636023194,
+                  "yaw": 3.141592653589793,
+                  "targetX": 83,
+                  "targetZ": 0,
+                  "centerX": 83,
+                  "centerZ": 0
+                },
+                "relativeTime": 0,
+                "semantic": "relative",
+                "epoch": 1096.6755832072004,
+                "executionEpoch": 1096.6755832072004,
+                "elapsed": 1096.6755832072004
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

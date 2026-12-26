@@ -1,0 +1,356 @@
+{
+  "method": "Twelve independent Continue openings. 832×512 each, medium quality, same save, camera, field of view 42°, time of day 100 and identical elapsed per pair. Default approved WebGL and webgpu-worker / remote Draw / native worker lifecycle. Visual pause and hidden overlays. Captures via tools/experiments/capture_visual_parity.mjs; WebGPU waits for stable published horizon and far tree coverage (QA_REQUIRE_HORIZON and QA_REQUIRE_TREE_COVERAGE). Day comparison is distinct from moving water and from backdrops at dusk or night.",
+  "source": "3a35effed lineage; full daytime series before the subsequent Desert fog change; three shared WebGL rendering files pinned to dfe1b3b22 as in the original comparison.",
+  "metric": "RGB MAE of the three display channels in byte levels. P95 over individual channel errors. Pixel threshold percentages count a pixel if any channel exceeds 4, 12, 32 respectively. Linear-luminance MAE uses Rec.709 on linearized sRGB. Largest tile is the worst of the 16×16 nonoverlapping rectangular tiles of 52×32 pixels. Far coverage counts requested regional cells; neither count measures frames per second.",
+  "image": "day-six-20261204.webp",
+  "layout": {
+    "width": 832,
+    "height": 512,
+    "rowStride": 540,
+    "labelHeight": 28,
+    "columns": [
+      "WebGL",
+      "WebGPU",
+      "absolute difference times four, clamped to 255"
+    ]
+  },
+  "biomes": [
+    {
+      "biome": "Desierto",
+      "saveSHA256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+      "camera": [
+        76,
+        39.44037437438965,
+        37
+      ],
+      "target": [
+        60,
+        20.44037437438965,
+        0
+      ],
+      "time": 100,
+      "elapsed": 10.900000000000013,
+      "regions": 12,
+      "trees": 170,
+      "draws": [
+        196,
+        197
+      ],
+      "rgbMAE": 3.6081777719350963,
+      "linearLuminanceMAE": 0.009855342059820329,
+      "p95Channel": 20,
+      "pctPixelsOver4_12_32": [
+        23.814744215745193,
+        13.780564528245192,
+        6.956364558293269
+      ],
+      "largestTile": {
+        "left": 520,
+        "top": 0,
+        "width": 52,
+        "height": 32,
+        "mae": 41.110777243589745
+      },
+      "pngSHA256": [
+        "313fecdb1873dd24b6a0d4802f5b9042ab10b69ba0fece7afc6a3ccc57eda61b",
+        "9337692261756c84b32e9c56b66863bd264ec64fd21601c6754bb3d06be55e84"
+      ],
+      "save": "../saves/desierto-fases.json.gz",
+      "paused": [
+        "visual-comparison"
+      ],
+      "coverage": [
+        -72,
+        -72,
+        120,
+        72
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    },
+    {
+      "biome": "Sabana",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 100,
+      "elapsed": 612.8999999999783,
+      "regions": 25,
+      "trees": 170,
+      "draws": [
+        270,
+        271
+      ],
+      "rgbMAE": 2.6691425030048075,
+      "linearLuminanceMAE": 0.009638400679709256,
+      "p95Channel": 16,
+      "pctPixelsOver4_12_32": [
+        16.44920935997596,
+        9.34894268329327,
+        2.99072265625
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 352,
+        "width": 52,
+        "height": 32,
+        "mae": 36.54867788461539
+      },
+      "pngSHA256": [
+        "03af5fb078ef3f30e785c04386c6cfe717b1d6ccb335d0cfa611cf333c6925a7",
+        "b302c45d97dec38785271c02e2603ad32f0b1a362d3343c2692454ff10fe117e"
+      ],
+      "save": "../saves/sabana-fases.json.gz",
+      "paused": [
+        "qa-refuge-disk-cut",
+        "visual-comparison"
+      ],
+      "coverage": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    },
+    {
+      "biome": "Gran Río",
+      "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 100,
+      "elapsed": 370.4999999999774,
+      "regions": 25,
+      "trees": 170,
+      "draws": [
+        252,
+        253
+      ],
+      "rgbMAE": 3.279448680388622,
+      "linearLuminanceMAE": 0.00888351427338741,
+      "p95Channel": 18,
+      "pctPixelsOver4_12_32": [
+        24.526038536658653,
+        13.177959735576923,
+        3.1470665564903846
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 352,
+        "width": 52,
+        "height": 32,
+        "mae": 25.665665064102566
+      },
+      "pngSHA256": [
+        "dac115da8120db1403c2e3f6bfe8c103946973611023dbc5015969a6747d98d0",
+        "7cca0437e1a1eb7d0e775908218aad3e0181724371eeb1dc6225f1914be1d7f0"
+      ],
+      "save": "../saves/gran-rio.json.gz",
+      "paused": [
+        "visual-comparison"
+      ],
+      "coverage": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    },
+    {
+      "biome": "Manglares",
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "camera": [
+        76,
+        25.319999933242798,
+        37
+      ],
+      "target": [
+        60,
+        6.319999933242798,
+        0
+      ],
+      "time": 100,
+      "elapsed": 533.5000000000095,
+      "regions": 25,
+      "trees": 170,
+      "draws": [
+        217,
+        219
+      ],
+      "rgbMAE": 1.8732378054887822,
+      "linearLuminanceMAE": 0.005179553790873683,
+      "p95Channel": 12,
+      "pctPixelsOver4_12_32": [
+        13.124906099759615,
+        7.698176457331731,
+        1.995849609375
+      ],
+      "largestTile": {
+        "left": 780,
+        "top": 352,
+        "width": 52,
+        "height": 32,
+        "mae": 24.431490384615383
+      },
+      "pngSHA256": [
+        "03cd3d522e8af3aac349c12210c2b5e40c12eda918fd10908a486e575a6254ec",
+        "e58cc58002f3f5ba5ca32892caab58b61f79acdcaf20b7d00de2bd0b0b7b1101"
+      ],
+      "save": "../saves/manglares.json.gz",
+      "paused": [
+        "visual-comparison"
+      ],
+      "coverage": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    },
+    {
+      "biome": "Gran Cañón",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "camera": [
+        -27.935836791992188,
+        24.359999895095825,
+        115
+      ],
+      "target": [
+        -43.93583679199219,
+        5.359999895095825,
+        78
+      ],
+      "time": 100,
+      "elapsed": 366.9999999999766,
+      "regions": 25,
+      "trees": 168,
+      "draws": [
+        239,
+        243
+      ],
+      "rgbMAE": 3.656520745693109,
+      "linearLuminanceMAE": 0.00934991102138394,
+      "p95Channel": 16,
+      "pctPixelsOver4_12_32": [
+        28.329937274639423,
+        20.787869966947117,
+        1.171875
+      ],
+      "largestTile": {
+        "left": 728,
+        "top": 96,
+        "width": 52,
+        "height": 32,
+        "mae": 21.720552884615383
+      },
+      "pngSHA256": [
+        "3e6ffdc37b3213ae6615dde7306b6f04c3f733ad5238e538af88fa7d7fa0fcab",
+        "0eb3ca44c4c72fea17edd2b8999b3405496b597d13e250b5bf19ddcf6d663101"
+      ],
+      "save": "../saves/gran-canon.json.gz",
+      "paused": [
+        "visual-comparison"
+      ],
+      "coverage": [
+        -168,
+        24,
+        72,
+        264
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    },
+    {
+      "biome": "Volcanes",
+      "saveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "camera": [
+        76,
+        28.668869972229004,
+        37
+      ],
+      "target": [
+        60,
+        9.668869972229004,
+        0
+      ],
+      "time": 100,
+      "elapsed": 370.4999999999774,
+      "regions": 25,
+      "trees": 170,
+      "draws": [
+        239,
+        240
+      ],
+      "rgbMAE": 2.2033323630308495,
+      "linearLuminanceMAE": 0.0050243341381900255,
+      "p95Channel": 12,
+      "pctPixelsOver4_12_32": [
+        13.7939453125,
+        7.228205754206731,
+        2.2362342247596154
+      ],
+      "largestTile": {
+        "left": 728,
+        "top": 64,
+        "width": 52,
+        "height": 32,
+        "mae": 28.834535256410255
+      },
+      "pngSHA256": [
+        "9b980f74cf79a17f044f5b72b3b8bc04c50814c807fcb52c71138d328c345d86",
+        "0fb71828ee891fccc5411b24125d1491222eb4a96cdef9bb75b510735b580e58"
+      ],
+      "save": "../saves/volcanes.json.gz",
+      "paused": [
+        "visual-comparison"
+      ],
+      "coverage": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "lighting": {
+        "night": 0,
+        "sun": 3,
+        "ambient": 2
+      }
+    }
+  ]
+}

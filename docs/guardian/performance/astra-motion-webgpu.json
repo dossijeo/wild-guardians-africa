@@ -1,0 +1,52 @@
+{
+  "audit": "tools/guardian/audit-astra-motion.mjs",
+  "fixture": "gran-rio712-pressure-center-strike",
+  "browser": "Edge",
+  "channels": [
+    "movementPhase",
+    "strikeClipAge",
+    "running"
+  ],
+  "sampleOffsets": "ms from one published clock anchor",
+  "vendor": "nvidia",
+  "architecture": "turing",
+  "status": {
+    "closed": false,
+    "serial": 1,
+    "sequence": 2,
+    "elapsed": 452.49999999990166,
+    "count": 3
+  },
+  "route": "animal-22",
+  "strike": "animal-24",
+  "samples": [
+    {
+      "ms": 0,
+      "expected": [
+        29.79999894365045,
+        1.2999999523162842,
+        0
+      ],
+      "actual": [
+        29.799999237060547,
+        1.2999999523162842,
+        0
+      ]
+    },
+    {
+      "ms": 100,
+      "expected": [
+        29.899998842695087,
+        1.399999976158142,
+        0
+      ],
+      "actual": [
+        29.899999618530273,
+        1.399999976158142,
+        0
+      ]
+    }
+  ],
+  "hits": 8,
+  "errors": []
+}

@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-04",
+  "scenario": "Terminal Draw loss during wounded Home18 and at both sides of Home19 in Desert",
+  "baseline": "6d1fa9b69",
+  "baselineControls": [
+    {"cut": "Home18 in motion", "resumedWithoutReplacement": true, "advanceSeconds": 0.02},
+    {"cut": "Home18 at its endpoint, Home19 READY retained", "resumedWithoutReplacement": true, "advanceSeconds": 0.02},
+    {"cut": "Home19 committed, worker body removed", "resumedWithoutReplacement": true, "advanceSeconds": 0.02}
+  ],
+  "candidateControls": [
+    "The same encounter hold retains the confirmed world, route descriptor and native bindings across worker motion, Fall, GetUp and the two wounded refuge transitions.",
+    "A foreign hold, release before the fence, and release after a valid GPU receipt without the replacement resource port are rejected.",
+    "The moving Home18 keeps the worker body, GetUp exit age and the first resumed displacement. The arrival endpoint keeps its terminal relative age in the frame and picking.",
+    "Home19 cancels the prepared ticket in either teardown order, acquires one fresh ticket and preserves the exact endpoint. A second loss after this arrival retains the acquired absence in the same authority and requires its own presentation proof."
+  ],
+  "regression": {"passed": 99, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+  "hardwareBeforeHome19": {
+    "method": "Hosted in Edge with nativeWorkerLifecycle and dynamicPhysics selected. Loaded the checkpoint produced by Game and WASM during wounded Home18. The harness intercepted the real Home19 READY and destroyed the GPUDevice before acquisition.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "restoredHome18At": 18.759999999999813,
+    "clockAtLoss": 34.03999999999985,
+    "originalDraw": 128,
+    "cancelledHome19ReadyTicket": 3,
+    "replacementDraw": {"sequence": 1, "home18Ticket": 2, "body": 1, "terminalAge": 15.246840476989746},
+    "journal": {"base": 326, "through": 386},
+    "retry": {"readyTicket": 4, "acquiredTicket": 5, "absenceDraw": 2, "acquisitions": 1},
+    "drainedAt": 34.079999999999856,
+    "drawErrors": []
+  },
+  "hardwareAfterHome19": {
+    "method": "Hosted in Edge with nativeWorkerLifecycle and dynamicPhysics selected. Fixed camera, controlled advances and real GPUDevice destruction after the original Draw submitted the acquired absence.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "originalDraw": {"sequence": 395, "at": 34.01999999999985, "home19Ticket": 14, "retiredBody": 1, "retirementSequence": 16},
+    "replacementDraw": {"sequence": 1, "at": 34.01999999999985, "worldTicket": 14, "motionBindings": 0},
+    "journal": {"base": 781, "through": 826},
+    "drainedAt": 34.05999999999985,
+    "drawErrors": []
+  },
+  "earlierCapture": "The first READY-retained attempt stopped at 18.74 s, while preparing Home18, before inducing device loss. The successful READY-retained case therefore starts from an acquired Home18 checkpoint. The two hardware cuts are separate sessions.",
+  "home18AdmissionInvestigation": {
+    "scope": "Ordinary native worker lifecycle with the starting Desert fixture, the real Hosted and Draw Workers, and 20/40 ms test wakeups. The instrumented control stops after the first wounded Home18 submission, another 20 ms of simulation and Draw drain.",
+    "timeout": {
+      "rawSha256": "48aca10e78c1f1c7e128f52f6923343c4af392e88caf82c07da5cda18f4169fd",
+      "sourcePublication": 443,
+      "acknowledgedPublication": 443,
+      "elapsed": 18.739999999999814,
+      "fault": "Native resource preparation timed out",
+      "preparerAfterAbort": "Pipeline admission cancelled",
+      "readyCount": 0
+    },
+    "instrumentedControl": {
+      "checkoutHeadAtStart": "2f92b43bb",
+      "rawSha256": "d02812efec2d6e28b11aa8f088d54a9b9df0ad4b61ff5f5c58625b2a0e5f7172",
+      "sourcePublication": 443,
+      "appliedPublicationAtEntry": 370,
+      "surfaceEntryToSourceMs": 2530.3,
+      "sourceToRigReadyMs": 6.7,
+      "previousAdmissionForSameRigMs": 1335.3,
+      "homeTicketAdmissionMs": 2845.8,
+      "surfaceEntryToReadyMs": 6788.8,
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 269,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "routeAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "idleOwnerControl": {
+      "checkoutHeadAtStart": "6edfee7ba",
+      "rawSha256": "04750a5ed1b46430da8d1d72c6bda1bab2b282199ca92b2e1c50a677708a2efb",
+      "sourcePublication": 443,
+      "appliedPublicationAtEntry": 367,
+      "surfaceEntryToSourceMs": 2600.0,
+      "sourceToRigReadyMs": 6.8,
+      "ordinaryIdleAdmissionForSameRigMs": 1475.7,
+      "homeTicketAdmissionMs": 2902.6,
+      "surfaceEntryToReadyMs": 7051.9,
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 267,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "routeAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "limit": "Both timed controls completed within the deadline. The direct Idle mark identifies the previous admission of the same rig in the second control. The original timeout has no internal timing marks and its blocking operand remains unverified. These wall-clock intervals do not measure cadence."
+  },
+  "home18IdleAdmissionCancellation": {
+    "scope": "Ordinary native lifecycle in the same fixture. The roster cancels only the unpublished stationary Idle admission for a wounded worker when Home18 takes the rig's material lock. The already visible pose remains valid, and cancelling Home18 gives stationary Idle another opportunity to publish.",
+    "negativeControl": "With the previous roster and the earlier frame post held, the ordinary Idle entered admission and remained eligible to invoke the compiler after Home18 had locked the rig. The regression failed before changing either pose or ticket.",
+    "deterministicControls": [
+      "Cancelling Idle before compilation removes that compilation and leaves Home18's ticket valid. Cancelling Home18 admits the same worker's Idle again and allows a new Home18 preparation.",
+      "Cancelling Idle after the driver call has started prevents publication. Home18 waits for that call to settle before starting its own compile. Cancellation and retry keep the same actor and the same stationary root."
+    ],
+    "regression": {"passed": 251, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+    "hardware": {
+      "checkoutHeadAtStart": "3bfe87e2f",
+      "workerRosterBlob": "53dde8b6e612885eff87aa01d0d08257a9139b0f",
+      "rawSha256": "78b798e49442ed9cc18099b57200beafa24f940821d8093354eceff8c3584ea3",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "sourcePublication": 443,
+      "idleInstallStarted": true,
+      "idleSupersededBeforeCompile": true,
+      "sameRigCompileCallsBefore": {"color": 2, "shadow": 2},
+      "sameRigCompileCallsAfter": {"color": 1, "shadow": 1},
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 270,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "routeAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "limit": "This qualifies the eliminated Idle compiler calls and the acquired packet. CPU regression ran alongside the NVIDIA candidate, so there is no wall-time or cadence comparison. The blocking operand of the original timeout remains unverified."
+  }
+}

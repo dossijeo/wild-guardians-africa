@@ -10,7 +10,7 @@ test('sky atmosphere requires both explicit lab switches',()=>{
  assert.equal(skyAtmosphereEnabled('?visualLab=global-lighting&skyAtmosphere=clouds'),true);
 });
 test('native sky patch preserves the reviewed QA shader exactly',()=>{
- const qa=readFileSync('tools/experiments/qa-sky-cloud-latitude-subtle-20261022.mjs','utf8');const patch=qa.match(/const patch=`([\s\S]*?)`;/)[1];
+ const qa=readFileSync('tools/experiments/qa-sky-cloud-latitude-subtle-20261022.mjs','utf8').replaceAll('\r\n','\n');const patch=qa.match(/const patch=`([\s\S]*?)`;/)[1];
  const sample='vec3 base=pow(max(1.-exp(-max(readHDR(uv)';
  const expected=SKY_FRAGMENT.replace('base=applySaturation(base,uSkySaturation);',patch).replace(sample,'if(uSkyKind<.5)uv.y-=.025*smoothstep(.10,.50,uv.y); '+sample);
  assert.equal(patchSkyAtmosphere(SKY_FRAGMENT),expected);assert.equal(expected.split('texelFetch(').length,5);

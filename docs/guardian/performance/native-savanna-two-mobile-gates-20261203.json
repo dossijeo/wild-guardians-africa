@@ -1,0 +1,363 @@
+{
+  "checkedSource": "1fb50007f26f6d2b6c94478cc5847bf1a7575141",
+  "source": {
+    "path": "src/simulation/simulation-authority.js",
+    "sha256": "4a8c49a0b3e6511462080a6785b3a62c320239259b4415d3d0ad75955fb9c3a8"
+  },
+  "environment": "Edge headless on NVIDIA, public Continue and ordinary hosted WebGPU. A QA clock holds the save until Farm is submitted and then runs two ordinary 50 ms steps before GPUDevice.destroy. The capture checks graphics ownership and consequences. It does not measure cadence.",
+  "binaries": [
+    {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "641b05e0b97f8ef59671bdac15ddc4fd5049dcc37342346a18196c70dc75bcbe"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "f2d5530d08024286c65d655c89467c06c3b4a06a0bb63c2238a3320c366537d4"
+    }
+  ],
+  "harness": {
+    "input": {
+      "path": ".cache/home-gate-removal/two-motor-62-paid.save.json",
+      "sha256": "ccbc0000bd00833523ff0d8a3b95d6adf62a3b7ab94213fa6f503edab954a873"
+    },
+    "browser": {
+      "path": ".cache/home-gate-removal/savanna-two-motors-menu.mjs",
+      "sha256": "671b74febf809e60b5119245edfab0f4a74370a65d606b1197961b7eeac26e96"
+    },
+    "launcher": {
+      "path": ".cache/home-gate-removal/run-savanna-two-motors-menu.mjs",
+      "sha256": "680a53f9da357cb6a4fa9e2ce2490138dc327818655c7b48fccdce3726e73b45"
+    }
+  },
+  "cpu": {
+    "paidConstruction": [
+      {
+        "id": "two-gates-0-flank-0",
+        "value": true
+      },
+      {
+        "id": "two-gates-0-flank-1",
+        "value": true
+      },
+      {
+        "id": "two-gates-0",
+        "value": true
+      },
+      {
+        "id": "two-gates-1",
+        "value": true
+      }
+    ],
+    "elapsedAtIdle": 703.7999999998956,
+    "baseline": {
+      "path": ".cache/home-gate-removal/two-motor-baseline.tap",
+      "sha256": "0ca81e2fd4a74c9d72db7656fbc4b9f313ca09e8e0b72348b4f2292c4c206763"
+    },
+    "regression": {
+      "path": ".cache/home-gate-removal/two-motor-regression.tap",
+      "sha256": "c2c66e7970fc0a3828704232316a885053babf612b4730f27ff73015adc76efe"
+    },
+    "sourceTest": "tests/native-farm-raid-flight-savanna.test.js"
+  },
+  "hardware": {
+    "raw": {
+      "path": ".cache/home-gate-removal/two-motor-62-paid-nvidia.json",
+      "sha256": "546bed81455a4fae5b58757f989616481c08eb9f0d7c28c902565f5cfc84949c"
+    },
+    "cold": {
+      "at": 600.2999999999897,
+      "frame": 88,
+      "initial": [
+        {
+          "id": "structure-32",
+          "material": "zarzas",
+          "x": 64,
+          "opening": 0
+        },
+        {
+          "id": "structure-33",
+          "material": "empalizada",
+          "x": 62,
+          "opening": 0.33333333333303017
+        }
+      ]
+    },
+    "loss": {
+      "at": 600.3999999999896,
+      "age": 0.09999999403953552,
+      "body": 1,
+      "assignment": 3,
+      "motors": [
+        {
+          "id": 32,
+          "model": 1,
+          "vertices": 17415,
+          "opening": 0,
+          "elapsed": 600.3999999940293,
+          "startTime": 600.2999999999897,
+          "endTime": 632.4946986126174
+        },
+        {
+          "id": 33,
+          "model": 2,
+          "vertices": 6081,
+          "opening": 0.49999999999954525,
+          "elapsed": 600.3999999940293,
+          "startTime": 600.2999999999897,
+          "endTime": 632.4946986126174
+        }
+      ],
+      "world": {
+        "version": 1,
+        "authorityEpoch": "b6c3aa0b-b049-4d5d-823b-8c1c014666cf/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 600.2999999999897
+      }
+    },
+    "replacement": {
+      "hold": 48,
+      "base": 1,
+      "authorityFloor": 46,
+      "submitted": 1,
+      "activated": 46,
+      "oldCallbacksSettled": true,
+      "oldConsumerDrained": true
+    },
+    "crossings": [
+      {
+        "leg": "farm",
+        "gate": 33,
+        "body": 1,
+        "from": 13,
+        "to": 14,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "farm",
+        "gate": 32,
+        "body": 1,
+        "from": 22,
+        "to": 23,
+        "x": 64,
+        "z": 5.551103685208273e-17
+      },
+      {
+        "leg": "home",
+        "gate": 32,
+        "body": 1,
+        "from": 87,
+        "to": 88,
+        "x": 64,
+        "z": 5.55110368520828e-17
+      },
+      {
+        "leg": "home",
+        "gate": 33,
+        "body": 1,
+        "from": 94,
+        "to": 94,
+        "x": 62,
+        "z": 2.775559072110209e-17
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 33,
+        "body": 3,
+        "from": 352,
+        "to": 352,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 32,
+        "body": 3,
+        "from": 357,
+        "to": 357,
+        "x": 64,
+        "z": 5.5511036852082875e-17
+      }
+    ],
+    "hits": [
+      {
+        "attackId": "attack-66",
+        "targetId": "plant-5",
+        "simulationTime": 680.5999999999167
+      },
+      {
+        "attackId": "attack-70",
+        "targetId": "plant-7",
+        "simulationTime": 686.9499999999109
+      }
+    ],
+    "audioRequestCancellations": [
+      {
+        "path": "/assets/audio/419dd42ea4cf8a3aa5b8b5b62d8315a7ff49217b3061a61d071daf671fb78bf5.opus",
+        "error": "net::ERR_ABORTED"
+      }
+    ],
+    "terminal": {
+      "raidEndedAt": 707.2899999998924,
+      "goneAt": 707.2899999998924,
+      "absenceFrame": 348,
+      "idleFrame": 455,
+      "worker": "worker-21",
+      "hits": 0,
+      "publicMenuDrain": {
+        "disposed": true
+      }
+    }
+  },
+  "raidHomeBundleFollowup": {
+    "source": "6788429854c9f76197481938e3914e32f7bb3e5c",
+    "adapter": "NVIDIA",
+    "scope": "Fresh Edge, public Continue of the same two-gate Sabana 712 save with standalone WASM. The QA clock holds the save until Farm is submitted. The harness forces Draw loss after two 50 ms steps and then resumes the ordinary running clock. Home is a later raid flight across both gates, with a worker ticket and two motor tickets.",
+    "fixture": {
+      "path": ".cache/home-gate-removal/two-motor-62-paid.save.json",
+      "sha256": "ccbc0000bd00833523ff0d8a3b95d6adf62a3b7ab94213fa6f503edab954a873"
+    },
+    "receipts": {
+      "report": "3de69edcf3f493a8dbdb5fa307aa80a34c0c84825acd8b7059112db2056def54",
+      "launcher": "9ac457b8fdac4b6ce35b40695c1bf3ad7c3dec870825170c34a07a3c099fd084",
+      "browser": "0540e15305698e86a6cd6dd633237ed78f9b7dd0b380c90444c96705e46fb49f",
+      "standaloneWasm": "c26f2fbf9456f2a766c40cf49b772e07273ed2a4c277a21149f5105afe704c08"
+    },
+    "recovery": {
+      "saveAt": 600.2999999999897,
+      "lossAt": 600.3999999999896,
+      "replacementFrame": 1,
+      "bodies": [
+        1,
+        1
+      ],
+      "gateIds": [
+        32,
+        33
+      ],
+      "oldDrawRetirementTerminal": true
+    },
+    "home": {
+      "firstFrame": 83,
+      "firstFrameAt": 619.1499999999726,
+      "age": 0,
+      "body": 1,
+      "raidSpawnSequence": 62,
+      "preparedBoundary": 616.9999999999745,
+      "gateClocks": [
+        {
+          "gateId": 32,
+          "elapsed": 616.9999999999745
+        },
+        {
+          "gateId": 33,
+          "elapsed": 616.9999999999745
+        }
+      ],
+      "rigToTicketsMs": 1703.07,
+      "ticketMs": [
+        1512.84,
+        89.985,
+        94.36
+      ]
+    },
+    "crossings": [
+      {
+        "leg": "farm",
+        "gate": 33,
+        "body": 1,
+        "from": 20,
+        "to": 20,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "farm",
+        "gate": 32,
+        "body": 1,
+        "from": 32,
+        "to": 33,
+        "x": 64,
+        "z": 5.5511036852082697e-17
+      },
+      {
+        "leg": "home",
+        "gate": 32,
+        "body": 1,
+        "from": 109,
+        "to": 110,
+        "x": 64,
+        "z": 5.551103685208267e-17
+      },
+      {
+        "leg": "home",
+        "gate": 33,
+        "body": 1,
+        "from": 120,
+        "to": 120,
+        "x": 62,
+        "z": 2.775559072110223e-17
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 33,
+        "body": 3,
+        "from": 411,
+        "to": 411,
+        "x": 62,
+        "z": 0
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 32,
+        "body": 3,
+        "from": 418,
+        "to": 418,
+        "x": 64,
+        "z": 5.5511036852082715e-17
+      }
+    ],
+    "outcome": {
+      "hits": [
+        {
+          "attackId": "attack-66",
+          "targetId": "plant-5",
+          "at": 678.9499999999182
+        },
+        {
+          "attackId": "attack-70",
+          "targetId": "plant-7",
+          "at": 685.0499999999126
+        }
+      ],
+      "raidEnded": 705.589999999894,
+      "worker": "worker-21",
+      "workerState": "native-idle",
+      "workerHits": 0,
+      "finalAt": 742.2499999998606,
+      "drain": true,
+      "pageErrors": 0,
+      "workerErrors": 0,
+      "networkFailures": [
+        {
+          "kind": "audio",
+          "error": "net::ERR_ABORTED"
+        }
+      ]
+    },
+    "cpu": {
+      "admissionAndClock": 114,
+      "threeTicketOrder": [
+        "in-flight",
+        "worker",
+        "gate-1",
+        "terrain",
+        "gate-2"
+      ],
+      "exactContinueCase": "paid Savanna Zarzas and Palisade carry the same Farm and Home corridors through Continue (both reserved)",
+      "exactContinuePassed": 1
+    },
+    "limits": "This later-revision run qualifies participant ownership and all portal crossings on this save. The observed admission duration is a single sample. There is no paired wall-time claim, general startup reliability claim, or matching of the real-time event clock against the older revision."
+  }
+}

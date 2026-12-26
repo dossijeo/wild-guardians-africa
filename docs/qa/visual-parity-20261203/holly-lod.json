@@ -1,0 +1,236 @@
+{
+  "schema": 1,
+  "backend": "Edge NVIDIA WebGPU",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 78.02000000327826
+    }
+  },
+  "viewport": [
+    832,
+    512
+  ],
+  "biome": "manglares",
+  "save": "saves/manglares.json.gz",
+  "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "entry": "Continuar",
+  "hour": 100,
+  "elapsed": 533.5000000000095,
+  "startingCamera": {
+    "position": [
+      76,
+      25.319999933242798,
+      37
+    ],
+    "target": [
+      60,
+      6.319999933242798,
+      0
+    ],
+    "fov": 42
+  },
+  "targetClump": {
+    "position": [
+      45.21100616455078,
+      3.3259999752044678,
+      24.318603515625
+    ],
+    "chunk": "1,1",
+    "index": 1836,
+    "instanceCount": 4825
+  },
+  "transitions": [
+    {
+      "step": "approach-69",
+      "fov": 21.066861520916067,
+      "projectedPixels": 68.99999999999997,
+      "lod": "fronds",
+      "quality": "media",
+      "position": [
+        45.21100616455078,
+        3.3259999752044678,
+        24.318603515625
+      ],
+      "chunk": "1,1",
+      "index": 1836,
+      "geometryGeneration": 593,
+      "instanceCount": 4825,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "native",
+      "drawSequence": 33,
+      "sha256": "95fcc624dbbfc539504cb6dcc1cbf0402ef0502927e558aaaf426b575a6b9b92"
+    },
+    {
+      "step": "retreat-61",
+      "fov": 23.755614559059502,
+      "projectedPixels": 60.999999999999964,
+      "lod": "fronds",
+      "quality": "media",
+      "position": [
+        45.21100616455078,
+        3.3259999752044678,
+        24.318603515625
+      ],
+      "chunk": "1,1",
+      "index": 1836,
+      "geometryGeneration": 593,
+      "instanceCount": 4825,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "native",
+      "drawSequence": 35,
+      "sha256": "b4e52c79e92ebb3af112f4293e52188c5d634b262ae419cceebd11aa5f3461e5"
+    },
+    {
+      "step": "leave-59",
+      "fov": 24.53688131490073,
+      "projectedPixels": 58.99999999999998,
+      "lod": "crown",
+      "quality": "media",
+      "position": [
+        45.21100616455078,
+        3.3259999752044678,
+        24.318603515625
+      ],
+      "chunk": "1,1",
+      "index": 1836,
+      "geometryGeneration": 593,
+      "instanceCount": 4825,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "flat-atlas",
+      "drawSequence": 38,
+      "sha256": "4f28fd78bc3db8a7e29be594c389570591d6c2a02d5baf0201481180f08f36b0"
+    },
+    {
+      "step": "return-66",
+      "fov": 22.001574407243496,
+      "projectedPixels": 65.99999999999996,
+      "lod": "crown",
+      "quality": "media",
+      "position": [
+        45.21100616455078,
+        3.3259999752044678,
+        24.318603515625
+      ],
+      "chunk": "1,1",
+      "index": 1836,
+      "geometryGeneration": 593,
+      "instanceCount": 4825,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "flat-atlas",
+      "drawSequence": 41,
+      "sha256": "1b9f79cc9809e6053f9fbfbaa88f11c4d47c6163f13effdc44912ed481748cc9"
+    },
+    {
+      "step": "return-69",
+      "fov": 21.066861520916067,
+      "projectedPixels": 68.99999999999997,
+      "lod": "fronds",
+      "quality": "media",
+      "position": [
+        45.21100616455078,
+        3.3259999752044678,
+        24.318603515625
+      ],
+      "chunk": "1,1",
+      "index": 1836,
+      "geometryGeneration": 593,
+      "instanceCount": 4825,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "native",
+      "drawSequence": 44,
+      "sha256": "95fcc624dbbfc539504cb6dcc1cbf0402ef0502927e558aaaf426b575a6b9b92"
+    },
+    {
+      "step": "low-close",
+      "fov": 18.22250850291352,
+      "projectedPixels": 80.8694430315632,
+      "lod": "crown",
+      "quality": "baja",
+      "position": [
+        45.4033088684082,
+        3.3259999752044678,
+        25.20183753967285
+      ],
+      "chunk": "1,1",
+      "index": 1394,
+      "geometryGeneration": 1466,
+      "instanceCount": 3603,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "flat-atlas",
+      "drawSequence": 47,
+      "sha256": "cfffa06f041445caeb759bfb8e810b248fe1d4a44666e0d6289e5cefc7f5abdc"
+    },
+    {
+      "step": "low-far",
+      "fov": 25.209300749971675,
+      "projectedPixels": 57.999999999999964,
+      "lod": "crown",
+      "quality": "baja",
+      "position": [
+        45.4033088684082,
+        3.3259999752044678,
+        25.20183753967285
+      ],
+      "chunk": "1,1",
+      "index": 1394,
+      "geometryGeneration": 1466,
+      "instanceCount": 3603,
+      "commonClumpInputs": true,
+      "doubleNativeShadow": false,
+      "shadowMode": "flat-atlas",
+      "drawSequence": 49,
+      "sha256": "5b76879888217a580e51211e045d2c1610c147161ad8c5d163689a876168c0d3"
+    }
+  ],
+  "isolatedCrown": {
+    "reference": "approved WebGL shader",
+    "input": "Original sRGB day/night atlas",
+    "size": [
+      160,
+      160
+    ],
+    "metric": "mean absolute 8-bit RGB error on exactly the same nonzero clump pixels in all three images",
+    "colour": [
+      {
+        "phase": "day",
+        "matchedPixels": 795,
+        "maeBefore": 53.73878406708595,
+        "maeAfter": 0.0008385744234800838,
+        "images": {
+          "atlas-gl-day-published.png": "56048aa151884d6995f2565c37916873ebe96d793ad6706dfff2fb710a950ed6",
+          "atlas-gpu-day-base.png": "c820bd6e59bc8b829db2ad09c5f864b8ec1115946b3ce55db0d6198c765faa58",
+          "atlas-gpu-day-published.png": "4b0395d75ab4787f12ce5e0fbf7f046c1596701550ec61eca72eed4c0d3ee522"
+        }
+      },
+      {
+        "phase": "night",
+        "matchedPixels": 738,
+        "maeBefore": 35.44579945799458,
+        "maeAfter": 0,
+        "images": {
+          "atlas-gl-night-published.png": "85920f3b21ecc7deaa8c20e1394ac262a90ef1cd90b08cc8f2f1052396ce26ed",
+          "atlas-gpu-night-base.png": "fc6279c65a804cd12eff9bd194b496eb4d227af6be958523940ef0718903ea08",
+          "atlas-gpu-night-published.png": "8d1a725fcbd25e889402450c112d5f53e812bd0904f674b74ce1f825cb187bee"
+        }
+      }
+    ]
+  },
+  "drawnShadowPixelsCompared": false,
+  "errors": []
+}

@@ -1,0 +1,67 @@
+{
+  "baseRevision": "3a596ce97388a867f4fecb2812ab67f84b9b8051",
+  "scope": "A physical Continue run in the Desert with one acquired Idle22 and two installed, open gates. The harness delays only the first authentic structure preparation reply to Hosted. It delivers that reply after the device loss has been claimed. No command for that removal reaches the authority FIFO.",
+  "browser": "Edge with NVIDIA Turing and production Workers",
+  "beforeLoss": {
+    "authorityPublication": 129,
+    "authorityElapsed": 26.45000000000002,
+    "drawSequence": 38,
+    "worldTicket": 2,
+    "gateIds": [1000000, 1000001]
+  },
+  "loss": {
+    "preparedRequestId": 1,
+    "deviceLostReason": "destroyed",
+    "lateReadyResult": "Native structure preparation interrupted by recovery",
+    "holdId": 33
+  },
+  "replacement": {
+    "worldTicket": 2,
+    "gateIds": [1000000, 1000001],
+    "bodyId": 1,
+    "heldElapsed": 26.550000000000022,
+    "heldRelativeTime": 1.9499999284744263,
+    "firstDraw": 1,
+    "matchingFences": [1, 2],
+    "pickDraw": 3,
+    "pickedBeforeRelease": "worker-900011",
+    "resumedElapsed": 26.700000000000024,
+    "drained": true
+  },
+  "retry": {
+    "authorityPublication": 215,
+    "elapsed": 29.650000000000066,
+    "wallRemovedEvent": "event-29213",
+    "wallRemovedEvents": 1,
+    "removedGateId": 1000001,
+    "survivingGateId": 1000000,
+    "refund": 10,
+    "observedDraw": 34,
+    "worldTicket": 5
+  },
+  "cpu": {
+    "tests": [
+      "retained Idle22 gate removal Draw loss before READY",
+      "retained Idle22 gate removal Draw loss after READY",
+      "cancelling a queued gate removal preserves earlier steps and the other commands"
+    ],
+    "checks": ["both installed gates and original ledger at the hold", "exact old body and world in the replacement", "foreign finish rejected", "fence rejected before submit", "one refund after retry", "same body reaches Idle21"],
+    "regressionPassed": 193,
+    "productionBuildPassed": true
+  },
+  "openCut": {
+    "scope": "Loss after the removal has entered the authority FIFO and while its GPU fence is pending.",
+    "control": "The ordered removal published a rejection at sequence 151 and left the ledger, both gates and the worker unchanged. Recovery still rejected this cut.",
+    "elapsed": 24.499999999999993,
+    "worldTicket": 13,
+    "preparedTicket": 14
+  },
+  "sha256": {
+    "recovery-ready-loss-nvidia-final.json": "a591e528857cbb51b06eca898b284c926399ffa52c19729bc49219a8264374cf",
+    "recovery-before-fifo-focal.log": "ec0fa6690d4fbc6a9fbae27a6c0342eee2da735beea037b5f08fed6afba9962c",
+    "recovery-before-fifo-impact.log": "96010e6996d01565650e5d3443dfdbe89139859048e0e0fa57fdd8ebd722c40f",
+    "recovery-before-fifo-build.log": "759755482af4db082b36c8549b1cf38e08f7d7e78f98237374e1ae37589d7334",
+    "loss-with-ready-removal.tap": "86bf239563b91c08564325c4a22712f4b132748f84f0879e8ddb685ee892bfcc",
+    "loss-after-fifo-probe.log": "a9bd1c940ea4bcdd7eb54baf24fdd631bd88697b4105344900ca56d82471b422"
+  }
+}

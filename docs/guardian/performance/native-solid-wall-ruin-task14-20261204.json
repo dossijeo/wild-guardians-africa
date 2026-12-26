@@ -1,0 +1,377 @@
+{
+  "scope": "WebGPU automatic solid Zarzas collapse while retaining an acquired civil Task14, restored through Continue",
+  "branchBase": "aacc83dc99549818f85802acec5b9937fe8cf64f",
+  "adapter": "nvidia",
+  "map": {
+    "biome": "desierto",
+    "seed": 983,
+    "wall": "structure-749",
+    "worker": "worker-900011"
+  },
+  "input": {
+    "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "fixtureSha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922",
+    "procedure": [
+      "Set plant-900098 mature with manual watering, damage structure-749 once via hitStructure.",
+      "Restore via the native authority, acquire the ordinary harvest of plant-900098, then advance six batches of two 0.05 s steps from t42.35.",
+      "Use prepareWorkerCheckpoint and the approved native checkpoint, then open it through Continue with the clock paused until the restored Task14 is drawn."
+    ],
+    "saveSha256": "9b09b10c6b582acb4821fb7512799bf101b88a807c73415889fe140a2456ca6a",
+    "startTime": 42.95000000000103,
+    "restoredTask": "task-1000000",
+    "startPosition": [
+      -15.086367009232989,
+      0
+    ]
+  },
+  "runtime": {
+    "entry": "restored Task14",
+    "viewport": [
+      832,
+      512
+    ],
+    "backend": "webgpu-worker",
+    "draw": "remote",
+    "nativeWorkerLifecycle": true,
+    "threads": 0,
+    "standaloneSha256": "4e6034d262411f6afe0824344f7144fc871270c672437ea76c75476b999a35e3",
+    "standaloneRequests": 3,
+    "pthreadSha256": "102f6c9cfc96ab9439ef785690c36877aa196fad8cfe4fa84ec6f3bc34f98e3f",
+    "authoritySha256": "63fd739f2c6aee0c35ffea0c4831c528865e9cad5b2dc7a2fac1dfbf20a6edb5",
+    "intentStateSha256": "f48eee85260081b99b71a0aaeae95d3ba31b92def1cbc49bd1576df40eeb9125",
+    "finalAuthoritySha256": "30a3ca1bf0f9863c3b344d620c4bc932dc5dddf0246c0b2f00811506e2256c54",
+    "afterCaptureAuthorityChange": "Use a null sentinel for ordinary quiescence so it can bypass the recovery lookup for committed solid-wall ruins."
+  },
+  "ready": {
+    "template": {
+      "kind": "native-barrier-addition-reference",
+      "version": 8,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 43.7400000000011
+      },
+      "sourceControlSequence": 2,
+      "removal": {
+        "entityId": "structure-749",
+        "nativeIds": [
+          1
+        ],
+        "proxy": {
+          "x": 73.06666564941406,
+          "z": -12,
+          "halfX": 1.0666667222976685,
+          "halfZ": 0.2199999988079071,
+          "yaw": 0,
+          "passMask": 0
+        }
+      },
+      "collapse": {
+        "at": 43.7400000000011,
+        "end": 43.7500000000011,
+        "clockSequence": 51,
+        "previous": {
+          "version": 1,
+          "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 42.95000000000103
+        }
+      }
+    },
+    "preparedValid": true,
+    "visibleOriginal": true,
+    "visibleRuin": false,
+    "authorityCut": {
+      "id": "worker-900011",
+      "admission": "native-task",
+      "status": "walking",
+      "x": -15.766832990767087,
+      "z": 0,
+      "taskId": "task-1000000",
+      "current": true,
+      "execution": {
+        "arrived": false,
+        "at": 43.7400000000011,
+        "ref": {
+          "kind": "native-task-start-reference",
+          "version": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "taskId": 1000000,
+          "targetId": 900098,
+          "requestSequence": 1,
+          "requestedAt": 42.95000000000103,
+          "sourceControlSequence": 1,
+          "endTime": 46.0696391326817,
+          "sourceRequestHandle": {
+            "kind": "native-task-route-request-handle",
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 1
+          },
+          "expectedRouteHandle": {
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 3
+          },
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "nativeSession": 1,
+            "ticket": 2,
+            "effectiveTime": 42.95000000000103
+          }
+        },
+        "gateIds": []
+      }
+    },
+    "preparedDraw": {
+      "sequence": 50,
+      "old": false,
+      "ruin": true,
+      "sameRoot": true,
+      "stage": "zarzas_destruido>null",
+      "triangles": 3175
+    }
+  },
+  "firstSubmit": {
+    "sequence": 50,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 43.7500000000011
+    },
+    "clockElapsed": 43.7500000000011,
+    "trigger": "mutation-release",
+    "previous": {
+      "sequence": 49,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 42.95000000000103
+      },
+      "clockElapsed": 43.7400000000011,
+      "bindings": [
+        {
+          "nativeStart": {
+            "kind": "native-task-start-reference",
+            "version": 1,
+            "actorId": 900011,
+            "bodyId": 1,
+            "taskId": 1000000,
+            "targetId": 900098,
+            "requestSequence": 1,
+            "requestedAt": 42.95000000000103,
+            "sourceControlSequence": 1,
+            "endTime": 46.0696391326817,
+            "sourceRequestHandle": {
+              "kind": "native-task-route-request-handle",
+              "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 1
+            },
+            "expectedRouteHandle": {
+              "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 3
+            },
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 42.95000000000103
+            }
+          },
+          "relativeTime": 0.7899999618530273,
+          "semantic": "relative",
+          "epoch": 42.95000000000103,
+          "executionEpoch": 42.95000000000103,
+          "elapsed": 43.73999996185406
+        }
+      ]
+    },
+    "task": [
+      {
+        "nativeStart": {
+          "kind": "native-task-start-reference",
+          "version": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "taskId": 1000000,
+          "targetId": 900098,
+          "requestSequence": 1,
+          "requestedAt": 42.95000000000103,
+          "sourceControlSequence": 1,
+          "endTime": 46.0696391326817,
+          "sourceRequestHandle": {
+            "kind": "native-task-route-request-handle",
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 1
+          },
+          "expectedRouteHandle": {
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "session": 1,
+            "slot": 0,
+            "generation": 3
+          },
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+            "nativeSession": 1,
+            "ticket": 1,
+            "effectiveTime": 42.95000000000103
+          }
+        },
+        "relativeTime": 0.7999999523162842,
+        "semantic": "relative",
+        "epoch": 42.95000000000103,
+        "executionEpoch": 42.95000000000103,
+        "elapsed": 43.74999995231732
+      }
+    ]
+  },
+  "surfaceAdoption": {
+    "sequence": 118,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 43.7500000000011
+    },
+    "row": "ruined",
+    "group": true,
+    "sameMesh": true
+  },
+  "events": [
+    {
+      "id": "event-29210",
+      "type": "StructureRuined",
+      "targetId": "structure-749",
+      "structureKind": "wall",
+      "presentation": {
+        "x": 73.06666666666666,
+        "z": -12
+      },
+      "simulationTime": 43.7500000000011
+    }
+  ],
+  "checkpoint": {
+    "elapsed": 44.55000000000117,
+    "world": {
+      "version": 1,
+      "authorityEpoch": "d737ae98-9d3f-42b1-b22a-442fdc0e091c/1",
+      "nativeSession": 1,
+      "ticket": 3,
+      "effectiveTime": 43.7500000000011
+    },
+    "wallOwner": false,
+    "proxy": false
+  },
+  "picked": {
+    "entityId": "structure-749",
+    "hitPoint": {
+      "x": 72.52257393983514,
+      "y": 9.768539029864108,
+      "z": -11.620735240960773
+    },
+    "point": {
+      "x": 71.88824902899701,
+      "z": -12.250758224900446
+    },
+    "sequence": 147
+  },
+  "persisted": {
+    "elapsed": 44.55000000000117,
+    "status": "ruined",
+    "hp": 0,
+    "proxy": false,
+    "wallOwner": false,
+    "task": "task-1000000"
+  },
+  "drawDrained": true,
+  "errors": [],
+  "comparativeObservations": {
+    "coldOrdinaryHarvest": {
+      "at": 43.7400000000011,
+      "end": 43.7500000000011,
+      "worker": {
+        "id": "worker-900011",
+        "admission": "pending-resources",
+        "status": "waiting-task",
+        "x": -15.343073844909668,
+        "z": -0.29678818583488464,
+        "taskId": "task-1000000",
+        "current": false
+      },
+      "preparedWallPacket": false
+    },
+    "artificialClockSuspension": {
+      "hold": {
+        "elapsed": 42.45000000000099,
+        "sequence": 125
+      },
+      "publications": [
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 129
+        },
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 131
+        },
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 132
+        },
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 133
+        },
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 134
+        },
+        {
+          "elapsed": 42.500000000000995,
+          "sequence": 135
+        }
+      ],
+      "note": "Surface applied sequence 135, above requested sequence 129, while the projected task remained pending-resources. It timed out waiting for the task projection."
+    }
+  },
+  "open": [
+    "Live collapse while Task14 waits for acquisition or publication",
+    "Device loss at READY or GO with a moving worker",
+    "Other moving route families in hardware, routes with reserved gate crossings, actions, raids and simultaneous collapses"
+  ],
+  "regressions": {
+    "movingTask14": "Test failed on the preimage because StructureRuined bypassed the native prepared frame. The candidate completes the retained READY and keeps the exact Task14 binding and age.",
+    "ordinaryCentreQuiescence": "The occupied-gate centre ruin recovery after GO reproduced the collapse-property error on the preimage and passed with the null sentinel.",
+    "restoredTask25": "The two old direct removal calls now drive real prepare, acquire and release paths. All six Task25 wall controls pass on the preimage with the harness corrected.",
+    "focused": {
+      "passed": 49,
+      "failed": 0,
+      "files": [
+        "native-gate-removal-authority.test.js",
+        "native-barrier-quiescence.test.js",
+        "native-barrier-mutation-evidence.test.js",
+        "native-task-wall-handoff.test.js"
+      ]
+    }
+  }
+}

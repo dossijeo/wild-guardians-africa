@@ -1,0 +1,144 @@
+{
+  "baseline": "1d4af4350b54b57694b3e2746ad2af2003e5de67",
+  "scope": "A civil Stop12 acquired after paid wall Repair. Retire Draw with the next Task14 prepared and both the stopped body and repair still visible.",
+  "deterministic": {
+    "newCases": 3,
+    "retirementOrders": 2,
+    "idle21Peer": true,
+    "wallAndStoppedBodyRequired": true,
+    "subsequentMissingWallRejected": true,
+    "sameBodyForNewTaskAndOneWaterEvent": true,
+    "baseline": {
+      "failed": 3,
+      "sha256": "b9534fa9053969b453642ac2c25c79e9a06f635fd4e9c394d17c0c057f4d762d"
+    }
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "heldAt": 15.909999999999874,
+    "firstFrame": 1,
+    "retiredFloor": 548,
+    "stopTicket": 20,
+    "bodyId": 1,
+    "projection": {
+      "age": 0.03999999910593033,
+      "x": -12.288420677185059,
+      "z": 4.188914775848389,
+      "yaw": -1.8302966356277466,
+      "phase": 0.03999999910593033,
+      "runPhase": 23.25,
+      "walkPhase": 14.917945861816406,
+      "carryPhase": 9.5,
+      "arrived": 0
+    },
+    "wall": {
+      "id": "structure-749",
+      "origin": 15.749999999999877,
+      "age": 0.1599999964237213,
+      "ticket": 12,
+      "obstacle": 115,
+      "paymentId": "repair:task-1000000",
+      "coins": 10
+    },
+    "discardedTaskTicket": 21,
+    "recoveredTaskTicket": 23,
+    "resumedAt": 34.18000000000194,
+    "water": {
+      "targetId": "plant-1000001",
+      "actor": "worker-900011",
+      "at": 34.06000000000196
+    },
+    "balance": {
+      "n": "99985",
+      "d": "1"
+    },
+    "drains": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "raw": "native-desert-repaired-wall-stop12-loss-20261201-r8-extended.json",
+    "rawSha256": "bf3e8ffaf014f07b809b9ac4644d3d81be87b7595d1802a5f71e779f63d9e5c3"
+  },
+  "regression": {
+    "passed": 333,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "7a17aee3ca6917765915d5a40e05894cbeeb7c19d3f1632b59100824a2d9e918"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 110,
+    "sha256": "adc752cd79974689aaba3c38d1999bf627036d2226deca152fd06d8bfa72928b"
+  },
+  "nextCut": {
+    "preparedStopTicket": 18,
+    "at": 15.439999999999884,
+    "wallAge": 0.17999999999999616,
+    "error": "Error: Native intent production failed: Native resource preparer closed",
+    "sha256": "803a0d6351f1c6f09f12be79fc02e0c0eb1887af121565f503c80bf2a889f361",
+    "privatePrototype": {
+      "cancelled": true,
+      "route": {
+        "version": 2,
+        "members": [
+          {
+            "kind": 22,
+            "actorId": 900011
+          }
+        ],
+        "repairedWall": true
+      },
+      "sha256": "e2a440ea6db1494e7f3f0161c831dfaf73fea71bc941f5a13ea5c5bced8d425f"
+    }
+  },
+  "evidence": {
+    "attempts": [
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-extended.json",
+        "sha256": "83eb91a41630c03b57d6858aae9d5e57729eeafb4e74de6cef0aa6c4587b1add",
+        "elapsed": 16.099999999999874,
+        "result": "The harness reached Idle22 but stopped its virtual clock before issuing the crop input."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r2-extended.json",
+        "sha256": "2d9b36ea665d02dfde87e63586bcd4b7fe33ddf5eb348495f5fbd153e2d88157",
+        "elapsed": 16.149999999999874,
+        "result": "The harness reached Idle22 but stopped its virtual clock before issuing the crop input."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r3-extended.json",
+        "sha256": "48a3007dbc02e3f32244951fc8661b0bed682ce0306fd9461d93c10bed4ec4be",
+        "elapsed": 15.879999999999875,
+        "result": "Stop12 acquired and Task14 READY was held. The harness assertion omitted the expected separate crop debit."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r4-extended.json",
+        "sha256": "9d62bf17c919c6685bcca83a6636f073e32b8bfb3bebaf52bba14abc525c60d3",
+        "elapsed": 15.919999999999874,
+        "result": "The original authority client rejected grouped Stop12 before the replacement could present."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r5-extended.json",
+        "sha256": "c91ee4dc9ee734302ecb56217cb155b0b55cbcbfa58df0db2c43a61c69f890fa",
+        "elapsed": 15.939999999999873,
+        "result": "The replacement activated. The harness compared the original prepared stop selector to the recovered acquired selector."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r6-extended.json",
+        "sha256": "25d84fbe8f4857acd5319df51d8a575d2e6d2f03d38acd166088b50625af6ae9",
+        "elapsed": 18.370000000000243,
+        "result": "The replacement presented the stopped body and wall. The harness advanced only a fraction of the reacquired task route before its observation deadline."
+      },
+      {
+        "raw": "native-desert-repaired-wall-stop12-loss-20261201-r7-extended.json",
+        "sha256": "bae1bfff30bc6da8fb9d3695d64da6439104d7cec9957a2c9b336d4e2912a9a2",
+        "elapsed": 30.95000000000221,
+        "result": "The replacement reached the acquired watering action. The harness observation window ended before the action completed."
+      }
+    ],
+    "harnessSha256": "b3c00a7d7890eb27be74d8391ad149565660096658e81ed61d86b284fcfad883",
+    "saveSha256": "81dea82050877d506a566150ecf20eafe00a521534bd89837b11b31b80b4cdbf"
+  }
+}

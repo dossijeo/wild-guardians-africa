@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-03",
+  "checkoutRevision": "81adc21e4956fa064e4b9c0120349d4d5fdb7047",
+  "sourceRevision": "cab393d4fcfa8ff5542b13d94dd48fbf59128d63",
+  "scope": "Recovery after committed removal of one of two gates reserved by Farm23, before the old Draw submits the removal. Both cuts use an acquired Stop24.",
+  "tests": {
+    "passed": 54,
+    "failed": 0,
+    "sha256": "0155e3b780e15fd25acb4c153990d53a83e184ae9369fafb9214957645cfe7ee",
+    "command": "node --test --test-concurrency=1 tests/native-gate-removal-authority.test.js tests/native-route-control.test.js tests/native-terminal-farm-gate-recovery.test.js",
+    "negativeControls": ["Old world", "Missing surviving motor on the first frame", "Surviving motor absent from the latest ordinary frame before the fence", "Removed motor", "Another removal mechanism"]
+  },
+  "nvidia": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "seed": "983",
+    "saveSha256": "7a2bee4723d0921228df8cb0e954420c39bd0ddf4917cf4003a004640d1b76ba",
+    "effectiveTime": 10.399999999999991,
+    "oldWorldTicket": 4,
+    "removalTicket": 6,
+    "firstReplacementFrame": 1,
+    "ordinaryFrameBetweenFences": 3,
+    "fences": [1, 2],
+    "stoppedFarm": {"actorId": 900011, "bodyId": 1, "age": 0},
+    "picked": "worker-900011",
+    "readmission": {"ticket": 7, "bodyId": 1, "generation": 5},
+    "runs": [
+      {
+        "case": "remove opening gate",
+        "receiptSha256": "273ef20769dbe23a4d0335c68a806a2f09f9b2c37b89cd25da27a7490645cb21",
+        "harnessSha256": "be61cc48a120962da7b2681ce8ffddba4f899166444b9769a4159381c94dd9b5",
+        "removedGateId": 1000000,
+        "survivingGateId": 1000001,
+        "survivingOpeningAtRecovery": 0,
+        "oldFrame": 44,
+        "unsubmittedRemovalFrame": 45,
+        "holdId": 19,
+        "publicationBetweenFences": 109,
+        "idleObservedAt": 21.949999999999957,
+        "idleZ": 3.200000047683716,
+        "survivingGateOpenAfterCrossing": 1,
+        "refund": 10,
+        "saveableAtSequence": 421,
+        "drainedOnMenuExit": true
+      },
+      {
+        "case": "remove closed gate",
+        "receiptSha256": "f58b04ecb7e481baadcdd733a0674c35f63556ae7cc78ae01cadb9171d388bbc",
+        "harnessSha256": "1af59809c2ab7a9b924c80245c2e97f2fa05a3cea5f3894437f28fe7a0f3fd25",
+        "removedGateId": 1000001,
+        "survivingGateId": 1000000,
+        "survivingOpeningAtRecovery": 0.04915777966380119,
+        "oldFrame": 39,
+        "unsubmittedRemovalFrame": 40,
+        "holdId": 18,
+        "publicationBetweenFences": 108,
+        "idleObservedAt": 19.849999999999927,
+        "idleZ": 5.199846267700195,
+        "survivingGateOpenAfterCrossing": 1,
+        "refund": 10,
+        "saveableAtSequence": 360,
+        "drainedOnMenuExit": true
+      }
+    ]
+  },
+  "limits": ["The physical controls use Continue, one worker and two gates in Desierto.", "The worker reaches Idle after the surviving gate. Other simultaneous consumers and integrated cadence require their own qualification."]
+}

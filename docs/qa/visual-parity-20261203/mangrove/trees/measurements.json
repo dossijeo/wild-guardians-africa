@@ -1,0 +1,150 @@
+{
+  "measurement": "Mean absolute difference per 8-bit RGB channel; full canvas and horizontal strip y=[30,155), width 832. The strip includes ground, water and palms.",
+  "earlyAdmission": [
+    9,
+    19,
+    28,
+    38,
+    47,
+    57,
+    67,
+    74,
+    83,
+    91,
+    100,
+    108,
+    116,
+    125,
+    133
+  ],
+  "images": [
+    {
+      "phase": "day",
+      "clock": 100,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        229,
+        231
+      ],
+      "trees": {
+        "closed": false,
+        "sequence": 341,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": [
+        {
+          "label": "WebGL",
+          "full": 0,
+          "strip": 0
+        },
+        {
+          "label": "WebGPU antes",
+          "full": 23.38145251151843,
+          "strip": 40.34211858974359
+        },
+        {
+          "label": "WebGPU",
+          "full": 20.951499743339344,
+          "strip": 32.099041666666665
+        }
+      ]
+    },
+    {
+      "phase": "twilight",
+      "clock": 300.3,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        213,
+        214
+      ],
+      "trees": {
+        "closed": false,
+        "sequence": 307,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": [
+        {
+          "label": "WebGL",
+          "full": 0,
+          "strip": 0
+        },
+        {
+          "label": "WebGPU",
+          "full": 16.95525888296274,
+          "strip": 25.18276923076923
+        }
+      ]
+    },
+    {
+      "phase": "night",
+      "clock": 400,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        213,
+        215
+      ],
+      "trees": {
+        "closed": false,
+        "sequence": 338,
+        "revision": 3,
+        "wanted": 170,
+        "offered": 170,
+        "deferred": 0,
+        "pending": null,
+        "pendingPhase": null,
+        "pendingAgeMs": null,
+        "swaps": 168,
+        "nonresident": 147,
+        "modes": {
+          "near": 15,
+          "transition": 27,
+          "far": 288,
+          "fallback": 0
+        }
+      },
+      "errors": [],
+      "metrics": [
+        {
+          "label": "WebGL",
+          "full": 0,
+          "strip": 0
+        },
+        {
+          "label": "WebGPU",
+          "full": 11.196477645482773,
+          "strip": 15.224945512820513
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "scene": "Gran Río, calidad media, partida pausada abierta mediante Continuar; cámara y FOV 36 fijos.",
+  "panels": "Columna izquierda WebGL, derecha WebGPU. Filas: control diurno con máscara nativa cruda; producto diurno; producto nocturno.",
+  "regionMask": {
+    "chunks": 25,
+    "samples": 30625,
+    "alphaChangedFromRaw": 3368,
+    "differentFromReference": 0
+  },
+  "rows": [
+    {
+      "hour": 100,
+      "rawControl": true,
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "eye": [
+          96.58567560930943,
+          11.296212420829583,
+          10.738062103141568
+        ],
+        "look": [
+          90.29283780465471,
+          8.599979560558223,
+          6.369031051570784
+        ]
+      },
+      "pixels": [
+        832,
+        512
+      ],
+      "glAnchors": 418,
+      "gpuAnchors": 105,
+      "matched": 105,
+      "meanAbsoluteRgb8": 23.868195362580128,
+      "commonInteriorGrassPixels": 15625,
+      "grassMeanAbsoluteRgb8": 9.272213333333333,
+      "rawRgbSha256": [
+        "81d841572d8922e78b7bbb052b87fd3b57fba1a29d83f3414ffd6237d7421405",
+        "c4f9c362f7015a2bacef409ed8c62d520f8adc0a65f25d513737f48bb5bd4ddc"
+      ],
+      "resident": 25,
+      "visible": 9,
+      "submits": [
+        59,
+        64
+      ]
+    },
+    {
+      "hour": 100,
+      "rawControl": false,
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "eye": [
+          96.58567560930943,
+          11.296212420829583,
+          10.738062103141568
+        ],
+        "look": [
+          90.29283780465471,
+          8.599979560558223,
+          6.369031051570784
+        ]
+      },
+      "pixels": [
+        832,
+        512
+      ],
+      "glAnchors": 418,
+      "gpuAnchors": 418,
+      "matched": 418,
+      "meanAbsoluteRgb8": 12.935235439202724,
+      "commonInteriorGrassPixels": 27140,
+      "grassMeanAbsoluteRgb8": 9.299140260378286,
+      "rawRgbSha256": [
+        "81d841572d8922e78b7bbb052b87fd3b57fba1a29d83f3414ffd6237d7421405",
+        "33dd1bddc6b5c5f3a6acacd14d3cc2f3ccf960618e67b8b9e558decab3705902"
+      ],
+      "resident": 25,
+      "visible": 9,
+      "submits": [
+        58,
+        63
+      ]
+    },
+    {
+      "hour": 400,
+      "rawControl": false,
+      "save": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "eye": [
+          96.58567560930943,
+          11.296212420829583,
+          10.738062103141568
+        ],
+        "look": [
+          90.29283780465471,
+          8.599979560558223,
+          6.369031051570784
+        ]
+      },
+      "pixels": [
+        832,
+        512
+      ],
+      "glAnchors": 418,
+      "gpuAnchors": 418,
+      "matched": 418,
+      "meanAbsoluteRgb8": 6.216830522586138,
+      "commonInteriorGrassPixels": 27140,
+      "grassMeanAbsoluteRgb8": 3.706951608941292,
+      "rawRgbSha256": [
+        "82614ac5e9446e203e17c3e306abb8f3435de54c0bf6530ed3785a611e108049",
+        "2e08147fa973b1e4127c1d3c1fb38e42220a9773d74064660f9a3ce7c1eb18be"
+      ],
+      "resident": 25,
+      "visible": 9,
+      "submits": [
+        59,
+        64
+      ]
+    }
+  ]
+}

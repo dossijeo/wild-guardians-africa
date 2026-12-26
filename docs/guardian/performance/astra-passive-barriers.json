@@ -1,0 +1,36 @@
+{
+  "base": "d52e8409df1ab3880d4d00cc70f2361c800d2d14",
+  "command": "node tools/guardian/audit-astra-motion.mjs --barriers",
+  "evidence": [
+    {
+      "walls": 0,
+      "sceneSequence": 30,
+      "sequence": 2,
+      "elapsed": 0,
+      "generation": 30,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    {
+      "walls": 13,
+      "sceneSequence": 253,
+      "sequence": 45,
+      "elapsed": 1.0000000000000007,
+      "generation": 144,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    {
+      "walls": 12,
+      "sceneSequence": 275,
+      "sequence": 274,
+      "elapsed": 2.050000000000001,
+      "generation": 154,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    }
+  ],
+  "target": "structure-8",
+  "refund": 10,
+  "errors": []
+}

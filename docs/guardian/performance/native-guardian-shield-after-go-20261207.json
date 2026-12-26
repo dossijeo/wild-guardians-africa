@@ -1,0 +1,384 @@
+{
+  "preimage": "b3b41e5f9af9c6cc08e0300b6117cec9e604123e",
+  "scenario": "Sabana 714, Continuar with Hosted and ordinary remote Draw. A CPU checkpoint saved an acquired crop Strike27. Each run set the remaining Shield life to 0.85 s and submitted Guardian Attack through the runtime before activating the clock. Draw destroyed its actual device immediately after receiving GO or after the first actual submit for that GO. One post-submit run withheld the caused receipt, while the other let the receipt reach Hosted.",
+  "fixtureSha256": "218708a9c558b0f36d52df6457a358bc8bb300742ab3856d19a562c98fd90613",
+  "wasmSha256": {
+    "standalone": "3b4bce94b4f335ab749edd60cc5374ce964bf4ed95940229f914f17431e78076",
+    "threaded": "0f73eade8e0fbc9aeedf7fcb502167521edf6bd315d569720de62fb2d943e016"
+  },
+  "baseline": {
+    "cut": "after-go",
+    "expiryElapsed": 1008.9499999996099,
+    "firstReplacementElapsed": 1008.9999999996098,
+    "excessSimulationSeconds": 0.049999999999954525
+  },
+  "reports": [
+    {
+      "cut": "after-go",
+      "submittedBeforeLoss": false,
+      "fixtureTiming": {
+        "originalRemaining": 0.7000000000002067,
+        "adjustedRemaining": 0.85,
+        "attackRemaining": 1.341666705161515
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "c2ae6336-bda8-482f-b188-837fad60d3a1/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9399999996099
+      },
+      "expiry": {
+        "version": 1,
+        "authorityEpoch": "c2ae6336-bda8-482f-b188-837fad60d3a1/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9499999996099
+      },
+      "originalAtLoss": {
+        "sequence": 82,
+        "elapsed": 1008.8999999996099,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "c2ae6336-bda8-482f-b188-837fad60d3a1/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 1008.0999999996106
+        },
+        "bindings": []
+      },
+      "replacement": {
+        "sequence": 1,
+        "elapsed": 1008.9499999996099,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "c2ae6336-bda8-482f-b188-837fad60d3a1/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 1008.9499999996099
+        },
+        "bindings": [],
+        "holdId": 34,
+        "actor": 21,
+        "body": 1,
+        "phase": "falling",
+        "quota": 3,
+        "root": [
+          86.79111323073643,
+          6.741475582122803,
+          -8.058938713954102,
+          0,
+          0.6829197605465899,
+          0,
+          0.7304933953534339,
+          1,
+          1,
+          1
+        ],
+        "boneCount": 23
+      },
+      "guardianHit": {
+        "id": "event-45",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-21",
+        "species": "hyena",
+        "damage": 28,
+        "health": 28,
+        "presentation": {
+          "x": 86.05667877197266,
+          "y": 7.641475582122803,
+          "z": -7.198361396789551,
+          "elapsed": 1008.0999999996106,
+          "cueAt": 1008.3399999996107,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 84.05667877197266,
+            "y": 8.641475582122803,
+            "z": -5.198361396789551
+          }
+        },
+        "simulationTime": 1008.0999999996106
+      },
+      "successor": {
+        "sequence": 49,
+        "elapsed": 1020.6499999995992,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "c2ae6336-bda8-482f-b188-837fad60d3a1/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 1020.6499999995992
+        },
+        "bindings": [
+          {
+            "kind": 26,
+            "bodyId": 1,
+            "age": 0
+          }
+        ]
+      },
+      "checks": {
+        "singleExpiryPreparation": true,
+        "uniqueGuardianHit": true,
+        "quotaAtExpiryPreserved": true,
+        "shieldAbsentAfterRecovery": true,
+        "errors": []
+      }
+    },
+    {
+      "cut": "after-submit-withheld",
+      "submittedBeforeLoss": true,
+      "ackWithheld": true,
+      "fixtureTiming": {
+        "originalRemaining": 0.7000000000002067,
+        "adjustedRemaining": 0.85,
+        "attackRemaining": 1.341666705161515
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "aa7870f5-9a8e-4ccc-af66-c67e3fc32484/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9399999996099
+      },
+      "expiry": {
+        "version": 1,
+        "authorityEpoch": "aa7870f5-9a8e-4ccc-af66-c67e3fc32484/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9499999996099
+      },
+      "originalAtLoss": {
+        "sequence": 75,
+        "elapsed": 1008.9499999996099,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "aa7870f5-9a8e-4ccc-af66-c67e3fc32484/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 1008.9499999996099
+        },
+        "bindings": []
+      },
+      "replacement": {
+        "sequence": 1,
+        "elapsed": 1008.9499999996099,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "aa7870f5-9a8e-4ccc-af66-c67e3fc32484/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 1008.9499999996099
+        },
+        "bindings": [],
+        "holdId": 34,
+        "actor": 21,
+        "body": 1,
+        "phase": "falling",
+        "quota": 3,
+        "root": [
+          86.79111323073643,
+          6.741475582122803,
+          -8.058938713954102,
+          0,
+          0.6829197605465899,
+          0,
+          0.7304933953534339,
+          1,
+          1,
+          1
+        ],
+        "boneCount": 23
+      },
+      "guardianHit": {
+        "id": "event-45",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-21",
+        "species": "hyena",
+        "damage": 28,
+        "health": 28,
+        "presentation": {
+          "x": 86.05667877197266,
+          "y": 7.641475582122803,
+          "z": -7.198361396789551,
+          "elapsed": 1008.0999999996106,
+          "cueAt": 1008.3399999996107,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 84.05667877197266,
+            "y": 8.641475582122803,
+            "z": -5.198361396789551
+          }
+        },
+        "simulationTime": 1008.0999999996106
+      },
+      "successor": {
+        "sequence": 52,
+        "elapsed": 1019.8499999996,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "aa7870f5-9a8e-4ccc-af66-c67e3fc32484/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 1019.8499999996
+        },
+        "bindings": [
+          {
+            "kind": 26,
+            "bodyId": 1,
+            "age": 0
+          }
+        ]
+      },
+      "checks": {
+        "singleExpiryPreparation": true,
+        "uniqueGuardianHit": true,
+        "quotaAtExpiryPreserved": true,
+        "shieldAbsentAfterRecovery": true,
+        "errors": []
+      }
+    },
+    {
+      "cut": "after-submit",
+      "submittedBeforeLoss": true,
+      "ackWithheld": false,
+      "fixtureTiming": {
+        "originalRemaining": 0.7000000000002067,
+        "adjustedRemaining": 0.85,
+        "attackRemaining": 1.341666705161515
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "prepared": {
+        "version": 1,
+        "authorityEpoch": "83e0c307-f99b-4575-9e83-bb3d8218411c/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9399999996099
+      },
+      "expiry": {
+        "version": 1,
+        "authorityEpoch": "83e0c307-f99b-4575-9e83-bb3d8218411c/1",
+        "nativeSession": 1,
+        "ticket": 3,
+        "effectiveTime": 1008.9499999996099
+      },
+      "originalAtLoss": {
+        "sequence": 69,
+        "elapsed": 1008.9499999996099,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "83e0c307-f99b-4575-9e83-bb3d8218411c/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 1008.9499999996099
+        },
+        "bindings": []
+      },
+      "replacement": {
+        "sequence": 1,
+        "elapsed": 1009.0499999996098,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "83e0c307-f99b-4575-9e83-bb3d8218411c/1",
+          "nativeSession": 1,
+          "ticket": 3,
+          "effectiveTime": 1008.9499999996099
+        },
+        "bindings": [],
+        "holdId": 33,
+        "actor": 21,
+        "body": 1,
+        "phase": "falling",
+        "quota": 3,
+        "root": [
+          86.81001311817212,
+          6.741475582122803,
+          -8.142898405342311,
+          0,
+          0.6829197605465899,
+          0,
+          0.7304933953534339,
+          1,
+          1,
+          1
+        ],
+        "boneCount": 23
+      },
+      "guardianHit": {
+        "id": "event-45",
+        "type": "GuardianMagicHit",
+        "targetId": "animal-21",
+        "species": "hyena",
+        "damage": 28,
+        "health": 28,
+        "presentation": {
+          "x": 86.05667877197266,
+          "y": 7.641475582122803,
+          "z": -7.198361396789551,
+          "elapsed": 1008.0999999996106,
+          "cueAt": 1008.3399999996107,
+          "direction": {
+            "x": 0.6666666666666666,
+            "y": -0.3333333333333333,
+            "z": -0.6666666666666666
+          },
+          "origin": {
+            "x": 84.05667877197266,
+            "y": 8.641475582122803,
+            "z": -5.198361396789551
+          }
+        },
+        "simulationTime": 1008.0999999996106
+      },
+      "successor": {
+        "sequence": 52,
+        "elapsed": 1020.1999999995996,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "83e0c307-f99b-4575-9e83-bb3d8218411c/1",
+          "nativeSession": 1,
+          "ticket": 5,
+          "effectiveTime": 1020.1999999995996
+        },
+        "bindings": [
+          {
+            "kind": 26,
+            "bodyId": 1,
+            "age": 0
+          }
+        ]
+      },
+      "checks": {
+        "singleExpiryPreparation": true,
+        "uniqueGuardianHit": true,
+        "quotaAtExpiryPreserved": true,
+        "shieldAbsentAfterRecovery": true,
+        "errors": []
+      }
+    }
+  ],
+  "checks": {
+    "cpuTestsPassed": 269,
+    "productionWorkerBuild": true
+  },
+  "scope": "Standalone WASM was used for the NVIDIA trials. No cadence or explicit Draw drain qualification is claimed."
+}

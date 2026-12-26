@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BALANCE} from '../src/simulation/balance.js';
-import {spellCardStatus,spellCardsMarkup,refreshSpellCards} from '../src/ui/spell-cards.js';
+import {spellCardStatus,spellPanel} from '../src/ui/spell-cards.js';
 import * as Game from '../src/simulation/game.js';
 import {translate} from '../public/i18n/catalog.js';
 
@@ -35,11 +35,11 @@ test('shield cooldown starts on cast and pauses freeze it; agricultural powers h
   assert.equal(spellCardStatus(farm,growth).disabled,false);
 });
 
-test('native markup retains symbols, current unlocks, cooldown details and translations',()=>{
-  const markup=spellCardsMarkup(ready(),i=>`<svg data-original="${i}"></svg>`);
-  assert.equal((markup.match(/ disabled/g)||[]).length,1);
-  assert.equal((markup.match(/data-original=/g)||[]).length,3);
-  assert.equal((markup.match(/una planta · sin recarga/g)||[]).length,2);
+test('Wild UI retains the four original spell symbols, details and translations',()=>{
+  const {cards}=spellPanel(ready());
+  assert.equal(cards.filter(c=>c.disabled).length,2);
+  assert.deepEqual(cards.map(c=>c.image),[0,1,2,3].map(i=>'/content/spell-'+i+'.svg'));
+  assert.equal(cards.filter(c=>c.detail.includes('una planta · sin recarga')).length,2);
   for(const [es,en] of [['Disponible desde la noche 1','Available from night 1'],['Disponible desde el día 1','Available from day 1'],['Recargando','Cooling down'],['No disponible ahora','Unavailable now'],['una planta · sin recarga','one plant · no cooldown']]){
     assert.equal(translate(es,'es'),es);
     assert.equal(translate(es,'en'),en);
@@ -47,27 +47,28 @@ test('native markup retains symbols, current unlocks, cooldown details and trans
 });
 
 test('spell panel explains per-plant and terrain targeting in both languages',()=>{
-  const hint='Crecimiento y Multiplicar: toca una planta. Escudo: toca el terreno. Cada aplicación mantiene la selección diez segundos.';
-  assert.ok(spellCardsMarkup(ready(),()=>'<svg></svg>').includes(hint));
+  const hint='Crecimiento y Multiplicar: toca una planta. Escudo: toca el terreno. Ataque: toca una bestia activa. Cada aplicación mantiene la selección diez segundos.';
+  assert.ok(spellPanel(ready()).body.includes(hint));
   assert.equal(translate(hint,'es'),hint);
-  assert.equal(translate(hint,'en'),'Growth and Multiply: tap a plant. Shield: tap the ground. Each cast keeps selection active for ten seconds.');
+  assert.equal(translate(hint,'en'),'Growth and Multiply: tap a plant. Shield: tap the ground. Attack: touch an active beast. Each cast keeps selection active for ten seconds.');
 });
 
-test('stable refresh preserves translated text, nodes and scroll while shield status changes',()=>{
-  const s=ready(),label={dataset:{source:'Disponible desde la noche 1'},textContent:'Available from night 1',hidden:false},number={textContent:''},values=new Map([['--cd','0%']]),ring={style:{getPropertyValue:k=>values.get(k),setProperty:(k,v)=>values.set(k,v)}},button={dataset:{spell:'shield'},disabled:true,querySelector:k=>({'.spell-status':label,'.cooldown-number':number,'.spell-cooldown':ring}[k])},root={scrollTop:117,querySelectorAll:()=>[button]};
-  for(let i=0;i<100;i++)refreshSpellCards(root,s);
-  assert.equal(label.textContent,'Available from night 1');
-  assert.equal(root.scrollTop,117);
-  assert.equal(button.disabled,true);
-  s.time=300;refreshSpellCards(root,s);
-  assert.equal(button.disabled,false);
-  assert.equal(label.hidden,true);
-  assert.equal(root.scrollTop,117);
-  s.cooldowns.shield=89.00000000000006;refreshSpellCards(root,s);
-  assert.equal(number.textContent,'89');
-  s.cooldowns.shield=44.2;refreshSpellCards(root,s);
-  assert.equal(label.textContent,'Recargando');
-  assert.equal(number.textContent,'45');
-  assert.equal(label.hidden,false);
-  assert.equal(root.scrollTop,117);
+test('the shield keeps its control identity through unlock, cast and recharge',()=>{
+  const s=ready(),calls=[],read=()=>spellPanel(s,(...args)=>calls.push(args)).cards.find(c=>c.id==='spell-shield');
+  assert.equal(read().disabled,true);
+  s.time=300;
+  assert.equal(read().disabled,false);
+  read().action(.25);
+  assert.deepEqual(calls,[['shield',.25]]);
+  s.cooldowns.shield=89.00000000000006;
+  assert.equal(read().detail,'89 s');
+  s.cooldowns.shield=44.2;
+  assert.equal(read().detail,'45 s');
+  assert.equal(read().disabled,true);
+});
+
+test('Attack card follows the gesture and ignores old cooldowns',()=>{
+ const s=ready();s.day=2;s.raid={animals:[]};const spec=BALANCE.spells.find(spec=>spec.id==='attack');
+ s.cooldowns.attack=12;s.guardianAttackStartedAt=s.elapsed;assert.equal(spellCardStatus(s,spec).disabled,true);assert.equal(spellCardStatus(s,spec).label,'Terminando el ataque');
+ s.elapsed+=1.74;assert.equal(spellCardStatus(s,spec).disabled,false);
 });

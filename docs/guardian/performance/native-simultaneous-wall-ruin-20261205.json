@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-05",
+  "scope": "Desierto 983. Dos muros sólidos de Zarzas terminan el colapso en el mismo subpaso de un turno civil.",
+  "base": "a07db165783fe9f95a763b782515afe51eaf9b5b",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "ownersInGameOrder": ["structure-749", "structure-774"],
+  "before": "Los dos hechos llegaban a 43,10 s sin un ticket de geometría. El checkpoint rechazaba el cambio de mundo. El control que solo quitaba la exclusión terminaba con una proyección obsoleta.",
+  "insideSubstep": {
+    "eventTime": 43.1,
+    "clockThroughAtBothEvents": 43.09,
+    "liveProxiesAtFirstEvent": [false, true],
+    "liveProxiesAtSecondEvent": [false, false],
+    "worldReceiptsAfterSubstep": 1,
+    "receipt": ".cache/a6-pending-wall-ruin/simultaneous-wall-order.tap"
+  },
+  "nativeRejections": {
+    "duplicateProxy": -2,
+    "secondReservation": -4,
+    "outOfOrderOwner": -2,
+    "wrongEnd": -2,
+    "genericCommit": -1,
+    "cancelAfterFirstOwner": 0,
+    "repeatFirstOwner": -2,
+    "worldSnapshotBetweenOwners": -1,
+    "receipt": ".cache/a6-pending-wall-ruin/simultaneous-wall-negative.tap"
+  },
+  "nvidia": {
+    "readyLoss": {
+      "abandonedTicket": 9,
+      "firstReplacementFrame": 1,
+      "firstReplacementAt": 60.34,
+      "firstReplacementTicket": 8,
+      "ruinFrame": 3,
+      "ruinAt": 60.35,
+      "ruinTicket": 10,
+      "drainedAtFrame": 38,
+      "receipt": ".cache/a6-pending-wall-ruin/simultaneous-wall-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacementFrame": 1,
+      "ruinAt": 60.35,
+      "ruinTicket": 9,
+      "ruinTrianglesPerWall": [3175, 3175],
+      "receipt": ".cache/a6-pending-wall-ruin/simultaneous-wall-go-browser.json"
+    },
+    "both": "Dos hechos en orden, sin cuerpo trabajador activo, checkpoint sin los dos propietarios y Draw drenado."
+  },
+  "standaloneSHA256": "54157329fea40d4baa8bdd9b71be72dcc96dfedbf8c4f684daabaf61d99172c7",
+  "threadedSHA256": "b31548288e2b0380e2b368ad4391ccfeee3ca353ac4b17509cba84c22f352fd7",
+  "validation": {
+    "passed": 312,
+    "failed": 0,
+    "skipped": 0,
+    "webgpuBuild": "passed",
+    "apiAdditions": ["spatial_solid_wall_ruin_batch_stage", "spatial_solid_wall_ruin_batch_consume"],
+    "threadedRuntime": "Edge arrancó el módulo publicado con memoria compartida y un pthread. Ambos nuevos puntos de entrada rechazaron peticiones incompletas."
+  },
+  "limits": "El lote cubre muros rígidos no articulados en el subpaso civil existente. La coincidencia con otra clase de mutación queda abierta."
+}

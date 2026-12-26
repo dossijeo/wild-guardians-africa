@@ -10,8 +10,13 @@ const manifest=JSON.parse(readFileSync(new URL('../content/manifests/gate-frames
 function navFor(gate){const nav=Object.create(Navigation.prototype);nav.field={blocked:()=>false,slope:()=>0};nav.obstacles=[gate];nav.propsAt=()=>[];nav.walkCache=new Map();nav.segmentCache=new Map();return nav;}
 const gate=(material,yaw=0,baseScaleX=1)=>({kind:'wall',id:'gate',gate:true,material,yaw,baseScaleX,x:0,z:0});
 test('Gate frames retain original mesh hashes and the height of all four exported bodies',()=>{
-  for(const [path,hash] of Object.entries(manifest.sources))assert.equal(createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex'),hash);
-  assert.equal(createHash('sha256').update(readFileSync(new URL('../src/world/gate-frames-native.js',import.meta.url))).digest('hex'),manifest.moduleSha256);
+  const sha=(path)=>{
+    const bytes=readFileSync(new URL('../'+path,import.meta.url));
+    const content=/\.(js|json)$/.test(path)?bytes.toString('utf8').replaceAll('\r\n','\n'):bytes;
+    return createHash('sha256').update(content).digest('hex');
+  };
+  for(const [path,hash] of Object.entries(manifest.sources))assert.equal(sha(path),hash,path);
+  assert.equal(sha('src/world/gate-frames-native.js'),manifest.moduleSha256);
   assert.ok(gateBodyHeight>=1.7&&gateBodyHeight<1.70001);
   assert.deepEqual(Object.keys(nativeGateFrames),['zarzas','empalizada','adobe','piedra','reforzado']);
 });

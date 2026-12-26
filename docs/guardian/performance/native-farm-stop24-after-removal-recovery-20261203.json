@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "13296fc0fb24130b6e5417fdb05cc9daef005d21",
+  "testedCommit": "cab393d4fcfa8ff5542b13d94dd48fbf59128d63",
+  "scope": "Terminal Draw loss before the first removal submission, with an acquired Stop24 and an acquired gate removal.",
+  "tests": {
+    "baseline": {"failed": 2, "sha256": "d3da28293d60aae537ce99c3970a20e63fecfef09f1d345ee04e7562ba351903"},
+    "impact": {"passed": 52, "failed": 0, "sha256": "07954f4e047c2be25968092d3d06708050e931165a4ca030fa604ac3e4c5fc63"},
+    "relatedRemovalCuts": {"passed": 7, "failed": 0, "outsideFilter": 68, "sha256": "96c16482ea9e67780c4375eedad920ad2caccf79be6ad00346c15266aae8f96c"},
+    "productionBuild": {"passed": true, "profile": "webgpu-worker with native worker lifecycle", "sha256": "21a417af707651c522b1da4830f62a62bf417c6937527af8a58fd506cf66b9cf"}
+  },
+  "nvidia": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "seed": "983",
+    "saveSha256": "117cc45101d1f88f4fae43ffc1f095c01cbfcd648d8cdf0e2c3a1ce6a460b665",
+    "harnessSha256": "7c84b0cf7434ea3bda8670a8c74f0ca931caf833bf152e7e34e34685dfd755bc",
+    "receiptSha256": "1edf193402c01179615e2709b8f640d9b34c1f9d1bc03a6c2e96499834a45c16",
+    "effectiveTime": 10.399999999999991,
+    "oldWorldTicket": 4,
+    "oldFrame": 39,
+    "acquiredRemovalTicket": 6,
+    "unsubmittedRemovalFrame": 40,
+    "removal": {"event": "event-29208", "entityId": "structure-1000000", "mechanism": 1, "nativeIds": [116, 117, 118], "refund": 10},
+    "holdId": 19,
+    "replacementFences": [1, 2],
+    "firstReplacementFrame": 1,
+    "ordinaryFrameBetweenFences": 3,
+    "publicationBetweenFences": 111,
+    "stoppedFarm": {"actorId": 900011, "bodyId": 1, "age": 0, "motorCount": 0},
+    "picked": "worker-900011",
+    "readmission": {"ticket": 7, "bodyId": 1, "generation": 5},
+    "crossed": {"at": 15.049999999999892, "workerZ": 7.080113390795605, "gateExists": false},
+    "saveableAtSequence": 257,
+    "drainedOnMenuExit": true
+  },
+  "limits": ["Physical loss covers one worker and one removed gate in Desierto.", "The deterministic tests exercise loss before and after releasing the command FIFO.", "Integrated cadence remains unqualified."]
+}

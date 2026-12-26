@@ -1,0 +1,174 @@
+{
+  "method": "Continue, medium, 832 x 512. Columns WebGL approved, ordinary WebGPU before, ordinary WebGPU with regional ground. RGB8 MAE versus WebGL over all pixels and a fixed mask identifying the WebGL daytime regional ground. Other visible components may differ across renderers.",
+  "groundPixels": 39544,
+  "rows": [
+    {
+      "phase": "day",
+      "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "pose": {
+        "position": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "target": [
+          60,
+          6.319999933242798,
+          0
+        ],
+        "y": 3.319999933242798,
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 533.5000000000095,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 35,
+      "drawAfter": 38,
+      "firstDraw": 36,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 23.939076741536457,
+        "ground": 46.496080315597816
+      },
+      "after": {
+        "image": 22.16496863731971,
+        "ground": 37.43742834985501
+      },
+      "pngSha256": [
+        "42712c7e2aef491fada32619eda5a3d20ae5613ced774ca3ebcbc66d140c7504",
+        "6037fd3eac6c8c9a8ec6229d12102e4f321687f6edcc1a32a77eb2b3bc29f361",
+        "f7aac99da2f112dbe6a797d6ab8ef3e0467cabf79e1c30c9e17e5f5209a70ce7"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "pose": {
+        "position": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "target": [
+          60,
+          6.319999933242798,
+          0
+        ],
+        "y": 3.319999933242798,
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 533.5000000000095,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 36,
+      "drawAfter": 35,
+      "firstDraw": 33,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 16.870814396784855,
+        "ground": 22.315901274529637
+      },
+      "after": {
+        "image": 16.91724884815705,
+        "ground": 26.61791085036078
+      },
+      "pngSha256": [
+        "49b2b9c9455da137ec92e0358fb020321d5bf8d28cd2fb61d2d2f5e6cb11ebb2",
+        "1ac55419d212575d8348553a77f46a206d8c8fbbb6de42eaff3b1886175515b4",
+        "5378a258ce43c29845195396f3839fc5a7358e7b55a78757e47a9fe78cbef812"
+      ]
+    },
+    {
+      "phase": "night",
+      "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "pose": {
+        "position": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "target": [
+          60,
+          6.319999933242798,
+          0
+        ],
+        "y": 3.319999933242798,
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 533.5000000000095,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 38,
+      "drawAfter": 38,
+      "firstDraw": 36,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 10.99416723006811,
+        "ground": 14.720505428552162
+      },
+      "after": {
+        "image": 10.498766776842949,
+        "ground": 13.66384280801133
+      },
+      "pngSha256": [
+        "198dc58069b0abb37654f852753e996605cb5cd5a572c152215ab589e45eacf7",
+        "cdf307a96abf5c2386f5960117dbd9780881c57a136f93382bc9fff76bcfd80a",
+        "235063c1f7739dfecb7558f936fc76a931037e9e1a6ee35a2b4d48ada80adcaf"
+      ]
+    }
+  ]
+}

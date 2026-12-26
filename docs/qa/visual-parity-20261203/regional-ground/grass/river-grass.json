@@ -1,0 +1,206 @@
+{
+  "save": "../../saves/gran-rio.json.gz",
+  "size": [
+    832,
+    512
+  ],
+  "interior": "Both grass ID masks over center plus four cardinal neighbours; RGB8, then Rec.709 linear luminance",
+  "runs": {
+    "day": {
+      "gl": 77483,
+      "gpu": 38455,
+      "intersection": 34277,
+      "interior": 15624,
+      "mae": [
+        36.499765318313706,
+        9.270779996586448
+      ],
+      "Y": [
+        0.06519532360512166,
+        0.007047422657843202,
+        0.06499960304506666
+      ],
+      "anchors": {
+        "gl": 418,
+        "gpu": 105,
+        "common": 105
+      },
+      "glStatus": {
+        "ready": true,
+        "near": 3906,
+        "far": 5301
+      },
+      "gpuStatus": {
+        "ready": true,
+        "visible": [
+          "1,0",
+          "2,0",
+          "2,-1",
+          "3,0",
+          "2,1",
+          "3,-1",
+          "1,1",
+          "3,1",
+          "1,-1"
+        ],
+        "chunks": 25,
+        "pending": 0,
+        "generating": 0
+      },
+      "draws": [
+        {
+          "frame": {
+            "sequence": 77,
+            "terrainGeneration": 25,
+            "selectableGeneration": 343,
+            "cameraVersion": 46,
+            "viewportVersion": 1
+          },
+          "sequence": 59
+        },
+        {
+          "frame": {
+            "sequence": 92,
+            "terrainGeneration": 25,
+            "selectableGeneration": 390,
+            "cameraVersion": 47,
+            "viewportVersion": 1
+          },
+          "sequence": 65
+        },
+        {
+          "frame": {
+            "sequence": 106,
+            "terrainGeneration": 25,
+            "selectableGeneration": 421,
+            "cameraVersion": 48,
+            "viewportVersion": 1
+          },
+          "sequence": 71
+        }
+      ]
+    },
+    "night": {
+      "gl": 77483,
+      "gpu": 38455,
+      "intersection": 34277,
+      "interior": 15624,
+      "mae": [
+        29.00226147806793,
+        3.896100017067759
+      ],
+      "Y": [
+        0.036428341213551145,
+        0.0031296436972647946,
+        0.036605461986661994
+      ],
+      "anchors": {
+        "gl": 418,
+        "gpu": 105,
+        "common": 105
+      },
+      "glStatus": {
+        "ready": true,
+        "near": 3906,
+        "far": 5301
+      },
+      "gpuStatus": {
+        "ready": true,
+        "visible": [
+          "1,0",
+          "2,0",
+          "2,-1",
+          "3,0",
+          "2,1",
+          "3,-1",
+          "1,1",
+          "3,1",
+          "1,-1"
+        ],
+        "chunks": 25,
+        "pending": 0,
+        "generating": 0
+      },
+      "draws": [
+        {
+          "frame": {
+            "sequence": 75,
+            "terrainGeneration": 25,
+            "selectableGeneration": 339,
+            "cameraVersion": 47,
+            "viewportVersion": 1
+          },
+          "sequence": 58
+        },
+        {
+          "frame": {
+            "sequence": 91,
+            "terrainGeneration": 25,
+            "selectableGeneration": 384,
+            "cameraVersion": 48,
+            "viewportVersion": 1
+          },
+          "sequence": 64
+        },
+        {
+          "frame": {
+            "sequence": 106,
+            "terrainGeneration": 25,
+            "selectableGeneration": 421,
+            "cameraVersion": 49,
+            "viewportVersion": 1
+          },
+          "sequence": 72
+        }
+      ]
+    }
+  },
+  "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "camera": {
+    "eye": [
+      96.58567560930943,
+      11.296212420829583,
+      10.738062103141568
+    ],
+    "look": [
+      90.29283780465471,
+      8.599979560558223,
+      6.369031051570784
+    ]
+  },
+  "wear": {
+    "glAnchorsInspected": 418,
+    "overEdgeThreshold": 313,
+    "blockedByObstacles": 0,
+    "blockedByWater": 0,
+    "example": {
+      "x": 80.21588134765625,
+      "z": 8.238627433776855,
+      "ctx": [
+        0.9607843137254901,
+        0.6087647400482928,
+        0.40784313725490196,
+        0.6983084011701197
+      ],
+      "edge": 0.7465306233923418,
+      "slope": 0,
+      "water": false
+    }
+  },
+  "shippedNight": {
+    "interior": 15624,
+    "mae": 3.8973160948967402,
+    "draws": [
+      {
+        "frame": {
+          "sequence": 78,
+          "terrainGeneration": 25,
+          "selectableGeneration": 343,
+          "cameraVersion": 46,
+          "viewportVersion": 1
+        },
+        "sequence": 60
+      }
+    ]
+  }
+}

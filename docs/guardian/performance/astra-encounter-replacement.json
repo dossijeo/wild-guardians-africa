@@ -1,0 +1,100 @@
+{
+  "command": "QA_LOSE_DRAW=1 QA_OUTPUT=<fresh> node tools/guardian/audit-astra-encounter.mjs",
+  "configuration": "Edge headless 1280x800 / GTX 1660 / remote Draw / standalone / concurrent CPU regression",
+  "sha256": "0037465637ef0aabf1c50416d940854f23c9effd11bdcbd50edc07478995f8d3",
+  "status": "passed",
+  "version": 12,
+  "gpu": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": null
+  },
+  "frames": [
+    {
+      "kind": "startup",
+      "frame": 107,
+      "ms": 39418,
+      "elapsed": 21.059999999999764,
+      "clocks": [
+        {
+          "actor": 900011,
+          "body": 1,
+          "kind": "native-home-route-reference",
+          "ticket": 1,
+          "start": 21.059999999999764,
+          "end": 24.489619796780985,
+          "relativeTime": 0
+        },
+        {
+          "actor": 1000000,
+          "body": 2,
+          "kind": 26,
+          "ticket": 3,
+          "start": 21.059999999999764,
+          "end": 22.00550257231665,
+          "relativeTime": 0
+        }
+      ]
+    },
+    {
+      "kind": "replacement",
+      "frame": 1,
+      "ms": 69698,
+      "elapsed": 21.059999999999764,
+      "clocks": [
+        {
+          "actor": 900011,
+          "body": 1,
+          "kind": "native-home-route-reference",
+          "ticket": 2,
+          "start": 21.059999999999764,
+          "end": 24.489619796780985,
+          "relativeTime": 0
+        },
+        {
+          "actor": 1000000,
+          "body": 2,
+          "kind": 26,
+          "ticket": 4,
+          "start": 21.059999999999764,
+          "end": 22.00550257231665,
+          "relativeTime": 0
+        }
+      ]
+    }
+  ],
+  "events": [
+    [
+      "AnimalRetreating",
+      21.079999999999764
+    ],
+    [
+      "RaidEnded",
+      22.009999999999778
+    ]
+  ],
+  "terminal": {
+    "sequence": 27,
+    "actors": [
+      900011
+    ]
+  },
+  "gpuErrors": 0,
+  "errors": [],
+  "console": [
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "chunk-H5AY572K.js",
+      "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    ]
+  ]
+}

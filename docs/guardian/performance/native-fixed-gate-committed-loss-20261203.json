@@ -1,0 +1,179 @@
+{
+  "base": "60b206750603bcc51c7b70f5783b4a50878ee59b",
+  "scope": "Public Continue in Edge on NVIDIA, Desert 983. Test hooks hold the Hosted clock, destroy Draw on the committed kind2 release before any submit of the newly admitted packet, and retain the original FIFO finish until the authority claims the hold. After both replacement fences, the clock runs to Home and the replacement acknowledges disposal. There is no cadence measurement.",
+  "authoritySourceSha256": "a47ab2aac9a815f61181b73391a79db7bd17b337b754fad10c2d5d189d4e922c",
+  "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "runs": [
+    {
+      "material": "adobe",
+      "mutation": "remove",
+      "rawSha256": "4e92b22f6cc300101c65d544654727b6c7b02a9ee47e03b8f718d0d8061a9524",
+      "committed": {
+        "time": 10.900000000000013,
+        "ticket": 9,
+        "geometryIds": [
+          119,
+          120,
+          121
+        ],
+        "oldDraw": 36,
+        "oldWorldTicket": 7,
+        "pendingDrawNeverSubmitted": 37,
+        "readyHeldMilliseconds": 812
+      },
+      "fifo": {
+        "heldAt": 1796274280916.11,
+        "claimAt": 1796274280923.0552,
+        "originalFinishAt": 1796274283928.2852
+      },
+      "replacement": {
+        "hold": 59,
+        "firstDraw": 1,
+        "firstWorld": 9,
+        "replacementFences": [
+          {
+            "fenceId": 1,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "acquiredTicket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "acquiredTicket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "fenceId": 2,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "acquiredTicket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "acquiredTicket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ],
+        "geometryPresent": false,
+        "continuedAt": 11.100000000000009,
+        "homeObservedAt": 24.300000000000022,
+        "homeObservedDraw": 82,
+        "disposedAcknowledgementsBeforeExit": 1,
+        "disposedAcknowledgementsAfterExit": 2,
+        "menu": true,
+        "errors": 0
+      }
+    },
+    {
+      "material": "piedra",
+      "mutation": "buy",
+      "rawSha256": "b98755867b681640da2d5d92a90ba40f04683a009cb5e453ec7ce6c3c91a396d",
+      "committed": {
+        "time": 10.900000000000013,
+        "ticket": 7,
+        "geometryIds": [
+          119,
+          120,
+          121
+        ],
+        "oldDraw": 31,
+        "oldWorldTicket": 4,
+        "pendingDrawNeverSubmitted": 32
+      },
+      "fifo": {
+        "heldAt": 1796274364220.935,
+        "claimAt": 1796274364237.715,
+        "originalFinishAt": 1796274367255.1602
+      },
+      "replacement": {
+        "hold": 57,
+        "firstDraw": 1,
+        "firstWorld": 7,
+        "replacementFences": [
+          {
+            "fenceId": 1,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "acquiredTicket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "acquiredTicket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "fenceId": 2,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "acquiredTicket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "acquiredTicket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ],
+        "geometryPresent": true,
+        "continuedAt": 11.00000000000001,
+        "homeObservedAt": 24.350000000000023,
+        "homeObservedDraw": 86,
+        "disposedAcknowledgementsBeforeExit": 1,
+        "disposedAcknowledgementsAfterExit": 2,
+        "menu": true,
+        "errors": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,524 @@
+{
+  "scenePairs": {
+    "desierto": {
+      "day": {
+        "reference": "desierto-gl-day",
+        "candidate": "desierto-gpu-day-art",
+        "meanAbsRGB8": 19.80829,
+        "p95AbsRGB8": 107,
+        "meanLinearY": [
+          0.35595,
+          0.3406
+        ],
+        "meanAbsLinearY": 0.03703,
+        "resident": 12
+      },
+      "twilight": {
+        "reference": "desierto-gl-twilight",
+        "candidate": "desierto-gpu-twilight-art",
+        "meanAbsRGB8": 16.53456,
+        "p95AbsRGB8": 71,
+        "meanLinearY": [
+          0.24897,
+          0.20948
+        ],
+        "meanAbsLinearY": 0.04196,
+        "resident": 12
+      },
+      "night": {
+        "reference": "desierto-gl-night",
+        "candidate": "desierto-gpu-night-art",
+        "meanAbsRGB8": 15.04658,
+        "p95AbsRGB8": 81,
+        "meanLinearY": [
+          0.11077,
+          0.08739
+        ],
+        "meanAbsLinearY": 0.02494,
+        "resident": 12
+      }
+    },
+    "sabana": {
+      "day": {
+        "reference": "sabana-gl-day",
+        "candidate": "sabana-gpu-day-art",
+        "meanAbsRGB8": 19.70473,
+        "p95AbsRGB8": 86,
+        "meanLinearY": [
+          0.34124,
+          0.30839
+        ],
+        "meanAbsLinearY": 0.05896,
+        "resident": 25
+      },
+      "twilight": {
+        "reference": "sabana-gl-twilight",
+        "candidate": "sabana-gpu-twilight-art",
+        "meanAbsRGB8": 16.63127,
+        "p95AbsRGB8": 70,
+        "meanLinearY": [
+          0.22796,
+          0.19803
+        ],
+        "meanAbsLinearY": 0.04664,
+        "resident": 25
+      },
+      "night": {
+        "reference": "sabana-gl-night",
+        "candidate": "sabana-gpu-night-art",
+        "meanAbsRGB8": 12.15609,
+        "p95AbsRGB8": 52,
+        "meanLinearY": [
+          0.08935,
+          0.08006
+        ],
+        "meanAbsLinearY": 0.02214,
+        "resident": 25
+      }
+    },
+    "gran-rio": {
+      "day": {
+        "reference": "gran-rio-gl-day",
+        "candidate": "gran-rio-gpu-day-art",
+        "meanAbsRGB8": 36.29653,
+        "p95AbsRGB8": 96,
+        "meanLinearY": [
+          0.13418,
+          0.20595
+        ],
+        "meanAbsLinearY": 0.11916,
+        "resident": 25
+      },
+      "twilight": {
+        "reference": "gran-rio-gl-twilight",
+        "candidate": "gran-rio-gpu-twilight-art",
+        "meanAbsRGB8": 28.51938,
+        "p95AbsRGB8": 74,
+        "meanLinearY": [
+          0.07761,
+          0.11852
+        ],
+        "meanAbsLinearY": 0.0716,
+        "resident": 25
+      },
+      "night": {
+        "reference": "gran-rio-gl-night",
+        "candidate": "gran-rio-gpu-night-art",
+        "meanAbsRGB8": 19.13429,
+        "p95AbsRGB8": 52,
+        "meanLinearY": [
+          0.02873,
+          0.04577
+        ],
+        "meanAbsLinearY": 0.03131,
+        "resident": 25
+      }
+    },
+    "manglares": {
+      "day": {
+        "reference": "manglares-gl-day",
+        "candidate": "manglares-gpu-day-art",
+        "meanAbsRGB8": 28.88332,
+        "p95AbsRGB8": 81,
+        "meanLinearY": [
+          0.15715,
+          0.13821
+        ],
+        "meanAbsLinearY": 0.0628,
+        "resident": 25
+      },
+      "twilight": {
+        "reference": "manglares-gl-twilight",
+        "candidate": "manglares-gpu-twilight-art",
+        "meanAbsRGB8": 21.46181,
+        "p95AbsRGB8": 59,
+        "meanLinearY": [
+          0.08871,
+          0.07122
+        ],
+        "meanAbsLinearY": 0.03341,
+        "resident": 25
+      },
+      "night": {
+        "reference": "manglares-gl-night",
+        "candidate": "manglares-gpu-night-art",
+        "meanAbsRGB8": 14.46727,
+        "p95AbsRGB8": 42,
+        "meanLinearY": [
+          0.032,
+          0.02634
+        ],
+        "meanAbsLinearY": 0.01529,
+        "resident": 25
+      }
+    },
+    "gran-canon": {
+      "day": {
+        "reference": "gran-canon-gl-day",
+        "candidate": "gran-canon-gpu-day-art",
+        "meanAbsRGB8": 35.26679,
+        "p95AbsRGB8": 106,
+        "meanLinearY": [
+          0.16453,
+          0.2369
+        ],
+        "meanAbsLinearY": 0.11436,
+        "resident": 25
+      },
+      "twilight": {
+        "reference": "gran-canon-gl-twilight",
+        "candidate": "gran-canon-gpu-twilight-art",
+        "meanAbsRGB8": 34.17573,
+        "p95AbsRGB8": 86,
+        "meanLinearY": [
+          0.11938,
+          0.17415
+        ],
+        "meanAbsLinearY": 0.09363,
+        "resident": 25
+      },
+      "night": {
+        "reference": "gran-canon-gl-night",
+        "candidate": "gran-canon-gpu-night-art",
+        "meanAbsRGB8": 34.3804,
+        "p95AbsRGB8": 104,
+        "meanLinearY": [
+          0.04959,
+          0.09857
+        ],
+        "meanAbsLinearY": 0.07093,
+        "resident": 25
+      }
+    },
+    "volcanes": {
+      "day": {
+        "reference": "volcanes-gl-day",
+        "candidate": "volcanes-gpu-day-art",
+        "meanAbsRGB8": 30.77452,
+        "p95AbsRGB8": 85,
+        "meanLinearY": [
+          0.06686,
+          0.06557
+        ],
+        "meanAbsLinearY": 0.05223,
+        "resident": 25
+      },
+      "twilight": {
+        "reference": "volcanes-gl-twilight",
+        "candidate": "volcanes-gpu-twilight-art",
+        "meanAbsRGB8": 21.64267,
+        "p95AbsRGB8": 53,
+        "meanLinearY": [
+          0.04145,
+          0.03144
+        ],
+        "meanAbsLinearY": 0.02412,
+        "resident": 25
+      },
+      "night": {
+        "reference": "volcanes-gl-night",
+        "candidate": "volcanes-gpu-night-art",
+        "meanAbsRGB8": 13.60545,
+        "p95AbsRGB8": 36,
+        "meanLinearY": [
+          0.01918,
+          0.01328
+        ],
+        "meanAbsLinearY": 0.01053,
+        "resident": 25
+      }
+    }
+  },
+  "nativeSaveComparisons": {
+    "desierto": {
+      "before": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-current",
+        "meanAbsRGB8": 19.66827,
+        "p95AbsRGB8": 91,
+        "meanLinearY": [
+          0.35596,
+          0.35031
+        ],
+        "meanAbsLinearY": 0.0499,
+        "resident": 25
+      },
+      "after": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-art",
+        "meanAbsRGB8": 13.294,
+        "p95AbsRGB8": 64,
+        "meanLinearY": [
+          0.35596,
+          0.34725
+        ],
+        "meanAbsLinearY": 0.02563,
+        "resident": 25
+      }
+    },
+    "sabana": {
+      "before": {
+        "reference": "sabana-gl-current",
+        "candidate": "sabana-gpu-current",
+        "meanAbsRGB8": 29.43114,
+        "p95AbsRGB8": 74,
+        "meanLinearY": [
+          0.08931,
+          0.04057
+        ],
+        "meanAbsLinearY": 0.04991,
+        "resident": 25
+      },
+      "after": {
+        "reference": "sabana-gl-current",
+        "candidate": "sabana-gpu-water",
+        "meanAbsRGB8": 12.79839,
+        "p95AbsRGB8": 54,
+        "meanLinearY": [
+          0.08931,
+          0.07212
+        ],
+        "meanAbsLinearY": 0.02112,
+        "resident": 25
+      }
+    },
+    "gran-rio": {
+      "before": {
+        "reference": "gran-rio-gl-current",
+        "candidate": "gran-rio-gpu-current",
+        "meanAbsRGB8": 19.97576,
+        "p95AbsRGB8": 59,
+        "meanLinearY": [
+          0.02873,
+          0.02315
+        ],
+        "meanAbsLinearY": 0.02388,
+        "resident": 25
+      },
+      "after": {
+        "reference": "gran-rio-gl-current",
+        "candidate": "gran-rio-gpu-water",
+        "meanAbsRGB8": 18.14046,
+        "p95AbsRGB8": 49,
+        "meanLinearY": [
+          0.02873,
+          0.04279
+        ],
+        "meanAbsLinearY": 0.02841,
+        "resident": 25
+      }
+    },
+    "manglares": {
+      "before": {
+        "reference": "manglares-gl-current",
+        "candidate": "manglares-gpu-current",
+        "meanAbsRGB8": 22.65373,
+        "p95AbsRGB8": 61,
+        "meanLinearY": [
+          0.032,
+          0.01036
+        ],
+        "meanAbsLinearY": 0.02283,
+        "resident": 25
+      },
+      "after": {
+        "reference": "manglares-gl-current",
+        "candidate": "manglares-gpu-water",
+        "meanAbsRGB8": 13.63492,
+        "p95AbsRGB8": 38,
+        "meanLinearY": [
+          0.032,
+          0.02402
+        ],
+        "meanAbsLinearY": 0.01298,
+        "resident": 25
+      }
+    },
+    "gran-canon": {
+      "before": {
+        "reference": "gran-canon-gl-current",
+        "candidate": "gran-canon-gpu-current",
+        "meanAbsRGB8": 21.9886,
+        "p95AbsRGB8": 52,
+        "meanLinearY": [
+          0.04959,
+          0.03792
+        ],
+        "meanAbsLinearY": 0.02954,
+        "resident": 25
+      },
+      "after": {
+        "reference": "gran-canon-gl-current",
+        "candidate": "gran-canon-gpu-water",
+        "meanAbsRGB8": 16.48282,
+        "p95AbsRGB8": 47,
+        "meanLinearY": [
+          0.04959,
+          0.0522
+        ],
+        "meanAbsLinearY": 0.02623,
+        "resident": 25
+      }
+    },
+    "volcanes": {
+      "before": {
+        "reference": "volcanes-gl-current",
+        "candidate": "volcanes-gpu-current",
+        "meanAbsRGB8": 20.21473,
+        "p95AbsRGB8": 58,
+        "meanLinearY": [
+          0.01918,
+          0.00431
+        ],
+        "meanAbsLinearY": 0.01584,
+        "resident": 25
+      },
+      "after": {
+        "reference": "volcanes-gl-current",
+        "candidate": "volcanes-gpu-art",
+        "meanAbsRGB8": 13.62756,
+        "p95AbsRGB8": 36,
+        "meanLinearY": [
+          0.01918,
+          0.0133
+        ],
+        "meanAbsLinearY": 0.01054,
+        "resident": 25
+      }
+    }
+  },
+  "regions": {
+    "arena": {
+      "before": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-current",
+        "region": {
+          "left": 30,
+          "top": 290,
+          "width": 100,
+          "height": 140
+        },
+        "meanAbsRGB8": 7.54971,
+        "p95AbsRGB8": 20,
+        "meanLinearY": [
+          0.45899,
+          0.48854
+        ],
+        "meanAbsLinearY": 0.03477,
+        "resident": 25
+      },
+      "after": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-art",
+        "region": {
+          "left": 30,
+          "top": 290,
+          "width": 100,
+          "height": 140
+        },
+        "meanAbsRGB8": 5.37919,
+        "p95AbsRGB8": 14,
+        "meanLinearY": [
+          0.45899,
+          0.44842
+        ],
+        "meanAbsLinearY": 0.01057,
+        "resident": 25
+      }
+    },
+    "aldea": {
+      "before": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-current",
+        "region": {
+          "left": 192,
+          "top": 200,
+          "width": 138,
+          "height": 130
+        },
+        "meanAbsRGB8": 28.18971,
+        "p95AbsRGB8": 94,
+        "meanLinearY": [
+          0.27056,
+          0.22831
+        ],
+        "meanAbsLinearY": 0.06756,
+        "resident": 25
+      },
+      "after": {
+        "reference": "desierto-gl-current",
+        "candidate": "desierto-gpu-art",
+        "region": {
+          "left": 192,
+          "top": 200,
+          "width": 138,
+          "height": 130
+        },
+        "meanAbsRGB8": 6.63482,
+        "p95AbsRGB8": 27,
+        "meanLinearY": [
+          0.27056,
+          0.25432
+        ],
+        "meanAbsLinearY": 0.01899,
+        "resident": 25
+      }
+    },
+    "canal": {
+      "before": {
+        "reference": "gran-canon-gl-current",
+        "candidate": "gran-canon-gpu-current",
+        "region": {
+          "left": 420,
+          "top": 240,
+          "width": 45,
+          "height": 38
+        },
+        "meanAbsRGB8": 21.69591,
+        "p95AbsRGB8": 31,
+        "meanLinearY": [
+          0.01948,
+          0.04659
+        ],
+        "meanAbsLinearY": 0.02711,
+        "resident": 25
+      },
+      "after": {
+        "reference": "gran-canon-gl-current",
+        "candidate": "gran-canon-gpu-water",
+        "region": {
+          "left": 420,
+          "top": 240,
+          "width": 45,
+          "height": 38
+        },
+        "meanAbsRGB8": 3.37212,
+        "p95AbsRGB8": 10,
+        "meanLinearY": [
+          0.01948,
+          0.02271
+        ],
+        "meanAbsLinearY": 0.00323,
+        "resident": 25
+      },
+      "sinPanorama": {
+        "reference": "gran-canon-gl-current",
+        "candidate": "gran-canon-gpu-art",
+        "region": {
+          "left": 420,
+          "top": 240,
+          "width": 45,
+          "height": 38
+        },
+        "meanAbsRGB8": 94.2653,
+        "p95AbsRGB8": 104,
+        "meanLinearY": [
+          0.01948,
+          0.23652
+        ],
+        "meanAbsLinearY": 0.21705,
+        "resident": 25
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "baselineRevision": "dfe1b3b22c880cba7d6dc34559eca0f16cda0444",
+  "control": {
+    "path": ".cache/home-gate-removal/mixed-adobe-motor-loss-operands-nvidia.json",
+    "sha256": "cac9c01a9b83946387e1c29cd97c0cd72c3fd84250406802eef4fb2b8479b0d2"
+  },
+  "candidate": {
+    "path": ".cache/home-gate-removal/mixed-adobe-motor-loss-candidate-nvidia.json",
+    "sha256": "06c408c9faa94150914f9b72a1e5cfe27b124350730593c4b15948561802af4d"
+  },
+  "tests": {
+    "path": ".cache/home-gate-removal/mixed-adobe-gate-suite.tap",
+    "sha256": "07b7ee0a20fc00b9407d0eedc077f321e9ae1009505b216f98374bd1f87b9208"
+  },
+  "verifier": {
+    "path": ".cache/home-gate-removal/check-mixed-adobe-loss.mjs",
+    "sha256": "005b39f4f6cbe9227a3154ba8700ade3e69fa2892d46d7d3e1e6ff17046b18d9"
+  },
+  "replacement": {
+    "held": 21,
+    "checkpoint": 1,
+    "publication": 18,
+    "frame": 1,
+    "time": 10.49999999999999,
+    "ticket": 2,
+    "age": 0,
+    "body": 1,
+    "movingGate": 1000000,
+    "opening": 0.21582444533267225
+  },
+  "crossings": {
+    "initialFarm": [
+      11.399983810442837,
+      11.399983810442837,
+      9.819999694824219,
+      7.268915176391602,
+      5.199846267700195
+    ],
+    "home": [
+      5.199846267700195,
+      11.800000190734863
+    ],
+    "returnFarm": [
+      11.799999999999999,
+      9.819999694824219,
+      7.268915176391602,
+      5.199846267700195
+    ]
+  },
+  "end": {
+    "worker": "worker-900011",
+    "hits": 0,
+    "admission": "native-idle",
+    "centerHp": 520,
+    "drainedViaMenu": false,
+    "limit": "The capture ended before the menu because the original harness selected the destroyed Draw’s prepared alias. This verifier pairs the acquired binding with its exact original program."
+  }
+}

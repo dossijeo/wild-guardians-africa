@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-04",
+  "scenario": "Desert after RaidEnded with a wounded worker and no moving route",
+  "baseline": "5ef29062b",
+  "negativeControls": [
+    {"phase": "Fall", "profile": "ordinary", "observed": "The authority resumed and executed a 20 ms step with no replacement Draw attached."},
+    {"phase": "GetUp", "profile": "ordinary", "observed": "The authority resumed and executed a 20 ms step with no replacement Draw attached."}
+  ],
+  "cpuControls": [
+    "Game and WASM, real authority and both production ports, deterministic GPU queue. Fall and GetUp in the ordinary and DEV-qualified Desert profiles.",
+    "The authority rejects a foreign hold, release before the first valid pose submission, and release after a valid fence while the replacement resource port is absent.",
+    "A later frame with no worker pose fails the next fence and invalidates the earlier proof. Restoring the correct color pass allows the next 20 ms step without repeating events.",
+    "Wounded Home18 keeps the original pending request across both orders of resource teardown, then acquires with a new ticket. A normal preparation error keeps its own failure."
+  ],
+  "regression": {"passed": 97, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+  "qualifiedInHardware": {
+    "method": "Hosted in Edge with nativeWorkerLifecycle and dynamicPhysics selected, camera fixed and simulation stepped by 20 ms. The audit destroyed the real GPUDevice during GetUp. The replacement reproduced the checkpoint and journal before the first draw and the authority resumed through its ordinary Hosted recovery entry points.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "originalDraw": 133,
+    "raidEnded": {"id": "event-29212", "at": 14.179999999999911},
+    "cut": {"at": 15.679999999999879, "basePublication": 196, "restoredPublication": 290, "worldTicket": 10},
+    "replacementDraw": {"sequence": 1, "worker": 900011, "body": 1, "phase": 0.15833349525928497, "weight": 0, "motionBindings": 0},
+    "firstResumedAdvance": 15.699999999999878,
+    "home18Draw": {"sequence": 160, "ticket": 12, "at": 18.739999999999814},
+    "home19Draw": {"sequence": 347, "ticket": 14, "at": 34.319999999999894, "workerStatus": "home"},
+    "drainedAt": 34.399999999999906,
+    "confirmedEncounterEvents": ["event-29209", "event-29210", "event-29211", "event-29212"],
+    "drawErrors": []
+  },
+  "coverageLimit": "This physical run covers GetUp after RaidEnded, one worker and no gate. The early-resume negative and the Fall and pending-Home phases on this revision are CPU controls."
+}

@@ -1,0 +1,150 @@
+{
+  "scope": "Derrumbe automático de Zarzas con Task14 pendiente de recursos en Desierto 983",
+  "base": "5c8a050be",
+  "input": {
+    "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+  },
+  "product": [
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "90bc86822b8c61f72c9889dbd0f77558efa37a7198b0c8b05e996e8917e3ad3a"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-intent-bridge.js",
+      "sha256": "301b9d847c639d7ce65d9830ce4c0ba1d7106f98a670769d46fc5efff4ffc963"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-intent-state.cpp",
+      "sha256": "d340ec4738df1ad947bb0fad5afcdb34b46ff36091ad8d5c835ae32783025efc"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "5fce1dc5f7d92062a5a4c16764056ddaf3ac091319fd25fad53479139e46b59a"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "982238696b74ccb3cc72755aa3f2288cebfb55bc46deb15e46ec5c43f8c5423e"
+    }
+  ],
+  "validation": {
+    "deterministic": {
+      "passed": 74,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/regression.tap",
+        "sha256": "b24d246154012fbf64445d67107f43fbb640cd8944e6997c8dc6a59b90b3ccd5"
+      },
+      "holds": [
+        "Task14 antes del paquete",
+        "Task14 tras READY de Draw"
+      ]
+    },
+    "nativeNegative": {
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/base-native.log",
+        "sha256": "4d0b61efd20e09e5e8881f57be88a00f98db6c769b3f9791afd410df4ace0193"
+      },
+      "error": "Native wall ruin could not reserve its substep: -2"
+    },
+    "nvidia": {
+      "backend": "webgpu-worker",
+      "threads": 0,
+      "passes": [
+        {
+          "hold": "antes del paquete",
+          "recipe": {
+            "path": ".cache/a6-pending-wall-ruin/browser-pending.mjs",
+            "sha256": "d452791f73aed9bda397102758f1f6b947d2ae2d37c3cf3a474f30688030772c"
+          },
+          "report": {
+            "path": ".cache/a6-pending-wall-ruin/browser-result.json",
+            "sha256": "5c2870c84cdc8a349e9aa342ef05c06c00520b27701f7552f923438de59104db"
+          },
+          "task": {
+            "id": 1000000,
+            "requestSequence": 5,
+            "requestTime": 42.370000000000985,
+            "sourceHandle": {
+              "kind": "native-task-route-request-handle",
+              "authorityEpoch": "50f98f22-4408-431a-a597-aa4220185da1/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 1
+            }
+          },
+          "firstRuin": {
+            "sequence": 53,
+            "previousSequence": 52,
+            "ticket": 6,
+            "elapsed": 43.7500000000011,
+            "actorId": 900011,
+            "bodyId": 1,
+            "previousIdleAge": 0.019999999552965164,
+            "idleAge": 0.019999999552965164,
+            "activeTaskClocks": 0,
+            "triangles": 3175
+          },
+          "successor": {
+            "sequence": 74,
+            "bodyId": 1
+          },
+          "event": {},
+          "picking": {
+            "entityId": "structure-749"
+          },
+          "drained": true,
+          "persisted": {
+            "elapsed": 54.85000000000205,
+            "status": "ruined",
+            "hp": 0,
+            "proxy": false,
+            "wallOwner": false,
+            "task": "task-1000000"
+          }
+        }
+      ],
+      "attemptedReady": {
+        "log": {
+          "path": ".cache/a6-pending-wall-ruin/browser-task-ready-nvidia.log",
+          "sha256": "41ffb865c40868e3bceb2567b7a25509ff5f949e07645ccda3cc55d17c8c7bec"
+        },
+        "lastStage": "Task14 solicitada tras Continuar",
+        "result": "Parada del arnés antes de acreditar el READY de Task14 y el derrumbe"
+      }
+    },
+    "enclosure": {
+      "passedOnCandidate": 27,
+      "failedOnCandidate": 2,
+      "failedOnBaseline": 2,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/installed.tap",
+        "sha256": "0304a655a8c0784a9b0b0730fd46250eb8369293d6593180bdfc490faaede29f"
+      },
+      "baseline": {
+        "path": ".cache/a6-pending-wall-ruin/base-enclosure.tap",
+        "sha256": "4bd64b9dd83e0452879a4da5405cae20d8bdcdaea9e8afd8e20fd26f32be9274"
+      }
+    }
+  },
+  "drawLossWithRuinReady": {
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/control-loss.mjs",
+      "sha256": "819310b4343a04d983871b9f6752c3fe9988b5345d23e197ec50dc4e5506bd07"
+    },
+    "report": {
+      "path": ".cache/a6-pending-wall-ruin/loss-ready-red.json",
+      "sha256": "68a6eac6d6a2119b0aa808eeb6db8b39ea44462457f622ca3df4cc56401d3d91"
+    },
+    "elapsed": 43.7400000000011,
+    "unconsumedSeconds": 0.010000000000000002,
+    "wall": {
+      "id": "structure-749",
+      "status": "collapsing",
+      "hp": 10
+    },
+    "taskId": "task-1000000",
+    "admission": "pending-resources",
+    "terminalResources": true,
+    "recoverySource": null
+  }
+}

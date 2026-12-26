@@ -1,0 +1,125 @@
+{
+  "revision": "fb9b4c1e93a67a635a58e106ce358b08326592ae",
+  "scope": "Three independent physical Edge runs in the Desert from the same public save, one acquired Carry16, two installed gates. Delayed READY, delayed genuine terminal receipt during the admitted command, and committed GO before the first submit.",
+  "adapter": "NVIDIA Turing",
+  "worker": "worker-900011",
+  "bodyId": 1,
+  "crate": "crate-1000004",
+  "removedGateId": 1000001,
+  "survivingGateId": 1000000,
+  "deliveryCredit": 14,
+  "removalRefund": 10,
+  "cuts": {
+    "readyBeforeFifo": {
+      "cut": "gate READY retained before FIFO",
+      "oldLastDraw": 50,
+      "oldLastDrawWorld": 2,
+      "cancelled": {
+        "error": "Native structure preparation interrupted by recovery"
+      },
+      "firstReplacementDraw": 1,
+      "heldElapsed": 17.049999999999887,
+      "heldRelativeTime": 2.3499999046325684,
+      "originalCarryTicket": 2,
+      "replacementWorld": 2,
+      "replacementGates": [
+        1000000,
+        1000001
+      ],
+      "fences": [
+        1,
+        2
+      ],
+      "pickDraw": 2,
+      "removedAt": 20.299999999999933,
+      "removalEvent": "event-29212",
+      "removalPublication": 254,
+      "deliveredAt": 25.65000000000001,
+      "deliveryEvent": "event-29213",
+      "resumedElapsed": 17.14999999999989,
+      "drained": true
+    },
+    "admittedAwaitingFence": {
+      "cut": "gate FIFO GPU fence retained",
+      "oldLastDraw": 37,
+      "oldLastDrawWorld": 2,
+      "proposedWorld": 3,
+      "cancelled": {
+        "publication": 129,
+        "elapsed": 15.749999999999877,
+        "error": "La retirada de la puerta se canceló al recuperar la vista"
+      },
+      "firstReplacementDraw": 1,
+      "heldElapsed": 15.749999999999877,
+      "heldRelativeTime": 1.0499999523162842,
+      "originalCarryTicket": 2,
+      "replacementWorld": 2,
+      "replacementGates": [
+        1000000,
+        1000001
+      ],
+      "fences": [
+        1,
+        2
+      ],
+      "pickDraw": 2,
+      "removedAt": 20.449999999999935,
+      "removalEvent": "event-29212",
+      "removalPublication": 233,
+      "deliveredAt": 25.550000000000008,
+      "deliveryEvent": "event-29213",
+      "resumedElapsed": 16.949999999999886,
+      "drained": true
+    },
+    "committedBeforeFirstSubmit": {
+      "cut": "committed removal before first draw",
+      "oldLastDraw": 43,
+      "oldLastDrawWorld": 2,
+      "unsubmittedPacket": 44,
+      "proposedWorld": 4,
+      "firstReplacementDraw": 1,
+      "heldElapsed": 16.099999999999874,
+      "heldRelativeTime": 1.399999976158142,
+      "originalCarryTicket": 2,
+      "replacementWorld": 4,
+      "replacementGates": [
+        1000000
+      ],
+      "fences": [
+        1,
+        2
+      ],
+      "pickDraw": 2,
+      "removedAt": 15.64999999999988,
+      "removalEvent": "event-29211",
+      "removalPublication": 131,
+      "deliveredAt": 25.550000000000008,
+      "deliveryEvent": "event-29213",
+      "resumedElapsed": 16.249999999999876,
+      "drained": true
+    }
+  },
+  "deterministic": {
+    "lossCasesPassed": 10,
+    "gateRemovalMatrixPassed": 18,
+    "realGameAndWasm": true,
+    "orders": [
+      "Loss before READY",
+      "Loss after READY",
+      "Loss during the admitted FIFO command",
+      "Loss after GO before first submit",
+      "Loss after first committed submit"
+    ],
+    "bothWorkerKinds": [
+      "Carry16",
+      "Idle22"
+    ]
+  },
+  "sha256": {
+    "carry-removal-loss-ready-nvidia.json": "1cc9cb38f1ecde3319e20495c2a372beab7cd1b5bfdd3551205aab16631d5e60",
+    "carry-removal-loss-fifo-nvidia.json": "63f0ab5fffe3f99b276802f175d9e9b8d0e0c3a06713bca6baad3baef3559bf4",
+    "carry-removal-loss-go-nvidia.json": "aabdc7885aa49767f370fd05b1f19eb98c7b78e5d548e8d0da642eb8e2b493a2",
+    "carry-recovery-matrix-focus.log": "121f19b0c9256085de3ffaf0db0780c56e01461c49bd5adb5ac65d6fff08b056",
+    "carry-removal-matrix-regression.log": "057460d0dd0bda4ac07604e956e1a5660584ebeb8791691fee2ab6878e6e3bfc"
+  }
+}

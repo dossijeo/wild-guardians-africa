@@ -1,0 +1,821 @@
+[
+  {
+    "biome": "gran-rio",
+    "runs": [
+      {
+        "tag": "gran-rio-base",
+        "readyMs": 5475,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2403,
+            "dedicatedMiB": 868,
+            "sharedMiB": 112
+          },
+          "cerca": {
+            "privateMiB": 2654,
+            "dedicatedMiB": 986,
+            "sharedMiB": 117
+          }
+        },
+        "views": [
+          {
+            "tag": "gran-rio-base",
+            "label": "plaza",
+            "p95": 33.25,
+            "max": "34.1",
+            "shadowTris": 701130,
+            "shadowCalls": 162,
+            "shadowMs": 0.933,
+            "colorTris": 550637,
+            "colorCalls": 123,
+            "colorMs": 4.244
+          },
+          {
+            "tag": "gran-rio-base",
+            "label": "giro",
+            "p95": 33.78,
+            "max": "35.3",
+            "shadowTris": 734911,
+            "shadowCalls": 169,
+            "shadowMs": 0.902,
+            "colorTris": 624628,
+            "colorCalls": 154,
+            "colorMs": 4.015
+          },
+          {
+            "tag": "gran-rio-base",
+            "label": "baja",
+            "p95": 33.145,
+            "max": "35.3",
+            "shadowTris": 858221,
+            "shadowCalls": 184,
+            "shadowMs": 1.165,
+            "colorTris": 749837,
+            "colorCalls": 160,
+            "colorMs": 4.193
+          },
+          {
+            "tag": "gran-rio-base",
+            "label": "cerca",
+            "p95": 33.18,
+            "max": "38.8",
+            "shadowTris": 759671,
+            "shadowCalls": 181,
+            "shadowMs": 1.112,
+            "colorTris": 730582,
+            "colorCalls": 171,
+            "colorMs": 4.233
+          }
+        ]
+      },
+      {
+        "tag": "gran-rio-v2",
+        "readyMs": 5444,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2427,
+            "dedicatedMiB": 863,
+            "sharedMiB": 113
+          },
+          "cerca": {
+            "privateMiB": 2578,
+            "dedicatedMiB": 949,
+            "sharedMiB": 116
+          }
+        },
+        "views": [
+          {
+            "tag": "gran-rio-v2",
+            "label": "plaza",
+            "p95": 33.955,
+            "max": "38.7",
+            "shadowTris": 531348,
+            "shadowCalls": 162,
+            "shadowMs": 0.769,
+            "colorTris": 493407,
+            "colorCalls": 134,
+            "colorMs": 5.206
+          },
+          {
+            "tag": "gran-rio-v2",
+            "label": "giro",
+            "p95": 32.97,
+            "max": "36.0",
+            "shadowTris": 540791,
+            "shadowCalls": 169,
+            "shadowMs": 0.744,
+            "colorTris": 538542,
+            "colorCalls": 166,
+            "colorMs": 4.712
+          },
+          {
+            "tag": "gran-rio-v2",
+            "label": "baja",
+            "p95": 33.075,
+            "max": "35.0",
+            "shadowTris": 587885,
+            "shadowCalls": 185,
+            "shadowMs": 0.84,
+            "colorTris": 584855,
+            "colorCalls": 173,
+            "colorMs": 4.225
+          },
+          {
+            "tag": "gran-rio-v2",
+            "label": "cerca",
+            "p95": 33.175,
+            "max": "33.5",
+            "shadowTris": 536508,
+            "shadowCalls": 181,
+            "shadowMs": 0.819,
+            "colorTris": 609337,
+            "colorCalls": 184,
+            "colorMs": 4.453
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "biome": "desierto",
+    "runs": [
+      {
+        "tag": "desierto-base",
+        "readyMs": 5929,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2077,
+            "dedicatedMiB": 692,
+            "sharedMiB": 104
+          },
+          "cerca": {
+            "privateMiB": 2438,
+            "dedicatedMiB": 975,
+            "sharedMiB": 109
+          }
+        },
+        "views": [
+          {
+            "tag": "desierto-base",
+            "label": "plaza",
+            "p95": 32.625,
+            "max": "33.3",
+            "shadowTris": 145020,
+            "shadowCalls": 65,
+            "shadowMs": 0.275,
+            "colorTris": 226169,
+            "colorCalls": 124,
+            "colorMs": 5.505
+          },
+          {
+            "tag": "desierto-base",
+            "label": "giro",
+            "p95": 32.865,
+            "max": "35.4",
+            "shadowTris": 153898,
+            "shadowCalls": 77,
+            "shadowMs": 0.297,
+            "colorTris": 234516,
+            "colorCalls": 151,
+            "colorMs": 4.499
+          },
+          {
+            "tag": "desierto-base",
+            "label": "baja",
+            "p95": 32.775,
+            "max": "33.7",
+            "shadowTris": 157784,
+            "shadowCalls": 77,
+            "shadowMs": 0.087,
+            "colorTris": 254679,
+            "colorCalls": 159,
+            "colorMs": 1.587
+          },
+          {
+            "tag": "desierto-base",
+            "label": "cerca",
+            "p95": 32.615,
+            "max": "35.9",
+            "shadowTris": 157873,
+            "shadowCalls": 84,
+            "shadowMs": 0.313,
+            "colorTris": 255435,
+            "colorCalls": 201,
+            "colorMs": 3.732
+          }
+        ]
+      },
+      {
+        "tag": "desierto-v2",
+        "readyMs": 6045,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2045,
+            "dedicatedMiB": 655,
+            "sharedMiB": 104
+          },
+          "cerca": {
+            "privateMiB": 2357,
+            "dedicatedMiB": 887,
+            "sharedMiB": 106
+          }
+        },
+        "views": [
+          {
+            "tag": "desierto-v2",
+            "label": "plaza",
+            "p95": 32.775,
+            "max": "33.8",
+            "shadowTris": 137423,
+            "shadowCalls": 65,
+            "shadowMs": 0.223,
+            "colorTris": 225446,
+            "colorCalls": 127,
+            "colorMs": 5.061
+          },
+          {
+            "tag": "desierto-v2",
+            "label": "giro",
+            "p95": 32.295,
+            "max": "33.3",
+            "shadowTris": 147125,
+            "shadowCalls": 77,
+            "shadowMs": 0.283,
+            "colorTris": 231378,
+            "colorCalls": 150,
+            "colorMs": 3.869
+          },
+          {
+            "tag": "desierto-v2",
+            "label": "baja",
+            "p95": 32.335,
+            "max": "33.0",
+            "shadowTris": 154239,
+            "shadowCalls": 77,
+            "shadowMs": 0.283,
+            "colorTris": 256256,
+            "colorCalls": 155,
+            "colorMs": 3.482
+          },
+          {
+            "tag": "desierto-v2",
+            "label": "cerca",
+            "p95": 32.075,
+            "max": "33.1",
+            "shadowTris": 154298,
+            "shadowCalls": 84,
+            "shadowMs": 0.295,
+            "colorTris": 255853,
+            "colorCalls": 193,
+            "colorMs": 3.581
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "biome": "gran-canon",
+    "runs": [
+      {
+        "tag": "gran-canon-base",
+        "readyMs": 8512,
+        "memory": {
+          "plaza": {
+            "privateMiB": 1857,
+            "dedicatedMiB": 493,
+            "sharedMiB": 101
+          },
+          "cerca": {
+            "privateMiB": 2403,
+            "dedicatedMiB": 925,
+            "sharedMiB": 105
+          }
+        },
+        "views": [
+          {
+            "tag": "gran-canon-base",
+            "label": "plaza",
+            "p95": 33.095,
+            "max": "34.7",
+            "shadowTris": 664024,
+            "shadowCalls": 106,
+            "shadowMs": 0.833,
+            "colorTris": 359876,
+            "colorCalls": 67,
+            "colorMs": 5.239
+          },
+          {
+            "tag": "gran-canon-base",
+            "label": "giro",
+            "p95": 33.135,
+            "max": "35.8",
+            "shadowTris": 697049,
+            "shadowCalls": 113,
+            "shadowMs": 0.738,
+            "colorTris": 482503,
+            "colorCalls": 87,
+            "colorMs": 3.316
+          },
+          {
+            "tag": "gran-canon-base",
+            "label": "baja",
+            "p95": 32.845,
+            "max": "33.4",
+            "shadowTris": 933272,
+            "shadowCalls": 134,
+            "shadowMs": 1.534,
+            "colorTris": 600854,
+            "colorCalls": 100,
+            "colorMs": 3.863
+          },
+          {
+            "tag": "gran-canon-base",
+            "label": "cerca",
+            "p95": 33.23,
+            "max": "34.1",
+            "shadowTris": 750267,
+            "shadowCalls": 128,
+            "shadowMs": 0.93,
+            "colorTris": 548285,
+            "colorCalls": 101,
+            "colorMs": 3.674
+          }
+        ]
+      },
+      {
+        "tag": "gran-canon-v3",
+        "readyMs": 7507,
+        "memory": {
+          "plaza": {
+            "privateMiB": 1867,
+            "dedicatedMiB": 497,
+            "sharedMiB": 99
+          },
+          "cerca": {
+            "privateMiB": 2427,
+            "dedicatedMiB": 941,
+            "sharedMiB": 104
+          }
+        },
+        "views": [
+          {
+            "tag": "gran-canon-v3",
+            "label": "plaza",
+            "p95": 32.99,
+            "max": "34.0",
+            "shadowTris": 586144,
+            "shadowCalls": 106,
+            "shadowMs": 0.25,
+            "colorTris": 353572,
+            "colorCalls": 78,
+            "colorMs": 1.665
+          },
+          {
+            "tag": "gran-canon-v3",
+            "label": "giro",
+            "p95": 33.295,
+            "max": "35.8",
+            "shadowTris": 625609,
+            "shadowCalls": 113,
+            "shadowMs": 0.741,
+            "colorTris": 458075,
+            "colorCalls": 97,
+            "colorMs": 3.94
+          },
+          {
+            "tag": "gran-canon-v3",
+            "label": "baja",
+            "p95": 33.115,
+            "max": "36.0",
+            "shadowTris": 809398,
+            "shadowCalls": 134,
+            "shadowMs": 1.629,
+            "colorTris": 536166,
+            "colorCalls": 111,
+            "colorMs": 5.554
+          },
+          {
+            "tag": "gran-canon-v3",
+            "label": "cerca",
+            "p95": 32.825,
+            "max": "33.5",
+            "shadowTris": 671885,
+            "shadowCalls": 128,
+            "shadowMs": 0.915,
+            "colorTris": 526051,
+            "colorCalls": 112,
+            "colorMs": 3.907
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "biome": "manglares",
+    "runs": [
+      {
+        "tag": "manglares-base",
+        "readyMs": 7505,
+        "memory": {
+          "plaza": {
+            "privateMiB": 3162,
+            "dedicatedMiB": 1366,
+            "sharedMiB": 114
+          },
+          "cerca": {
+            "privateMiB": 3100,
+            "dedicatedMiB": 1373,
+            "sharedMiB": 117
+          }
+        },
+        "views": [
+          {
+            "tag": "manglares-base",
+            "label": "plaza",
+            "p95": 33.105,
+            "max": "33.6",
+            "shadowTris": 1427599,
+            "shadowCalls": 187,
+            "shadowMs": 1.659,
+            "colorTris": 1196816,
+            "colorCalls": 183,
+            "colorMs": 5.932
+          },
+          {
+            "tag": "manglares-base",
+            "label": "giro",
+            "p95": 32.785,
+            "max": "33.0",
+            "shadowTris": 1406044,
+            "shadowCalls": 193,
+            "shadowMs": 1.818,
+            "colorTris": 1216901,
+            "colorCalls": 202,
+            "colorMs": 5.578
+          },
+          {
+            "tag": "manglares-base",
+            "label": "baja",
+            "p95": 33.525,
+            "max": "36.6",
+            "shadowTris": 1646898,
+            "shadowCalls": 217,
+            "shadowMs": 2.017,
+            "colorTris": 1396665,
+            "colorCalls": 200,
+            "colorMs": 6.224
+          },
+          {
+            "tag": "manglares-base",
+            "label": "cerca",
+            "p95": 33.51,
+            "max": "34.6",
+            "shadowTris": 1542805,
+            "shadowCalls": 219,
+            "shadowMs": 1.064,
+            "colorTris": 1322815,
+            "colorCalls": 215,
+            "colorMs": 3.596
+          }
+        ]
+      },
+      {
+        "tag": "manglares-v2",
+        "readyMs": 6463,
+        "memory": {
+          "plaza": {
+            "privateMiB": 3116,
+            "dedicatedMiB": 1370,
+            "sharedMiB": 116
+          },
+          "cerca": {
+            "privateMiB": 3357,
+            "dedicatedMiB": 1565,
+            "sharedMiB": 121
+          }
+        },
+        "views": [
+          {
+            "tag": "manglares-v2",
+            "label": "plaza",
+            "p95": 33.41,
+            "max": "37.5",
+            "shadowTris": 1111347,
+            "shadowCalls": 187,
+            "shadowMs": 1.352,
+            "colorTris": 967828,
+            "colorCalls": 198,
+            "colorMs": 6.369
+          },
+          {
+            "tag": "manglares-v2",
+            "label": "giro",
+            "p95": 33.3,
+            "max": "38.6",
+            "shadowTris": 1137575,
+            "shadowCalls": 192,
+            "shadowMs": 1.406,
+            "colorTris": 1024231,
+            "colorCalls": 211,
+            "colorMs": 6.881
+          },
+          {
+            "tag": "manglares-v2",
+            "label": "baja",
+            "p95": 33.385,
+            "max": "37.5",
+            "shadowTris": 1243922,
+            "shadowCalls": 217,
+            "shadowMs": 0.879,
+            "colorTris": 1102824,
+            "colorCalls": 214,
+            "colorMs": 3.79
+          },
+          {
+            "tag": "manglares-v2",
+            "label": "cerca",
+            "p95": 33.28,
+            "max": "39.8",
+            "shadowTris": 1164076,
+            "shadowCalls": 219,
+            "shadowMs": 0.794,
+            "colorTris": 1049360,
+            "colorCalls": 229,
+            "colorMs": 3.478
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "biome": "volcanes",
+    "runs": [
+      {
+        "tag": "volcanes-base",
+        "readyMs": 5446,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2384,
+            "dedicatedMiB": 846,
+            "sharedMiB": 116
+          },
+          "cerca": {
+            "privateMiB": 2690,
+            "dedicatedMiB": 1029,
+            "sharedMiB": 116
+          }
+        },
+        "views": [
+          {
+            "tag": "volcanes-base",
+            "label": "plaza",
+            "p95": 33.5,
+            "max": "34.1",
+            "shadowTris": 726036,
+            "shadowCalls": 170,
+            "shadowMs": 0.385,
+            "colorTris": 594615,
+            "colorCalls": 128,
+            "colorMs": 2.011
+          },
+          {
+            "tag": "volcanes-base",
+            "label": "giro",
+            "p95": 33.24,
+            "max": "34.8",
+            "shadowTris": 723067,
+            "shadowCalls": 182,
+            "shadowMs": 0.991,
+            "colorTris": 643354,
+            "colorCalls": 173,
+            "colorMs": 4.379
+          },
+          {
+            "tag": "volcanes-base",
+            "label": "baja",
+            "p95": 33.855,
+            "max": "36.8",
+            "shadowTris": 797874,
+            "shadowCalls": 206,
+            "shadowMs": 1.189,
+            "colorTris": 732674,
+            "colorCalls": 180,
+            "colorMs": 4.317
+          },
+          {
+            "tag": "volcanes-base",
+            "label": "cerca",
+            "p95": 33.485,
+            "max": "41.0",
+            "shadowTris": 724021,
+            "shadowCalls": 200,
+            "shadowMs": 1.106,
+            "colorTris": 745800,
+            "colorCalls": 196,
+            "colorMs": 4.203
+          }
+        ]
+      },
+      {
+        "tag": "volcanes-v2",
+        "readyMs": 5466,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2388,
+            "dedicatedMiB": 834,
+            "sharedMiB": 105
+          },
+          "cerca": {
+            "privateMiB": 2608,
+            "dedicatedMiB": 997,
+            "sharedMiB": 113
+          }
+        },
+        "views": [
+          {
+            "tag": "volcanes-v2",
+            "label": "plaza",
+            "p95": 34.15,
+            "max": "42.3",
+            "shadowTris": 478621,
+            "shadowCalls": 170,
+            "shadowMs": 0.754,
+            "colorTris": 422278,
+            "colorCalls": 136,
+            "colorMs": 4.617
+          },
+          {
+            "tag": "volcanes-v2",
+            "label": "giro",
+            "p95": 33.17,
+            "max": "34.8",
+            "shadowTris": 472634,
+            "shadowCalls": 177,
+            "shadowMs": 0.768,
+            "colorTris": 458065,
+            "colorCalls": 173,
+            "colorMs": 4.964
+          },
+          {
+            "tag": "volcanes-v2",
+            "label": "baja",
+            "p95": 33.675,
+            "max": "35.1",
+            "shadowTris": 514554,
+            "shadowCalls": 201,
+            "shadowMs": 0.851,
+            "colorTris": 509781,
+            "colorCalls": 186,
+            "colorMs": 4.067
+          },
+          {
+            "tag": "volcanes-v2",
+            "label": "cerca",
+            "p95": 33.21,
+            "max": "33.8",
+            "shadowTris": 489889,
+            "shadowCalls": 194,
+            "shadowMs": 0.797,
+            "colorTris": 537575,
+            "colorCalls": 199,
+            "colorMs": 3.736
+          }
+        ]
+      }
+    ],
+    "repeat": [
+      {
+        "tag": "volcanes-baseb",
+        "readyMs": 5458,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2417,
+            "dedicatedMiB": 858,
+            "sharedMiB": 112
+          },
+          "cerca": {
+            "privateMiB": 2660,
+            "dedicatedMiB": 1005,
+            "sharedMiB": 114
+          }
+        },
+        "views": [
+          {
+            "tag": "volcanes-baseb",
+            "label": "plaza",
+            "p95": 33.435,
+            "max": "34.3",
+            "shadowTris": 726036,
+            "shadowCalls": 170,
+            "shadowMs": 1.478,
+            "colorTris": 595592,
+            "colorCalls": 131,
+            "colorMs": 4.457
+          },
+          {
+            "tag": "volcanes-baseb",
+            "label": "giro",
+            "p95": 32.855,
+            "max": "37.9",
+            "shadowTris": 712844,
+            "shadowCalls": 182,
+            "shadowMs": 1.065,
+            "colorTris": 634610,
+            "colorCalls": 170,
+            "colorMs": 4.071
+          },
+          {
+            "tag": "volcanes-baseb",
+            "label": "baja",
+            "p95": 33.17,
+            "max": "34.5",
+            "shadowTris": 785576,
+            "shadowCalls": 205,
+            "shadowMs": 1.271,
+            "colorTris": 725778,
+            "colorCalls": 179,
+            "colorMs": 3.891
+          },
+          {
+            "tag": "volcanes-baseb",
+            "label": "cerca",
+            "p95": 33.18,
+            "max": "36.2",
+            "shadowTris": 724021,
+            "shadowCalls": 200,
+            "shadowMs": 1.018,
+            "colorTris": 745664,
+            "colorCalls": 196,
+            "colorMs": 3.138
+          }
+        ]
+      },
+      {
+        "tag": "volcanes-v3",
+        "readyMs": 5473,
+        "memory": {
+          "plaza": {
+            "privateMiB": 2334,
+            "dedicatedMiB": 818,
+            "sharedMiB": 112
+          },
+          "cerca": {
+            "privateMiB": 2596,
+            "dedicatedMiB": 981,
+            "sharedMiB": 117
+          }
+        },
+        "views": [
+          {
+            "tag": "volcanes-v3",
+            "label": "plaza",
+            "p95": 33.335,
+            "max": "35.2",
+            "shadowTris": 478621,
+            "shadowCalls": 170,
+            "shadowMs": 0.733,
+            "colorTris": 421827,
+            "colorCalls": 134,
+            "colorMs": 3.695
+          },
+          {
+            "tag": "volcanes-v3",
+            "label": "giro",
+            "p95": 33.365,
+            "max": "34.6",
+            "shadowTris": 485993,
+            "shadowCalls": 177,
+            "shadowMs": 0.255,
+            "colorTris": 464286,
+            "colorCalls": 173,
+            "colorMs": 1.911
+          },
+          {
+            "tag": "volcanes-v3",
+            "label": "baja",
+            "p95": 33.51,
+            "max": "35.3",
+            "shadowTris": 514979,
+            "shadowCalls": 201,
+            "shadowMs": 0.819,
+            "colorTris": 509877,
+            "colorCalls": 186,
+            "colorMs": 3.675
+          },
+          {
+            "tag": "volcanes-v3",
+            "label": "cerca",
+            "p95": 33.265,
+            "max": "34.4",
+            "shadowTris": 490202,
+            "shadowCalls": 194,
+            "shadowMs": 0.844,
+            "colorTris": 537888,
+            "colorCalls": 199,
+            "colorMs": 4.157
+          }
+        ]
+      }
+    ]
+  }
+]

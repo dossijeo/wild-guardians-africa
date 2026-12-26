@@ -1,0 +1,376 @@
+{
+  "day": {
+    "maeRGB": 3.4995898651111923,
+    "gl": {
+      "elapsed": 5.999999999999987,
+      "progress": 0.75,
+      "biome": "sabana",
+      "plants": [
+        {
+          "id": "loading-maize-1",
+          "species": "maiz",
+          "x": -0.96,
+          "z": 1.22,
+          "rotation": 0,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-2",
+          "species": "maiz",
+          "x": -1.18,
+          "z": -0.74,
+          "rotation": 2.399963229728653,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-3",
+          "species": "maiz",
+          "x": 1,
+          "z": 0.5,
+          "rotation": 4.799926459457306,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-4",
+          "species": "maiz",
+          "x": 0.81,
+          "z": -1.42,
+          "rotation": 7.199889689185959,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-5",
+          "species": "maiz",
+          "x": -2.500000056239836,
+          "z": -2.499999952679307,
+          "rotation": 9.599852918914612,
+          "growth": 202.5,
+          "born": 4.99999999999999
+        }
+      ],
+      "pose": [
+        9.63340216001947,
+        4.495,
+        9.024276304686827
+      ],
+      "quaternion": [
+        -0.11356423147052354,
+        0.3946494181725788,
+        0.049225895941474564,
+        0.910456925524384
+      ],
+      "aspect": 0.46208530805687204,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "top": 0,
+        "right": 390,
+        "bottom": 844,
+        "left": 0
+      },
+      "pixels": [
+        390,
+        844
+      ],
+      "inner": [
+        390,
+        844
+      ],
+      "fov": 40,
+      "diorama": "LoadingDiorama",
+      "target": {
+        "x": 202.73033631513312,
+        "y": 432.6876832537586,
+        "world": [
+          -2.5,
+          -2.5
+        ]
+      }
+    },
+    "gpu": {
+      "elapsed": 5.999999999999987,
+      "progress": 0.75,
+      "biome": "sabana",
+      "plants": [
+        {
+          "id": "loading-maize-1",
+          "species": "maiz",
+          "x": -0.96,
+          "z": 1.22,
+          "rotation": 0,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-2",
+          "species": "maiz",
+          "x": -1.18,
+          "z": -0.74,
+          "rotation": 2.399963229728653,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-3",
+          "species": "maiz",
+          "x": 1,
+          "z": 0.5,
+          "rotation": 4.799926459457306,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-4",
+          "species": "maiz",
+          "x": 0.81,
+          "z": -1.42,
+          "rotation": 7.199889689185959,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-5",
+          "species": "maiz",
+          "x": -2.5000000562398395,
+          "z": -2.4999999526793086,
+          "rotation": 9.599852918914612,
+          "growth": 202.5,
+          "born": 4.99999999999999
+        }
+      ],
+      "pose": [
+        9.63340216001947,
+        4.495,
+        9.024276304686827
+      ],
+      "quaternion": [
+        -0.11356423147052354,
+        0.3946494181725788,
+        0.049225895941474564,
+        0.910456925524384
+      ],
+      "aspect": 0.46208530805687204,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "top": 0,
+        "right": 390,
+        "bottom": 844,
+        "left": 0
+      },
+      "pixels": [
+        390,
+        844
+      ],
+      "inner": [
+        390,
+        844
+      ],
+      "fov": 40,
+      "diorama": "WorkerLoadingDiorama",
+      "target": {
+        "x": 202.73033631513312,
+        "y": 432.6876832537586,
+        "world": [
+          -2.5,
+          -2.5
+        ]
+      }
+    }
+  },
+  "night": {
+    "maeRGB": 3.6564902580305425,
+    "gl": {
+      "elapsed": 5.999999999999987,
+      "progress": 0.75,
+      "biome": "sabana",
+      "plants": [
+        {
+          "id": "loading-maize-1",
+          "species": "maiz",
+          "x": -0.96,
+          "z": 1.22,
+          "rotation": 0,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-2",
+          "species": "maiz",
+          "x": -1.18,
+          "z": -0.74,
+          "rotation": 2.399963229728653,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-3",
+          "species": "maiz",
+          "x": 1,
+          "z": 0.5,
+          "rotation": 4.799926459457306,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-4",
+          "species": "maiz",
+          "x": 0.81,
+          "z": -1.42,
+          "rotation": 7.199889689185959,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-5",
+          "species": "maiz",
+          "x": -2.500000056239836,
+          "z": -2.499999952679307,
+          "rotation": 9.599852918914612,
+          "growth": 202.5,
+          "born": 4.99999999999999
+        }
+      ],
+      "pose": [
+        9.63340216001947,
+        4.495,
+        9.024276304686827
+      ],
+      "quaternion": [
+        -0.11356423147052354,
+        0.3946494181725788,
+        0.049225895941474564,
+        0.910456925524384
+      ],
+      "aspect": 0.46208530805687204,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "top": 0,
+        "right": 390,
+        "bottom": 844,
+        "left": 0
+      },
+      "pixels": [
+        390,
+        844
+      ],
+      "inner": [
+        390,
+        844
+      ],
+      "fov": 40,
+      "diorama": "LoadingDiorama",
+      "target": {
+        "x": 202.73033631513312,
+        "y": 432.6876832537586,
+        "world": [
+          -2.5,
+          -2.5
+        ]
+      }
+    },
+    "gpu": {
+      "elapsed": 5.999999999999987,
+      "progress": 0.75,
+      "biome": "sabana",
+      "plants": [
+        {
+          "id": "loading-maize-1",
+          "species": "maiz",
+          "x": -0.96,
+          "z": 1.22,
+          "rotation": 0,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-2",
+          "species": "maiz",
+          "x": -1.18,
+          "z": -0.74,
+          "rotation": 2.399963229728653,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-3",
+          "species": "maiz",
+          "x": 1,
+          "z": 0.5,
+          "rotation": 4.799926459457306,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-4",
+          "species": "maiz",
+          "x": 0.81,
+          "z": -1.42,
+          "rotation": 7.199889689185959,
+          "growth": 202.5,
+          "born": -1
+        },
+        {
+          "id": "loading-maize-5",
+          "species": "maiz",
+          "x": -2.5000000562398395,
+          "z": -2.4999999526793086,
+          "rotation": 9.599852918914612,
+          "growth": 202.5,
+          "born": 4.99999999999999
+        }
+      ],
+      "pose": [
+        9.63340216001947,
+        4.495,
+        9.024276304686827
+      ],
+      "quaternion": [
+        -0.11356423147052354,
+        0.3946494181725788,
+        0.049225895941474564,
+        0.910456925524384
+      ],
+      "aspect": 0.46208530805687204,
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 844,
+        "top": 0,
+        "right": 390,
+        "bottom": 844,
+        "left": 0
+      },
+      "pixels": [
+        390,
+        844
+      ],
+      "inner": [
+        390,
+        844
+      ],
+      "fov": 40,
+      "diorama": "WorkerLoadingDiorama",
+      "target": {
+        "x": 202.73033631513312,
+        "y": 432.6876832537586,
+        "world": [
+          -2.5,
+          -2.5
+        ]
+      }
+    }
+  }
+}

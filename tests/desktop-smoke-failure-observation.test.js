@@ -5,22 +5,121 @@ import {runInNewContext} from 'node:vm';
 
 const source = await readFile(new URL('../src-tauri/smoke.js', import.meta.url), 'utf8');
 
-async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout} = {}) {
+test('desktop model preflight resolves external buffers against the final GLB URL',async()=>{
+ const loop=source.slice(source.indexOf('    for (const model of models)'),source.indexOf('    const canvas = document.createElement'));
+ const models=[{runtime:'models/beast.glb'}],report={checks:{models:[]}};
+ const url='http://tauri.localhost/content/animals/beast.glb';
+ const decoded=new Uint8Array([0x67,0x6c,0x54,0x46]).buffer;
+ await runInNewContext(`(async()=>{${loop}})()`,{
+  models,report,load:async()=>({url,arrayBuffer:async()=>decoded}),
+  decodeWebGlb:async(buffer,base)=>{
+   assert.equal(new URL('mesh.bin',base).href,'http://tauri.localhost/content/animals/mesh.bin');
+   return buffer;
+  }
+ });
+ assert.deepEqual(report.checks.models,['models/beast.glb']);
+});
+
+test('desktop captures the visible Draw layer rather than its input surface or a hidden replacement',async()=>{
+ const capture=source.slice(source.indexOf('  function worldCapture()'),source.indexOf('  async function checkVisibility(fixture)'));
+ const body=source.slice(source.indexOf('    const {canvas: world, layer}'),source.indexOf('    if (fixture) report.checks.visibility'));
+ const canvas=(name,width,visibility='visible')=>({width,height:720,visibility,display:'block',opacity:'1',toDataURL:()=>name});
+ const input=canvas('input',1280),active=canvas('draw',960),replacement=canvas('replacement',800,'hidden');
+ const run=(layers,snapshot)=>runInNewContext(`(async()=>{const report={checks:{}}; ${capture} ${body} return report;})()`,{
+  __wildGuardiansNativeLoadingSnapshot:snapshot,
+  document:{querySelector:s=>s==='#world'?input:null,querySelectorAll:s=>s==='#stage canvas.qa-webgpu-world'?layers:[]},
+  getComputedStyle:node=>node, requestAnimationFrame:cb=>cb()
+ });
+ const report=await run([active,replacement]);
+ assert.equal(report.worldPng,'draw');
+ assert.equal(report.checks.world.layer,'webgpu-worker');
+ assert.equal(report.checks.world.webGpuActive,false);
+ const presentation={phase:'running',backend:'WebGPU',firstFrameRendered:false};
+ const snapshot=()=>({presentation});
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,false);
+ presentation.firstFrameRendered=true;
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,true);
+ assert.equal((await run([],snapshot)).checks.world.webGpuActive,false);
+ presentation.phase='closed';
+ assert.equal((await run([active],snapshot)).checks.world.webGpuActive,false);
+ assert.equal(report.checks.world.width,960);
+ await assert.rejects(run([replacement]),/canvas is hidden/);
+ replacement.visibility='visible';
+ assert.equal((await run([active,replacement])).worldPng,'replacement');
+ assert.equal((await run([])).worldPng,'input');
+});
+
+async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, readAsset, failure='Original preflight failure'} = {}) {
   let report;
   const context = {
     window: {__desktopSmokeWorldTimeoutMs:worldTimeout,__desktopSmokeVisualCapture:visualRequested,__wildGuardiansLoadingVisualQa:visual,__TAURI_INTERNALS__: {invoke: async (command, args) => {
       assert.equal(command, 'desktop_smoke_report'); report = args.report;
     }}},
     location: {origin: 'http://tauri.localhost', href: 'http://tauri.localhost/'},
-    navigator: {userAgent: 'test'}, isSecureContext: true, URL,
+    navigator: {userAgent: 'test', gpu}, isSecureContext: true, URL,
     console: {error() {}}, addEventListener() {},
-    setTimeout: () => 1, clearTimeout() {}, performance: {now: () => 1234},
+    setTimeout: (callback,ms) => ms===3000 ? setImmediate(callback) : null,
+    clearTimeout: clearImmediate, performance: {now: () => 1234},
     document: {querySelector: query ?? (() => null), visibilityState: 'visible', hasFocus: () => focused},
-    fetch: async () => {throw Error('Original preflight failure');}
+    AbortController,
+    fetch: async (url,options) => {
+      if (readAsset && options?.signal) return readAsset(url,options.signal);
+      throw Error(failure);
+    }
   };
   await runInNewContext(source, context);
   return report;
 }
+
+test('packaged sky failure probes only named local scripts and preserves the failure',async()=>{
+ for(const parent of ['webgpu-world-worker-Ab12.js','worker-loading-diorama-render-D_3-.js','../other.js']){
+  const failure='Sky worker failed [parent='+parent+' panorama=0] Event', requests=[];
+  const report=await failedPreflight({failure,readAsset:async url=>{
+   requests.push(url.href);
+   return {status:200,headers:{get:key=>key==='content-type'?'text/html':null},
+    text:async()=>requests.length===1?'new URL("sky-pixels-worker-hash.js",import.meta.url)':'<!doctype html>'};
+  }});
+  assert.equal(report.ok,false);
+  assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+  if(parent.startsWith('..')){
+   assert.equal(requests.length,0);
+   assert.equal(report.checks.skyAssetProbe,undefined);
+  }else{
+   assert.deepEqual(requests,['http://tauri.localhost/assets/'+parent,'http://tauri.localhost/assets/sky-pixels-worker-hash.js']);
+   assert.equal(report.checks.skyAssetProbe.childResponse.html,true);
+   assert.equal(report.checks.skyAssetProbe.childResponse.type,'text/html');
+  }
+ }
+});
+
+test('sky probe abort still reports the original loading failure',async()=>{
+ const failure='Sky worker failed [parent=webgpu-world-worker-xyz.js panorama=1] Event';
+ const report=await failedPreflight({failure,readAsset:(_,signal)=>new Promise((resolve,reject)=>{
+  signal.addEventListener('abort',()=>reject(Error('timeout')));
+ })});
+ assert.equal(report.ok,false);
+ assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+ assert.match(report.checks.skyAssetProbe.error,/timeout/);
+});
+
+test('menu failure probes WebGPU once without masking the original failure or waiting indefinitely', async()=>{
+ const failure='Menu timeout home';
+ for(const [status,requestAdapter] of [
+   ['no-api',null],['no-adapter',async()=>null],['error',async()=>{throw Error('unavailable');}],
+   ['timeout',()=>new Promise(()=>{})],['available',async()=>({info:{architecture:'swiftshader'}})]
+ ]){
+   let calls=0;
+   const gpu=requestAdapter?{requestAdapter(){calls++;return requestAdapter();}}:undefined;
+   const report=await failedPreflight({failure,gpu});
+   assert.equal(calls,gpu?1:0);
+   assert.equal(report.ok,false);
+   assert.deepEqual(Array.from(report.errors),['Error: '+failure]);
+   assert.equal(report.checks.menuAdapterProbe.status,status);
+   if(status==='available')assert.equal(report.checks.menuAdapterProbe.architecture,'swiftshader');
+ }
+ const unrelated=await failedPreflight();
+ assert.equal(unrelated.checks.menuAdapterProbe,undefined);
+});
 
 test('CI functional tolerance is explicit and finite; local/default and malformed inputs retain 90 seconds',async()=>{
  for(const value of [undefined,0,-1,Infinity,'420000',300000,900000]){
@@ -43,12 +142,45 @@ test('CI functional tolerance is explicit and finite; local/default and malforme
  assert.match(source,/worldTimeoutMs === 420000 \? 960000 : 720000/);
 });
 
+test('a failed return to the menu preserves the pending alert and ends the world wait immediately',async()=>{
+ const appSource=await readFile(new URL('../src/app/main.js',import.meta.url),'utf8');
+ const menu=appSource.slice(appSource.indexOf('async function menu('),appSource.indexOf('async function startGame('))
+   .replace("import('../ui/wild-ui/index.js')",'loadMenu()');
+ const gate=source.slice(source.indexOf('    const worldEnd ='),source.indexOf('    worldReadyAt = performance.now()'));
+ const diagnostics=source.slice(source.indexOf('  async function probeMenuAdapter()'),source.indexOf('  // In worker mode'));
+ let calls=0;
+ const context={
+  report:{errors:[],checks:{}},finished:false,timeout:1,worldStartedAt:100,worldReadyAt:null,worldTimeoutMs:420000,
+  performance:{now:()=>200},setTimeout(_,ms){assert.equal(ms,3000);},clearTimeout(){},
+  document:{querySelector:()=>null,visibilityState:'visible',hasFocus:()=>true},
+  navigator:{gpu:{requestAdapter:async()=>{calls++;return null;}}},
+  window:{__TAURI_INTERNALS__:{invoke:async()=>{}}},AbortController,
+  leaving:false,state:null,app:{},clearWorld(){},releasePreparedLoading(){},disposeWildMenu(){},
+  loadMenu:async()=>{throw Error('WebGPU unavailable');},moneyLocale:()=>'es',menuStartupFailure:()=> 'unavailable',
+  console:{error(...args){context.report.errors.push(args.map(String).join(' '));}}
+ };
+ await runInNewContext(`(async()=>{
+  let menuError='',screen,wildMenu;
+  ${menu}
+  ${diagnostics}
+  const pending=menu();menuError='Character data transfer failed';await pending;
+  try{${gate}}catch(error){await finish(error);}
+ })()`,context);
+ assert.deepEqual(context.report.errors,[
+  'Pending Wild UI alert Character data transfer failed','Wild UI initialization Error: WebGPU unavailable',
+  'Error: Production loading failed and the menu could not reopen'
+ ]);
+ assert.equal(context.report.ok,false);
+ assert.equal(context.report.checks.loadingAtFinish.readyGateReached,false);
+ assert.equal(context.report.checks.menuAdapterProbe.status,'no-adapter');
+ assert.equal(calls,1);
+});
+
 test('failure report observes loading UI without converting it into readiness or masking failure', async () => {
   const elements = {
     '#stage': {getAttribute: () => 'true'},
     '#world': {width: 1024, height: 576, getContext() {throw Error('GPU access forbidden');}},
-    '.interactive-loading-track': {getAttribute: () => '82'},
-    '.interactive-loading-title': {textContent: 'Preparing your world…'}
+    '#world-loading': {getAttribute: name => name === 'aria-label' ? 'Preparing your world… 82 %. Cancel' : null}
   };
   const report = await failedPreflight({query: selector => elements[selector] ?? null, focused: false});
   assert.equal(report.ok, false);
@@ -57,6 +189,7 @@ test('failure report observes loading UI without converting it into readiness or
   assert.equal(observed.worldWaitMs, null, 'preflight is not world initialization time');
   assert.equal(observed.stageBusy, 'true');
   assert.equal(observed.displayedProgress, '82');
+  assert.equal(observed.phaseLabel, 'Preparing your world…');
   assert.equal(observed.focused, false);
   assert.equal(observed.canvas.width, 1024);
   assert.match(observed.scope, /do not establish world readiness/);

@@ -1,0 +1,175 @@
+{
+  "scope": "Public Desert 712 paid enclosure checkpoint during an unoccupied gate closure, restored in a fresh Hosted authority and separate NVIDIA Draw. The real journal checkpoint follows the admitted closure. The original raid and drain complete on the same connection.",
+  "sourceBase": "4280e21759bb065d2a198514c01f6db638f7c4a4",
+  "checkoutHadUnrelatedLocalChanges": true,
+  "artifact": {
+    "sourceBeforeHome": {
+      "file": "tests/fixtures/desierto712-enclosure-before-home.json.gz",
+      "sha256": "49332d24756259ac40ad1d87c8fee8c4e1dd35902447d44bc7d5e4ad449b8862"
+    },
+    "save": {
+      "file": ".cache/enclosure-closing-public.save.json",
+      "sha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050"
+    },
+    "baseline": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-enclosure-closing-reload-nvidia-20261201.failure.json",
+      "sha256": "5e5e0e522908cc4a6bfb3759bada6878a5299972c94dc3b4c735ce60da3e6d09"
+    },
+    "nvidia": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-enclosure-closing-reload-fixed-20261201.json",
+      "sha256": "914e8106cb5ff7db08bdd2bbcb247b240434386993b7ed2d03a8f8f7ff87d727"
+    },
+    "build": {
+      "file": ".cache/native-enclosure-closing-boundary-canonical/build.json",
+      "sha256": "09cb43de90f2613a5b7adc18b69656dc07f70240785823587c28dedfb28fd6b9"
+    },
+    "recipe": {
+      "file": ".cache/make-enclosure-closing-reload.mjs",
+      "sha256": "7584e418e7b685cb72d012b536ce539fa5fdcbdbc54bad51a48b45ff7ef8adb7"
+    },
+    "boundaryProbe": {
+      "file": ".cache/probe-enclosure-closing-boundary.log",
+      "sha256": "69e25ce608f9fd71eb0fadbcdd2ced921d661cde4e8e68f90ba574fca0793e2c"
+    },
+    "productBuild": {
+      "file": ".cache/enclosure-closing-boundary-product.log",
+      "sha256": "0e58d421529d7b957f0057245c4f5d102b3d2a69f576a37303c5cbaf13e70dbf"
+    }
+  },
+  "faultBefore": {
+    "error": "Native world changed outside its committed resource boundary",
+    "lastConfirmedElapsed": 277.89999999998145,
+    "closedOnGpu": true,
+    "kind12Submitted": {
+      "version": 1,
+      "sequence": 16,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "57ae1f67-994e-4b45-92e1-082d510c1790/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "elapsed": 274.79999999998427,
+      "gateIds": [
+        7
+      ]
+    },
+    "wasmWorldSnapshotStatus": 0
+  },
+  "binaries": {
+    "standalone/spatial-savanna.wasm": "0783ec8f47966e38c26735f9551838095258117dcef4a54b0e8cc130809eb689",
+    "pthread/spatial-threaded.mjs": "39e6299ea2403858e8f180df8c123ad197cb494792ab606fc3d802603fadab5a",
+    "pthread/spatial-threaded.wasm": "faff73b74d07c1cc6a0d294879a07a889f592ea63777160365c4cac897a0c31e",
+    "standaloneImports": 1,
+    "standaloneExports": 951,
+    "pthreadImports": 16,
+    "pthreadExports": 972
+  },
+  "checkpoint": {
+    "elapsed": 274.79999999998427,
+    "gateId": 7,
+    "savedOpening": 0.6666666666669698,
+    "travelDegrees": 89,
+    "worker": "worker-21",
+    "paidWalls": 13
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 127.2999999821186
+      }
+    },
+    "firstPicture": 15,
+    "heldPicture": 17,
+    "heldMilliseconds": 332.80000001192093,
+    "acquired": {
+      "version": 1,
+      "sequence": 18,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "3ec55a22-e7e5-4ae8-a530-56800496c4f2/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "elapsed": 274.79999999998427,
+      "gateIds": [
+        7
+      ]
+    },
+    "closed": {
+      "sequence": 19,
+      "submittedElapsed": 275.20000188349104,
+      "motorEnd": 275.19999999998447,
+      "opening": 0
+    },
+    "firstAcknowledgedCheckpoint": {
+      "session": "paid-desert-shift-b224ac7a-d54c-4566-883d-176d2e8e2dd5",
+      "sequence": 66,
+      "elapsed": 277.9499999999814,
+      "chunks": 36,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "3ec55a22-e7e5-4ae8-a530-56800496c4f2/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      }
+    },
+    "raid": {
+      "birthAt": 370.50227023610705,
+      "hitIds": [
+        "attack-37",
+        "attack-40"
+      ],
+      "target": "structure-2",
+      "hp": 560,
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "lastDraw": 1200,
+      "raidEndedAt": 449.9218161888089
+    },
+    "drained": true
+  },
+  "regression": {
+    "abiAndBehavior": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "artifact": {
+        "file": ".cache/enclosure-closing-boundary-compatibility.tap",
+        "sha256": "d729fdfebb53cb9aa7a88371b611cc5b69c8a27be60224b13d0566ccd2d16e5b"
+      }
+    },
+    "relevant": {
+      "passed": 113,
+      "failed": 0,
+      "skipped": 0,
+      "artifact": {
+        "file": ".cache/enclosure-closing-boundary-impact.tap",
+        "sha256": "48a7286e44797c0cbc348e24a6c13ad245e84003af05c2412f7770e941e275d8"
+      }
+    },
+    "baselineAuthority": {
+      "file": ".cache/enclosure-closing-boundary-before.tap",
+      "sha256": "f6de81aa284ca644b6ab9bcae4631fd8f7057d38bfbbfcaab37ce8c8f303a682"
+    },
+    "baselineNative": {
+      "file": ".cache/enclosure-closing-native-before.tap",
+      "sha256": "94388012a88647f1e8b5a0957ad6f3daa44bfc8e06142d9fc2507327d9939fe0"
+    }
+  }
+}

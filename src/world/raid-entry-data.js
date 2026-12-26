@@ -1,11 +1,11 @@
 // Presentation preparation only: no RNG, actor creation or simulation commands.
-const WAVE_SPECIES=new Set(['warthog','hyena','buffalo','lion','rhino']);
+import {ACTIVE_WAVE_LIMIT,raidFootprintRadius} from '../simulation/raid-wave-profile.js';
 export function eligiblePendingRaidWavePlan(state){
   if(state.result||state.postgame)return null;
   const raid=state.raid,plan=raid?.pendingWavePlan;
   if(!raid||typeof raid.id!=='string'||!raid.id||!Array.isArray(raid.animals)||raid.animals.some(a=>a?.status!=='gone'))return null;
   if(!plan||plan.done!==false||!Number.isSafeInteger(plan.index)||plan.index<1||!Number.isFinite(plan.at)||plan.at<0)return null;
-  if(!Array.isArray(plan.group)||plan.group.length<1||plan.group.length>16||plan.group.some(id=>!WAVE_SPECIES.has(id)))return null;
+  if(!Array.isArray(plan.group)||plan.group.length<1||plan.group.length>ACTIVE_WAVE_LIMIT||plan.group.some(id=>!raidFootprintRadius(id)))return null;
   if(!Array.isArray(plan.actors)||plan.actors.length!==plan.group.length||plan.actors.some((a,i)=>!a||a.species!==plan.group[i]))return null;
   return plan;
 }

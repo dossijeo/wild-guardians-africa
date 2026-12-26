@@ -1,0 +1,51 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --barriers",
+  "fixture": "desierto712-two-crops-prehire",
+  "checks": "Confirmed plants count is taken from active meshes, not a pixel measurement. The observation pauses are initiated by the test only.",
+  "evidence": [
+    {
+      "walls": 0,
+      "plants": 2,
+      "sceneSequence": 236,
+      "sequence": 2,
+      "elapsed": 0,
+      "generation": 132,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    {
+      "walls": 13,
+      "plants": 2,
+      "sceneSequence": 265,
+      "sequence": 254,
+      "elapsed": 1.0000000000000007,
+      "generation": 141,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    {
+      "walls": 12,
+      "plants": 2,
+      "sceneSequence": 288,
+      "sequence": 285,
+      "elapsed": 2.050000000000001,
+      "generation": 153,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    },
+    {
+      "walls": 12,
+      "plants": 3,
+      "sceneSequence": 312,
+      "sequence": 310,
+      "elapsed": 3.1499999999999972,
+      "generation": 165,
+      "vendor": "nvidia",
+      "gpuErrors": 0
+    }
+  ],
+  "target": "structure-8",
+  "refund": 10,
+  "plant": "plant-20",
+  "errors": []
+}

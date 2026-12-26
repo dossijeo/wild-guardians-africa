@@ -1,0 +1,151 @@
+{
+  "scope": "Edge, Vite, WebGPU Worker and remote Draw on NVIDIA. Real menu, delayed Surface Worker download, live nonhistorical profile. Ground counts are from visible resident meshes, not a pixel comparison. No device loss.",
+  "tool": "tools/guardian/audit-astra-live-startup.mjs",
+  "runs": [
+    {
+      "fixture": "gran-rio712-pressure-center-strike",
+      "initial": 451.9999999999021,
+      "advanced": {
+        "screen": "loading",
+        "elapsed": 455.449999999899,
+        "sequence": 35,
+        "fault": null,
+        "pauses": [],
+        "text": "true"
+      },
+      "last": {
+        "screen": "game",
+        "elapsed": 478.14999999987833,
+        "sequence": 466,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "viewer": {
+        "ground": {
+          "regions": 9,
+          "recipes": 0,
+          "mud": 0,
+          "masks": 9,
+          "missing": 0
+        },
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observed": {
+          "revision": 577,
+          "generation": 87,
+          "elapsed": 478.43959008777216,
+          "epoch": 0,
+          "sequence": 14
+        },
+        "bindings": 24,
+        "actors": {
+          "closed": false,
+          "serial": 15,
+          "sequence": 458,
+          "elapsed": 477.69999999987874,
+          "count": 3,
+          "requestedPrograms": 3
+        },
+        "workerReady": 0,
+        "frame": {
+          "revision": 579,
+          "generation": 87,
+          "elapsed": 475.9999999998803,
+          "epoch": 451.9999999999021,
+          "sequence": null
+        }
+      },
+      "errors": [],
+      "firstGameObservation": {
+        "screen": "game",
+        "elapsed": 461.8999999998931,
+        "sequence": 96,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      }
+    },
+    {
+      "fixture": "manglares712-mid-water",
+      "initial": 96.39999999999796,
+      "advanced": {
+        "screen": "loading",
+        "elapsed": 99.49999999999778,
+        "sequence": 32,
+        "fault": null,
+        "pauses": [],
+        "text": "true"
+      },
+      "last": {
+        "screen": "game",
+        "elapsed": 118.34999999999671,
+        "sequence": 370,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      },
+      "viewer": {
+        "ground": {
+          "regions": 9,
+          "recipes": 9,
+          "mud": 9,
+          "masks": 0,
+          "missing": 0
+        },
+        "vendor": "nvidia",
+        "gpuErrors": 0,
+        "observed": {
+          "revision": 375,
+          "generation": 75,
+          "elapsed": 118.56873974609057,
+          "epoch": 0,
+          "sequence": 7
+        },
+        "bindings": 8,
+        "stationary": [
+          {
+            "id": "worker-7",
+            "age": 8.202508926391602,
+            "clip": "Alert",
+            "start": 110.29999999999717,
+            "end": 121.94166688918784
+          }
+        ],
+        "actors": {
+          "closed": false,
+          "serial": 7,
+          "sequence": 326,
+          "elapsed": 116.44999999999682,
+          "count": 1,
+          "requestedPrograms": 1
+        },
+        "workerReady": 1,
+        "frame": {
+          "revision": 477,
+          "generation": 75,
+          "elapsed": 118.24999999999672,
+          "epoch": 96.39999999999796,
+          "sequence": null
+        }
+      },
+      "errors": [],
+      "firstGameObservation": {
+        "screen": "game",
+        "elapsed": 107.69999999999732,
+        "sequence": 113,
+        "fault": null,
+        "pauses": [],
+        "live": true,
+        "viewer": "running",
+        "text": "false"
+      }
+    }
+  ]
+}

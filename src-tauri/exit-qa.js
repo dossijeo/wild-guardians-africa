@@ -15,13 +15,11 @@
   };
   if(stage==='create')localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
   else {const committed=await read();if(!committed)throw Error('Previous process save missing');report.checks.previous=JSON.parse(committed);}
-  await until('main menu',()=>document.querySelector('#native-menu'));
-  let menu=document.querySelector('#native-menu');
-  const send=data=>dispatchEvent(new MessageEvent('message',{origin:location.origin,source:menu.contentWindow,data:{type:'wild-guardians:menu',...data}}));
-  send({action:'settings-change',settings:{quality:'muy_baja',sfx:0,music:0}});send({action:'load-slot',slotId:fixture.slotId});
+  const initial=await window.desktopMenuQa();
+  await initial.start(fixture);
   await until('restored world readiness',()=>document.querySelector('#stage')?.getAttribute('aria-busy')==='false',420000);
-  document.querySelector('#menuButton').click();await until('pause menu',()=>document.querySelector('#exit'));
-  document.querySelector('#exit').click();await until('return to main menu',()=>document.querySelector('#native-menu'));
+  const hud=window.desktopHudQa();await hud.pause();
+  await hud.activate('pause','exit');const returned=await window.desktopMenuQa();
   const committed=JSON.parse(await read());report.checks.committed=committed;
   if(committed.slotId!==fixture.slotId)throw Error('Wrong committed slot');
   if(stage==='restore'){
@@ -33,10 +31,9 @@
    // ready gate and opening the pause menu. They are recorded, not falsified.
    report.checks.restartRestored=true;
   }
-  menu=document.querySelector('#native-menu');await until('menu loading',()=>menu.contentDocument?.querySelector('#loading')?.style.display==='none'&&menu.contentDocument.querySelector('#hot-exit'));
-  menu.contentDocument.querySelector('#hot-exit').click();await until('exit action',()=>menu.contentDocument?.querySelector('#exit-action')&&!menu.contentDocument.querySelector('#panelstage').inert);
+  const exit=await returned.prepareExit();
   report.ok=report.errors.length===0;report.checks.exitButtonFound=true;
   await invoke('desktop_exit_qa_report',{report});
-  menu.contentDocument.querySelector('#exit-action').click();
+  exit();
  }catch(error){report.errors.push(String(error));await invoke('desktop_exit_qa_report',{report});}
 })();

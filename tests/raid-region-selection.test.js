@@ -1,7 +1,98 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {targetFor,reachableApproach} from '../src/simulation/raids.js';
+import {targetFor,reachableApproach,updateRaid} from '../src/simulation/raids.js';
 import {raidResidentDemand} from '../src/world/raid-entry-residency.js';
+
+test('a resumed raid skips shielded targets, waits if necessary and can retry after expiry',()=>{
+ const animal={id:'animal-1',species:'warthog',x:10,z:-10,radius:1.1,hitsRemaining:3,status:'entering'};
+ const wall={id:'structure-2',kind:'wall',material:'zarzas',status:'intact',x:0,z:0,yaw:0,hp:80,maxHp:100,cost:10};
+ const other={...wall,id:'structure-3',x:-12};
+ const shield={id:'spell-4',kind:'shield',x:0,z:0,radius:2,remaining:17};
+ const center={id:'structure-1',kind:'center',status:'intact',x:-1,z:1,hp:600,cost:10};
+ const state={plants:[],structures:[center,wall],spells:[shield],workers:[],elapsed:0,
+  raid:{animals:[animal],reservations:{},waitRevision:0}};
+ const planner={planAttackCrop:()=>({status:'blocked'})};
+ const nav={state,intentTaskPlanner:planner,walkable:()=>true,path:(_,point)=>[point],segmentClear:()=>true};
+ const resume=()=>targetFor(state,animal,nav,false,{actor:1,body:1,revocation:1});
+ const select=()=>targetFor(state,animal,nav);
+ assert.equal(select().shieldId,shield.id,'ordinary targeting still supports a shield edge');
+ assert.equal(resume().unknown,true);
+ state.structures.push(other);
+ assert.equal(resume().target,other);
+ animal.status='waiting';
+ planner.nativeAnimalWaveWait=()=>({bodyId:1});
+ assert.equal(select().target,other);
+ state.structures.pop();
+ assert.equal(select().unknown,true);
+ state.spells=[];
+ assert.equal(select().target,wall);
+ const farm=fixture();
+ farm.state.spells=[{...shield,x:14,z:4,radius:12}];
+ farm.setConnectivity(true);
+ farm.nav.intentTaskPlanner=planner;
+ assert.equal(targetFor(farm.state,farm.animal,farm.nav).unknown,true);
+ assert.equal(farm.routes(),0,'protected crops do not start an unusable route');
+});
+
+test('a finished wall strike holds its last hit until a new unshielded route is available',()=>{
+ const animal={id:'animal-1',species:'warthog',x:10,z:-10,radius:1.1,hitsRemaining:1,
+  status:'walking',attackId:'attack-7',hitApplied:true};
+ const wall={id:'structure-2',kind:'wall',material:'zarzas',status:'intact',x:0,z:0,yaw:0,hp:80,maxHp:100,cost:10};
+ const center={id:'structure-1',kind:'center',status:'intact',x:-1,z:1,hp:600,cost:10};
+ const shield={id:'spell-4',kind:'shield',x:0,z:0,radius:2,remaining:5};
+ const state={plants:[],structures:[center,wall],spells:[shield],workers:[],elapsed:0,events:[],
+  raid:{animals:[animal],reservations:{},waitRevision:0}};
+ const source={purpose:'wall',collapsed:true,body:13,attackId:7};
+ const calls=[];
+ const planner={planAttackCrop:()=>({status:'blocked'}),nativeFinishedAnimalCrop:()=>source,
+  requestNativeStrikeSuccessor(s,a,finished,selected){
+   assert.equal(finished,source);
+   calls.push(selected.target.id);
+   return !selected.shieldId;
+  }};
+ const nav={state,version:1,intentTaskPlanner:planner,walkable:()=>true,path:(_,point)=>[point],segmentClear:()=>true};
+ updateRaid(state,.02,nav);
+ assert.deepEqual(calls,[]);
+ assert.deepEqual(state.raid.reservations,{});
+ assert.equal(animal.hitsRemaining,1);
+ assert.equal(animal.hitApplied,true);
+ state.elapsed=1;
+ state.structures.push({...wall,id:'structure-3',x:-12});
+ nav.version++;
+ updateRaid(state,.02,nav);
+ assert.deepEqual(calls,['structure-3']);
+ assert.equal(animal.targetId,'structure-3');
+ assert.equal(state.raid.reservations[animal.reservation],animal.id);
+ assert.equal(animal.hitsRemaining,1);
+ assert.equal(wall.hp,80);
+});
+
+test('Guardian recovery defers crop selection until the wave can retry after the last center falls',()=>{
+ const {state,animal,nav,setConnectivity}=fixture();
+ animal.status='entering';
+ const center={id:'structure-2',kind:'center',status:'collapsing',hp:1,x:30,z:0};
+ state.structures.push(center);
+ setConnectivity(true);
+ const calls=[];
+ nav.intentTaskPlanner={planAttackCrop:(_s,_a,{interruption})=>{
+  calls.push(interruption);
+  return {status:'occupied'};
+ }};
+ const source={actor:1,body:1,revocation:1};
+ const resume=()=>targetFor(state,animal,nav,false,source);
+ assert.equal(resume(),null);
+ center.status='ruined';center.hp=0;
+ assert.equal(resume(),null);
+ assert.deepEqual(calls,[]);
+ assert.equal(animal.hitsRemaining,2);
+ assert.deepEqual(state.raid.reservations,{});
+ animal.status='waiting';
+ assert.equal(targetFor(state,animal,nav).waitReason,'contention');
+ animal.status='entering';
+ state.structures.push({...center,id:'structure-3',status:'intact',hp:600});
+ assert.equal(resume().waitReason,'contention');
+ assert.deepEqual(calls,[null,source]);
+});
 
 function fixture(){
   const animal={id:'animal-1',species:'warthog',x:0,z:0,radius:1.1,hitsRemaining:2,

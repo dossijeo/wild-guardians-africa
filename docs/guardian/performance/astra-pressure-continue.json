@@ -1,0 +1,247 @@
+{
+  "command": "QA_RESTORE_WAVE=1 QA_RETREAT_THREADS=1 QA_OUTPUT=<new file> node20 tools/guardian/audit-astra-encounter.mjs",
+  "fixtureSha256": "4cee6dcb9623a74dca2dad60cd46752ec1cb16ace7ad3fe3b58dd40fa1d97156",
+  "standalone": "aedaaf9608f46b3a6849937be24ff863349fae712ef997edf9c6d5a7ed1a7597",
+  "pthread": "0d73d12322925a45f940d8e316861880619f4b1a758d192659dfc0edb1679791",
+  "runs": [
+    {
+      "revealCheck": "observed-before-startup-wait",
+      "requestedThreads": 1,
+      "rawSha256": "dacb1976f86d34299db7dd7681fdeaee97c1ce628053777fea97bd7ba5cf5fc9",
+      "gpu": {
+        "vendorId": 4318,
+        "deviceId": 8580,
+        "subSysId": 291977282,
+        "revision": 161,
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1660",
+        "driverVendor": "NVIDIA",
+        "driverVersion": "32.0.15.8129"
+      },
+      "vendor": "nvidia",
+      "at": 151.00000000000344,
+      "reveal": {
+        "sequence": 28,
+        "at": 151.00000000000344,
+        "programs": []
+      },
+      "firstThree": [
+        {
+          "frame": 549,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 647,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 722,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 151.00000000000344
+        }
+      ],
+      "peak": 4,
+      "hits": [
+        [
+          "attack-95",
+          "structure-83",
+          153.420000000004
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          174.47000000000878
+        ],
+        [
+          "attack-103",
+          "structure-2",
+          179.20000000000985
+        ],
+        [
+          "attack-106",
+          "structure-83",
+          185.22000000001123
+        ],
+        [
+          "attack-107",
+          "structure-2",
+          186.22000000001145
+        ],
+        [
+          "attack-112",
+          "structure-2",
+          193.70000000001315
+        ],
+        [
+          "attack-114",
+          "structure-2",
+          193.75000000001316
+        ],
+        [
+          "attack-115",
+          "structure-2",
+          194.95000000001343
+        ],
+        [
+          "attack-125",
+          "structure-2",
+          207.02000000001618
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-94",
+        "animal-92",
+        "animal-93"
+      ],
+      "end": 214.5400000000179,
+      "terminalBindings": 0,
+      "gpuErrors": 0,
+      "errors": [],
+      "http": []
+    },
+    {
+      "revealCheck": "required",
+      "requestedThreads": 1,
+      "rawSha256": "6d4f1e0c80d34ee6db4150aef2022a1c00a57b8f22c08b0736bab72d312556bd",
+      "gpu": {
+        "vendorId": 4318,
+        "deviceId": 8580,
+        "subSysId": 291977282,
+        "revision": 161,
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce GTX 1660",
+        "driverVendor": "NVIDIA",
+        "driverVersion": "32.0.15.8129"
+      },
+      "vendor": "nvidia",
+      "at": 151.00000000000344,
+      "reveal": {
+        "sequence": 27,
+        "at": 151.00000000000344,
+        "programs": [
+          [
+            92,
+            2,
+            26,
+            0
+          ],
+          [
+            94,
+            4,
+            26,
+            0
+          ],
+          [
+            91,
+            1,
+            27,
+            0
+          ]
+        ]
+      },
+      "firstThree": [
+        {
+          "frame": 267,
+          "actor": 92,
+          "body": 2,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 346,
+          "actor": 94,
+          "body": 4,
+          "kind": 26,
+          "purpose": "center",
+          "age": 0,
+          "time": 151.00000000000344
+        },
+        {
+          "frame": 518,
+          "actor": 91,
+          "body": 1,
+          "kind": 27,
+          "purpose": "wall",
+          "age": 0,
+          "time": 151.00000000000344
+        }
+      ],
+      "peak": 4,
+      "hits": [
+        [
+          "attack-95",
+          "structure-83",
+          153.420000000004
+        ],
+        [
+          "attack-99",
+          "structure-83",
+          161.07000000000573
+        ],
+        [
+          "attack-102",
+          "structure-83",
+          165.65000000000677
+        ],
+        [
+          "attack-106",
+          "structure-2",
+          172.47000000000833
+        ],
+        [
+          "attack-110",
+          "structure-2",
+          179.22000000000986
+        ],
+        [
+          "attack-111",
+          "structure-2",
+          183.30000000001078
+        ],
+        [
+          "attack-114",
+          "structure-2",
+          184.250000000011
+        ],
+        [
+          "attack-120",
+          "structure-2",
+          191.3500000000126
+        ],
+        [
+          "attack-121",
+          "structure-2",
+          194.12000000001325
+        ]
+      ],
+      "exits": [
+        "animal-91",
+        "animal-92",
+        "animal-94",
+        "animal-93"
+      ],
+      "end": 211.70000000001724,
+      "terminalBindings": 0,
+      "gpuErrors": 0,
+      "errors": [],
+      "http": []
+    }
+  ]
+}

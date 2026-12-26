@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Game from '../src/simulation/game.js';
-import {tutorialHandTarget} from '../src/rendering/tutorial-hand-target.js';
+import {tutorialHandTarget} from '../src/tutorial/tutorial-hand-target.js';
+import {tutorialHandTarget as legacyTutorialHandTarget} from '../src/rendering/tutorial-hand-target.js';
 import {tutorialHudHandTarget} from '../src/ui/tutorial-hud-hand.js';
 import {serialize} from '../src/persistence/snapshots.js';
 import {deserialize} from '../src/persistence/snapshots.js';
 import {TutorialController} from '../src/tutorial/controller.js';
 import {WorldScene} from '../src/rendering/scene.js';
 const nav={field:{surface:()=>0},placement:()=>({valid:true,suppress:[]}),setState(){},path:(_a,b)=>[{x:b.x,z:b.z}]};
+test('legacy rendering uses the same tutorial target service',()=>assert.equal(legacyTutorialHandTarget,tutorialHandTarget));
 function fixture(){const s=Game.newGame({seed:712});s.tutorial.step='center';s.villages[0].center={x:10,z:0};return s;}
 test('the first center and first seed follow HUD selection, legal 3D placement, then remove both hints',()=>{
  const s=fixture(),before=serialize(s),centerMessage={id:'basic.center',reading:true};
- assert.equal(tutorialHudHandTarget(s,centerMessage),'[data-menu="build"]');assert.equal(tutorialHandTarget(s,nav),null);
+ assert.equal(tutorialHudHandTarget(s,centerMessage),'build');assert.equal(tutorialHandTarget(s,nav),null);
  assert.equal(tutorialHudHandTarget(s,centerMessage,'center'),null);const center=tutorialHandTarget(s,nav,'center');assert.equal(center.kind,'point');assert.equal(serialize(s),before);
  Game.placeStructure(s,'first-center',{x:center.position[0],z:center.position[2]},nav);assert.equal(s.tutorial.step,'plant');
- const plantMessage={id:'basic.plant',reading:true};assert.equal(tutorialHudHandTarget(s,plantMessage,'center'),'[data-menu="grow"]');assert.equal(tutorialHandTarget(s,nav,'center'),null);
+ const plantMessage={id:'basic.plant',reading:true};assert.equal(tutorialHudHandTarget(s,plantMessage,'center'),'grow');assert.equal(tutorialHandTarget(s,nav,'center'),null);
  assert.equal(tutorialHudHandTarget(s,plantMessage,'plant'),null);const seed=tutorialHandTarget(s,nav,'plant');assert.equal(seed.kind,'tap');assert.equal(seed.position[0]%1.5,0);assert.equal(seed.position[2]%1.5,0);
  Game.plant(s,'first-seed','mijo',seed.position[0],seed.position[2],nav);assert.equal(tutorialHandTarget(s,nav,'plant'),null);assert.equal(tutorialHudHandTarget(s,{id:'basic.hiring'}),null);
 });
@@ -44,8 +46,8 @@ test('the world hint never offers a forbidden building position or an inaccessib
 test('automatic message timeout preserves actionable guidance across reload, while explicit dismissal removes it',()=>{
  const profile={read:()=>new Set(),record(){},basicCompleted:false},s=Game.newGame({seed:712});s.villages[0].center={x:10,z:0};
  const controller=new TutorialController(s,profile);controller.acknowledge();assert.equal(controller.presentation().id,'basic.center');
- controller.advance(30);assert.equal(controller.presentation(),null);assert.equal(tutorialHudHandTarget(s,null),'[data-menu="build"]');assert.ok(tutorialHandTarget(s,nav,'center'));
- const loaded=deserialize(serialize(s));new TutorialController(loaded,profile);assert.equal(tutorialHudHandTarget(loaded,null),'[data-menu="build"]');assert.ok(tutorialHandTarget(loaded,nav,'center'));
+ controller.advance(30);assert.equal(controller.presentation(),null);assert.equal(tutorialHudHandTarget(s,null),'build');assert.ok(tutorialHandTarget(s,nav,'center'));
+ const loaded=deserialize(serialize(s));new TutorialController(loaded,profile);assert.equal(tutorialHudHandTarget(loaded,null),'build');assert.ok(tutorialHandTarget(loaded,nav,'center'));
  const manual=Game.newGame({seed:712});manual.villages[0].center={x:10,z:0};const reader=new TutorialController(manual,profile);reader.acknowledge();reader.dismiss();assert.equal(tutorialHudHandTarget(manual,null),null);assert.equal(tutorialHandTarget(manual,nav,'center'),null);
  assert.deepEqual(s.pauses,[]);assert.deepEqual(manual.pauses,[]);
  for(const value of ['bad',['basic.work'],['basic.center','basic.center']]){const bad=structuredClone(s);bad.tutorial.guideAfterAuto=value;assert.throws(()=>serialize(bad),/Guía/);}
@@ -57,11 +59,11 @@ test('a new game repeats both HUD and world placement guidance after a previous 
  const controller=new TutorialController(state,profile);
  assert.equal(controller.presentation().id,'basic.introduction');assert.equal(controller.presentation().canSkip,true);
  controller.acknowledge();assert.equal(controller.presentation().id,'basic.center');
- assert.equal(tutorialHudHandTarget(state,controller.presentation()),'[data-menu="build"]');
+ assert.equal(tutorialHudHandTarget(state,controller.presentation()),'build');
  const center=tutorialHandTarget(state,nav,'center');assert.ok(center);
  Game.placeStructure(state,'second-game-center',{x:center.position[0],z:center.position[2]},nav);controller.update();
  assert.equal(controller.presentation().id,'basic.plant');
- assert.equal(tutorialHudHandTarget(state,controller.presentation()),'[data-menu="grow"]');
+ assert.equal(tutorialHudHandTarget(state,controller.presentation()),'grow');
  const seed=tutorialHandTarget(state,nav,'plant');assert.ok(seed);
  Game.plant(state,'second-game-seed','mijo',seed.position[0],seed.position[2],nav);controller.update();
  assert.equal(tutorialHudHandTarget(state,controller.presentation()),null);assert.equal(tutorialHandTarget(state,nav,'plant'),null);

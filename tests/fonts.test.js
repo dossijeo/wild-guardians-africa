@@ -21,18 +21,20 @@ test('supplied font bytes identify actual families, licenses and variable weight
 });
 
 test('Banga normal and italic expose independent 200–800 faces and full bundled notices',()=>{
- const css=read('public/content/fonts.css').toString(),faces=[...css.matchAll(/@font-face\{([^}]+)\}/g)].map(m=>m[1]);assert.equal(faces.length,3);
- for(const font of bundle.fonts){const face=faces.find(f=>f.includes('..'+font.data.url));assert.ok(face);assert.ok(face.includes('font-style:'+font.style));assert.ok(face.includes('font-weight:'+(font.weightRange?'200 800':'400')));}
- assert.ok(css.includes('font-synthesis:none'));
- for(const [name,text] of Object.entries(bundle.licences)){assert.equal(read(`public/licenses/${name}.txt`).toString(),text);}
+ const main=read('src/app/main.js').toString();
+ assert.ok(main.includes('new FontFace('));
+ for(const font of bundle.fonts){
+  const hash=font.data.url.split('/').pop().split('.')[0];
+  const face=[font.family,hash,font.weightRange?'200 800':'400',font.style];
+  assert.ok(main.includes(face.map(value=>"'"+value+"'").join(',')));
+ }
+ for(const [name,text] of Object.entries(bundle.licences)){assert.equal(read(`public/licenses/${name}.txt`).toString().replace(/\r\n/g,'\n'),text.replace(/\r\n/g,'\n'));}
  assert.ok(bundle.licences.ga.includes('SIL OPEN FONT LICENSE Version 1.1'));assert.ok(bundle.licences.banga.includes('SIL OPEN FONT LICENSE Version 1.1'));
 });
 
-test('native menu, selector and HUD use approved families with relative font resources',()=>{
- for(const path of ['public/menu/index.html','public/selector/index.html'])assert.ok(read(path).toString().includes('href="../content/fonts.css"'));
- const hud=read('public/content/hud.css').toString(),selector=read('public/selector/index.html').toString(),menu=read('public/menu/index.html').toString();
- assert.ok(hud.includes("font-family:'Banga',sans-serif"));assert.ok(hud.includes("font-family:'Ga Maamli'"));assert.ok(!hud.includes('Trebuchet MS'));
- assert.ok(selector.includes("--sans: 'Banga', sans-serif"));assert.ok(selector.includes("--serif: 'Ga Maamli'"));assert.ok(menu.includes("font-family:'Banga',sans-serif"));
- assert.ok(read('src/app/main.js').toString().includes("assetUrl('/content/fonts.css')"));assert.ok(!read('src/ui/styles.css').toString().includes('@font-face'));
- for(const notice of ['ga','banga','bangaAuthors'])assert.ok(read('public/menu/native.js').toString().includes(`../licenses/${notice}.txt`));
+test('Wild UI uses approved families and exposes the bundled notices',()=>{
+ const skin=read('src/ui/wild-ui/skin.js').toString(),menu=read('src/ui/wild-ui/menu.js').toString();
+ for(const family of ['Banga','Ga Maamli'])assert.ok(skin.includes(family));
+ for(const notice of ['ga','banga','bangaAuthors'])assert.ok(menu.includes("'"+notice+"'"));
+ assert.ok(read('src/ui/wild-ui/index.js').toString().includes("'./licenses/'+id+'.txt'"));
 });

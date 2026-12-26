@@ -1,0 +1,207 @@
+{
+  "baseline": "116d92bbd38ae88b4433a929114e7b32a7dbb7bb",
+  "scope": "One repairer in Desert after the native wall addition, before its morph finishes. Three independent losses with a completed Action15, an acquired Idle20 or an acquired Idle21.",
+  "deterministic": {
+    "testedKinds": [
+      15,
+      20,
+      21
+    ],
+    "retirementOrders": 2,
+    "requiresWorkerAndWallClocks": true,
+    "firstFenceRequiresSubmit": true,
+    "secondFenceRejectsOmittedWall": true,
+    "preservesBody": true,
+    "baselineFailed": 6,
+    "baselineTapSha256": "8c5ff0e163de647a49f2c39623c95ebc1c263555f3fc9d13bbda6638314afe84"
+  },
+  "nvidia": [
+    {
+      "kind": 15,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "heldAt": 17.34999999999989,
+      "firstFrame": 1,
+      "retiredFloor": 336,
+      "worldTicket": 12,
+      "worker": {
+        "actor": "worker-900011",
+        "bodyId": 1,
+        "ticket": 8,
+        "age": 0,
+        "sampledFrame": 1
+      },
+      "wall": {
+        "id": "structure-749",
+        "nativeId": 115,
+        "ticket": 12,
+        "age": 0.09999999403953552,
+        "origin": 17.24999999999989,
+        "hp": 100
+      },
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "obstacleCount": 115,
+      "balance": {
+        "n": "99990",
+        "d": "1"
+      },
+      "abandonedTicket": 13,
+      "successorTicket": 15,
+      "resumedAt": 17.399999999999892,
+      "drains": 2,
+      "pageErrors": [],
+      "httpErrors": [],
+      "raw": "native-desert-sole-repair-kind15-loss-20261201-extended.json",
+      "rawSha256": "8d194037c16151313004d251f795bfe211d4f5ae3faab476ea3687c7d0b3c81c"
+    },
+    {
+      "kind": 20,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "heldAt": 17.449999999999893,
+      "firstFrame": 1,
+      "retiredFloor": 342,
+      "worldTicket": 14,
+      "worker": {
+        "actor": "worker-900011",
+        "bodyId": 1,
+        "ticket": 14,
+        "age": 0.04999999701976776,
+        "sampledFrame": 1
+      },
+      "wall": {
+        "id": "structure-749",
+        "nativeId": 115,
+        "ticket": 12,
+        "age": 0.19999998807907104,
+        "origin": 17.24999999999989,
+        "hp": 100
+      },
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "obstacleCount": 115,
+      "balance": {
+        "n": "99990",
+        "d": "1"
+      },
+      "abandonedTicket": 15,
+      "successorTicket": 17,
+      "resumedAt": 17.549999999999894,
+      "drains": 2,
+      "pageErrors": [],
+      "httpErrors": [],
+      "raw": "native-desert-sole-repair-kind20-loss-20261201-extended.json",
+      "rawSha256": "bb2a041e6db0c7473c8291780da432681b218c08b090743afae2a6f63af783ea"
+    },
+    {
+      "kind": 21,
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "heldAt": 17.599999999999895,
+      "firstFrame": 1,
+      "retiredFloor": 349,
+      "worldTicket": 16,
+      "worker": {
+        "actor": "worker-900011",
+        "bodyId": 1,
+        "ticket": 16,
+        "age": 0,
+        "sampledFrame": 1
+      },
+      "wall": {
+        "id": "structure-749",
+        "nativeId": 115,
+        "ticket": 12,
+        "age": 0.29999998211860657,
+        "origin": 17.29999999999989,
+        "hp": 100
+      },
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "obstacleCount": 115,
+      "balance": {
+        "n": "99990",
+        "d": "1"
+      },
+      "resumedAt": 17.699999999999896,
+      "drains": 2,
+      "pageErrors": [],
+      "httpErrors": [],
+      "raw": "native-desert-sole-repair-kind21-loss-20261201-extended.json",
+      "rawSha256": "21be5af523149cf91da9019198245ab825c7845085d895d8d2800bb57fdd4741"
+    }
+  ],
+  "regression": {
+    "passed": 321,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "b3f1672b5b9ebbe202ba5f2d85eaf132649486bfa33c88b60b5fcb41e2067709"
+  },
+  "nextCut": {
+    "scope": "CPU only, two paid repairs with overlapping wall animations.",
+    "at": 15.359999999999886,
+    "walls": [
+      {
+        "entityId": "structure-749",
+        "hp": 100,
+        "origin": 15.339999999999886
+      },
+      {
+        "entityId": "structure-900013",
+        "hp": 100,
+        "origin": 15.299999999999887
+      }
+    ],
+    "acceptedWithOnly": "structure-749",
+    "missing": "structure-900013",
+    "sha256": "853e28c3b46c0d32e92b79c84e90e29bf4702da4ebdefd12a8d33976848e56d3",
+    "privatePrototype": {
+      "ages": {
+        "structure-900013": 0.05999999865889549,
+        "structure-749": 0.019999999552965164
+      },
+      "rejectedBothOmissions": true,
+      "rejectedLaterOmission": true,
+      "rejectedInvalidSet": true,
+      "resumedAt": 15.459999999999884,
+      "sha256": "d9d739a43b6227cc4c93d69a801401c2bd1432010a0b6a55b93488f93e735aca"
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 83,
+    "sha256": "2cdf44eeed170c7e94c1bb45211f7e73001f15270734a2c5fad0dabe386d3055"
+  },
+  "evidence": {
+    "harnessSha256": "0d9c4d13be6de2b9ff35cbd421859a6492f676102d3b59579693c9271982210c",
+    "archiveSha256": "7b51e733d2600b93345eea87a25e7029169584a6d859696825480940f1f9592a"
+  }
+}

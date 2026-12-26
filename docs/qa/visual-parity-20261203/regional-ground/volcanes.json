@@ -1,0 +1,174 @@
+{
+  "method": "Continue, medium, 832 x 512. Columns WebGL approved, ordinary WebGPU before, ordinary WebGPU with regional ground. RGB8 MAE versus WebGL over all pixels and a fixed mask identifying the WebGL daytime regional ground. Other visible components may differ across renderers.",
+  "groundPixels": 49612,
+  "rows": [
+    {
+      "phase": "day",
+      "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "volcanes",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 57,
+      "drawAfter": 54,
+      "firstDraw": 52,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 30.228853665865383,
+        "ground": 60.41471821333548
+      },
+      "after": {
+        "image": 26.15504885942508,
+        "ground": 32.847798919616224
+      },
+      "pngSha256": [
+        "0e925c73858402afd8bc23089d1ef73adfaffd76e47c1adffefb6892635f3324",
+        "2df599cbc0df77f469364e7ccd12718f3448863f79fc613584a1538e18fb3a06",
+        "672ab0b67a8f5dacdd6484a2c89dc5192199d91eaccefb49eecd53d813a1f55c"
+      ]
+    },
+    {
+      "phase": "twilight",
+      "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "volcanes",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 50,
+      "drawAfter": 56,
+      "firstDraw": 54,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 21.10833035982572,
+        "ground": 31.0413676798624
+      },
+      "after": {
+        "image": 20.126957037510017,
+        "ground": 23.1718334273966
+      },
+      "pngSha256": [
+        "c7c5fd2d4380fda8ee992883b644bb0e0ff31299c77578bbcdd6527c674f9802",
+        "2b7718fd15d742595f97f15462b1b404ecccfea780673185fc8cb923034e44c7",
+        "6e02287a7293143f72306f80c01c02f42835eaa95df1d0d47891aa8a44450eab"
+      ]
+    },
+    {
+      "phase": "night",
+      "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "volcanes",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "drawBefore": 59,
+      "drawAfter": 54,
+      "firstDraw": 52,
+      "horizon": {
+        "region": {
+          "cx": 2,
+          "cz": 0,
+          "bounds": [
+            -24,
+            -120,
+            216,
+            120
+          ]
+        },
+        "revision": 3,
+        "pending": false,
+        "failed": null
+      },
+      "before": {
+        "image": 13.242596748547676,
+        "ground": 13.848746271063453
+      },
+      "after": {
+        "image": 13.131060478014824,
+        "ground": 12.48506409739579
+      },
+      "pngSha256": [
+        "b2e1a7bb79007b37c8d8651b2f42d223e678e38357a2c62f7a06d06ef97fe9b4",
+        "f4667bf081c8e8b0751581dc82e65148d988dfcf27d90d0e7fe2fbbe01bf4869",
+        "bb7faac289f9cec180f608bfe19799ccb3e998c163908561dc07ab0680515668"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "base": "63d51b44d601ad70b365bed50f1d447ff1da8b4c",
+  "scope": "CPU presentation and picking-table controls with the real Farm23 proposal, resident terrain and water from paid seed-712 openings",
+  "thresholdMeters": 0.0001,
+  "waterlineOffsetMeters": 0.1,
+  "cases": [
+    {"biome": "manglares", "layout": "mangrove network v2", "runtime": "standalone", "pieces": 40, "liftedSamples": 0, "maxLiftMeters": 0},
+    {"biome": "gran-canon", "runtime": "standalone", "pieces": 112, "liftedSamples": 30, "maxLiftMeters": 0.8200000762939452},
+    {"biome": "gran-canon", "runtime": "pthread", "pieces": 112, "liftedSamples": 30, "maxLiftMeters": 0.8200000762939452}
+  ],
+  "controls": {
+    "sampleFractionsInEachPiece": [0.05, 0.31, 0.53, 0.85],
+    "ordinaryActorHeightMatchesNavigation": true,
+    "packedFarmHeightMatchesNavigationAndWorkerOffset": true,
+    "interiorWetBandWithDryEndpointsRejectsLinearSupport": true,
+    "animalContinuesUsingGroundSupport": true,
+    "waterBufferRevisionInvalidatesSupport": true,
+    "changedWaterRejectsRetainingTheFarmTable": true,
+    "equivalentGroundAndWaterRetainFarmTableThroughBatch": true
+  },
+  "regression": {
+    "passed": 76,
+    "failed": 0,
+    "skipped": 0,
+    "command": "node --test --test-concurrency=1 tests/spatial-execution-clearance.test.js tests/confirmed-terrain-support.test.js tests/webgpu-actor-terrain.test.js tests/native-terrain-retention.test.js tests/native-route-terrain-support.test.js tests/native-farm-arrival-route-graphics.test.js tests/native-build-surface-entry.test.js",
+    "tapSha256": "8d0438d35fdcb152ea711fcaac5795549f9612a485b1ebe5193a8f37394c2989"
+  },
+  "pending": ["Hosted authority and visible pixel/picking qualification in both wet biomes", "Terrain publication for a real paid village purchase during a wet Farm route"]
+}

@@ -1,0 +1,284 @@
+{
+  "scope": "Focused Route26; one baseline and one candidate per mode; not a cadence test",
+  "disposition": "reverted; no consistent hold reduction and checkpoint pressure persists",
+  "holdMsDelta": {
+    "gate": -573.155029296875,
+    "gate-resume": 550.72998046875
+  },
+  "cases": [
+    {
+      "mode": "gate",
+      "version": "2e-checkpoint-flow",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "f7595f1592668ac051182bc74d0f8e6b44e9a6b2aa946a8a9691651c67269f12",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": [],
+      "hold": [
+        {
+          "kind": "checkpoint-flow",
+          "session": "584cc826-53fd-4874-ad8f-8fd25ed840d6",
+          "stage": "hold-start",
+          "sequence": 1722,
+          "holding": true,
+          "at": 1796201944642.7102
+        },
+        {
+          "kind": "checkpoint-flow",
+          "session": "584cc826-53fd-4874-ad8f-8fd25ed840d6",
+          "stage": "hold-release",
+          "sequence": 1722,
+          "holding": false,
+          "at": 1796201949976.83
+        }
+      ],
+      "holdMs": 5334.119873046875,
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.60181618887924,
+        "acquired": 372.60181618887924,
+        "firstDraw": 372.60181618887924,
+        "prepareToReadySeconds": 2.0499999999981355,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4977.06005859375,
+        "readyToResultMs": 558.675048828125
+      },
+      "pressure": [
+        {
+          "reason": "candidate-pressure",
+          "entries": 127,
+          "candidate": 1756,
+          "at": 1796201948530.87
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "b6dfcd34-a826-4372-b110-561994275fc3/1"
+        ],
+        "maxElapsed": 372.60181618887924,
+        "maxSequence": 810,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate",
+      "version": "a45-initial-rig",
+      "revision": "a45bd3e51da5d9ec2cffcb04e673d68ca1de8c42",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "0e78dab1103f6fc099fffddbe09f095f89289a67dc8d23ac2f00a1f9a53082ef",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": [
+        {
+          "kind": "initial-raid-locomotion",
+          "actorId": "animal-28",
+          "walking": true,
+          "at": 1796202575899.0552
+        }
+      ],
+      "hold": [
+        {
+          "kind": "checkpoint-flow",
+          "session": "e8d3ac52-82ae-458b-ae57-d720fd3878d5",
+          "stage": "hold-start",
+          "sequence": 1722,
+          "holding": true,
+          "at": 1796202575713.8252
+        },
+        {
+          "kind": "checkpoint-flow",
+          "session": "e8d3ac52-82ae-458b-ae57-d720fd3878d5",
+          "stage": "hold-release",
+          "sequence": 1722,
+          "holding": false,
+          "at": 1796202580474.79
+        }
+      ],
+      "holdMs": 4760.96484375,
+      "timing": {
+        "dispatch": 370.5118161888811,
+        "prepared": 370.5118161888811,
+        "ready": 372.3618161888794,
+        "acquired": 372.3618161888794,
+        "firstDraw": 372.3618161888794,
+        "prepareToReadySeconds": 1.8499999999983174,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4443.364990234375,
+        "readyToResultMs": 558.705078125
+      },
+      "pressure": [
+        {
+          "reason": "candidate-pressure",
+          "entries": 127,
+          "candidate": 1756,
+          "at": 1796202579134.25
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "e28a37aa-017a-4c9c-8e8f-2b8d4d663589/1"
+        ],
+        "maxElapsed": 372.3618161888794,
+        "maxSequence": 789,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate-resume",
+      "version": "2e-checkpoint-flow",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "0f35cf2e92a3215c672255ea9eb0629165df31c7f87d118d1464ecb9d8cbe9fd",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": [],
+      "hold": [
+        {
+          "kind": "checkpoint-flow",
+          "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+          "stage": "hold-start",
+          "sequence": 1678,
+          "holding": true,
+          "at": 1796202098536.78
+        },
+        {
+          "kind": "checkpoint-flow",
+          "session": "7a9b61e6-2f01-4818-84d7-dee33c18a36b",
+          "stage": "hold-release",
+          "sequence": 1678,
+          "holding": false,
+          "at": 1796202103424.02
+        }
+      ],
+      "holdMs": 4887.239990234375,
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 371.80181618887997,
+        "acquired": 371.80181618887997,
+        "firstDraw": 371.80181618887997,
+        "prepareToReadySeconds": 1.2499999999988631,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 4405.465087890625,
+        "readyToResultMs": 555.10498046875
+      },
+      "pressure": [
+        {
+          "reason": "candidate-pressure",
+          "entries": 127,
+          "candidate": 1691,
+          "at": 1796202100930.195
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "ab0e141c-c609-4c7f-99c6-304dfb01b283/1"
+        ],
+        "maxElapsed": 373.1018161888788,
+        "maxSequence": 805,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "gate-resume",
+      "version": "a45-initial-rig",
+      "revision": "a45bd3e51da5d9ec2cffcb04e673d68ca1de8c42",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "039e167561e9586443f880e86fa588e02af06bd2c7df66c476ef88001e828a85",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "clockSource": "hosted-50ms-per-100ms",
+      "rig": [
+        {
+          "kind": "initial-raid-locomotion",
+          "actorId": "animal-28",
+          "walking": true,
+          "at": 1796202729977.68
+        }
+      ],
+      "hold": [
+        {
+          "kind": "checkpoint-flow",
+          "session": "0f4ee941-4535-4312-b44a-36ef85a092f6",
+          "stage": "hold-start",
+          "sequence": 1771,
+          "holding": true,
+          "at": 1796202729668.97
+        },
+        {
+          "kind": "checkpoint-flow",
+          "session": "0f4ee941-4535-4312-b44a-36ef85a092f6",
+          "stage": "hold-release",
+          "sequence": 1771,
+          "holding": false,
+          "at": 1796202735106.94
+        }
+      ],
+      "holdMs": 5437.969970703125,
+      "timing": {
+        "dispatch": 370.5518161888811,
+        "prepared": 370.5518161888811,
+        "ready": 372.9518161888789,
+        "acquired": 372.9518161888789,
+        "firstDraw": 372.9518161888789,
+        "prepareToReadySeconds": 2.399999999997817,
+        "readyToAcquiredSeconds": 0,
+        "prepareToReadyMs": 5156.3701171875,
+        "readyToResultMs": 551.93505859375
+      },
+      "pressure": [
+        {
+          "reason": "candidate-pressure",
+          "entries": 127,
+          "candidate": 1821,
+          "at": 1796202734305.5051
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "d60de497-085f-47ce-b0cb-9fd9dd5637a2/1"
+        ],
+        "maxElapsed": 372.9518161888789,
+        "maxSequence": 781,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

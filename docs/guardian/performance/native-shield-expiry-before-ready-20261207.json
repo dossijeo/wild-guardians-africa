@@ -1,0 +1,104 @@
+{
+  "case": "A6-04.f-R4. Draw loss before READY of protected crop Strike27 Shield expiry",
+  "fixture": {
+    "biome": "desierto",
+    "seed": 712,
+    "base": "tests/fixtures/desierto712-d1-paid-gate-before-night.json.gz",
+    "baseSha256": "2917627df7793e24e2a98b57241ad223eccdd1245fb95424ec4bd53176cf7724",
+    "saveSha256": "aeaa7136d50c672c7d68ee5b0e169b975e7706fb1ad22697e66f3d495016b669",
+    "savedAt": 422.5999999999821,
+    "paidGate": "structure-7",
+    "target": "plant-3"
+  },
+  "binaries": {
+    "standalone": "8fb6648ab874d7b41ceb86c3672cb1cafbfeb9c0336ae0b798e6c3a241ebffd2",
+    "pthread": "81594aa7cb8e276cd2a2fa34c20ada952fb8b73b4170ded84c5e73003cf8ed49",
+    "pthreadLoader": "0f61c5547afff83aaee1d2e9cd5d44acbd7715d905cd2233351254438e6e447c"
+  },
+  "gpu": {
+    "menu": "Continuar",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 80.43000000715256
+      }
+    },
+    "viewport": [
+      1280,
+      800
+    ],
+    "injection": "Destroy the original Draw device after Surface retains the packet and before it sends READY. The resumed attempt receives no injected delay.",
+    "oldDraw": {
+      "frame": 44,
+      "ticket": 2
+    },
+    "pending": {
+      "ticket": 3,
+      "at": 422.98999999998176,
+      "expiresAt": 422.99999999998175,
+      "remaining": 0.010000000000206302,
+      "polygonId": 10
+    },
+    "replacement": {
+      "frame": 1,
+      "holdId": 42,
+      "at": 422.98999999998176,
+      "ticket": 2,
+      "actorId": 18,
+      "bodyId": 1,
+      "age": 0.38999998569488525
+    },
+    "committed": {
+      "frame": 3,
+      "ticket": 4,
+      "at": 422.99999999998175
+    },
+    "outcome": {
+      "id": "attack-25",
+      "reason": "shield-expired",
+      "at": 426.94999999997816,
+      "target": "plant-3"
+    },
+    "successor": {
+      "frame": 36,
+      "bodyId": 1
+    },
+    "gate": {
+      "hp": 60,
+      "opening": 0
+    }
+  },
+  "deterministic": {
+    "previousRejection": "Native production is held by a world mutation",
+    "reservation": {
+      "at": 422.98999999998176,
+      "end": 422.99999999998175,
+      "wrongBody": -2,
+      "wrongAssignment": -2,
+      "wrongFootprint": -2,
+      "wrongAttack": -2,
+      "tooEarly": -2,
+      "genericCommit": -1,
+      "cancel": 1,
+      "cancelledTicket": -1,
+      "repeatedConsume": -2
+    },
+    "productTests": 147,
+    "focal": "Protected strike acquired in the live game or reopened from a save, lost before READY. Loss before and after the first committed submit remains covered."
+  },
+  "build": {
+    "standalone": true,
+    "pthread": true,
+    "webBundleAndAssetPackaging": true
+  },
+  "scope": "Protected crop strikes in the ordinary sheltered single-animal raid with the strike at the current world frontier. Other raid cohorts, simultaneous complex mutations, and C4 cadence are outside this run."
+}

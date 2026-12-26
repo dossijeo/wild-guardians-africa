@@ -1,6 +1,5 @@
 """Produce lazy runtime manifests from extracted originals."""
 import json,pathlib,shutil,re
-from font_styles import font_faces
 root=pathlib.Path(__file__).resolve().parents[1]
 refs=root/'references/extracted';out=root/'public/content';out.mkdir(exist_ok=True)
 def read(folder,file):return json.loads((refs/folder/file).read_text(encoding='utf-8'))
@@ -11,11 +10,10 @@ cultures=read('Wild_Guardians_Nueva_Partida_V2','cultureData.json')
 fonts=read('Wild_Guardians_Tipografia_Autocontenido','font-payload.json')
 write('selector.json',{'biomes':biomes,'cultures':cultures})
 write('fonts.json',fonts)
-(out/'fonts.css').write_bytes(font_faces(fonts).encode('utf-8'))
 web_licenses=root/'public/licenses';web_licenses.mkdir(exist_ok=True)
 for name,text in fonts['licences'].items():(web_licenses/(name+'.txt')).write_bytes(text.encode('utf-8'))
 write('models.json',assets['models'])
-write('crop-thumbnails.json',read('Bioma_Cultivos_Lab_V3_Morph_Local','thumbnailData.json'))
+write('crop-thumbnails.json',{key:f'/assets/ui/crop-portraits/{key}.webp' for key in read('Bioma_Cultivos_Lab_V3_Morph_Local','thumbnailData.json')})
 write('sfx.json',read('Wild_Guardians_SFX_Lab_V12_Catalogo','bankData.json'))
 write('villages.json',read('Poblados_Lab_V5_Mapungubwe_Saheliano_Suajili_Musgum_Etiope','villagesPayload.json'))
 write('walls.json',read('Bastion_Lab_V4_1_Puerta_Reforzada_Mas_Grande','bastion-assets.json'))
@@ -29,4 +27,7 @@ for name,text in fonts['licences'].items():(licenses/(name+'.txt')).write_text(t
 print('Runtime manifests and font licenses prepared')
 menu=(refs/'Wild_Guardians_Africa_Menu_V2_8_CORREGIDO_Balafons_Call/markup.html').read_text(encoding='utf-8')
 audio=re.search(r'<audio[^>]*src="([^"]+)"',menu)
-write('menu.json',{'music':audio.group(1) if audio else None})
+logo=re.search(r'<header id="brand"><img src="([^"]+)"',menu)
+sanctuary=next(s for s in assets['sources'] if 'Africa_Menu_V2_8' in s['file'])
+totem=next(p['url'] for p in sanctuary['payloads'] if p['id']=='modeldata')
+write('menu.json',{'music':audio.group(1) if audio else None,'logo':logo.group(1),'totem':totem})

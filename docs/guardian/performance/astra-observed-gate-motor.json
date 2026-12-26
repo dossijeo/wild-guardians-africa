@@ -1,0 +1,130 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --worker-world",
+  "fixture": "manglares712-civil-farm-palisade.json.gz",
+  "held": {
+    "workerStatus": "arriving",
+    "workers": {
+      "ready": 1,
+      "native": 1
+    },
+    "wallCount": 1,
+    "gate": 0.1688170290780842,
+    "observedGates": [
+      {
+        "id": "structure-5",
+        "at": 0.7000000000000004,
+        "opening": 0.16881702840328217
+      }
+    ],
+    "draw": {
+      "revision": 587,
+      "generation": 97,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 456,
+      "generation": 97,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0,
+      "sequence": 1
+    },
+    "observedBindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "moving": {
+    "workerStatus": "arriving",
+    "workers": {
+      "ready": 1,
+      "native": 1
+    },
+    "wallCount": 1,
+    "gate": 1,
+    "observedGates": [
+      {
+        "id": "structure-5",
+        "at": 1.3682102050781255,
+        "opening": 1
+      }
+    ],
+    "draw": {
+      "revision": 607,
+      "generation": 102,
+      "elapsed": 0.7000000000000004,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 476,
+      "generation": 102,
+      "elapsed": 1.3535849609375004,
+      "epoch": 0,
+      "sequence": 2
+    },
+    "observedBindings": 10,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "motor": {
+    "workerStatus": "idle",
+    "workers": {
+      "ready": 1,
+      "native": 0
+    },
+    "wallCount": 1,
+    "gate": 0.833333333333319,
+    "observedGates": [
+      {
+        "id": "structure-5",
+        "at": 41.500000000000774,
+        "opening": 0.8333341280619777
+      }
+    ],
+    "draw": {
+      "revision": 1839,
+      "generation": 431,
+      "elapsed": 41.500000000000774,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 1708,
+      "generation": 431,
+      "elapsed": 41.500000000000774,
+      "epoch": 0,
+      "sequence": 19
+    },
+    "observedBindings": 2,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "final": {
+    "workerStatus": "idle",
+    "workers": {
+      "ready": 1,
+      "native": 0
+    },
+    "wallCount": 1,
+    "gate": 0,
+    "draw": {
+      "revision": 1893,
+      "generation": 444,
+      "elapsed": 43.0000000000009,
+      "epoch": 0.7000000000000004,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 1762,
+      "generation": 444,
+      "elapsed": 43.0000000000009,
+      "epoch": 0,
+      "sequence": 22
+    },
+    "observedBindings": 0,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "errors": []
+}

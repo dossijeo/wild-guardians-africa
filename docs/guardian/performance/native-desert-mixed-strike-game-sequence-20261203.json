@@ -1,0 +1,284 @@
+{
+  "runtimeRevision": "222a9f86df05101027bf3842b197b9d16b759187",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "scope": "Desert 712. Ordinary Hosted pacing after the exact live checkpoint. Independent Edge browser contexts, with the tutorial running in both. The audit held the first Strike27 fence for about 0.51 seconds of wall time in both runs. The comparison preserves its strict temporal and attack-ID verdicts.",
+  "inputSha256": "ddcbaa807a9cf12ba79d509ce621cd956835aa44b58b8e8a33d8e8d100fdd159",
+  "checkpointSha256": "bdaa3006b3631b156b506e09507c569f8317fe0ba1623a30dc73bd5f2a1e80e4",
+  "checkpointElapsed": 261.0000000000241,
+  "verifiedSavedOrigins": true,
+  "approachRemainingSeconds": {
+    "live": 37.12530185763325,
+    "reload": 37.12530185763325,
+    "reloadMinusLive": 0
+  },
+  "sameOutcome": true,
+  "sameEventTypesAndTargets": true,
+  "sameEvents": false,
+  "sameEventTimes": false,
+  "sameDrawTimes": false,
+  "firstTimingDifference": {
+    "acquisition": {
+      "index": 1,
+      "live": 300.7999999999879,
+      "reload": 300.64999999998804,
+      "reloadMinusLive": -0.14999999999986358
+    },
+    "submittedFrame": {
+      "index": 1,
+      "live": 300.7999999999879,
+      "reload": 300.64999999998804,
+      "reloadMinusLive": -0.14999999999986358
+    },
+    "event": {
+      "index": 0,
+      "live": 302.3499999999865,
+      "reload": 302.19999999998663,
+      "reloadMinusLive": -0.14999999999986358
+    }
+  },
+  "live": {
+    "rawSha256": "ae7ae108977a23c4acf63be3d2cd9901d8ac0b0b0e9fa5fa57a62362b827e8a9",
+    "initialStrike": {
+      "approachProgramEnd": 298.12530185765735,
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 300.2499999999884,
+      "acquired": 300.7999999999879,
+      "firstDraw": 300.7999999999879,
+      "prepareToReadyWallMs": 2126.02001953125,
+      "returnTicketWallMs": 89.294921875,
+      "strikeTicketWallMs": 880.405029296875,
+      "injectedFenceWallMs": 509.695068359375
+    },
+    "gameSequence": {
+      "start": 38,
+      "end": 46,
+      "rows": [
+        {
+          "number": 38,
+          "kind": "attack",
+          "targetId": "structure-2",
+          "at": 300.7999999999879
+        },
+        {
+          "number": 39,
+          "kind": "event",
+          "type": "StructureHit",
+          "at": 302.3499999999865,
+          "targetId": "structure-2",
+          "hp": 580
+        },
+        {
+          "number": 40,
+          "kind": "event",
+          "type": "AnimalLogicalHit",
+          "at": 302.3499999999865,
+          "attackId": "attack-38",
+          "targetId": "structure-2"
+        },
+        {
+          "number": 41,
+          "kind": "attack",
+          "targetId": "structure-2",
+          "at": 305.5499999999836
+        },
+        {
+          "number": 42,
+          "kind": "event",
+          "type": "TutorialMessageStarted",
+          "at": 306.04999999998313,
+          "messageId": "mechanic.first-raid"
+        },
+        {
+          "number": 43,
+          "kind": "event",
+          "type": "StructureHit",
+          "at": 310.09999999997945,
+          "targetId": "structure-2",
+          "hp": 560
+        },
+        {
+          "number": 44,
+          "kind": "event",
+          "type": "AnimalLogicalHit",
+          "at": 310.09999999997945,
+          "attackId": "attack-41",
+          "targetId": "structure-2"
+        },
+        {
+          "number": 45,
+          "kind": "event",
+          "type": "AnimalRetreating",
+          "at": 310.1199999999794,
+          "targetId": "animal-28"
+        },
+        {
+          "number": 46,
+          "kind": "event",
+          "type": "RaidEnded",
+          "at": 325.8899999999651
+        }
+      ],
+      "gaps": []
+    },
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "absence": {
+      "kind": "raid-draw-absent",
+      "actorId": 28,
+      "elapsed": 325.9399999999651,
+      "sequence": 478
+    },
+    "closedGate": {
+      "sequence": 480,
+      "elapsed": 331.43999999996635
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "e72865e2-8120-4dad-b7b8-c199dc9deed8/1"
+      ],
+      "maxElapsed": 335.1899999999672,
+      "maxSequence": 482,
+      "maxHarvestAge": null
+    }
+  },
+  "reload": {
+    "rawSha256": "90deca7f632fa5cd2e05f7add2efb9abdadfe2a5efae43e52155f1583e7afaf8",
+    "initialStrike": {
+      "approachProgramEnd": 298.12530185765735,
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 300.09999999998854,
+      "acquired": 300.64999999998804,
+      "firstDraw": 300.64999999998804,
+      "prepareToReadyWallMs": 1947.364990234375,
+      "returnTicketWallMs": 43.114990234375,
+      "strikeTicketWallMs": 829.985107421875,
+      "injectedFenceWallMs": 509.514892578125
+    },
+    "gameSequence": {
+      "start": 38,
+      "end": 46,
+      "rows": [
+        {
+          "number": 38,
+          "kind": "attack",
+          "targetId": "structure-2",
+          "at": 300.64999999998804
+        },
+        {
+          "number": 39,
+          "kind": "event",
+          "type": "StructureHit",
+          "at": 302.19999999998663,
+          "targetId": "structure-2",
+          "hp": 580
+        },
+        {
+          "number": 40,
+          "kind": "event",
+          "type": "AnimalLogicalHit",
+          "at": 302.19999999998663,
+          "attackId": "attack-38",
+          "targetId": "structure-2"
+        },
+        {
+          "number": 41,
+          "kind": "event",
+          "type": "TutorialMessageStarted",
+          "at": 304.1999999999848,
+          "messageId": "magic.shield"
+        },
+        {
+          "number": 42,
+          "kind": "attack",
+          "targetId": "structure-2",
+          "at": 305.4499999999837
+        },
+        {
+          "number": 43,
+          "kind": "event",
+          "type": "StructureHit",
+          "at": 309.99999999997954,
+          "targetId": "structure-2",
+          "hp": 560
+        },
+        {
+          "number": 44,
+          "kind": "event",
+          "type": "AnimalLogicalHit",
+          "at": 309.99999999997954,
+          "attackId": "attack-42",
+          "targetId": "structure-2"
+        },
+        {
+          "number": 45,
+          "kind": "event",
+          "type": "AnimalRetreating",
+          "at": 310.0199999999795,
+          "targetId": "animal-28"
+        },
+        {
+          "number": 46,
+          "kind": "event",
+          "type": "RaidEnded",
+          "at": 326.03999999996495
+        }
+      ],
+      "gaps": []
+    },
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "absence": {
+      "kind": "raid-draw-absent",
+      "actorId": 28,
+      "elapsed": 326.08999999996496,
+      "sequence": 460
+    },
+    "closedGate": {
+      "sequence": 461,
+      "elapsed": 332.0899999999663
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "fdcac71d-3d35-45dd-87c9-946f968a8988/1"
+      ],
+      "maxElapsed": 332.0899999999663,
+      "maxSequence": 463,
+      "maxHarvestAge": null
+    }
+  }
+}

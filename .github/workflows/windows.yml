@@ -32,25 +32,63 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       - name: Test native Windows visual launcher preflight
-        run: node --test tests/native-loading-visual-launcher.test.js
+        run: node --test tests/native-loading-visual-launcher.test.js tests/nsis-payload-hash.test.mjs
       - name: Measure isolated camera resolver CPU cost
         run: node tools/benchmark_camera_usability.mjs "${{ runner.temp }}/camera-usability-cpu.json"
       - id: desktop-build
         run: npm run desktop:build
-      - name: Check Windows executable and installer
+      - name: Check and install the Windows build on the clean runner
         shell: pwsh
         run: |
+          trap {
+            $reason = ($_.Exception.Message -split '[\r\n]')[0] -replace '%','%25'
+            Write-Host "::error title=Windows install check::$reason"
+            break
+          }
           $binary = Get-Item -LiteralPath src-tauri/target/release/wild-guardians-africa.exe
-          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe
+          $installer = @(Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
           if ($binary.Length -lt 1MB -or $installer.Count -ne 1) { throw 'Missing Windows deliverables' }
           "Windows executable: $($binary.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
-          "NSIS installer: $($installer.Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+          "NSIS installer: $($installer[0].Length) bytes" >> $env:GITHUB_STEP_SUMMARY
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'NSIS QA requires a GitHub-hosted runner' }
+          $product = (Get-Content -Raw -LiteralPath src-tauri/tauri.conf.json | ConvertFrom-Json).productName
+          $installDir = Join-Path $env:LOCALAPPDATA $product
+          if (Test-Path -LiteralPath $installDir) { throw 'NSIS QA requires a clean install directory' }
+          $setup = Start-Process -FilePath $installer[0].FullName -ArgumentList '/S' -WindowStyle Hidden -PassThru
+          if (-not $setup.WaitForExit(300000)) { throw 'NSIS installation timed out' }
+          if ($setup.ExitCode -ne 0) { throw "NSIS installation failed with code $($setup.ExitCode)" }
+          $installed = Join-Path $installDir $binary.Name
+          $actual = (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash
+          $expected = node tools/nsis-payload-hash.mjs $binary.FullName
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+            throw "Installed executable differs from expected NSIS payload (expected $expected, got $actual)"
+          }
+          "WG_NSIS_QA_EXE=$installed" >> $env:GITHUB_ENV
+          "NSIS installed executable matches payload SHA256 $expected" >> $env:GITHUB_STEP_SUMMARY
+      - name: Request software WebGPU for the installed game on the disposable runner
+        id: software-gpu
+        shell: pwsh
+        run: |
+          # Elevated WebView2 hosts ignore WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+          # Scope the policy to the QA executable, never to all WebView2 hosts.
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WebView2 QA requires a disposable runner' }
+          $name = 'wild-guardians-africa.exe'
+          if ((Get-Item -LiteralPath $env:WG_NSIS_QA_EXE).Name -ne $name) { throw 'Unexpected QA executable' }
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+          if ((Get-Item -LiteralPath $key).GetValueNames() -contains $name) { throw 'Existing WebView2 policy for QA executable' }
+          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader'
+          New-ItemProperty -LiteralPath $key -Name $name -PropertyType String -Value $flags | Out-Null
+          "created=true" >> $env:GITHUB_OUTPUT
+          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $flags) { throw 'WebView2 QA policy mismatch' }
+          "WebView2 functional tests request SwiftShader for $name only. Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'desktop-smoke.json'
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
-          $process = Start-Process -FilePath $binary -ArgumentList '--smoke-report', $report -WindowStyle Hidden -PassThru
+          $binary = $env:WG_NSIS_QA_EXE
+          $arguments = '--smoke-report "{0}"' -f $report
+          $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(540000)) { Stop-Process -Id $process.Id; throw 'WebView2 smoke timed out' }
           if (-not (Test-Path -LiteralPath $report)) { throw 'No WebView2 smoke report' }
           $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
@@ -60,7 +98,20 @@ jobs:
             $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $report
           }
           Get-Content -LiteralPath $report >> $env:GITHUB_STEP_SUMMARY
-          if ($process.ExitCode -ne 0 -or -not $result.ok) { throw 'WebView2 smoke failed' }
+          if ($process.ExitCode -ne 0 -or -not $result.ok) {
+            $loading = $result.checks.loadingAtFinish
+            # Three reports the device loss reason and message on subsequent lines.
+            $errors = $result.errors | Select-Object -First 3 -Last 1 -Unique | ForEach-Object {
+              (([string]$_ -replace '[\r\n]+',' ') -replace '^(.{600}).+$','$1...')
+            }
+            $probe = $result.checks.menuAdapterProbe | ConvertTo-Json -Compress
+            $sky = $result.checks.skyAssetProbe | ConvertTo-Json -Compress -Depth 4
+            $detail = "Exit=$($process.ExitCode) visibility=$($loading.visibility) menu=$($result.checks.menu) worldMs=$($loading.worldWaitMs) ready=$($loading.readyGateReached) origin=$($result.origin) secure=$($result.secureContext) ua=$($result.userAgent) adapterProbe=$probe errors=$($errors -join ' | ')"
+            if ($result.checks.skyAssetProbe) { $detail += " skyAsset=$sky" }
+            Write-Host ('::error title=Windows WebView2 smoke::' + ($detail -replace '%','%25' -replace '[\r\n]',' '))
+            throw 'WebView2 smoke failed'
+          }
+          if ($result.checks.world.webGpuActive -ne $true) { throw 'No WebGPU worker frame in the installed game' }
       - name: Check genuine native minimization and restoration
         shell: pwsh
         run: |
@@ -68,8 +119,9 @@ jobs:
           node tools/create_desktop_visibility_fixture.mjs $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Native visibility fixture failed' }
           $report = Join-Path $env:RUNNER_TEMP 'desktop-visibility.json'
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
-          $process = Start-Process -FilePath $binary -ArgumentList '--smoke-report', $report, '--smoke-fixture', $fixture -WindowStyle Hidden -PassThru
+          $binary = $env:WG_NSIS_QA_EXE
+          $arguments = '--smoke-report "{0}" --smoke-fixture "{1}"' -f $report, $fixture
+          $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
           if (-not $process.WaitForExit(1080000)) { Stop-Process -Id $process.Id; throw 'Native visibility timed out' }
           if (-not (Test-Path -LiteralPath $report)) { throw 'No native visibility report' }
           $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
@@ -83,11 +135,12 @@ jobs:
           $fixture = Join-Path $env:RUNNER_TEMP 'desktop-exit-fixture.json'
           node tools/create_desktop_exit_fixture.mjs $fixture
           if ($LASTEXITCODE -ne 0) { throw 'Native exit fixture failed' }
-          $binary = (Resolve-Path src-tauri/target/release/wild-guardians-africa.exe).Path
+          $binary = $env:WG_NSIS_QA_EXE
           foreach ($stage in @('create', 'restore')) {
             $report = Join-Path $env:RUNNER_TEMP "desktop-exit-$stage.json"
             $started = Get-Date
-            $process = Start-Process -FilePath $binary -ArgumentList '--exit-qa-report', $report, '--exit-qa-stage', $stage, '--exit-qa-fixture', $fixture -WindowStyle Hidden -PassThru
+            $arguments = '--exit-qa-report "{0}" --exit-qa-stage {1} --exit-qa-fixture "{2}"' -f $report, $stage, $fixture
+            $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
             if (-not $process.WaitForExit(540000)) { Stop-Process -Id $process.Id; throw "Menu exit $stage did not terminate application" }
             if (-not (Test-Path -LiteralPath $report)) { throw "Missing exit report $stage" }
             $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
@@ -97,6 +150,17 @@ jobs:
             $result | ConvertTo-Json -Depth 100 | Set-Content -LiteralPath $report
             "Native menu exit ${stage}: process ended with code 0" >> $env:GITHUB_STEP_SUMMARY
           }
+      - name: Remove the installed game's WebView2 test policy
+        if: always() && steps.software-gpu.outputs.created == 'true'
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WebView2 QA requires a disposable runner' }
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          $name = 'wild-guardians-africa.exe'
+          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader') {
+            throw 'Unexpected change to WebView2 QA policy'
+          }
+          Remove-ItemProperty -LiteralPath $key -Name $name
       - uses: actions/upload-artifact@v7
         if: always()
         with:

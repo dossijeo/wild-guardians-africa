@@ -18,6 +18,52 @@
   let finished = false;
   let worldStartedAt = null;
   let worldReadyAt = null;
+  // Independent probe after menu failure. Never request a device or change readiness.
+  async function probeMenuAdapter() {
+    let timer;
+    try {
+      if (!navigator.gpu) return {status: 'no-api'};
+      const adapter = await Promise.race([
+        navigator.gpu.requestAdapter(),
+        new Promise(resolve => {timer = setTimeout(() => resolve(undefined), 3000);})
+      ]);
+      if (adapter === undefined) return {status: 'timeout'};
+      if (!adapter) return {status: 'no-adapter'};
+      const {vendor, architecture, isFallbackAdapter} = adapter.info ?? {};
+      return {status: 'available', vendor, architecture, isFallbackAdapter};
+    } catch (failure) {
+      return {status: 'error', message: String(failure).slice(0, 200)};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  // Inspect what the installed WebView serves after a failure. A successful
+  // window fetch alone cannot prove that a nested Worker can load the script.
+  async function probeSkyAsset(parent) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const result = {parent};
+    try {
+      const read = async name => {
+        const url = new URL('assets/' + name, location.href);
+        const response = await fetch(url, {signal: controller.signal, redirect: 'error'});
+        return {status: response.status, type: response.headers.get('content-type'),
+          coep: response.headers.get('cross-origin-embedder-policy'), text: await response.text()};
+      };
+      const {text, ...metadata} = await read(parent);
+      result.parentResponse = metadata;
+      const child = text.match(/["'](sky-pixels-worker-[\w-]+\.js)["']/)?.[1];
+      if (!child) return {...result, error: 'Sky worker reference not found'};
+      const {text: script, ...response} = await read(child);
+      result.child = child;
+      result.childResponse = {...response, chars: script.length, html: /^\s*</.test(script)};
+    } catch (failure) {
+      result.error = String(failure);
+    } finally {
+      clearTimeout(timer);
+    }
+    return result;
+  }
   async function finish(error) {
     if (finished) return;
     finished = true;
@@ -27,15 +73,15 @@
     // readiness or a GPU measurement; do not acquire another WebGL context.
     try {
       const stage = document.querySelector('#stage'), world = document.querySelector('#world');
-      const progress = document.querySelector('.interactive-loading-track');
+      const progress = document.querySelector('#world-loading')?.getAttribute('aria-label')?.match(/^(.*?) (\d+) %\./);
       report.checks.nativeLoadingTrace = window.__wildGuardiansNativeLoadingSnapshot?.() ?? null;
       report.checks.loadingAtFinish = {
         worldWaitMs: worldStartedAt === null ? null : (worldReadyAt ?? performance.now()) - worldStartedAt,
         readyGateReached: worldReadyAt !== null,
-        failure: document.querySelector('.loading-failure')?.textContent ?? null,
+        failure: document.querySelector('#wild-ui[data-focus="dismiss-error"]')?.getAttribute('aria-label') ?? null,
         stageBusy: stage?.getAttribute('aria-busy') ?? null,
-        displayedProgress: progress?.getAttribute('aria-valuenow') ?? null,
-        phaseLabel: document.querySelector('.interactive-loading-title')?.textContent ?? null,
+        displayedProgress: progress?.[2] ?? null,
+        phaseLabel: progress?.[1] ?? null,
         visibility: document.visibilityState, focused: document.hasFocus(),
         canvas: world ? {width: world.width, height: world.height} : null,
         scope: 'Presentation snapshot only; displayed progress and canvas dimensions do not establish world readiness or GPU identity.'
@@ -51,8 +97,25 @@
       if (!error && (!visual || !visual.frames?.length)) report.errors.push('Requested loading visual evidence is missing');
       report.checks.loadingVisualRunScope = 'Opt-in PNG readback/encoding overhead; not a loading-time or GPU benchmark. Frames are existing diorama canvas, not a composited HUD screenshot.';
     }
+    if (error && worldReadyAt === null && report.errors.some(message => /WebGPU unavailable|Menu timeout home/.test(message))) {
+      report.checks.menuAdapterProbe = await probeMenuAdapter();
+    }
+    const sky = report.errors.join('\n').match(/Sky worker failed \[parent=((?:webgpu-world-worker|worker-loading-diorama-render)-[\w-]+\.js) panorama=/);
+    if (error && sky) report.checks.skyAssetProbe = await probeSkyAsset(sky[1]);
     report.ok = !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});
+  }
+  // In worker mode #world receives gestures. The picture comes from a
+  // sibling canvas, and a replacement can exist before it becomes visible.
+  function worldCapture() {
+    const layers = Array.from(document.querySelectorAll('#stage canvas.qa-webgpu-world'));
+    if (!layers.length) return {canvas: document.querySelector('#world'), layer: 'world'};
+    const canvas = layers.reverse().find(node => {
+      const style = getComputedStyle(node);
+      return style.visibility === 'visible' && style.display !== 'none' && Number(style.opacity) > 0;
+    });
+    if (!canvas) throw Error('WebGPU presentation canvas is hidden');
+    return {canvas, layer: 'webgpu-worker'};
   }
   async function checkVisibility(fixture) {
     const transitions=[],wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -71,18 +134,18 @@
     });
     const sample=async({resume=true}={})=>{
       const previous=await readSlot();
-      if(!document.querySelector('#save'))document.querySelector('#menuButton').click();
-      const save=document.querySelector('#save');if(!save)throw Error('Pause/save UI missing');save.click();
+      const hud=window.desktopHudQa();
+      await hud.pause();
+      const savedBefore=hud.saved();
+      await hud.activate('pause','save');
       const deadline=performance.now()+20000;let text=await readSlot();
       while(!text||text===previous){if(performance.now()>deadline)throw Error('IndexedDB save did not commit');await wait(50);text=await readSlot();}
       const snapshot=JSON.parse(text);
       report.checks.saveBackend='IndexedDB';
-      // Native acceptance checks the presentation after the real commit, not
-      // just the save button or compilation. This runs only in smoke mode.
-      await until(()=>/Partida guardada|Game saved/.test(document.querySelector('.juice-saved.visible')?.textContent??''));
-      report.checks.manualSaveFeedback='confirmed-after-IndexedDB-commit';
+      const savedAfter=await hud.waitSavedAfter(savedBefore);
+      report.checks.manualSaveFeedback={savedBefore,savedAfter,scope:'Counter incremented after explicit save action; slot bytes changed'};
       if(snapshot.slotId!==fixture.slotId)throw Error('Wrong visibility slot');
-      if(resume)document.querySelector('#resume').click();
+      if(resume)await hud.resume();
       return snapshot;
     };
     if(document.hidden)throw Error('Visibility fixture starts hidden');
@@ -108,7 +171,7 @@
     if(visibleMenu.pauses.includes('hidden')||!visibleMenu.pauses.includes('menu'))throw Error('Native restore released the wrong pause');
     if(JSON.stringify(core(hiddenEnd))!==JSON.stringify(core(visibleMenu)))throw Error('Game advanced behind retained menu');
     report.checks.visibility.phase='resume';
-    document.querySelector('#resume').click();const resumedAt=performance.now();await wait(2000);const resumed=await sample();
+    await window.desktopHudQa().resume();const resumedAt=performance.now();await wait(2000);const resumed=await sample();
     const delta=resumed.elapsed-visibleMenu.elapsed,visibleMs=performance.now()-resumedAt;
     const maxScale=visibleMenu.raid&&resumed.raid&&visibleMenu.raid.id===resumed.raid.id?1:5;
     if(delta<=0||delta>visibleMs/1000*maxScale+.1)throw Error('Visible game failed to resume or caught up hidden time');
@@ -124,7 +187,8 @@
     const models = manifest.records.filter(record => record.source.endsWith('.glb') && record.runtime.endsWith('.glb'));
     if (!models.length) throw Error('No runtime models in package manifest');
     for (const model of models) {
-      const decoded = await decodeWebGlb(await (await load(model.runtime)).arrayBuffer());
+      const response = await load(model.runtime);
+      const decoded = await decodeWebGlb(await response.arrayBuffer(), response.url);
       if (new DataView(decoded).getUint32(0, true) !== 0x46546c67) throw Error('Invalid decoded GLB');
       report.checks.models.push(model.runtime);
     }
@@ -146,29 +210,32 @@
     localStorage.setItem('wild-guardians:desktop-smoke', 'roundtrip');
     if (localStorage.getItem('wild-guardians:desktop-smoke') !== 'roundtrip') throw Error('Storage failed');
     localStorage.removeItem('wild-guardians:desktop-smoke'); report.checks.storage = true;
-    const end = performance.now() + 60000;
-    while (!document.querySelector('#app iframe') && performance.now() < end) await new Promise(resolve => setTimeout(resolve, 100));
-    const menu = document.querySelector('#app iframe');
-    if (!menu) throw Error('Native menu iframe did not appear');
-    report.checks.menu = menu.src;
-    const send = data => dispatchEvent(new MessageEvent('message', {origin: location.origin, source: menu.contentWindow, data: {type: 'wild-guardians:menu', ...data}}));
-    send({action: 'settings-change', settings: {quality: 'muy_baja', sfx: 0, music: 0}});
+    const navigation = await window.desktopMenuQa();
+    report.checks.menu = navigation.menu.src || navigation.menu.id;
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');
-    if (fixture) {localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);send({action:'load-slot',slotId:fixture.slotId});}
-    else send({action: 'start', biome: 'gran-canon', culture: 'mapungubwe'});
+    if (fixture) localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
+    await navigation.start(fixture);
     worldStartedAt = performance.now();
     const worldEnd = worldStartedAt + worldTimeoutMs;
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {
-      const failure = document.querySelector('.loading-failure');
-      if (failure) throw Error(`Production loading failed: ${failure.textContent.trim()}`);
+      const failure = document.querySelector('#wild-ui[data-focus="dismiss-error"]');
+      if (failure) throw Error(`Production loading failed: ${failure.getAttribute('aria-label')}`);
+      // Returning to a failed menu leaves no alert canvas or running world.
+      if (report.errors.some(message => message.startsWith('Wild UI initialization '))) {
+        throw Error('Production loading failed and the menu could not reopen');
+      }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     if (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false') throw Error('Production world did not finish loading');
     worldReadyAt = performance.now();
     await new Promise(resolve => setTimeout(resolve, 1000));
-    const world = document.querySelector('#world');
+    const {canvas: world, layer} = worldCapture();
     if (!world || world.width === 0 || world.height === 0) throw Error('Production world canvas missing');
-    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', width: world.width, height: world.height};
+    const presentation = globalThis.__wildGuardiansNativeLoadingSnapshot?.()?.presentation ?? null;
+    const webGpuActive = layer === 'webgpu-worker' && presentation?.backend === 'WebGPU' &&
+      presentation.phase === 'running' && presentation.firstFrameRendered === true;
+    report.checks.world = {biome: 'gran-canon', culture: 'mapungubwe', layer, width: world.width, height: world.height,
+      presentation, webGpuActive};
     await new Promise(resolve => requestAnimationFrame(resolve));
     report.worldPng = world.toDataURL('image/png');
     if (fixture) report.checks.visibility = await checkVisibility(fixture);

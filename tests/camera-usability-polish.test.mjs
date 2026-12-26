@@ -16,7 +16,7 @@ test('wall volumes follow finite native part envelopes, gate hinge and deletion'
 test('contextual height permits tall roof overflight and preserves intent leaving its neighborhood',async()=>{
  const field={surface:()=>0},camera=new THREE.PerspectiveCamera(),controls=new OrbitControls(camera,null),root=new THREE.Group();
  root.userData.nativeBuilding=true;root.damage=0;const bounds=new THREE.Box3(new THREE.Vector3(-8,0,-8),new THREE.Vector3(8,35,8));root.template={culling:{boxes:{still:bounds,fall:bounds,ash:bounds}}};
- const world={camera,nav:{field},objects:new Map([[1,root]]),state:{villages:[],structures:[{id:1,kind:'center'}]}};
+ const world={camera,nav:{field},cameraField:WorldScene.prototype.cameraField,objects:new Map([[1,root]]),state:{villages:[],structures:[{id:1,kind:'center'}]}};
  WorldScene.prototype.setCameraExclusion.call(world,true);const release=installTerrainCameraIntent(camera,controls,()=>field);
  focusTerrainCamera(camera,controls,field,{x:0,z:0,distance:60});
  // OrbitControls receives an upward request; the terrain recipe must negotiate
@@ -36,7 +36,7 @@ test('indexed neighborhood query excludes distant populations and retains large 
 test('building focus has a contextual visual distance with a gradual boundary and crops stay close',()=>{
  const field={surface:()=>0},camera=new THREE.PerspectiveCamera(),controls=new OrbitControls(camera,null),root=new THREE.Group();
  root.userData.nativeBuilding=true;root.damage=0;const bounds=new THREE.Box3(new THREE.Vector3(-6,0,-6),new THREE.Vector3(6,10,6));root.template={culling:{boxes:{still:bounds,fall:bounds,ash:bounds}}};
- const world={camera,controls,nav:{field},objects:new Map([[1,root]]),state:{villages:[],structures:[{id:1,kind:'center'}]}};
+ const world={camera,controls,nav:{field},cameraField:WorldScene.prototype.cameraField,objects:new Map([[1,root]]),state:{villages:[],structures:[{id:1,kind:'center'}]}};
  WorldScene.prototype.setCameraExclusion.call(world,true);focusTerrainCamera(camera,controls,field,{x:0,z:0,distance:4});
  assert.ok(camera.position.distanceTo(controls.target)>17,'Building zoom must remain outside problematic roof close-up');
  let previous=camera.position.distanceTo(controls.target);
@@ -56,7 +56,7 @@ test('partial wall refresh retains unrelated pieces and removes explicit destroy
 test('queued gate updates and multiple destruction keep other native camera records intact',()=>{
  const camera=new THREE.PerspectiveCamera(),controls={target:new THREE.Vector3(),maxDistance:65},field={surface:()=>0},objects=new Map(),structures=[];
  for(let id=0;id<20;id++){const root=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(3,4,.4));root.userData.nativeWall=true;root.gateOpen=0;root.stageKey='still';root.position.set(id*6,0,20);root.add(mesh);root.parts=[{mesh}];objects.set(id,root);structures.push({id,kind:'wall'});}
- const world={camera,controls,nav:{field},objects,chunks:new Map(),chunkRevision:1,state:{villages:[],structures}};
+ const world={camera,controls,nav:{field},cameraField:WorldScene.prototype.cameraField,objects,chunks:new Map(),chunkRevision:1,state:{villages:[],structures}};
  WorldScene.prototype.setCameraExclusion.call(world,true,{trees:true});focusTerrainCamera(camera,controls,field,{x:0,z:0,distance:25});assert.equal(world.cameraExclusion.registry.index.records.size,20);
  objects.get(0).gateOpen=1;objects.get(0).parts[0].mesh.position.x=4;world.cameraDirtyEntities.set(0,structures[0]);world.cameraVolumesDirty=true;protectTerrainCamera(camera,controls,field);assert.equal(world.cameraExclusion.registry.index.records.size,20);assert.equal(world.cameraDirtyEntities.size,0);
  for(const id of [2,3,4])world.cameraDirtyEntities.set(id,null);world.cameraVolumesDirty=true;protectTerrainCamera(camera,controls,field);assert.equal(world.cameraExclusion.registry.index.records.size,17);assert(world.cameraExclusion.walls.roots.has(10));

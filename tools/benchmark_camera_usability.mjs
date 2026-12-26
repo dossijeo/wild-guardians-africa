@@ -10,7 +10,7 @@ for(const count of [100,1000,5000]){
  const camera=new THREE.PerspectiveCamera(),controls={target:new THREE.Vector3(),maxDistance:65},field={surface:()=>0};
  const geometry=new THREE.BoxGeometry(3,12,3);geometry.computeBoundingBox();const instances=Array.from({length:count},(_,i)=>({id:i,x:(i%100)*10+100,y:0,z:Math.floor(i/100)*10+100,sx:1,sy:1,sz:1,yaw:i*.01}));
  const group=new THREE.Group();group.userData.lodBatches=[{group:0,chunkOrigin:[0,0],levels:[{geometry}],instances}];
- const world={camera,controls,nav:{field},objects:new Map(),chunks:new Map([['qa',group]]),chunkRevision:1,state:{villages:[],structures:[]}};
+ const world={camera,controls,nav:{field},cameraField:WorldScene.prototype.cameraField,objects:new Map(),chunks:new Map([['qa',group]]),chunkRevision:1,state:{villages:[],structures:[]}};
  for(const arm of ['A1','B1','B2','A2']){
   const active=arm.startsWith('B'),before=performance.now();WorldScene.prototype.setCameraExclusion.call(world,active,{trees:true});focusTerrainCamera(camera,controls,field,{x:0,z:0,distance:25});const preparationMs=performance.now()-before;
   const update=i=>{const angle=i*.015;camera.position.set(Math.sin(angle)*25,8,Math.cos(angle)*25);protectTerrainCamera(camera,controls,field);};
@@ -26,7 +26,7 @@ for(const count of [100,1000])for(const scenario of ['walls-stable','walls-dirty
  const camera=new THREE.PerspectiveCamera(),controls={target:new THREE.Vector3(),maxDistance:65},field={surface:()=>0},geometry=new THREE.BoxGeometry(3,4,.4);geometry.computeBoundingBox();
  const objects=new Map(),structures=[],originals=new Map();
  for(let i=0;i<count;i++){const root=new THREE.Group(),mesh=new THREE.Mesh(geometry);root.userData.nativeWall=true;root.stageKey='still';root.gateOpen=0;root.visual=0;root.position.set((i%40)*4-80,0,Math.floor(i/40)*4+8);root.add(mesh);root.parts=[{mesh}];objects.set(i,root);originals.set(i,root);structures.push({id:i,kind:'wall'});}
- const world={camera,controls,nav:{field},objects,chunks:new Map(),chunkRevision:1,state:{villages:[],structures}};
+ const world={camera,controls,nav:{field},cameraField:WorldScene.prototype.cameraField,objects,chunks:new Map(),chunkRevision:1,state:{villages:[],structures}};
  for(const arm of ['A1','B1','B2','A2']){
   for(const [id,root] of originals)objects.set(id,root);let removed=[];
   const active=arm.startsWith('B'),before=performance.now();WorldScene.prototype.setCameraExclusion.call(world,active,{trees:true});focusTerrainCamera(camera,controls,field,{x:0,z:0,distance:25});const preparationMs=performance.now()-before;

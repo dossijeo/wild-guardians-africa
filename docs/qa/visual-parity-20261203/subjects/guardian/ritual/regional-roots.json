@@ -1,0 +1,715 @@
+{
+  "method": "WebGL aprobado y WebGPU Worker desde Continuar, calidad media. En cada guardado se aplica la bendición con Game al primer cultivo vivo antes de guardar. Se conservan el bioma, la semilla y la hora del guardado. Dos distancias, seis cuadros por motor. Las tres muestras por encuadre muestran suelo con raíces, suelo con la máscara desactivada y suelo con raíces de nuevo. Se aislaron el suelo y su vegetación desactivando el posprocesado de resplandor y los sprites de la bendición.",
+  "resolution": [
+    832,
+    512
+  ],
+  "metric": "Diferencia entre cuadros con raíces y sin ellas, por canal. Máscara por motor con un cambio absoluto de al menos 5/255 en algún canal. MAE sobre la unión de ambas máscaras. signal mide el error de omitir la capa WebGL sobre esa misma unión.",
+  "crops": {
+    "left": 208,
+    "top": 98,
+    "width": 416,
+    "height": 316
+  },
+  "biomes": [
+    {
+      "biome": "gran-rio",
+      "save": "../../../saves/gran-rio.json.gz",
+      "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "target": [
+        "plant-3"
+      ],
+      "clock": {
+        "webgl": 370.4999999999774,
+        "webgpu": 370.4999694824219
+      },
+      "roots": {
+        "webgl": [
+          [
+            "2,0",
+            {
+              "minX": 85.75,
+              "minZ": 0.75,
+              "maxX": 94.25,
+              "maxZ": 9.25,
+              "size": 8.5
+            },
+            9798
+          ]
+        ],
+        "webgpu": [
+          [
+            1024,
+            [
+              85.75,
+              0.75,
+              8.5,
+              8.5
+            ]
+          ]
+        ]
+      },
+      "poses": [
+        {
+          "name": "near",
+          "eye": [
+            92.9,
+            10.413296508789063,
+            7.8
+          ],
+          "look": [
+            90,
+            7.338423690795898,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 54,
+              "cam": 47,
+              "clock": 370.4999999999774,
+              "sent": 47
+            },
+            {
+              "layer": "bare",
+              "seq": 60,
+              "cam": 49,
+              "clock": 370.4999999999774,
+              "sent": 49
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 64,
+              "cam": 51,
+              "clock": 370.4999999999774,
+              "sent": 51
+            }
+          ],
+          "pixelGL": 11692,
+          "pixelGPU": 11688,
+          "overlap": 11679,
+          "union": 11701,
+          "mae": 0.3049312024613281,
+          "signal": 77.10993362390678,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 5433,
+          "coreLitMAE": 0.07074053622921651,
+          "coreBareMAE": 0.2837597398613412
+        },
+        {
+          "name": "far",
+          "eye": [
+            98.7,
+            17.01329650878906,
+            13.399999999999999
+          ],
+          "look": [
+            90,
+            7.338423690795898,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 68,
+              "cam": 53,
+              "clock": 370.4999999999774,
+              "sent": 53
+            },
+            {
+              "layer": "bare",
+              "seq": 72,
+              "cam": 55,
+              "clock": 370.4999999999774,
+              "sent": 55
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 76,
+              "cam": 57,
+              "clock": 370.4999999999774,
+              "sent": 57
+            }
+          ],
+          "pixelGL": 1215,
+          "pixelGPU": 1215,
+          "overlap": 1214,
+          "union": 1216,
+          "mae": 0.4185855263157895,
+          "signal": 77.10882675438596,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 565,
+          "coreLitMAE": 0.13215339233038348,
+          "coreBareMAE": 0.2896755162241888
+        }
+      ],
+      "errors": {
+        "webgl": [],
+        "webgpu": []
+      }
+    },
+    {
+      "biome": "manglares",
+      "save": "../../../saves/manglares.json.gz",
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "target": [
+        "plant-3"
+      ],
+      "clock": {
+        "webgl": 533.5000000000095,
+        "webgpu": 533.5
+      },
+      "roots": {
+        "webgl": [
+          [
+            "2,0",
+            {
+              "minX": 85.75,
+              "minZ": 0.75,
+              "maxX": 94.25,
+              "maxZ": 9.25,
+              "size": 8.5
+            },
+            9798
+          ]
+        ],
+        "webgpu": [
+          [
+            1024,
+            [
+              85.75,
+              0.75,
+              8.5,
+              8.5
+            ]
+          ],
+          [
+            1024,
+            [
+              85.75,
+              0.75,
+              8.5,
+              8.5
+            ]
+          ]
+        ]
+      },
+      "poses": [
+        {
+          "name": "near",
+          "eye": [
+            92.9,
+            6.86976318359375,
+            7.8
+          ],
+          "look": [
+            90,
+            3.7514092254638673,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 45,
+              "cam": 47,
+              "clock": 533.5000000000095,
+              "sent": 47
+            },
+            {
+              "layer": "bare",
+              "seq": 51,
+              "cam": 49,
+              "clock": 533.5000000000095,
+              "sent": 49
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 60,
+              "cam": 51,
+              "clock": 533.5000000000095,
+              "sent": 51
+            }
+          ],
+          "pixelGL": 12372,
+          "pixelGPU": 12474,
+          "overlap": 12359,
+          "union": 12487,
+          "mae": 4.149969301406796,
+          "signal": 66.32681989268839,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 5247,
+          "coreLitMAE": 1.5028905406263897,
+          "coreBareMAE": 7.523791372847977
+        },
+        {
+          "name": "far",
+          "eye": [
+            98.7,
+            13.469763183593749,
+            13.399999999999999
+          ],
+          "look": [
+            90,
+            3.7514092254638673,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 64,
+              "cam": 53,
+              "clock": 533.5000000000095,
+              "sent": 53
+            },
+            {
+              "layer": "bare",
+              "seq": 70,
+              "cam": 55,
+              "clock": 533.5000000000095,
+              "sent": 55
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 77,
+              "cam": 57,
+              "clock": 533.5000000000095,
+              "sent": 57
+            }
+          ],
+          "pixelGL": 1338,
+          "pixelGPU": 1350,
+          "overlap": 1337,
+          "union": 1351,
+          "mae": 4.641500123365408,
+          "signal": 66.37996545768567,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 581,
+          "coreLitMAE": 1.7710843373493976,
+          "coreBareMAE": 8.270797475616753
+        }
+      ],
+      "errors": {
+        "webgl": [],
+        "webgpu": []
+      }
+    },
+    {
+      "biome": "gran-canon",
+      "save": "../../../saves/gran-canon.json.gz",
+      "saveSHA256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+      "target": [
+        "plant-3"
+      ],
+      "clock": {
+        "webgl": 366.9999999999766,
+        "webgpu": 366.9999694824219
+      },
+      "roots": {
+        "webgl": [
+          [
+            "-1,3",
+            {
+              "minX": -39.386985778808594,
+              "minZ": 144.32230564951897,
+              "maxX": -30.886985778808594,
+              "maxZ": 152.82230564951897,
+              "size": 8.5
+            },
+            9798
+          ]
+        ],
+        "webgpu": [
+          [
+            1024,
+            [
+              -39.386985778808594,
+              144.32230564951897,
+              8.5,
+              8.5
+            ]
+          ]
+        ]
+      },
+      "poses": [
+        {
+          "name": "near",
+          "eye": [
+            -32.236985778808595,
+            6.946698236465454,
+            151.3723114013672
+          ],
+          "look": [
+            -35.136985778808594,
+            3.8377799129486085,
+            148.5723114013672
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 61,
+              "cam": 48,
+              "clock": 366.9999999999766,
+              "sent": 48
+            },
+            {
+              "layer": "bare",
+              "seq": 72,
+              "cam": 50,
+              "clock": 366.9999999999766,
+              "sent": 50
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 81,
+              "cam": 52,
+              "clock": 366.9999999999766,
+              "sent": 52
+            }
+          ],
+          "pixelGL": 11973,
+          "pixelGPU": 11975,
+          "overlap": 11958,
+          "union": 11990,
+          "mae": 0.23202668890742284,
+          "signal": 69.69966638865722,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 5168,
+          "coreLitMAE": 0.16086171310629516,
+          "coreBareMAE": 0.0196078431372549
+        },
+        {
+          "name": "far",
+          "eye": [
+            -26.436985778808594,
+            13.546698236465453,
+            156.9723114013672
+          ],
+          "look": [
+            -35.136985778808594,
+            3.8377799129486085,
+            148.5723114013672
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 87,
+              "cam": 54,
+              "clock": 366.9999999999766,
+              "sent": 54
+            },
+            {
+              "layer": "bare",
+              "seq": 96,
+              "cam": 56,
+              "clock": 366.9999999999766,
+              "sent": 56
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 105,
+              "cam": 58,
+              "clock": 366.9999999999766,
+              "sent": 58
+            }
+          ],
+          "pixelGL": 1267,
+          "pixelGPU": 1265,
+          "overlap": 1265,
+          "union": 1267,
+          "mae": 0.46908708234675084,
+          "signal": 68.83767429623784,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 532,
+          "coreLitMAE": 0.23684210526315788,
+          "coreBareMAE": 0.08521303258145363
+        }
+      ],
+      "errors": {
+        "webgl": [],
+        "webgpu": []
+      }
+    },
+    {
+      "biome": "sabana",
+      "save": "../../../saves/sabana.json.gz",
+      "saveSHA256": "528c441ca341d26eada05e94de242cb231151356c0e033713bb99950bb5b537f",
+      "target": [
+        "plant-5"
+      ],
+      "clock": {
+        "webgl": 599.99999999999,
+        "webgpu": 599.9999389648438
+      },
+      "roots": {
+        "webgl": [
+          [
+            "2,0",
+            {
+              "minX": 84.75,
+              "minZ": -11.25,
+              "maxX": 93.25,
+              "maxZ": -2.75,
+              "size": 8.5
+            },
+            17054
+          ]
+        ],
+        "webgpu": [
+          [
+            1024,
+            [
+              84.75,
+              -11.25,
+              8.5,
+              8.5
+            ]
+          ]
+        ]
+      },
+      "poses": [
+        {
+          "name": "near",
+          "eye": [
+            91.9,
+            10.305112171173096,
+            -4.2
+          ],
+          "look": [
+            89,
+            7.235861167907715,
+            -7
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 74,
+              "cam": 46,
+              "clock": 599.99999999999,
+              "sent": 46
+            },
+            {
+              "layer": "bare",
+              "seq": 77,
+              "cam": 48,
+              "clock": 599.99999999999,
+              "sent": 48
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 81,
+              "cam": 50,
+              "clock": 599.99999999999,
+              "sent": 50
+            }
+          ],
+          "pixelGL": 13883,
+          "pixelGPU": 13879,
+          "overlap": 13853,
+          "union": 13909,
+          "mae": 0.6379083087689026,
+          "signal": 79.14935173868238,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 7057,
+          "coreLitMAE": 0.1768456851353266,
+          "coreBareMAE": 0.6261867649142695
+        },
+        {
+          "name": "far",
+          "eye": [
+            97.7,
+            16.905112171173094,
+            1.3999999999999986
+          ],
+          "look": [
+            89,
+            7.235861167907715,
+            -7
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 84,
+              "cam": 52,
+              "clock": 599.99999999999,
+              "sent": 52
+            },
+            {
+              "layer": "bare",
+              "seq": 88,
+              "cam": 54,
+              "clock": 599.99999999999,
+              "sent": 54
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 93,
+              "cam": 56,
+              "clock": 599.99999999999,
+              "sent": 56
+            }
+          ],
+          "pixelGL": 2085,
+          "pixelGPU": 2086,
+          "overlap": 2073,
+          "union": 2098,
+          "mae": 1.4610740387670798,
+          "signal": 70.16730219256435,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 868,
+          "coreLitMAE": 0.3229646697388633,
+          "coreBareMAE": 0.4681259600614439
+        }
+      ],
+      "errors": {
+        "webgl": [],
+        "webgpu": []
+      }
+    },
+    {
+      "biome": "volcanes",
+      "save": "../../../saves/volcanes.json.gz",
+      "saveSHA256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "target": [
+        "plant-3"
+      ],
+      "clock": {
+        "webgl": 370.4999999999774,
+        "webgpu": 370.4999694824219
+      },
+      "roots": {
+        "webgl": [
+          [
+            "2,0",
+            {
+              "minX": 85.75,
+              "minZ": 0.75,
+              "maxX": 94.25,
+              "maxZ": 9.25,
+              "size": 8.5
+            },
+            9798
+          ]
+        ],
+        "webgpu": [
+          [
+            1024,
+            [
+              85.75,
+              0.75,
+              8.5,
+              8.5
+            ]
+          ]
+        ]
+      },
+      "poses": [
+        {
+          "name": "near",
+          "eye": [
+            92.9,
+            10.413296508789063,
+            7.8
+          ],
+          "look": [
+            90,
+            7.338423690795898,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 53,
+              "cam": 47,
+              "clock": 370.4999999999774,
+              "sent": 47
+            },
+            {
+              "layer": "bare",
+              "seq": 58,
+              "cam": 49,
+              "clock": 370.4999999999774,
+              "sent": 49
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 63,
+              "cam": 51,
+              "clock": 370.4999999999774,
+              "sent": 51
+            }
+          ],
+          "pixelGL": 11623,
+          "pixelGPU": 11614,
+          "overlap": 11608,
+          "union": 11629,
+          "mae": 0.26617364634391033,
+          "signal": 71.89838621836213,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 5621,
+          "coreLitMAE": 0.06867105497242483,
+          "coreBareMAE": 0.2596809583110953
+        },
+        {
+          "name": "far",
+          "eye": [
+            98.7,
+            17.01329650878906,
+            13.399999999999999
+          ],
+          "look": [
+            90,
+            7.338423690795898,
+            5
+          ],
+          "draws": [
+            {
+              "layer": "ground",
+              "seq": 68,
+              "cam": 53,
+              "clock": 370.4999999999774,
+              "sent": 53
+            },
+            {
+              "layer": "bare",
+              "seq": 73,
+              "cam": 55,
+              "clock": 370.4999999999774,
+              "sent": 55
+            },
+            {
+              "layer": "ground-repeat",
+              "seq": 80,
+              "cam": 57,
+              "clock": 370.4999999999774,
+              "sent": 57
+            }
+          ],
+          "pixelGL": 1207,
+          "pixelGPU": 1207,
+          "overlap": 1207,
+          "union": 1207,
+          "mae": 0.3623308478320906,
+          "signal": 71.64954432477217,
+          "repeatGl": 0,
+          "repeatGpu": 0,
+          "corePixels": 581,
+          "coreLitMAE": 0.12507171543316123,
+          "coreBareMAE": 0.24842226047045324
+        }
+      ],
+      "errors": {
+        "webgl": [],
+        "webgpu": []
+      }
+    }
+  ]
+}

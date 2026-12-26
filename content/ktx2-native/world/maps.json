@@ -1,0 +1,224 @@
+{
+  "records": [
+    {
+      "source": "public/assets/images/56ba78719c09231de2b7e822c24fa64be7df8381f820bf44b25299c6834c350f.webp",
+      "sourceSha256": "56ba78719c09231de2b7e822c24fa64be7df8381f820bf44b25299c6834c350f",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/93269d710f63679b7b5e1a94ddaf24ff2fbe765a20ff91c6df4770293d7faecf.ktx2",
+      "outputSha256": "93269d710f63679b7b5e1a94ddaf24ff2fbe765a20ff91c6df4770293d7faecf"
+    },
+    {
+      "source": "public/assets/images/3474129ad927df011ef7d23baa23fe3d1b0fe2f98afd043f86f15718d9bb1fbe.webp",
+      "sourceSha256": "3474129ad927df011ef7d23baa23fe3d1b0fe2f98afd043f86f15718d9bb1fbe",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/ad8d3fd2228c633ac08a44439cfee90d275c3c526e99db3630b0de5e91ec9a31.ktx2",
+      "outputSha256": "ad8d3fd2228c633ac08a44439cfee90d275c3c526e99db3630b0de5e91ec9a31"
+    },
+    {
+      "source": "public/assets/images/f0d3c973030f53d9245bf21cc2581826bfb852c5d598a9af06a554b284c54393.webp",
+      "sourceSha256": "f0d3c973030f53d9245bf21cc2581826bfb852c5d598a9af06a554b284c54393",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/db732a4daa76588c7dea64c02dae1b41d88d655fb535431b3269798a1c2f05c8.ktx2",
+      "outputSha256": "db732a4daa76588c7dea64c02dae1b41d88d655fb535431b3269798a1c2f05c8"
+    },
+    {
+      "source": "public/assets/images/a8beb5a1b9242651a77dc93113b030622f6a5fb94c94442551644cfc4a340856.webp",
+      "sourceSha256": "a8beb5a1b9242651a77dc93113b030622f6a5fb94c94442551644cfc4a340856",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/2bf9493899cd0497246548348c0071811718eaeb4ff4544e3823d0a7da2f8442.ktx2",
+      "outputSha256": "2bf9493899cd0497246548348c0071811718eaeb4ff4544e3823d0a7da2f8442"
+    },
+    {
+      "source": "public/assets/images/c4dcf971d763b2c8ef3a0e6161e4ba96ba342ac8c118d6536ef9c9c91fe558ed.webp",
+      "sourceSha256": "c4dcf971d763b2c8ef3a0e6161e4ba96ba342ac8c118d6536ef9c9c91fe558ed",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/7cd596792d8b7616cc6d5afdf7f81e9a57eace662f7474b7ec073a2a20d4156a.ktx2",
+      "outputSha256": "7cd596792d8b7616cc6d5afdf7f81e9a57eace662f7474b7ec073a2a20d4156a"
+    },
+    {
+      "source": "public/assets/images/64b5bfc5a9c4255081e2d04cd6a21e0ffe53d61570f4f88e63fd64ca2f0af21f.webp",
+      "sourceSha256": "64b5bfc5a9c4255081e2d04cd6a21e0ffe53d61570f4f88e63fd64ca2f0af21f",
+      "width": 2048,
+      "height": 2048,
+      "kind": "color",
+      "flipY": false,
+      "output": "content/ktx2-native/world/07b80269e03eccc95465fd7ddca83bdb22a106bbea7254deb3710bb1a9227794.ktx2",
+      "outputSha256": "07b80269e03eccc95465fd7ddca83bdb22a106bbea7254deb3710bb1a9227794"
+    },
+    {
+      "source": "public/assets/0712782691960e7eb9bccaf6c887917def9c633ff588a4c9f19c2743039c3c63.webp",
+      "sourceSha256": "0712782691960e7eb9bccaf6c887917def9c633ff588a4c9f19c2743039c3c63",
+      "width": 4096,
+      "height": 2048,
+      "kind": "data",
+      "flipY": true,
+      "output": "content/ktx2-native/world/a285c90f0a33cd5650149ed3f88e7332f3ef22db4490265fe2f2c1b1fe3310fe.ktx2",
+      "outputSha256": "a285c90f0a33cd5650149ed3f88e7332f3ef22db4490265fe2f2c1b1fe3310fe"
+    },
+    {
+      "source": "public/content/microevents/atlas.webp",
+      "sourceSha256": "414707b43826c4c8935a8fa27fed8ba38c1dc584a250fecfc35b9dd33b6f8f53",
+      "width": 512,
+      "height": 512,
+      "kind": "data",
+      "flipY": true,
+      "output": "content/ktx2-native/world/ac0cbc1e530e6b17fcc2d5b20bb333ea3cb084db77474b91a64e07c6980e3ee4.ktx2",
+      "outputSha256": "ac0cbc1e530e6b17fcc2d5b20bb333ea3cb084db77474b91a64e07c6980e3ee4"
+    },
+    {
+      "source": "public/assets/far-vegetation/savanna-hq-backdrop.webp",
+      "sourceSha256": "151312cc3dec8bf2bca0d2791fb6db10808b5d212042a904453614886aa19666",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/3f9d1a2179aa0af433711eb7c7f3d7b996aca65b277161b647d4e8d121706f1a.ktx2",
+      "outputSha256": "3f9d1a2179aa0af433711eb7c7f3d7b996aca65b277161b647d4e8d121706f1a"
+    },
+    {
+      "source": "public/assets/far-vegetation/canyons-hq-backdrop.webp",
+      "sourceSha256": "ff8bf010ed3bc84eeaf86b464a7cabff99cba656121d198d300232a7bd151ed1",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/b69962d5d9421381268058147326541c452ad3c30a4cccbe9f4e9279ce9dfcb4.ktx2",
+      "outputSha256": "b69962d5d9421381268058147326541c452ad3c30a4cccbe9f4e9279ce9dfcb4"
+    },
+    {
+      "source": "public/assets/visual-lab/cliff_side-Diffuse.jpg",
+      "sourceSha256": "5c6858541108fc34e5726ecf4d8d942d6301155c489e7341619260f2909570c5",
+      "width": 1024,
+      "height": 1024,
+      "kind": "data",
+      "flipY": false,
+      "output": "content/ktx2-native/world/c1a0917b24e99789e6ab4effaf310471b40fc8bcac54161b5ec58daf0002943b.ktx2",
+      "outputSha256": "c1a0917b24e99789e6ab4effaf310471b40fc8bcac54161b5ec58daf0002943b"
+    },
+    {
+      "source": "public/assets/visual-lab/aerial_beach_01-color.png",
+      "sourceSha256": "3a6c129842434812255fa097c7e855212f36fbe2d899af1b38bbd723b9a608f1",
+      "width": 1024,
+      "height": 1024,
+      "kind": "data",
+      "flipY": false,
+      "output": "content/ktx2-native/world/94c1833409de41372135d5048f4cc7dc241123f2bada7d12e74d47ba31385a8f.ktx2",
+      "outputSha256": "94c1833409de41372135d5048f4cc7dc241123f2bada7d12e74d47ba31385a8f"
+    },
+    {
+      "source": "public/assets/visual-lab/aerial_beach_01-normal.png",
+      "sourceSha256": "61d8b0051df9c8516555f9eddf1dfbaa57ffee734153da100606db818c82aaca",
+      "width": 1024,
+      "height": 1024,
+      "kind": "data",
+      "flipY": false,
+      "output": "content/ktx2-native/world/848dc809426e77b895c1881f7f13d2e07c198331db3583b14020e0bf577bd287.ktx2",
+      "outputSha256": "848dc809426e77b895c1881f7f13d2e07c198331db3583b14020e0bf577bd287"
+    },
+    {
+      "source": "public/assets/visual-lab/holly-fern-frond-20261023/color.png",
+      "sourceSha256": "3edaa3167d688e7549785173d73a0b5374b7a9067c342a9021a9fa6a7b6b49ef",
+      "width": 1024,
+      "height": 1024,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/df7077340236ac994767b8ddc367de01fe4f2fe8632ca147517c30b4f7f73855.ktx2",
+      "outputSha256": "df7077340236ac994767b8ddc367de01fe4f2fe8632ca147517c30b4f7f73855"
+    },
+    {
+      "source": "public/assets/visual-lab/holly-fern-frond-20261023/normal.png",
+      "sourceSha256": "97c63cfcdd114a4c4806f4a80cf39b68dfe8f5f0cd9b4a4398d2d130fde68c05",
+      "width": 1024,
+      "height": 1024,
+      "kind": "data",
+      "flipY": true,
+      "output": "content/ktx2-native/world/7170021874fc91192f331f751f409948b9c660ab2050a41bb0fb2c513ade81bd.ktx2",
+      "outputSha256": "7170021874fc91192f331f751f409948b9c660ab2050a41bb0fb2c513ade81bd"
+    },
+    {
+      "source": "public/assets/visual-lab/holly-fern-lod-20261023/fern-day.png",
+      "sourceSha256": "9a8afe9ba714395ac2437795f59c529e4d0954b133912deb7573a846bfb05150",
+      "width": 2048,
+      "height": 256,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/2165a49437055497c4facb1973f730d4ac6e4aeaf9b41a66690e57b7f26af693.ktx2",
+      "outputSha256": "2165a49437055497c4facb1973f730d4ac6e4aeaf9b41a66690e57b7f26af693"
+    },
+    {
+      "source": "public/assets/visual-lab/holly-fern-lod-20261023/fern-night.png",
+      "sourceSha256": "465d754cd2914225c0d7dd65139eb7d0ced6eb23c5361c0e1eaa24215a9e2c37",
+      "width": 2048,
+      "height": 256,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/96742abaf0c397042b2eae89cfe48cfa4095622a8fd2b82ffd3d7f67d91545f5.ktx2",
+      "outputSha256": "96742abaf0c397042b2eae89cfe48cfa4095622a8fd2b82ffd3d7f67d91545f5"
+    },
+    {
+      "source": "public/assets/visual-lab/holly-fern-lod-20261023/shadow-solar.png",
+      "sourceSha256": "834c760a68914437887561d92724730be7fd1185137305ceb0d39bf84a7ced11",
+      "width": 2048,
+      "height": 256,
+      "kind": "data",
+      "flipY": true,
+      "output": "content/ktx2-native/world/0560b1df95f8b1308b623f621b27187cc778fdee882b80f7c493df9d2fcdae73.ktx2",
+      "outputSha256": "0560b1df95f8b1308b623f621b27187cc778fdee882b80f7c493df9d2fcdae73"
+    },
+    {
+      "source": "public/assets/far-vegetation/grand_river-hq-backdrop.webp",
+      "sourceSha256": "3ab8bd01b1026a83558a95f2bdd30677c631d6a75315f17821d1c5bf2f69c287",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/750d8dcbd0e5897464c0a2b4255ec35f8227cea6c4db9f3d881723996268401a.ktx2",
+      "outputSha256": "750d8dcbd0e5897464c0a2b4255ec35f8227cea6c4db9f3d881723996268401a"
+    },
+    {
+      "source": "public/assets/far-vegetation/mangrove-hq-backdrop.webp",
+      "sourceSha256": "d656c67f54a6da0cf19b95ca74671d673e1be633fa9f3307202c2d3bbeca8e95",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/ac35815eb8532e09bfc3101756af11245f5b48f61babdffdc7b8693d97dcc6ab.ktx2",
+      "outputSha256": "ac35815eb8532e09bfc3101756af11245f5b48f61babdffdc7b8693d97dcc6ab"
+    },
+    {
+      "source": "public/assets/far-vegetation/volcanoes-hq-backdrop.webp",
+      "sourceSha256": "ce51252c27c05f7446edf83e039c9163b753f044eddb94f42608aa5ce1670d5b",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/e07d0564410c634809eaaacef74cfe53edceb98827de7270ab810c596f875dbb.ktx2",
+      "outputSha256": "e07d0564410c634809eaaacef74cfe53edceb98827de7270ab810c596f875dbb"
+    },
+    {
+      "source": "public/assets/far-vegetation/desert-hq-backdrop.webp",
+      "sourceSha256": "cf78ca8f99dafa06eadd83139d560da598deae8a21426d2f7da61bfb03c0ccdb",
+      "width": 2048,
+      "height": 512,
+      "kind": "color",
+      "flipY": true,
+      "output": "content/ktx2-native/world/e74adbe5cc36546c7f542d18fd7c7ce37077be651d72bb4d9adcf2b5eacb355d.ktx2",
+      "outputSha256": "e74adbe5cc36546c7f542d18fd7c7ce37077be651d72bb4d9adcf2b5eacb355d"
+    }
+  ]
+}

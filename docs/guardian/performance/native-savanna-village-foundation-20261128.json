@@ -1,0 +1,51 @@
+{
+  "integrationBase": "53083613f98691988da17eefd82a5397895ba0fa",
+  "scope": "Sabana 712, Mapungubwe, from a postgame checkpoint with 49 resident regions and the earlier paid work center. Edge ran the actual Hosted runtime and separate Preparer and Draw workers on NVIDIA Turing.",
+  "source": {
+    "placement": [138, -66],
+    "entry": [138, -66],
+    "village": "village-3",
+    "worldKind": 28,
+    "ticket": 1,
+    "commandSequence": 3,
+    "elapsed": 1.300000000000001,
+    "polygonIds": [10, 11, 12, 13, 14, 15, 16, 17],
+    "suppressedProps": 41,
+    "acquiredChunks": [[1,-2],[1,-1],[2,-3],[2,-2],[2,-1],[2,0],[3,-3],[3,-2],[3,-1],[3,0],[4,-3],[4,-2],[4,-1],[4,0]]
+  },
+  "hardware": {
+    "firstDrawSequence": 71,
+    "buildingMeshesRecorded": 10,
+    "balanceBeforeAndDuringReadyHold": 199200,
+    "balanceAfter": 149200,
+    "villageFoundedEvents": 1,
+    "duplicateAccepted": false,
+    "picking": {
+      "publicationSequence": 5,
+      "entityId": "village-3",
+      "normalizedCursor": [-0.24274509797134994, 0.08826809604247132],
+      "hitPoint": [123.30736476064236, 10.330174243409374, -69.37436985180906],
+      "attempts": 2
+    },
+    "submittedDrawsAtDrain": 311,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic"]
+  },
+  "cpu": {
+    "focusedRegressionPassed": 118,
+    "focusedRegressionSkipped": 0,
+    "previousWasm": "Blocked the legal purchase before the prepared batch could reach its participant.",
+    "purchasedVillage": "Compares the acquired terrain, water and props of every upsert to a fresh canonical reconstruction. Rejected preparation leaves the checkpoint and balance intact.",
+    "pondControl": "Seed 17, direct native transaction. A pond crossing two chunks remains wet at READY. The prepared water disappears on both sides at GO, with exact reuse of the prepared payload. Worker and warthog cells and eastbound edges match the rebuilt navigation rasters."
+  },
+  "evidenceSha256": {
+    "village-foundation-savanna-final.tap": "6a93227fdf8d5addfd2056d5774870a1645f841ac5be86a63c85df775f3fdf22",
+    "village-foundation-savanna-nvidia.json": "c5fc7fe0d9f34c563b7a5dfd2f6ce8dfb4b1ed6eaedfb2dd9f34c94feda3f30c",
+    "native-village-savanna-reference.json": "f0ae2a19b28d3f978b4596b389df963b08deed84a92b5ab00b8acf90ac61f19c",
+    "qualify-village-foundation-nvidia.mjs": "ea22df8deed2928ce4b1e7c453fa634e0e96269f9b00df6836b12671a3493a1f",
+    "village-foundation-nvidia-page.mjs": "e0bdd89f9b383ebcf70bb1908e3a24fdd008eccda5f4e844398b183049cdaf1e",
+    "spatial-savanna.wasm": "a5a4b78112491baade88bfb2d1111fa73c79a74d8f27b5eeef8f274b2845c0a3",
+    "spatial-threaded.wasm": "7cedf3cc46d986703aebd3098aa3b85a36195984bb04a7e6bdeafb0e9c4b2fbb"
+  },
+  "limits": "The browser exercise starts with resident terrain and no moving workers or beasts. Picking uses the product ray on the acquired scene. Performance, GPU pixel readback and the remaining biome families are outside this receipt."
+}

@@ -1,0 +1,146 @@
+{
+  "base": "fa29ac393cce0575d9ea9f1768fffc3ed4d0b336",
+  "fixture": {
+    "base": "tests/fixtures/desierto259-moving-peer-before-ruin.json.gz",
+    "sha256": "8e8037d3cd38f41f0fe93086134fb07fad52ce19c653a22f03240ca4af80f5c3",
+    "expandedSaveSha256": "44811b78d1fc2204ec4d3d3af09c24bd4bcd638b38780631e6162eceaa194796",
+    "modification": "Added an intact solid Zarzas wall at (55,20) to the authentic pre-ruin checkpoint, together with its canonical Float32 collision proxy and matching native owner ID. The wall is outside both recorded corridors. The fixture does not test the original placement of the added wall."
+  },
+  "scope": "The v7 raid-flight checkpoint lists only gates and their motion leases. The spatial checkpoint stores and validates the unrelated fixed wall. A wall in the saved Home corridor and a wall with a mismatched native footprint still fail restoration.",
+  "validation": {
+    "baseline": "The complete expanded checkpoint was rejected by the prior flight layout.",
+    "mixedRouteTests": 7,
+    "relatedTests": 68,
+    "cases": [
+      "Save and restore with the same proxy on both sides of the ruin",
+      "Reject a wall blocking the recorded Home corridor",
+      "Reject a saved collision proxy that disagrees with Game"
+    ]
+  },
+  "physical": {
+    "entry": "Continue from the expanded checkpoint, save through the game menu, reopen through Continue, resume the raid and return to menu.",
+    "tutorial": "The harness held automatic reading and voice dismissal during the two openings.",
+    "starts": [
+      {
+        "adapter": "nvidia/turing",
+        "frame": 75,
+        "elapsed": 929.3999999996147,
+        "homeBody": 1,
+        "animalBody": 2,
+        "relativeTimes": [
+          0,
+          0
+        ]
+      },
+      {
+        "adapter": "nvidia/turing",
+        "frame": 72,
+        "elapsed": 929.3999999996147,
+        "homeBody": 1,
+        "animalBody": 2,
+        "relativeTimes": [
+          0,
+          0
+        ]
+      }
+    ],
+    "wall": {
+      "id": "structure-16",
+      "world": {
+        "id": 7,
+        "x": 55,
+        "z": 20,
+        "halfX": 1.090000033378601,
+        "halfZ": 0.2199999988079071,
+        "yaw": 0,
+        "passMask": 0
+      }
+    },
+    "gates": [
+      {
+        "id": "structure-5",
+        "opening": 0,
+        "reservedByHome": false
+      },
+      {
+        "id": "structure-6",
+        "opening": 0.6403347773859499,
+        "reservedByHome": true
+      }
+    ],
+    "ruin": {
+      "frame": 97,
+      "at": 929.4499999996146,
+      "ticket": 5
+    },
+    "facts": [
+      {
+        "id": "event-36",
+        "type": "StructureRuined",
+        "simulationTime": 929.4499999996146,
+        "targetId": "structure-5"
+      },
+      {
+        "id": "event-39",
+        "type": "StructureHit",
+        "simulationTime": 954.2399999995921,
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 954.2399999995921,
+        "targetId": "structure-2",
+        "attackId": "attack-38"
+      },
+      {
+        "id": "event-42",
+        "type": "StructureHit",
+        "simulationTime": 955.7999999995907,
+        "targetId": "structure-2"
+      },
+      {
+        "id": "event-43",
+        "type": "AnimalLogicalHit",
+        "simulationTime": 955.7999999995907,
+        "targetId": "structure-2",
+        "attackId": "attack-41"
+      },
+      {
+        "id": "event-45",
+        "type": "RaidEnded",
+        "simulationTime": 961.7199999995853
+      }
+    ],
+    "finalStructures": [
+      {
+        "id": "structure-2",
+        "hp": 550,
+        "status": "intact"
+      },
+      {
+        "id": "structure-5",
+        "hp": 0,
+        "status": "ruined",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-6",
+        "hp": 60,
+        "status": "intact",
+        "gateOpen": 0
+      },
+      {
+        "id": "structure-16",
+        "hp": 60,
+        "status": "intact"
+      }
+    ],
+    "absence": {
+      "frame": 310,
+      "elapsed": 961.8699999995853
+    },
+    "drains": 4,
+    "sha256": "864e19b93fd0dc00666849fd3710d2bc776aadaf479c7e3e1d141efe0f3f01be"
+  }
+}

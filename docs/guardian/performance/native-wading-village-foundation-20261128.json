@@ -1,0 +1,78 @@
+{
+  "integrationBase": "7ff041399230a88f2eccb0848f00224ad1841042",
+  "scope": "Paid second Mapungubwe village during Farm23 on the native worker profile. Hosted postgame qualification with a single worker and the authored initial center.",
+  "physical": {
+    "adapter": "NVIDIA Turing",
+    "checks": {
+      "heldReadyStayedUncommitted": true,
+      "preservedFarmBody": 1,
+      "preservedFarmRouteGeneration": 2,
+      "preservedExecutionEpoch": true,
+      "balanceBefore": 199970,
+      "balanceAfter": 149970,
+      "eventsPerPurchase": 1,
+      "duplicateAccepted": false,
+      "checkpointVersion": 4
+    },
+    "cases": [
+      {
+        "biome": "gran-canon",
+        "seed": 712,
+        "site": [-121, 131],
+        "preparedRegions": 14,
+        "preparedMeshes": 10,
+        "firstDraw": {"sequence": 71, "ticket": 3, "farmAge": 0.2499999850988388},
+        "continuedFarmAge": 0.44999998807907104,
+        "picked": "village-5",
+        "drawsAtDrain": 437,
+        "runtimeErrors": [],
+        "affectedFarmRegions": [[-1, 2], [-1, 3]]
+      },
+      {
+        "biome": "manglares",
+        "seed": 123,
+        "layout": "mangrove network v2",
+        "site": [34, -4],
+        "preparedRegions": 9,
+        "preparedMeshes": 10,
+        "firstDraw": {"sequence": 34, "ticket": 3, "farmAge": 0.2499999850988388},
+        "continuedFarmAge": 0.38999998569488525,
+        "picked": "village-5",
+        "drawsAtDrain": 274,
+        "runtimeErrors": [],
+        "affectedFarmRegions": [[1, 0], [2, 0]],
+        "changedWaterRegion": [0, 0]
+      }
+    ],
+    "browserDiagnostics": "Each successful run recorded one HTTP 404 without its URL.",
+    "attribution": "The physical cases replaced regions used by Farm but their water buffers remained equal in those regions. Manglares also passed with the previous Surface implementation."
+  },
+  "deterministic": {
+    "purchaseChecks": ["rejection preserves state and ticket", "canonical reconstruction matches the acquired terrain", "forward Farm reaches Idle", "cold save recovers from the retained pose in a new epoch"],
+    "supportChecks": ["complete subsegment proof when water bytes change", "large water-floor change rejects", "an interior dry gap rejects even with wet endpoints", "rollback retains the old support", "successful batch preserves rig and resource ownership"],
+    "supportRegressionPassed": 49,
+    "supportRegressionFailed": 0,
+    "supportRegressionSkipped": 0,
+    "purchaseCasesPassed": 2,
+    "purchaseCasesFailed": 0,
+    "purchaseCasesOutsideFilter": 14,
+    "supportCommand": "node --test --test-concurrency=1 tests/native-terrain-retention.test.js tests/confirmed-terrain-support.test.js tests/native-route-terrain-support.test.js tests/spatial-execution-clearance.test.js",
+    "purchaseCommand": "node --test --test-concurrency=1 --test-name-pattern='paid native village.*(manglares|gran-canon)' tests/native-village-foundation.test.js"
+  },
+  "unresolvedSite": {
+    "biome": "gran-canon",
+    "seed": 712,
+    "site": [-94, 164],
+    "status": "Valid building preview. Center-to-village connectivity returned native-graph unknown with no missing region list. The purchase was rejected before the participant could prepare."
+  },
+  "evidenceSha256": {
+    "wet-water-transfer-before.tap": "3851bb7f3a9a747cb11f1d04a7b76edd740b114080148f9f2faf23190582f166",
+    "wet-water-transfer-impact.tap": "5fbceb21db0c627a66a853f3b6997f27a138b4fb46eff415dc85c3761cd562ec",
+    "wet-village-production-final.tap": "fca9d89d78898c0076e19e37e7e9c1e0f402f9555bbfab48e0c0f8cdc68d7c42",
+    "wet-village-canyon-isolated-debug.tap": "1877c84198d39e1bc1cfe34d4d00eac67591ce610fefbe5b565f12f389a8ce4f",
+    "wet-village-gran-canon-712-nvidia.json": "f23fcbcf20fa373e93f241164602884be5ab3140e32fda79474ff8014d88cf8f",
+    "wet-village-manglares-123-nvidia.json": "151ba16f30ee0cebacbf0106f9a2878ba094d1f55ca0e69bca9cd567b3af13f0",
+    "wet-village-manglares-123-nvidia-base.json": "812f45eb03ec3a22536634ccd22593a0bc3a641faa39acb72ec0d28c5743cf26",
+    "compare-wet-village-water.log": "6f62e72de303ba5839a4c5d15dfe25dd167fda876c037b5afd1e9a5c5bd9fe8c"
+  }
+}

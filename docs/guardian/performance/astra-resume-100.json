@@ -1,0 +1,66 @@
+{
+  "kind": "diagnostic-resume",
+  "start": {
+    "day": 79,
+    "time": 310.0000000000023,
+    "elapsed": 47562.22068060742,
+    "nights": 78
+  },
+  "end": {
+    "day": 101,
+    "time": 0,
+    "elapsed": 60674.186492315435,
+    "nights": 100,
+    "result": "victory",
+    "balance": {
+      "n": "335",
+      "d": "1"
+    }
+  },
+  "attackDelta": {
+    "attempts": 830,
+    "rejected": 0,
+    "verified": 830,
+    "errors": 0
+  },
+  "attackEvents": 830,
+  "awakeningDelta": {
+    "attempts": 3,
+    "rejected": 0,
+    "verified": 3,
+    "errors": 0
+  },
+  "earnedDelta": 3,
+  "events": 8153,
+  "wasmSha256": "84760b94027f5873c67574a3ddb46bdd8125fc0fed34ed89bdc344c67ff79b6",
+  "fixture": "tests/fixtures/sabana712-cargo-evacuation.json.gz",
+  "decodedSha256": "5e72b2273c23bb723ccb7cffbe4b467fb6912bae1c6304ae3225769b7cd61510",
+  "commands": 13346,
+  "matchedAttackCommands": 830,
+  "blessings": [
+    [
+      "event-42396",
+      "plant-23083"
+    ],
+    [
+      "event-47193",
+      "plant-25749"
+    ],
+    [
+      "event-52014",
+      "plant-28387"
+    ]
+  ],
+  "earned": [
+    "event-42336",
+    "event-47112",
+    "event-51967"
+  ],
+  "rawLogSha256": "0e1ee2c25b510286bc5e3d76c69e3ca02269bea7c1630c066dc8234192e7fa82",
+  "firstCommand": 45964,
+  "lastCommand": 59309,
+  "raidsStarted": 22,
+  "raidsEnded": 22,
+  "dawns": 21,
+  "victory": "event-52299"
+}

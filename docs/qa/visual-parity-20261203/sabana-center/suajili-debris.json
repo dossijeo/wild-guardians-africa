@@ -1,0 +1,129 @@
+{
+  "save": "../saves/manglares-centro-en-ruinas.json.gz",
+  "saveSHA256": "861d05d1278a8cdafeba4dfeb103e6533b3820f3b295e31cc763f78b1c10f410",
+  "elapsed": 2767.0357055847353,
+  "pose": {
+    "eye": [
+      105.59110991546882,
+      10.319999933242798,
+      17.10582854123025
+    ],
+    "look": [
+      95.59110991546882,
+      4.9199999332427975,
+      3.105828541230249
+    ]
+  },
+  "matrix": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    94.59110991546882,
+    3.3449999332427978,
+    3.105828541230249,
+    1
+  ],
+  "rect": {
+    "left": 115,
+    "top": 170,
+    "width": 530,
+    "height": 238
+  },
+  "threshold": 5,
+  "ids": {
+    "reference": "debris-gl-product",
+    "referenceHidden": "debris-gl-noDebris",
+    "before": "ash-grade-0-gpu",
+    "colorOnly": "debris-gpu-product",
+    "after": "debris-ground-gpu-product",
+    "gpuHidden": "debris-gpu-noDebris"
+  },
+  "thresholdUnits": "Mean absolute sRGB8 channel change after hiding only the debris pass. The common mask intersects WebGL and final WebGPU. The union includes all three WebGPU variants.",
+  "drawColorOnly": 48,
+  "drawBefore": 51,
+  "drawAfter": 50,
+  "instances": 175,
+  "stride": 12,
+  "columns": "Offset XYZ, rotation XYZ, scale XYZ, authored color RGB",
+  "priorGpuMinusReferenceY": [
+    0.02499999850988388,
+    0.025000005960464478
+  ],
+  "float32Sha256": {
+    "gl": "a8fa5deab099be2ea2347f9fa6e49c7b53327d224bcf997e2e7ead5a037159b4",
+    "gpu": "a8fa5deab099be2ea2347f9fa6e49c7b53327d224bcf997e2e7ead5a037159b4"
+  },
+  "mismatches": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "maximumAbsoluteDifference": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "gpuMinusReferenceY": {
+    "min": 0,
+    "max": 0
+  },
+  "coverage": {
+    "reference": 843,
+    "before": 2674,
+    "colorOnly": 3114,
+    "after": 837
+  },
+  "meanAbsoluteErrorRGB8": {
+    "crop": {
+      "pixels": 126140,
+      "before": 0.8077797156597535,
+      "colorOnly": 0.869436076317224,
+      "after": 0.4807541884678639
+    },
+    "reference": {
+      "pixels": 843,
+      "before": 20.146698299723187,
+      "colorOnly": 9.248714907077881,
+      "after": 2.6073546856465017
+    },
+    "common": {
+      "pixels": 790,
+      "before": 20.631645569620247,
+      "colorOnly": 9.055696202531626,
+      "after": 2.2890295358649766
+    },
+    "union": {
+      "pixels": 3274,
+      "before": 13.457747912848722,
+      "colorOnly": 15.82019955202609,
+      "after": 0.8933007534107126
+    }
+  }
+}

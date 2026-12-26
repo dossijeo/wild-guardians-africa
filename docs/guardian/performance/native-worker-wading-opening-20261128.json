@@ -1,0 +1,61 @@
+{
+  "integrationBase": "ff085b34fbe4bcb27e87ee3210d969e0e7da1142",
+  "seed": 712,
+  "scope": "Single paid worker from the authored opening with its first center already paid. The Hosted harness opens hiring using the public command and explicitly requests nativeWorkerLifecycle.",
+  "runtime": "Edge Hosted Worker and remote Draw on NVIDIA Turing",
+  "qualification": {
+    "heldReadyPreservesHiringPose": true,
+    "publishedAcquiredFarmBeforePicking": true,
+    "firstDrawFarmTicket": 1,
+    "firstDrawFarmAge": 0,
+    "worker": "worker-4",
+    "bodyFromFarmToIdle": 1,
+    "paidHireEventsPerRun": 1
+  },
+  "physical": [
+    {
+      "biome": "gran-canon",
+      "support": {"pieces": 112, "height": 3.1799999713897704, "ground": 2.359999895095825},
+      "picking": {"entityId": "worker-4", "incomplete": false},
+      "firstFarmDraw": 18,
+      "farmProgress": {"draw": 24, "age": 0.25},
+      "firstIdleDraw": {"draw": 1372, "elapsed": 101.70000000000056, "ticket": 3},
+      "positionAtIdle": [-26, 136.5806121826172],
+      "drawsAtDrain": 3219,
+      "runtimeErrors": []
+    },
+    {
+      "biome": "manglares",
+      "layout": "mangrove network v2",
+      "support": {"pieces": 40, "height": 3.319999933242798, "ground": 3.319999933242798},
+      "picking": {"entityId": "worker-4", "incomplete": false},
+      "firstFarmDraw": 21,
+      "farmProgress": {"draw": 26, "age": 0.25},
+      "firstIdleDraw": {"draw": 383, "elapsed": 36.95000000000039, "ticket": 3},
+      "positionAtIdle": [100, 1.1580137014389038],
+      "drawsAtDrain": 1326,
+      "runtimeErrors": []
+    }
+  ],
+  "checkpoint": {
+    "scope": "Real authority and WASM, both resource ports, deterministic Draw. Retained READY on original and restored runs.",
+    "restoredPoseAndPhasesEqual": true,
+    "newAuthorityEpoch": true,
+    "sameIdleDestinationAndLedger": true,
+    "baselineFailedCases": 2,
+    "regressionPassed": 53,
+    "regressionFailed": 0,
+    "regressionSkipped": 0,
+    "command": "node --test --test-concurrency=1 tests/native-wading-worker-production.test.js tests/spatial-execution-clearance.test.js tests/confirmed-terrain-support.test.js tests/webgpu-actor-terrain.test.js tests/native-terrain-retention.test.js tests/native-village-foundation.test.js"
+  },
+  "diagnostics": "Each successful browser run logged one HTTP 404 without a URL. A preliminary run with the startup clock suspended submitted Farm before the harness published its acquired Game snapshot, then timed out waiting for that publication. The final harness requests a snapshot immediately after that first submit and before picking.",
+  "pending": ["Real village purchase during wet Farm", "Physical saved-route reload", "Full menu entry and raid activation in both biomes"],
+  "evidenceSha256": {
+    "wading-production-before.tap": "f15da5777454685268851c36f1db289095bedbfbf332c04db6a4a595e2ba3024",
+    "wading-production-impact.tap": "ec195587681872e3aae1d14f0aafc05dc2c22c9e2b55732b60a2a59a0496a58f",
+    "wading-physical-gran-canon.json": "10fbf634181d4f10212b21d6efce4125a670476132a965458066ce8ee3cab03e",
+    "wading-physical-manglares.json": "b940abce6df72387da64e724a68c8eb969dc7dfc5aae144e73d557879eeeeff6",
+    "wading-production-nvidia.mjs": "e5683cc9b0794d328c05d9b8000a5abf67c944aa0fba5966fbbe1bd223df72f8",
+    "wading-production-nvidia-page.mjs": "41da8f4c23013148174ad5222ecde288a7cb9ec85a8564dbca910ad955c7460b"
+  }
+}

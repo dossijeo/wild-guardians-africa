@@ -1,0 +1,921 @@
+{
+  "baseline": "b927964ba5e48c09b07ddded51f9b3c2a94ecf48",
+  "scope": "Native worker profile in the real Gran Río 712 selector, Mapungubwe, one paid work center, one paid millet and one paid worker. Edge WebGPU on NVIDIA.",
+  "baselineDraw": {
+    "producer": "prepareNativeTaskStartResources",
+    "request": 2,
+    "confirmedOnArrival": 159,
+    "receivedOnArrival": 191,
+    "requiredPublication": 254,
+    "surfaceSourceWaitMs": 6503.46,
+    "authorityTimeoutSinceSendMs": 10021.24,
+    "lastSimulationTime": 12.75,
+    "outcome": "Task14 timed out during pipeline admission after its publication arrived. The superseded Farm23 was cancelled normally.",
+    "receiptSHA256": "aa1260f26e9c08d8ec84f8d576cc929827318577e2615f738d0f5f359ebb8fbd"
+  },
+  "correctedDraw": {
+    "confirmedOnArrival": 147,
+    "receivedOnArrival": 172,
+    "requiredPublication": 237,
+    "sourceSlicesThrough": [171, 195, 212, 237],
+    "surfaceSourceWaitMs": 2764.5,
+    "task": { "ticket": 6, "draw": 80, "body": 1 },
+    "action": { "ticket": 8, "draw": 244, "body": 1 },
+    "waterSatisfiedAt": 69.55,
+    "crateDeliveredAt": 228.05,
+    "receiptSHA256": "9f0c0ca7d8a9fa010d7d44bdea16865b5961d19e46a87e6e1ac7bae1ac2310a1",
+    "scopeNote": "The two arrival backlogs differ. The correction is qualified here by the exact source publication and the successful first irrigation."
+  },
+  "nextCut": {
+    "animal": "animal-11",
+    "acquiredDraws": [54, 56, 58, 60],
+    "hitIds": ["attack-32", "attack-35"],
+    "centerHp": 560,
+    "retreatRequest": 32,
+    "retreatProposedTicket": 61,
+    "requiredPublication": 7858,
+    "surfaceSourceWaitMs": 39.6,
+    "retreatReadyReplies": 0,
+    "frameInvalidation": "Acquired native program ended before its first presentation",
+    "authorityTimeoutAfterFrameErrorMs": 108.4,
+    "lastSimulationTime": 435.2018161888223,
+    "openEvidence": "The trace does not identify the retired binding of the rejected ordinary packet or the outstanding preparation stage between source availability and the authority timeout."
+  },
+  "retreatFromPublicCheckpoint": {
+    "scope": "Separate NVIDIA replay from the saved first-night refuge at 370 s. Source and scene history differ from the continuous menu run.",
+    "sameBodyForFiveSubmits": 1,
+    "firstAges": [0, 0, 0, 0, 0],
+    "preparationFromRosterStartMs": {
+      "rosterReady": 7.4,
+      "pipelineReady": 400.8,
+      "ordinaryFrameSettled": 406.4,
+      "capturePosted": 443.9,
+      "captureReady": 514.3
+    },
+    "retreatDraw": 266,
+    "absenceDraw": 341,
+    "drained": true,
+    "receiptSHA256": "ff5af9c9a0343c71eb5dec302226cc7fe45cdb5d63061d9f14a8cefa8f57a250"
+  },
+  "continuousRetestColdTask": {
+    "revision": "f7520eb72b839ed0367c2d0f2ab0c7ea6267d184",
+    "scope": "Repeat from the same Gran Río menu with the published catch-up fix and a fresh Edge session.",
+    "confirmedOnArrival": 139,
+    "receivedOnArrival": 171,
+    "requiredPublication": 210,
+    "surfaceSourceWaitMs": 1544.42,
+    "authorityTimeoutSinceSendMs": 10004.8,
+    "lastSimulationTime": 11.8,
+    "outcome": "The exact source publication arrived. Task14 preparation was cancelled at the authority deadline while the pipeline path was still pending. This run ended before any Retreat request.",
+    "receiptSHA256": "aa922d7ce5fe351fbf273a0a8979423d78a3d2f32f6b44558db3f9ce3d94c51a"
+  },
+  "continuousRetestAfterFirstStrike": {
+    "revision": "f7520eb72b839ed0367c2d0f2ab0c7ea6267d184",
+    "firstTask": {
+      "request": 2,
+      "sourcePublication": 243,
+      "sourceAtMsFromSend": 3521.07,
+      "rosterPreparationMs": 3015.54,
+      "pipelinePreparationMs": 1267.38,
+      "readyAtMsFromSend": 7966.31
+    },
+    "revokedOrdinaryFrame": {
+      "sequence": 1254,
+      "worldTicket": 60,
+      "preparedStrikeTicket": 59,
+      "actor": 11,
+      "body": 2,
+      "clockBindingCount": 8,
+      "retainedPreparations": true,
+      "recoveryAfterRejectionMs": 10010.41
+    },
+    "successor": {
+      "purpose": "center",
+      "request": 31,
+      "proposedTicket": 61,
+      "sourcePublication": 7931,
+      "surfaceSourceWaitMs": 172.75,
+      "readyReplies": 0,
+      "authorityTimeoutSinceSendMs": 10006.83,
+      "lastSimulationTime": 424.70181618883186,
+      "centerHp": 580
+    },
+    "outcome": "The same route-obsolete recovery and preparation deadline also occur before the second approach. The pending packet was rejected with its uploads retained. The source publication was applied before the successor deadline.",
+    "receiptSHA256": "af48650933e92ff2c965c05c94be0d49dad18f7b161c44b1726b559ad57ec42f"
+  },
+  "firstTaskRigDependency": {
+    "baseline": {
+      "revision": "11722cd5234cc7d7baa8e2d15c863c1d13f69794",
+      "scope": "Fresh Edge session from the Gran Río 712 selector, with a paid Mapungubwe center, millet and one hired worker.",
+      "request": 2,
+      "ticket": 3,
+      "requiredPublication": 216,
+      "sourceAtMsFromSend": 2232.455,
+      "rosterStartMsFromSend": 2269.145,
+      "rosterEndMsFromSend": 9383.840,
+      "routePipelineStartMsFromSend": 9384.275,
+      "cancelledMsFromSend": 10009.750,
+      "queuedPlansAtMs": [[3302.715, 18], [4194.745, 17], [4960.390, 15]],
+      "workerRigObservedQueuedMs": 6804.585,
+      "workerRigObservedCompilingMs": 7527.550,
+      "outcome": "The authority deadline cancelled Task14 before READY. The roster interval includes time queued behind ordinary admission and time preparing the actor and its baked walk.",
+      "receiptSHA256": "773622c1bb54a2fbde2661c730566462ae0ea82483df468c27a92d8883dd1a05"
+    },
+    "regression": {
+      "scope": "The first Task14 on an actor without an acquired native program may claim that actor root in the existing pipeline queue. After two native dependencies the regular scheduler gets a turn when it has waiting work.",
+      "baselineOutcome": "The queued terrain plan started before the awaited worker plan.",
+      "integratedOutcome": "The in-flight plan finished. Queued worker plans took priority without starving terrain, and the cancelled claim lost priority.",
+      "passed": 184,
+      "failed": 0,
+      "skipped": 0,
+      "baselineTAPSHA256": "1f7c97b3abc8499d4db18d48e5aee8d7aa350cc04a38fd040e3aae6698884f82",
+      "candidateTAPSHA256": "27d4e463a1eb7f2281c1a2781cb8c9f8be77182bfbbeab57aef977466e9c3ef"
+    },
+    "nvidiaFirstWater": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "requiredPublication": 200,
+      "sourceWaitSettledMsFromSend": 1114.000,
+      "lastSourceSliceMsFromSend": 1116.230,
+      "rosterStartMsFromSend": 1150.325,
+      "rosterEndMsFromSend": 3875.505,
+      "captureReadyMsFromSend": 5309.695,
+      "task": {"preparedTicket": 3, "acquiredTicket": 4, "drawSequence": 62, "body": 1, "firstAge": 0},
+      "action": {"preparedTicket": 5, "acquiredTicket": 6, "drawSequence": 238, "body": 1, "firstAge": 0},
+      "hiringEvent": "event-9",
+      "wateringEvent": "event-11",
+      "wateringElapsed": 61.7000000000025,
+      "receiptSHA256": "5997918a41e5cd9d4ba925559c5cd2f39c78f76d9320b66d9353430d3dbc8120",
+      "scopeNote": "The repeat reached the first watering from the selector. The source publication and the observed admission backlog differ from the failing run. The elapsed preparation times are individual observations. The two 404 console messages were for favicon.ico."
+    }
+  },
+  "continuousRetestAfterRigPriority": {
+    "revision": "62a46a5284858c5d9a6cfb974c9271efba3fad41",
+    "centerHp": 560,
+    "lastSimulationTime": 440.1518161888178,
+    "lastConfirmedDraw": {"sequence": 1206, "ticket": 58, "elapsed": 433.2518161888241},
+    "retreat": {
+      "request": 30,
+      "preparedTicket": 59,
+      "requiredPublication": 7977,
+      "sourceWaitSettledMsFromSend": 850.165,
+      "rosterMsFromSend": [966.815, 971.025],
+      "pipelineStartMsFromSend": 971.545,
+      "previousFrameSettlementWaitStartedMsFromSend": 1427.715,
+      "captureStartedMsFromSend": 9706.655,
+      "captureRequestedMsFromSend": 9824.860,
+      "authorityTimeoutMsFromSend": 10002.785,
+      "readyReplies": 0
+    },
+    "outcome": "The last draw and the two confirmed impacts belong to the original Draw. The largest measured interval, 8278.940 ms, is between awaiting the previous frame settlement and starting capture. Capture was requested shortly before the authority deadline. The receipt has no transport or acknowledgement record for that ordinary frame, and the capture marker does not prove the prepared packet reached the Host.",
+    "receiptSHA256": "a4d716d9d77949499f7c6d7f9467edccd7be880d6968f6a4c166361d586942e1"
+  },
+  "transportInstrumentedCampaign": {
+    "revision": "c02907fe831d32fc30da23e9fa626b1d71467fff",
+    "firstNight": {
+      "centerHp": 560,
+      "hitIds": ["attack-32", "attack-35"],
+      "retreatAcquiredTicket": 60,
+      "raidEndedElapsed": 440.1718161888178,
+      "absenceSequence": 1154,
+      "absenceClock": 444.0718161888187,
+      "cutSHA256": "612457f719ebc6e53ee1ac0991be8fa3f5f476bef2c0aef5da86fc2b4e0270ea"
+    },
+    "predecessorFrames": [
+      {"sequence": 1120, "successorRequest": 28, "msFromAdmissionToSubmit": 7370.240, "staleBindingOpportunities": 220},
+      {"sequence": 1127, "successorRequest": 30, "msFromAdmissionToSubmit": 7195.900, "staleBindingOpportunities": 215}
+    ],
+    "scopeNote": "Both predecessor packets were received and admitted early. The Host ultimately submitted each packet and acknowledged it. The trace identifies the stale-binding outcome while the packet was pending and does not identify which clock or binding veto selected that outcome. The second packet was acknowledged before the deadline in this run, allowing the complete first raid to be observed.",
+    "secondDayFarm": {
+      "request": 31,
+      "preparedTicket": 61,
+      "worker": "worker-12",
+      "requiredPublication": 8643,
+      "surfaceConfirmedAtEntry": 8524,
+      "surfaceReceivedAtEntry": 8556,
+      "sourceWaitSettledMsFromSend": 6802.465,
+      "resourcesStartedMsFromSend": 6901.920,
+      "timeoutMsFromSend": 10008.370,
+      "lastSimulationTime": 605.1999999999566,
+      "outcome": "The prior shift had no drawable worker. After the paid second hire, the new worker stayed at the refuge awaiting Farm23. The deadline cancelled pipeline admission."
+    },
+    "receiptSHA256": "ac6f5274905147d81be93447e4ed420c7ae6f74b25570e4491d8b292ed7965d5"
+  },
+  "sourceCatchupAfterHome": {
+    "scope": "The Surface entry gives the existing source catch-up to a new worker request while all confirmed workers are home and carry no native route admission. A returning worker with acquired Home18 still uses the ordinary path.",
+    "baseline": "A previous worker at home suppressed the catch-up floor for the next Farm23.",
+    "regression": {"passed": 59, "failed": 0, "skipped": 0},
+    "baselineTAPSHA256": "263ca28e4bdc79eb8606642f171dea88e012d1f37e2f146aaf46f0fe385d742d",
+    "candidateTAPSHA256": "f61083e64b83ad44c48b206c1fbfb065a751efa9239f30c5af36b91c2766edc",
+    "physicalSecondDay": "The next run stopped on Task14 on day 1, before reaching the second hire.",
+    "continuousRecheck": {
+      "preparedTaskTicket": 3,
+      "requiredPublication": 227,
+      "sourceWaitSettledMsFromSend": 3672.775,
+      "rosterMsFromSend": [3711.770, 8885.825],
+      "routePipelineStartMsFromSend": 8886.340,
+      "cancelledMsFromSend": 10033.450,
+      "lastSimulationTime": 13.449999999999793,
+      "queuedPlansAtFirstRosterSample": 15,
+      "lastSampleStage": "pipeline-start",
+      "outcome": "With priority active on the first native worker, the rig and Walking still left about 1.12 s for the finite route pipeline before the authority deadline. The second-day change was not exercised.",
+      "receiptSHA256": "e3acbc79ce80c10971f9376c92cfb0e8b59d24a7f80f51fc0246e6bd61289b34"
+    }
+  },
+  "workerBirthWalkingAdmission": {
+    "scope": "A confirmed pending Task14 or Farm23 can load the exact worker's Walk_Skip in parallel with its rig. The first ordinary ticket covers both presentations when the bake arrives with the model. A late bake follows the existing installation and reuses the in-flight bank request. If historical motion is selected, both sets of material replicas retain their original material owners.",
+    "baselineFailures": 3,
+    "regression": {"passed": 196, "failed": 0, "skipped": 0},
+    "baselineTAPSHA256": "fbe0e082c2d4c635dfc6eb5f46aef8f078b5d56787f2e32a8ec050bcf196482f",
+    "candidateTAPSHA256": "3a66d3e36bba77bca5aacdaf95a0577004afbad363d206ed19f08b5843569133",
+    "physicalRehearsal": {
+      "scope": "Edge from the menu with an earlier candidate that bundled the clip only outside the historical roster. The recorded worker followed the separate admissions. This receipt triggered the historical integration in the tested candidate.",
+      "requiredPublication": 199,
+      "firstCaptureReadyMsFromSend": 8007.695,
+      "taskDraw": 97,
+      "actionDraw": 252,
+      "body": 1,
+      "confirmedWaterElapsed": 65.50000000000261,
+      "receiptSHA256": "4d64e98eac4aa68efbd40595b3b01f3c52809c6f83fd5c1546fcbb8c2fd85801"
+    },
+    "nvidiaHistoricalRoster": {
+      "revision": "f825035725992ba1654c8705ca01f3058cae3b70",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "worker": "worker-6",
+      "requiredPublication": 219,
+      "loadStartedMsFromTaskRequest": 3148.400,
+      "rigBuiltWithWalkMsFromTaskRequest": 3756.030,
+      "initialBakeAdmittedWithRig": true,
+      "includedMeshCount": 8,
+      "rosterMsFromTaskRequest": [3193.410, 6305.145],
+      "captureReadyMsFromTaskRequest": 7874.440,
+      "draws": {"task": {"sequence": 66, "acquiredTicket": 4, "body": 1, "age": 0}, "action": {"sequence": 217, "acquiredTicket": 6, "body": 1, "age": 0}},
+      "confirmedWaterElapsed": 54.85000000000191,
+      "scopeNote": "This startup retained the normal backend and historical motion selection. Scene backlog and authority publication differ from the earlier rehearsal. Both console 404s were for favicon.ico.",
+      "receiptSHA256": "dffb84a949b78b6784b5b14fbabc2674df51c3b345f8e41f885239be390c39ee"
+    }
+  },
+  "continuousNvidiaThroughThirdNight": {
+    "revision": "368d690fe517275fa5f0702925dca5a4e3508963",
+    "scope": "The selector loads Gran Rio seed 712 with the authored paid millet and the ordinary historical roster. The harness selects nativeWorkerLifecycle. The same Draw presents the first three withdrawals and the next shift goes beyond the previous day-two Farm23 timeout.",
+    "absenceFrames": [1198, 2304, 3432],
+    "afterThirdNight": {"elapsed": 1766.538330833473, "centerHp": 345},
+    "earlyOrdinaryFrameDelay": {
+      "sequence": 1185,
+      "admittedToSubmitMs": 8234.6502,
+      "staleBindingOpportunities": 246,
+      "initialPermittedEstimate": 427.851816188829,
+      "advertisedSafeUntilAndPendingClock": 432.50181618882476,
+      "initialVeto": "causal-clock-veto",
+      "staleActiveAnimalKind": 27,
+      "scope": "The first veto sample identifies its clock operands. The wire does not include every later operand for this frame."
+    },
+    "fourthNightFailure": {
+      "request": 79,
+      "resource": "center Route26",
+      "body": 8,
+      "previousAcquiredStrikeTicket": 156,
+      "revokedOrdinaryFrame": 4619,
+      "requiredAndAppliedPublication": 31765,
+      "sourceReadyMs": 180.970,
+      "rosterMs": 4.020,
+      "producerFrame": {
+        "sequence": 4620,
+        "endFrameCalledMsFromRequest": 271.875,
+        "postedMsFromRequest": 287.955,
+        "postCompletedMsFromRequest": 296.645,
+        "confirmedAtSettlementWait": 31765,
+        "receivedAtSettlementWait": 31784
+      },
+      "frameSettlementWaitBeganMs": 833.305,
+      "timeoutMs": 10006.410,
+      "centerHpAtFailure": 265,
+      "scope": "The retirement signal named frame 4619. The following Surface settlement mark identifies a different packet, 4620, pending after its postMessage. The request passed source and roster. Packet-level clock instrumentation covered the first night and second hiring. The recording does not establish the Host admission state or a rejecting operand for 4620. The later recovery fault followed authority failure."
+    },
+    "receiptSHA256": "fc209b55e528278f695a69b4f8972d3c0b8475f4721fccb71a5152bd1dcdf8c0",
+    "fourthNightColdContrast": {
+      "revision": "a3cb234ee0402aac508f85b07e3d5760d53eaac2",
+      "scope": "NVIDIA cold load from the public fourth-night Home checkpoint in a new authority epoch. This pass does not reproduce the long selector-run timeout.",
+      "fourDistinctHits": true,
+      "retreatAbsenceFrame": 411,
+      "dawnAt": 2399.999999998749,
+      "traceFrames": 301,
+      "maxAdmissionToFirstSubmitMs": 87.8,
+      "maxWaitFrame": 303,
+      "drainControlSequence": 25,
+      "receiptSHA256": "2136bd061a86ebbae9103ba55a9df0e7c17f3bac8d588f8b61c17b515de509b8"
+    }
+  },
+  "profileSelectedFromBuildConfiguration": {
+    "revision": "23ab7c2a004ca6c97b43316b94a82ffb30e9b294",
+    "scope": "Edge with NVIDIA Turing, Vite development server, Gran Rio 712 from the selector. The app uses VITE_PRESENTATION_BACKEND=webgpu-worker and VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true. The replay probe disables its own authority profile override. The URL fixes the test seed and exposes inspection. This receipt ends at the first watering.",
+    "worker": "worker-6",
+    "draws": {
+      "task": {"sequence": 72, "ticket": 4, "body": 1, "age": 0, "elapsed": 7.49999999999992},
+      "action": {"sequence": 243, "ticket": 6, "body": 1, "age": 0, "elapsed": 51.350000000001614}
+    },
+    "watering": {"event": "event-11", "elapsed": 60.10000000000236},
+    "authorityFailures": 0,
+    "pageErrors": [],
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-product-profile-late-settlement-first-water.json",
+    "receiptSHA256": "c1414ca64cb2e9a9c04b7036108eb9196097b73ad2500b7a8013dfc410c4405c"
+  },
+  "productProfileFirstRetreatSettlement": {
+    "revision": "23ab7c2a004ca6c97b43316b94a82ffb30e9b294",
+    "scope": "The same selector run as profileSelectedFromBuildConfiguration, continued on its original NVIDIA Draw. The probe records the first rejection of each frame and its transport. It does not measure GPU execution or display scanout.",
+    "targetFrameIntervalMs": 16.666666666666668,
+    "source": {"request": 31, "ticket": 61, "preparedKind": 26, "minimumPublication": 8041, "at": 427.90181618882895},
+    "firstNight": {"actor": "animal-11", "species": "warthog", "centerHp": 560, "hitIds": ["attack-32", "attack-35"], "raidEnded": false},
+    "revokedPacket": {"sequence": 1246, "obsoleteAtMsFromRequest": 164.610, "obsoleteAckAtMsFromRequest": 165.840, "matched": true},
+    "ordinarySuccessorPacket": {
+      "sequence": 1247,
+      "worldTicket": 60,
+      "postedAtMsFromRequest": 461.540,
+      "receivedAtMsFromRequest": 474.795,
+      "resourcesWaited": false,
+      "admittedAtMsFromRequest": 569.255,
+      "firstRejectedOpportunityAtMsFromRequest": 578.970,
+      "firstClockVeto": {"clockEstimate": 414.4193752165758, "mutationFloor": 423.30181618883313, "afterApplyingFloor": 423.30181618883313, "packetStartAndCoverageEnd": 427.90181618882895, "routeStarts": []},
+      "staleFallback": {"sequence": 1245, "bindingKind": 27, "actor": 11, "preparedTicket": 59},
+      "settlementWaitAtMsFromRequest": 906.410,
+      "submittedBeforeTimeout": false,
+      "acknowledgedBeforeTimeout": false
+    },
+    "authorityTimeoutAtMsFromRequest": 10005.130,
+    "clockAtFailure": {"anchorLogicalTime": 370.50227023610705, "committedThrough": 431.6018161888256, "rate": 1, "paused": false},
+    "earlierPacket": {"sequence": 1233, "admissionToFirstSubmitMs": 5617.500, "initialVeto": "causal-clock-veto"},
+    "scopeOfDiagnosis": "The ordinary successor reached the Host and had its resources. The initial opportunity declined it because the causal time floor and estimate were below its start, then declined the revoked active fallback. The producer was still waiting for 1247 at the authority deadline. This identifies the first-night pairing. It supplies no missing Host evidence for packet 4620 on the fourth night.",
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-product-profile-late-settlement-extended.json",
+    "receiptSHA256": "bf160a3078caa7b9f060766cc8bceab18cf9890f484039d5337c7e28e187ac7b",
+    "probeSHA256": "60440088012114ed19f9433672f4d439dd3364c32d547f55e2a959c569313c01",
+    "harnessSHA256": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
+  },
+  "directCropSuccessorSettlement": {
+    "integrationBase": "35c328ee160ca55c7e9de357f5b56b72c5eafe18",
+    "scope": "A cold public Gran Rio 712 Home19 checkpoint, the canonical WASM, real authority, Preparer and Draw Workers, and Edge on NVIDIA Turing. At the ordinary packet after the second strike, the probe temporarily clamps the wall estimate at the prior mutation floor. The direct native clock and its committed horizon remain intact. This repeats the first-night dependency under a controlled lag.",
+    "heldOrdinaryFrame": {
+      "sequence": 265,
+      "previousSequence": 264,
+      "previousPreparedStrikeTicket": 7,
+      "clockStart": 408.3018161888485,
+      "clampedFloor": 403.7518161888526,
+      "committedThrough": 408.4018161888484,
+      "hostRetiredAfterMs": 0.420166015625
+    },
+    "retreat": {"sequence": 267, "preparedTicket": 9, "at": 409.0518161888478, "body": 1, "age": 0},
+    "animalPrograms": 5,
+    "firstAgeOfEach": 0,
+    "hitIds": ["attack-7", "attack-10"],
+    "centerHp": 560,
+    "absence": {"sequence": 343, "at": 419.4218161888388},
+    "dawn": 599.999999999963,
+    "drawDrainControlSequence": 12,
+    "drawErrors": [],
+    "browserNotice": "Chrome logged one 404 on the bare harness page. Playwright recorded no failing resource response.",
+    "earlierCandidateAttempts": {
+      "scope": "The first candidate let the Preparer request settlement after reaching the preparation stage. Two hardware attempts showed a pending clock-vetoed packet and no settlement signal from the Preparer. The direct successor proof now lives in Draw.",
+      "receiptsSHA256": ["022d225c7e0918d3a1f6bf2f90184ebd82e67f89debf800db95722105e93b345", "4edee180f80d900f764ab4b6b52d5bfbe7f1992278382e2085f0c93d3c8f3eae"]
+    },
+    "controls": {
+      "scope": "Game, WASM and the real Host protocol with a deterministic queue. Both source and later covered publications release the predecessor without submitting or changing its written bytes. A future cut outside the direct horizon stays pending. Disabling only the new Host branch fails both positive controls. The existing Surface rejection is recoverable if the preparation is cancelled.",
+      "focalPassed": 3,
+      "disabledBranchPassed": 1,
+      "disabledBranchFailed": 2,
+      "focalTAPSHA256": "a4a5f26c40a3d3e57b921b1957c2fb8210f83c1d34ccae44c6873355a065b7a4",
+      "disabledBranchTAPSHA256": "d5f9624a53a389bf38cd9491575777b48cb5c457133aad00657be46eaf723784",
+      "regression": {"passed": 262, "failed": 0, "skipped": 0, "TAPSHA256": "0f455fb3b542be92b5862626ea24f2a2ecc40c8c052483b5cc0ab69ce3fe6e66"},
+      "productionBuild": {"passed": true, "logSHA256": "901f7881282ffe010536733c65a76a3497cba585267320a63f61efc3b5a54ea2"}
+    },
+    "receipt": "inland-crop-direct-settlement-nvidia.json",
+    "receiptSHA256": "065c49be702211056b2d12673090ab3c9f8bf82f461115458421f21fef9975ff",
+    "harnessSHA256": "71909d51b8b4a43b037f74a732ccee2c33c182d6b8843bed3c615be103ca5383",
+    "remaining": "The continuous selector campaign and sustained cadence still require their own evidence."
+  },
+  "continuousSelectorFirstNight": {
+    "revision": "1d700878bfad0c412ded9fdf44d3bfd1f068df0d",
+    "scope": "Gran Rio 712 from the paid selector opening in Edge on NVIDIA Turing. The app selects nativeWorkerLifecycle from local Vite configuration. The QA harness records the causal and transport cut without injecting a clock lag or restoring a checkpoint.",
+    "firstWater": {"eventId": "event-11", "worker": "worker-6", "at": 56.85000000000208, "taskFrame": 57, "actionFrame": 219},
+    "firstNight": {
+      "actor": "animal-11",
+      "hits": [{"attackId": "attack-32", "at": 406.7518161888482}, {"attackId": "attack-35", "at": 423.70181618883277}],
+      "center": "structure-2",
+      "centerHp": 560,
+      "raidEnded": {"eventId": "event-39", "at": 434.7718161888227},
+      "absence": {"sequence": 1241, "clockElapsed": 434.92181618882273, "bindings": 0},
+      "observedThrough": 473.4218161888315
+    },
+    "renderingWorktreeSHA256": {
+      "src/rendering/scene.js": "1cfefd4f86dee90af82300fe6762a29408d798dbb852605f5b30a45493c198da",
+      "src/rendering/character-preload.js": "b1637fb2ed5d0cf0aa12a1ab5eac5923319a0096413071d28376992314be2835",
+      "src/rendering/destruction-native.js": "363ffd6447b051739da75d65a6a2be1431094f0df588361158de83023ceab7b4"
+    },
+    "evidenceSHA256": {
+      "direct-successor-first-night-cut.json": "fdf1faa782720d1eadb08ec47acbeadd8896541f17e4d797d550bdbc604386c9",
+      "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-first-water.json": "458e96f8f0f0f8316a1b3fd969c0f40370fbed44e3dbb650879c6a7927c44cf0",
+      "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-run-config.json": "20df690dd25fd048e67de889b5911334b46f9af02c89ce0204bf7478d80b752d",
+      "qualify-inland-menu-campaign-late-probe.mjs": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
+    },
+    "remaining": "The terminal wire below identifies the handoffs exercised in the selector run and the separate failure before the second strike of the fourth night."
+  },
+  "continuousSelectorFourthNightCut": {
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-extended.json",
+    "receiptSHA256": "f6d9fd1afff6a7a527049399781b387aab1b65f9e7c3f03b5c0fc26192b3e9da",
+    "scope": "Continuation of continuousSelectorFirstNight on the original Draw. Physical Edge/NVIDIA presentation and wire timestamps. The capture does not measure GPU execution or display scanout.",
+    "laterCompletedRaids": [
+      {"species": "hyena", "hits": 3, "centerHp": 485, "raidEndedAt": 1082.4265619668313, "absenceFrame": 2404},
+      {"species": "buffalo", "hits": 4, "centerHp": 345, "raidEndedAt": 1717.8483308335042, "absenceFrame": 3682}
+    ],
+    "revokedStrikeHandoffs": [
+      {"discardedOrdinaryFrame": 1212, "matchedObsoleteAck": true, "nextAcquiredDraw": 1213, "ticket": 56, "purpose": "center", "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 1226, "matchedObsoleteAck": true, "nextAcquiredDraw": 1227, "ticket": 60, "purpose": "retreat", "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 4977, "matchedObsoleteAck": true, "nextAcquiredDraw": 4978, "ticket": 152, "purpose": "center", "body": 8, "firstAge": 0}
+    ],
+    "longOrdinaryWait": {"frame": 1230, "admittedToSubmitMs": 12744.19, "veto": "causal-clock-veto", "matchedPresentedAck": true},
+    "failedStrike": {
+      "actor": "animal-17",
+      "lastHit": {"attackId": "attack-87", "at": 2176.0924758151195, "centerHp": 305},
+      "request": 77,
+      "preparedKind": 27,
+      "preparedTicket": 153,
+      "minimumPublication": 32375,
+      "lastReceivedDuringPreparation": 32407,
+      "waitingForOrdinaryFrame": 4987,
+      "predecessorKind": 26,
+      "predecessorTicket": 152,
+      "predecessorBody": 8,
+      "lastAcknowledgedFrame": 4986,
+      "framePostedMs": 1244.665,
+      "resourcesWaited": false,
+      "frameAdmittedMs": 1375.22,
+      "firstClockVetoMs": 1389.255,
+      "frameClock": {"estimate": 2171.9035745053, "bounded": 2184.2924758151494, "floor": 2184.2924758151494, "packetStart": 2184.3924758151497, "committedThrough": 2184.3924758151497},
+      "preparerAwaitedFrameMs": 2252.515,
+      "authorityTimeoutMs": 10014.085,
+      "committedThroughAtFailure": 2189.3424758151677,
+      "estimatedEligibilityMsAfterTimeoutWithSameAnchor": 3863.991,
+      "frameAcknowledged": false,
+      "authorityError": "Native resource preparation timed out",
+      "drawErrors": []
+    },
+    "remaining": "The second lion strike was preparing from a valid arrived Route26, so the revocation-specific handoff could not free its ordinary frame. The fifth night and final drain are still unverified in this continuous run."
+  },
+  "arrivedRouteStrikeSettlement": {
+    "integrationBase": "bffeb6d29",
+    "scope": "Cold public fourth-night Gran Rio 712 checkpoint, regular native worker lifecycle, canonical WASM and real Preparer and Draw Workers in Edge on NVIDIA Turing. The probe caps the wall estimate for one admitted ordinary frame during the second lion strike preparation. It does not change the native clock, mutation floor or ten-second preparation deadline.",
+    "contract": "Only the current acquired Route26, an exact Strike27 reference and an endpoint already sampled by Draw can release a covered ordinary packet blocked by its start time. The dropped packet is rejected and the succeeding strike keeps its own READY, GO and first-submit checks.",
+    "physical": {
+      "restoredElapsed": 2129.9999999985043,
+      "heldRoute26Draw": 269,
+      "body": 2,
+      "discardedOrdinaryFrame": 270,
+      "packetStart": 2165.549999998633,
+      "mutationFloor": 2165.499999998633,
+      "committedThroughAtFirstVeto": 2165.6499999986336,
+      "discardAfterFirstVetoMs": 800.465,
+      "preparedStrikeTicket": 14,
+      "firstStrikeDraw": 271,
+      "firstStrikeAge": 0,
+      "firstNativeDrawsAtZeroAge": 9,
+      "hitIds": ["attack-58", "attack-61", "attack-64", "attack-67"],
+      "centerHp": [345, 305, 265, 225, 185],
+      "raidEndedAt": 2189.8399999987214,
+      "absenceFrame": 417,
+      "absenceAt": 2189.8499999987216,
+      "drawDrainControlSequence": 25,
+      "runtimeErrors": [],
+      "browserNotice": "One console 404 on the harness page. No failing resource response was captured."
+    },
+    "startupContrast": "The first harness variant failed its restored Home cohort before the lion spawned. The passing variant uses the known moving-Home camera and startup ordering, waits for the restored Home publication and its first draw, and disables night fast-forward for that opening.",
+    "controls": {
+      "focal": "The deterministic Host uses the same saved roster and current Route26 endpoint. A structurally valid strike naming another body leaves the packet pending. With the correct body, the ordinary packet never submits, the direct causal clock stays identical, and the second strike hits the center once. The focal test fails with only the arrived-route handoff disabled.",
+      "focalPassed": 1,
+      "mutantFailed": 1,
+      "regressionPassed": 212,
+      "regressionFailed": 0
+    },
+    "evidenceSHA256": {
+      "arrived-lion-nvidia.json": "9b8fcc6d1d848e563143d03cb632373124f34b28fcccd94af0fa27a5705785f7",
+      "arrived-lion-nvidia.mjs": "c9aabdd3516cd3a971f2fc8fa48a6ed18766732f19a83e9d4cc43337c2844c58",
+      "arrived-lion-nvidia-startup-first-attempt.json": "3695dd4928c32fe8cdc71b862ca948d6fbb9ddf4a403803217ee3c01b19e3e8c",
+      "gran-rio712-d4-native-home.json.gz": "669d1cf2beae90662bd53e1f14ef7c6ab3e385ed87d8435b4d1fd771b5e0033f",
+      "arrived-lion-focused.tap": "3230acfa915b6d1b4259d88edf57969c32a3ede79f504992bea0f4ca60e3fda4",
+      "arrived-lion-mutant.tap": "64038ae200f795d68cca0f3606d184626f8eeff36ee6ddcf0948e6e4630f3e45",
+      "arrived-lion-regression.tap": "3f8fb4de54530ce8ee616b182df1b651dceb1afa1c12b56a97fb43b435b78e84"
+    },
+    "remaining": "The unforced selector campaign and the fifth night in the same session still require their own evidence. This controlled lag does not qualify presentation cadence."
+  },
+  "selectorHiringStartupContrast": {
+    "revision": "1d83d921b0d3fe20186f55848448f0772d49cc75",
+    "scope": "Two fresh Gran Rio 712 runs from the paid selector with the native product profile. The second run waits during the ordinary hiring pause until Draw shows the current publication and startup admission is idle, then submits the same hire. Both runs keep the original authority deadline.",
+    "task14WithoutPreHireWait": {
+      "requestId": 2,
+      "minimumPublication": 245,
+      "rosterStartMs": 3526.0,
+      "rosterEndMs": 8065.225,
+      "captureStartMs": 9754.705,
+      "authorityTimeoutMs": 10015.67,
+      "captureReadyObserved": false,
+      "lastGameElapsed": 13.2,
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-continuous-extended.json",
+      "sha256": "1d4757a5a6eafb2f3d2ea67505130995edbac71da2e7986167ad6ef84995e2ab"
+    },
+    "task14WithPreHireWait": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "requestId": 2,
+      "minimumPublication": 248,
+      "rosterStartMs": 374.875,
+      "rosterEndMs": 2996.895,
+      "captureStartMs": 4188.695,
+      "readyReplyMs": 4310.655,
+      "commitMs": 4366.06,
+      "draw": {"frame": 75, "ticket": 4, "bodyId": 1, "firstAge": 0},
+      "action15Draw": {"frame": 252, "ticket": 6, "bodyId": 1, "firstAge": 0},
+      "firstWaterElapsed": 57.75000000000216,
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-first-water.json",
+      "sha256": "1f85bbc19ce3f5b571257c46417b2f5e81f8f5d5094933fe69754fd4076bcd93"
+    },
+    "evidenceSHA256": {
+      "qualify-inland-settled-hiring.mjs": "16c6fc6edc721a5ddc511a460c4a2978dbe9dca02bc2bff3de37e37361516528",
+      "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-run-config.json": "4d5ca9b8c1f3fdd1182b16c3c6078fd0b76e0c553714e988571fddcd4bc3db44"
+    },
+    "remaining": "Wall times use the producer's request timestamp. The two runs reach different publication floors. The second qualifies the first hire and watering under the controlled startup order. The capture tail of the first run and the full continuous campaign require separate evidence."
+  },
+  "continuousProductSelectorCampaign": {
+    "runtimeRevision": "1d83d921b0d3fe20186f55848448f0772d49cc75",
+    "scope": "Fresh Gran Rio 712 from the ordinary selector in Edge with NVIDIA Turing. Vite configuration selects the native worker profile. The QA runner pays for the original center and millet and waits for publication 193 and idle startup admission during the first hiring pause. It retains the normal authority preparation deadline. The campaign runs continuously with one authority epoch and one Draw, without restoring a save or injecting Draw clock lag.",
+    "startup": {"firstHireGameTime": 6.599999999999939, "wallWaitAtHiringPauseMs": 4396.855000004172, "visibleFrame": 71, "minimumPublication": 193, "queuedAdmissions": 0, "queuedUploads": 0},
+    "wallMilliseconds": 2061559,
+    "authorityEpochCount": 1,
+    "drawInstanceCount": 1,
+    "nativeSession": 1,
+    "paidHires": 5,
+    "crateDeliveries": 1,
+    "distinctLogicalHits": 14,
+    "nativeAnimalFirstProgramsAtZeroAge": 33,
+    "nights": [
+      {"species": "warthog", "actor": "animal-11", "body": 2, "programs": 5, "hits": 2, "hpAfterHits": 560, "raidEndedAt": 436.7218161888209, "absenceFrame": 1261},
+      {"species": "hyena", "actor": "animal-13", "body": 4, "programs": 7, "hits": 3, "hpAfterHits": 485, "raidEndedAt": 1080.6765619668329, "absenceFrame": 2652},
+      {"species": "buffalo", "actor": "animal-15", "body": 6, "programs": 9, "hits": 4, "hpAfterHits": 345, "raidEndedAt": 1706.3483308335128, "absenceFrame": 4030},
+      {"species": "lion", "actor": "animal-17", "body": 8, "programs": 9, "hits": 4, "hpAfterHits": 185, "raidEndedAt": 2210.6624758152316, "absenceFrame": 5328},
+      {"species": "rhino", "actor": "animal-19", "body": 10, "programs": 3, "hits": 1, "hpAfterHits": 125, "raidEndedAt": 2794.3557055870224, "absenceFrame": 6472}
+    ],
+    "lionAttacks": ["attack-87", "attack-90", "attack-93", "attack-96"],
+    "arrivedRouteStrikeHandoffs": [
+      {"discardedOrdinaryFrame": 1243, "matchedObsoleteAck": true, "preparedTicket": 58, "acquiredTicket": 59, "firstDraw": 1244, "actor": 11, "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 5305, "matchedObsoleteAck": true, "preparedTicket": 158, "acquiredTicket": 159, "firstDraw": 5306, "actor": 17, "body": 8, "firstAge": 0},
+      {"discardedOrdinaryFrame": 5311, "matchedObsoleteAck": true, "preparedTicket": 162, "acquiredTicket": 163, "firstDraw": 5312, "actor": 17, "body": 8, "firstAge": 0}
+    ],
+    "ruin": {"kind": 4, "ticket": 190, "at": 2783.205705586982, "frame": 6463, "retreatActor": 19, "retreatBody": 10, "retreatAge": 0.019999999552965164, "centerFinalHp": 0},
+    "terminal": {"result": "defeat", "gameOverEvents": 1, "at": 2794.3557055870224, "lastDraw": 6476, "drainEvents": 1, "runtimeErrors": [], "favicon404s": 2},
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-extended.json": "1e435a22acf72ad33475b0aefd982f68c52c3e478c64f38489933c5d010bebe8",
+      "gran-rio-712-settled-hiring-campaign-verified.json": "346b54b6b757e7c80f9520b893488041d2a2eb20d9daeadb3ec1312f1cb95613",
+      "verify-inland-selector-campaign.mjs": "f268e3458f18269fda6c2b18ae34dcc524a2ea4884c032e4cdd7f8f53726da92"
+    },
+    "remaining": "This run qualifies the continuous scenario with the pre-hire startup order above. The earlier cold admission timeout without that wait, the default profile rollout, other biomes' end-to-end coverage and C4 cadence remain separate."
+  },
+  "immediateProductSelectorHire": {
+    "runtimeRevision": "a685a36ee78c08021e828634e594e49d1b9ed465",
+    "scope": "Fresh Gran Rio 712 in Edge on NVIDIA Turing. Vite selected the native WebGPU Worker and remote Draw. The runner bought the center and millet and confirmed hiring as soon as the public button was enabled, with no publication or pipeline pre-wait and the normal preparation deadline.",
+    "firstHire": {"event": "event-9", "elapsed": 9.299999999999882, "cost": 40, "worker": "worker-6"},
+    "cancelledFarm23": {"requestId": 1, "minimumPublication": 233, "appliedAtCancellation": 163, "receivedAtCancellation": 195, "result": "Native publication wait cancelled"},
+    "task14": {
+      "requestId": 2,
+      "minimumPublication": 234,
+      "appliedSourceSlices": [187, 204, 234],
+      "readyFromRequestMs": 5738.445,
+      "draw": {"frame": 69, "ticket": 4, "bodyId": 1, "firstAge": 0}
+    },
+    "action15Draw": {"frame": 241, "ticket": 6, "bodyId": 1, "firstAge": 0},
+    "firstWater": {"event": "event-11", "elapsed": 61.100000000002446, "worker": "worker-6", "target": "plant-3"},
+    "startupErrors": {"page": 0, "http": 0, "consoleFavicon404s": 2},
+    "firstNightContinuation": {
+      "crateDeliveredAt": 221.25000000002026,
+      "raidSpawnedAt": 370.50227023610705,
+      "firstStrike": {"frame": 1191, "ticket": 55, "bodyId": 2, "firstAge": 0, "attackId": "attack-32", "hitAt": 407.00181618884795, "centerHp": 580},
+      "secondStrike": {"frame": 1200, "ticket": 59, "bodyId": 2, "firstAge": 0, "firstSubmitAt": 417.55181618883836},
+      "recovery": {
+        "triggerCode": "remote-frame-native-route-obsolete",
+        "triggerMessage": "Ordinary frame yielded to the native strike from an arrived route",
+        "firstSubmitToTriggerMs": 9501.825,
+        "publicationFloor": 7993,
+        "appliedAcknowledgement": 7924,
+        "lastReceived": 7956,
+        "journalEntries": 127,
+        "journalSaturated": false,
+        "terminalMode": false,
+        "stoppedAt": 421.0518161888352,
+        "error": "Recovery activation idle timeout"
+      },
+      "remaining": "Draw submitted the second prepared Strike27. The receipt does not show what prevented the producer from advancing its ordinary frames before recovery. It reaches neither the second hit nor animal absence and drain.",
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-extended.json",
+      "evidenceSHA256": "1b732f85e1ba0dbe87730e37e05074f413edbb50a2c2551b1e42937b5bb62d28"
+    },
+    "integratedRegression": {
+      "files": ["confirmed-native-source-checkpoint.test.js", "confirmed-timeline-pump.test.js", "native-ordinary-animal-crop-host.test.js"],
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0,
+      "tapSHA256": "0229f0cdadf550ced6a3cc82989eb8f4caaf004980eafaa0c67e604902870ed5"
+    },
+    "firstNightSavedControl": {
+      "scope": "NVIDIA Turing with the current WASM, a fresh authority from a public first-night Home save, night fast-forward and the first Route26 READY held. This is a separate start with different strike times.",
+      "savedElapsed": 369.99999999997897,
+      "bodyId": 1,
+      "nativeFirstDraws": [35, 190, 227, 229, 266],
+      "allFirstAgesZero": true,
+      "centerHpAfterHits": [580, 560],
+      "animalAbsence": {"frame": 342, "elapsed": 419.4218161888388},
+      "dawnElapsed": 599.999999999963,
+      "drained": true,
+      "receipt": "gran-rio-immediate-strike-cut-nvidia.json",
+      "evidenceSHA256": "9fcbee53432d0a33c8cea024ace1d48108dc56a810a9fe4b0a8849fc2b61e641"
+    },
+    "firstNightImmediateRepeat": {
+      "runtimeRevision": "84e840c87e25b237d0000a131785c0f116b33240",
+      "scope": "NVIDIA Turing from the same ordinary Gran Rio selector with immediate paid hiring. Frame, causal clock and producer readiness probes are enabled. The product code is unchanged between the two tested revisions.",
+      "firstHireAt": 7.299999999999924,
+      "firstWaterAt": 54.80000000000191,
+      "strikeFrames": [1238, 1246],
+      "strikesAtZeroAge": true,
+      "strikeHitTimes": [410.0018161888452, 423.05181618883336],
+      "centerFinalHp": 560,
+      "afterSecondStrike": {
+        "firstOrdinaryFrame": 1247,
+        "appliedPublicationBeforeRecording": 7931,
+        "recordedElapsed": 418.8018161888372,
+        "causalFloor": 418.5018161888375,
+        "wallDerivedElapsedAtFirstVeto": 407.45341525563833,
+        "resourcesWereReady": true,
+        "vetoFromStrikeSubmitMs": 557.06,
+        "revocationFromStrikeSubmitMs": 4246.155,
+        "ordinaryFrameSubmitted": false
+      },
+      "raidEndedAt": 435.3418161888222,
+      "animalAbsence": {"frame": 1264, "elapsed": 436.14181618882236},
+      "dawnElapsed": 599.9999999999613,
+      "drainFrame": 1371,
+      "visualRecoveries": 0,
+      "evidenceSHA256": {
+        "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-strike-cut-84e840-20261130-extended.json": "cf49f0cc7efca19c0e55435c22917a7be7e3fb70c9b70879de0f7250d36fe2ac",
+        "immediate-hiring-strike-cut-84e840-analysis.json": "4fe833442b6332aec33559efbaa79821b468e65df535f0dc121463b95839ca93",
+        "extract-gran-rio-selector-strike-cut.mjs": "cc47b57263b80e02d3f971e43b41dae092b1ca914ac57ea719ab1d0bf007c9fb"
+      }
+    },
+    "checkpointPressureControl": {
+      "scope": "Production visual stream and recovery journal with the failed run's exact sequence numbers, receipt window and unapplied checkpoint. Synthetic snapshots and no graphics.",
+      "base": 7866,
+      "candidate": 7931,
+      "applied": 7924,
+      "received": 7956,
+      "through": 7993,
+      "entries": 127,
+      "blockedBeforeSaturation": true,
+      "ordinaryAcknowledgements7925Through7930ReleasedAdmission": false,
+      "checkpointAcknowledgement7931ReleasedAdmission": true,
+      "remainingEntries": 62,
+      "streamAndJournalRegression": {"passed": 78, "failed": 0, "skipped": 0, "tapSHA256": "13f2b7ce339ecc21e3b781a9075f6f67374e4b1369713f16c4ee11a0b16b6bab"},
+      "failedRunSecondStrikeExecutionEnd": 422.093483013209,
+      "failedRunAuthorityStoppedAt": 421.0518161888352,
+      "remaining": "This reproduces the authority's admission stop. The failed NVIDIA run lacks ordinary-frame transport markers, so the cause of the producer's earlier stop still needs direct evidence or a controlled integrated reproduction.",
+      "evidenceSHA256": {
+        "replay-gran-rio-checkpoint-pressure.mjs": "762d2a893fcb3d5da5deb4d76e460c973fba18ae6154a62de040fb34281aa533",
+        "gran-rio-checkpoint-pressure-84e840.json": "2d5c6d8b44662eb128fdf7eee470adb2551a08e1f890bc59a5d7147b90c735bc"
+      }
+    },
+    "causalFrameCheckpointControl": {
+      "scope": "Game and WASM from the public first-night Home save, production Draw Host, deterministic GPU queue and wall clock, and the production source stream and journal with synthetic publications. The test gates Game steps with the stream's admission result as Hosted does.",
+      "strikeGo": 395.74999999995555,
+      "ordinaryFrame": 5,
+      "ordinaryFrameStart": 396.0499999999553,
+      "authorityStoppedAt": 399.24999999995237,
+      "checkpoint": 7931,
+      "hitCountWhileBlocked": 1,
+      "hitCountAfterCheckpointAck": 2,
+      "secondHitAt": 400.24999999995146,
+      "ordinaryFrameSubmitted": false,
+      "ordinaryFrameResolution": "remote-frame-native-route-obsolete",
+      "remaining": "The control reproduces the wait on both sides before revocation. It injects the checkpoint ACK to test causality and does not qualify a recovery mechanism for a real producer.",
+      "evidenceSHA256": {
+        "replay-gran-rio-host-and-checkpoint.mjs": "5bfa7695a820de91952b0865ffae0a6b43b779544156f256dee56540770644c2",
+        "gran-rio-host-and-checkpoint-65b32d.log": "be2db5e3926949c4b8f5de0ccf79d2654c26d9dcf9bf019d3a9cb4a83b3039a8",
+        "inland-night-gran-rio-public-save.json": "4dd67a8717aaef8ec9e1a91cf7cb535a26cf605f2ffcd51860e9f8d3606713bd"
+      }
+    },
+    "recoveryCheckpointFrameYield": {
+      "scope": "An ordinary packet waiting for the causal clock during a still-current Strike27 can yield its recording slot for a recovery-only checkpoint already in the confirmed publication queue.",
+      "invariants": [
+        "Draw keeps the current strike, committed world and causal lease. It retires the exact ordinary packet without submitting it.",
+        "The producer applies the checkpoint in its original publication order and only the stream's normal checkpoint acknowledgement releases authority admission.",
+        "A drawable ordinary packet continues to submit. Prepared world packets, historical intervals, Guardian pointer transactions and packets with non-retainable preparation work cannot use this settlement."
+      ],
+      "deterministicControl": {
+        "scope": "Game and WASM with the fourth-night lion save, production Host and confirmed stream, and deterministic GPU and wall clock. A reduced journal watermark recreates the earlier authority stop with four publications.",
+        "checkpoint": 3,
+        "blockedBeforeCheckpointAcknowledgement": true,
+        "ordinaryPacketSubmitted": false,
+        "currentStrikeRetained": true,
+        "oneShotCopyRemainedPendingAndSubmittedWhenDrawable": true,
+        "distinctHitsAfterResuming": 2,
+        "negativeWithoutYield": "No obsolescence receipt identifying checkpoint 3."
+      },
+      "regression": {
+        "files": ["native-ordinary-animal-crop-host.test.js", "confirmed-timeline-pump.test.js", "confirmed-native-source-checkpoint.test.js", "visual-publication-stream.test.js", "presentation-recovery-journal.test.js", "remote-webgpu.test.js"],
+        "passed": 334,
+        "failed": 0,
+        "skipped": 0,
+        "tapSHA256": "3b0a8f3dfa54b2b796560eac74adf816f2fd736dc0dfefcedf8533f980782313",
+        "lateOwnerValidation": {"passed": 1, "tapSHA256": "68d7f74142370198074b4cae559b3a3373dfe65be23ddfa3470a5e7e687652d8"}
+      },
+      "productionBuild": {
+        "profile": "webgpu-worker with remote Draw and native workers",
+        "passed": true,
+        "compiledHostContainsPacketOwnershipGuard": true,
+        "logSHA256": "6d752622f21219e3242e73bf8410d8dd439d8a0747dc53b0a17c084898adb2ce"
+      },
+      "selectorNvidia": {
+        "scope": "Edge on NVIDIA Turing, Gran Rio 712 from the selector, immediate paid hiring, original deadline and ordinary first night. Probes record real admissions and acknowledgements without forcing the checkpoint or the causal clock. The final generation cleanup, protection for non-retainable work and packet ownership check were verified separately.",
+        "strikeFrames": [1260, 1267],
+        "bothStartAges": [0, 0],
+        "yieldedOrdinaryFrame": 1268,
+        "publicationAtRecording": 7980,
+        "checkpointSequence": 7996,
+        "sameWorldTicket": 60,
+        "resourcesReadyBeforeVeto": true,
+        "causalFloor": 419.55181618883654,
+        "frameRequestedElapsed": 419.75181618883636,
+        "ordinaryFrameSubmitted": false,
+        "matchedObsolescenceAcknowledgement": true,
+        "nextAppliedPublication": 7999,
+        "producerRetryToNextAppliedMs": 77.305,
+        "hitIds": ["attack-32", "attack-35"],
+        "centerFinalHp": 560,
+        "animalAbsenceFrame": 1279,
+        "dawnElapsed": 599.9999999999613,
+        "drainFrame": 1398,
+        "recoveryAttempts": 0,
+        "receipt": "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-checkpoint-yield-20261130-extended.json",
+        "evidenceSHA256": "a2f46456a4d9d006febc24da4c4c30a7532d361734e38caed5054a94e825edba"
+      },
+      "chromiumReference": "https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc"
+    },
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",
+      "qualify-inland-immediate-hiring-20261130.mjs": "12e5860b5e3b74b7ea69606dacbb16597bb737e5a0983235974e2b3b5ddede43"
+    }
+  },
+  "continuousImmediateHiringCampaign": {
+    "revision": "84da9be5b4d07a6d368ebb6877474973c8d18da4",
+    "scope": "Edge on NVIDIA Turing, Gran Rio 712 from the selector, with immediate paid hiring and the explicit Vite native WebGPU profile. The probes recorded the campaign with the original resource deadline, without injecting a clock or waiting before hiring.",
+    "paidHires": 5,
+    "distinctSubmittedDraws": 1,
+    "distinctSubmittedAuthorityEpochs": 1,
+    "completedNights": [
+      {"day":1,"species":"warthog","hits":2,"centerHp":560,"raidEndedAt":442.54181618881563,"absenceFrame":1613},
+      {"day":2,"species":"hyena","hits":3,"centerHp":485,"raidEndedAt":1082.6065619668311,"absenceFrame":2843},
+      {"day":3,"species":"buffalo","hits":4,"centerHp":345,"raidEndedAt":1701.8683308335192,"absenceFrame":4203},
+      {"day":4,"species":"lion","hits":4,"centerHp":185,"raidEndedAt":2211.492475815232,"absenceFrame":5544}
+    ],
+    "observedCheckpointYield": {"frame":5529,"checkpoint":33086},
+    "fifthNight": {
+      "species": "rhino",
+      "centerHpAfterHit": 125,
+      "strike": {"frame":6609,"ticket":187,"body":10,"age":0},
+      "retreat": {"frame":6612,"ticket":189,"body":10,"age":0},
+      "cut": {
+        "proposal": "native-center-ruin-proposal",
+        "request": 96,
+        "ticket": 190,
+        "requestedPublication": 40908,
+        "sourceHeldAfterMs": 306.905,
+        "sourceElapsed": 2780.335705586973,
+        "proposalTime": 2780.385705586973,
+        "lastPresentedOrdinaryFrame": 6614,
+        "pendingOrdinaryFrame": 6615,
+        "causalVetoAfterMs": 616.060,
+        "causalEstimatedTime": 2770.3986971689874,
+        "boundedTime": 2779.9357055869714,
+        "causalCeiling": 2780.385705586973,
+        "recoveryBase": 40886,
+        "recoveryCandidate": null,
+        "recoveryEntries": 22,
+        "ready": false,
+        "timeoutAfterMs": 10004.890
+      },
+      "remaining": "The run reached the correct source publication. Draw had admitted the last ordinary frame and vetoed its first presentation by the causal clock. No center-ruin READY, GO, validated defeat or final drain. The trace does not isolate the awaiting call inside Surface preparation.",
+      "deterministicControl": {
+        "scope": "Gran Rio public save with the center collapsing and Rhino Retreat already in progress. Game, WASM, production ports and Host use a deterministic GPU queue. The test prepares the exact typed ruin at its ordinary simulation boundary and holds only Draw wall time after the restored Retreat first presents.",
+        "activeFrame": 1,
+        "pendingFrame": 2,
+        "pendingFrameSubmittedWhileClockLagged": false,
+        "ruinReadyWhileClockLagged": false,
+        "advancingDrawWallTimeAllowsSameRuin": true,
+        "ruinTicket": 3,
+        "ruinTime": 2765.055705584695,
+        "controlSourceSha256": "574b6b9d3f5a5488b0299d3f6dab740fe857ed92e4220d73a873e4ea22e86a2f",
+        "controlLogSha256": "0b9bfba45ea355ffbdd324bac71a6eb170802f14461a8ced3b9a3d2cb3adb7a7"
+      }
+    },
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-84da9-20261130-extended.json": "83f7d19f6624ff5ee1a2914dd5f439f8b658b0d7a3e3bf9c9cf6fa632302998b",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-84da9-20261130-run-config.json": "7df849822907159c98a178d7a71653bd7cdd217a5910f0d38e58affa25e09663",
+      "qualify-gran-rio-five-nights-immediate.mjs": "5ce79e0b11efc7019a2f95ce4279f187a50d411de1b4fc7a45bd0343798fa0f1"
+    }
+  },
+  "centerRuinPendingFrameHandoff": {
+    "baselineRevision": "20a78be71ec37f2f19d66de5250c3e4fe9c7c42c",
+    "integratedRevision": "3d953f30f0601ed85184f898e97cd1fed98fd145",
+    "contract": "A typed center ruin retaining Retreat may settle the ordinary predecessor only after a causal-clock veto, while both packets and the clock attest the retained world and animal. Draw keeps the active frame and preserves recoverable uploads. The ruin still needs its ordinary preparation, acquisition and submission receipts.",
+    "deterministic": {
+      "case": "Real Desert night 5 save with WASM and the production Host. The former implementation keeps the ordinary packet pending. The new control rejects the stale clock request, then returns the same packet for the valid request without presenting it. The ruin keeps the same body and the exact StructureRuined time.",
+      "baselineTAPSHA256": "5310b1d41275e7a8d0ae51c99109d63bffc2ab7076c8a442f89e76897d38b11c",
+      "regression": {
+        "files": ["native-center-ruin.test.js","native-center-ruin-moving-gates.test.js","native-mixed-center-ruin.test.js","native-ordinary-animal-crop-host.test.js","remote-webgpu.test.js","remote-frame-time-guard.test.js","confirmed-native-source-checkpoint.test.js","native-build-surface-entry.test.js"],
+        "passed": 308,
+        "failed": 0,
+        "skipped": 0,
+        "tapSHA256": "39103b6ad3ff21d624b91cb6edaa4fc2670ae42dee383c19764012ce26c92410"
+      },
+      "buildLogSHA256": "17a2258fb1251e3b940e063f0a29d011301d5e3718bccb2d2ac1f673a200ff6d"
+    },
+    "nvidia": {
+      "scope": "Edge on NVIDIA Turing, original Gran Rio 712 public save at 2761.8857055846834 with Retreat and a collapsing center. The second pass caps only Draw's eligibility clock for the confirmed ordinary packet at the ruin boundary. The preparation, authority, GPU submission, gameplay and drain use their normal paths.",
+      "normal": {"retreatFrame":61,"firstAge":0,"ruinFrame":82,"absenceFrame":148},
+      "lagged": {
+        "retreatFrame":68,
+        "firstAge":0,
+        "activeFrameAtRejection":87,
+        "discardedOrdinaryFrame":88,
+        "discardedOrdinaryFrameSubmitted":false,
+        "ordinaryTime":2765.035705584695,
+        "boundedClock":2765.0347055846946,
+        "matchedRetainedAcknowledgement":true,
+        "ruinFrame":89,
+        "absenceFrame":158
+      },
+      "retainedBody": 1,
+      "ruinTicket": 3,
+      "ruinAt": 2765.055705584695,
+      "gameOverAt": 2775.255705584732,
+      "drainObservedInBothPasses": true,
+      "faults": [],
+      "consoleNotes": "Each pass recorded one unidentified browser 404 diagnostic. Captured HTTP response failures and authority/Draw errors were empty.",
+      "evidenceSHA256": {
+        "gran-rio-ruin-pending-nvidia.json": "21bb820785fafe4e0e1c0b5a8ddc4bf055ddea9ef39a1a26122559258a4c6d88",
+        "gran-rio-ruin-pending-nvidia-lagged.json": "672ffe8b84a14d22a5dd6d13eb9981be22068d9f337715fcd2a3ce270fe154c2",
+        "gran-rio-ruin-pending-nvidia-run.mjs": "eb8eaf5511d70994a5bec05050e6404b880bc1dd3d89e5b676de3057267efc47"
+      }
+    },
+    "reference": "https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc#746"
+  },
+  "fullNativeGranRioSelectorCampaign": {
+    "revision": "3d953f30f0601ed85184f898e97cd1fed98fd145",
+    "scope": "Gran Rio seed 712 from the selector, with the native worker profile enabled by the actual Vite configuration. A paid millet purchase and immediate paid hire through the public controls begin the run. No initial save, injected wall clock, or harness override of the authority profile.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "elapsed": 2792.235705587025,
+    "wallMilliseconds": 2055010,
+    "distinctSubmittedDraws": 1,
+    "distinctSubmittedAuthorityEpochs": 1,
+    "paidHires": 5,
+    "crateDeliveries": 1,
+    "nativeAnimalProgramsWithFirstAgeZero": 33,
+    "uniqueLogicalHits": 14,
+    "nights": [
+      {"species":"warthog","actor":"animal-11","body":2,"programs":5,"hits":2,"hpAfterHits":560,"raidEndedAt":441.2418161888168,"absenceFrame":1221},
+      {"species":"hyena","actor":"animal-13","body":4,"programs":7,"hits":3,"hpAfterHits":485,"raidEndedAt":1076.7865619668364,"absenceFrame":2268},
+      {"species":"buffalo","actor":"animal-15","body":6,"programs":9,"hits":4,"hpAfterHits":345,"raidEndedAt":1705.7483308335088,"absenceFrame":3609},
+      {"species":"lion","actor":"animal-17","body":8,"programs":9,"hits":4,"hpAfterHits":185,"raidEndedAt":2213.942475815238,"absenceFrame":4824},
+      {"species":"rhino","actor":"animal-19","body":10,"programs":3,"hits":1,"hpAfterHits":125,"raidEndedAt":2792.235705587025,"absenceFrame":5898}
+    ],
+    "ruin": {"ticket":189,"at":2781.3057055869854,"frame":5889,"retreatActor":19,"retreatBody":10,"retreatAge":0.019999999552965164,"centerHp":0},
+    "terminal": {"result":"defeat","gameOverCount":1,"lastDraw":5903,"drainCount":1,"visualRecoveryCount":0,"errors":[]},
+    "clockBlockedOrdinaryPacketsReturned": {"kind26":7,"kind27":3,"matchedAndRetained":10,"kind4":0},
+    "limits": "The continuous run verifies selector through defeat and drain. The kind4 rejection itself is covered by the separate lagged-clock save in centerRuinPendingFrameHandoff. This run does not measure C4 cadence or cover the other biome and Game paths.",
+    "browserDiagnostics": {"favicon404":2,"otherCapturedHttpFailures":0},
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-ruin-yield-3d953-20261130-extended.json":"672b36084124476cc66ad909f265bcd554565366f0ec179ae08b9f217df74675",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-ruin-yield-3d953-20261130-run-config.json":"be86e381cd03768aa17190392b59d5c9e5e36939c8452e299261ef2a6f87fc8d",
+      "immediate-five-nights-ruin-yield-3d953-verified.json":"993f16d88f4187c27142eb74373af63c15b1949e3bed603f77bd4d94c394d40f",
+      "verify-gran-rio-ruin-yield.mjs":"71577c1e4c1157863be608f16e152235edf5e8959752d64ee07d052e7267bc89",
+      "qualify-gran-rio-five-nights-ruin-yield.mjs":"331dbc5b6a86118a0a41b8fd5ce53112f7d5bf598b5bd7db392113599abd742d"
+    }
+  },
+  "surfaceRegression": {
+    "before": "Neither Task14 nor Farm23 registered the catch-up target.",
+    "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
+    "passed": 63,
+    "failed": 0,
+    "skipped": 0,
+    "baselineTAPSHA256": "b36caababf7797638d0803642154a183a1abc24a679e3dd4076333e8a28422b5",
+    "candidateTAPSHA256": "5dfee8f42f9dfc82c9889cbcc723716a0eb8756dfa758811fc5729716d5af8da"
+  },
+  "campaignControl": {
+    "biomes": ["gran-rio", "volcanes"],
+    "start": "The authority buys one millet, opens ordinary first-day hiring and hires one olderFemale. The GPU queue is deterministic.",
+    "outcome": "Two waterings, one crate delivery before the first raid, five paid hires and one terminal defeat per biome. The five-night native route and ruin assertions still hold.",
+    "passed": 2,
+    "failed": 0,
+    "testNameFilterSkips": 1,
+    "receiptTAPSHA256": "2f62f1ce292d0c22a2b628cf9ea8ce90b32dab2f19b4cc6fd7165dee1d900e9d"
+  }
+}

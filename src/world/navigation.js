@@ -7,7 +7,7 @@ import {centerFootprint} from './centers.js';
 import {TerrainField,scatterWorld} from './terrain.js';
 import {containsPoint,footprintDistance,footprintsOverlap,edgeDistance,sweptFootprintDistance} from './footprints.js';
 import {evictOldest} from './fifo-eviction.js';
-import {gateFrameFootprints,gateSwingPolygon} from './gate-passages.js';
+import {gateFrameFootprints,gateSwingPolygon,wallBlocksVillageEntry} from './gate-passages.js';
 import {validActiveBounds} from './active-region.js';
 import {wallCollisionFrame,wallCollisionPolygon,wallCollisionBounds} from './wall-collision-frame.js';
 import {animalSegmentClearance} from './animal-segment-clearance.js';
@@ -196,6 +196,7 @@ export class Navigation {
   wallPlacement(wall) {
     const scale=wall.gate?({adobe:1.4,piedra:1.4,reforzado:1.6}[wall.material]??1):1,half=1.09*(wall.baseScaleX??1)*scale,depth=.22*scale,c=Math.cos(wall.yaw),s=Math.sin(wall.yaw),suppressed=new Set();
     if(![wall.x,wall.z,wall.yaw??0,half].every(Number.isFinite))return {valid:false,reason:'Trazado de muralla inválido'};
+    if(wallBlocksVillageEntry(wall,this.state?.villages??[]))return {valid:false,reason:'La entrada del poblado debe quedar libre'};
     const points=[],steps=Math.max(1,Math.ceil(half*2/.35));
     for(let i=0;i<=steps;i++)for(const dz of [-depth,0,depth]){
       const dx=-half+half*2*i/steps;points.push({x:wall.x+dx*c+dz*s,z:wall.z-dx*s+dz*c});

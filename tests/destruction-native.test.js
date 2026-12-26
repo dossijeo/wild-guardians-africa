@@ -97,7 +97,10 @@ test('All five houses reproduce original ash scatter, emissions, gravity, bounce
     const fx=createNativeDestructionEffects(kernels[i],manifest.buildings[i]),original=nativeEffectsOracle(kernels[i],manifest.buildings[i]);
     for(const [value,dt] of [[.1,.1],[.35,.5],[.65,.7],[.79,.1],[.82,.1],[.88,.2],[.95,.2],[.97,.1],[1,.2],[1,2],[1,5]]){
       fx.frame(value,dt);original.frame(value,dt);
-      assert.equal(JSON.stringify({smoke:fx.smoke,debris:fx.debris,ashChips:fx.ashChips,damage:fx.damage,time:fx.time,destructionAt:fx.destructionAt}),original.snapshot());
+      // The reference sorts live smoke in place. WebGPU only sorts its upload.
+      const {smoke:particles,...rest}=JSON.parse(original.snapshot());
+      assert.deepEqual(fx.smoke.map(p=>JSON.stringify(p)).sort(),particles.map(p=>JSON.stringify(p)).sort());
+      assert.equal(JSON.stringify({debris:fx.debris,ashChips:fx.ashChips,damage:fx.damage,time:fx.time,destructionAt:fx.destructionAt}),JSON.stringify(rest));
       const expected=original.pack(),debris=fx.debrisInstances(),smoke=fx.smokeInstances([10,8,15]);
       assert.equal(debris.count,expected.debris.count);assert.deepEqual([...debris.data.subarray(0,debris.count*12)],[...expected.debris.data]);assert.equal(smoke.count,expected.smoke.count);assert.deepEqual([...smoke.data.subarray(0,smoke.count*11)],[...expected.smoke.data]);
     }

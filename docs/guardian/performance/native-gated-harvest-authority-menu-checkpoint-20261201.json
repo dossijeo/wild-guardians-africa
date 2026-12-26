@@ -1,0 +1,65 @@
+{
+  "revision": "8570c5fb722517db1ec168d726dc9f05b30ef0e7",
+  "case": "Capture the ordinary player pause during a native Harvest15 in Desert 983",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "The scenario used Escape with the authority clock parked and the old owner tutorial scheduling inactive to isolate a confirmed cut. No extra snapshot was requested after Escape. The normal application recovery handled the real nested Worker exception.",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "rawSha256": "db42bdfd8c71a165c8a57082487c7d1b354d9232faf5eaf80a15df5aad5e0e66",
+  "captured": {
+    "sequence": 172,
+    "elapsed": 23.299999999999976,
+    "durableElapsedBeforePause": 22.89999999999997,
+    "remaining": 1.8999999999999928,
+    "worker": "worker-900011",
+    "task": "task-1000004",
+    "commands": [
+      "pause"
+    ],
+    "elapsedFromKeyToReplyMs": 35.25,
+    "hostCut": {
+      "sequence": 172,
+      "elapsed": 23.299999999999976
+    }
+  },
+  "replacement": {
+    "epoch": "32e28ab7-cbcd-4407-a2df-4ab6b6ab0b12/1",
+    "drawSequence": 17,
+    "elapsed": 23.299999999999976,
+    "bodyId": 1,
+    "age": 0,
+    "menuPauseRestored": true,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "drained": true
+  },
+  "outcome": {
+    "pickCount": 1,
+    "deliveryCount": 1,
+    "deliveryTime": 39.55000000000074,
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "balance": {
+      "n": "177",
+      "d": "1"
+    },
+    "pageErrors": [],
+    "httpErrors": []
+  },
+  "checks": {
+    "passed": 110,
+    "failed": 0,
+    "skipped": 0,
+    "testLogSha256": "f27b109a4f974879d4099f1940795992f6fb33821c90694f2367055ccd1c528b",
+    "productionBuild": true,
+    "buildLogSha256": "35f0b430aafc43f1be85df1a5bd0a2ca0b6d4792f38066df9b971e93ec83a1ff",
+    "baseline": "Hosted pause sends no native checkpoint request and fails the new wire assertion.",
+    "baselineLogSha256": "e544a94e62a1a59cc0a3a7f5c63b99af34119a19ea8745f52c47aa551b44cde9"
+  },
+  "scope": "Only a still-current, restorable checkpoint at the player pause can replace the lost authority. Subsequent publications invalidate it, consistent with the earlier stale checkpoint control. This records neither an ordinary-running authority replacement nor paused-clock recovery with maintenance still dispatching."
+}

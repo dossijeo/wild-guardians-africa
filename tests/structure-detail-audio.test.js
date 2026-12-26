@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as Game from '../src/simulation/game.js';
-import {spawnRaid,updateRaid} from '../src/simulation/raids.js';
+import {spawnPlannedNightRaid} from './helpers/planned-night-raid.js';
+import {updateRaid} from '../src/simulation/raids.js';
 import {collapseThreshold,animalSpec} from '../src/simulation/rules.js';
 import {AudioSystem} from '../src/audio/audio.js';
 import {structureDetailSound,WALL_HIT_SOUNDS} from '../src/audio/structure-audio.js';
@@ -10,7 +11,7 @@ import {clearNavigation} from './clear-navigation.js';
 import {serialize} from '../src/persistence/snapshots.js';
 const nav=clearNavigation(),bank=JSON.parse(readFileSync(new URL('../public/content/sfx.json',import.meta.url))),cue=bank.items.find(i=>i.id==='wall_structural_creak'),flush=()=>new Promise(done=>setImmediate(done));
 function fixture(material='piedra',gate=false,species='warthog'){
- const s=Game.newGame({seed:712});Game.resume(s,'intro');s.tutorial.step='done';Game.placeStructure(s,'center',{x:4,z:0},nav);Game.placeStructure(s,'wall',{kind:'wall',material,gate,x:10,z:0},nav);spawnRaid(s,{group:[species]},nav);
+ const s=Game.newGame({seed:712});Game.resume(s,'intro');s.tutorial.step='done';Game.placeStructure(s,'center',{x:4,z:0},nav);Game.placeStructure(s,'wall',{kind:'wall',material,gate,x:10,z:0},nav);spawnPlannedNightRaid(s,[species],nav);
  return {s,wall:s.structures[1],animal:s.raid.animals[0]};
 }
 function hit(f){const before=f.s.events.length;Object.assign(f.animal,{status:'attacking',animation:'Right_Hand_Sword_Slash',targetId:f.wall.id,attackRemaining:.01,hitsRemaining:3,hitApplied:false,approachShieldId:null});updateRaid(f.s,.02,nav);return f.s.events.slice(before).filter(e=>e.type==='StructureHit').at(-1); }

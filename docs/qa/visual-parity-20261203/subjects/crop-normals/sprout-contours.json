@@ -1,0 +1,44 @@
+{
+  "save": "desert-millet-sprout.json.gz",
+  "sha256": "064498f2549ed1f6a321081db3963ae096943d9af501efe46077acdfba630596",
+  "age": 2.0000000000000013,
+  "gl": {
+    "position": [
+      -10.9,
+      19.628699493408202,
+      10.5
+    ],
+    "target": [
+      -14,
+      17.978699493408204,
+      5.7
+    ],
+    "biome": "desierto",
+    "quality": "media",
+    "clock": 101.99999999999989,
+    "elapsed": 11.999999999999957,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gl"
+  },
+  "gpuDraw": 63,
+  "stages": [
+    25,
+    29
+  ],
+  "crop": {
+    "left": 350,
+    "top": 321,
+    "width": 132,
+    "height": 78
+  },
+  "counts": [
+    3238,
+    3234
+  ],
+  "common": 3227,
+  "union": 3245,
+  "iou": 0.9944530046224962,
+  "errors": []
+}

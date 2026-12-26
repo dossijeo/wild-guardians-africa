@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev -- --port 1420 --strictPort",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "npm run build && npm run test:web-package",
+    "beforeBuildCommand": "npm run build:webgpu && node tools/check_web_package.mjs dist --desktop",
     "frontendDist": "../dist"
   },
   "app": {

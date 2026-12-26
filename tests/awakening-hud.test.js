@@ -1,6 +1,8 @@
+import {projectConfirmedHud} from '../src/simulation/confirmed-hud-projection.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {awakeningHudState,awakeningHudPlacement} from '../src/ui/awakening-hud.js';
+import {layoutHud} from '../src/ui/native-hud.js';
 import {newGame} from '../src/simulation/game.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 
@@ -16,30 +18,71 @@ test('the HUD reads legacy progress without mutating the save and only enables a
   assert.equal(awakeningHudState(s,{selecting:true}).disabled,false,'the same control remains available to cancel selection');
   s.awakenings.enabled=false;assert.equal(awakeningHudState(s).available,false);
 });
-function dims(w,h){
-  const portrait=h>w*1.08,short=h<500,reserve=portrait?Math.min(125,h*.16):short?62:Math.min(120,h*.17),header=portrait?112:short?71:103;
-  const gap=short?3:portrait?4:6,available=h-header-reserve-10-3*gap;
-  const aw=Math.max(58,portrait?Math.min(Math.max(78,Math.min(108,w*.24)),available/4*.715):Math.min(Math.max(164,Math.min(221,w*.155)),available/4*2.17));
-  return {w,h,portrait,short,reserve,header,aw};
+function layout(w,h){
+  return {dims:layoutHud({clientWidth:w,clientHeight:h,classList:{toggle(){}}})};
 }
-for(const [w,h] of [[1280,720],[1024,768],[844,390],[740,360],[640,360],[568,320],[390,844],[360,640],[320,568],[768,1024]])
+test('layout needs only the logical stage size during loading',()=>{
+ const {dims}=layout(1280,720),meter=awakeningHudPlacement(dims,dims);
+ assert.equal(meter.left,dims.statsRight+10);
+ assert.equal(meter.top+27,dims.headerCenterY);
+ assert.equal(meter.width,180);
+ assert.equal(meter.height,54);
+});
+for(const [w,h] of [[1920,1080],[1280,720],[1024,768],[853,525],[844,390],[740,360],[640,360],[568,320],[480,270],[390,844],[360,640],[320,568],[768,1024]])
   test(`awakening layout fits ${w}×${h}, preserves the stats and leaves the tutorial reserve clear`,()=>{
-    const d=dims(w,h),statsRight=d.short?426:568,menuLeft=w-(d.short?59:83),p=awakeningHudPlacement(d,{statsRight,menuLeft});
+    const {dims:d}=layout(w,h),{statsRight,menuLeft,headerCenterY}=d,p=awakeningHudPlacement(d,{statsRight,menuLeft});
     const left=p.left??w-p.right-p.width,right=left+p.width;
+    const clock=d.boxes.clock;
+    assert.ok(Math.abs(clock.y+clock.h*.77-headerCenterY)<1e-8);
+    assert.ok(clock.y>=8-1e-8);
+    for(const id of ['money','days','menu']){
+      const box=d.boxes[id];
+      assert.ok(Math.abs(box.y+box.h/2-headerCenterY)<1e-8);
+      assert.ok(box.y+box.h<=d.header);
+    }
+    assert.ok(statsRight<menuLeft);
+    assert.ok(d.actionBottom<=h,'the last action stays inside the viewport');
     assert.ok(left>=0&&right<=w);assert.ok(p.width>=44&&p.height>=44);
     assert.ok(p.top+p.height<=h-7,'the control stays within the viewport');
     if(d.portrait){
-      assert.equal(p.width*1.25,p.height);assert.ok(d.aw>=58,'the native action scale is retained');
-      const gap=d.short?3:4,total=4*d.aw/.715+3*gap;
-      const actionTop=d.header+Math.max(5,(h-d.reserve-d.header-total)/2);
-      assert.ok(p.top>=actionTop+total+gap-1e-8,'medallion must never cover an action');
+      assert.equal(p.width*1.25,p.height);
+      assert.ok(p.top>=d.actionBottom+d.actionGap,'medallion must never cover an action');
       assert.ok(left>=w-d.aw-28,'medallion stays clear of the tutorial bubble');
-    }else if(!p.noticeOffset){assert.ok(left>statsRight);assert.ok(right<menuLeft);}
+      assert.equal(p.right+p.width/2,12+d.aw/2);
+    }else if(!p.noticeOffset){
+      assert.ok(left>statsRight);assert.ok(right<menuLeft);
+      assert.equal(p.top+p.height/2,headerCenterY);
+    }
     else assert.ok(p.top>=d.header,'compact landscape allocates a separate row before notices');
   });
 for(const [w,h] of [[320,568],[360,640],[390,844]])
-  test(`portrait awakening respects a 34px bottom safe area at ${w}×${h} without resizing actions`,()=>{
-    const d=dims(w,h),p=awakeningHudPlacement(d,{safeBottom:34});
+  test(`portrait awakening respects a 34px bottom safe area at ${w}×${h}`,()=>{
+    const {dims:d}=layout(w,h),p=awakeningHudPlacement(d,{safeBottom:34});
     assert.ok(p.top+p.height<=h-34);assert.ok(p.width>=44&&p.height>=44);
     assert.equal(p.actions,undefined,'native action layout is untouched');
   });
+
+test('landscape retains compact art and text at all resolutions with full action hit targets',()=>{
+  const desktop=layout(1920,1080),compact=layout(853,525),short=layout(568,320);
+  for(const viewport of [desktop,compact,short]){
+    const meter=awakeningHudPlacement(viewport.dims,viewport.dims);
+    assert.ok(meter.width<=180&&meter.height<=54);
+    assert.ok(viewport.dims.aw<=128&&viewport.dims.aw/2.17>=44);
+    assert.ok(viewport.dims.boxes.clock.w<=144);
+  }
+});
+
+test('confirmed awakening describes the latest breakdown and fractional energy',()=>{
+ const state=newGame({seed:712});
+ const compact=projectConfirmedHud(state,1).rules;
+ assert.equal(awakeningHudState(compact).title,awakeningHudState(compact).label);
+ awakeningState(state).history=[{day:1,agriculture:1,economy:2,defense:3,events:4},{day:2,agriculture:5,economy:6,defense:7,events:8}];
+ state.awakenings.progress=17.5;
+ const projected=projectConfirmedHud(state,2).rules,view=awakeningHudState(projected);
+ assert.equal(projected.awakenings.history.length,1);
+ assert.notEqual(projected.awakenings.history[0],state.awakenings.history[1]);
+ assert.match(view.title,/agricultura 5.0/);
+ assert.equal(view.progress,17.5);
+ assert.match(view.label,/17 de 100/);
+ assert.match(awakeningHudState(projected,{selecting:true}).label,/Cancelar/);
+});

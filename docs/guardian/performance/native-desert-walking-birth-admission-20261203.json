@@ -1,0 +1,971 @@
+{
+  "baseRevision": "612406a55bbf74b01b568adc5a0899e6f142ff12",
+  "candidateSource": "src/rendering/webgpu-animal-roster.js",
+  "candidateSourceSha256": "2921875a064668503499cd10149a8b4e5422cc86c838f920bf477ebd7229aa07",
+  "normalizedSourceSha256": "6f5641358362c0a93af828a0147c888fb9145041e41e91de810eb9da03c3ffb8",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "fixtureSha256": "ddcbaa807a9cf12ba79d509ce621cd956835aa44b58b8e8a33d8e8d100fdd159",
+  "candidateCheckpointSha256": "d0fcca15441082e2d3aaccc3f3b1531d45951eda78c8c51669bdcd41fd6b3250",
+  "scope": "First Desert 712 center raid. The candidate defers its historical birth transform until certified movement. The observation follows actual Three pipeline objects for color and shadow. The captured checkpoint is shared by the candidate live and reload runs.",
+  "comparison": {
+    "sameOutcome": true,
+    "sameEvents": false,
+    "sameEventTimes": false,
+    "sameDrawTimes": false,
+    "remainingApproach": {
+      "live": 37.12530185763325,
+      "reload": 37.12530185763325,
+      "reloadMinusLive": 0
+    },
+    "firstTimingDifference": {
+      "acquisition": {
+        "index": 1,
+        "live": 300.84999999998786,
+        "reload": 300.64999999998804,
+        "reloadMinusLive": -0.1999999999998181
+      },
+      "submittedFrame": {
+        "index": 1,
+        "live": 300.84999999998786,
+        "reload": 300.64999999998804,
+        "reloadMinusLive": -0.1999999999998181
+      },
+      "event": null
+    }
+  },
+  "base": {
+    "rawSha256": "f47872884013d28503972c9deb4fd784b2f5070ff672834b11c55f9630cf14ce",
+    "birth": {
+      "status": "entering",
+      "at": 259.50000000002547,
+      "bakedAtBirth": true
+    },
+    "returnTicketMs": 849,
+    "attackTicketMs": 879.18505859375,
+    "preparationWallMilliseconds": {
+      "authorityToSurface": 26.2998046875,
+      "ordinaryPublicationLane": 1.255126953125,
+      "sourcePublication": 161.2548828125,
+      "gateOwners": 1.110107421875,
+      "centerGeometry": 730.94482421875,
+      "presentationHold": 1.780029296875,
+      "terrainSupport": 1.52001953125,
+      "animalRig": 27.405029296875,
+      "pipelineTickets": 1742.114990234375,
+      "previousFrame": 0.570068359375,
+      "sceneRecording": 60.52001953125,
+      "packetRetention": 90.4599609375,
+      "surfaceToAuthority": 0.3701171875
+    },
+    "firstStrikeTiming": {
+      "dispatch": 298.09999999999036,
+      "prepared": 298.09999999999036,
+      "ready": 300.94999999998777,
+      "acquired": 301.4499999999873,
+      "firstDraw": 301.4499999999873,
+      "prepareToReadySeconds": 2.849999999997408,
+      "readyToAcquiredSeconds": 0.49999999999954525,
+      "prepareToReadyMs": 2845.60498046875,
+      "readyToResultMs": 550.56005859375
+    },
+    "passes": [
+      {
+        "pass": "color",
+        "modulesCreated": 7,
+        "pipelinesCreated": 4,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 1390,
+            "pipeline": 2,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              11848,
+              927687471
+            ],
+            "fragmentFingerprint": [
+              32702,
+              4136963622
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 73.099853515625
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 1391,
+            "pipeline": 3,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              11498,
+              1349716284
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 124.22998046875
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 1392,
+            "pipeline": 4,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              11506,
+              790490400
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 170.9599609375
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 1393,
+            "pipeline": 5,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              11848,
+              2691738410
+            ],
+            "fragmentFingerprint": [
+              30520,
+              1293258193
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 222.60986328125
+          }
+        ]
+      },
+      {
+        "pass": "shadow",
+        "modulesCreated": 5,
+        "pipelinesCreated": 4,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 1390,
+            "pipeline": 1,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              10995,
+              1287705060
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 624.39990234375
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 1391,
+            "pipeline": 2,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              10987,
+              334219996
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 638.114990234375
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 1392,
+            "pipeline": 3,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              10995,
+              1492517240
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 654.0849609375
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 1393,
+            "pipeline": 4,
+            "createdInReturn": true,
+            "vertexFingerprint": [
+              10995,
+              4006266246
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "prepareFrame",
+            "originRelativeMs": 668.369873046875
+          }
+        ]
+      }
+    ],
+    "centerHp": 560,
+    "closedGate": true,
+    "ledgerUnchanged": true,
+    "drained": true,
+    "events": [
+      {
+        "id": "event-36",
+        "type": "RaidSpawned",
+        "raidFacts": {
+          "id": "raid-1-night",
+          "day": 1,
+          "daytime": false,
+          "elapsed": 259.50000000002547,
+          "waveIndex": 0,
+          "pressureFacts": {
+            "night": 1,
+            "observedValue": 534,
+            "capturedValue": 534,
+            "effectiveValue": 534,
+            "pressure": 0.0722302988488777,
+            "targetAnimals": 1,
+            "areaCap": 1,
+            "introductory": true,
+            "candidateVersion": 5,
+            "experimentId": "v1-pressure",
+            "experimentSignature": "[1500,[0.35,0.6],[0.75,0.18],[0.8,0.15]]",
+            "budget": 2,
+            "potential": 2,
+            "composition": {
+              "warthog": 1
+            },
+            "referenceEnvelope": null,
+            "compositionAdjustments": [],
+            "qRaisedForRangeSafety": false
+          },
+          "exposedLiving": 2,
+          "exposedWounded": 0,
+          "actors": [
+            {
+              "id": "animal-28",
+              "species": "warthog",
+              "hitsRemaining": 2,
+              "spawn": {
+                "x": 106.03049078124027,
+                "z": 20.191177939522696
+              },
+              "exit": {
+                "x": 107.46876739705289,
+                "z": 22.823925625193812
+              }
+            }
+          ]
+        },
+        "simulationTime": 259.50000000002547
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-38",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 302.9999999999859,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 302.9999999999859
+      },
+      {
+        "id": "event-44",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-42",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 311.19999999997844,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 311.19999999997844
+      },
+      {
+        "id": "event-45",
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "hitsRemaining": 0,
+        "reason": "budget-exhausted",
+        "simulationTime": 311.2199999999784
+      },
+      {
+        "id": "event-46",
+        "type": "RaidEnded",
+        "simulationTime": 327.089999999964
+      }
+    ],
+    "startupAlternatives": [
+      {
+        "pass": "color",
+        "material": "Material_0",
+        "mesh": 1390,
+        "vertexFingerprint": [
+          15120,
+          365932658
+        ],
+        "retiredAfterMs": 4115.169921875
+      },
+      {
+        "pass": "color",
+        "material": "Mane repairs",
+        "mesh": 1391,
+        "vertexFingerprint": [
+          14770,
+          2542141778
+        ],
+        "retiredAfterMs": 4066.449951171875
+      },
+      {
+        "pass": "color",
+        "material": "Warthog oral tissue",
+        "mesh": 1392,
+        "vertexFingerprint": [
+          14778,
+          1476951618
+        ],
+        "retiredAfterMs": 3975.800048828125
+      },
+      {
+        "pass": "color",
+        "material": "Actor eyelid original fur",
+        "mesh": 1393,
+        "vertexFingerprint": [
+          15120,
+          1725216269
+        ],
+        "retiredAfterMs": 3878.130126953125
+      },
+      {
+        "pass": "shadow",
+        "material": "Material_0",
+        "mesh": 1390,
+        "vertexFingerprint": [
+          14265,
+          3414222312
+        ],
+        "retiredAfterMs": 2902.830078125
+      },
+      {
+        "pass": "shadow",
+        "material": "Mane repairs",
+        "mesh": 1391,
+        "vertexFingerprint": [
+          14257,
+          1981537088
+        ],
+        "retiredAfterMs": 2884.5
+      },
+      {
+        "pass": "shadow",
+        "material": "Warthog oral tissue",
+        "mesh": 1392,
+        "vertexFingerprint": [
+          14265,
+          1372970128
+        ],
+        "retiredAfterMs": 2858.719970703125
+      },
+      {
+        "pass": "shadow",
+        "material": "Actor eyelid original fur",
+        "mesh": 1393,
+        "vertexFingerprint": [
+          14265,
+          2480225958
+        ],
+        "retiredAfterMs": 2836.60009765625
+      }
+    ]
+  },
+  "candidateLive": {
+    "rawSha256": "74fcb17ca0072055c042624d272a344356f2d079f2c4e04a28ed177bc4590b03",
+    "birth": {
+      "status": "entering",
+      "at": 259.5500000000254,
+      "bakedAtBirth": true
+    },
+    "returnTicketMs": 103.300048828125,
+    "attackTicketMs": 1120.155029296875,
+    "preparationWallMilliseconds": {
+      "authorityToSurface": 1.16015625,
+      "ordinaryPublicationLane": 1.14990234375,
+      "sourcePublication": 75.625,
+      "gateOwners": 1.080078125,
+      "centerGeometry": 742.284912109375,
+      "presentationHold": 1.22998046875,
+      "terrainSupport": 1.2451171875,
+      "animalRig": 19.64501953125,
+      "pipelineTickets": 1246.169921875,
+      "previousFrame": 0.840087890625,
+      "sceneRecording": 66.43994140625,
+      "packetRetention": 89.094970703125,
+      "surfaceToAuthority": 0.48486328125
+    },
+    "firstStrikeTiming": {
+      "dispatch": 298.09999999999036,
+      "prepared": 298.09999999999036,
+      "ready": 300.29999999998836,
+      "acquired": 300.84999999998786,
+      "firstDraw": 300.84999999998786,
+      "prepareToReadySeconds": 2.199999999997999,
+      "readyToAcquiredSeconds": 0.5499999999994998,
+      "prepareToReadyMs": 2246.449951171875,
+      "readyToResultMs": 529.695068359375
+    },
+    "passes": [
+      {
+        "pass": "color",
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 1405,
+            "pipeline": 2,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11848,
+              927687471
+            ],
+            "fragmentFingerprint": [
+              32702,
+              4136963622
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -42058.449951171875
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 1406,
+            "pipeline": 3,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11498,
+              1349716284
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -42002.239990234375
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 1407,
+            "pipeline": 4,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11506,
+              790490400
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -41917.3701171875
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 1408,
+            "pipeline": 5,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11848,
+              2691738410
+            ],
+            "fragmentFingerprint": [
+              30520,
+              1293258193
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -41830.530029296875
+          }
+        ]
+      },
+      {
+        "pass": "shadow",
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 1405,
+            "pipeline": 1,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              1287705060
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -40983.420166015625
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 1406,
+            "pipeline": 2,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10987,
+              334219996
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -40968.425048828125
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 1407,
+            "pipeline": 3,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              1492517240
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -40946.570068359375
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 1408,
+            "pipeline": 4,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              4006266246
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "admitRosterActor",
+            "originRelativeMs": -40927.72509765625
+          }
+        ]
+      }
+    ],
+    "centerHp": 560,
+    "closedGate": true,
+    "ledgerUnchanged": true,
+    "drained": true,
+    "events": [
+      {
+        "id": "event-36",
+        "type": "RaidSpawned",
+        "raidFacts": {
+          "id": "raid-1-night",
+          "day": 1,
+          "daytime": false,
+          "elapsed": 259.50000000002547,
+          "waveIndex": 0,
+          "pressureFacts": {
+            "night": 1,
+            "observedValue": 534,
+            "capturedValue": 534,
+            "effectiveValue": 534,
+            "pressure": 0.0722302988488777,
+            "targetAnimals": 1,
+            "areaCap": 1,
+            "introductory": true,
+            "candidateVersion": 5,
+            "experimentId": "v1-pressure",
+            "experimentSignature": "[1500,[0.35,0.6],[0.75,0.18],[0.8,0.15]]",
+            "budget": 2,
+            "potential": 2,
+            "composition": {
+              "warthog": 1
+            },
+            "referenceEnvelope": null,
+            "compositionAdjustments": [],
+            "qRaisedForRangeSafety": false
+          },
+          "exposedLiving": 2,
+          "exposedWounded": 0,
+          "actors": [
+            {
+              "id": "animal-28",
+              "species": "warthog",
+              "hitsRemaining": 2,
+              "spawn": {
+                "x": 106.03049078124027,
+                "z": 20.191177939522696
+              },
+              "exit": {
+                "x": 107.46876739705289,
+                "z": 22.823925625193812
+              }
+            }
+          ]
+        },
+        "simulationTime": 259.50000000002547
+      },
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-38",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 302.39999999998645,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 302.39999999998645
+      },
+      {
+        "id": "event-44",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-41",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 310.0499999999795,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 310.0499999999795
+      },
+      {
+        "id": "event-45",
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "hitsRemaining": 0,
+        "reason": "budget-exhausted",
+        "simulationTime": 310.0699999999795
+      },
+      {
+        "id": "event-46",
+        "type": "RaidEnded",
+        "simulationTime": 325.83999999996513
+      }
+    ]
+  },
+  "candidateReload": {
+    "rawSha256": "eb6c396cd86acaf9b0a65a608e60f2a38bf1686d3df1f7d9b4c3b160f6c5584a",
+    "birth": {
+      "status": "walking",
+      "at": 260.95000000002415,
+      "bakedAtBirth": false
+    },
+    "returnTicketMs": 38.440185546875,
+    "attackTicketMs": 904.5048828125,
+    "preparationWallMilliseconds": {
+      "authorityToSurface": 1.27490234375,
+      "ordinaryPublicationLane": 1.31494140625,
+      "sourcePublication": 125.110107421875,
+      "gateOwners": 1.179931640625,
+      "centerGeometry": 737.425048828125,
+      "presentationHold": 1.659912109375,
+      "terrainSupport": 1.4150390625,
+      "animalRig": 22.114990234375,
+      "pipelineTickets": 957.199951171875,
+      "previousFrame": 0.830078125,
+      "sceneRecording": 54.860107421875,
+      "packetRetention": 86.434814453125,
+      "surfaceToAuthority": 0.545166015625
+    },
+    "firstStrikeTiming": {
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 300.09999999998854,
+      "acquired": 300.64999999998804,
+      "firstDraw": 300.64999999998804,
+      "prepareToReadySeconds": 1.9499999999982265,
+      "readyToAcquiredSeconds": 0.5499999999994998,
+      "prepareToReadyMs": 1991.364990234375,
+      "readyToResultMs": 549.125
+    },
+    "passes": [
+      {
+        "pass": "color",
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 747,
+            "pipeline": 2,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11848,
+              927687471
+            ],
+            "fragmentFingerprint": [
+              32702,
+              4136963622
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -48403.760009765625
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 748,
+            "pipeline": 3,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11498,
+              1349716284
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -48350.93994140625
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 749,
+            "pipeline": 4,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11506,
+              790490400
+            ],
+            "fragmentFingerprint": [
+              29548,
+              4179754588
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -48303.31982421875
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 750,
+            "pipeline": 5,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              11848,
+              2691738410
+            ],
+            "fragmentFingerprint": [
+              30520,
+              1293258193
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -48253.77490234375
+          }
+        ]
+      },
+      {
+        "pass": "shadow",
+        "modulesCreated": 0,
+        "pipelinesCreated": 0,
+        "meshes": [
+          {
+            "material": "Material_0",
+            "mesh": 747,
+            "pipeline": 1,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              1287705060
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -47897.010009765625
+          },
+          {
+            "material": "Mane repairs",
+            "mesh": 748,
+            "pipeline": 2,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10987,
+              334219996
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -47883.27978515625
+          },
+          {
+            "material": "Warthog oral tissue",
+            "mesh": 749,
+            "pipeline": 3,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              1492517240
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -47870.06494140625
+          },
+          {
+            "material": "Actor eyelid original fur",
+            "mesh": 750,
+            "pipeline": 4,
+            "createdInReturn": false,
+            "vertexFingerprint": [
+              10995,
+              4006266246
+            ],
+            "fragmentFingerprint": [
+              780,
+              329205274
+            ],
+            "origin": "Object.installBakedWalk",
+            "originRelativeMs": -47856.5849609375
+          }
+        ]
+      }
+    ],
+    "centerHp": 560,
+    "closedGate": true,
+    "ledgerUnchanged": true,
+    "drained": true,
+    "events": [
+      {
+        "id": "event-40",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-38",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 302.19999999998663,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 302.19999999998663
+      },
+      {
+        "id": "event-44",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-42",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 309.8999999999796,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 309.8999999999796
+      },
+      {
+        "id": "event-45",
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "hitsRemaining": 0,
+        "reason": "budget-exhausted",
+        "simulationTime": 309.9199999999796
+      },
+      {
+        "id": "event-46",
+        "type": "RaidEnded",
+        "simulationTime": 325.989999999965
+      }
+    ]
+  }
+}

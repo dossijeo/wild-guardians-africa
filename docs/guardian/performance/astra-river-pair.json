@@ -1,0 +1,192 @@
+{
+  "command": "QA_GATE=1 QA_OUTPUT=<fresh> node tools/guardian/audit-astra-encounter.mjs",
+  "fixture": "tests/fixtures/gran-rio712-returning-peer.json.gz",
+  "fixtureSha256": "c93e153a5457563af28d39cb056c6d62991f47a74903709cb1d0893c2f767cf9",
+  "rawSha256": "992003b21f0f1fa120609bf938956085e3a58bd8ee6ab5da025660bb03a153c5",
+  "configuration": "Edge headless 1280x800 / GTX 1660 / remote Draw / standalone / concurrent CPU regression / navigation input 85 degrees around (83,0), saved render camera",
+  "status": "passed",
+  "checkpoint": 3,
+  "gpu": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "isFallbackAdapter": null
+  },
+  "start": 367.9999999999785,
+  "events": [
+    [
+      "RaidSpawned",
+      370.50227023610876,
+      null,
+      "raid-1-night"
+    ],
+    [
+      "StructureHit",
+      388.55181618886644,
+      "structure-5",
+      100
+    ],
+    [
+      "AnimalLogicalHit",
+      388.55181618886644,
+      "structure-5",
+      "attack-29"
+    ],
+    [
+      "StructureHit",
+      398.00181618885784,
+      "structure-5",
+      80
+    ],
+    [
+      "AnimalLogicalHit",
+      398.00181618885784,
+      "structure-5",
+      "attack-33"
+    ],
+    [
+      "AnimalRetreating",
+      398.0218161888578,
+      "animal-24",
+      null
+    ],
+    [
+      "RaidEnded",
+      404.6418161888518,
+      null,
+      null
+    ]
+  ],
+  "programs": {
+    "seen": {
+      "5": {
+        "frame": 730,
+        "actor": 24,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0,
+        "time": 376.5018161888774
+      },
+      "7": {
+        "frame": 915,
+        "actor": 24,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0,
+        "time": 384.0018161888706
+      },
+      "11": {
+        "frame": 1100,
+        "actor": 24,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0,
+        "time": 391.6518161888636
+      },
+      "13": {
+        "frame": 1152,
+        "actor": 24,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0,
+        "time": 393.451816188862
+      },
+      "15": {
+        "frame": 1330,
+        "actor": 24,
+        "body": 2,
+        "kind": 26,
+        "purpose": "retreat",
+        "age": 0,
+        "time": 400.30181618885575
+      }
+    },
+    "peak": 1,
+    "home": {
+      "frame": 474,
+      "actor": 20,
+      "body": 1,
+      "age": 0,
+      "time": 367.9999999999785
+    },
+    "shared": {
+      "frame": 730,
+      "actor": 20,
+      "body": 1,
+      "age": 2.9499998092651367,
+      "time": 376.5018161888774,
+      "animalBody": 2
+    }
+  },
+  "terminal": {
+    "sequence": 137,
+    "clock": 404.9418161888519,
+    "bindings": []
+  },
+  "fault": null,
+  "gpuErrors": 0,
+  "errors": [],
+  "console": [
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "favicon.ico",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  ],
+  "preliminary": {
+    "rawSha256": "33f035e3301f9e5f736631a2fed7dde8cd719f0d434c236e610a66c84af193a3",
+    "events": [
+      [
+        "RaidSpawned",
+        370.50227023610876,
+        null,
+        "raid-1-night"
+      ],
+      [
+        "StructureHit",
+        390.7018161888645,
+        "structure-5",
+        100
+      ],
+      [
+        "AnimalLogicalHit",
+        390.7018161888645,
+        "structure-5",
+        "attack-29"
+      ],
+      [
+        "StructureHit",
+        399.8018161888562,
+        "structure-5",
+        80
+      ],
+      [
+        "AnimalLogicalHit",
+        399.8018161888562,
+        "structure-5",
+        "attack-33"
+      ],
+      [
+        "AnimalRetreating",
+        399.8218161888562,
+        "animal-24",
+        null
+      ],
+      [
+        "RaidEnded",
+        406.9418161888497,
+        null,
+        null
+      ]
+    ],
+    "observation": "Quiesce after RaidEnded failed: Native resource preparation already pending. Repeated with non-interrupting Host inspection. No drain claim."
+  }
+}

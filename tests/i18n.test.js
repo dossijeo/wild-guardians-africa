@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {detectLanguage,readLanguage,LANGUAGE_KEY,supportedLanguage} from '../public/i18n/locale.js';
 import {messages,translate,formatMessage} from '../public/i18n/catalog.js';
 import {TUTORIAL_MESSAGES} from '../src/tutorial/messages.js';
-import {hiringMarkup} from '../src/ui/native-hud.js';
+import {hiringSheet} from '../src/ui/wild-ui/hiring.js';
 import {readFileSync} from 'node:fs';
 
 test('explicit language overrides browser preferences; unknown preferences fall back to English',()=>{
@@ -53,12 +53,13 @@ test('ARIA interpolation and language reversal keep source strings and user para
   assert.equal(formatMessage('Contratar un {profile} más',{profile:'Amara'},'en'),'Hire one more Amara');
 });
 test('current hiring dialog translates revised wages and every rendered hiring stepper',()=>{
-  const html=hiringMarkup({day:1,hiring:{hasPrevious:false,draft:[0,0,0,0]}});
-  const wages=[...html.matchAll(/<p>([^<]+)<\/p>/g)].map(match=>match[1]).find(text=>text.startsWith('Los ancianos cobran'));
+  const items=[];
+  hiringSheet({day:1,selection:{},available:100,confirm(){},close(){},refresh(){}})({w:900,h:600,put:item=>items.push(item)});
+  const wages=items.find(item=>item.id==='hiring-rules').copy;
   assert.ok(wages);
   assert.ok(messages[wages]);
   assert.match(translate(wages),/^Older workers earn 30 coins and younger workers earn 40\./);
-  const labels=[...html.matchAll(/aria-label="(Contratar [^"]+)"/g)].map(match=>match[1]);
+  const labels=items.filter(item=>item.aria?.startsWith('Contratar ')).map(item=>item.aria);
   assert.equal(labels.length,8);
   for(const label of labels)assert.match(translate(label),/^Hire one (?:more|fewer) (?:young|older) (?:man|woman)$/);
 });

@@ -15,11 +15,76 @@ permissions:
   contents: read
 
 jobs:
-  validate:
+  node-tests:
     runs-on: ubuntu-latest
-    # Asset checkout can exceed 20 minutes on slow runners; keep time for tests and packaging.
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Run Node tests (${{ matrix.shard }}/${{ strategy.job-total }})
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/npm-test.log"
+          set +e
+          node --test --test-shard="$SHARD" tests 2>&1 | tee "$log"
+          result=("${PIPESTATUS[@]}")
+          set -e
+          if (( result[0] != 0 )); then
+            # Include assertion bodies (Node prints "error: |-" for multiline
+            # failures) and identify other failing files in the same shard.
+            detail=$(awk '
+              /^[[:space:]]*not ok / {
+                if (!found++) printf "%s", substr($0,1,400)
+                body=0
+              }
+              found && /^[[:space:]]*location:/ {
+                file=$0
+                sub(/^.*\/tests\//, "", file)
+                sub(/:[0-9]+:[0-9]+.*/, "", file)
+                if (!seen[file]++ && count++ < 25) files=files " " substr(file,1,120)
+              }
+              found==1 && /^[[:space:]]*error:/ {
+                printf " %s", substr($0,1,600)
+                body=($0 ~ /[|][+-]?[[:space:]]*$/)
+                next
+              }
+              body && !/^    / { body=0 }
+              body && lines++ < 6 { printf " %s", substr($0,1,160) }
+              END { if (files) printf " Files:%s", files }
+            ' "$log") || detail=""
+            detail=${detail//%/%25}
+            detail=${detail//$'\r'/%0D}
+            detail=${detail//$'\n'/%0A}
+            echo "::error title=npm test::Exit ${result[0]} $detail"
+            exit "${result[0]}"
+          fi
+          exit "${result[1]}"
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          WILD_ENGINE_NATIVE_ROUTE_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
+          WILD_ENGINE_SPATIAL_SERVICES_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
+          WILD_ENGINE_TOPOLOGICAL_CUT_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
+
+  validate:
+    needs: node-tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require every test shard before packaging
+        if: needs.node-tests.result != 'success'
+        run: exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -36,11 +101,6 @@ jobs:
       - run: npm run verify:balance
       - run: npm run verify:browser-syntax
       - run: npm run test:playable
-      - run: npm test
-        env:
-          WILD_ENGINE_NATIVE_ROUTE_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
-          WILD_ENGINE_SPATIAL_SERVICES_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
-          WILD_ENGINE_TOPOLOGICAL_CUT_WASM: ${{ github.workspace }}/src/world/wild-engine/spatial-savanna.wasm
       - run: npm run build
       - run: npm run test:web-package
       - run: python tools/package_itch.py

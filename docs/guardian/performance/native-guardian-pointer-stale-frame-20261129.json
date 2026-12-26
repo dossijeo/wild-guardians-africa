@@ -1,0 +1,60 @@
+{
+  "revision": "4d5b6a100eb0aed4874382919d42a6b7b95721ad",
+  "scope": "Edge, Continuar del menú real, WebGPU Worker y ciclo nativo seleccionados por la configuración de compilación. El arnés abre el panel de magia y pulsa el lienzo con el puntero. Las marcas de prueba observan el recorrido y colocan la cámara después de nacer la hiena.",
+  "source": {
+    "sha256": "80f3698f8bf8b5405d0edb82ae6deb419489a57a920bb96bcc56dac37423012e",
+    "biome": "sabana",
+    "seed": 714,
+    "slot": "spatial-campaign",
+    "elapsed": 951.9999999996617,
+    "browserStorageMetadataAdded": { "wildEngineWorldVersion": 1 },
+    "withoutMetadata": {
+      "file": "native-guardian-pointer-20261129.json",
+      "sha256": "b5de2b03af5f40cd41f081df7ca66b2e0dceadd8f04f40da9107d5af73a0d9d5",
+      "error": "Esta partida no admite todavía la restauración WebGPU Worker."
+    }
+  },
+  "firstPointerRun": {
+    "file": "native-guardian-pointer-normalized-20261129.json",
+    "sha256": "83d717d9c17caa80853a22f4406c7734a830a977d67c1c90f3a7b765a9848e86",
+    "actorId": "animal-21",
+    "lastObservedProbe": { "frame": 44, "bodyId": 1, "relativeTime": 0.29999998211860657 },
+    "acceptedAttackOrders": 0
+  },
+  "inputCut": {
+    "file": "native-guardian-pointer-full-input-20261129.json",
+    "sha256": "ebdd26acd26bd3abf59cb02fff032cabd1283009f246786d64c59f6a318b26a0",
+    "actorId": "animal-21",
+    "firstRoute": { "kind": 26, "bodyId": 1, "ticket": 2, "frame": 38, "age": 0 },
+    "elapsedAtClick": 957.4094285575883,
+    "coordinates": [640, 396.83819580078125],
+    "trustedPointerDownAndUp": true,
+    "tool": ["spell", "attack"],
+    "controlsEnabled": true,
+    "error": "Stale WebGPU pick",
+    "errorReason": "frame",
+    "firstDifferentField": "sequence",
+    "failureAfterMilliseconds": 98.33000001311302,
+    "expected": { "sequence": 64, "terrainGeneration": 9, "selectableGeneration": 236, "cameraVersion": 35, "viewportVersion": 1 },
+    "actual": { "sequence": 66, "terrainGeneration": 9, "selectableGeneration": 242, "cameraVersion": 35, "viewportVersion": 1, "pending": false },
+    "castAttackOrders": 0,
+    "guardianMagicHits": 0
+  },
+  "workerIngressCut": {
+    "file": "native-guardian-pointer-ingress-20261129.json",
+    "sha256": "ed23ec8ac90961f5b56cdb1efb4304e6f935338388218d4e88b09066c535489d",
+    "elapsedAtClick": 957.2594285575884,
+    "expectedAtIngress": { "sequence": 60, "terrainGeneration": 9, "selectableGeneration": 229, "cameraVersion": 36, "viewportVersion": 1 },
+    "actualAtIngress": { "sequence": 60, "terrainGeneration": 9, "selectableGeneration": 230, "cameraVersion": 36, "viewportVersion": 1 },
+    "actualAtValidation": { "sequence": 66, "terrainGeneration": 9, "selectableGeneration": 237, "cameraVersion": 36, "viewportVersion": 1, "pending": false },
+    "failureAfterMilliseconds": 99.18500000238419,
+    "pointerResults": 0,
+    "castAttackOrders": 0,
+    "result": "La generación seleccionable ya es distinta al entrar al Worker. La secuencia también cambia antes de validar. Congelar solo las publicaciones desde la entrada de esta petición no basta para acreditar el antiguo fotograma."
+  },
+  "verification": {
+    "directedTestsPassed": 100,
+    "browserAcceptance": false,
+    "productionChanges": false
+  }
+}

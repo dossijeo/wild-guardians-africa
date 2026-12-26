@@ -1,0 +1,194 @@
+{
+  "rect": {
+    "left": 687,
+    "top": 283,
+    "width": 145,
+    "height": 135
+  },
+  "rows": {
+    "sabana-day": {
+      "source": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 19575,
+          "meanAbsRgb8": [
+            20.1319,
+            7.964
+          ],
+          "meanAbsLinearY": [
+            0.05251,
+            0.02454
+          ]
+        },
+        "previousBlackMask": {
+          "pixels": 6742,
+          "meanAbsRgb8": [
+            48.6856,
+            13.6825
+          ],
+          "meanAbsLinearY": [
+            0.12144,
+            0.04089
+          ]
+        }
+      }
+    },
+    "sabana-twilight": {
+      "source": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 300.3,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 19575,
+          "meanAbsRgb8": [
+            19.3019,
+            6.7527
+          ],
+          "meanAbsLinearY": [
+            0.03981,
+            0.01702
+          ]
+        },
+        "previousBlackMask": {
+          "pixels": 6742,
+          "meanAbsRgb8": [
+            48.8303,
+            12.7491
+          ],
+          "meanAbsLinearY": [
+            0.09559,
+            0.03005
+          ]
+        }
+      }
+    },
+    "sabana-night": {
+      "source": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 400,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 19575,
+          "meanAbsRgb8": [
+            13.889,
+            5.6924
+          ],
+          "meanAbsLinearY": [
+            0.01549,
+            0.00896
+          ]
+        },
+        "previousBlackMask": {
+          "pixels": 6742,
+          "meanAbsRgb8": [
+            37.1201,
+            13.5391
+          ],
+          "meanAbsLinearY": [
+            0.03998,
+            0.02122
+          ]
+        }
+      }
+    },
+    "gran-rio-day": {
+      "source": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "y": 6.668869972229004,
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gl"
+      },
+      "metrics": {
+        "rect": {
+          "pixels": 19575,
+          "meanAbsRgb8": [
+            27.1661,
+            15.3825
+          ],
+          "meanAbsLinearY": [
+            0.0877,
+            0.06085
+          ]
+        }
+      }
+    }
+  }
+}

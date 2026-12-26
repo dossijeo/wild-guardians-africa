@@ -1,0 +1,296 @@
+{
+  "source": "A6 W22, based on 555c2c62f. Controlled simulations. No throughput claim.",
+  "runtime": {
+    "standalone": "6b976eed2b47d220b568f281a082797492ea8c9542d68bdbf206e43487eeda67",
+    "pthread": "b1d6a8d568573564e28e958a06c4a9e97d3d249721ebaefd75e309920ddbefb8"
+  },
+  "cpu": {
+    "scope": "Sabana 712 day 79. Synthetic capital, calendar, founder HP and 75 crops after pressure roll. 16 + 10 animals. Host deterministic. Thread comparison used a diagnostic snapshot with 75 plants restored after purchase. Repository regression kept those plants live throughout placement.",
+    "steps": 8,
+    "seconds": 0.1,
+    "resumePartial": true,
+    "executions": [
+      "EXECUTIONS 0",
+      "EXECUTIONS 1"
+    ],
+    "injectedThreadedCore": "Node loader supplies createThreadedSpatialWorld().core in createSpatialGameSession. Asserts one shared memory core. The first run uses unmodified standalone.",
+    "traceFields": [
+      "type",
+      "attackId",
+      "targetId",
+      "hitsRemaining",
+      "simulationTime"
+    ],
+    "traceSha256": "9b019dadf48dd04e147099593fe6039e1a7ebbc7294d4854d356c9dbd9a6de2a",
+    "counts": {
+      "AnimalLogicalHit": 65,
+      "AnimalRetreating": 26,
+      "AnimalLogicalMiss": 2,
+      "StructureRuined": 2,
+      "RaidEnded": 1
+    },
+    "equal": true,
+    "cuts": [
+      "CUT StructureHit structure-5417 3646.899999997315 18 0 undefined",
+      "CUT AnimalRetreating animal-5421 3760.2999999972117 1 11 attack-9672",
+      "CUT StructureRuined structure-2 3801.959999997174 0 12 undefined",
+      "CUT StructureRuined structure-5417 3848.759999997131 0 13 undefined"
+    ],
+    "ruins": [
+      [
+        null,
+        2,
+        [
+          [
+            5423,
+            6,
+            3798.7599999971767,
+            3798.7799999971767,
+            true
+          ],
+          [
+            5428,
+            11,
+            3798.7599999971767,
+            3798.7799999971767,
+            true
+          ],
+          [
+            5430,
+            13,
+            3798.7599999971767,
+            3798.7799999971767,
+            true
+          ]
+        ]
+      ],
+      [
+        null,
+        4,
+        null
+      ]
+    ],
+    "last": [
+      "RaidEnded",
+      null,
+      null,
+      null,
+      3874.7999999971075
+    ],
+    "first": [
+      "AnimalLogicalHit",
+      "attack-9594",
+      "plant-4374",
+      null,
+      3604.1599999973537
+    ]
+  },
+  "physical": {
+    "scope": "Different fixture. Sabana, 11 animals with one distant crop and two centers. Continue from disk on Edge. Requested threads are not evidence of the engine chosen by the browser.",
+    "replay": "QA_WAVE_MIXED=1 QA_RETREAT_THREADS=1 node tools/guardian/audit-astra-encounter.mjs with QA_OUTPUT set to a new file",
+    "adapter": "NVIDIA GeForce GTX 1660",
+    "driver": "32.0.15.8129",
+    "backend": "WebGPU",
+    "requestedThreads": 1,
+    "receipt": "passed",
+    "counts": {
+      "RaidSpawned": 1,
+      "AnimalLogicalHit": 21,
+      "StructureHit": 20,
+      "AnimalLogicalMiss": 2,
+      "AnimalRetreating": 11,
+      "StructureRuined": 2,
+      "RaidEnded": 1
+    },
+    "frames": 5991,
+    "peak": 10,
+    "simultaneous": 99,
+    "visible": [
+      "animal-64",
+      "animal-65",
+      "animal-66",
+      "animal-67",
+      "animal-68",
+      "animal-69",
+      "animal-70",
+      "animal-71",
+      "animal-72",
+      "animal-73",
+      "animal-74"
+    ],
+    "firstAges": [
+      0
+    ],
+    "bodies": 11,
+    "programs": {
+      "26": 39,
+      "27": 23
+    },
+    "events": [
+      [
+        "AnimalLogicalHit",
+        "attack-88",
+        "plant-61",
+        14.507999999999765
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-93",
+        "structure-63",
+        27.407999999999895
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-96",
+        "structure-63",
+        29.057999999999918
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-97",
+        "structure-2",
+        29.80799999999993
+      ],
+      [
+        "AnimalLogicalMiss",
+        "attack-98",
+        "structure-2",
+        30.00799999999993
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-101",
+        "structure-63",
+        30.70799999999994
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-115",
+        "structure-63",
+        32.307999999999986
+      ],
+      [
+        "StructureRuined",
+        null,
+        "structure-2",
+        33.008000000000045
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-119",
+        "structure-63",
+        36.12800000000031
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-120",
+        "structure-63",
+        36.12800000000031
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-123",
+        "structure-63",
+        38.47800000000051
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-130",
+        "structure-63",
+        39.428000000000594
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-134",
+        "structure-63",
+        40.10800000000065
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-137",
+        "structure-63",
+        43.27800000000092
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-140",
+        "structure-63",
+        43.428000000000935
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-141",
+        "structure-63",
+        43.97800000000098
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-142",
+        "structure-63",
+        44.208000000001
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-148",
+        "structure-63",
+        45.05800000000107
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-151",
+        "structure-63",
+        45.60800000000112
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-160",
+        "structure-63",
+        47.15800000000125
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-161",
+        "structure-63",
+        47.25800000000126
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-154",
+        "structure-63",
+        47.528000000001285
+      ],
+      [
+        "AnimalLogicalHit",
+        "attack-157",
+        "structure-63",
+        48.37800000000136
+      ],
+      [
+        "StructureRuined",
+        null,
+        "structure-63",
+        51.57800000000163
+      ],
+      [
+        "AnimalLogicalMiss",
+        "attack-166",
+        "structure-63",
+        51.80800000000165
+      ],
+      [
+        "RaidEnded",
+        null,
+        null,
+        66.57800000000255
+      ]
+    ],
+    "terminalAnimalBindings": 0,
+    "gpuErrors": 0,
+    "errors": [],
+    "console": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "open": "If both sites start at 140 HP in the large layout a crop can follow a fallen site. That successor and ongoing crop programs at ruin are outside this result."
+}

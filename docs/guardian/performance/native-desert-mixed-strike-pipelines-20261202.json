@@ -1,0 +1,472 @@
+{
+  "revision": "6e483d9e74589a94188ca3222e9e6a241a905e1b",
+  "checkpointSha256": "658031de8e400f21b830ba20d2f809b50695a70f9f26eb41ca343b4b923fce74",
+  "checkpointElapsed": 261.0000000000241,
+  "previousSurfaceReceipt": "native-desert-mixed-strike-surface-20261202.json",
+  "qualification": {
+    "sameOutcome": true,
+    "sameEvents": true,
+    "sameDrawStages": true,
+    "sameEventTimes": false,
+    "sameDrawTimes": false,
+    "comparisonExit": 1,
+    "protocol": "Ordinary Hosted pacing after capture. Both runs enabled the same optional post-raid UI dismissal for an active Multiply tutorial pause. Neither run required a dismissal.",
+    "scope": "Local worker wall measurements for admission only. Settling times include waiting for the renderer promise. No separate measurement inside the browser GPU process or attribution to shader caching."
+  },
+  "remainingApproach": {
+    "live": 37.12530185763325,
+    "reload": 37.12530185763325,
+    "reloadMinusLive": 0
+  },
+  "firstTimingDifference": {
+    "acquisition": {
+      "index": 1,
+      "live": 301.74999999998704,
+      "reload": 300.699999999988,
+      "reloadMinusLive": -1.049999999999045
+    },
+    "submittedFrame": {
+      "index": 1,
+      "live": 301.74999999998704,
+      "reload": 300.699999999988,
+      "reloadMinusLive": -1.049999999999045
+    },
+    "event": {
+      "index": 0,
+      "live": 303.29999999998563,
+      "reload": 302.2499999999866,
+      "reloadMinusLive": -1.049999999999045
+    }
+  },
+  "live": {
+    "receiptSha256": "a05ab6344e95f11f47167060819de93892844142b3c69f16f313b669caed1fcf",
+    "adapter": "nvidia/turing",
+    "clock": {
+      "approachProgramEnd": 298.12530185765735,
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 301.2499999999875,
+      "acquired": 301.74999999998704,
+      "firstDraw": 301.74999999998704
+    },
+    "waitingWallMilliseconds": {
+      "prepareToReady": 3146.090087890625,
+      "readyToResult": 551.48486328125,
+      "drawOpportunity": 26.81982421875,
+      "quiescence": 522.460205078125,
+      "injectedFence": 512.284912109375
+    },
+    "preparationWallMilliseconds": {
+      "authorityToSurface": 84.820068359375,
+      "ordinaryPublicationLane": 1.929931640625,
+      "sourcePublication": 153.8701171875,
+      "gateOwners": 1.5498046875,
+      "centerGeometry": 860.460205078125,
+      "presentationHold": 2.52978515625,
+      "terrainSupport": 1.545166015625,
+      "animalRig": 49.474853515625,
+      "pipelineTickets": 1843.72998046875,
+      "previousFrame": 0.885009765625,
+      "sceneRecording": 52.9150390625,
+      "packetRetention": 91.965087890625,
+      "surfaceToAuthority": 0.4150390625
+    },
+    "pipelines": {
+      "wallMilliseconds": {
+        "queue": 0.119873046875,
+        "priorFramePost": 0.065185546875,
+        "recording": 574.09521484375,
+        "settling": 1171.639892578125,
+        "other": 83.8447265625,
+        "betweenTickets": 13.965087890625
+      },
+      "tickets": [
+        {
+          "serial": 1,
+          "index": 0,
+          "materials": [
+            "Material_0",
+            "Mane repairs",
+            "Warthog oral tissue",
+            "Actor eyelid original fur"
+          ],
+          "attempts": 1,
+          "passes": [
+            {
+              "pass": "color",
+              "passId": 1,
+              "recordingMs": 257.22509765625,
+              "settlingMs": 450.3349609375
+            },
+            {
+              "pass": "shadow",
+              "passId": 1,
+              "light": 26,
+              "recordingMs": 65.590087890625,
+              "settlingMs": 168.14990234375
+            }
+          ],
+          "wallMilliseconds": {
+            "queue": 0.070068359375,
+            "priorFramePost": 0.03515625,
+            "recording": 322.815185546875,
+            "settling": 618.48486328125,
+            "other": 46.32470703125
+          },
+          "role": "return to locomotion",
+          "totalMs": 987.72998046875
+        },
+        {
+          "serial": 2,
+          "index": 1,
+          "materials": [
+            "Material_0",
+            "Mane repairs",
+            "Warthog oral tissue",
+            "Actor eyelid original fur"
+          ],
+          "attempts": 1,
+          "passes": [
+            {
+              "pass": "color",
+              "passId": 1,
+              "recordingMs": 197.760009765625,
+              "settlingMs": 388.35498046875
+            },
+            {
+              "pass": "shadow",
+              "passId": 1,
+              "light": 26,
+              "recordingMs": 53.52001953125,
+              "settlingMs": 164.800048828125
+            }
+          ],
+          "wallMilliseconds": {
+            "queue": 0.0498046875,
+            "priorFramePost": 0.030029296875,
+            "recording": 251.280029296875,
+            "settling": 553.155029296875,
+            "other": 37.52001953125
+          },
+          "role": "strike",
+          "totalMs": 842.034912109375
+        }
+      ]
+    },
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "events": [
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-38",
+        "simulationTime": 303.29999999998563
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-42",
+        "simulationTime": 311.4999999999782
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "simulationTime": 311.51999999997815
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 327.33999999996377
+      }
+    ],
+    "terminalGate": {
+      "submission": {
+        "kind": "gate-submitted",
+        "receipt": {
+          "version": 1,
+          "sequence": 483,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "2a7968f1-1b39-470a-a70e-437ba3396ad7/1",
+            "nativeSession": 1,
+            "ticket": 17,
+            "effectiveTime": 327.63999999996383
+          },
+          "elapsed": 327.63999999996383,
+          "gateIds": [
+            7
+          ]
+        },
+        "at": 1796236573458.35
+      },
+      "elapsed": 332.63999999996497,
+      "opening": 0
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "2a7968f1-1b39-470a-a70e-437ba3396ad7/1"
+      ],
+      "maxElapsed": 335.5505737304325,
+      "maxSequence": 485,
+      "maxHarvestAge": null
+    },
+    "tutorialDismissals": [],
+    "browserErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "reload": {
+    "receiptSha256": "30f0775711567194e3d5020e97fbc138a6da2425ca522ca236d2e71e1c80b529",
+    "adapter": "nvidia/turing",
+    "clock": {
+      "approachProgramEnd": 298.12530185765735,
+      "dispatch": 298.1499999999903,
+      "prepared": 298.1499999999903,
+      "ready": 300.19999999998845,
+      "acquired": 300.699999999988,
+      "firstDraw": 300.699999999988
+    },
+    "waitingWallMilliseconds": {
+      "prepareToReady": 2011.4599609375,
+      "readyToResult": 561.304931640625,
+      "drawOpportunity": 30.409912109375,
+      "quiescence": 527.68017578125,
+      "injectedFence": 515.469970703125
+    },
+    "preparationWallMilliseconds": {
+      "authorityToSurface": 2.6650390625,
+      "ordinaryPublicationLane": 1.905029296875,
+      "sourcePublication": 156.5849609375,
+      "gateOwners": 1.125,
+      "centerGeometry": 753.320068359375,
+      "presentationHold": 1.860107421875,
+      "terrainSupport": 1.244873046875,
+      "animalRig": 15.025146484375,
+      "pipelineTickets": 935.155029296875,
+      "previousFrame": 0.894775390625,
+      "sceneRecording": 55.4501953125,
+      "packetRetention": 85.83984375,
+      "surfaceToAuthority": 0.389892578125
+    },
+    "pipelines": {
+      "wallMilliseconds": {
+        "queue": 0.13037109375,
+        "priorFramePost": 0.2646484375,
+        "recording": 258.465087890625,
+        "settling": 603,
+        "other": 62.909912109375,
+        "betweenTickets": 10.385009765625
+      },
+      "tickets": [
+        {
+          "serial": 1,
+          "index": 0,
+          "materials": [
+            "Material_0",
+            "Mane repairs",
+            "Warthog oral tissue",
+            "Actor eyelid original fur"
+          ],
+          "attempts": 1,
+          "passes": [
+            {
+              "pass": "color",
+              "passId": 1,
+              "recordingMs": 1.320068359375,
+              "settlingMs": 0.14501953125
+            },
+            {
+              "pass": "shadow",
+              "passId": 1,
+              "light": 26,
+              "recordingMs": 0.705078125,
+              "settlingMs": 0.204833984375
+            }
+          ],
+          "wallMilliseconds": {
+            "queue": 0.0751953125,
+            "priorFramePost": 0.039794921875,
+            "recording": 2.025146484375,
+            "settling": 0.349853515625,
+            "other": 35.030029296875
+          },
+          "role": "return to locomotion",
+          "totalMs": 37.52001953125
+        },
+        {
+          "serial": 2,
+          "index": 1,
+          "materials": [
+            "Material_0",
+            "Mane repairs",
+            "Warthog oral tissue",
+            "Actor eyelid original fur"
+          ],
+          "attempts": 1,
+          "passes": [
+            {
+              "pass": "color",
+              "passId": 1,
+              "recordingMs": 187.659912109375,
+              "settlingMs": 440.47509765625
+            },
+            {
+              "pass": "shadow",
+              "passId": 1,
+              "light": 26,
+              "recordingMs": 68.780029296875,
+              "settlingMs": 162.175048828125
+            }
+          ],
+          "wallMilliseconds": {
+            "queue": 0.05517578125,
+            "priorFramePost": 0.224853515625,
+            "recording": 256.43994140625,
+            "settling": 602.650146484375,
+            "other": 27.8798828125
+          },
+          "role": "strike",
+          "totalMs": 887.25
+        }
+      ]
+    },
+    "outcome": {
+      "hp": 560,
+      "workers": [
+        [
+          "worker-21",
+          "person-20",
+          "home"
+        ]
+      ],
+      "crops": [
+        "plant-3",
+        "plant-5"
+      ],
+      "gateOpening": 0
+    },
+    "events": [
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-38",
+        "simulationTime": 302.2499999999866
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "targetId": "structure-2",
+        "attackId": "attack-42",
+        "simulationTime": 310.0499999999795
+      },
+      {
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "simulationTime": 310.0699999999795
+      },
+      {
+        "type": "RaidEnded",
+        "simulationTime": 326.0899999999649
+      }
+    ],
+    "terminalGate": {
+      "submission": {
+        "kind": "gate-submitted",
+        "receipt": {
+          "version": 1,
+          "sequence": 465,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "8d5b2fe7-a5ed-400c-988d-8be5d5d3926f/1",
+            "nativeSession": 1,
+            "ticket": 15,
+            "effectiveTime": 326.1399999999649
+          },
+          "elapsed": 326.1399999999649,
+          "gateIds": [
+            7
+          ]
+        },
+        "at": 1796236673460.03
+      },
+      "elapsed": 331.8899999999662,
+      "opening": 0
+    },
+    "drain": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "8d5b2fe7-a5ed-400c-988d-8be5d5d3926f/1"
+      ],
+      "maxElapsed": 331.8899999999662,
+      "maxSequence": 467,
+      "maxHarvestAge": null
+    },
+    "tutorialDismissals": [],
+    "browserErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  "reloadMinusLive": {
+    "clock": {
+      "approachProgramEnd": 0,
+      "dispatch": 0,
+      "prepared": 0,
+      "ready": -1.049999999999045,
+      "acquired": -1.049999999999045,
+      "firstDraw": -1.049999999999045
+    },
+    "simulationSeconds": {
+      "programEndToDispatch": 0,
+      "dispatchToPrepare": 0,
+      "prepareToReady": -1.049999999999045,
+      "readyToAcquire": 0,
+      "acquireToDraw": 0
+    },
+    "wallMilliseconds": {
+      "prepareToReady": -1134.630126953125,
+      "readyToResult": 9.820068359375,
+      "drawOpportunity": 3.590087890625,
+      "quiescence": 5.219970703125,
+      "injectedFence": 3.18505859375
+    },
+    "preparationWallMilliseconds": {
+      "authorityToSurface": -82.155029296875,
+      "ordinaryPublicationLane": -0.02490234375,
+      "sourcePublication": 2.71484375,
+      "gateOwners": -0.4248046875,
+      "centerGeometry": -107.14013671875,
+      "presentationHold": -0.669677734375,
+      "terrainSupport": -0.30029296875,
+      "animalRig": -34.44970703125,
+      "pipelineTickets": -908.574951171875,
+      "previousFrame": 0.009765625,
+      "sceneRecording": 2.53515625,
+      "packetRetention": -6.125244140625,
+      "surfaceToAuthority": -0.025146484375
+    },
+    "pipelineWallMilliseconds": {
+      "queue": 0.010498046875,
+      "priorFramePost": 0.199462890625,
+      "recording": -315.630126953125,
+      "settling": -568.639892578125,
+      "other": -20.934814453125,
+      "betweenTickets": -3.580078125
+    }
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "67723b88027e7211efb09ff1eba0feab8f871a9c",
+  "baseline": {
+    "deterministicError": "Native intent production failed: Native resource preparer closed"
+  },
+  "physical": {
+    "biome": "manglares",
+    "seed": "123",
+    "trace": {
+      "file": "native-mangroves-sheltered-crop-arrival-loss-v2-20261201-extended.json",
+      "sha256": "13e6960c856319f2f868ff9cf3c4743e1e134f6b8641d2f20c2755615c69a75f"
+    },
+    "preRaidCheckpointSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 76.86500000953674
+      }
+    },
+    "oldPreparedStrike": {
+      "ticket": 4,
+      "clock": 562.0701493951874,
+      "committed": false
+    },
+    "held": {
+      "id": 229,
+      "clock": 563.3701493951862,
+      "base": 781,
+      "floor": 857,
+      "oldConsumerDrained": true,
+      "callbacksSettled": true
+    },
+    "replacement": {
+      "frame": 1,
+      "ticket": 3,
+      "clock": 563.3701493951862,
+      "approachEnd": 561.974525482951,
+      "terminalAge": 24.80442237854004,
+      "bodyId": 1,
+      "submittedBeforeActivation": true
+    },
+    "retry": {
+      "preparedTicket": 5,
+      "goTicket": 6,
+      "bodyId": 1,
+      "targetId": 3
+    },
+    "hits": [
+      {
+        "attackId": "attack-23",
+        "targetId": "plant-3",
+        "simulationTime": 564.9701493951848
+      },
+      {
+        "attackId": "attack-28",
+        "targetId": "structure-2",
+        "simulationTime": 574.620149395176
+      }
+    ],
+    "absenceFrame": 130,
+    "cropIdsRemaining": [
+      "plant-5"
+    ],
+    "centerHp": 580,
+    "workerSheltered": true,
+    "drained": true
+  },
+  "deterministicAuthority": [
+    {
+      "biome": "gran-canon",
+      "clock": 371.39999999997656,
+      "readyTicket": 3,
+      "approachEnd": 371.1571454988795,
+      "terminal": true,
+      "terminalKind": 26,
+      "lastPreparation": "cancelled",
+      "evidenceSha256": "7145969b4b2480a559352b4daebd4f3830a0b6544d74643cb7421286debfc537"
+    },
+    {
+      "biome": "gran-rio",
+      "clock": 393.0999999999568,
+      "readyTicket": 3,
+      "approachEnd": 392.8299075986818,
+      "terminal": true,
+      "terminalKind": 26,
+      "lastPreparation": "cancelled",
+      "evidenceSha256": "e7326a1e893b86939a91147586214574c22a003d766037b9cb3d0ba158a2860b"
+    },
+    {
+      "biome": "volcanes",
+      "clock": 395.69999999995446,
+      "readyTicket": 3,
+      "approachEnd": 395.4614865460502,
+      "terminal": true,
+      "terminalKind": 26,
+      "lastPreparation": "cancelled",
+      "evidenceSha256": "c0f6e6d39b280184472067b91af74c6f5db7826726455ef2af5323f0c024db8c"
+    }
+  ],
+  "deterministicHost": {
+    "test": "terminal Draw recovers the ordinary Desert crop with a paid gate arrived-approach",
+    "sample": "terminal pose checked with original animal rig and submitted picking clock"
+  },
+  "scope": "One explicit terminal device loss in Manglares before delivery of the retained READY. Three further biome controls stop at terminal Route26 selection. Physical picking and cadence were not measured."
+}

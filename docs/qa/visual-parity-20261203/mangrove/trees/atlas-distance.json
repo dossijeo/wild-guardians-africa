@@ -1,0 +1,437 @@
+{
+  "save": "../../saves/manglares.json.gz",
+  "scene": "Ordinary Continue, medium quality, Manglares. The same saved clock and camera were submitted twice per renderer. The reference uses the approved WebGL profile. The main panel shows WebGL, previous WebGPU, integrated WebGPU from left to right, day/dusk/night from top to bottom. Main panel crop is [430,0,400,144] on the original 832 by 512 framebuffer.",
+  "units": "Mean absolute error per display RGB8 channel. Rectangles are x,y,width,height. Stable changed pixels have identical display bytes in repeats for each version, and differ between the two WebGPU versions.",
+  "rule": "Blend around the transformed atlas center at the authored horizontal distance, scaled tree height and camera elevation. The existing geometric bound must additionally clear the far distance before the full 3D color pass can be bypassed. Suppression, original picking proxy, shadow layer and stage admission retain their existing owners.",
+  "cost": "Each qualifying tree carries a 4-float immutable vertex attribute shared by both opaque draws. Each sorted translucent draw has its own existing repacked streams. No additional draw or atlas. These image runs did not measure frame time.",
+  "main": {
+    "day": {
+      "stats": {
+        "canopy": {
+          "rect": [
+            0,
+            0,
+            832,
+            148
+          ],
+          "before": 4.9706774081774086,
+          "after": 3.926972344941095,
+          "stableChanged": 14511,
+          "amongChanged": [
+            15.164335102106447,
+            6.363471389520593
+          ]
+        },
+        "palms": {
+          "rect": [
+            470,
+            30,
+            340,
+            97
+          ],
+          "before": 7.324358196887002,
+          "after": 4.6451485748938754,
+          "stableChanged": 10271,
+          "amongChanged": [
+            14.871515269529095,
+            6.331645733943465
+          ]
+        },
+        "identifiedPalm": {
+          "rect": [
+            590,
+            14,
+            72,
+            93
+          ],
+          "before": 9.420698924731182,
+          "after": 4.852499004380725,
+          "stableChanged": 1963,
+          "amongChanged": [
+            22.359993207675327,
+            6.892341653931058
+          ]
+        },
+        "whole": {
+          "rect": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "before": 2.5548001802884617,
+          "after": 2.253104185446715,
+          "stableChanged": 14511,
+          "amongChanged": [
+            15.164335102106447,
+            6.363471389520593
+          ]
+        }
+      },
+      "records": [
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 100,
+          "elapsed": 533.5000000000095
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 100,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 217,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 100,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 215,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        }
+      ]
+    },
+    "dusk": {
+      "stats": {
+        "canopy": {
+          "rect": [
+            0,
+            0,
+            832,
+            148
+          ],
+          "before": 3.9133911555786556,
+          "after": 2.9700574974012475,
+          "stableChanged": 16125,
+          "amongChanged": [
+            12.11001550387597,
+            4.924237726098191
+          ]
+        },
+        "palms": {
+          "rect": [
+            470,
+            30,
+            340,
+            97
+          ],
+          "before": 5.896027895694361,
+          "after": 3.496159288457651,
+          "stableChanged": 11284,
+          "amongChanged": [
+            11.988538343377053,
+            4.995096301547915
+          ]
+        },
+        "identifiedPalm": {
+          "rect": [
+            590,
+            14,
+            72,
+            93
+          ],
+          "before": 8.054111907606531,
+          "after": 3.8288032656312225,
+          "stableChanged": 2209,
+          "amongChanged": [
+            17.956692319299833,
+            5.175343292590916
+          ]
+        },
+        "whole": {
+          "rect": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "before": 2.0457998422475963,
+          "after": 1.773116674178686,
+          "stableChanged": 16125,
+          "amongChanged": [
+            12.11001550387597,
+            4.924237726098191
+          ]
+        }
+      },
+      "records": [
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 300.3,
+          "elapsed": 533.5000000000095
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 214,
+            "cam": 48,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 300.3,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 212,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        }
+      ]
+    },
+    "night": {
+      "stats": {
+        "canopy": {
+          "rect": [
+            0,
+            0,
+            832,
+            148
+          ],
+          "before": 2.527048683298683,
+          "after": 1.808983562889813,
+          "stableChanged": 17105,
+          "amongChanged": [
+            8.40744421709052,
+            3.2587742375523727
+          ]
+        },
+        "palms": {
+          "rect": [
+            470,
+            30,
+            340,
+            97
+          ],
+          "before": 4.1397917930058625,
+          "after": 2.3128057408530425,
+          "stableChanged": 11991,
+          "amongChanged": [
+            8.413615767381092,
+            3.4039696438995914
+          ]
+        },
+        "identifiedPalm": {
+          "rect": [
+            590,
+            14,
+            72,
+            93
+          ],
+          "before": 6.118279569892473,
+          "after": 2.9190561529271206,
+          "stableChanged": 2342,
+          "amongChanged": [
+            12.774409336749217,
+            3.6589809279817818
+          ]
+        },
+        "whole": {
+          "rect": [
+            0,
+            0,
+            832,
+            512
+          ],
+          "before": 1.472591302333734,
+          "after": 1.2650263859675481,
+          "stableChanged": 17106,
+          "amongChanged": [
+            8.407128103199657,
+            3.2587785962040607
+          ]
+        }
+      },
+      "records": [
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 400,
+          "elapsed": 533.5000000000095
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 400,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 219,
+            "cam": 49,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        },
+        {
+          "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+          "position": [
+            76,
+            25.319999933242798,
+            37
+          ],
+          "clock": 400,
+          "elapsed": 533.5000000000095,
+          "draw": {
+            "seq": 236,
+            "cam": 47,
+            "clock": 533.5000000000095
+          },
+          "coverage": 170
+        }
+      ]
+    }
+  },
+  "upper": {
+    "metrics": {
+      "whole": {
+        "before": 5.752093975360577,
+        "after": 5.367249317658254,
+        "changedStable": 26363,
+        "amongChanged": [
+          16.864380634475086,
+          10.67114263677629
+        ]
+      },
+      "mid": {
+        "before": 9.336524439102565,
+        "after": 8.37019030448718,
+        "changedStable": 25793,
+        "amongChanged": [
+          16.90863154085734,
+          10.700254591038913
+        ]
+      }
+    },
+    "frames": [
+      {
+        "tag": "palm-upper",
+        "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+        "position": [
+          76,
+          75,
+          37
+        ],
+        "target": [
+          55,
+          4,
+          -66
+        ],
+        "errors": []
+      },
+      {
+        "tag": "palm-upper-before",
+        "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+        "position": [
+          76,
+          75,
+          37
+        ],
+        "target": [
+          55,
+          4,
+          -66
+        ],
+        "draw": {
+          "seq": 217,
+          "cam": 47,
+          "clock": 533.5000000000095
+        },
+        "coverage": 170,
+        "errors": []
+      },
+      {
+        "tag": "palm-upper",
+        "sha": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+        "position": [
+          76,
+          75,
+          37
+        ],
+        "target": [
+          55,
+          4,
+          -66
+        ],
+        "draw": {
+          "seq": 211,
+          "cam": 48,
+          "clock": 533.5000000000095
+        },
+        "coverage": 170,
+        "errors": []
+      }
+    ],
+    "description": "Same save and time 100, a second fixed camera with an elevated view. Left to right: approved WebGL, WebGPU with the previous blend (QA disabled only the new center stream), ordinary WebGPU. The two WebGPU submissions in each version verified the same target, clock and complete regional coverage."
+  },
+  "opaqueReference": {
+    "opaque": {
+      "pixels": 15822,
+      "before": 9.032528546749251,
+      "after": 8.539733704125059,
+      "changed": 1392
+    },
+    "opaqueCore": {
+      "pixels": 12341,
+      "before": 8.817680901061502,
+      "after": 8.366069740431623,
+      "changed": 969
+    },
+    "other": {
+      "pixels": 106188,
+      "before": 4.295896585929358,
+      "after": 3.1594279328486583,
+      "changed": 13171
+    },
+    "definition": "Exact repeated WebGL opaque impostor marker, inner upper band [1,1,830,147]. Core requires the four neighbors to be marked. The other pixels include terrain, water and 3D/partial vegetation. GL clock and camera matched the ordinary reference. The low-angle mask alone does not classify differences in the elevated view."
+  },
+  "remaining": "In the fully opaque billboard core the residual day RGB8 MAE is 8.37, with the largest signed blue difference near the top. Test the atmospheric contribution in this population. The elevated view also shows differences in the length and density of shadows."
+}

@@ -1,0 +1,392 @@
+{
+  "entry": "Continuar",
+  "save": "../saves/sabana-fases.json.gz",
+  "size": [
+    832,
+    512
+  ],
+  "progress": 0.75,
+  "age": 1,
+  "regions": {
+    "scene": [
+      0,
+      0,
+      832,
+      512
+    ],
+    "soil": [
+      310,
+      405,
+      100,
+      32
+    ],
+    "maize": [
+      236,
+      184,
+      345,
+      210
+    ],
+    "horizon": [
+      0,
+      0,
+      832,
+      170
+    ]
+  },
+  "cases": {
+    "day-reference": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 0,
+          "luma": 142.14906844262683,
+          "horizontalLumaDifference": 1.6783461346443362
+        },
+        "soil": {
+          "maeRGB": 0,
+          "luma": 92.05911518749991,
+          "horizontalLumaDifference": 3.4336222222222283
+        },
+        "maize": {
+          "maeRGB": 0,
+          "luma": 131.32325699378276,
+          "horizontalLumaDifference": 5.89745219545943
+        },
+        "horizon": {
+          "maeRGB": 0,
+          "luma": 168.94548855488208,
+          "horizontalLumaDifference": 0.297511880795511
+        }
+      },
+      "texture": null
+    },
+    "day-color": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 30.802581787109375,
+          "luma": 166.93874253764372,
+          "horizontalLumaDifference": 1.94889779914888
+        },
+        "soil": {
+          "maeRGB": 6.941458333333333,
+          "luma": 92.41162187499978,
+          "horizontalLumaDifference": 2.4099702651515247
+        },
+        "maize": {
+          "maeRGB": 25.260749942489074,
+          "luma": 133.58318852174804,
+          "horizontalLumaDifference": 7.321691638981039
+        },
+        "horizon": {
+          "maeRGB": 38.06924726621418,
+          "luma": 203.23500990392398,
+          "horizontalLumaDifference": 0.8876745706803283
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "day-mesa": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 31.144744090544872,
+          "luma": 168.61152229797264,
+          "horizontalLumaDifference": 1.7228860409133182
+        },
+        "soil": {
+          "maeRGB": 6.941458333333333,
+          "luma": 92.41162187499978,
+          "horizontalLumaDifference": 2.4099702651515247
+        },
+        "maize": {
+          "maeRGB": 25.193388543823325,
+          "luma": 133.51951882954646,
+          "horizontalLumaDifference": 7.3200783665558
+        },
+        "horizon": {
+          "maeRGB": 39.17548783936652,
+          "luma": 208.3609039720969,
+          "horizontalLumaDifference": 0.2131304141006151
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "day-display": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 4.923226380959536,
+          "luma": 142.73350851613665,
+          "horizontalLumaDifference": 1.688633770963296
+        },
+        "soil": {
+          "maeRGB": 6.942083333333334,
+          "luma": 92.42764324999976,
+          "horizontalLumaDifference": 2.4097726010101086
+        },
+        "maize": {
+          "maeRGB": 16.88472049689441,
+          "luma": 125.86584465425202,
+          "horizontalLumaDifference": 6.806463496677821
+        },
+        "horizon": {
+          "maeRGB": 0.04783653846153846,
+          "luma": 168.90640924775641,
+          "horizontalLumaDifference": 0.29760619522886594
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "day-crop-height": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 3.1572899451622596,
+          "luma": 143.36201997243808,
+          "horizontalLumaDifference": 1.5561013918645503
+        },
+        "soil": {
+          "maeRGB": 6.8234375,
+          "luma": 92.67945974999975,
+          "horizontalLumaDifference": 2.39610208333334
+        },
+        "maize": {
+          "maeRGB": 6.552242926155969,
+          "luma": 129.4723279641236,
+          "horizontalLumaDifference": 6.036661993355666
+        },
+        "horizon": {
+          "maeRGB": 0.04783653846153846,
+          "luma": 168.90640924775641,
+          "horizontalLumaDifference": 0.29760619522886594
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-reference": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 0,
+          "luma": 43.71877456759007,
+          "horizontalLumaDifference": 1.4968980224303639
+        },
+        "soil": {
+          "maeRGB": 0,
+          "luma": 93.40296125000015,
+          "horizontalLumaDifference": 3.646169002525286
+        },
+        "maize": {
+          "maeRGB": 0,
+          "luma": 86.61849026363275,
+          "horizontalLumaDifference": 5.11421835548154
+        },
+        "horizon": {
+          "maeRGB": 0,
+          "luma": 40.921097526875236,
+          "horizontalLumaDifference": 0.5903470814751921
+        }
+      },
+      "texture": null
+    },
+    "night-color": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 44.83305945763221,
+          "luma": 84.76224352232788,
+          "horizontalLumaDifference": 1.772327574551414
+        },
+        "soil": {
+          "maeRGB": 5.4446875,
+          "luma": 93.47091750000081,
+          "horizontalLumaDifference": 2.566274936868699
+        },
+        "maize": {
+          "maeRGB": 32.88335403726708,
+          "luma": 101.00592870393322,
+          "horizontalLumaDifference": 6.191595304540501
+        },
+        "horizon": {
+          "maeRGB": 56.47115384615385,
+          "luma": 96.37621080744833,
+          "horizontalLumaDifference": 1.0801318185036322
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-mesa": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 47.21386170998598,
+          "luma": 87.63591331798752,
+          "horizontalLumaDifference": 1.6065062965352634
+        },
+        "soil": {
+          "maeRGB": 5.4446875,
+          "luma": 93.47091750000081,
+          "horizontalLumaDifference": 2.566274936868699
+        },
+        "maize": {
+          "maeRGB": 32.88335403726708,
+          "luma": 101.00592870393322,
+          "horizontalLumaDifference": 6.191595304540501
+        },
+        "horizon": {
+          "maeRGB": 63.50748256033182,
+          "luma": 104.90581739827569,
+          "horizontalLumaDifference": 0.5828316075600065
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-display": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 6.667093912760417,
+          "luma": 46.74220546311324,
+          "horizontalLumaDifference": 1.5321701141306268
+        },
+        "soil": {
+          "maeRGB": 5.4425,
+          "luma": 93.48727231250079,
+          "horizontalLumaDifference": 2.568436047979811
+        },
+        "maize": {
+          "maeRGB": 14.856241085806303,
+          "luma": 80.96064411041975,
+          "horizontalLumaDifference": 5.670831209856133
+        },
+        "horizon": {
+          "maeRGB": 0.000704656862745098,
+          "luma": 40.92106919825529,
+          "horizontalLumaDifference": 0.5903590811920473
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    },
+    "night-crop-height": {
+      "metrics": {
+        "scene": {
+          "maeRGB": 5.380411783854167,
+          "luma": 47.16218673283262,
+          "horizontalLumaDifference": 1.4512218834600374
+        },
+        "soil": {
+          "maeRGB": 5.244791666666667,
+          "luma": 93.80635881250082,
+          "horizontalLumaDifference": 2.5492084595959716
+        },
+        "maize": {
+          "maeRGB": 7.35363239015413,
+          "luma": 83.32454541338977,
+          "horizontalLumaDifference": 5.20303522148405
+        },
+        "horizon": {
+          "maeRGB": 0.000704656862745098,
+          "luma": 40.92106919825529,
+          "horizontalLumaDifference": 0.5903590811920473
+        }
+      },
+      "texture": {
+        "source": [
+          1024,
+          1024
+        ],
+        "gpu": [
+          1024,
+          1024
+        ],
+        "ground": true,
+        "bitmap": true,
+        "ready": true,
+        "textureVersion": 1
+      }
+    }
+  }
+}

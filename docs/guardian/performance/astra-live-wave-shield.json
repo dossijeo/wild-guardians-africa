@@ -1,0 +1,150 @@
+{
+  "command": "node tools/guardian/audit-astra-motion.mjs --wave-shield --rejoin",
+  "fixture": "gran-rio712-pressure-center-strike",
+  "scope": "Independent viewer. Manual pause to inspect the initial effect, resume before deliberate device loss. The simulation runs while detached. Effect and frame status are separate readings, not pixel tests.",
+  "cast": 451.9999999999021,
+  "active": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 3,
+      "ready": 3,
+      "visible": 3,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 2,
+        "sequence": 50,
+        "elapsed": 452.04999999990207,
+        "count": 3,
+        "requestedPrograms": 3
+      },
+      "programs": 3,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 3,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [
+      {
+        "id": "attack-28",
+        "family": "combat",
+        "time": 0.7002161987315216,
+        "visible": true,
+        "sprites": 0,
+        "fragments": 0,
+        "geometryVertices": 102
+      },
+      {
+        "id": "spell-25",
+        "family": "shield",
+        "time": 0.05000000000000071,
+        "visible": true,
+        "sprites": 10,
+        "fragments": 0,
+        "geometryVertices": 0
+      }
+    ],
+    "draw": {
+      "revision": 797,
+      "generation": 108,
+      "elapsed": 452.04999999990207,
+      "epoch": 451.9999999999021,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 590,
+      "generation": 108,
+      "elapsed": 452.04999999990207,
+      "epoch": 0,
+      "sequence": 2
+    },
+    "observedBindings": 16,
+    "bindings": 35,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "absorbed": [
+    452.74999999990143,
+    454.39999999989993,
+    457.66999999989696,
+    458.89999999989584,
+    461.8199999998932,
+    462.71999999989237,
+    463.4499999998917,
+    466.7699999998887
+  ],
+  "replacement": {
+    "loss": [
+      "Error: WebGPU device lost: Device was destroyed.\n    at http://127.0.0.1:5374/src/rendering/webgpu-world-surface.js:211:833"
+    ],
+    "lost": 452.04999999990207,
+    "at": 454.4499999998999,
+    "sequence": 367
+  },
+  "final": {
+    "actors": {
+      "closed": false,
+      "lastHistoricalStartRejection": null,
+      "motionPool": null,
+      "phasePool": null,
+      "count": 0,
+      "ready": 0,
+      "visible": 0,
+      "pending": 0,
+      "observation": {
+        "closed": false,
+        "serial": 25,
+        "sequence": 842,
+        "elapsed": 489.2999999998682,
+        "count": 0,
+        "requestedPrograms": 0
+      },
+      "programs": 0,
+      "physical": 0,
+      "physicalApplied": 0,
+      "bakedWalking": 0,
+      "provisionalFalling": 0,
+      "fallsReady": false,
+      "fallLoadError": null,
+      "provisionalImpacts": 0,
+      "historicalPhysical": {
+        "starts": 0,
+        "samples": 0,
+        "finishes": 0,
+        "active": 0
+      }
+    },
+    "effects": [],
+    "draw": {
+      "revision": 931,
+      "generation": 96,
+      "elapsed": 489.2999999998682,
+      "epoch": 454.4499999998999,
+      "sequence": null
+    },
+    "motion": {
+      "revision": 927,
+      "generation": 96,
+      "elapsed": 489.2999999998682,
+      "epoch": 0,
+      "sequence": 24
+    },
+    "observedBindings": 0,
+    "bindings": 19,
+    "vendor": "nvidia",
+    "gpuErrors": 0
+  },
+  "errors": []
+}

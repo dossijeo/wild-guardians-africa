@@ -1,0 +1,189 @@
+{
+  "source": "d57867fb6a7438a106fa7986c29a3868c0362954",
+  "files": [
+    {
+      "path": "src/app/webgpu-native-startup.js",
+      "sha256": "e533374278adcf8a05d7e2aa16aa295fe1cd63af51e9190000ed2a2d93c0ceb4"
+    },
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "06bafd76160067de4c1408db14b11b4e66163cf8f960667a0a836daa89ba0a20"
+    },
+    {
+      "path": "src/simulation/native-civil-farm-gate-checkpoint.js",
+      "sha256": "4d2e7be23e12d80d13f6758e7de45300a689f1ded5711ebdace51cd0d48e50e9"
+    },
+    {
+      "path": "src/world/wild-engine/spatial-intent-bridge.js",
+      "sha256": "7c984911dd44f2ce572658aa9a4d0c445b28bb74fe9fb48fbec281f9cf50c491"
+    }
+  ],
+  "environment": "Public Continue in Edge on NVIDIA using the ordinary hosted WebGPU configuration. A controlled clock adds two ordinary 50 ms steps before GPUDevice.destroy. The parked gate is also checked in the authority projection.",
+  "input": {
+    "path": ".cache/home-gate-removal/stationary62z4-paid.save.json",
+    "sha256": "9b60fdb14126dffd63fb36c5b5d572492d97cf33a89710b2f680baed2d93046f"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "641b05e0b97f8ef59671bdac15ddc4fd5049dcc37342346a18196c70dc75bcbe"
+  },
+  "pthread": {
+    "path": "public/wild-engine/spatial-threaded.wasm",
+    "sha256": "f2d5530d08024286c65d655c89467c06c3b4a06a0bb63c2238a3320c366537d4"
+  },
+  "harness": [
+    {
+      "path": ".cache/home-gate-removal/savanna-parked-motor-menu.mjs",
+      "sha256": "f6832711da66ca5976050147cb5068cdfa6388cddd84e22119239ef33d07eee1"
+    },
+    {
+      "path": ".cache/home-gate-removal/run-savanna-parked-motor-menu.mjs",
+      "sha256": "68e1b20a41b171610294b2367e0f5672af86092e5c1ace8d7ffb58c50bf05f54"
+    }
+  ],
+  "cpu": {
+    "priorRaid": {
+      "path": ".cache/home-gate-removal/stationary62z4-empalizada.json",
+      "sha256": "1373c91ba433ff07d7aa33be9d198568db166f4bd565064383198d13d7fe1e04"
+    },
+    "priorCheckpoint": {
+      "path": ".cache/home-gate-removal/stationary-motor-baseline.tap",
+      "sha256": "a02d8747b15e5ab885fae02ef62ba02cb701687ab1854d811d49eb69bcdcac8f"
+    },
+    "tests": {
+      "path": ".cache/home-gate-removal/stationary-motor-final.tap",
+      "sha256": "f9eebde0020fd07dcbf71825da02d16a7c6742cf89c24f3ba6091738cc8f0425"
+    },
+    "startupBefore": {
+      "path": ".cache/home-gate-removal/stationary-motor-startup-before.tap",
+      "sha256": "60c2074ac79a15b0622e5f9d2345d6264e79e0c8c961dc3e945809f692bffa72"
+    },
+    "startupAfter": {
+      "path": ".cache/home-gate-removal/stationary-motor-startup-after.tap",
+      "sha256": "f90b9582bf02bfca3a948f69a46ca8c5d849212ee536006c637e1624d50d3d4e"
+    }
+  },
+  "hardware": {
+    "raw": {
+      "path": ".cache/home-gate-removal/stationary62z4-paid-nvidia.json",
+      "sha256": "f8c82caf9cd4efa63cc619de5621d297427d7b07a84ae4f4360e98ce627eb462"
+    },
+    "startupBefore": {
+      "raw": {
+        "path": ".cache/home-gate-removal/stationary62z4-paid-nvidia-startup-before.json",
+        "sha256": "69feecc45e3689e46ac605fca63b2db0edea4f38d076b60b7579414104afe37f"
+      },
+      "frame": 76,
+      "at": 600.9999999999891,
+      "gateIds": [
+        32
+      ],
+      "timeout": true
+    },
+    "cold": {
+      "frame": 81,
+      "at": 600.9999999999891,
+      "gates": [
+        {
+          "id": "structure-32",
+          "opening": 0.2648195788242447
+        },
+        {
+          "id": "structure-33",
+          "opening": 0
+        }
+      ],
+      "programGateIds": [
+        32
+      ]
+    },
+    "replacement": {
+      "hold": 49,
+      "base": 1,
+      "authorityFloor": 47,
+      "frame": 1,
+      "at": 601.099999999989,
+      "age": 0.09999999403953552,
+      "body": 1,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "6702f454-1219-4458-9c15-8be2c937d408/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 600.9999999999891
+      },
+      "oldConsumerDrained": true,
+      "oldCallbacksSettled": true,
+      "motor": {
+        "id": 32,
+        "model": 1,
+        "opening": 0.43148624549075976,
+        "elapsed": 601.0999999940286
+      },
+      "parked": {
+        "id": 33,
+        "opening": 0,
+        "projection": [
+          {
+            "at": 600.9999999999891,
+            "opening": 0
+          }
+        ]
+      }
+    },
+    "crossings": [
+      {
+        "leg": "farm",
+        "gate": 32,
+        "body": 1,
+        "from": 17,
+        "to": 17,
+        "x": 64,
+        "z": 5.551103685208268e-17
+      },
+      {
+        "leg": "home",
+        "gate": 32,
+        "body": 1,
+        "from": 78,
+        "to": 79,
+        "x": 64,
+        "z": 5.551103685208282e-17
+      },
+      {
+        "leg": "returnFarm",
+        "gate": 32,
+        "body": 3,
+        "from": 348,
+        "to": 348,
+        "x": 64,
+        "z": 5.5511036852082925e-17
+      }
+    ],
+    "hits": [
+      {
+        "attackId": "attack-66",
+        "targetId": "plant-5",
+        "simulationTime": 678.2999999999188
+      },
+      {
+        "attackId": "attack-70",
+        "targetId": "plant-7",
+        "simulationTime": 683.2999999999142
+      }
+    ],
+    "audioRequestCancellations": [],
+    "terminal": {
+      "raidEndedAt": 703.7399999998956,
+      "goneAt": 703.7399999998956,
+      "absenceFrame": 335,
+      "idleFrame": 444,
+      "worker": "worker-21",
+      "hits": 0,
+      "parkedOpening": 0,
+      "publicMenuDrain": {
+        "disposed": true
+      }
+    }
+  }
+}

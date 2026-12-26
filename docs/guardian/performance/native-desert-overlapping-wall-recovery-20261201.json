@@ -1,0 +1,146 @@
+{
+  "baseline": "b1ee7b30e12e814e3927e9ae6241133d2a0dbf5b",
+  "scope": "Two paid wall repairs in Desert, both still animating at the loss of Draw. The physical run holds Game time across both committed additions. CPU runs cover distinct ages and the first wall already settled.",
+  "deterministic": {
+    "retirementOrders": 2,
+    "requiresEachWallClockAtBothFences": true,
+    "invalidSetRejected": true,
+    "earlierSettledWallKeepsObstacle": true,
+    "distinctAges": {
+      "structure-900013": 0.05999999865889549,
+      "structure-749": 0.019999999552965164
+    },
+    "regressionBaseline": {
+      "passed": 1,
+      "failed": 2,
+      "sha256": "232c5158961b98b420ad613a3c2f92d303d5e026e661911ff01cb60038ca4149"
+    }
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "heldAt": 15.749999999999877,
+    "firstFrame": 1,
+    "worldTicket": 24,
+    "retiredFloor": 286,
+    "workers": [
+      {
+        "entityId": "worker-900011",
+        "bodyId": 1,
+        "ticket": 14,
+        "age": 0
+      },
+      {
+        "entityId": "worker-900012",
+        "bodyId": 2,
+        "ticket": 16,
+        "age": 0
+      }
+    ],
+    "walls": [
+      {
+        "entityId": "structure-749",
+        "nativeId": 115,
+        "ticket": 20,
+        "origin": 15.749999999999877,
+        "age": 0,
+        "paymentId": "repair:task-1000000",
+        "coins": 10
+      },
+      {
+        "entityId": "structure-900013",
+        "nativeId": 116,
+        "ticket": 24,
+        "origin": 15.749999999999877,
+        "age": 0,
+        "paymentId": "repair:task-1000001",
+        "coins": 10
+      }
+    ],
+    "obstacleCount": 116,
+    "resumedAt": 16.199999999999875,
+    "successorTicket": 26,
+    "balance": {
+      "n": "99980",
+      "d": "1"
+    },
+    "drained": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "raw": "native-desert-overlapping-wall-loss-20261201-r2-extended.json",
+    "rawSha256": "537b613e83b612077e86d4592c45fd2aaa600bad70e773a28d03981335db5e8c"
+  },
+  "regression": {
+    "passed": 324,
+    "failed": 0,
+    "skipped": 0,
+    "aggregate": {
+      "passed": 323,
+      "failed": 1,
+      "sha256": "c1c6368402d97cea40e6189e9144fd1d630aaad603180709edb2db7922c231bb"
+    },
+    "focusedRerun": {
+      "name": "terminal Draw recovery requires both civil clocks and both Home18 gate motors",
+      "passed": 1,
+      "sha256": "b26e084c73822d07832c8db3e619884c86c74fc78b78f4ebef7e23dfe180fa08",
+      "adjustment": "The test extracts a Surface function; its dependency list now supplies the shared wall-repair normalizer."
+    }
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 83,
+    "sha256": "6ba7720636cf73b555162f913fd6f46c3d03fe09918217301fd0529838e87480"
+  },
+  "nextCut": {
+    "cut": {
+      "at": 15.539999999999882,
+      "workers": [
+        [
+          "worker-900011",
+          "native-idle",
+          "rest"
+        ],
+        [
+          "worker-900012",
+          "native-idle-stroll",
+          "walk"
+        ]
+      ],
+      "active": [
+        "structure-749",
+        "structure-900013"
+      ]
+    },
+    "error": "Error: Native intent production failed: Native resource preparer closed\n    at file:///C:/Users/Gabriel/source/repos/wild-guardians-africa/src/simulation/native-intent-production.js:307:27\n    at async file:///C:/Users/Gabriel/source/repos/wild-guardians-africa/.cache/task-cold/probe-wall-repair-stroll-cut.mjs:28:3",
+    "sha256": "84228357d2d04149d316eca976cccafda1d5ef689abf4bd1575350ad49f0d1e1",
+    "privatePrototype": {
+      "walls": [
+        [
+          "structure-900013",
+          0.23999999463558197
+        ],
+        [
+          "structure-749",
+          0.19999998807907104
+        ]
+      ],
+      "stroll": {
+        "bodyId": 2,
+        "age": 0,
+        "ticket": 31
+      },
+      "resumedAt": 15.63999999999988,
+      "sha256": "0e68b27fd42bf460632e6aba714731f5c50a32e0db7dccdf3575768a08213799"
+    }
+  },
+  "evidence": {
+    "harnessSha256": "eeb9eee7c219aa4f3b154f5d16fe5bba35e4972c7c79993d16cb4e620874e675",
+    "archiveSha256": "1578e040ac6ed45fe1e27d0f6baeeaf8284ab36f74fd4ff2b7ae8b95353224f7",
+    "initialAttempt": {
+      "outcome": "The test latch armed on the second preparation rather than its commit; Idle20 exhausted the preparation deadline before the second addition.",
+      "sha256": "0e5681050d91deb6600167fd872946131fb2f04ff7556f17ecf7a503f4f6404b"
+    }
+  }
+}

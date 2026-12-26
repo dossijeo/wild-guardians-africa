@@ -10,7 +10,8 @@ function fixture(queued){
  const mesh=new THREE.SkinnedMesh(geometry,material),bone=new THREE.Bone();bone.name='rootBone';mesh.add(bone);mesh.bind(new THREE.Skeleton([bone]));const source=new THREE.Group();source.add(mesh);
  const clip=new THREE.AnimationClip('idle',1,[new THREE.NumberKeyframeTrack('rootBone.rotation[z]',[0,1],[0,.2])]);let clock=0,frames=0;
  const queue=new LoadingSyncQueue({now:()=>clock,nextFrame:()=>{frames++;return Promise.resolve();}});const state={workers:Array.from({length:36},(_,i)=>({id:'w'+i,profile:'olderFemale'}))};
- const world={state,objects:new Map(state.workers.map(w=>[w.id,new THREE.Group()])),mixers:new Map(),workerLibraries:{olderFemale:{url:'borrowed.glb'}},assets:{model:async()=>({scene:source,animations:[clip]})},loadingProgress:queued?{ready:false}:null,loadingActorPreparation:()=>queue,loadReady:p=>Promise.resolve(p),updateActor(entity){const rig=this.mixers.get(entity.id);rig.mixer.clipAction(rig.clips[0]).play();rig.mixer.setTime(.4);clock+=7;}};
+ const recovery=clip.clone();recovery.name='Worker_GetUp';
+ const world={state,workerRecoveries:new Map([['olderFemale',recovery]]),objects:new Map(state.workers.map(w=>[w.id,new THREE.Group()])),mixers:new Map(),workerLibraries:{olderFemale:{url:'borrowed.glb'}},assets:{model:async()=>({scene:source,animations:[clip]})},loadingProgress:queued?{ready:false}:null,loadingActorPreparation:()=>queue,loadReady:p=>Promise.resolve(p),updateActor(entity){const rig=this.mixers.get(entity.id);rig.mixer.clipAction(rig.clips[0]).play();rig.mixer.setTime(.4);clock+=7;}};
  return {world,queue,source,geometry,material,getFrames:()=>frames};
 }
 test('36 queued native SkeletonUtils clones preserve rig, borrowed material/UV and posed bounds against direct path',async()=>{

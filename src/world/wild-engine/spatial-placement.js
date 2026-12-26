@@ -1,5 +1,6 @@
 import {fluidAt,footprintFluidSample,FLUID_PLACEMENT_REASON} from '../fluid-placement.js';
 import {containsPoint,footprintDistance,footprintsOverlap} from '../footprints.js';
+import {wallBlocksVillageEntry} from '../gate-passages.js';
 import {centerFootprint} from '../centers.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -55,6 +56,7 @@ export function createSpatialPlacement(session,state,propsAt){
     const half=1.09*(wall.baseScaleX??1)*scale,depth=.22*scale;
     if(![wall.x,wall.z,wall.yaw??0,half].every(Number.isFinite)||half<=0)
       return {valid:false,reason:'Trazado de muralla inválido'};
+    if(wallBlocksVillageEntry(wall,state.villages))return {valid:false,reason:'La entrada del poblado debe quedar libre'};
     const c=Math.cos(wall.yaw??0),s=Math.sin(wall.yaw??0),points=[];
     const steps=Math.max(1,Math.ceil(half*2/.35));
     for(let i=0;i<=steps;i++)for(const dz of [-depth,0,depth]){

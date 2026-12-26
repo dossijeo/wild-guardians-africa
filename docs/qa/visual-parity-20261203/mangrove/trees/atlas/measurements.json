@@ -1,0 +1,136 @@
+{
+  "canvas": [
+    832,
+    512
+  ],
+  "measures": "MAE in RGB8; luma is Rec.709 weighted display RGB8. Common = marker RGB r,b>245 and g<10 in both APIs. Core additionally requires all four adjacent pixels in both masks.",
+  "reference": "../../../scenes/manglares-gl-{day,twilight,night}.png",
+  "before": "../after-{day,twilight,night}.png",
+  "after": "after-{day,twilight,night}.png",
+  "rows": [
+    {
+      "phase": "day",
+      "clock": 100,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        213,
+        215
+      ],
+      "regions": 170,
+      "fullBefore": 20.951499743339344,
+      "fullAfter": 19.436920166015625,
+      "masked": {
+        "gl": 16690,
+        "gpu": 19465,
+        "common": {
+          "pixels": 13840,
+          "maeBefore": 57.81377649325651,
+          "maeAfter": 24.896459537572326,
+          "lumaGl": 124.71190101156036,
+          "lumaBefore": 58.7887901878613,
+          "lumaAfter": 120.36853073699444
+        },
+        "gpuOnly": {
+          "pixels": 5625,
+          "maeBefore": 72.22879999999995,
+          "maeAfter": 41.91875555555578,
+          "lumaGl": 127.71429500444387,
+          "lumaBefore": 55.025548942222144,
+          "lumaAfter": 116.05024522666643
+        },
+        "glOnly": {
+          "pixels": 2850,
+          "maeBefore": 42.678596491227964,
+          "maeAfter": 41.61345029239758,
+          "lumaGl": 130.24808554385973,
+          "lumaBefore": 109.80201382456124,
+          "lumaAfter": 111.59003985964878
+        },
+        "other": {
+          "pixels": 403669,
+          "maeBefore": 18.81972606267015,
+          "maeAfter": 18.77988814265832,
+          "lumaGl": 101.39629048655476,
+          "lumaBefore": 92.81096579226073,
+          "lumaAfter": 92.87171821516144
+        },
+        "core": {
+          "pixels": 9666,
+          "maeBefore": 56.82216014897586,
+          "maeAfter": 24.530346920477424,
+          "lumaGl": 125.11452172563678,
+          "lumaBefore": 60.08844140285538,
+          "lumaAfter": 121.59992863645745
+        }
+      }
+    },
+    {
+      "phase": "twilight",
+      "clock": 300.3,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        211,
+        213
+      ],
+      "regions": 170,
+      "fullBefore": 16.95525888296274,
+      "fullAfter": 15.362285907451923
+    },
+    {
+      "phase": "night",
+      "clock": 400,
+      "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "capture": [
+        214,
+        216
+      ],
+      "regions": 170,
+      "fullBefore": 11.196477645482773,
+      "fullAfter": 10.070849296374199,
+      "masked": {
+        "gl": 19429,
+        "gpu": 22916,
+        "common": {
+          "pixels": 16881,
+          "maeBefore": 38.11604762751006,
+          "maeAfter": 15.38931342929951,
+          "lumaGl": 64.41894008648785,
+          "lumaBefore": 17.089338036846208,
+          "lumaAfter": 64.62033412712495
+        },
+        "gpuOnly": {
+          "pixels": 6035,
+          "maeBefore": 34.53791770229224,
+          "maeAfter": 20.36255178127566,
+          "lumaGl": 55.79302372825193,
+          "lumaBefore": 16.146759966859968,
+          "lumaAfter": 62.29781222866624
+        },
+        "glOnly": {
+          "pixels": 2548,
+          "maeBefore": 26.809916274202024,
+          "maeAfter": 26.000000000000057,
+          "lumaGl": 64.27039285714285,
+          "lumaBefore": 42.24420604395603,
+          "lumaAfter": 43.88367425431706
+        },
+        "other": {
+          "pixels": 400520,
+          "maeBefore": 9.610844235877606,
+          "maeAfter": 9.590276806868468,
+          "lumaGl": 43.452285275641124,
+          "lumaBefore": 39.785148140916235,
+          "lumaAfter": 39.83530187705911
+        },
+        "core": {
+          "pixels": 12875,
+          "maeBefore": 37.645721682847984,
+          "maeAfter": 15.412841423948406,
+          "lumaGl": 64.9008845048545,
+          "lumaBefore": 17.748185460194104,
+          "lumaAfter": 65.7288252271843
+        }
+      }
+    }
+  ]
+}

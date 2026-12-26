@@ -18,10 +18,11 @@ export function patchVolcanicCharcoal(source){
 }
 
 // Dry mapped ground keeps its color and microgeometry; avoid a glossy turf response.
+export const DRY_GROUND_MIN_ROUGHNESS=.86;
 export function patchDryGroundRoughness(source){
  const anchor='rough=baseRough;';
  if(!source.includes(anchor))throw Error('Dry ground roughness: shader anchor missing');
- return source.replace(anchor,'if(!moss&&!rock)baseRough=max(baseRough,.86);rough=baseRough;');
+ return source.replace(anchor,`if(!moss&&!rock)baseRough=max(baseRough,${DRY_GROUND_MIN_ROUGHNESS});rough=baseRough;`);
 }
 
 const nightBiomes=new Set(['sabana','gran-rio','manglares','volcanes','gran-canon']);

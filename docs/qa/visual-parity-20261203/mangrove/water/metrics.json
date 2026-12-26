@@ -1,0 +1,263 @@
+{
+  "rects": {
+    "shoreline": [
+      250,
+      250,
+      367,
+      262
+    ],
+    "pondInterior": [
+      411,
+      419,
+      52,
+      72
+    ],
+    "bareBank": [
+      45,
+      107,
+      255,
+      118
+    ],
+    "frame": [
+      0,
+      0,
+      832,
+      512
+    ]
+  },
+  "phase": {
+    "day": {
+      "time": 100,
+      "elapsed": 533.5000000000095,
+      "camera": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        92,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "areas": {
+        "shoreline": {
+          "before": {
+            "rgb8": 28.3589,
+            "linearY": 0.09074
+          },
+          "after": {
+            "rgb8": 12.3067,
+            "linearY": 0.02561
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 34.2755,
+            "linearY": 0.13165
+          },
+          "after": {
+            "rgb8": 7.7267,
+            "linearY": 0.01821
+          }
+        },
+        "bareBank": {
+          "before": {
+            "rgb8": 14.053,
+            "linearY": 0.02171
+          },
+          "after": {
+            "rgb8": 14.053,
+            "linearY": 0.02171
+          }
+        },
+        "frame": {
+          "before": {
+            "rgb8": 25.7479,
+            "linearY": 0.06463
+          },
+          "after": {
+            "rgb8": 22.008,
+            "linearY": 0.04956
+          }
+        }
+      }
+    },
+    "twilight": {
+      "time": 300.3,
+      "elapsed": 533.5000000000095,
+      "camera": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        92,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "areas": {
+        "shoreline": {
+          "before": {
+            "rgb8": 22.8667,
+            "linearY": 0.05609
+          },
+          "after": {
+            "rgb8": 10.1062,
+            "linearY": 0.01586
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 27.9531,
+            "linearY": 0.0811
+          },
+          "after": {
+            "rgb8": 5.644,
+            "linearY": 0.01015
+          }
+        },
+        "bareBank": {
+          "before": {
+            "rgb8": 13.0981,
+            "linearY": 0.01807
+          },
+          "after": {
+            "rgb8": 13.0981,
+            "linearY": 0.01807
+          }
+        },
+        "frame": {
+          "before": {
+            "rgb8": 22.0701,
+            "linearY": 0.04214
+          },
+          "after": {
+            "rgb8": 19.129,
+            "linearY": 0.0329
+          }
+        }
+      }
+    },
+    "night": {
+      "time": 400,
+      "elapsed": 533.5000000000095,
+      "camera": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ],
+      "target": [
+        92,
+        3.3399999141693115,
+        7.8790812492370605
+      ],
+      "areas": {
+        "shoreline": {
+          "before": {
+            "rgb8": 15.262,
+            "linearY": 0.0215
+          },
+          "after": {
+            "rgb8": 7.3556,
+            "linearY": 0.00712
+          }
+        },
+        "pondInterior": {
+          "before": {
+            "rgb8": 17.6646,
+            "linearY": 0.02929
+          },
+          "after": {
+            "rgb8": 2.998,
+            "linearY": 0.00273
+          }
+        },
+        "bareBank": {
+          "before": {
+            "rgb8": 12.714,
+            "linearY": 0.01324
+          },
+          "after": {
+            "rgb8": 12.714,
+            "linearY": 0.01324
+          }
+        },
+        "frame": {
+          "before": {
+            "rgb8": 16.4734,
+            "linearY": 0.01922
+          },
+          "after": {
+            "rgb8": 14.6831,
+            "linearY": 0.01598
+          }
+        }
+      }
+    }
+  },
+  "motion": {
+    "origin": {
+      "sequence": 48,
+      "cameraVersion": 46,
+      "position": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ]
+    },
+    "seam": {
+      "sequence": 49,
+      "cameraVersion": 62,
+      "position": [
+        77,
+        10.339999914169312,
+        15.87908124923706
+      ]
+    },
+    "neighbor": {
+      "sequence": 53,
+      "cameraVersion": 78,
+      "position": [
+        69,
+        10.339999914169312,
+        15.87908124923706
+      ]
+    },
+    "return": {
+      "sequence": 58,
+      "cameraVersion": 89,
+      "position": [
+        97,
+        10.339999914169312,
+        15.87908124923706
+      ]
+    }
+  },
+  "save": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+  "resumed": {
+    "cold": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 533.5
+    },
+    "moving": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 534.3499755859375
+    },
+    "settled": {
+      "closed": false,
+      "installed": true,
+      "pending": 0,
+      "ready": 1,
+      "readyTime": 533.5,
+      "clock": 534.6499633789062
+    }
+  }
+}
