@@ -11,6 +11,7 @@ namespace wild::physics::terrain_detail {
 struct TerrainHull {
     std::array<std::uint8_t, 96> indices{};
     std::size_t count = 0;
+    double radiusBound = 0;
 };
 // Preserve the first occurrence and the comparison semantics of Point's xyz doubles.
 inline bool distinctHull(const CollisionVolume &volume, TerrainHull &out) noexcept {
@@ -25,6 +26,11 @@ inline bool distinctHull(const CollisionVolume &volume, TerrainHull &out) noexce
     std::array<std::uint8_t, 256> table{};
     for (std::size_t i = 0; i < volume.hull.size(); ++i) {
         const auto &p = volume.hull[i];
+        const double radius = std::hypot(p[0], p[1], p[2]);
+        if (!std::isfinite(radius))
+            return false;
+        if (radius > result.radiusBound)
+            result.radiusBound = radius;
         std::uint64_t hash = UINT64_C(14695981039346656037);
         for (double value : p) {
             if (!std::isfinite(value))

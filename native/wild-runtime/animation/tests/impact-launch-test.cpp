@@ -27,6 +27,8 @@
 #include "hip-chain-check.h"
 #include "distinct-hull-check.h"
 #include "terrain-hull-check.h"
+#include "box-model-check.h"
+#include "box-benchmark.h"
 #include "prepared-terrain-check.h"
 #include "terrain-benchmark.h"
 #include "exit-transaction-check.h"
@@ -96,6 +98,9 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
         auto prepared = std::make_unique<motion::ImpactLaunch>(asset, colliders);
         require(prepared->prepare(pose, hit, 0.), "terrain support test launch");
         animation::checkTerrainHull(asset, prepared->fitted(), terrain);
+        animation::checkBoxModel(asset, *prepared, terrain);
+        if (std::getenv("WG_TERRAIN_BENCH"))
+            animation::benchmarkBox(asset, *prepared, terrain);
     }
     animation::checkPreparedTerrain(asset, colliders, support, pose, hit, terrain);
     animation::benchmarkTerrain(asset, colliders, pose, hit, terrain);

@@ -1,6 +1,7 @@
 #include "terrain-contact.h"
 #include "terrain-hull.h"
 #include "box-support.h"
+#include "box-filter.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -38,6 +39,12 @@ struct GroundContacts {
                                        SolverStep::Contact))
                 return false;
             if (terrain && boxes) {
+                bool candidate = false;
+                if (!box_detail::mayTouch(next[i], fit.launch.parts[i], fit.volumes[i], (*hulls)[i],
+                                          terrain->solids, candidate))
+                    return false;
+                if (!candidate)
+                    continue;
                 box_detail::Extents bounds{};
                 if (!box_detail::project(next[i], fit.launch.parts[i], fit.volumes[i], bounds))
                     return false;

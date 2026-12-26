@@ -296,6 +296,8 @@ La prueba con dos animales próximos detectó solapamientos en la hiena y el bú
 
 **154 · Contacto con obstáculos estáticos.** Wild Physics admite cajas opcionales durante el paso articulado sobre terreno. Pruebas de las seis caras, cápsula girada, casco asimétrico y reacción ante una pared con 14 cuerpos sintéticos. Las cajas desactivadas conservan el movimiento libre. Los datos inválidos y el exceso de contactos rechazan el paso sin modificar los cuerpos. Pasan 53 pruebas, 130 imágenes de referencia y vista integrada con la ruta habitual sin cajas.
 
-**Siguiente lote.** Descartar cajas lejanas antes de proyectar y medir el coste y la respuesta en las cinco especies.
+**155 · Descarte de obstáculos y reacción de cuerpos reales.** La simulación omite proyecciones cuando ninguna caja puede tocar la pieza. En diez pasos contra una pared sintética las cinco especies reaccionaron, con penetración máxima observada de 1,31 cm para el jabalí. Con 16 cajas lejanas se conservó la trayectoria libre y las medianas de un paso preparado pasaron de 204–220 a 217–233 µs. Verificados terrain-contact, impact-launch y live-guardian. Estos tiempos no miden un cuadro de partida.
+
+**Siguiente lote.** Apertura de partida con vídeo y carga en paralelo. Se preserva el tutorial y la transición al cielo de SDL3.
 
 [Arquitectura](ARCHITECTURE.md) · [Plan completo](MIGRATION.md) · [Relevo automático](RELEVO.md) · [Diferencias visuales](../PARIDAD.md)
