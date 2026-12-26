@@ -20,15 +20,15 @@ struct PaletteView {
 // WGP1 bytes are little-endian IEEE-754 regardless of the host byte order.
 // Output is replaced only after the entire publication validates.
 inline bool decodePalettes(const nlohmann::json &reply, const std::vector<std::uint8_t> &binary,
-                           std::vector<PaletteView> &out) {
+                           std::size_t paletteBytes, std::vector<PaletteView> &out) {
     try {
-        if (!reply.is_object() || binary.size() > 4u * 1024u * 1024u || sizeof(float) != 4 ||
-            sizeof(double) != 8 || !std::numeric_limits<float>::is_iec559 ||
+        if (!reply.is_object() || paletteBytes > binary.size() || binary.size() > 4u * 1024u * 1024u ||
+            sizeof(float) != 4 || sizeof(double) != 8 || !std::numeric_limits<float>::is_iec559 ||
             !std::numeric_limits<double>::is_iec559)
             return false;
         const auto owners = reply.find("impactOwners");
         if (owners == reply.end()) {
-            if (!binary.empty())
+            if (paletteBytes != 0)
                 return false;
             out.clear();
             return true;
@@ -40,7 +40,7 @@ inline bool decodePalettes(const nlohmann::json &reply, const std::vector<std::u
         if (rows.size() > 256 || rows.size() > actors.size())
             return false;
         if (rows.empty()) {
-            if (!binary.empty())
+            if (paletteBytes != 0)
                 return false;
             out.clear();
             return true;
@@ -109,7 +109,7 @@ inline bool decodePalettes(const nlohmann::json &reply, const std::vector<std::u
             if (!joints)
                 continue;
             const std::size_t floats = static_cast<std::size_t>(joints) * 16;
-            if (offset > binary.size() || binary.size() - offset < 24 + floats * 4)
+            if (offset > paletteBytes || paletteBytes - offset < 24 + floats * 4)
                 return false;
             PaletteView view;
             view.id = id;
@@ -119,7 +119,7 @@ inline bool decodePalettes(const nlohmann::json &reply, const std::vector<std::u
                 return false;
             parsed.push_back(std::move(view));
         }
-        if (offset != binary.size())
+        if (offset != paletteBytes)
             return false;
         out.swap(parsed);
         return true;

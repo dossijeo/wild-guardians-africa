@@ -162,6 +162,46 @@ WG const motion::JointMatrix *wg_palette(Driver *d) noexcept {
     const auto pose = d->player->palette(Driver::surface, d);
     return pose.id == d->id && pose.count == wg_joints(d) ? pose.data : nullptr;
 }
+// Single synchronous Wasm publisher. Copy the borrowed block before the next wg_exit.
+namespace {
+bool validExitTransform(const motion::Transform &t) noexcept {
+    for (double v : t.v)
+        if (!std::isfinite(v))
+            return false;
+    const double n = t.v[3] * t.v[3] + t.v[4] * t.v[4] + t.v[5] * t.v[5] + t.v[6] * t.v[6];
+    return t.v[7] > 0 && t.v[8] > 0 && t.v[9] > 0 && std::abs(n - 1.) < 1e-5;
+}
+motion::PoseView exitView(const Driver *d) noexcept {
+    if (!d || !d->valid || !d->id || !d->player)
+        return {};
+    const auto p = d->player->completedPose();
+    if (!p.bones || !p.count || p.count > 256 || !validExitTransform(p.root) || !validExitTransform(p.model))
+        return {};
+    for (size_t i = 0; i < p.count; ++i)
+        if (!validExitTransform(p.bones[i]))
+            return {};
+    return p;
+}
+} // namespace
+WG unsigned wg_exit_bones(const Driver *d) noexcept { return static_cast<unsigned>(exitView(d).count); }
+WG const motion::Transform *wg_exit(Driver *d, double acceptedX, double acceptedZ) noexcept {
+    if (!std::isfinite(acceptedX) || !std::isfinite(acceptedZ))
+        return nullptr;
+    const auto p = exitView(d);
+    if (!p.bones || !std::isfinite(d->origin[0]) || !std::isfinite(d->origin[2]))
+        return nullptr;
+    auto root = p.root;
+    root.v[0] += acceptedX - d->origin[0];
+    root.v[2] += acceptedZ - d->origin[2];
+    if (!validExitTransform(root))
+        return nullptr;
+    static std::array<motion::Transform, 258> exitPose{};
+    exitPose[0] = root;
+    exitPose[1] = p.model;
+    for (size_t i = 0; i < p.count; ++i)
+        exitPose[i + 2] = p.bones[i];
+    return exitPose.data();
+}
 WG void wg_reset(Driver *d) noexcept {
     if (!d)
         return;

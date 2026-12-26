@@ -60,7 +60,8 @@ function run(commands, framed) {
 }
 const [probe] = run([start], false);
 const targetId = probe.json.defense.beasts.find(row => row[3] > 0 && row[4])?.[0];
-assert(targetId && probe.json.defense.enabled[3]);
+assert.equal(targetId, 'animal-2599');
+assert(probe.json.defense.enabled[3]);
 const commands = [start, {action: 'attack', targetId}];
 for (let i = 1; i <= 12; i++) commands.push({action: 'advance', requestId: i, seconds: .05});
 commands.push({action: 'save'});
@@ -69,6 +70,7 @@ commands.push({action: 'save'});
 const plain = run(commands, false), framed = run(commands, true);
 let samples = 0, changed = false, lastPose, first = false, released = false;
 const phases = new Set();
+let exitCount = 0;
 for (let i = 0; i < commands.length; i++) {
   const a = plain[i].json, {json: b, binary} = framed[i];
   assert(!a.error && !b.error && !b.localPhysics && !b.palettes.length);
@@ -99,6 +101,31 @@ for (let i = 0; i < commands.length; i++) {
     phases.add(row.phase);
     first = true;
   }
+  assert(!a.impactOwners.exits || a.impactOwners.exits.length === 0, 'exit leaked into host without frames');
+  const exits = b.impactOwners.exits ?? [];
+  assert(Array.isArray(exits) && exits.length <= 256, 'invalid exits');
+  const ids = new Set();
+  for (const exit of exits) {
+    assert.equal(exit.id, 'animal-2599');
+    assert.equal(exit.species, 'warthog');
+    assert(!ids.has(exit.id) && !b.impactOwners.rows.some(row => row.id === exit.id), 'duplicate owner');
+    ids.add(exit.id);
+    const actor = b.actors.find(row => !Array.isArray(row) && row.id === exit.id);
+    assert(actor && actor.species === exit.species, 'exit has no matching ordinary animal');
+    assert(Number.isFinite(exit.at) && exit.at >= 0 && exit.at <= b.elapsed, 'invalid exit time');
+    assert(Number.isInteger(exit.bones) && exit.bones >= 1 && exit.bones <= 256, 'invalid exit bones');
+    const length = (exit.bones + 2) * 80;
+    assert(offset + length <= binary.length, 'short exit transforms');
+    for (let t = 0; t < exit.bones + 2; t++) {
+      const v = Array.from({length: 10}, (_, k) => binary.readDoubleLE(offset + t * 80 + k * 8));
+      assert(v.every(Number.isFinite), 'nonfinite exit transform');
+      const q = Math.hypot(...v.slice(3, 7));
+      assert(q > .999 && q < 1.001, 'invalid quaternion');
+      assert(v.slice(7, 10).every(x => Math.abs(x) > 1e-12), 'zero transform scale');
+    }
+    offset += length;
+    exitCount++;
+  }
   assert.equal(offset, binary.length, 'extra binary');
   if (first && !b.impactOwners.rows.length) released = true;
 }
@@ -110,4 +137,13 @@ assert(JSON.parse(framed.at(-1).json.save).workerNativeAuthorityCheckpoint);
 assert(
     samples > 1 && changed && released && phases.has('falling') && phases.has('rolling') &&
     phases.has('recovering'));
-console.log({targetId, samples, phases: [...phases], released});
+assert(exitCount > 0, 'no recovery exit');
+const saved = framed.at(-1).json;
+const resumedStart = {...start, snapshot: saved.save};
+const [resumed, next] = run([resumedStart, {action:'advance', requestId:1, seconds:.05}], true);
+for (const k of ['day','elapsed','money']) assert.equal(resumed.json[k], saved[k], `reopen ${k}`);
+assert.notEqual(resumed.json.impactOwners.session, saved.impactOwners.session);
+assert(!resumed.json.impactOwners.rows.length && !(resumed.json.impactOwners.exits ?? []).length);
+assert.equal(resumed.binary.length, 0);
+assert(next.json.elapsed >= resumed.json.elapsed);
+console.log({targetId, samples, phases: [...phases], released, exitCount});

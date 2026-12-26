@@ -1,5 +1,7 @@
 #pragma once
 #include "palette-view.h"
+#include "exit-view.h"
+#include <algorithm>
 #include <stdexcept>
 
 namespace wild::campaign {
@@ -10,6 +12,7 @@ class FrameSession {
     std::uint64_t sequence_ = 0;
     double elapsed_ = 0;
     std::vector<PaletteView> poses_;
+    std::vector<ExitView> exits_;
 
   public:
     void accept(const nlohmann::json &reply, const std::vector<uint8_t> &binary) {
@@ -29,13 +32,19 @@ class FrameSession {
                 (phase != "falling" && phase != "rolling" && phase != "recovering"))
                 throw std::runtime_error("Invalid campaign body state");
         }
-        if (!decodePalettes(reply, binary, poses_))
+        std::size_t prefix = 0;
+        std::vector<ExitView> exits;
+        if (!decodeExits(reply, binary, prefix, exits) ||
+            std::any_of(exits.begin(), exits.end(), [&](const auto &e) { return e.at < elapsed_; }) ||
+            !decodePalettes(reply, binary, prefix, poses_))
             throw std::runtime_error("Malformed campaign palette block");
         if (!sequence_)
             session_ = session;
+        exits_.swap(exits);
         ++sequence_;
         elapsed_ = at;
     }
+    std::vector<ExitView> takeExits() noexcept { return std::exchange(exits_, {}); }
     PaletteView *find(const std::string &id) noexcept {
         for (auto &pose : poses_)
             if (pose.id == id)

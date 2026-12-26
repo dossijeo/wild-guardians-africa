@@ -7,11 +7,22 @@ export function bindPoses(module, entries) {
       typeof module._wg_origin !== 'function' || typeof module._wg_palette !== 'function' ||
       !(module.HEAPU8 instanceof Uint8Array))
     throw Error('Campaign pose service unavailable');
-  const owner = {module, entries};
+  const owner = {module, entries, exits: new Map()};
   binding = owner;
   return () => {
     if (binding === owner) binding = null;
   };
+}
+// The last local transforms are available for one step only. Preserve them
+// before reset, never retain a view into a growable Wasm heap.
+export function captureExit(m, {handle, animal}, at) {
+  if (binding?.module !== m || binding.exits.size >= 256 || !Number.isFinite(at) || at < 0) return;
+  const bones = m._wg_exit_bones(handle);
+  if (!Number.isInteger(bones) || bones < 1 || bones > 256) return;
+  const p = m._wg_exit(handle, animal.x, animal.z), end = p + (bones + 2) * 80;
+  if (!Number.isSafeInteger(p) || p <= 0 || end > m.HEAPU8.length) return;
+  const {id, species} = animal;
+  binding.exits.set(id, {descriptor: {id, species, at, bones}, bytes: m.HEAPU8.slice(p, end)});
 }
 function pose(row, elapsed, service) {
   if (!service || !row || typeof row.id !== 'string' || !row.id || typeof row.species !== 'string' ||
@@ -52,6 +63,17 @@ export function writeFrame(reply, writeAll) {
     row.joints = part.joints;
     chunks.push(part);
   }
+  if (binding?.exits.size) {
+    for (const {descriptor, bytes} of binding.exits.values()) {
+      const {id, species, at} = descriptor;
+      if (!reply.impactOwners || at > reply.elapsed || total + bytes.length > MAX_BINARY ||
+          reply.impactOwners.rows.some(row => row.id === id) ||
+          !reply.actors?.some(actor => actor.id === id && actor.species === species))
+        continue;
+      (reply.impactOwners.exits ??= []).push(descriptor);
+      total += bytes.length;
+    }
+  }
   const json = Buffer.from(JSON.stringify(reply), 'utf8');
   if (!json.length || json.length > MAX_JSON) throw RangeError('Campaign frame JSON exceeds limit');
   header.writeUInt32LE(json.length, 4);
@@ -63,4 +85,6 @@ export function writeFrame(reply, writeAll) {
     writeAll(heap.subarray(origin, origin + 24));
     writeAll(heap.subarray(matrices, matrices + matrixBytes));
   }
+  for (const {id} of reply.impactOwners?.exits ?? []) writeAll(binding.exits.get(id).bytes);
+  binding?.exits.clear();
 }

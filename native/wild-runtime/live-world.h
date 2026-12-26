@@ -786,6 +786,13 @@ class LiveWorld {
 #ifdef WILD_NATIVE_IMPACTS
     void enableImpacts(wild::motion::ImpactPlayback &preview) { impactPlayback = &preview; }
 #endif
+#ifdef WILD_RAID_VIEW_TEST
+    std::vector<wild::campaign::ExitView> takeCampaignExits() {
+        if (!pipe || !pipe->framed())
+            return {};
+        return pipe->frames.takeExits();
+    }
+#endif
     void enableNativeAnimals(bool enabled) noexcept { nativeAnimals = enabled; }
     const std::vector<wild::motion::LiveHit> &animalHits() const noexcept { return animalHits_; }
     double animalElapsed() const noexcept {

@@ -437,6 +437,21 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+#if defined(WILD_RAID_VIEW_TEST) && defined(WILD_NATIVE_ANIMALS)
+        if (animalDraw) {
+            for (const auto &exit : live.takeCampaignExits()) {
+                const auto &actors = live.actors();
+                const auto found = std::find_if(actors.begin(), actors.end(), [&](const auto &a) {
+                    return a.sampleId && a.id == exit.id && a.model == exit.species;
+                });
+                if (found != actors.end()) {
+                    const auto &t = exit.transforms;
+                    animalDraw->exits.start(found->sampleId, animalBank.share(exit.species),
+                                            {t[0], t[1], t.data() + 2, t.size() - 2}, exit.at);
+                }
+            }
+        }
+#endif
 #ifdef WILD_NATIVE_IMPACTS
         impact.advance(*frame, animalBank);
 #endif

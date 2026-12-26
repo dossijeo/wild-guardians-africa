@@ -1,5 +1,5 @@
 // Campaign authority with optional read-only palette export.
-import {bindPoses} from './frames.mjs';
+import {bindPoses, captureExit} from './frames.mjs';
 // The authority retains spell validation, the clock and logical footprints.
 // Only C++ advances the physical state. No model or rig is built in JS.
 import {readFileSync} from 'node:fs';
@@ -168,6 +168,7 @@ export async function createWorkerBeastPhysics(game, nav, {
                 updateFall(animal, nav, phase, now, record.position[0], record.position[2], state);
                 record.poseTime = now;
                 if (phase === 5) {
+                    if (releasePoses) captureExit(m, record, now);
                     endFall(animal);
                     entries.delete(id);
                     m._wg_reset(handle);

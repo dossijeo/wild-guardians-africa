@@ -33,6 +33,15 @@
 #include "animation/tests/raid-exit-check.h"
 
 struct RaidViewProbe {
+    static bool exitsComplete(const WorldView &view, unsigned expected) {
+        const auto &e = view.animalDraw->exits;
+        if (e.failures || e.cancelled || e.starts != expected || e.ends > expected)
+            throw std::runtime_error("Mismatched campaign exit count");
+        if (e.ends != expected)
+            return false;
+        std::printf("RAID_CAMPAIGN_EXITS starts=%u ends=%u samples=%u\n", e.starts, e.ends, e.draws);
+        return e.draws >= expected;
+    }
     static WorldControls &controlsFor(WorldView &view) { return view.controls; }
     static void checkImpactBatch(const WorldView &view, bool waiting) {
         const auto *batch = view.animalDraw->batch();
@@ -598,7 +607,8 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                     (sawBones || stats.drawn == before.drawn || !stats.recovering))
                     throw std::runtime_error("Missing native recovery or unexpected palette");
                 if (campaignFrames && (!sawBones || maxMatrices != 21 || !totalMatrices ||
-                                       stats.entered || !RaidViewProbe::ready(view)))
+                                       stats.entered || !RaidViewProbe::ready(view) ||
+                                       !RaidViewProbe::exitsComplete(view, 1)))
                     throw std::runtime_error("Missing binary campaign recovery or duplicate solver");
                 reportMemory("compare-after");
                 costs.report();
@@ -669,7 +679,8 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
                 returned |= seen & ordinary;
                 if (returned && !overlap)
                     throw std::runtime_error("Campaign pair released before overlap");
-                if (sent == 2 && overlap && returned == 3 && advances >= 2 && RaidViewProbe::ready(view)) {
+                if (sent == 2 && overlap && returned == 3 && advances >= 2 && RaidViewProbe::ready(view) &&
+                    RaidViewProbe::exitsComplete(view, 2)) {
                     if (surface.pixels().size() != 640 * 360 * 4)
                         throw std::runtime_error("Campaign pair readback failed");
                     std::printf("RAID_CAMPAIGN_PAIR frames=%u overlap=%u returned=%u advances=%u\n",

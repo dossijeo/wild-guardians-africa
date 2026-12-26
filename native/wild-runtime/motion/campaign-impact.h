@@ -68,6 +68,10 @@ class CampaignImpact {
     ImpactPhase phase() const noexcept {
         return owner_.active() ? owner_.sequence().phase() : ImpactPhase::empty;
     }
+    // Borrowed from the solver; invalidated by the next update, strike, reset or destruction.
+    PoseView completedPose() const noexcept {
+        return ready() && phase() == ImpactPhase::complete ? owner_.sequence().completedPose() : PoseView{};
+    }
     bool origin(animation::Surface surface, void *context, std::array<double, 3> &out) const noexcept {
         return ready() && owner_.sequence().projectOrigin(surface, context, out);
     }

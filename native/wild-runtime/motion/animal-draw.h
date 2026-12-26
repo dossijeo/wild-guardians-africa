@@ -1,5 +1,8 @@
 #pragma once
 #include "animal-bank.h"
+#ifdef WILD_RAID_VIEW_TEST
+#include "campaign-exits.h"
+#endif
 #include "beast-acting.h"
 #include "arrival-stop.h"
 #include "live-animal.h"
@@ -47,6 +50,9 @@ class AnimalDraw {
     }
 
   public:
+#ifdef WILD_RAID_VIEW_TEST
+    CampaignExits exits;
+#endif
     AnimalDraw() = default;
     AnimalDraw(const AnimalDraw &) = delete;
     AnimalDraw &operator=(const AnimalDraw &) = delete;
@@ -56,6 +62,9 @@ class AnimalDraw {
                  const std::vector<LiveHit> &hits = {}, double elapsed = 0,
                  const ActorPalette *physical = nullptr, std::size_t count = 0) {
         resetFrame();
+#ifdef WILD_RAID_VIEW_TEST
+        exits.beginFrame();
+#endif
         auto fail = [&]() noexcept {
             clear();
             return false;
@@ -209,6 +218,17 @@ class AnimalDraw {
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
+#ifdef WILD_RAID_VIEW_TEST
+            if (hit)
+                exits.onHit(actor.sampleId, hit->hit.at);
+            if (const auto mixed = exits.sample(actor.sampleId, sampler->launchPose(), elapsed); mixed.data) {
+                if (mixed.count != row.count ||
+                    !batch_.appendPalette(mixed.id, mixed.origin, mixed.data, mixed.count) ||
+                    !rows_.add(i, batch_))
+                    return fail();
+                continue;
+            }
+#endif
             const auto stance=hit || (actor.clip!="walk" && actor.clip!="run") ?
                               WorldActor::Stance::none : actor.stance;
             slot->stop.observe(stance,actor.clip,actor.time,elapsed,slot->since);
@@ -245,11 +265,17 @@ class AnimalDraw {
         }
         if (batch_.size() && !rows_.valid(source))
             return fail();
+#ifdef WILD_RAID_VIEW_TEST
+        exits.endFrame();
+#endif
         return !bank.failed();
     }
     const PaletteBatch *batch() const noexcept { return batch_.size() ? &batch_ : nullptr; }
     const SampleRows *rows() const noexcept { return batch_.size() ? &rows_ : nullptr; }
     void clear() noexcept {
+#ifdef WILD_RAID_VIEW_TEST
+        exits.clear();
+#endif
         resetFrame();
         for (auto &head:heads_) head.reset();
         for (auto &slot : slots_)

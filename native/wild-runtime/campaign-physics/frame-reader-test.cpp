@@ -68,6 +68,47 @@ static void sessionChecks() {
     bytes.pop_back();
     reject(reply, bytes);
     bytes.resize(size);
+    // An ordinary row can receive its final local pose in the same packet
+    // as another body's world palette. Neither section may consume the other.
+    auto mixed = reply;
+    auto &m = mixed.at("impactOwners");
+    m["rows"].erase(1);
+    mixed["actors"][0] = Json::parse(R"({"id":"animal-2","species":"rhino"})");
+    auto &exits = m["exits"] = Json::parse(R"([{"id":"animal-2","species":"rhino","at":4,"bones":1}])");
+    auto both = bytes;
+    both.resize(size + 3 * 80);
+    for (unsigned i = 0; i < 3; i++)
+        for (unsigned k = 6; k < 10; k++) {
+            auto off = size + i * 80 + k * 8;
+            both[off + 6] = 0xf0;
+            both[off + 7] = 0x3f;
+        }
+    reject(mixed, bytes);
+    exits[0]["id"] = "animal-1";
+    reject(mixed, both);
+    exits[0]["id"] = "animal-2";
+    exits[0]["at"] = 3;
+    reject(mixed, both);
+    exits[0]["at"] = 4;
+    exits[0]["species"] = "lion";
+    reject(mixed, both);
+    exits[0]["species"] = "rhino";
+    exits.push_back(Json(exits[0]));
+    reject(mixed, both);
+    exits.erase(1);
+    both.back() = 0x7f;
+    reject(mixed, both);
+    both.back() = 0x3f;
+    both[size + 55] = 0;
+    reject(mixed, both);
+    both[size + 55] = 0x3f;
+    auto combined = session;
+    combined.accept(mixed, both);
+    auto copied = combined.takeExits();
+    check(copied.size() == 1 && copied[0].id == "animal-2" && copied[0].transforms.size() == 3 &&
+              copied[0].transforms[2].v[9] == 1 && combined.find("animal-1") && !combined.find("animal-2") &&
+              combined.takeExits().empty(),
+          "one-shot exit with physical prefix");
     rows[1]["joints"] = 0;
     session.accept(reply, bytes);
     check(session.find("animal-1") && !session.find("animal-2"), "missing pose reused");
