@@ -8,6 +8,9 @@
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+#include "motion/campaign-exit-queue.h"
+#endif
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
 #include "motion/impact-packs.h"
 #endif
@@ -46,7 +49,7 @@ class WorldView {
     std::unique_ptr<wild::motion::AnimalDraw> animalDraw;
     bool animalWarning = false, firstAnimal = false;
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
-    std::vector<wild::campaign::ExitView> pendingExits_;
+    wild::motion::CampaignExitQueue pendingExits_;
 #endif
 #endif
     BackgroundJob<std::unique_ptr<WorldAmbient>> soundReader;
@@ -140,6 +143,7 @@ class WorldView {
     int campaignMovie() const { return live.movie(); }
     void finishCampaignMovie() { live.endMovie(controls.live); }
     bool fresh() const { return card.fresh; }
+    friend struct NightSmoke;
     bool showingIntroduction() const { return introDrawn; }
     bool ready() const { return bool(frame); }
 #ifdef WILD_RAID_VIEW_TEST
@@ -457,38 +461,18 @@ class WorldView {
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
 #if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
         if (animalDraw) {
-            // LiveWorld owns session/body deduplication. Retain the short exit
-            // while its ordinary sampler is still loading, without retaining pipe views.
-            for (auto &exit : live.takeCampaignExits()) {
-                auto old = std::find_if(pendingExits_.begin(), pendingExits_.end(),
-                                        [&](const auto &p) { return p.id == exit.id; });
-                if (old != pendingExits_.end()) {
-                    if (exit.at > old->at) *old = std::move(exit);
-                } else if (pendingExits_.size() < 128) pendingExits_.push_back(std::move(exit));
-                else SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Too many pending campaign exits");
-            }
-            const auto &actors = live.actors();
-            const auto &hits = live.animalHits();
-            const double now = live.animalElapsed();
-            for (auto it = pendingExits_.begin(); it != pendingExits_.end();) {
-                const auto found = std::find_if(actors.begin(), actors.end(), [&](const auto &a) {
-                    return a.sampleId && a.id == it->id && a.model == it->species;
+            for (auto &exit : live.takeCampaignExits())
+                if (!pendingExits_.offer(std::move(exit)))
+                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Invalid or excessive pending campaign exits");
+            const auto rejected = pendingExits_.process(
+                live.actors(), live.animalHits(), live.animalElapsed(),
+                [&](const std::string &species) { return animalBank.share(species); },
+                [&](std::uint64_t id, std::shared_ptr<const wild::motion::AnimalMotion> asset,
+                    const wild::motion::PoseView &pose, double at) {
+                    return animalDraw->exits.start(id, std::move(asset), pose, at);
                 });
-                const bool expired = !std::isfinite(now) || now - it->at >= .30;
-                const bool hit = found != actors.end() && std::any_of(hits.begin(), hits.end(),
-                    [&](const auto &h) { return h.id == found->sampleId && h.hit.at >= it->at; });
-                if (found == actors.end() || expired || hit || it->transforms.size() < 3) {
-                    it = pendingExits_.erase(it);
-                    continue;
-                }
-                const auto motion = animalBank.share(it->species);
-                if (!motion) { ++it; continue; }
-                const auto &t = it->transforms;
-                if (!animalDraw->exits.start(found->sampleId, motion,
-                                              {t[0], t[1], t.data() + 2, t.size() - 2}, it->at))
-                    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot start campaign exit");
-                it = pendingExits_.erase(it);
-            }
+            if (rejected)
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot start %u campaign exits", rejected);
         }
 #endif
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)

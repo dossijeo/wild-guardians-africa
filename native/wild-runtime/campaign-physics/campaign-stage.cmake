@@ -36,7 +36,7 @@ if(WILD_CAMPAIGN_WASM_DIR)
 endif()
 
 if(BUILD_TESTING)
-  foreach(name IN ITEMS campaign-exits animal-draw)
+  foreach(name IN ITEMS campaign-exits animal-draw wgp-animal queue-limits)
     add_executable(wild-${name}-test ${name}-test.cpp)
     enable_native_animals(wild-${name}-test)
     target_compile_features(wild-${name}-test PRIVATE cxx_std_17)

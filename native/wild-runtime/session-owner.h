@@ -125,6 +125,7 @@ template <class Transport> class SessionOwner {
         touched_ = true;
         pausedResidue_ = false;
         hiringBoundaryDay_.reset();
+        victoryBoundaryDay_.reset();
         clock_.resumeBoundary();
     }
     void speed(int n) {
@@ -344,17 +345,30 @@ template <class Transport> class SessionOwner {
             }
             ++sequence_;
             if (!bad && action_ == "advance") {
-                // A partial reply at the exact hiring-only pause proves this boundary.
+                // A partial advance can end at ordinary hiring or at the final victory.
                 hiringBoundaryDay_ =
                     applied > 0 && applied < sentSeconds_ ? hiringDay(*local_) : std::nullopt;
+                victoryBoundaryDay_ =
+                    applied > 0 && applied < sentSeconds_ ? victoryDay(*local_) : std::nullopt;
             } else if (!bad && hiringBoundaryDay_) {
                 const auto day = *hiringBoundaryDay_;
                 if (action_ == "hire" && hiringAccepted(*local_, day)) {
                     resumeHiring = true;
                     hiringBoundaryDay_.reset();
-                } else if (hiringDay(*local_) != hiringBoundaryDay_) {
+                } else if (hiringDay(*local_, true) != hiringBoundaryDay_) {
+                    // A chapter can temporarily add campaign-cinematic to hiring.
                     // A change of day, another pause, or missing fields loses the witness.
                     hiringBoundaryDay_.reset();
+                }
+            }
+            if (!bad && action_ != "advance" && victoryBoundaryDay_) {
+                const auto day = *victoryBoundaryDay_;
+                if (action_ == "continuePostgame" && hiringDay(*local_) == victoryBoundaryDay_ &&
+                    local_->contains("note") && local_->at("note") == "") {
+                    hiringBoundaryDay_ = day;
+                    victoryBoundaryDay_.reset();
+                } else if (victoryDay(*local_, true) != victoryBoundaryDay_) {
+                    victoryBoundaryDay_.reset();
                 }
             }
             if (action_ != "advance")
@@ -443,10 +457,30 @@ template <class Transport> class SessionOwner {
     }
 
   private:
-    static std::optional<int64_t> hiringDay(const Json &reply) {
+    static std::optional<int64_t> victoryDay(const Json &reply, bool allowMovie = false) {
+        if (!reply.contains("day") || !reply.at("day").is_number_integer() ||
+            !reply.contains("result") || reply.at("result") != "victory" ||
+            !reply.contains("hiring") || reply.at("hiring") != false ||
+            !reply.contains("raid") || reply.at("raid") != false ||
+            !reply.contains("pauses") || !reply.at("pauses").is_array())
+            return std::nullopt;
+        const auto &pauses = reply.at("pauses");
+        if (!pauses.empty() && !(allowMovie && pauses.size() == 1 && pauses.front() == "campaign-cinematic"))
+            return std::nullopt;
+        const auto day = reply.at("day").get<int64_t>();
+        return day > 0 ? std::optional<int64_t>(day) : std::nullopt;
+    }
+    static bool hiringPause(const Json &pauses, bool allowMovie) {
+        if (pauses.size() == 1)
+            return pauses.front() == "hiring";
+        return allowMovie && pauses.size() == 2 &&
+               ((pauses.front() == "hiring" && pauses.back() == "campaign-cinematic") ||
+                (pauses.back() == "hiring" && pauses.front() == "campaign-cinematic"));
+    }
+    static std::optional<int64_t> hiringDay(const Json &reply, bool allowMovie = false) {
         if (!reply.contains("day") || !reply.at("day").is_number_integer() || !reply.contains("hiring") ||
             reply.at("hiring") != true || !reply.contains("pauses") || !reply.at("pauses").is_array() ||
-            reply.at("pauses").size() != 1 || reply.at("pauses").at(0) != "hiring" ||
+            !hiringPause(reply.at("pauses"), allowMovie) ||
             !reply.contains("result") || !reply.at("result").is_null() || !reply.contains("raid") ||
             reply.at("raid") != false)
             return std::nullopt;
@@ -596,6 +630,7 @@ template <class Transport> class SessionOwner {
         localBody_.reset();
         pausedResidue_ = false;
         hiringBoundaryDay_.reset();
+        victoryBoundaryDay_.reset();
         failed_ = true;
         if (clock_.pending() && !clock_.faulted())
             clock_.markUnknown();
@@ -620,6 +655,6 @@ template <class Transport> class SessionOwner {
     bool saveQueuedDuringAdvance_ = false;
 #endif
     uint64_t lastCommandId_ = 0;
-    std::optional<int64_t> hiringBoundaryDay_;
+    std::optional<int64_t> hiringBoundaryDay_, victoryBoundaryDay_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };

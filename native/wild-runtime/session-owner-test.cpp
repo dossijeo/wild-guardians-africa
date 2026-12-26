@@ -55,8 +55,56 @@ static void drain(ResponseEffects &q) {
     check(bool(b), "missing batch");
     check(q.ack(b->session, b->sequence), "ack");
 }
+static void chapterBoundary(bool victory, int fault) {
+    Fake t;
+    VisualPublication v;
+    ResponseEffects q;
+    SessionOwner<Fake> o(t, v, q, 1);
+    const int day = victory ? 101 : 11;
+    t.partial = true;
+    t.extra = {{"day", day}, {"hiring", !victory}, {"raid", false}, {"note",""},
+               {"result", victory ? J("victory") : J(nullptr)},
+               {"pauses", victory ? J::array() : J::array({"hiring"})}};
+    o.step(.1);
+    o.step(0, false);
+    check(o.boundaryBlocked(), "missing boundary before chapter");
+    uint64_t id = 0;
+    auto command = [&](J input) {
+        check(o.command(++id, input), "chapter command rejected");
+        o.step(0);
+        o.step(0, false);
+    };
+    const int act = victory ? 10 : 1;
+    t.extra["pauses"].push_back("campaign-cinematic");
+    if (fault == 1) t.extra["pauses"].push_back("unrelated");
+    command({{"action", "cinematicStart"}, {"act", act}});
+    check(o.boundaryBlocked(), "chapter start resumed clock");
+    t.extra["pauses"] = victory ? J::array() : J::array({"hiring"});
+    command({{"action", "cinematicFinish"}, {"act", act}});
+    check(o.boundaryBlocked(), "chapter end resumed clock");
+    if (victory) {
+        t.extra["result"] = nullptr;
+        t.extra["hiring"] = true;
+        t.extra["pauses"] = J::array({"hiring"});
+        if (fault == 2) t.extra["note"] = "unavailable";
+        if (fault == 3) t.extra["day"] = day + 1;
+        if (fault == 4) t.extra["pauses"].push_back("campaign-cinematic");
+        command({{"action", "continuePostgame"}});
+        check(o.boundaryBlocked(), "postgame bypassed hiring");
+    }
+    t.extra = {{"day", day}, {"hiring", false}, {"raid", false}, {"note", ""},
+               {"result", nullptr}, {"pauses", J::array()}};
+    command({{"action", "hire"}, {"crew", J::array({0, 0, 0, 0})}});
+    check(o.boundaryBlocked() == (fault != 0), "invalid post-chapter resume");
+    o.close();
+}
+
 int main() {
     try {
+        for (int fault = 0; fault <= 4; ++fault)
+            chapterBoundary(true, fault);
+        chapterBoundary(false, 0);
+        chapterBoundary(false, 1);
         {
             Fake transport;
             VisualPublication visual;

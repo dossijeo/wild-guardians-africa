@@ -1,5 +1,16 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**175 · Medición de la aplicación completa.** El modo `--smoke-night` importa una copia temporal de una partida y usa los controles normales hasta la contratación. En Windows, ejecutar `tools/measure-night.ps1 -Executable <exe> -Snapshot <partida> -Destination <directorio nuevo>` con PowerShell 7. El guion mide el intervalo entre envíos de cuadros durante la incursión y muestrea memoria cada 250 ms desde el arranque hasta la salida, con audio virtual.
+
+Una pasada por variante del mismo guardado del día 8 a velocidad 5, sin lanzar ataques, D3D12 a 1280 × 720 en GTX 1660, dio los siguientes resultados. El pico conjunto usa la suma de memoria privada de ambos procesos en cada muestra. El conjunto residente del hijo es una métrica distinta.
+
+| Variante | Tiempo al amanecer | p99 entre cuadros | Mayor intervalo | Pico privado conjunto | Pico residente Node |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Aplicación WGP1 | 20,00 s | 40,99 ms | 44,91 ms | 860,0 MiB | 182,7 MiB |
+| Referencia SDL3 | 22,26 s | 38,47 ms | 46,36 ms | 839,7 MiB | 185,6 MiB |
+
+Las dos variantes usan Node. Esta prueba no demuestra ahorro conjunto ni estima la memoria recuperable al retirarlo. El reloj conserva el bloqueo de contratación durante la película y comprueba la transición de victoria a contratación. Pasaron siete controles y la prueba de dos caídas solapadas en SDL. El guardado real comprobó el rechazo de un acto fuera de turno. La continuación tras victoria y los actos válidos solo tienen cobertura de reloj con respuestas simuladas.
+
 **Animación 25e2 · Orejas del granjero joven.** El ajuste de coordenadas de textura y color al cargar la cabeza conserva el pliegue interior y elimina las manchas negras del borde en ambos perfiles. Pasaron las tres pruebas de actuación, vista y renderizado. Se capturaron nueve ángulos antes y después en D3D12. En la vista posterior a 120° se aprecia un pequeño detalle en la unión con el pelo que queda por revisar.
 
 **174 · Primera aplicación completa con campaña sin Three.js ni Rapier.** El [paquete opcional](../campaign-physics/README.md) arranca con perfil privado, mantiene Node para las reglas y usa el mismo contenido SDL3. Tanto la película completa de 42 s como su omisión llegaron a la introducción del tutorial en Direct3D 12. Pasaron 13 pruebas de sesión, audio y poses. Dos guardados con jabalíes alcanzaron los días 9 y 2 tras atacar, recuperar y guardar. Se repitió cada final en un proceso nuevo. En el visor de incursión con ese anfitrión se solaparon dos derribos y terminaron ambas transiciones. Durante una pausa deliberada del dibujo de 300 ms, la simulación confirmó 299 ms en nueve recibos. En una partida a velocidad 5 el mezclador recibió los motivos de amenaza, pérdida, retirada y amanecer durante la contratación. La salida de audio era virtual. Siguen pendientes las otras especies en partidas reales, las películas de fin de acto, la continuación tras victoria y la medida de memoria y cadencia de la aplicación completa. La distribución predeterminada sigue usando la campaña anterior.

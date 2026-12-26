@@ -20,6 +20,7 @@
 #include "media.h"
 #include "labs.h"
 #include "world-view.h"
+#include "night-smoke.h"
 #include "loading-screen.h"
 #include "frame-trace.h"
 #include "acquire-trace.h"
@@ -595,6 +596,8 @@ int main(int argc, char **argv) {
     const bool omitMenu3d = menuDiagnostic && std::strcmp(menuDiagnostic, "1") == 0;
     std::fprintf(stderr, "WG_MENU_NO_3D=%d (diagnostic build)\n", int(omitMenu3d));
 #endif
+    NightSmoke nightProbe;
+    const char *nightPath = nullptr;
     bool smoke = false;
     bool smokeInput = false, smokeGarden = false, smokeOpening = false, skipOpening = false;
     for (int i = 1; i < argc; ++i) {
@@ -604,16 +607,18 @@ int main(int argc, char **argv) {
             smokeInput = true;
         else if (std::strcmp(argv[i], "--smoke-garden") == 0)
             smokeGarden = true;
+        else if (std::strcmp(argv[i], "--smoke-night") == 0 && !nightPath && i + 1 < argc)
+            nightPath = argv[++i];
         else if (std::strcmp(argv[i], "--smoke-opening") == 0)
             smokeOpening = true;
         else if (std::strcmp(argv[i], "--smoke-opening-skip") == 0)
             smokeOpening = skipOpening = true;
         else {
-            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input | --smoke-garden | --smoke-opening | --smoke-opening-skip]\n");
+            std::fprintf(stderr, "Uso: wild-native [--smoke | --smoke-input | --smoke-garden | --smoke-opening | --smoke-opening-skip | --smoke-night save.json]\n");
             return 2;
         }
     }
-    if (int(smoke) + int(smokeInput) + int(smokeGarden) + int(smokeOpening) > 1) {
+    if (int(smoke) + int(smokeInput) + int(smokeGarden) + int(smokeOpening) + int(nightPath != nullptr) > 1) {
         std::fprintf(stderr, "ERROR: elige una prueba por ejecución\n");
         return 2;
     }
@@ -629,12 +634,12 @@ int main(int argc, char **argv) {
         }
     } test;
     App app;
-    app.automated = smoke || smokeInput || smokeGarden || smokeOpening;
+    app.automated = smoke || smokeInput || smokeGarden || smokeOpening || nightPath;
     if (!initialize(app))
         return 1;
     if (smokeInput)
         app.wildMenu.reduced = true;
-    if (smokeGarden || smokeOpening) {
+    if (smokeGarden || smokeOpening || nightPath) {
         try {
             const auto temp = std::filesystem::temp_directory_path() /
                               ("wild-garden-" + std::to_string(GetCurrentProcessId()) + "-" +
@@ -643,8 +648,12 @@ int main(int argc, char **argv) {
                 return 1;
             test.root = temp;
             app.profile.root = temp;
-            app.loading.begin(app.profile, smokeOpening ? LoadingScreen::Source::Village : LoadingScreen::Source::New,
-                              Preferences{}, {}, {}, smokeOpening);
+            if (nightPath)
+                app.loading.begin(app.profile, LoadingScreen::Source::Import, Preferences{}, {},
+                                  std::filesystem::u8path(nightPath), false);
+            else
+                app.loading.begin(app.profile, smokeOpening ? LoadingScreen::Source::Village : LoadingScreen::Source::New,
+                                  Preferences{}, {}, {}, smokeOpening);
             app.audio();
         } catch (const std::exception &e) {
             std::fprintf(stderr, "ERROR smoke-garden: %s\n", e.what());
@@ -870,7 +879,7 @@ int main(int argc, char **argv) {
         if (!paused)
             time += dt;
         previous = now;
-        if (app.automated && SDL_GetTicks() - start > (smokeOpening ? 75000 : 20000)) {
+        if (app.automated && SDL_GetTicks() - start > (nightPath ? 180000 : smokeOpening ? 75000 : 20000)) {
             std::fprintf(stderr, "ERROR smoke: tiempo agotado\n");
             return 1;
         }
@@ -1109,6 +1118,15 @@ int main(int argc, char **argv) {
         ++submissions;
         drewUI |= showUI && !app.ui.vertices.empty();
 
+        if (nightPath && !app.loading.active) {
+            const auto outcome = nightProbe.afterDraw(app.world, int(width), int(height));
+            if (outcome == NightSmoke::Result::failed) {
+                std::fprintf(stderr, "ERROR smoke-night: invalid campaign or incomplete night\n");
+                return 1;
+            }
+            if (outcome == NightSmoke::Result::passed)
+                return app.waitIdle() ? 0 : 1;
+        }
         if (smokeOpening) {
             if (app.loading.active) {
                 const auto *movie = app.loading.opening();
