@@ -78,6 +78,7 @@ const receipt = {
   [embedded ? 'v8LibrarySha256' : 'nodeSha256']: hash(runtime),
   engine: manifest
 };
+if (embedded) receipt.host = require('./verify-embedded.cjs').verify(output, license, receipt);
 fs.writeFileSync(
     path.join(output, 'validation-stage.json'), JSON.stringify(receipt, null, 2) + '\n', {flag: 'wx'});
 console.log('Campaign app with private profile verified at', output);

@@ -104,6 +104,59 @@ class PropPass {
     bool group(WGPUBindGroup &g, unsigned n, const WGPUBindGroupEntry *e, size_t count) {
         return resources::group(device_, pipeline_, g, n, e, count);
     }
+
+    // Preserve mesh order in a single reusable staging span, including unused slots.
+    std::vector<std::array<float, 8>> compact_;
+    using Counts = std::array<unsigned, 256>;
+    bool compactInstances(const float *instances, unsigned count, unsigned stride, size_t slots,
+                          Counts &counts) {
+        for (unsigned i = 0; i < count; ++i) {
+            const auto *p = instances + size_t(i) * stride;
+            for (unsigned j = 0; j < stride; ++j)
+                if (!std::isfinite(p[j]))
+                    return false;
+            if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= float(slots) || std::floor(p[6]) != p[6] ||
+                (stride == 8 && p[7] <= 0))
+                return false;
+            ++counts[unsigned(p[6])];
+        }
+        Counts cursor{};
+        for (size_t i = 1; i < slots; ++i)
+            cursor[i] = cursor[i - 1] + counts[i - 1];
+        compact_.resize(count);
+        for (unsigned i = 0; i < count; ++i) {
+            const auto *p = instances + size_t(i) * stride;
+            compact_[cursor[unsigned(p[6])]++] = {
+                p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, 0.f};
+        }
+        return true;
+    }
+    static void setRanges(Batch &batch, const Counts &counts) {
+        unsigned first = 0;
+        for (size_t i = 0; i < batch.meshes_.size(); ++i) {
+            batch.meshes_[i].first = first;
+            batch.meshes_[i].count = counts[i];
+            first += counts[i];
+        }
+    }
+    bool bindSun(Batch &batch) {
+        WGPUBindGroupEntry e0{};
+        e0.binding = 0;
+        e0.buffer = batch.instances_;
+        e0.size = batch.storageBytes_;
+        if (!resources::group(device_, sunPipeline_, batch.sunGroup0_, 0, &e0, 1))
+            return false;
+        for (auto &t : batch.textures_) {
+            WGPUBindGroupEntry entries[2]{};
+            entries[0].binding = 0;
+            entries[0].textureView = t.view;
+            entries[1].binding = 1;
+            entries[1].sampler = sampler_;
+            if (!resources::group(device_, sunPipeline_, t.sunGroup, 2, entries, 2))
+                return false;
+        }
+        return true;
+    }
     void releaseSun() noexcept {
 
         for (auto &page : pages_)
@@ -147,8 +200,8 @@ class PropPass {
                 WGPUSampler shadowSampler, const std::vector<PropMesh> &meshes,
                 const std::vector<PropTexture> &textures, const float *instances, unsigned count,
                 unsigned stride = 7) {
-        if (sunPipeline_ || (device_ && (dev != device_ || format != format_)) || !dev || !vs || !*vs ||
-            !ps || !*ps || !day || !night || !skySampler || !shadow || !shadowSampler ||
+        if ((device_ && (dev != device_ || format != format_)) || !dev || !vs || !*vs || !ps || !*ps ||
+            !day || !night || !skySampler || !shadow || !shadowSampler ||
             (meshes.empty() || meshes.size() > 256) || (stride != 7 && stride != 8) || textures.empty() ||
             (!instances && count) || count > 200000 ||
             (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_BGRA8Unorm))
@@ -172,35 +225,16 @@ class PropPass {
             }
         }
         try {
-            std::vector<std::vector<std::array<float, 8>>> batches(meshes.size());
-            for (unsigned i = 0; i < count; i++) {
-                const float *p = instances + size_t(i) * stride;
-                for (unsigned j = 0; j < stride; j++)
-                    if (!std::isfinite(p[j]))
-                        return false;
-                if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= meshes.size() || std::floor(p[6]) != p[6] ||
-                    (stride == 8 && p[7] <= 0))
-                    return false;
-                batches[unsigned(p[6])].push_back(
-                    {p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, 0.f});
-            }
-
+            Counts counts{};
+            if (!compactInstances(instances, count, stride, meshes.size(), counts))
+                return false;
             auto owned = std::make_unique<Batch>();
             Batch &batch = *owned;
             batch.meshes_.resize(meshes.size());
-            std::vector<std::array<float, 8>> compact;
-            compact.reserve(count);
-            std::vector<uint32_t> ids;
-            ids.reserve(count);
-            for (unsigned i = 0; i < meshes.size(); i++) {
-                batch.meshes_[i].first = unsigned(compact.size());
-                batch.meshes_[i].count = unsigned(batches[i].size());
-                for (const auto &item : batches[i]) {
-                    ids.push_back(unsigned(compact.size()));
-                    compact.push_back(item);
-                }
-            }
-
+            setRanges(batch, counts);
+            std::vector<uint32_t> ids(std::max(count, 1u));
+            for (unsigned i = 0; i < count; ++i)
+                ids[i] = i;
             if (!device_) {
                 device_ = dev;
                 format_ = format;
@@ -264,9 +298,9 @@ class PropPass {
             if (!batch.instances_ || !batch.ids_)
                 return false;
             if (count) {
-                wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact.data(), count * 32u);
-                wgpuQueueWriteBuffer(queue_, batch.ids_, 0, ids.data(), count * 4u);
+                wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact_.data(), count * 32u);
             }
+            wgpuQueueWriteBuffer(queue_, batch.ids_, 0, ids.data(), batch.idBytes_);
             for (unsigned i = 0; i < meshes.size(); i++) {
                 const auto &s = meshes[i];
                 auto &d = batch.meshes_[i];
@@ -306,7 +340,74 @@ class PropPass {
                 }
             }
 
+            if (sunPipeline_ && !bindSun(batch))
+                return false;
             pages_.push_back(std::move(owned));
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+    size_t batchCount() const noexcept { return pages_.size(); }
+    // Submit commands using this page before updating its buffers.
+    bool update(size_t batchIndex, const float *instances, unsigned count, unsigned stride = 8) {
+        if (!device_ || batchIndex >= pages_.size() || (stride != 7 && stride != 8) ||
+            (!instances && count) || count > 200000)
+            return false;
+        auto &batch = *pages_[batchIndex];
+        try {
+            Counts counts{};
+            if (!compactInstances(instances, count, stride, batch.meshes_.size(), counts))
+                return false;
+            if (uint64_t(count) * 32 > batch.storageBytes_) {
+                unsigned capacity = 1;
+                while (capacity < count)
+                    capacity *= 2;
+                const uint64_t storageBytes = uint64_t(capacity) * 32, idBytes = uint64_t(capacity) * 4;
+                std::vector<uint32_t> ids(capacity);
+                for (unsigned i = 0; i < capacity; ++i)
+                    ids[i] = i;
+                WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage);
+                WGPUBuffer id = resources::buffer(device_, idBytes, WGPUBufferUsage_Vertex);
+                WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr;
+                WGPUBindGroupEntry e{};
+                e.binding = 0;
+                e.buffer = data;
+                e.size = storageBytes;
+                bool ok = data && id && resources::group(device_, pipeline_, mainGroup, 0, &e, 1);
+                if (ok && sunPipeline_)
+                    ok = resources::group(device_, sunPipeline_, sunGroup, 0, &e, 1);
+                if (!ok) {
+                    if (sunGroup)
+                        wgpuBindGroupRelease(sunGroup);
+                    if (mainGroup)
+                        wgpuBindGroupRelease(mainGroup);
+                    if (data)
+                        wgpuBufferRelease(data);
+                    if (id)
+                        wgpuBufferRelease(id);
+                    return false;
+                }
+                wgpuQueueWriteBuffer(queue_, data, 0, compact_.data(), size_t(count) * 32);
+                wgpuQueueWriteBuffer(queue_, id, 0, ids.data(), size_t(idBytes));
+                if (batch.sunGroup0_)
+                    wgpuBindGroupRelease(batch.sunGroup0_);
+                if (batch.group0_)
+                    wgpuBindGroupRelease(batch.group0_);
+                if (batch.instances_)
+                    wgpuBufferRelease(batch.instances_);
+                if (batch.ids_)
+                    wgpuBufferRelease(batch.ids_);
+                batch.instances_ = data;
+                batch.ids_ = id;
+                batch.group0_ = mainGroup;
+                batch.sunGroup0_ = sunGroup;
+                batch.storageBytes_ = storageBytes;
+                batch.idBytes_ = idBytes;
+            } else if (count) {
+                wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact_.data(), size_t(count) * 32);
+            }
+            setRanges(batch, counts);
             return true;
         } catch (...) {
             return false;
@@ -371,28 +472,11 @@ class PropPass {
             releaseSun();
             return false;
         }
-        for (auto &page : pages_) {
-            auto &batch = *page;
-            WGPUBindGroupEntry e0{};
-            e0.binding = 0;
-            e0.buffer = batch.instances_;
-            e0.size = batch.storageBytes_;
-            if (!resources::group(device_, sunPipeline_, batch.sunGroup0_, 0, &e0, 1)) {
+        for (auto &page : pages_)
+            if (!bindSun(*page)) {
                 releaseSun();
                 return false;
             }
-            for (auto &t : batch.textures_) {
-                WGPUBindGroupEntry entries[2]{};
-                entries[0].binding = 0;
-                entries[0].textureView = t.view;
-                entries[1].binding = 1;
-                entries[1].sampler = sampler_;
-                if (!resources::group(device_, sunPipeline_, t.sunGroup, 2, entries, 2)) {
-                    releaseSun();
-                    return false;
-                }
-            }
-        }
         wgpuQueueWriteBuffer(queue_, sunCamera_, 0, sunVP, 64);
         return true;
     }

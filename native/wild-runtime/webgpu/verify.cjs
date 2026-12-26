@@ -10,7 +10,7 @@ const files = new Map([['/raid-motion.json', snapshot]]);
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -111,16 +111,33 @@ async function night() {
     if (objects && landscape.lower === sunlit.lower && landscape.patch === sunlit.patch)
       throw Error('No visible instances in validation view');
     if (window.captureGround) await window.captureGround('objects');
-    const placement = await hud.loadPlacement(ground, start.placed);
+    // One run starts with village meshes only, then admits the campaign's
+    // structures after both the surface and its shadow pass are already live.
+    const defer = !window.captureGround;
+    const initial = defer ? {...daytime, placed: {structures: [], plants: []}} : daytime;
+    const placement = await hud.loadPlacement(ground, initial.placed);
     ground = null;
     if (!placement || !placement.count || !placement.pages) throw Error('No resident settlement');
-    const village = await check(daytime, 1280, 720);
+    const village = await check(initial, 1280, 720);
     if (village.lower === landscape.lower) throw Error('No visible settlement');
     if (window.captureGround) await window.captureGround('village');
     hud.lightScene();
-    const shadows = await check(daytime, 1280, 720);
+    const shadows = await check(initial, 1280, 720);
     if (shadows.lower === village.lower) throw Error('Sun pass did not change receiver pixels');
     if (window.captureGround) await window.captureGround('sun');
+    async function show(state) {
+      hud.publish(state, 1280, 720);
+      await hud.settlePlacement();
+      const pixels = await check(state, 1280, 720);
+      return {...hud.placementStats(), lower: pixels.lower};
+    }
+    const before = await show(daytime);
+    if (defer && (before.pages <= placement.pages || before.count <= placement.count ||
+                  before.suns !== 2 || before.lower === shadows.lower))
+      throw Error('New structures not admitted after first sun pass');
+    const again = await show(daytime);
+    if (again.uploads !== before.uploads || again.suns !== before.suns)
+      throw Error('Repeated placement writes');
     let animated = 0;
     if (nearWater) {
       const {x, z, distance} = nearWater;
@@ -164,6 +181,8 @@ async function night() {
       return r;
     }
     const original = await finish(r), commands = seq;
+    await hud.settlePlacement();
+    const dawn = hud.placementStats();
     const finalPixels = await check(original, 1280, 720);
     if (initialPixels.hash === finalPixels.hash) throw Error('HUD did not follow campaign');
     worker.terminate();
@@ -177,8 +196,19 @@ async function night() {
     for (const key of ['day', 'nights', 'time', 'elapsed', 'money', 'energy', 'raid'])
       if (JSON.stringify(restored[key]) !== JSON.stringify(saved[key])) throw Error('restore ' + key);
     const resumed = await finish(restored);
+    await hud.settlePlacement();
     const replay = await check(resumed, 1280, 720);
     if (replay.hash !== finalPixels.hash) throw Error('Different HUD after resume');
+    // View-only removal and restoration. Do not edit the worker or save.
+    const base = await show(daytime);
+    const cropsOff = await show({...daytime, placed: {...start.placed, plants: []}});
+    if (start.placed.plants.length && (base.count <= cropsOff.count || cropsOff.suns !== base.suns ||
+        base.lower === cropsOff.lower || cropsOff.uploads <= base.uploads)) throw Error('Crop delta');
+    const hidden = await show({...daytime, placed: {structures: [], plants: []}});
+    const full = await show(daytime);
+    if (hidden.count >= cropsOff.count || hidden.suns !== cropsOff.suns + 1 ||
+        full.suns !== hidden.suns + 1 || full.pages !== base.pages || full.count !== base.count ||
+        hidden.lower === full.lower || full.lower !== base.lower) throw Error('Structure delta');
     const draws = await window.presentation.finish();
     if (resumed.day !== original.day || resumed.nights !== original.nights ||
         resumed.result !== original.result)
@@ -190,6 +220,7 @@ async function night() {
       waterBytes,
       objects,
       placement,
+      live: {before, dawn, cropsOff, hidden, full},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],

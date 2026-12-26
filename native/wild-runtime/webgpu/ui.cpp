@@ -9,7 +9,7 @@
 #include "prop-pass.h"
 #include "../water-bed.h"
 #include "../world-sun.h"
-#include "../world-placement-json.h"
+#include "placement-plan.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -27,17 +27,11 @@ struct WetTile {
     std::array<float, grid> heights;
     std::vector<float> water;
 };
-struct Page {
-    unsigned id;
-    std::vector<std::string> names;
-    std::vector<float> instances;
-};
 struct Screen {
     std::vector<WetTile> tiles;
     wild::sun::Matrix sun{};
     float lamps[48]{};
     bool placementReady = false, shadowsReady = false;
-    std::vector<Page> pages;
 
     float heightAt(float x, float z) const {
         const double cx = std::floor((double(x) + 24) / 48), cz = std::floor((double(z) + 24) / 48);
@@ -47,73 +41,104 @@ struct Screen {
         return std::numeric_limits<float>::quiet_NaN();
     }
 
-    int place(const uint8_t *src, size_t size) {
-        if (!terrainReady || placementReady || size > 8 * 1024 * 1024)
+    using Plan = wild::webgpu::PlacementPlan;
+    using Page = wild::webgpu::PlacementPage;
+    struct Resident {
+        unsigned id;
+        size_t batch;
+    };
+    Plan current, incoming;
+    std::vector<Resident> resident;
+    nlohmann::json villages;
+    std::vector<uint8_t> staging;
+    unsigned uploads = 0, shadowPasses = 0;
+    bool staged = false;
+    static const Page *page(const Plan &plan, unsigned id) {
+        const auto i =
+            std::find_if(plan.pages.begin(), plan.pages.end(), [&](const auto &p) { return p.id == id; });
+        return i == plan.pages.end() ? nullptr : &*i;
+    }
+
+    int place(unsigned size) {
+        if (!terrainReady || !size || size > staging.size())
             return -1;
-        const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
-        std::vector<WorldItem> items;
-        if (!wild::placeWorld(items, state, true, focus[0], focus[2],
-                              [&](float x, float z) { return heightAt(x, z); }))
+        staged = false;
+        auto state = nlohmann::json::parse(staging.begin(), staging.begin() + size, nullptr, false);
+        if (!state.is_object())
             return -1;
-        static constexpr struct {
-            const char *name;
-            unsigned id;
-        } catalog[] = {
-#include "placement-map.inc"
-        };
-        std::vector<Page> required;
-        int lamp = 0;
-        float active[48]{};
-        for (const auto &item : items) {
-            const auto entry = std::find_if(std::begin(catalog), std::end(catalog),
-                                            [&](const auto &e) { return item.mesh == e.name; });
-            if (entry == std::end(catalog))
+        // The buildings of this surface arrive once, separate from the live WGP1 view.
+        if (placementReady) {
+            if (state.contains("villages"))
                 return -1;
-            auto p = std::find_if(required.begin(), required.end(),
-                                  [&](const Page &page) { return page.id == entry->id; });
-            if (p == required.end()) {
-                required.push_back({entry->id, {}, {}});
-                p = std::prev(required.end());
-            }
-            const auto i = std::find(p->names.begin(), p->names.end(), item.mesh);
-            const auto slot = i - p->names.begin();
-            if (i == p->names.end())
-                p->names.push_back(item.mesh);
-            p->instances.insert(p->instances.end(), {item.x, item.y, item.z, item.scale, item.yaw,
-                                                     item.radius, float(slot), item.scaleX});
-            wild::sun::addEntrance(item, active, lamp);
+            state["villages"].swap(villages);
         }
-        std::copy_n(active, 48, lamps);
-        pages = std::move(required);
-        std::vector<WetTile>().swap(tiles);
-        placementReady = true;
-        return int(items.size());
+        staged = incoming.build(state, focus[0], focus[2], [&](float x, float z) { return heightAt(x, z); });
+        if (placementReady || staged)
+            state["villages"].swap(villages);
+        return staged ? int(incoming.count) : -1;
+    }
+
+    int missing() const {
+        if (staged)
+            for (const auto &p : incoming.pages) {
+                if (!p.instances.empty() && std::none_of(resident.begin(), resident.end(),
+                                                         [&](const auto &r) { return p.id == r.id; }))
+                    return int(p.id);
+            }
+        return -1;
     }
 
     bool addPage(unsigned id, const uint8_t *src, size_t size) {
-        if (pages.empty() || pages.back().id != id)
+        if (missing() < 0 || id != unsigned(missing()))
             return false;
-        const Page &page = pages.back();
+        const auto *p = page(incoming, id);
         std::vector<wild::webgpu::PropMesh> meshes;
         std::vector<wild::webgpu::PropTexture> textures;
-        if (!wild::webgpu::namedPack(src, size, page.names, meshes, textures))
+        if (!p || !wild::webgpu::namedPack(src, size, p->names, meshes, textures))
             return false;
+        const size_t slot = objects.batchCount();
+        // Keep the last complete placement visible while other pages are in flight.
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures,
-                            page.instances.data(), page.instances.size() / 8, 8))
+                            nullptr, 0, 8))
             return false;
+        resident.push_back({id, slot});
         propsReady = true;
-        pages.pop_back();
         return true;
     }
 
+    bool applyPlacement() {
+        if (!staged || missing() >= 0)
+            return false;
+        staged = false;
+        std::copy_n(incoming.lamps, 48, lamps);
+        if (placementReady && incoming.sameGeometry(current))
+            return true;
+        const bool relight = shadowsReady && !incoming.sameStructures(current);
+        for (const auto &r : resident) {
+            const auto *from = page(current, r.id);
+            const auto *to = page(incoming, r.id);
+            if ((!from && !to) || (from && to && from->instances == to->instances))
+                continue;
+            if (!objects.update(r.batch, to ? to->instances.data() : nullptr,
+                                to ? unsigned(to->instances.size() / 8) : 0))
+                return false;
+            uploads++;
+        }
+        std::swap(current, incoming);
+        placementReady = true;
+        return !relight || prepareSun();
+    }
+
     bool prepareSun() {
-        if (!placementReady || !pages.empty() || shadowsReady)
+        if (!placementReady || staged)
             return false;
         if (propsReady && !objects.prepareSun(sunFragment, sun.x))
             return false;
         shadowsReady =
             terrain.renderShadow([&](auto pass) { return !propsReady || objects.encodeSun(pass); });
+        if (shadowsReady)
+            shadowPasses++;
         return shadowsReady;
     }
     WildUI ui;
@@ -319,8 +344,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     upload.reset();
     bytes = 0;
-    if (screen && (screen->shadowsReady ||
-                   (screen->terrainReady ? n > 48 * 1024 * 1024
+    if (screen && ((screen->terrainReady ? n > 48 * 1024 * 1024
                     : !screen->skyReady ? n != 2 * panoramaSize
                                         : (n <= groundBytes ||
                                            n > groundBytes + 25 * tileBytes + waterMaps + 16 * 1024 * 1024))))
@@ -391,15 +415,34 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
                                                 textures, reinterpret_cast<const float *>(data.get()), count);
     return screen->propsReady;
 }
-EMSCRIPTEN_KEEPALIVE int wildPlace() {
-    if (!screen || !upload)
-        return -1;
-    auto data = std::move(upload);
-    return screen->place(data.get(), bytes);
+EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
+    if (!screen || !screen->terrainReady || !size || size > 8 * 1024 * 1024)
+        return nullptr;
+    if (screen->staging.size() < size)
+        screen->staging.resize(size);
+    return screen->staging.data();
 }
-EMSCRIPTEN_KEEPALIVE int wildPage() {
-    return !screen || screen->pages.empty() ? -1 : int(screen->pages.back().id);
+EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->place(size) : -1; }
+EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
+EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
+#ifdef WILD_WEB_PROBE
+EMSCRIPTEN_KEEPALIVE unsigned wildPlacementStat(unsigned field) {
+    if (!screen)
+        return 0;
+    switch (field) {
+    case 0:
+        return screen->current.count;
+    case 1:
+        return screen->resident.size();
+    case 2:
+        return screen->uploads;
+    case 3:
+        return screen->shadowPasses;
+    default:
+        return 0;
+    }
 }
+#endif
 EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
     if (!screen || !upload)
         return 0;

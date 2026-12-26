@@ -1,0 +1,89 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {placementStream} from './placement-stream.mjs';
+
+const view = (...pages) => ({structures: pages.map(page => ({page})), plants: []});
+function harness(request) {
+  const resident = new Set(), staged = [], draws = [];
+  let rows, refreshes = 0;
+  const module = {
+    HEAPU8: new Uint8Array(2048),
+    _wildPlacementBuffer: () => 1,
+    _wildPlace(n) {
+      const state = JSON.parse(new TextDecoder().decode(module.HEAPU8.subarray(1, n + 1)));
+      staged.push(state);
+      rows = state.structures.map(s => s.page);
+      return rows.length;
+    },
+    _wildPage: () => rows.find(id => !resident.has(id)) ?? -1,
+    _wildReserve: () => 1024,
+    _wildLoadPage(id) {
+      resident.add(id);
+      return true;
+    },
+    _wildCommitPlacement() {
+      assert.equal(module._wildPage(), -1);
+      draws.push(rows);
+      return true;
+    }
+  };
+  return {
+    stream: placementStream(module, () => ++refreshes, request),
+    resident,
+    staged,
+    draws,
+    refreshed: () => refreshes
+  };
+}
+const page = () => new Response(new Uint8Array(32));
+
+test('coalesce views while loading and commit only complete placements', async () => {
+  let finish;
+  const h = harness(
+      url => url.pathname.endsWith('/placed2.wgl') ? new Promise(resolve => finish = resolve) : page());
+  await h.stream.load({villages: []}, view(1));
+  h.stream.publish(view(1));
+  h.stream.present();
+  assert.equal(h.staged.length, 1);
+  h.stream.publish(view(1, 2));
+  h.stream.present();
+  h.stream.publish(view(3));
+  h.stream.present();
+  h.stream.publish(view(2, 4));
+  assert.deepEqual(h.draws, [[1]]);
+  finish(page());
+  assert.deepEqual(await h.stream.settle(), {count: 2, pages: 3, bytes: 96});
+  assert.deepEqual(h.draws, [[1], [2, 4]]);
+  assert.deepEqual([...h.resident], [1, 2, 4]);
+  assert.deepEqual(h.staged.map(s => s.villages), [[], undefined, undefined]);
+  h.stream.publish(view());
+  h.stream.present();
+  assert.deepEqual(h.draws.at(-1), []);
+  h.stream.close();
+});
+
+test('retiring a surface prevents a late upload and repaint', async () => {
+  let finish, signal;
+  const h = harness((url, options) => {
+    signal = options.signal;
+    return new Promise(resolve => finish = resolve);
+  });
+  const result = h.stream.load({villages: []}, view(1));
+  h.stream.close();
+  assert.ok(signal.aborted);
+  finish(page());
+  assert.equal(await result, false);
+  assert.equal(h.resident.size, 0);
+  assert.equal(h.refreshed(), 0);
+  assert.deepEqual(h.draws, []);
+});
+
+test('a missing page fails visibly without committing a partial view', async () => {
+  const h = harness(() => new Response(null, {status: 404}));
+  await h.stream.load({villages: []}, view());
+  h.stream.publish(view(1));
+  await assert.rejects(h.stream.settle(), /HTTP 404/);
+  assert.throws(h.stream.present, /HTTP 404/);
+  assert.deepEqual(h.draws, [[]]);
+  h.stream.close();
+});

@@ -62,6 +62,7 @@ add_custom_command(OUTPUT "${catalog}" ${pages}
   DEPENDS pack-placement.cjs wgl.cjs ${sources} VERBATIM)
 add_executable(wild-webgpu ui.cpp "${catalog}" ${pages} "${hud}" ${tiles})
 configure_file(hud.mjs hud.mjs COPYONLY)
+configure_file(placement-stream.mjs placement-stream.mjs COPYONLY)
 target_compile_features(wild-webgpu PRIVATE cxx_std_17)
 target_compile_definitions(wild-webgpu PRIVATE WILD_WEB_PROBE=1)
 target_include_directories(wild-webgpu PRIVATE "${WILD_JSON_DIR}" "${WILD_RULES_DIR}" "${WILD_SDL_INCLUDE}" "${CMAKE_CURRENT_BINARY_DIR}")
