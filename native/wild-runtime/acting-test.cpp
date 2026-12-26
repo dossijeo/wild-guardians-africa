@@ -5,6 +5,7 @@
 #include "village-acting.h"
 #include "worker-lashes.h"
 #include "older-rest.h"
+#include "worker-grip.h"
 #include "older-lids.h"
 #include <chrono>
 #include <cstring>
@@ -245,18 +246,80 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},18.16) && close(),"watch survived disabled acting");
     draw.clear();bank.shutdown();
 }
+static void gripTest(const ActorPackage &data, ActorUpload &source, const std::string &model) {
+    const auto original = source.matrices.slices;
+    const auto bytes = source.matrices.bytes;
+    std::vector<float> gripPose;
+    check(grip::prepare(model, data, source, gripPose), "Worker grip missing");
+    check(bytes == source.matrices.bytes, "Crate palette grew");
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        auto &slice = source.matrices.slices[i];
+        if (data.clips[i].name != "Carry_Crate") {
+            check(slice.data == original[i].data, "Grip affected another clip");
+            continue;
+        }
+        check(slice.length == original[i].length, "Grip changed clip size");
+        for (size_t frame = 0; frame < 88; ++frame) {
+            auto base = frame * 37 * 16;
+            auto p = gripPose.data() + base;
+
+            for (size_t b = 0; b < 37; ++b) {
+                if ((b >= 9 && b <= 12) || (b >= 14 && b <= 17))
+                    continue;
+                check(!std::memcmp(p + 16 * b, original[i].data + 4 * (base + 16 * b), 64),
+                      "Grip moved body or crate");
+            }
+            for (int bone : {11, 12, 16, 17}) {
+                for (int j : {0, 4, 8, 12}) {
+                    auto local = [&](const float *start) {
+                        auto crate = start + 28 * 16;
+                        auto v = grip::col(start + bone * 16 + j);
+                        if (j == 12)
+                            v = v - grip::col(crate + 12);
+                        return grip::V{grip::dot(v, grip::col(crate)), grip::dot(v, grip::col(crate + 4)),
+                                       grip::dot(v, grip::col(crate + 8))};
+                    };
+                    auto drift = local(p) - local(gripPose.data());
+                    check(grip::dot(drift, drift) < 1e-10f, "Hand slid on crate");
+                }
+            }
+            for (auto &fit : grip::fits)
+                if (fit.model == model) {
+                    for (int side : {0, 1}) {
+                        auto &arm = side ? fit.right : fit.left;
+                        auto wrist = grip::point(p + (side ? 15 : 10) * 16, arm.wrist);
+                        auto upper = p + (side ? 14 : 9) * 16;
+                        auto x = grip::point(upper, arm.elbow) - grip::point(upper, arm.shoulder);
+                        auto y = wrist - grip::point(upper + 16, arm.elbow);
+                        check(x.y < -.10f && y.z > .075f && x.z * y.y - x.y * y.z > .01f, "Inverted elbow");
+                        float trace = 0;
+                        for (int j : {0, 4, 8})
+                            trace += grip::dot(grip::col(upper + 16 + j), grip::col(upper + 32 + j));
+                        check(trace > 1.f, "Wrist rotation over 90 degrees");
+                        auto d = wrist - grip::point(p + 28 * 16, arm.target);
+                        check(grip::dot(d, d) < 1e-10f && std::abs(arm.target.x) > .237f, "Wrist off rail");
+                    }
+                }
+        }
+    }
+    std::vector<float> retry;
+    check(!grip::prepare(model, data, source, retry), "Grip applied twice");
+    source.matrices.slices = original;
+}
 static void idleLoop(const fs::path &path) {
     ActorPackage data;
     ActorUpload source;
     std::string err;
     check(readActorPackage(path, data, source, err), "Idle worker load");
     std::vector<float> rest, closed;
-    if (path.stem() == "olderMale")
-        check(wild::acting::olderRest(data, source, rest, false), "Older worker relaxed arms");
+    if (path.stem() == "olderMale" || path.stem() == "olderFemale")
+        check(wild::acting::olderRest(data, source, rest, false, path.stem() == "olderFemale"),
+              "Older worker relaxed arms");
     const auto original = source.matrices.slices;
     const auto bytes = source.matrices.bytes;
     check(wild::acting::closeWorkerIdle(data, source, closed), "Missing idle loop correction");
     check(bytes == source.matrices.bytes, "Idle palette grew");
+    gripTest(data, source, path.stem().string());
     constexpr size_t stride = 28 * 16;
     for (size_t i = 0; i < data.clips.size(); ++i) {
         const auto &slice = source.matrices.slices[i];
@@ -299,8 +362,9 @@ static void olderFarmer(const fs::path &path) {
     if (!readActorPackage(path, data, source, error)) throw std::runtime_error(error);
     const auto original = source.matrices.slices;
     std::vector<float> rest, water, lids;
-    check(olderRest(data, source, rest, false) && olderRest(data, source, water, true) &&
-          olderLids(data, source, lids), "older farmer pose or lid mapping unavailable");
+    const bool woman = path.stem() == "olderFemale";
+    check(olderRest(data, source, rest, false, woman) && olderRest(data, source, water, true, woman) &&
+          (woman || olderLids(data, source, lids)), "older farmer pose or lid mapping unavailable");
     int changed = 0;
     for (size_t i = 0; i < data.clips.size(); ++i) {
         const auto &clip = data.clips[i];
@@ -310,7 +374,9 @@ static void olderFarmer(const fs::path &path) {
         const bool walking = clip.name == "Walk_Skip" || clip.name == "Run";
         const bool rising = clip.name == "Worker_GetUp";
         const bool harvest = clip.name == "Harvest";
-        if (!harvest && !watering && !walking && !rising && clip.name != "Idle") {
+        const bool plant = woman && clip.name == "Plant";
+        const size_t reach = woman && harvest ? 12 : 18;
+        if (!plant && !harvest && !watering && !walking && !rising && clip.name != "Idle") {
             check(slice.data == before.data, "unrelated pose modified");
             continue;
         }
@@ -318,9 +384,23 @@ static void olderFarmer(const fs::path &path) {
               "missing arm correction");
         ++changed;
         const size_t stride = clip.bones.size() + clip.attachments.size();
-        if (harvest) {
-            check(stride==28 && clip.frames==109, "unexpected harvest layout");
-            for (size_t frame : {0u,108u}) {
+        if (woman && (watering || clip.name == "Idle")) {
+            for (size_t j = 0; j < clip.frames; ++j) {
+                std::array<float, 28*16> pose;
+                std::memcpy(pose.data(),slice.data+j*stride*64,sizeof(pose));
+                for (size_t arm : {9u,14u}) {
+                    if (watering && arm==14) continue;
+                    const auto &fit = arm==9 ? womanLeft : womanRight;
+                    const auto elbow = restPivot(pose.data()+arm*16,fit.elbow);
+                    const auto wrist = restPivot(pose.data()+(arm+1)*16,fit.wrist);
+                    check(std::abs(elbow[0])<.252f && std::abs(wrist[0])>.27f &&
+                          std::abs(wrist[0])<.32f && wrist[1]<.665f, "Sleeve or hand clearance");
+                }
+            }
+        }
+        if (harvest || plant) {
+            check(stride==28 && clip.frames==(plant ? 115u : 109u), "unexpected reach layout");
+            for (size_t frame : {0u,clip.frames-1u}) {
                 std::array<float,28*16> pose;
                 std::memcpy(pose.data(),slice.data+frame*stride*64,sizeof(pose));
                 for (size_t arm : {9u,14u})
@@ -347,14 +427,15 @@ static void olderFarmer(const fs::path &path) {
         for (size_t row = 0; row < clip.frames * clip.layers; ++row) {
             for (size_t j = 0; j < stride; ++j) {
                 const bool affected = (j >= 9 && j <= 12) || (!watering && j >= 14 && j <= 17);
-                if (affected && (!harvest || row < 18 || row > 90) && (!walking || row >= clip.frames) && (!rising || row >= 90)) continue;
+                if (affected && ((!harvest && !plant) || row < reach || row >= clip.frames-reach) &&
+                    (!walking || row >= clip.frames) && (!rising || row >= 90)) continue;
                 const auto k = (row * stride + j) * 64;
                 check(!std::memcmp(slice.data + k, before.data + k, 64),
                       "arm correction changed grip, prop, normal locomotion or unrelated joint");
             }
         }
     }
-    check(changed == 6, "incomplete older farmer motion set");
+    check(changed == (woman ? 7 : 6), "incomplete older farmer motion set");
 }
 static void lashes(const fs::path &path) {
     ActorPackage data; ActorUpload source; std::string error;
@@ -375,6 +456,7 @@ int main(int argc,char **argv) {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
+        olderFarmer(fs::u8path(argv[3]).parent_path() / "olderFemale.wga");
         for (const char *id : {"olderMale", "olderFemale", "youngMale", "youngFemale"})
             idleLoop(fs::u8path(argv[3]).parent_path() / (std::string(id) + ".wga"));
         std::cout<<"Character acting OK\n";

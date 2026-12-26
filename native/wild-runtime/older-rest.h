@@ -35,19 +35,35 @@ inline RestPoint restPivot(const float *m, RestPoint a) {
 // Bind points fitted to the common pivots of consecutive Idle skin matrices.
 // In the original pose both upper arms point sideways. Rotate around the live
 // shoulder, carry the elbow with it, then re-anchor the hand at the new wrist.
-inline void relaxArm(float *arm, bool left, float amount = 1.f) noexcept {
-    const RestPoint shoulderBind = left ? RestPoint{.15035628f, .89446937f, -.01811741f}
-                                        : RestPoint{-.15406161f, .90183792f, -.01814633f};
-    const RestPoint elbowBind = left ? RestPoint{.26404444f, .74413327f, -.02551432f}
-                                     : RestPoint{-.25675509f, .75146258f, -.02637426f};
-    const RestPoint wristBind = left ? RestPoint{.36307432f, .61574461f, -.02161138f}
-                                     : RestPoint{-.35211954f, .62307564f, -.02176351f};
+struct ArmFit {
+    RestPoint shoulder, elbow, wrist;
+    float upper, lower, upperPitch, lowerPitch, hand;
+};
+inline constexpr ArmFit manLeft{{.15035628f, .89446937f, -.01811741f},
+    {.26404444f, .74413327f, -.02551432f}, {.36307432f, .61574461f, -.02161138f},
+    .725f, .405f, -.18f, .34f, .015f};
+inline constexpr ArmFit manRight{{-.15406161f, .90183792f, -.01814633f},
+    {-.25675509f, .75146258f, -.02637426f}, {-.35211954f, .62307564f, -.02176351f},
+    .725f, .405f, -.18f, .34f, .015f};
+// Her sleeves are wider and her skirt flares below the wrist. Bring in
+// the elbows, but keep the wrists slightly outside the elbow line.
+inline constexpr ArmFit womanLeft{{.15402065f, .96988162f, .01510728f},
+    {.26404445f, .80850976f, .00495023f}, {.35574333f, .67279416f, .02011996f},
+    .402f, .409f, -.035f, .050f, .120f};
+inline constexpr ArmFit womanRight{{-.15406179f, .96988112f, .01367796f},
+    {-.25308976f, .81584010f, .00498727f}, {-.34474946f, .67645703f, .02187125f},
+    .410f, .364f, -.035f, .045f, .120f};
+
+inline void relaxArm(float *arm, bool left, float amount, bool woman) noexcept {
+    const auto &fit = woman ? (left ? womanLeft : womanRight) : (left ? manLeft : manRight);
+    const auto &shoulderBind = fit.shoulder, &elbowBind = fit.elbow, &wristBind = fit.wrist;
     const auto shoulder = restPivot(arm, shoulderBind);
     const auto elbow = restPivot(arm, elbowBind);
     const auto wrist = restPivot(arm + 16, wristBind);
     const float sign = left ? amount : -amount;
-    const ArmArc upper(-sign * .725f, -.18f * amount), lower(sign * .405f, .34f * amount),
-                 hand(sign * .015f, .05f * amount);
+    const ArmArc upper(-sign * fit.upper, fit.upperPitch * amount),
+                 lower(sign * fit.lower, fit.lowerPitch * amount),
+                 hand(sign * fit.hand, .05f * amount);
     upper.apply(arm, shoulder, shoulder);
     lower.apply(arm + 16, elbow, restPivot(arm, elbowBind));
     const auto next = restPivot(arm + 16, wristBind);
@@ -56,24 +72,26 @@ inline void relaxArm(float *arm, bool left, float amount = 1.f) noexcept {
 }
 
 inline constexpr size_t restExitRows = 109 + 97 + (88 + 21) * 5;
+inline size_t exitRows(bool woman) { return restExitRows + (woman ? 115 : 0); }
 // Worker_GetUp ends at the original Idle pose plus the authored root offset.
 // Walk and Run also store that pose in their last recovery layer. Follow
 // those baked blends without touching the actual walk/run cycles (layer 0).
 inline void olderRestExits(const ActorPackage &asset, ActorUpload &upload,
-                           const ActorClip &idle, std::vector<float> &scratch) {
+                           const ActorClip &idle, std::vector<float> &scratch, bool woman) {
     constexpr size_t stride = 28 * 16;
 
     const size_t first = scratch.size();
-    scratch.resize(first + restExitRows * stride);
+    scratch.resize(first + exitRows(woman) * stride);
     size_t cursor = first;
     for (size_t i = 0; i < asset.clips.size() && i < upload.matrices.slices.size(); ++i) {
         const auto &clip = asset.clips[i];
         const bool rise = clip.name == "Worker_GetUp";
         const bool harvest = clip.name == "Harvest";
-        if (!rise && !harvest && clip.name != "Walk_Skip" && clip.name != "Run")
+        const bool plant = woman && clip.name == "Plant";
+        if (!rise && !harvest && !plant && clip.name != "Walk_Skip" && clip.name != "Run")
             continue;
-        const size_t frames = harvest ? 109 : rise ? 97 : clip.name == "Run" ? 21 : 88;
-        const size_t layers = (rise || harvest) ? 1 : 5, count = frames * layers * stride;
+        const size_t frames = plant ? 115 : harvest ? 109 : rise ? 97 : clip.name == "Run" ? 21 : 88;
+        const size_t layers = (rise || harvest || plant) ? 1 : 5, count = frames * layers * stride;
         auto &slice = upload.matrices.slices[i];
         if (clip.frames != frames || clip.layers != layers || clip.bones != idle.bones ||
             !clip.attachments.empty() || !slice.data || slice.length != count * sizeof(float) ||
@@ -82,35 +100,39 @@ inline void olderRestExits(const ActorPackage &asset, ActorUpload &upload,
         auto *dst = scratch.data() + cursor;
         std::memcpy(dst, slice.data, slice.length);
         const auto *last = dst + count - stride;
-        if (harvest) {
-            // Harvest wraps through the old rest pose. Ease out before
-            // the reach and leave both hands untouched during the pick.
-            if (std::abs(dst[9*16+1]-.44139f)>.0001f || std::abs(dst[14*16+1]+.44371f)>.0001f ||
-                std::abs(last[9*16+1]-.44758f)>.0001f || std::abs(last[14*16+1]+.45048f)>.0001f)
+        if (harvest || plant) {
+            // Share the relaxed endpoints, preserving the original reach and contact.
+            const float l0 = plant ? .276849f : woman ? .245748f : .44139f;
+            const float r0 = plant ? -.276353f : woman ? -.249434f : -.44371f;
+            const float l1 = plant ? l0 : woman ? .255791f : .44758f;
+            const float r1 = plant ? r0 : woman ? -.260934f : -.45048f;
+            if (std::abs(dst[9*16+1]-l0)>.0001f || std::abs(dst[14*16+1]-r0)>.0001f ||
+                std::abs(last[9*16+1]-l1)>.0001f || std::abs(last[14*16+1]-r1)>.0001f)
                 continue;
-            for (size_t j=0; j<18; ++j) {
-                const float u=1.f-float(j)/18.f;
+            const size_t reach = woman && harvest ? 12 : 18;
+            for (size_t j=0; j<reach; ++j) {
+                const float u=1.f-float(j)/float(reach);
                 const float amount=u*u*(3.f-2.f*u);
                 for (size_t index : {j,frames-1-j}) {
                     auto *row=dst+index*stride;
-                    relaxArm(row+9*16,true,amount);
-                    relaxArm(row+14*16,false,amount);
+                    relaxArm(row+9*16,true,amount,woman);
+                    relaxArm(row+14*16,false,amount,woman);
                 }
             }
             slice.data=reinterpret_cast<const uint8_t *>(dst);
             cursor+=count;
             continue;
         }
-        if (std::abs(last[9 * 16 + 1] - .42235f) > .0001f ||
-            std::abs(last[14 * 16 + 1] + .46123f) > .0001f)
+        if (std::abs(last[9 * 16 + 1] - (woman ? .235923f : .42235f)) > .0001f ||
+            std::abs(last[14 * 16 + 1] + (woman ? .258238f : .46123f)) > .0001f)
             continue;
         // Only the final seven intervals of the rise converge on rest.
         for (size_t j = rise ? 90 : frames; j < frames * layers; ++j) {
             const float u = rise ? float(j - 89) / 7.f : float(j / frames) * .25f;
             const float amount = rise ? u * u * (3.f - 2.f * u) : u;
             auto *row = dst + j * stride;
-            relaxArm(row + 9 * 16, true, amount);
-            relaxArm(row + 14 * 16, false, amount);
+            relaxArm(row + 9 * 16, true, amount, woman);
+            relaxArm(row + 14 * 16, false, amount, woman);
         }
         slice.data = reinterpret_cast<const uint8_t *>(dst);
         cursor += count;
@@ -120,7 +142,7 @@ inline void olderRestExits(const ActorPackage &asset, ActorUpload &upload,
 // Reader-only scratch lives through upload.stream. Leave the file, bind pose,
 // other clips, physical palettes and GPU layout alone. Fail closed on a re-rig.
 inline bool olderRest(const ActorPackage &asset, ActorUpload &upload, std::vector<float> &scratch,
-                      bool water) {
+                      bool water, bool woman = false) {
     for (size_t i = 0; i < asset.clips.size(); ++i) {
         const auto &clip = asset.clips[i];
         if (clip.name != (water ? "Water" : "Idle"))
@@ -144,7 +166,13 @@ inline bool olderRest(const ActorPackage &asset, ActorUpload &upload, std::vecto
         float left[16], right[16];
         std::memcpy(left, slice.data + 9 * 64, 64);
         std::memcpy(right, slice.data + 14 * 64, 64);
-        if (water) {
+        if (woman) {
+            if (std::abs(left[1] - (water ? .225231f : .235923f)) > .0001f ||
+                std::abs(left[12] - (water ? .221576f : .231168f)) > .0001f ||
+                std::abs(right[1] + (water ? .621422f : .258238f)) > .0001f ||
+                std::abs(right[12] + (water ? .623451f : .251314f)) > .0001f)
+                return false;
+        } else if (water) {
             if (std::abs(left[1] - .40371f) > .0001f || std::abs(left[12] - .36921f) > .0001f ||
                 std::abs(right[1] + .80838f) > .0001f || std::abs(right[12] + .77645f) > .0001f)
                 return false;
@@ -152,17 +180,17 @@ inline bool olderRest(const ActorPackage &asset, ActorUpload &upload, std::vecto
                    std::abs(left[12] - .38442f) > .0001f || std::abs(right[12] + .42469f) > .0001f)
             return false;
         if (!water)
-            scratch.reserve((clip.frames + restExitRows) * stride);
+            scratch.reserve((clip.frames + exitRows(woman)) * stride);
         scratch.resize(clip.frames * stride);
         std::memcpy(scratch.data(), slice.data, slice.length);
         for (size_t j = 0; j < clip.frames; ++j) {
             float *row = scratch.data() + j * stride;
-            relaxArm(row + 9 * 16, true);
+            relaxArm(row + 9 * 16, true, 1.f, woman);
             if (!water)
-                relaxArm(row + 14 * 16, false); // The right hand grips the can.
+                relaxArm(row + 14 * 16, false, 1.f, woman); // The right hand grips the can.
         }
         if (!water)
-            olderRestExits(asset, upload, clip, scratch);
+            olderRestExits(asset, upload, clip, scratch, woman);
         slice.data = reinterpret_cast<const uint8_t *>(scratch.data());
         return true;
     }
