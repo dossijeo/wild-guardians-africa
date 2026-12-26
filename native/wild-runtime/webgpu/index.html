@@ -41,7 +41,7 @@ async function render() {
         hash=Math.imul(hash^rgba[i],16777619);
       }
       if(colored<1500)return reject(Error('HUD is empty'));
-      // Only sample the right edge below the header. No world geometry is drawn yet.
+      // Sample the right edge below the header for the sky and terrain checks.
       image.width=64; image.height=64;
       ctx.drawImage(canvas,w-64,Math.floor(h*.55),64,64,0,0,64,64);
       const sky=ctx.getImageData(0,0,64,64).data;

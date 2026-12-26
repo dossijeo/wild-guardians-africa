@@ -108,7 +108,8 @@ async function begin(snapshot){
    throw Error('Terrain and settlement do not match');
  }
  const {chunkKeys,snapshot:text,...options}=initial;
- authority=createSimulationAuthority(wasm,text,chunkKeys,{...options,presentation:'none',nativeWorkerLifecycle:true});
+ const onTerrainChunk=platform.observeInitialTerrain?.(state)??null;
+ authority=createSimulationAuthority(wasm,text,chunkKeys,{...options,presentation:'none',nativeWorkerLifecycle:true,onTerrainChunk});
  if(options.nativeBootstrap)authority.verifyNativeBootstrap(options.nativeBootstrap);
  const structureTemplates=await loadAuthoredCenterTemplates(state);
  await authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates,shareSpeciesClips:true,shareAdmissionSource:true});

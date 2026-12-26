@@ -8,8 +8,8 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const f
-         of ['index.html', 'hud.mjs', 'hud.wgu', 'sky-day.rgba', 'sky-night.rgba', 'wild-webgpu.js',
-             'wild-webgpu.wasm'])
+         of [...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
+             'sky-day.rgba', 'sky-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
 for (const f
          of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
@@ -40,22 +40,29 @@ async function night() {
   const {hud, check} = window.presentation;
   const snapshot = await (await fetch('/raid-motion.json')).text();
   const open = () => new Worker('./engine/campaign-worker.mjs', {type: 'module'});
-  let worker = open();
+  let worker = open(), ground, requested = false;
   let seq = 0, requestId = 0, bytes = 0, session;
   async function send(command) {
     const id = ++seq;
+    const initialTerrain = !requested;
+    requested = true;
     let timer;
     const data = await new Promise((resolve, reject) => {
                    timer = setTimeout(() => reject(Error('Timeout: ' + command.action)), 30000);
                    worker.onerror = e => reject(Error(e.message + ' at ' + e.filename + ':' + e.lineno));
                    worker.onmessage = e => resolve(e.data);
-                   worker.postMessage({id, command});
+                   worker.postMessage({id, command, initialTerrain});
                  }).finally(() => clearTimeout(timer));
     if (data.id !== id || data.error) throw Error(command.action + ' ' + (data.error || 'invalid id'));
     if (command.action === 'close') {
       if (!data.closed) throw Error('close');
       return;
     }
+    if (initialTerrain) {
+      if (!data.ground?.tiles.length) throw Error(data.terrainError || 'Missing initial terrain');
+      ground = data.ground;
+    } else if (data.ground)
+      throw Error('Repeated terrain transfer');
     const buf = data.frame, v = new DataView(buf), n = v.getUint32(4, true), b = v.getUint32(8, true);
     if (v.getUint32(0, false) !== 0x57475031 || 12 + n + b !== buf.byteLength) throw Error('Invalid WGP1');
     bytes += b;
@@ -74,7 +81,19 @@ async function night() {
   }
   try {
     const start = await send({action: 'start', snapshot});
+    const angle = .5, pitch = .27;
+    hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
+    const daytime = {...start, time: 120};
+    const skyOnly = await check(daytime, 1280, 720);
+    const chunks = ground.tiles.length / 9606, terrainBytes = ground.tiles.byteLength;
+    if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
+    ground = null;
+    const sunlit = await check(daytime, 1280, 720);
+    if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
+    if (window.captureGround) await window.captureGround('day');
     const initialPixels = await check(start, 1280, 720);
+    if (initialPixels.patch === sunlit.patch) throw Error('Static ground lighting');
+    if (window.captureGround) await window.captureGround('raid');
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
     let r = await send({action: 'attack', targetId}), seen = false, released = false;
@@ -125,6 +144,9 @@ async function night() {
       throw Error('different outcome');
     return {
       targetId,
+      chunks,
+      terrainBytes,
+      groundLight: [sunlit.light, initialPixels.light],
       draws,
       first: initialPixels.hash,
       last: finalPixels.hash,
@@ -161,13 +183,17 @@ async function run() {
       throw Error('graphics: ' + await result.textContent());
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
+      await page.exposeFunction('captureGround', async label => {
+        if (!['day', 'raid'].includes(label)) throw Error('Invalid capture label');
+        await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
+      });
       await page.locator('#wild').screenshot({path: file});
       // Match the native world-render-test checkSky cameras for visual comparison.
       for (const [label, yaw, time] of [['day', .5, 0], ['night', .5, 420], ['yaw', .85, 0]]) {
         await page.evaluate(async ([angle, t]) => {
           const {hud, check} = window.presentation;
           const pitch = .12;
-          hud.view(-Math.sin(angle)*Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle)*Math.cos(pitch));
+          hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
           await check({day: 1, time: t, money: 1250}, 640, 360);
         }, [yaw, time]);
         await page.locator('#wild').screenshot({path: file + '.' + label + '.png'});

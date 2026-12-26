@@ -9,6 +9,14 @@ struct WorldScene {
 };
 static_assert(sizeof(WorldScene) == 576, "WorldScene uniform layout");
 static_assert(offsetof(WorldScene, viewForward) == 512 && offsetof(WorldScene, fluidOffset) == 560);
+inline void setGroundFog(WorldScene &scene, unsigned biome) {
+    const float palettes[6][3] = {{.74f, .72f, .60f}, {.67f, .75f, .69f}, {.65f, .73f, .68f},
+                                  {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};
+    const float dark[] = {.17f, .21f, .27f};
+    const float night = scene.eyeNight[3];
+    for (int i = 0; i < 3; i++)
+        scene.fog[i] = palettes[biome][i] * (1 - night) + dark[i] * night;
+}
 inline float worldNight(double t, int day) {
     float n = t >= 300 ? float(1 - std::exp(-(t - 300) * 2.4)) : day > 1 ? float(std::exp(-t * 2.4)) : 0;
     if (n < .0001f)

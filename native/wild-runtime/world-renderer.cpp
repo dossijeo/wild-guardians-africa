@@ -4,7 +4,9 @@
 #endif
 #include "world-renderer.h"
 #include "sky-pipeline.h"
-#include "world-scene.h"
+#include "world-camera.h"
+#include "terrain-pipeline.h"
+#include "ground-grid.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
@@ -125,46 +127,7 @@ V3 unit(V3 v) {
     float l = std::sqrt(dot(v, v));
     return l > 1e-8f ? V3{v.x / l, v.y / l, v.z / l} : V3{0, 1, 0};
 }
-Matrix multiply(const Matrix &a, const Matrix &b) {
-    Matrix c;
-    for (int x = 0; x < 4; x++)
-        for (int y = 0; y < 4; y++)
-            for (int k = 0; k < 4; k++)
-                c.x[x * 4 + y] += a.x[k * 4 + y] * b.x[x * 4 + k];
-    return c;
-}
 using wild::worldHalfFov;
-Matrix cameraMatrix(const WorldCamera &c, float aspect, V3 &eye, V3 &forward) {
-    // The reveal looks up. Gameplay input retains its own orbit limits.
-    float pitch = std::clamp(c.pitch, -1.50f, 1.48f), distance = std::clamp(c.distance, 2.f, 300.f);
-    V3 target{c.x, c.y, c.z};
-    eye = {c.x + distance * std::sin(c.yaw) * std::cos(pitch), c.y + distance * std::sin(pitch),
-           c.z + distance * std::cos(c.yaw) * std::cos(pitch)};
-    forward = unit(sub(target, eye));
-    V3 right = unit(cross(forward, {0, 1, 0})), up = cross(right, forward);
-    Matrix v;
-    v.x[0] = right.x;
-    v.x[4] = right.y;
-    v.x[8] = right.z;
-    v.x[12] = -dot(right, eye);
-    v.x[1] = up.x;
-    v.x[5] = up.y;
-    v.x[9] = up.z;
-    v.x[13] = -dot(up, eye);
-    v.x[2] = forward.x;
-    v.x[6] = forward.y;
-    v.x[10] = forward.z;
-    v.x[14] = -dot(forward, eye);
-    v.x[15] = 1;
-    Matrix p;
-    const float nearZ = .1f, farZ = 450.f, k = 1 / std::tan(worldHalfFov);
-    p.x[0] = k / aspect;
-    p.x[5] = k;
-    p.x[10] = farZ / (farZ - nearZ);
-    p.x[11] = 1;
-    p.x[14] = -nearZ * farZ / (farZ - nearZ);
-    return multiply(p, v);
-}
 // Proyección fija en espacio de luz; cubre la escena completa, no la cámara.
 Matrix sunMatrix(const float bounds[4], float minY, float maxY) {
     V3 forward = unit({.4f, -.8f, -.6f});
@@ -284,9 +247,7 @@ class UploadLayout {
         return transfer;
     }
 };
-struct GroundVertex {
-    float x, y, z, nx, ny, nz, u, v, r, g, b, wear = 0, cover = 0;
-};
+using wild::GroundVertex;
 struct Instance {
     float x, y, z, scale, yaw, radius, scaleX, pad;
 };
@@ -411,17 +372,9 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
     if (terrain.size() + 49 * 49 > UINT32_MAX)
         return SDL_SetError("Terreno demasiado grande");
     for (int z = 0; z < 49; z++)
-        for (int x = 0; x < 49; x++) {
-            const int i = z * 49 + x;
-            const float left = chunk.heights[z * 49 + std::max(0, x - 1)],
-                        right = chunk.heights[z * 49 + std::min(48, x + 1)];
-            const float back = chunk.heights[std::max(0, z - 1) * 49 + x],
-                        front = chunk.heights[std::min(48, z + 1) * 49 + x];
-            const V3 n = unit({left - right, 2, back - front});
-            const float wx = float(chunk.cx) * 48 + x - 24, wz = float(chunk.cz) * 48 + z - 24;
-            terrain.push_back({wx, chunk.heights[i], wz, n.x, n.y, n.z, wx / 12, wz / 12, chunk.colors[i * 3],
-                               chunk.colors[i * 3 + 1], chunk.colors[i * 3 + 2]});
-        }
+        for (int x = 0; x < 49; x++)
+            terrain.push_back(wild::groundVertex(chunk.cx, chunk.cz, x, z, chunk.heights.data(),
+                                                 chunk.colors.data()));
     for (size_t i = 0; i < chunk.water.size(); i += 3) {
         const float x = chunk.water[i], y = chunk.water[i + 1], z = chunk.water[i + 2];
         water.push_back({x, y, z, 0, 1, 0, x / 12, z / 12, 1, 1, 1});
@@ -578,13 +531,10 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         out.bounds[2] = std::max(out.bounds[2], float(chunk.cx) * 48 + 24);
         out.bounds[3] = std::max(out.bounds[3], float(chunk.cz) * 48 + 24);
     }
-    static constexpr float tiling[] = {.155f, .155f, .115f, .12f, .2f, .1f};
     for (size_t i = 0; i < out.terrain.size(); ++i) {
         if ((i & 4095) == 0 && isCancelled())
             return SDL_SetError("Carga cancelada");
-        auto &vertex = out.terrain[i];
-        vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[frame.biome];
-        vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[frame.biome];
+        wild::groundUV(out.terrain[i], frame.biome);
     }
     // Chunks can stream independently. Lock their common edges, including
     // the outer rim, so neighbouring cuts cannot introduce a T-junction.
@@ -592,13 +542,10 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     std::array<uint8_t, grid> locks{};
     std::vector<uint32_t> topology;
     topology.reserve(48 * 48 * 6);
+    wild::groundIndices(topology, 0);
     for (Uint32 z = 0; z <= 48; ++z)
-        for (Uint32 x = 0; x <= 48; ++x) {
-            Uint32 a = z * 49 + x, b = a + 1, d = a + 49, c = d + 1;
-            locks[a] = x == 0 || z == 0 || x == 48 || z == 48;
-            if (x < 48 && z < 48)
-                topology.insert(topology.end(), {a, d, b, b, d, c});
-        }
+        for (Uint32 x = 0; x <= 48; ++x)
+            locks[z * 49 + x] = x == 0 || z == 0 || x == 48 || z == 48;
     const float weights[] = {.15f,.15f,.15f, .01f,.01f, .5f,.5f,.5f, .5f,.5f};
     std::vector<wild::geometry::Hierarchy> chunks(frame.chunks.size());
     std::atomic_size_t next{0};
@@ -1221,27 +1168,15 @@ bool WorldRenderer::Impl::pipelines() {
     if (fullVS && skyPS && terrainVS && terrainPS && propVS && virtualVS && propPS && waterPS && sunPS && shadowVS &&
         shadowPS && screenPS) {
         auto backdrop = wild::sky::description(format);
-        auto &out = backdrop.color;
-        auto &p = backdrop.info;
-        p.vertex_shader = fullVS;
-        p.fragment_shader = skyPS;
-        sky = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        backdrop.info.vertex_shader = fullVS;
+        backdrop.info.fragment_shader = skyPS;
+        sky = SDL_CreateGPUGraphicsPipeline(gpu, &backdrop.info);
+        auto surface = wild::terrain::description(format);
+        auto &out = surface.color;
+        auto &p = surface.info;
         p.rasterizer_state.enable_depth_clip = false; // Preserve terrain and object state.
-        SDL_GPUVertexBufferDescription gv{};
-        gv.slot = 0;
-        gv.pitch = sizeof(GroundVertex);
-        gv.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-        const SDL_GPUVertexAttribute ga[] = {{0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0},
-                                             {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 12},
-                                             {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24},
-                                             {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 32},
-                                             {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 44}};
         p.vertex_shader = terrainVS;
         p.fragment_shader = terrainPS;
-        p.vertex_input_state = {&gv, 1, ga, 5};
-        p.depth_stencil_state.enable_depth_test = true;
-        p.depth_stencil_state.enable_depth_write = true;
-        p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
         terrain = SDL_CreateGPUGraphicsPipeline(gpu, &p);
         out.blend_state.enable_blend = true;
         out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
@@ -3015,13 +2950,14 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    V3 eye, forward;
-    Matrix vp = cameraMatrix(cam, float(w) / h, eye, forward);
+    Matrix vp;
     wild::WorldScene scene{};
-    if (!wild::setWorldView(scene, forward.x, forward.y, forward.z, w, h)) {
+    if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, w, h, scene, vp.x)) {
         error = "Invalid world view";
         return false;
     }
+    V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
+    V3 forward{scene.viewForward[0], scene.viewForward[1], scene.viewForward[2]};
     auto &visible = p.visibleInstances;
     visible.clear();
     visible.reserve(p.instanceCapacity);
@@ -3152,8 +3088,6 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    const float palettes[6][3] = {{.74f, .72f, .60f}, {.67f, .75f, .69f}, {.65f, .73f, .68f},
-                                  {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};
     // world-atmosphere.js waterSeed, before conversion to float.
     scene.fluidOffset[0] = (p.waterSeed % 1031u) * .031f;
     scene.fluidOffset[1] = ((p.waterSeed >> 12) % 937u) * .037f;
@@ -3180,19 +3114,13 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         }
     }
     std::copy_n(p.sunVP.x, 16, scene.sunVP);
-    scene.eyeNight[0] = eye.x;
-    scene.eyeNight[1] = eye.y;
-    scene.eyeNight[2] = eye.z;
     scene.eyeNight[3] = p.night;
     scene.visual[0] = elapsed;
     scene.visual[1] = float(p.biome);
     scene.visual[2] = float(w);
     scene.visual[3] = float(h);
     std::copy(p.bounds, p.bounds + 4, scene.bounds);
-    for (int i = 0; i < 3; i++) {
-        const float dark[] = {.17f, .21f, .27f};
-        scene.fog[i] = palettes[p.biome][i] * (1 - p.night) + dark[i] * p.night;
-    }
+    wild::setGroundFog(scene, p.biome);
     SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
     SDL_BindGPUGraphicsPipeline(pass, p.sky);
     SDL_GPUTextureSamplerBinding ground[] = {{p.textures[p.groundTexture].gpu, p.repeatSampler},

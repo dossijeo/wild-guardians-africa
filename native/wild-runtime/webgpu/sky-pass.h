@@ -69,6 +69,9 @@ class SkyPass {
     }
 
   public:
+    WGPUTextureView dayView() const { return dayView_; }
+    WGPUTextureView nightView() const { return nightView_; }
+    WGPUSampler skySampler() const { return sampler_; }
     SkyPass() = default;
     SkyPass(const SkyPass &) = delete;
     SkyPass &operator=(const SkyPass &) = delete;

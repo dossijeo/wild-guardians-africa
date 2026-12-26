@@ -1,0 +1,39 @@
+#pragma once
+#include <SDL3/SDL_gpu.h>
+namespace wild::terrain {
+struct PipelineDescription {
+    SDL_GPUVertexBufferDescription buffer{};
+    SDL_GPUVertexAttribute attrs[5]{};
+    SDL_GPUColorTargetDescription color{};
+    SDL_GPUGraphicsPipelineCreateInfo info{};
+    explicit PipelineDescription(SDL_GPUTextureFormat format) noexcept {
+        buffer.slot = 0;
+        buffer.pitch = 52;
+        buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+        attrs[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0};
+        attrs[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 12};
+        attrs[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 24};
+        attrs[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 32};
+        attrs[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 44};
+        color.format = format;
+        info.vertex_input_state = {&buffer, 1, attrs, 5};
+        info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+        info.rasterizer_state.enable_depth_clip = true;
+        info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        info.depth_stencil_state.enable_depth_test = true;
+        info.depth_stencil_state.enable_depth_write = true;
+        info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+        info.target_info.color_target_descriptions = &color;
+        info.target_info.num_color_targets = 1;
+        info.target_info.has_depth_stencil_target = true;
+        info.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    }
+    PipelineDescription(const PipelineDescription &) = delete;
+    PipelineDescription &operator=(const PipelineDescription &) = delete;
+};
+inline PipelineDescription description(SDL_GPUTextureFormat format) noexcept {
+    return PipelineDescription(format);
+}
+} // namespace wild::terrain

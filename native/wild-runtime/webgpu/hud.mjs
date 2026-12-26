@@ -10,7 +10,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let closed = false, pending = 0, submitted = 0;
   let day, time, money, width, height, english;
   let fx = -.47, fy = .20, fz = -.86;
-  let loading = false;
+  let loading = false, skyReady = false, terrainRequested = false;
   function refresh() {
     if (!closed && width && !pending) pending = requestAnimationFrame(paint);
   }
@@ -39,6 +39,27 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         module.HEAPU8.set(new Uint8Array(data), base + i * size);
       }
       if (!module._wildSky()) throw Error('Sky initialization failed');
+      skyReady = true;
+      refresh();
+      return true;
+    },
+    async loadTerrain({tiles, x, z, biome}) {
+      if (closed || !skyReady || terrainRequested || !Number.isInteger(biome) || biome < 0 || biome >= 6 ||
+          !(tiles instanceof Float32Array) || !tiles.length || tiles.length % 9606 ||
+          tiles.length > 25 * 9606 || !Number.isFinite(x) || !Number.isFinite(z))
+        throw Error('Invalid terrain publication or session');
+      terrainRequested = true;
+      const response = await fetch(new URL('./ground' + biome + '.rgba', import.meta.url));
+      if (!response.ok) throw Error('Ground HTTP ' + response.status);
+      const data = await response.arrayBuffer();
+      if (closed) return false;
+      if (data.byteLength !== 4194304) throw Error('Invalid ground texture');
+      const base = module._wildReserve(data.byteLength + tiles.byteLength);
+      if (!base) throw Error('Terrain upload staging unavailable');
+      module.HEAPU8.set(new Uint8Array(data), base);
+      module.HEAPU8.set(
+          new Uint8Array(tiles.buffer, tiles.byteOffset, tiles.byteLength), base + data.byteLength);
+      if (!module._wildTerrain(biome, x, z)) throw Error('Terrain initialization failed');
       refresh();
       return true;
     },

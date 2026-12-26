@@ -1,5 +1,30 @@
 # Impactos de campaña en C++ y WebAssembly
 
+## Prueba de campaña local sin Node en ejecución
+
+El anfitrión local admite una sesión de campaña por entorno JavaScript. La aplicación proporciona lectura de recursos, creación de identificadores, el módulo espacial y una fábrica de física. La sesión acepta una orden a la vez, publica el protocolo WGP1 y libera los adaptadores al cerrar. Las reglas se empaquetan desde el mismo grafo que en el worker. La ruta de pruebas ejecuta las reglas en [d8, la consola de desarrollo de V8](https://v8.dev/docs/d8), con los dos módulos WASM. Sirve para localizar las dependencias de Node antes de cambiar el anfitrión de escritorio. La aplicación Windows todavía usa su proceso Node.
+
+Partir de la raíz de Wild Runtime con las compilaciones de Emscripten y escritorio configuradas como para la prueba web. Usar rutas absolutas, una carpeta de herramientas externa y una salida local que aún no exista. La preparación requiere Node y npm. La dependencia de hash y la emulación de cancelación solo pertenecen a la prueba.
+
+```powershell
+cmake --build "$WASM" --target wild-campaign-shell
+New-Item -ItemType Directory -Force "$TOOLS" | Out-Null
+Copy-Item campaign-physics/shell/package*.json "$TOOLS"
+npm ci --prefix "$TOOLS" --ignore-scripts --no-audit --no-fund
+cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL"
+cmake --build "$NATIVE" --target wild-shell-campaign
+Push-Location "$LOCAL"
+try {
+  $result = & "$D8" check.js -- "$SAVE" ([Guid]::NewGuid().ToString())
+  if ($LASTEXITCODE -ne 0 -or $result -notcontains 'WILD_LOCAL_OK') { throw 'Campaign check failed' }
+  $result
+} finally { Pop-Location }
+```
+
+Usar d8 para Windows x64 (probado con 16.2.85) con archivos de confianza. El identificador de prueba procede del sistema al lanzar el proceso. La prueba necesita una incursión guardada con objetivo válido para ataque. Comprueba los recibos, el impacto, el fin de la recuperación y el avance hasta la contratación de la mañana en la partida original y en una sesión nueva tras guardar. Exige tanto el código de salida como la marca final porque una promesa sin resolver puede dejar la consola sin trabajo pendiente. Aún hay que integrar un anfitrión de escritorio en C++ y medir el consumo de memoria del proceso completo.
+
+## Impactos
+
 El proyecto compila las mismas bibliotecas de física y animación que la aplicación SDL3. La prueba toma el último estado ordinario de una bestia antes del contacto, la hora prevista del golpe y las alturas del mundo de una incursión real. A partir de ahí el módulo resuelve la caída y la recuperación con su propio reloj de paso fijo. El llamante suministra tiempo de simulación y un límite de pasos. Puede omitir todas las consultas de dibujo.
 
 El ejecutable instalado sigue usando el controlador anterior. Un anfitrión de prueba integra el módulo en la autoridad de campaña. Cada sesión se identifica como `impactMetadataOnly` y rechaza el retorno al transporte de matrices por JSON. La posición que devuelve el módulo es una propuesta para navegación. Cuando está activo el control de huella de Guardián, la campaña comprueba el segmento con `tryGuardianLanding` y limita el desplazamiento al prefijo libre.

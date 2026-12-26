@@ -4,7 +4,7 @@ if(NOT EMSCRIPTEN OR NOT EXISTS "${WILD_SDL_INCLUDE}/SDL3/SDL_gpu.h")
   message(FATAL_ERROR "Use Emscripten and set WILD_SDL_INCLUDE to SDL3 headers")
 endif()
 # Consume the same shader-cross/Tint build artifacts as the renderer.
-foreach(stage vs_main ps_main screenVS skyPS)
+foreach(stage vs_main ps_main screenVS skyPS terrainVS terrainPS)
   if(stage MATCHES "_main$")
     set(family ui)
   else()
@@ -33,7 +33,15 @@ set(hud "${CMAKE_CURRENT_BINARY_DIR}/hud.wgu")
 add_custom_command(OUTPUT "${hud}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${hud}"
   DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
-add_executable(wild-webgpu ui.cpp "${hud}")
+foreach(biome RANGE 0 5)
+  set(pack "${art}/world/biome${biome}.wgl")
+  set(tile "${CMAKE_CURRENT_BINARY_DIR}/ground${biome}.rgba")
+  add_custom_command(OUTPUT "${tile}"
+    COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}"
+    DEPENDS pack-ground.cjs "${pack}" VERBATIM)
+  list(APPEND tiles "${tile}")
+endforeach()
+add_executable(wild-webgpu ui.cpp "${hud}" ${tiles})
 configure_file(hud.mjs hud.mjs COPYONLY)
 target_compile_features(wild-webgpu PRIVATE cxx_std_17)
 target_compile_definitions(wild-webgpu PRIVATE WILD_WEB_PROBE=1)

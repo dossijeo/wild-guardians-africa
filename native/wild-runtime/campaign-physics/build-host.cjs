@@ -5,9 +5,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 async function main() {
   const browser = process.argv.at(-1) === '--web';
-  if (browser) process.argv.pop();
-  const filename = browser ? 'campaign-worker.mjs' : 'campaign.cjs';
-  if (![4,5].includes(process.argv.length)) throw Error('Usage: node build-host.cjs <web-root> <new-output-dir> [game-source-root] [--web]');
+  const local = process.argv.at(-1) === '--local';
+  if (browser || local) process.argv.pop();
+  const filename = local ? 'wild-rules.js' : browser ? 'campaign-worker.mjs' : 'campaign.cjs';
+  if (![4,5].includes(process.argv.length)) throw Error('Usage: node build-host.cjs <web-root> <new-output-dir> [game-source-root] [--web|--local]');
   const tools = fs.realpathSync(process.argv[2]);
   const root = process.argv[4] ? fs.realpathSync(process.argv[4]) : tools;
   const modules = fs.realpathSync(path.join(tools, 'node_modules'));
@@ -27,8 +28,8 @@ async function main() {
   for (const f of files) fs.accessSync(path.join(root, f), fs.constants.R_OK);
   const redirects = new Set();
   const plugin = {name: 'campaign-authority', setup(build) {
-    if (browser) build.onResolve({filter: /^\.\/platform-node\.mjs$/},
-      args => args.importer === path.join(__dirname, 'driver.mjs') ? {path:path.join(__dirname, 'platform-web.mjs')} : undefined);
+    if (browser || local) build.onResolve({filter: /^\.\/platform-node\.mjs$/},
+      args => args.importer === path.join(__dirname, 'driver.mjs') ? {path:path.join(__dirname, local ? 'platform-local.mjs' : 'platform-web.mjs')} : undefined);
     build.onResolve({filter: /(?:worker-beast-physics|guardian-origin-query)\.js$/}, args => {
       if (!ports.has(args.path) || !args.importer || fs.realpathSync(args.importer)!==authority) return;
       if (redirects.has(args.path)) throw Error('Duplicate authority port: '+args.path);
@@ -36,9 +37,10 @@ async function main() {
       return {path:path.join(__dirname,ports.get(args.path))};
     });
   }};
-  const result = await esbuild.build({entryPoints: [browser ? path.join(__dirname, 'web-worker.mjs') : path.join(runtime, 'live-node.mjs')],
+  const result = await esbuild.build({globalName: local ? 'WildRules' : undefined,
+    entryPoints: [local ? path.join(__dirname, 'local-entry.mjs') : browser ? path.join(__dirname, 'web-worker.mjs') : path.join(runtime, 'live-node.mjs')],
     bundle: true, alias: {game: root}, absWorkingDir: root, nodePaths: [modules], metafile: true,
-    platform: browser ? 'browser' : 'node', target: browser ? 'es2022' : 'node20', format: browser ? 'esm' : 'cjs',
+    platform: local ? 'neutral' : browser ? 'browser' : 'node', target: browser || local ? 'es2022' : 'node20', format: local ? 'iife' : browser ? 'esm' : 'cjs',
     define: {'import.meta.env': '{"DEV":false}', ...(browser ? {} : {'import.meta.url': '"file:///campaign.cjs"'}),
       '__WILD_ACTORS__': 'false', '__WILD_CAMPAIGN_PHYSICS__': 'true'}, loader: {'.wasm': 'empty'},
     logOverride: {'empty-import-meta': 'silent'}, plugins: [plugin],
@@ -68,9 +70,10 @@ async function main() {
       .map(dep => [name,dep.path]));
   for (const [source,dependency] of imports) console.log('LEGACY',source,'->',dependency);
   if (paths.length) throw Error('Three or legacy solver remains in campaign dependency graph');
-  if (browser && (entry.imports.some(i => i.path.startsWith('node:')) ||
+  if (local && entry.imports.length) throw Error('The rules must be self-contained');
+  if ((browser || local) && (entry.imports.some(i => i.path.startsWith('node:')) ||
       inputs.some(i => /(?:^|[\\/])(?:platform-node|live-node)\.mjs$/.test(i))))
-    throw Error('Node dependencies in browser campaign');
+    throw Error('Node dependencies in standalone campaign');
   const output = result.outputFiles.find(f => path.resolve(f.path) === path.join(out, filename));
   if (!output) throw Error('Missing campaign bundle');
   fs.mkdirSync(out); // exclusive: never overwrite a previous experiment

@@ -25,11 +25,19 @@ function(campaign_driver target environment)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../animation" "${CMAKE_CURRENT_LIST_DIR}/../physics" "${WILD_JSON_DIR}" "${WILD_GENERATED_DIR}")
   target_compile_options(${target} PRIVATE -fexceptions)
   target_link_libraries(${target} PRIVATE wild-animation wild-physics)
+  set(es6 1)
+  if(environment STREQUAL "shell")
+    set(es6 0)
+  endif()
   target_link_options(${target} PRIVATE --no-entry -fexceptions
-    "-sMODULARIZE=1" "-sEXPORT_ES6=1" "-sEXPORT_NAME=createPhysics" "-sENVIRONMENT=${environment}"
+    "-sMODULARIZE=1" "-sEXPORT_ES6=${es6}" "-sEXPORT_NAME=createPhysics" "-sENVIRONMENT=${environment}"
     "-sALLOW_MEMORY_GROWTH=1" "-sFORCE_FILESYSTEM=1" "-sEXPORTED_RUNTIME_METHODS=FS,HEAPU8")
   set_target_properties(${target} PROPERTIES OUTPUT_NAME "wild-campaign-physics" SUFFIX ".mjs")
 endfunction()
+# The rules validation host loads this factory as a plain script.
+campaign_driver(wild-campaign-shell "shell")
+set_target_properties(wild-campaign-shell PROPERTIES EXCLUDE_FROM_ALL TRUE
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/shell" SUFFIX ".js")
 campaign_driver(wild-campaign-physics "node,web,worker")
 campaign_driver(wild-campaign-worker "worker")
 set_target_properties(wild-campaign-worker PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/worker")
