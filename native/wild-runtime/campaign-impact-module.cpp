@@ -148,6 +148,9 @@ WG int wg_step(Driver *d, double elapsed, unsigned budget) noexcept {
 // This is a proposed body origin. The navigation owner alone may accept
 // displacement of the logical footprint.
 WG const double *wg_origin(const Driver *d) noexcept { return d && d->valid ? d->origin.data() : nullptr; }
+WG int wg_retains(const Driver *d, double dt) noexcept {
+    return d && d->valid ? d->player->retainsThrough(dt) : -1;
+}
 WG unsigned wg_joints(const Driver *d) noexcept {
     return d && d->valid ? d->assets->motion->asset.rig.jointCount() : 0;
 }

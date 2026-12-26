@@ -137,7 +137,7 @@ class ImpactSequence {
                     ok = false;
                     return false;
                 }
-                if (++riseTicks_ == (generic_ ? 114u : 243u))
+                if (++riseTicks_ == riseDuration())
                     phase_ = ImpactPhase::complete;
             } else {
                 ok = false;
@@ -151,6 +151,16 @@ class ImpactSequence {
         if (phase_ == ImpactPhase::complete)
             clock_ = physics::FixedStep{};
         return true;
+    }
+    // Test a short authority boundary without consuming simulation time.
+    unsigned riseDuration() const noexcept { return generic_ ? 114u : 243u; }
+    bool retains(std::chrono::nanoseconds dt) const noexcept {
+        if (phase_ == ImpactPhase::falling || phase_ == ImpactPhase::rolling)
+            return true;
+        if (phase_ != ImpactPhase::rising && phase_ != ImpactPhase::generic)
+            return false;
+        auto future = clock_;
+        return future.add(dt) && future.pending() < riseDuration() - riseTicks_;
     }
     std::uint64_t ticks() const noexcept { return ticks_; }
     std::uint64_t pending() const noexcept { return clock_.pending(); }

@@ -76,6 +76,16 @@ class ConfirmedImpact {
         lastElapsed_ = elapsed;
         return true;
     }
+    // Match update's rounding at the same absolute campaign timestamp.
+    int retainsThrough(double dt) const noexcept {
+        if (!active_ || !std::isfinite(dt) || dt < 0 || dt > .5)
+            return -1;
+        const long double ns = std::round((static_cast<long double>(lastElapsed_ + dt) -
+                                           static_cast<long double>(since_)) * 1000000000.0L);
+        if (!std::isfinite(ns) || ns < elapsedNs_ || ns >= 0x1p63L)
+            return -1;
+        return sequence_.retains(std::chrono::nanoseconds(static_cast<std::int64_t>(ns) - elapsedNs_));
+    }
     bool reimpulse(std::uint64_t id, const physics::Hit &hit, double confirmedAt) noexcept {
         return accepts(hit, confirmedAt) && confirm(sequence_.reimpulse(id, hit), confirmedAt);
     }

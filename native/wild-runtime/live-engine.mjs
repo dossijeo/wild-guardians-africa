@@ -224,6 +224,10 @@ function view(note='',extra={}){
 }
 async function submit(input){
  const {action}=input,id=session+'-'+(sequence+1);
+ // Only the standalone headless bundle can opt out of all rig publication.
+ if(typeof __WILD_CAMPAIGN_PHYSICS__ !== 'undefined' && __WILD_CAMPAIGN_PHYSICS__ &&
+    ((action==='start' && input.impactMetadataOnly!==1) || input.restoreImpactPalettes!==undefined))
+  throw Error('Headless campaign requires impact metadata only');
  if(input.nativeAnimals!==undefined&&(action!=='start'||input.nativeAnimals!==1||wildActors))throw Error('Invalid nativeAnimals option');
  if(input.localPhysics!==undefined&&(action!=='start'||input.localPhysics!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid localPhysics option');
  if(input.traceImpact!==undefined&&(action!=='start'||input.traceImpact!==1||input.nativeAnimals!==1||wildActors))throw Error('Invalid traceImpact option');

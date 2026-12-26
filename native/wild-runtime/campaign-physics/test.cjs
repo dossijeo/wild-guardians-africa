@@ -44,6 +44,7 @@ async function run(build, packs, file) {
             const bytes = m.HEAPU8.buffer.byteLength;
             while (phase !== 5 && n < 400) {
                 const time = since + (++n) * .05;
+                const retained = m._wg_retains(handle, .05);
                 phase = m._wg_step(handle, time, sampleSkin ? 1 : 6);
                 if (phase === 0) {
                     assert.equal(m._wg_origin(handle), 0);
@@ -55,6 +56,8 @@ async function run(build, packs, file) {
                     assert.equal(m._wg_strike(handle, data.length, row.heading, time), 0, 'old hit replayed');
                     assert.equal(m._wg_step(handle, time, 6), phase, 'paused state');
                 }
+                if (n > 1) assert.equal(retained, Number(phase !== 5));
+                assert.equal(m._wg_retains(handle, -1), -1);
                 phases.add(phase);
                 const ptr = m._wg_origin(handle);
                 assert(ptr);

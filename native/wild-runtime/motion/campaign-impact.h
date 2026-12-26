@@ -64,6 +64,7 @@ class CampaignImpact {
         return accepted;
     }
     bool ready() const noexcept { return valid_ && owner_.active() && session_.group().ready(); }
+    int retainsThrough(double dt) const noexcept { return ready() ? owner_.retainsThrough(dt) : -1; }
     ImpactPhase phase() const noexcept {
         return owner_.active() ? owner_.sequence().phase() : ImpactPhase::empty;
     }
