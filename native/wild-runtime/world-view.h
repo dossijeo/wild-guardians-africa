@@ -31,6 +31,9 @@ class WorldView {
     unsigned uploadPolls = 0;
     WorldControls controls;
     bool introDrawn = false;
+#ifdef WILD_RAID_VIEW_TEST
+    wild::motion::ImpactPlayback impact;
+#endif
     LiveWorld live;
 #ifdef WILD_NATIVE_ANIMALS
     std::filesystem::path nativeMotion;
@@ -133,6 +136,7 @@ class WorldView {
     bool ready() const { return bool(frame); }
 #ifdef WILD_RAID_VIEW_TEST
     friend struct RaidViewProbe;
+    auto impactStats() const { return impact.stats; }
 #endif
 #ifdef WILD_GAMEPLAY_MUSIC
     void prepareMusic() {
@@ -261,6 +265,16 @@ class WorldView {
             animalBank.open(directory);
             animalDraw = std::make_unique<wild::motion::AnimalDraw>();
             live.enableNativeAnimals(true);
+#ifdef WILD_RAID_VIEW_TEST
+            const auto *flag = SDL_getenv("WG_RAID_IMPACT_TEST");
+            if (flag && std::string_view(flag) == "1") {
+                const auto *packs = SDL_getenv("WG_RAID_IMPACT_ASSETS");
+                if (!packs || !*packs)
+                    throw std::runtime_error("Missing native impact test packs");
+                impact.open(std::filesystem::u8path(packs), SDL_getenv("WG_IMPACT_DELAY") ? 16 : 0);
+                live.previewImpacts(impact);
+            }
+#endif
         }
 #endif
         const auto *base = SDL_GetBasePath();
@@ -310,6 +324,9 @@ class WorldView {
         soundReader.shutdown();
 #ifdef WILD_NATIVE_ANIMALS
         animalBank.shutdown();
+#ifdef WILD_RAID_VIEW_TEST
+        impact.shutdown();
+#endif
 #endif
     }
     void close() {
@@ -333,6 +350,9 @@ class WorldView {
         ambient.reset();
         live.close();
 #ifdef WILD_NATIVE_ANIMALS
+#ifdef WILD_RAID_VIEW_TEST
+        impact.close();
+#endif
         animalDraw.reset();
         animalBank.close();
         nativeMotion.clear();
@@ -393,6 +413,9 @@ class WorldView {
     void advance(float dt) {
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+#ifdef WILD_RAID_VIEW_TEST
+        impact.advance(*frame);
+#endif
 #ifdef WILD_GAMEPLAY_MUSIC
         updateMusic();
 #endif
@@ -484,14 +507,24 @@ class WorldView {
                     renderer.tutorialFace(*sample);
 #endif
         }
+#ifdef WILD_RAID_VIEW_TEST
+        const auto &actors = impact.project(live.actors(), *frame);
+#else
         const auto &actors = live.actors();
+#endif
         const wild::motion::SampleRows *rows = nullptr;
         const wild::motion::PaletteBatch *palettes = nullptr;
 #ifdef WILD_NATIVE_ANIMALS
         if (animalDraw) {
             if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
-                if (!animalDraw->prepare(animalBank, *frame, actors, live.animalHits(), live.animalElapsed()) &&
-                    !animalWarning) {
+                const wild::motion::ActorPalette *physical = nullptr;
+                std::size_t count = 0;
+#ifdef WILD_RAID_VIEW_TEST
+                physical = impact.poses();
+                count = impact.size();
+#endif
+                if (!animalDraw->prepare(animalBank, *frame, actors, live.animalHits(), live.animalElapsed(),
+                                         physical, count) && !animalWarning) {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
                     animalWarning = true;
                 }
@@ -513,6 +546,9 @@ class WorldView {
         itemsChanged = false;
         if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))
             return false;
+#ifdef WILD_RAID_VIEW_TEST
+        impact.accepted(palettes);
+#endif
         if (reveal.moving())
             return true;
         if (card.active)

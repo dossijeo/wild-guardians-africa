@@ -31,6 +31,18 @@
 #include "animation/tests/raid-cost-trace.h"
 
 struct RaidViewProbe {
+    static WorldControls &controlsFor(WorldView &view) { return view.controls; }
+    static void checkImpactBatch(const WorldView &view, bool waiting) {
+        const auto *batch = view.animalDraw->batch();
+        if (!batch || batch->size() != (waiting ? 5u : 6u))
+            throw std::runtime_error("Companion animal missing during impact");
+        bool target = false;
+        for (size_t i = 0; i < batch->size(); ++i)
+            target |= batch->id(i) == 2599;
+        if (target == waiting)
+            throw std::runtime_error("Stale or missing native pose during impact");
+    }
+    static void sendAction(WorldView &view) { view.live.command(view.controls, view.card.game); }
     // Same camera operation as choosing a threat. Keep the saved attack in view.
     static void focus(WorldView &view) {
         const auto &actors = view.live.actors();
@@ -134,6 +146,40 @@ struct RaidViewProbe {
         bad = actors;
         bad[0].clip = "invalid-clip-test";
         rejected(bad, "Unknown clip name accepted");
+    }
+    // Replay the submitted world with only the target removed, preserving the
+    // other palettes, camera, night lighting, effects and reduced-motion clock.
+    static void omitTarget(WorldView &view, SDL_GPUDevice *device, raid_test::RaidSurface &surface) {
+        const auto *batch = view.animalDraw->batch();
+        if (!batch || batch->size() < 2)
+            throw std::runtime_error("Missing companion animals");
+        wild::motion::PaletteBatch retained(batch->size(), batch->used(), 0);
+        wild::motion::SampleRows rows;
+        auto others = view.live.actors();
+        const auto target = std::find_if(others.begin(), others.end(),
+                                         [](const auto &a) { return a.id == "animal-2599"; });
+        if (target == others.end())
+            throw std::runtime_error("Target disappeared");
+        others.erase(target);
+        for (size_t i = 0; i < others.size(); ++i)
+            for (size_t j = 0; j < batch->size(); ++j)
+                if (others[i].sampleId == batch->id(j) &&
+                    (!retained.appendPalette(batch->id(j), batch->origin(j),
+                                             batch->data() + batch->offset(j), batch->count(j)) ||
+                     !rows.add(i, retained)))
+                    throw std::runtime_error("Invalid control palette");
+        if (retained.size() + 1 != batch->size() || !rows.valid(others))
+            throw std::runtime_error("Control removed more than the impact target");
+        if (!view.renderer.update(others, view.frame->night, nullptr, &rows))
+            throw std::runtime_error(view.renderer.error);
+        auto *cmd = SDL_AcquireGPUCommandBuffer(device);
+        if (!cmd)
+            throw std::runtime_error(SDL_GetError());
+        if (!view.renderer.prepare(cmd, view.controls.camera, 640, 360, 0, &retained)) {
+            SDL_CancelGPUCommandBuffer(cmd);
+            throw std::runtime_error(view.renderer.error);
+        }
+        surface.submit(cmd, view.renderer);
     }
     static void hideAnimals(WorldView &view, SDL_GPUDevice *device, raid_test::RaidSurface &surface) {
         auto remaining = view.live.actors();
@@ -410,6 +456,119 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     do {
         render();
     } while (!RaidViewProbe::ready(view));
+    const char *impactFlag = SDL_getenv("WG_RAID_IMPACT_TEST");
+    if (impactFlag && std::string_view(impactFlag) == "1") {
+        if (musicRun || frameProfile)
+            throw std::runtime_error("Impact mode must run separately from other profiles");
+        auto &controls = RaidViewProbe::controlsFor(view);
+        const auto &hud = controls.live;
+        const auto target = std::find_if(hud.beasts.begin(), hud.beasts.end(), [](const auto &beast) {
+            return beast.id == "animal-2599" && beast.eligible;
+        });
+        if (target == hud.beasts.end() || !hud.active || hud.busy || !hud.enabled[3] ||
+            !controls.action.empty())
+            throw std::runtime_error("Impact target or attack is unavailable");
+        controls.focusCenter(target->x, target->z, false);
+        const auto before = view.impactStats();
+        const int initialDay = RaidViewProbe::campaignDay(view);
+        const double initialTime = RaidViewProbe::campaignTime(view);
+        double previous = initialTime;
+        unsigned advances = 0, framesImpact = 0;
+        bool physicalReadback = false, ordinaryReadback = false, consumed = false;
+        const auto inspect = [&](const char *name) {
+            auto pixels = surface.pixels();
+            if (pixels.size() != 640 * 360 * 4)
+                throw std::runtime_error("Impact readback failed");
+            const auto *dir = SDL_getenv("WG_RAID_IMPACT_CAPTURE");
+            if (dir && *dir) {
+                const auto path = fs::u8path(dir) / (std::string(name) + ".png");
+                if (fs::exists(path))
+                    throw std::runtime_error("Impact capture exists");
+                auto *image = SDL_CreateSurfaceFrom(640, 360, SDL_PIXELFORMAT_RGBA32, pixels.data(), 640 * 4);
+                if (!image)
+                    throw std::runtime_error(SDL_GetError());
+                const bool saved = SDL_SavePNG(image, path.u8string().c_str());
+                SDL_DestroySurface(image);
+                if (!saved)
+                    throw std::runtime_error(SDL_GetError());
+            }
+            RaidViewProbe::omitTarget(view, device, surface);
+            const auto other = surface.pixels();
+            if (other.size() != pixels.size())
+                throw std::runtime_error("Impact control readback failed");
+            unsigned changed = 0;
+            for (size_t i = 0; i < pixels.size(); i += 4)
+                if (std::abs(int(pixels[i]) - other[i]) >= 4 ||
+                    std::abs(int(pixels[i+1]) - other[i+1]) >= 4 ||
+                    std::abs(int(pixels[i+2]) - other[i+2]) >= 4)
+                    ++changed;
+            std::printf("RAID_VISIBLE stage=%s pixels=%u\n", name, changed);
+            if (changed < 64)
+                throw std::runtime_error("Impact target not visible");
+        };
+        bool recoveryReadback = false, handoffReadback = false;
+        unsigned progressingWhilePending = 0, lastPending = before.assetWait, omitted = before.pending;
+        raid_test::CostTrace costs;
+        deadline = SDL_GetTicks() + 150000;
+        controls.targetId = "animal-2599";
+        controls.action = "attack";
+        RaidViewProbe::sendAction(view);
+        while (SDL_GetTicks() < deadline && framesImpact < 18000) {
+            render(1.f / 60, framesImpact < 512 ? &costs : nullptr);
+            ++framesImpact;
+            const double now = RaidViewProbe::campaignTime(view);
+            if (!std::isfinite(now) || now < previous || RaidViewProbe::campaignDay(view) != initialDay)
+                throw std::runtime_error("Impact campaign clock invalid");
+            if (now > previous) {
+                ++advances;
+                if (view.impactStats().assetWait > lastPending) ++progressingWhilePending;
+            }
+            lastPending = view.impactStats().assetWait;
+            previous = now;
+            consumed |= controls.action.empty();
+            const auto stats = view.impactStats();
+            RaidViewProbe::checkImpactBatch(view, stats.pending > omitted);
+            omitted = stats.pending;
+            if (stats.failures != before.failures)
+                throw std::runtime_error("Native impact reported a failure");
+            if (stats.drawn > before.drawn + 35 && !stats.recovering && !physicalReadback) {
+                inspect("fall");
+                physicalReadback = true;
+            }
+            if (stats.recovering > before.recovering + 45 && !stats.released && !recoveryReadback) {
+                inspect("recovery");
+                recoveryReadback = true;
+            }
+            if (stats.handoff > before.handoff && !handoffReadback) {
+                inspect("handoff");
+                handoffReadback = true;
+            }
+            if (stats.ordinaryAfter > before.ordinaryAfter && !ordinaryReadback) {
+                inspect("ordinary");
+                ordinaryReadback = true;
+            }
+            if (consumed && advances >= 2 && stats.entered > before.entered &&
+                stats.drawn > before.drawn && stats.recovering > before.recovering &&
+                stats.released > before.released && stats.ordinaryAfter > before.ordinaryAfter &&
+                physicalReadback && recoveryReadback && ordinaryReadback) {
+                if (SDL_getenv("WG_IMPACT_DELAY") && !progressingWhilePending)
+                    throw std::runtime_error("No campaign progress while pending");
+                if (stats.entered != 1 || stats.released != 1)
+                    throw std::runtime_error("Duplicate native impact");
+                costs.report();
+                std::printf("RAID_IMPACT advancesWaiting=%u assetWait=%u catchUp=%u handoff=%u\n",
+                            progressingWhilePending, stats.assetWait, stats.catchUp, stats.handoff);
+                std::printf("RAID_IMPACT target=animal-2599 frames=%u elapsed=%.6f advances=%u "
+                            "entered=%u drawn=%u recovering=%u released=%u ordinary=%u pending=%u failures=%u\n",
+                            framesImpact, previous - initialTime, advances, stats.entered - before.entered,
+                            stats.drawn - before.drawn, stats.recovering - before.recovering,
+                            stats.released - before.released, stats.ordinaryAfter - before.ordinaryAfter,
+                            stats.pending - before.pending, stats.failures - before.failures);
+                return;
+            }
+        }
+        throw std::runtime_error("Impact did not complete before timeout");
+    }
     if (musicRun) {
         RaidViewProbe::scoreToDawn(view);
         return;

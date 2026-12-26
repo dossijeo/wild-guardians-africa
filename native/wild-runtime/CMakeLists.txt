@@ -403,7 +403,7 @@ if(BUILD_TESTING)
   target_link_libraries(wild-raid-view-test PRIVATE wild-viewers wild-terrain wild-profile
     wild-narration SDL3::SDL3-shared Threads::Threads)
   set_target_properties(wild-raid-view-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
-  add_dependencies(wild-raid-view-test wild-sdl wild-assets wild-runtime-ordinary-motion wild-live wild-library
+  add_dependencies(wild-raid-view-test wild-motion-packs wild-sdl wild-assets wild-runtime-ordinary-motion wild-live wild-library
     convert-world convert-villages convert-sky wild-tutorial-assets)
   if(MSVC)
     target_compile_options(wild-raid-view-test PRIVATE /utf-8 /bigobj)
@@ -413,6 +413,11 @@ if(BUILD_TESTING)
   add_test(NAME wild-raid-view-test COMMAND wild-raid-view-test "${raid_snapshot}")
   set_tests_properties(wild-raid-view-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 90
     ENVIRONMENT "WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
+  add_test(NAME wild-raid-impact-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  add_test(NAME wild-raid-impact-pending-test COMMAND wild-raid-view-test "${raid_snapshot}")
+  set_tests_properties(wild-raid-impact-test wild-raid-impact-pending-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 180
+    ENVIRONMENT "WG_RAID_IMPACT_TEST=1;WG_RAID_IMPACT_ASSETS=${WILD_MOTION_DIR};WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")
+  set_property(TEST wild-raid-impact-pending-test APPEND PROPERTY ENVIRONMENT "WG_IMPACT_DELAY=1")
   add_test(NAME wild-raid-music-test COMMAND wild-raid-view-test "${raid_snapshot}")
   set_tests_properties(wild-raid-music-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 210
     ENVIRONMENT "WG_RAID_MUSIC_TEST=1;WG_NATIVE_MOTION_DIR=;SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0;WG_NATIVE_THREAD_PAUSED=0")

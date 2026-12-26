@@ -50,7 +50,8 @@ class AnimalDraw {
     AnimalDraw(AnimalDraw &&) = delete;
     AnimalDraw &operator=(AnimalDraw &&) = delete;
     bool prepare(AnimalBank &bank, const WorldFrame &frame, const std::vector<WorldActor> &source,
-                 const std::vector<LiveHit> &hits = {}, double elapsed = 0) {
+                 const std::vector<LiveHit> &hits = {}, double elapsed = 0,
+                 const ActorPalette *physical = nullptr, std::size_t count = 0) {
         resetFrame();
         auto fail = [&]() noexcept {
             clear();
@@ -85,6 +86,41 @@ class AnimalDraw {
                 if (hits[j].id == h.id)
                     return fail();
         }
+        if ((count && !physical) || count > maxActors)
+            return fail();
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto &p = physical[i];
+            if (!p.id || (p.data == nullptr) != (p.count == 0) || p.count > maxJoints)
+                return fail();
+            for (std::size_t j = 0; j < i; ++j)
+                if (physical[j].id == p.id)
+                    return fail();
+            std::size_t eligible = 0;
+            bool found = false;
+            for (const auto &actor : source) {
+                if (!actor.sampleId)
+                    continue;
+                if (actor.sampleId == p.id) {
+                    if (eligible >= maxActors)
+                        return fail();
+                    found = true;
+                    break;
+                }
+                ++eligible;
+            }
+            if (!found)
+                return fail();
+            if (p.data)
+                for (double v : p.origin)
+                    if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
+                        return fail();
+        }
+        auto physicalFor = [&](std::uint64_t id) noexcept -> const ActorPalette * {
+            for (std::size_t i = 0; i < count; ++i)
+                if (physical[i].id == id)
+                    return &physical[i];
+            return nullptr;
+        };
         bank.poll();
         // Retire missing owners, physical actors and species changes before reuse.
         for (auto &slot : slots_)
@@ -95,7 +131,8 @@ class AnimalDraw {
                     if (actor.sampleId) {
                         if (eligible++ >= maxActors)
                             break;
-                        if (actor.sampleId == slot.id && species(actor.model) == slot.species) {
+                        if (actor.sampleId == slot.id && species(actor.model) == slot.species &&
+                            !physicalFor(actor.sampleId)) {
                             present = true;
                             break;
                         }
@@ -115,6 +152,16 @@ class AnimalDraw {
                 continue;
             if (eligible++ >= maxActors)
                 continue;
+            if (const auto *row = physicalFor(actor.sampleId)) {
+                // A zero-size null row is an explicitly pending physical owner.
+                if (!row->data)
+                    continue;
+                if (row->count > maxActors * maxJoints - batch_.used() ||
+                    !batch_.appendPalette(row->id, row->origin, row->data, row->count) ||
+                    !rows_.add(i, batch_))
+                    return fail();
+                continue;
+            }
             Slot *slot = nullptr;
             for (auto &s : slots_)
                 if (s.id == actor.sampleId) {

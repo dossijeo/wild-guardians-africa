@@ -18,6 +18,9 @@
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/live-animal.h"
 #include "motion/live-hit.h"
+#ifdef WILD_RAID_VIEW_TEST
+#include "motion/impact-playback.h"
+#endif
 #endif
 #include <cstdlib>
 #include <json.hpp>
@@ -73,6 +76,9 @@ class LiveWorld {
     bool english = false, stopped = false;
 #ifdef WILD_NATIVE_ANIMALS
     bool nativeAnimals = false;
+#ifdef WILD_RAID_VIEW_TEST
+    wild::motion::ImpactPlayback *impactPreview = nullptr;
+#endif
     std::vector<wild::motion::LiveHit> animalHits_;
     double animalBefore_ = 0;
     bool animalClockReady_ = false;
@@ -548,6 +554,10 @@ class LiveWorld {
                 after.push_back(std::move(actor));
             }
         }
+#ifdef WILD_RAID_VIEW_TEST
+        if (impactPreview)
+            impactPreview->accept(j, animalHits_, frame);
+#endif
         const bool acting = controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
         if (observerIndex >= after.size()) observer.clear();
         else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
@@ -738,6 +748,9 @@ class LiveWorld {
 
   public:
 #ifdef WILD_NATIVE_ANIMALS
+#ifdef WILD_RAID_VIEW_TEST
+    void previewImpacts(wild::motion::ImpactPlayback &preview) { impactPreview = &preview; }
+#endif
     void enableNativeAnimals(bool enabled) noexcept { nativeAnimals = enabled; }
     const std::vector<wild::motion::LiveHit> &animalHits() const noexcept { return animalHits_; }
     double animalElapsed() const noexcept {
@@ -841,6 +854,9 @@ class LiveWorld {
         moviePlaying = false;
 #ifdef WILD_NATIVE_ANIMALS
         nativeAnimals = false;
+#ifdef WILD_RAID_VIEW_TEST
+        impactPreview = nullptr;
+#endif
         animalHits_.clear();
         animalBefore_ = 0;
         animalClockReady_ = false;
@@ -946,6 +962,12 @@ class LiveWorld {
                 Json request = {{"action", "start"}, {"snapshot", game.snapshot}};
 #ifdef WILD_NATIVE_ANIMALS
                 if (nativeAnimals) request["nativeAnimals"] = 1;
+#ifdef WILD_RAID_VIEW_TEST
+                if (impactPreview) {
+                    request["traceImpact"] = 1;
+                    request["impactMetadataOnly"] = 1;
+                }
+#endif
 #endif
                 if (tutorialEnabled) {
                     std::vector<std::string> seen;
