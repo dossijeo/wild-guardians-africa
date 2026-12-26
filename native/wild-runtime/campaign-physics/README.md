@@ -2,9 +2,9 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
-El anfitrión local admite una sesión de campaña por entorno JavaScript. La aplicación proporciona lectura de recursos, creación de identificadores, el módulo espacial y una fábrica de física. La sesión acepta una orden a la vez, publica el protocolo WGP1 y libera los adaptadores al cerrar. Las reglas se empaquetan desde el mismo grafo que en el worker. La ruta de pruebas ejecuta las reglas en [d8, la consola de desarrollo de V8](https://v8.dev/docs/d8), con los dos módulos WASM. Sirve para localizar las dependencias de Node antes de cambiar el anfitrión de escritorio. La aplicación Windows todavía usa su proceso Node.
+El anfitrión local admite una sesión de campaña por entorno JavaScript. La aplicación proporciona lectura de recursos, creación de identificadores, el módulo espacial y una fábrica de física. La sesión acepta una orden a la vez, publica el protocolo WGP1 y libera los adaptadores al cerrar. Las reglas se empaquetan desde el mismo grafo que en el worker. La ruta de pruebas ejecuta las reglas en [d8, la consola de desarrollo de V8](https://v8.dev/docs/d8), con los dos módulos WASM. Sirve para localizar las dependencias de Node antes de cambiar el anfitrión de escritorio. El destino habitual de Windows todavía usa su proceso Node. La opción de validación con V8 se describe a continuación.
 
-Partir de la raíz de Wild Runtime con las compilaciones de Emscripten y escritorio configuradas como para la prueba web. Usar rutas absolutas, una carpeta de herramientas externa y una salida local que aún no exista. La preparación requiere Node y npm. La dependencia de hash y la emulación de cancelación solo pertenecen a la prueba.
+Partir de la raíz de Wild Runtime con las compilaciones de Emscripten y escritorio configuradas como para la prueba web. Usar rutas absolutas, una carpeta de herramientas externa y una salida local que aún no exista. La preparación requiere Node y npm. El control d8 y el anfitrión C++ comparten la dependencia de hash y la emulación de cancelación.
 
 ```powershell
 cmake --build "$WASM" --target wild-campaign-shell
@@ -21,7 +21,22 @@ try {
 } finally { Pop-Location }
 ```
 
-Usar d8 para Windows x64 (probado con 16.2.85) con archivos de confianza. El identificador de prueba procede del sistema al lanzar el proceso. La prueba necesita una incursión guardada con objetivo válido para ataque. Comprueba los recibos, el impacto, el fin de la recuperación y el avance hasta la contratación de la mañana en la partida original y en una sesión nueva tras guardar. Exige tanto el código de salida como la marca final porque una promesa sin resolver puede dejar la consola sin trabajo pendiente. Aún hay que integrar un anfitrión de escritorio en C++ y medir el consumo de memoria del proceso completo.
+Usar d8 para Windows x64 (probado con 16.2.85) con archivos de confianza. El identificador de prueba procede del sistema al lanzar el proceso. La prueba necesita una incursión guardada con objetivo válido para ataque. Comprueba los recibos, el impacto, el fin de la recuperación y el avance hasta la contratación de la mañana en la partida original y en una sesión nueva tras guardar. Exige tanto el código de salida como la marca final porque una promesa sin resolver puede dejar la consola sin trabajo pendiente.
+
+## Aplicación Windows con anfitrión C++ de campaña
+
+La opción privada de validación `WILD_V8_ROOT` sustituye el ejecutable Node de la campaña por `engine/wild-v8.exe`. El anfitrión usa la [API C de MiniRacer](https://github.com/bpcreech/PyMiniRacer/blob/v0.14.1/src/v8_py_frontend/exports.h) en un proceso separado. Sigue habiendo un motor JavaScript con recolector, dos módulos WASM y transporte WGP1. El proceso de presentación sigue siendo independiente. No hacen falta Python, Node ni d8 en la máquina del jugador para esta variante. Los conversores, el empaquetado y el controlador de las pruebas siguen usando Node.
+
+En Windows x64, extraer el contenido de [mini_racer 0.14.1](https://pypi.org/project/mini-racer/0.14.1/) en una carpeta externa `$MR`. Archivo probado `mini_racer-0.14.1-py3-none-win_amd64.whl`, SHA256 `4abd58c62c9955988dbc0cbf5a798914334fe570d2b192f8890bec20135ab6d1`. CMake verifica la DLL y los datos ICU. Preparar el destino WASM y las herramientas externas con los comandos anteriores. Asignar rutas nuevas a `$LOCAL`, `$APP` y `$MEASURE` en cada empaquetado.
+
+```powershell
+cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL" "-DWILD_V8_ROOT=$MR" "-DWILD_CAMPAIGN_APP_DIR=$APP"
+cmake --build "$NATIVE" --target wild-campaign-package
+node campaign-physics/receipt-night.cjs "$APP/engine" "$APP/motion-packs" "$SAVE" --embedded
+& ./tools/measure-night.ps1 -Executable "$APP/wild-campaign-app.exe" -Snapshot "$SAVE" -Destination "$MEASURE"
+```
+
+El anfitrión abre una sesión, recibe órdenes de datos y sirve recursos del paquete local. El puente cubre las estructuras de datos de la campaña. El entorno solo admite temporizadores cancelables de retardo cero mediante microtareas y un subconjunto de las API de cancelación. Usar material de confianza. Pendientes la revisión de dependencias y licencias para distribución, el endurecimiento del proceso y pruebas de larga duración. Para volver al anfitrión anterior hay que limpiar la opción en la caché con `-DWILD_V8_ROOT=`.
 
 ## Impactos
 

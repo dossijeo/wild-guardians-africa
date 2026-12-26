@@ -9,7 +9,8 @@ const run = (exe, args) => cp.execFileSync(exe, args, {stdio: 'inherit', windows
 try {
   const src = path.join(temp, 'source'), dest = path.join(temp, 'release');
   run(cmake, ['-DOUTPUT=' + src, '-P', path.join(__dirname, '..', 'validation-sources.cmake')]);
-  run(process.execPath, [path.join(__dirname, 'build-host.cjs'), root, dest, src, local ? '--local' : '--web']);
+  run(process.execPath,
+      [path.join(__dirname, 'build-host.cjs'), root, dest, src, local ? '--local' : '--web']);
   fs.unlinkSync(path.join(dest, 'campaign.inputs.json'));  // build paths are private
   const solver = 'wild-campaign-physics.wasm';
   if (!WebAssembly.validate(fs.readFileSync(path.join(wasm, solver)))) throw Error('Invalid solver');
@@ -22,12 +23,30 @@ try {
   if (local) {
     // Test harness only. Hashing is supplied by the actual host in production.
     const esbuild = require(path.join(root, 'node_modules', 'esbuild'));
-    esbuild.buildSync({
-      entryPoints: [path.join(__dirname, 'shell', 'night.mjs')],
-      bundle: true, platform: 'neutral', format: 'iife', target: 'es2022',
-      alias: {'@noble/hashes/sha256': path.join(shellTools, 'node_modules/@noble/hashes/esm/sha256.js')},
-      outfile: path.join(dest, 'check.js')
+    for (const [entry, output] of [['night.mjs', 'check.js'], ['bridge.mjs', 'wild-embedded.js']])
+      esbuild.buildSync({
+        entryPoints: [path.join(__dirname, 'shell', entry)],
+        bundle: true,
+        platform: 'neutral',
+        format: 'iife',
+        target: 'es2022',
+        alias: {'@noble/hashes/sha256': path.join(shellTools, 'node_modules/@noble/hashes/esm/sha256.js')},
+        outfile: path.join(dest, output)
+      });
+  }
+  if (local) {
+    const files = [
+      'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', solver, 'spatial-savanna.wasm',
+      'content/destruction.json', 'content/worker-center-templates.json'
+    ].map(name => {
+      const data = fs.readFileSync(path.join(dest, name));
+      return {
+        path: name,
+        size: data.length,
+        sha256: require('node:crypto').createHash('sha256').update(data).digest('hex')
+      };
     });
+    fs.writeFileSync(path.join(dest, 'stage-manifest.json'), JSON.stringify({version: 1, files}));
   }
   fs.renameSync(dest, out);
 } finally {

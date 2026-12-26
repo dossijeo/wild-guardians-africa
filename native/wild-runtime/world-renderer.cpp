@@ -1178,14 +1178,7 @@ bool WorldRenderer::Impl::pipelines() {
         p.vertex_shader = terrainVS;
         p.fragment_shader = terrainPS;
         terrain = SDL_CreateGPUGraphicsPipeline(gpu, &p);
-        out.blend_state.enable_blend = true;
-        out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-        out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-        out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-        out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-        out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-        p.depth_stencil_state.enable_depth_write = false;
+        wild::terrain::water(surface);
         p.fragment_shader = waterPS;
         water = SDL_CreateGPUGraphicsPipeline(gpu, &p);
         SDL_GPUVertexBufferDescription sv{};
@@ -3089,10 +3082,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         return false;
     }
     // world-atmosphere.js waterSeed, before conversion to float.
-    scene.fluidOffset[0] = (p.waterSeed % 1031u) * .031f;
-    scene.fluidOffset[1] = ((p.waterSeed >> 12) % 937u) * .037f;
-    scene.fluidOffset[2] = p.bedLow;
-    scene.fluidOffset[3] = p.bedSpan;
+    wild::setWaterField(scene, p.waterSeed, p.bedLow, p.bedSpan);
     // Los contactos de actores están al final de la lista, antes de la pradera.
     // Limitar las sombras sobre hojas para acotar el coste en oleadas grandes.
     const size_t actorCount = contacts - contactStart;

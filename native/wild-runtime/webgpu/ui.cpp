@@ -5,6 +5,8 @@
 #include "../world-camera.h"
 #include "../ground-grid.h"
 #include "terrain-pass.h"
+#include "water-pass.h"
+#include "../water-bed.h"
 #include <array>
 #include "shaders.h"
 #include <emscripten/emscripten.h>
@@ -15,6 +17,13 @@
 namespace {
 constexpr unsigned panoramaSize = 2048 * 1024 * 4;
 constexpr unsigned groundBytes = 1024 * 1024 * 4, grid = 49 * 49, tileBytes = (2 + 4 * grid) * sizeof(float);
+constexpr unsigned slopeBytes = 256 * 256 * 4, envBytes = 256 * 128 * 4,
+                   waterMaps = slopeBytes + 2 * envBytes;
+struct WetTile {
+    int cx = 0, cz = 0;
+    std::array<float, grid> heights;
+    std::vector<float> water;
+};
 struct Screen {
     WildUI ui;
     wild::webgpu::UiPass pass;
@@ -23,6 +32,71 @@ struct Screen {
     bool skyReady = false, terrainReady = false;
     float focus[3]{}, bounds[4]{};
     unsigned biome = 0;
+    wild::webgpu::WaterPass water;
+    bool waterReady = false;
+    unsigned waterSeed = 0;
+    float low = 0, span = 0;
+    bool loadWater(const uint8_t *src, unsigned length, unsigned count) {
+        constexpr unsigned samples = 97 * 97;
+        std::vector<WetTile> chunks(count);
+        for (unsigned k = 0; k < count; k++) {
+            const auto data = src + groundBytes + k * tileBytes;
+            float cell[2];
+            std::memcpy(cell, data, sizeof(cell));
+            chunks[k].cx = int(cell[0]);
+            chunks[k].cz = int(cell[1]);
+            std::memcpy(chunks[k].heights.data(), data + sizeof(cell), sizeof(float) * grid);
+        }
+        const auto maps = src + groundBytes + count * tileBytes;
+        const auto payload = maps + waterMaps;
+        std::vector<wild::GroundVertex> vertices;
+        for (unsigned at = 0; at < length;) {
+            if (length - at < 2 + samples)
+                return false;
+            float head[2];
+            std::memcpy(head, payload + at * sizeof(float), sizeof(head));
+            at += 2;
+            for (float n : head)
+                if (!std::isfinite(n) || n < 0 || n > length || n != std::trunc(n))
+                    return false;
+            const unsigned id = unsigned(head[0]), n = unsigned(head[1]);
+            if (id >= count || !n || n % 9 || n > length - at - samples || !chunks[id].water.empty() ||
+                n / 3 + vertices.size() > 1000000)
+                return false;
+            auto &chunk = chunks[id];
+            for (unsigned j = 0; j < n; j += 3) {
+                float xyz[3];
+                std::memcpy(xyz, payload + (at + j) * sizeof(float), sizeof(xyz));
+                for (float v : xyz)
+                    if (!std::isfinite(v))
+                        return false;
+                const float x = xyz[0] + chunk.cx * 48, z = xyz[2] + chunk.cz * 48;
+                vertices.push_back({x, xyz[1], z, 0, 1, 0, x / 12, z / 12, 1, 1, 1});
+            }
+            chunk.water.resize(samples);
+            std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
+            at += n + samples;
+        }
+        auto sample = [&](const WetTile &tile, unsigned i, unsigned j, float &h, float &s) {
+            s = tile.water[j * 97 + i];
+            if (biome == 2)
+                wild::wetlandBed(s, h, s);
+            else
+                h = wild::tileHeight(tile.heights, i * .5, j * .5);
+        };
+        wild::BedPixels bed;
+        if (!wild::prepareBed(bed, chunks, int(bounds[0] + 24) / 48, int(bounds[1] + 24) / 48,
+                              unsigned(bounds[2] - bounds[0]) / 48, unsigned(bounds[3] - bounds[1]) / 48,
+                              sample))
+            return false;
+        low = bed.low;
+        span = bed.span;
+        waterReady = water.init(device, format, terrainVertex, waterFragment, sky.dayView(), sky.nightView(),
+                                sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), maps,
+                                maps + slopeBytes, maps + slopeBytes + envBytes, bed.pixels.data(), bed.width,
+                                bed.height, vertices.data(), vertices.size());
+        return waterReady;
+    }
     bool loadGround(unsigned index, float x, float z, uint8_t *src, size_t size) {
         if (index >= 6 || !skyReady || terrainReady || !std::isfinite(x) || !std::isfinite(z) ||
             size <= groundBytes || (size - groundBytes) % tileBytes || size > groundBytes + 25 * tileBytes)
@@ -119,7 +193,9 @@ struct Screen {
         auto target = wgpuTextureCreateView(next.texture, nullptr);
         bool drawn = target && pass.draw(target, w, h, v, n, [&](WGPURenderPassEncoder encoder) {
             return !scene || !skyReady ||
-                   (sky.encode(encoder, *scene) && (!vp || terrain.encode(encoder, *scene, vp)));
+                   (sky.encode(encoder, *scene) &&
+                    (!vp || (terrain.encode(encoder, *scene, vp) &&
+                             (!waterReady || water.encode(encoder, *scene, vp)))));
         });
         if (target)
             wgpuTextureViewRelease(target);
@@ -127,6 +203,7 @@ struct Screen {
         return drawn;
     }
     ~Screen() {
+        water.release();
         terrain.release();
         sky.release();
         pass.release();
@@ -147,7 +224,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     bytes = 0;
     if (screen && (screen->terrainReady || (!screen->skyReady && n != 2 * panoramaSize) ||
                    (screen->skyReady &&
-                    (n <= groundBytes || n > groundBytes + 25 * tileBytes || (n - groundBytes) % tileBytes))))
+                    (n <= groundBytes || n > groundBytes + 25 * tileBytes + waterMaps + 16 * 1024 * 1024))))
         return nullptr;
     if (n < 20 || n > 100u * 1024 * 1024)
         return nullptr;
@@ -183,11 +260,17 @@ EMSCRIPTEN_KEEPALIVE int wildSky() {
                                         data.get() + panoramaSize);
     return screen->skyReady;
 }
-EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z) {
+EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned seed, unsigned words) {
     if (!screen || !upload)
         return 0;
     auto data = std::move(upload);
-    return screen->loadGround(index, x, z, data.get(), bytes);
+    if (words > 4 * 1024 * 1024)
+        return 0;
+    const unsigned extra = words ? waterMaps + words * sizeof(float) : 0;
+    if (bytes <= extra || !screen->loadGround(index, x, z, data.get(), bytes - extra))
+        return 0;
+    screen->waterSeed = seed;
+    return !words || screen->loadWater(data.get(), words, (bytes - extra - groundBytes) / tileBytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z) {
@@ -202,6 +285,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         if (!wild::worldView(focus[0], focus[1], focus[2], std::atan2(-x, -z),
                              std::atan2(-y, std::hypot(x, z)), 38, width, height, scene, vp))
             return 0;
+        scene.visual[0] = float(time);
+        scene.sunVP[12] = 4.f;
+        scene.sunVP[15] = 1.f;
+        wild::setWaterField(scene, screen->waterSeed, screen->low, screen->span);
         scene.visual[1] = float(screen->biome);
         scene.visual[2] = float(width);
         scene.visual[3] = float(height);

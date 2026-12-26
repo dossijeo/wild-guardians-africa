@@ -95,7 +95,11 @@ class LivePipe {
         if (!path)
             fail("Missing application path");
         auto base = std::filesystem::u8path(path) / "engine";
+#ifdef WILD_V8_HOST
+        const auto exe = (base / "wild-v8.exe").u8string();
+#else
         const auto exe = (base / "node.exe").u8string();
+#endif
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         framed_ = useCampaignFrames();
 #ifdef WILD_RAID_VIEW_TEST
@@ -104,6 +108,13 @@ class LivePipe {
 #endif
 #endif
 #if defined(WILD_CAMPAIGN_FRAMES) && !defined(WILD_RAID_VIEW_TEST)
+#ifdef WILD_V8_HOST
+        for (const char *name : {"wild-v8.exe", "mini_racer.dll", "icudtl.dat", "wild-embedded.js",
+                                 "wild-rules.js", "wild-campaign-physics.js", "wild-campaign-physics.wasm",
+                                 "spatial-savanna.wasm"})
+            if (!std::filesystem::is_regular_file(base / name))
+                fail("Missing local V8 campaign resource");
+#else
         const auto motion = std::filesystem::u8path(path) / "motion-packs";
         if (!std::filesystem::is_regular_file(base / "node.exe") ||
             !std::filesystem::is_regular_file(base / "campaign.cjs") ||
@@ -113,11 +124,17 @@ class LivePipe {
             fail("Missing local campaign engine or physics resources");
         const auto enginePath = base.u8string(), motionPath = motion.u8string();
 #endif
+#endif
+#ifdef WILD_V8_HOST
+        const char *args[] = {exe.c_str(), nullptr};
+#else
         const auto app = (base / "campaign.cjs").u8string();
         const char *args[] = {exe.c_str(), "--no-warnings", app.c_str(), nullptr};
+#endif
         SDL_Environment *env = SDL_CreateEnvironment(true);
         if (!env)
             fail("Cannot create session environment");
+#ifndef WILD_V8_HOST
         for (const char *key : {"NODE_OPTIONS", "NODE_PATH", "NODE_V8_COVERAGE", "NODE_REDIRECT_WARNINGS"})
             SDL_UnsetEnvironmentVariable(env, key);
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
@@ -133,13 +150,18 @@ class LivePipe {
             fail("Cannot configure local campaign physics resources");
         }
 #endif
+#endif
         const auto p = SDL_CreateProperties();
         const bool ok =
             SDL_SetPointerProperty(p, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args) &&
             SDL_SetPointerProperty(p, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, env) &&
             SDL_SetNumberProperty(p, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP) &&
             SDL_SetNumberProperty(p, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP) &&
+#ifdef WILD_V8_HOST
+            SDL_SetNumberProperty(p, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_INHERITED);
+#else
             SDL_SetNumberProperty(p, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+#endif
         if (ok)
             host = SDL_CreateProcessWithProperties(p);
         SDL_DestroyProperties(p);

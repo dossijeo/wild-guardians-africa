@@ -2,6 +2,7 @@
 #include "../world-scene.h"
 #include "../terrain-pipeline.h"
 #include "pipeline.h"
+#include "pass-resources.h"
 #include <webgpu/webgpu.h>
 #include <cmath>
 #include <cstddef>
@@ -29,42 +30,16 @@ class TerrainPass {
         std::fprintf(stderr, "WebGPU terrain: %s\n", text);
         return false;
     }
-    static WGPUShaderModule shader(WGPUDevice dev, const char *text) {
-        WGPUShaderModuleWGSLDescriptor source{};
-        source.chain.sType = WGPUSType_ShaderModuleWGSLDescriptor;
-        source.code = text;
-        WGPUShaderModuleDescriptor desc{};
-        desc.nextInChain = &source.chain;
-        return wgpuDeviceCreateShaderModule(dev, &desc);
-    }
+    static WGPUShaderModule shader(WGPUDevice dev, const char *text) { return resources::shader(dev, text); }
     static WGPUTexture texture(WGPUDevice dev, WGPUTextureFormat fmt, unsigned w, unsigned h,
                                WGPUTextureUsageFlags usage, unsigned levels = 1) {
-        WGPUTextureDescriptor d{};
-        d.size = {w, h, 1};
-        d.dimension = WGPUTextureDimension_2D;
-        d.format = fmt;
-        d.mipLevelCount = levels;
-        d.sampleCount = 1;
-        d.usage = usage;
-        return wgpuDeviceCreateTexture(dev, &d);
+        return resources::texture(dev, fmt, w, h, usage, levels);
     }
     WGPUBuffer buffer(std::uint64_t size, WGPUBufferUsageFlags usage) const {
-        WGPUBufferDescriptor d{};
-        d.size = size;
-        d.usage = usage | WGPUBufferUsage_CopyDst;
-        return wgpuDeviceCreateBuffer(device_, &d);
+        return resources::buffer(device_, size, usage);
     }
     bool group(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
-        auto layout = wgpuRenderPipelineGetBindGroupLayout(pipeline_, index);
-        if (!layout)
-            return false;
-        WGPUBindGroupDescriptor d{};
-        d.layout = layout;
-        d.entries = entries;
-        d.entryCount = count;
-        groups_[index] = wgpuDeviceCreateBindGroup(device_, &d);
-        wgpuBindGroupLayoutRelease(layout);
-        return groups_[index] != nullptr;
+        return resources::group(device_, pipeline_, groups_[index], index, entries, count);
     }
     bool clearShadow() {
         auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
@@ -94,6 +69,8 @@ class TerrainPass {
     }
 
   public:
+    WGPUTextureView shadowView() const { return shadowView_; }
+    WGPUSampler shadowSampler() const { return shadowSampler_; }
     TerrainPass() = default;
     TerrainPass(const TerrainPass &) = delete;
     TerrainPass &operator=(const TerrainPass &) = delete;

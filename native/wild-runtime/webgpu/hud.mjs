@@ -43,7 +43,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       refresh();
       return true;
     },
-    async loadTerrain({tiles, x, z, biome}) {
+    async loadTerrain({tiles, x, z, biome, waterData, seed}) {
       if (closed || !skyReady || terrainRequested || !Number.isInteger(biome) || biome < 0 || biome >= 6 ||
           !(tiles instanceof Float32Array) || !tiles.length || tiles.length % 9606 ||
           tiles.length > 25 * 9606 || !Number.isFinite(x) || !Number.isFinite(z))
@@ -54,12 +54,35 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       const data = await response.arrayBuffer();
       if (closed) return false;
       if (data.byteLength !== 4194304) throw Error('Invalid ground texture');
-      const base = module._wildReserve(data.byteLength + tiles.byteLength);
+      if (!(waterData instanceof Float32Array) || waterData.length > 4 * 1024 * 1024 ||
+          !Number.isInteger(seed))
+        throw Error('Invalid water data');
+      const maps = [];
+      if (waterData.length) {
+        for (const [name, bytes] of [
+                 ['water-slope', 262144], ['environment-day', 131072], ['environment-night', 131072]]) {
+          const response = await fetch(new URL('./' + name + '.rgba', import.meta.url));
+          if (!response.ok) throw Error('Water HTTP ' + response.status);
+          const pixels = await response.arrayBuffer();
+          if (closed) return false;
+          if (pixels.byteLength !== bytes) throw Error('Invalid ' + name);
+          maps.push(new Uint8Array(pixels));
+        }
+      }
+      const base = module._wildReserve(
+          data.byteLength + tiles.byteLength + waterData.byteLength + maps.reduce((n, m) => n + m.length, 0));
       if (!base) throw Error('Terrain upload staging unavailable');
       module.HEAPU8.set(new Uint8Array(data), base);
       module.HEAPU8.set(
           new Uint8Array(tiles.buffer, tiles.byteOffset, tiles.byteLength), base + data.byteLength);
-      if (!module._wildTerrain(biome, x, z)) throw Error('Terrain initialization failed');
+      let offset = base + data.byteLength + tiles.byteLength;
+      for (const image of maps) {
+        module.HEAPU8.set(image, offset);
+        offset += image.length;
+      }
+      module.HEAPU8.set(new Uint8Array(waterData.buffer, waterData.byteOffset, waterData.byteLength), offset);
+      if (!module._wildTerrain(biome, x, z, seed, waterData.length))
+        throw Error('Terrain initialization failed');
       refresh();
       return true;
     },

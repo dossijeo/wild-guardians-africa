@@ -17,8 +17,10 @@ function observeInitialTerrain(state) {
   const {x, z} = focus;
   Object.assign(initial, {x, z, biome: selector.biomes.findIndex(b => b.id === state.biome)});
   const cx = Math.round(x / 48), cz = Math.round(z / 48);
-  return chunk => {
+  initial.seed = Number(state.seed) >>> 0;
+  return (chunk, elapsed, field) => {
     if (!initial || Math.abs(chunk.cx - cx) > 2 || Math.abs(chunk.cz - cz) > 2) return;
+    if (field) initial.field = field;
     const key = chunk.cx + ',' + chunk.cz;
     if (chunk.removed)
       initial.chunks.delete(key);
@@ -26,7 +28,7 @@ function observeInitialTerrain(state) {
       initial.chunks.set(key, chunk);
   };
 }
-function terrainSnapshot({x, z, biome, chunks}) {
+function terrainSnapshot({x, z, biome, chunks, seed, field}) {
   const grid = 49 * 49;
   const tiles = new Float32Array(chunks.size * (2 + grid * 4));
   let p = 0;
@@ -39,7 +41,29 @@ function terrainSnapshot({x, z, biome, chunks}) {
     tiles.set(colors, p);
     p += colors.length;
   }
-  return {x, z, biome, tiles};
+  // Packed only for wet chunks, in tile order. Water vertices are local
+  // to the spatial payload. Sample shore at half-metre spacing.
+  let words = 0;
+  for (const {water} of chunks.values()) {
+    if (water.length % 9) throw Error('Incomplete water triangle');
+    if (water.length) words += 2 + water.length + 97 * 97;
+  }
+  if (words > 4 * 1024 * 1024) throw Error('Water snapshot exceeds staging limit');
+  const waterData = new Float32Array(words);
+  const sample = biome === 2 ? field?.wetland : field?.shore;
+  let at = 0, id = 0;
+  for (const {cx, cz, water} of chunks.values()) {
+    if (water.length) {
+      waterData[at++] = id;
+      waterData[at++] = water.length;
+      waterData.set(water, at);
+      at += water.length;
+      for (let j = 0; j <= 96; j++)
+        for (let i = 0; i <= 96; i++) waterData[at++] = sample(cx * 48 - 24 + i * .5, cz * 48 - 24 + j * .5);
+    }
+    ++id;
+  }
+  return {x, z, biome, tiles, waterData, seed};
 }
 const session = openCampaign({
   observeInitialTerrain,
@@ -82,7 +106,9 @@ self.onmessage = async ({data}) => {
         terrainError = String(error.message);
       }
     }
-    self.postMessage({id, frame, ground, terrainError}, ground ? [frame, ground.tiles.buffer] : [frame]);
+    self.postMessage(
+        {id, frame, ground, terrainError},
+        ground ? [frame, ground.tiles.buffer, ground.waterData.buffer] : [frame]);
   } catch (error) {
     self.postMessage({id: data?.id, error: String(error?.message ?? error).slice(0, 512)});
     if (!closed) await session.close();

@@ -36,4 +36,16 @@ struct PipelineDescription {
 inline PipelineDescription description(SDL_GPUTextureFormat format) noexcept {
     return PipelineDescription(format);
 }
+inline void water(PipelineDescription &surface) {
+    auto &out = surface.color;
+    auto &p = surface.info;
+    out.blend_state.enable_blend = true;
+    out.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    out.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    out.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    out.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    out.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    out.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    p.depth_stencil_state.enable_depth_write = false;
+}
 } // namespace wild::terrain

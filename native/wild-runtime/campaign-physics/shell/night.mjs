@@ -1,5 +1,5 @@
 // Developer-only V8 shell harness. No server, worker, graphics or Node APIs.
-import {sha256} from '@noble/hashes/sha256';
+import {installHostServices} from './environment.mjs';
 import {runNight} from '../night-scenario.mjs';
 import {resources} from '../web-resources.cjs';
 
@@ -14,36 +14,7 @@ async function run([snapshot, sessionId]) {
   assert(snapshot && sessionId, 'usage: d8 check.js -- <snapshot> <session-uuid>');
   assert(typeof process === 'undefined' && typeof document === 'undefined' && typeof d8 === 'object', 'Expected the standalone V8 shell');
   globalThis.structuredClone = value => d8.serializer.deserialize(d8.serializer.serialize(value));
-  globalThis.crypto = {
-    subtle: {
-      async digest(name, data) {
-        assert(name === 'SHA-256', 'Unexpected hash');
-        return sha256(data).buffer;
-      }
-    }
-  };
-  // d8 has no DOM. The authority only needs a one-shot abort signal.
-  globalThis.DOMException ??= class DOMException extends Error {
-    constructor(message, name = 'Error') {super(message);this.name = name;}
-  };
-  globalThis.AbortController ??= class AbortController {
-    constructor() {
-      const listeners = new Set();
-      this.signal = {
-        aborted: false, reason: undefined,
-        throwIfAborted(){ if(this.aborted)throw this.reason; },
-        addEventListener(type, fn) { assert(type==='abort'); if(!this.aborted)listeners.add(fn); },
-        removeEventListener(type, fn) { assert(type==='abort'); listeners.delete(fn); }
-      };
-      this.abort=(reason=new DOMException('Aborted','AbortError'))=>{
-        if(this.signal.aborted)return;
-        this.signal.aborted=true;
-        this.signal.reason=reason;
-        for(const fn of listeners)fn.call(this.signal,{type:'abort',target:this.signal});
-        listeners.clear();
-      };
-    }
-  };
+  installHostServices();
   load('wild-rules.js');
   load('wild-campaign-physics.js');
   const spatial = new WebAssembly.Module(bytes('spatial-savanna.wasm'));

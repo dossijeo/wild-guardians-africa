@@ -50,7 +50,13 @@ async function render() {
         patch=Math.imul(patch^sky[i]^sky[i+1]<<8^sky[i+2]<<16,16777619);
         light+=sky[i]+sky[i+1]+sky[i+2];
       }
-      resolve({colored,hash,patch,light:Math.round(light/12288)});
+      // Only the test reads back the area below the HUD.
+      image.width=w;image.height=h-110;
+      ctx.drawImage(canvas,0,-110);
+      const region=ctx.getImageData(0,0,w,h-110).data;
+      let lower=0;
+      for(let i=0;i<region.length;i+=4)lower=Math.imul(lower^region[i]^region[i+1]<<8^region[i+2]<<16,16777619);
+      resolve({colored,hash,patch,lower,light:Math.round(light/12288)});
     }));
   }
   const state={day:1,time:0,money:1250};

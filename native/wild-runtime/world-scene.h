@@ -9,6 +9,13 @@ struct WorldScene {
 };
 static_assert(sizeof(WorldScene) == 576, "WorldScene uniform layout");
 static_assert(offsetof(WorldScene, viewForward) == 512 && offsetof(WorldScene, fluidOffset) == 560);
+inline void setWaterField(WorldScene& scene, unsigned seed,float low,float span){
+    if(!seed) seed=42;
+    scene.fluidOffset[0] = (seed % 1031u) * .031f;
+    scene.fluidOffset[1] = ((seed >> 12) % 937u) * .037f;
+    scene.fluidOffset[2] = low;
+    scene.fluidOffset[3] = span;
+}
 inline void setGroundFog(WorldScene &scene, unsigned biome) {
     const float palettes[6][3] = {{.74f, .72f, .60f}, {.67f, .75f, .69f}, {.65f, .73f, .68f},
                                   {.57f, .55f, .53f}, {.75f, .64f, .52f}, {.81f, .73f, .61f}};

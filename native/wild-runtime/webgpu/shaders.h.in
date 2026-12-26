@@ -5,3 +5,4 @@ constexpr char skyVertex[] = R"wgsl(@screenVS@)wgsl";
 constexpr char skyFragment[] = R"wgsl(@skyPS@)wgsl";
 constexpr char terrainVertex[] = R"wgsl(@terrainVS@)wgsl";
 constexpr char terrainFragment[] = R"wgsl(@terrainPS@)wgsl";
+constexpr char waterFragment[] = R"wgsl(@waterPS@)wgsl";

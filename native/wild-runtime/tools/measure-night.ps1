@@ -32,20 +32,20 @@ try {
         if ($watch.Elapsed.TotalSeconds -gt 200) { throw 'Campaign timeout' }
         if (!$child) {
             $pidGame = $game.Id
-            $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId=$pidGame AND Name='node.exe'" |
+            $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId=$pidGame AND (Name='node.exe' OR Name='wild-v8.exe')" |
                 Select-Object -First 1
             if ($engine) { $child = Get-Process -Id $engine.ProcessId -ErrorAction SilentlyContinue }
         }
         $game.Refresh()
         if ($child) { $child.Refresh() }
         if ($game.HasExited) { break }
-        $hasNode = $child -and !$child.HasExited
+        $hasWorker = $child -and !$child.HasExited
         $measurements.Add([pscustomobject]@{
             ms = $watch.ElapsedMilliseconds
             appResident = $game.WorkingSet64
             appPrivate = $game.PrivateMemorySize64
-            nodeResident = if ($hasNode) { $child.WorkingSet64 } else { 0 }
-            nodePrivate = if ($hasNode) { $child.PrivateMemorySize64 } else { 0 }
+            workerResident = if ($hasWorker) { $child.WorkingSet64 } else { 0 }
+            workerPrivate = if ($hasWorker) { $child.PrivateMemorySize64 } else { 0 }
         })
     }
     $code = $game.ExitCode
@@ -68,7 +68,8 @@ $rows = @(Import-Csv -LiteralPath "$dir/frames.csv" | Where-Object {
 })
 if ($rows.Count -lt 2) { throw 'Missing playable samples' }
 $times = @($rows | Select-Object -Skip 1 | ForEach-Object { [double]$_.frame_ns / 1e6 } | Sort-Object)
-$withChild = @($measurements | Where-Object nodePrivate -gt 0)
+$withChild = @($measurements | Where-Object workerPrivate -gt 0)
+if (!$withChild.Count) { throw 'Missing campaign process samples' }
 function Get-MaximumMiB($Values) {
     if ($Values) { [Math]::Round(($Values | Measure-Object -Maximum).Maximum / 1MB, 1) }
 }
@@ -85,10 +86,11 @@ function Get-MaximumMiB($Values) {
     over33ms = @($times | Where-Object { $_ -gt (1000/30) }).Count
     over50ms = @($times | Where-Object { $_ -gt 50 }).Count
     samples = $measurements.Count
-    nodeSamples = $withChild.Count
+    worker = $engine.Name
+    workerSamples = $withChild.Count
     appMaxResidentMiB = Get-MaximumMiB $measurements.appResident
-    nodeMaxResidentMiB = Get-MaximumMiB $withChild.nodeResident
+    workerMaxResidentMiB = Get-MaximumMiB $withChild.workerResident
     appMaxPrivateMiB = Get-MaximumMiB $measurements.appPrivate
-    nodeMaxPrivateMiB = Get-MaximumMiB $withChild.nodePrivate
-    combinedMaxPrivateMiB = Get-MaximumMiB ($measurements | ForEach-Object { $_.appPrivate + $_.nodePrivate })
+    workerMaxPrivateMiB = Get-MaximumMiB $withChild.workerPrivate
+    combinedMaxPrivateMiB = Get-MaximumMiB ($measurements | ForEach-Object { $_.appPrivate + $_.workerPrivate })
 } | ConvertTo-Json | Tee-Object -FilePath "$dir/summary.json"

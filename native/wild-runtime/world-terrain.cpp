@@ -1,3 +1,4 @@
+#include "water-bed.h"
 #include "world-frame.h"
 #include "world-center-geometry.h"
 #include <json.hpp>
@@ -302,65 +303,28 @@ float WorldFrame::heightAt(float px, float pz) const {
     if (it == chunks.end() || it->heights.size() != grid * grid)
         return std::numeric_limits<float>::quiet_NaN();
     const double x = double(px) - cx * side + 24, z = double(pz) - cz * side + 24;
-    const int ix = std::clamp(int(std::floor(x)), 0, side - 1),
-              iz = std::clamp(int(std::floor(z)), 0, side - 1);
-    const double fx = x - ix, fz = z - iz;
-    const auto &h = it->heights;
-    const int a = iz * grid + ix, b = a + 1, d = a + grid, c = d + 1;
-    return float(fx + fz <= 1 ? h[a] + fx * (h[b] - h[a]) + fz * (h[d] - h[a])
-                              : h[b] * (1 - fz) + h[d] * (1 - fx) + h[c] * (fx + fz - 1));
+    return wild::tileHeight(it->heights, x, z);
 }
 
 // One continuous field for the resident square. Long water triangles span
 // banks and deep channels, so their corner heights cannot describe the bed.
 // The RG height and B shore encoding follows webgpu-water-bed.js.
 static void prepareWaterBed(WorldFrame &frame, int cx, int cz, int radius) {
-    if (std::none_of(frame.chunks.begin(), frame.chunks.end(),
-                     [](const WorldChunk &c) { return !c.water.empty(); }))
-        return;
-    auto &bed = frame.bed;
-    const int extent = side * (2 * radius + 1);
-    bed.size = extent * 2 + 1;
-    bed.pixels.resize(size_t(bed.size) * bed.size * 4);
-    float low = 0, high = 4;
-    for (const auto &chunk : frame.chunks) {
-        const auto range = std::minmax_element(chunk.heights.begin(), chunk.heights.end());
-        low = std::min(low, *range.first);
-        high = std::max(high, *range.second);
-    }
-    bed.low = low;
-    bed.span = high - low;
-    const float minX = float(cx * side - extent / 2), minZ = float(cz * side - extent / 2);
-    const float maxX = std::nextafter(minX + extent, minX), maxZ = std::nextafter(minZ + extent, minZ);
-    for (const auto &chunk : frame.chunks) {
-        if (chunk.water.empty())
-            continue;
-        const int left = (chunk.cx - cx + radius) * side * 2, top = (chunk.cz - cz + radius) * side * 2;
-        for (int j = top; j <= top + side * 2; ++j) {
-            const float z = std::min(minZ + j * .5f, maxZ);
-            for (int i = left; i <= left + side * 2; ++i) {
-                const float x = std::min(minX + i * .5f, maxX);
-                float height, shore;
-                if (frame.biome == 2) {
-                    // Same wetland profile as spatial-prepared-water.inc.
-                    const float mask = spatial_wetland_mask_resident(x, z);
-                    require(std::isfinite(mask), "Missing wetland mask");
-                    height = 3.34f - 3.f * std::max(0.f, mask - .61f);
-                    shore = std::abs(mask - .61f) * 52.f;
-                } else {
-                    height = frame.heightAt(x, z);
-                    shore = spatial_water_shore_anywhere(x, z);
-                }
-                require(std::isfinite(height) && std::isfinite(shore), "Missing water bed");
-                const auto value = std::lround(65535.f * std::clamp((height - low) / bed.span, 0.f, 1.f));
-                const size_t p = (size_t(j) * bed.size + i) * 4;
-                bed.pixels[p] = uint8_t(value >> 8);
-                bed.pixels[p + 1] = uint8_t(value);
-                bed.pixels[p + 2] = uint8_t(std::lround(255.f * std::clamp(shore / 4.f, 0.f, 1.f)));
-                bed.pixels[p + 3] = 255;
-            }
+    wild::BedPixels result;
+    auto sample = [&](float x, float z, float &height, float &shore) {
+        if (frame.biome == 2) {
+            const float mask = spatial_wetland_mask_resident(x, z);
+            require(std::isfinite(mask), "Missing wetland mask");
+            wild::wetlandBed(mask, height, shore);
+        } else {
+            height = frame.heightAt(x, z);
+            shore = spatial_water_shore_anywhere(x, z);
         }
-    }
+    };
+    const unsigned span = 2 * radius + 1;
+    require(wild::prepareBed(result, frame.chunks, cx - radius, cz - radius, span, span, sample) &&
+            result.width == result.height, "Missing water bed");
+    frame.bed = {int(result.width), result.low, result.span, std::move(result.pixels)};
 }
 
 WorldFrame generateWorld(const Campaign &game) {

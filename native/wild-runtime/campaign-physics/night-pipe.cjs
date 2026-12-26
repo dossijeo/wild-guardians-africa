@@ -6,7 +6,7 @@ const RESPONSE_TIMEOUT_MS = 90000, CLOSE_TIMEOUT_MS = 10000;
 
 // One response in flight; binary is counted and discarded as it arrives.
 class NightPipe {
-  constructor(host, env, framed) {
+  constructor(host, env, framed, executable = false) {
     if (typeof host !== 'string' || !host || !env || typeof env !== 'object' || typeof framed !== 'boolean')
       throw new TypeError('Invalid NightPipe arguments');
     this.framed = framed;
@@ -16,7 +16,7 @@ class NightPipe {
     this._failure = null;
     this._closing = false;
     this._finished = false;
-    this._child = spawn(process.execPath, [host], {env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
+    this._child = spawn(executable ? host : process.execPath, executable ? [] : [host], {env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true});
     this._exit = new Promise(resolve => {
       this._child.once('close', (code, signal) => {
         this._finished = true;

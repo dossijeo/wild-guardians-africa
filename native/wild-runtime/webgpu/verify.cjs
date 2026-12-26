@@ -9,7 +9,8 @@ const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const f
          of [...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'hud.wgu',
-             'sky-day.rgba', 'sky-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
+             'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
+             'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
 for (const f
          of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
@@ -85,12 +86,35 @@ async function night() {
     hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
     const daytime = {...start, time: 120};
     const skyOnly = await check(daytime, 1280, 720);
-    const chunks = ground.tiles.length / 9606, terrainBytes = ground.tiles.byteLength;
+    const chunks = ground.tiles.length / 9606, terrainBytes = ground.tiles.byteLength,
+          waterBytes = ground.waterData.byteLength;
+    let nearWater = null;
+    for (let i = 0; i < ground.waterData.length;) {
+      const offset = ground.waterData[i++] * 9606, n = ground.waterData[i++];
+      for (let j = 0; j < n; j += 3) {
+        const x = ground.waterData[i + j] + ground.tiles[offset] * 48 - ground.x,
+              z = ground.waterData[i + j + 2] + ground.tiles[offset + 1] * 48 - ground.z;
+        const distance = Math.hypot(x, z);
+        if (distance > 5 && (!nearWater || distance < nearWater.distance)) nearWater = {x, z, distance};
+      }
+      i += n + 97 * 97;
+    }
     if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
     ground = null;
     const sunlit = await check(daytime, 1280, 720);
     if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
     if (window.captureGround) await window.captureGround('day');
+    let animated = 0;
+    if (nearWater) {
+      const {x, z, distance} = nearWater;
+      hud.view(x / distance, -.27, z / distance);
+      const a = await check(daytime, 1280, 720);
+      if (window.captureGround) await window.captureGround('water');
+      const b = await check({...daytime, time: 123}, 1280, 720);
+      if (window.captureGround) await window.captureGround('water3');
+      animated = Number(a.lower !== b.lower);
+      hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
+    }
     const initialPixels = await check(start, 1280, 720);
     if (initialPixels.patch === sunlit.patch) throw Error('Static ground lighting');
     if (window.captureGround) await window.captureGround('raid');
@@ -146,6 +170,8 @@ async function night() {
       targetId,
       chunks,
       terrainBytes,
+      waterBytes,
+      animated,
       groundLight: [sunlit.light, initialPixels.light],
       draws,
       first: initialPixels.hash,
@@ -184,7 +210,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!['day', 'raid'].includes(label)) throw Error('Invalid capture label');
+        if (!['day', 'raid', 'water', 'water3'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

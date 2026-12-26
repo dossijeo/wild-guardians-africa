@@ -1,5 +1,20 @@
 # Estado de Wild Runtime · 26 de diciembre de 2026
 
+**180 · Campaña Windows sin proceso Node en la variante de validación y agua en WebGPU.** El [anfitrión C++](../campaign-physics/README.md) ejecuta las reglas en V8 en un proceso separado. Se mantienen JS, WASM y WGP1. El paquete experimental arrancó sin node.exe, permitió saltar la apertura hasta la introducción del tutorial y superó cinco pruebas nativas. Dos partidas de Sabana pasaron el ataque, la recuperación, el guardado y la reanudación hasta los días 9 y 2. La prueba desatendida de noche con la opción de tutorial sin definir agotó 180 s. Queda por aislar la causa. Las mediciones siguientes desactivaron el tutorial explícitamente.
+
+Dos pasadas en orden inverso con el mismo guardado del día 8 a 1280 × 720, 20 s y 599 intervalos por ejecución. Se midió el máximo de memoria privada conjunta de la aplicación y su proceso de campaña, no VRAM. Los intervalos son de presentación de la aplicación.
+
+| Orden | Campaña | Pico MiB | p99 ms | Máximo ms | Más de 50 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1A | V8 | 799,1 | 42,53 | 65,76 | 3 |
+| 1B | Node | 919,3 | 38,38 | 43,66 | 0 |
+| 2A | Node | 920,6 | 39,37 | 43,40 | 0 |
+| 2B | V8 | 791,5 | 40,03 | 42,63 | 0 |
+
+El pico bajó entre 120 y 129 MiB en estas muestras. No se demostró mayor fluidez. Faltan partidas más largas, resolver la espera y revisar la distribución antes de cambiar el anfitrión por defecto.
+
+En [WebGPU](../webgpu/README.md) se dibuja agua con el mismo HLSL y preparación del lecho que en Windows. Las dos partidas en Edge 159 publicaron 612 468 y 411 828 bytes adicionales de agua una sola vez. Hubo cambios de imagen con la cámara fija al variar el reloj visual. La superficie inicial todavía puede terminar de forma abrupta. Antes del ajuste de arena, las 36 imágenes D3D12 de control coincidieron con las de 179.
+
 **179 · Campaña local sin Node en pruebas y primer terreno en WebGPU.** Dos partidas guardadas de Sabana ejecutaron el ataque, la recuperación, el guardado y el avance hasta los días 9 y 2, también tras reabrir el guardado. Se usó [V8 d8 sin servidor, navegador ni GPU](../campaign-physics/README.md) con reglas JS y módulos de física y espacio en WASM. Las respuestas originales transportaron 46 984 y 45 616 bytes binarios. La aplicación Windows todavía lanza Node. Falta integrar el anfitrión nativo y comparar memoria y tiempos.
 
 En Edge 159, las dos partidas también pasaron con [terreno, cielo y cabecera](../webgpu/README.md). El arranque transfirió una sola vez 23 y 20 bloques reales de relieve y color, respectivamente 883 752 y 768 480 bytes. Se corrigió el grano del terreno lejano generando la cadena de mipmaps en la misma reserva de carga. El puente usa el descriptor SDL_GPU y los shaders generados desde HLSL. La prueba web todavía conserva una superficie inicial fija, sin geometría virtual, agua, objetos, personajes ni sombras dinámicas.

@@ -1,16 +1,25 @@
 'use strict';
 // A separate playable tree. No mutable game or profile files are shared with the reference.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const [app, assets, engine, node, license, output] = process.argv.slice(2).map(p => path.resolve(p));
-if (!output || process.argv.length !== 8)
+const args = process.argv.slice(2);
+const embedded = args[5] === '--embedded';
+if (embedded) args.splice(5, 1);
+const [app, assets, engine, runner, license, output] = args.map(p => path.resolve(p));
+if (!output || args.length !== 6)
   throw Error('usage: stage-app.cjs <app> <runtime> <engine> <node> <node-license> <new-directory>');
 if (fs.existsSync(output)) throw Error('Campaign output already exists');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(engine, 'stage-manifest.json'), 'utf8'));
-const expected = new Set([
-  'campaign.cjs', 'wild-campaign-physics.wasm', 'wild-campaign-physics.mjs', 'spatial-savanna.wasm',
-  'content/destruction.json', 'content/worker-center-templates.json'
-]);
+const expected = new Set(
+    embedded ?
+        [
+          'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', 'wild-campaign-physics.wasm',
+          'spatial-savanna.wasm', 'content/destruction.json', 'content/worker-center-templates.json'
+        ] :
+        [
+          'campaign.cjs', 'wild-campaign-physics.wasm', 'wild-campaign-physics.mjs', 'spatial-savanna.wasm',
+          'content/destruction.json', 'content/worker-center-templates.json'
+        ]);
 if (manifest.version !== 1 || !Array.isArray(manifest.files)) throw Error('Invalid campaign manifest');
 for (const entry of manifest.files) {
   if (!expected.delete(entry.path)) throw Error('Unexpected campaign file');
@@ -48,13 +57,25 @@ for (const entry of manifest.files) {
   const dst = copy(path.join(engine, entry.path), path.join('engine', entry.path));
   if (hash(dst) !== entry.sha256) throw Error('Copy mismatch: ' + entry.path);
 }
-const exe = copy(app, 'wild-campaign-app.exe'), runtime = copy(node, 'engine/node.exe');
-copy(license, 'licenses/node.txt');
+const exe = copy(app, 'wild-campaign-app.exe'),
+      runtime = copy(runner, embedded ? 'engine/wild-v8.exe' : 'engine/node.exe');
+if (embedded) {
+  const dir = path.join(license, 'mini_racer-0.14.1.data/purelib/py_mini_racer');
+  copy(path.join(dir, 'mini_racer.dll'), 'engine/mini_racer.dll');
+  copy(path.join(dir, 'icudtl.dat'), 'engine/icudtl.dat');
+  copy(path.join(license, 'mini_racer-0.14.1.dist-info/licenses/LICENSE'), 'licenses/mini-racer.txt');
+  for (const name of require('./web-resources.cjs').resources) {
+    const motion = path.join('motion-packs', name);
+    if (hash(path.join(engine, motion)) !== hash(path.join(output, motion)))
+      throw Error('Motion package mismatch');
+  }
+} else
+  copy(license, 'licenses/node.txt');
 fs.mkdirSync(path.join(output, 'private-profile'));
 const receipt = {
   profile: 'private-profile',
   exeSha256: hash(exe),
-  nodeSha256: hash(runtime),
+  [embedded ? 'v8HostSha256' : 'nodeSha256']: hash(runtime),
   engine: manifest
 };
 fs.writeFileSync(

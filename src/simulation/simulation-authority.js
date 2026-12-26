@@ -338,7 +338,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
    if(mudPresentation&&session.field.c.biome==='mangrove')return {...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}};
    return data;
   }
-  const acceptChunk=raw=>{const data=withVisualGround(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed);};
+  // Optional queries on the same spatial field, valid for the active session.
+  // The consumer gets neither the WASM instance nor a say in chunk admission.
+  const waterField=onTerrainChunk?Object.freeze({
+   shore:(x,z)=>session.core.waterShoreAnywhere(x,z),
+   wetland:(x,z)=>session.core.wetlandMaskAnywhere(x,z)
+  }):null;
+  const acceptChunk=raw=>{const data=withVisualGround(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed,waterField);};
   session=createSpatialGameSession(module,game,{nativeBootstrap,loaded:()=>loaded,onData:acceptChunk,onRelease:(cx,cz,metadata)=>{
     // Ordinary native retention keeps its existing presentation policy. Only
     // a committed physical proposal publishes a graphical tombstone here.
