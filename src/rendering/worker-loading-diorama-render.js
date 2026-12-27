@@ -54,11 +54,15 @@ async function prepareGround(){
  if(smokeTrace)smokeTrace.soilPhase='returned';
 }
 async function initialize(canvas,desktopSmoke){
+ lastSize=canvas.width+':'+canvas.height;
  renderer=new WebGPURenderer({canvas,antialias:false});
  // Match the display-space blend of the raw WebGL sky and mist with the lit layers.
  renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
  await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');
- if(desktopSmoke===true)smokeTrace=createGardenSmokeTrace(renderer.backend.device);
+ if(desktopSmoke===true){
+  smokeTrace=createGardenSmokeTrace(renderer.backend.device);
+  smokeTrace.firstSize=lastSize;
+ }
  releaseFrame=gardenFrameRelease(renderer.backend.device,()=>{
   if(!closed&&!failed)postMessage({kind:'frame'});
  },smokeTrace);
@@ -91,6 +95,8 @@ async function draw(data){
  camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();
  if(smokeTrace)smokeTrace.started++;
  renderer.render(scene,camera);
+ // The animation loop may reset these counters before device.lost runs.
+ if(smokeTrace?.started===1)smokeTrace.firstDraws=renderer.info?.render?.drawCalls;
  admission.notifyShadowTargets();
  if(!visibleReady&&ground?.visible&&sky.status().ready&&backdrop.status().ready&&mist.status().ready&&sparkles.status().ready&&roster.status().plants>=state.plants.length&&state.plants.length>0){visibleReady=true;postMessage({kind:'visible-ready'});}
  releaseFrame(visibleReady);

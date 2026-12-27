@@ -51,7 +51,8 @@ export function createGardenSmokeTrace(device){
   deviceCalls:watch.state,stop:watch.stop,
   started:0,returned:0,resizes:0,firstSize:'-',soilPhase:'idle',queue,
   resized(size){
-   if(++this.resizes===1)this.firstSize=size;
+   this.resizes++;
+   if(this.firstSize==='-')this.firstSize=size;
   },
   rendered(submitted){
    this.returned++;
@@ -67,7 +68,7 @@ export function createGardenSmokeTrace(device){
 }
 
 // Sample layer state only on device loss.
-export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue,deviceCalls,renderer,lighting,admission}){
+export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue,deviceCalls,firstDraws,renderer,lighting,admission}){
  const read=fn=>{try{return fn()??'?';}catch{return '?';}};
  const flag=value=>value===true?1:value===false?0:'?';
  const ready=layer=>flag(read(()=>layer?.status().ready));
@@ -83,7 +84,7 @@ export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sp
   });
   const render=read(()=>renderer.info.render);
   const shadow=read(()=>!!lighting.sun.shadow.map);
-  pipeline=` [draws=${read(()=>render.drawCalls)} triangles=${read(()=>render.triangles)} shadow=${flag(shadow)} ${counts==='?'?'admission=?':counts}]`;
+  pipeline=` [draws=${read(()=>render.drawCalls)} triangles=${read(()=>render.triangles)} shadow=${flag(shadow)} ${counts==='?'?'admission=?':counts} firstDraws=${firstDraws??'?'}]`;
  }
  return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`+trace+pipeline;
 }

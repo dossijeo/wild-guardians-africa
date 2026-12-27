@@ -6,7 +6,25 @@ import {Vector3} from 'three';
 import {LoadingPlants} from '../src/rendering/loading-plants.js';
 import {createLoadingPlantRegion} from '../src/rendering/loading-plant-region.js';
 
-function fixture(){const events=new Map(),messages=[],host={append(node){node.parentElement=this;}},world={controls:{enabled:true},canvas:{width:800,height:600,parentElement:host,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),addEventListener(type,fn){events.set(type,fn);}},onError:error=>{throw error;}},canvas={style:{},parentElement:null,transferControlToOffscreen:()=>({}),remove(){this.removed=true;}},worker={postMessage(data){messages.push(data);},terminate(){this.closed=true;}},diorama=new WorkerLoadingDiorama(world,{doc:{createElement:()=>canvas},workerFactory:()=>worker,reducedMotion:true});return {world,canvas,worker,messages,events,diorama};}
+function fixture(){const events=new Map(),messages=[],host={append(node){node.parentElement=this;}},world={controls:{enabled:true},canvas:{width:800,height:600,parentElement:host,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),addEventListener(type,fn){events.set(type,fn);}},onError:error=>{throw error;}},canvas={style:{},parentElement:null,transferControlToOffscreen(){return {width:this.width,height:this.height};},remove(){this.removed=true;}},worker={postMessage(data){messages.push(data);},terminate(){this.closed=true;}},diorama=new WorkerLoadingDiorama(world,{doc:{createElement:()=>canvas},workerFactory:()=>worker,reducedMotion:true});return {world,canvas,worker,messages,events,diorama};}
+test('garden canvas is sized before transfer and follows later layout changes',()=>{
+ const f=fixture();
+ try{
+  const init=f.messages[0];
+  assert.equal(init.kind,'initialize');
+  assert.deepEqual(init.canvas,{width:800,height:600});
+  f.worker.onmessage({data:{kind:'ready'}});
+  f.diorama.render(.1,.2);
+  assert.equal(f.messages[1].width,init.canvas.width);
+  assert.equal(f.messages[1].height,init.canvas.height);
+  f.world.canvas.getBoundingClientRect=()=>({width:390,height:844});
+  f.diorama.render(.1,.3);
+  f.worker.onmessage({data:{kind:'frame'}});
+  assert.equal(f.messages[2].width,390);
+  assert.equal(f.messages[2].height,844);
+  assert.equal(f.canvas.width,800);
+ }finally{f.diorama.dispose();}
+});
 test('loading worker coalesces frames and stops after disposal',()=>{const f=fixture();f.diorama.show({biome:'sabana',day:1,time:0});f.diorama.render(.1,.2);f.diorama.render(.1,.4);assert.equal(f.messages.length,1);f.worker.onmessage({data:{kind:'ready'}});assert.equal(f.messages.length,2);assert.equal(f.messages[1].plants.length,4);f.diorama.render(.1,.6);f.diorama.render(.1,.8);assert.equal(f.messages.length,2);f.worker.onmessage({data:{kind:'frame'}});assert.equal(f.messages.length,3);assert.ok(f.messages[2].plants[0].growth>f.messages[1].plants[0].growth);f.diorama.dispose();assert.equal(f.worker.closed,true);assert.equal(f.canvas.removed,true);f.worker.onmessage({data:{kind:'frame'}});assert.equal(f.messages.length,3);});
 test('loading frames carry the reduced-motion preference to the render worker',()=>{const f=fixture();f.diorama.show({});f.diorama.render(.1,.2);f.worker.onmessage({data:{kind:'ready'}});assert.equal(f.messages[1].reducedMotion,true);f.diorama.dispose();});
 test('planting uses the loading camera and is disabled when the transition begins',()=>{const f=fixture();f.diorama.show({});f.diorama.render(.1,.5);const added=f.diorama.plantAt(400,300);assert.ok(added);assert.equal(f.diorama.plants.plants.length,5);f.diorama.stopPlanting();assert.equal(f.diorama.plantAt(400,300),null);f.diorama.dispose();});
