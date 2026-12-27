@@ -77,7 +77,9 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
           if ((Get-Item -LiteralPath $key).GetValueNames() -contains $name) { throw 'Existing WebView2 policy for QA executable' }
-          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader'
+          $gpuLog = Join-Path $env:RUNNER_TEMP 'wg-webview2-ci.log'
+          if (Test-Path -LiteralPath $gpuLog) { throw 'Expected a fresh WebView2 log path' }
+          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
           New-ItemProperty -LiteralPath $key -Name $name -PropertyType String -Value $flags | Out-Null
           "created=true" >> $env:GITHUB_OUTPUT
           if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $flags) { throw 'WebView2 QA policy mismatch' }
@@ -99,6 +101,25 @@ jobs:
           }
           Get-Content -LiteralPath $report >> $env:GITHUB_STEP_SUMMARY
           if ($process.ExitCode -ne 0 -or -not $result.ok) {
+            # Device.lost alone cannot distinguish a GPU process exit. Never publish raw browser logs.
+            $gpuLog = Join-Path $env:RUNNER_TEMP 'wg-webview2-ci.log'
+            try {
+              $lines = 0
+              $exits = @(
+                Get-Content -LiteralPath $gpuLog -ErrorAction Stop | ForEach-Object {
+                  $lines++
+                  if ($_ -match 'gpu_process_host\.cc[^\]]*\]\s*GPU process exited unexpectedly:\s*exit_code=(-?\d+)') {
+                    $Matches[1]
+                  }
+                }
+              )
+              $gpuEvidence = "logLines=$lines unexpectedExits=$($exits.Count) codes=$(($exits | Select-Object -First 5) -join ',')"
+            } catch {
+              $gpuEvidence = 'browser log unavailable'
+            }
+            $gpuSummary = "WebView2 GPU process evidence during smoke (absence of a log entry is inconclusive): $gpuEvidence"
+            Write-Host $gpuSummary
+            $gpuSummary >> $env:GITHUB_STEP_SUMMARY
             $loading = $result.checks.loadingAtFinish
             # Three reports the device loss reason and message on subsequent lines.
             $errors = $result.errors | Select-Object -First 3 -Last 1 -Unique | ForEach-Object {
@@ -157,7 +178,9 @@ jobs:
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'WebView2 QA requires a disposable runner' }
           $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           $name = 'wild-guardians-africa.exe'
-          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader') {
+          $gpuLog = Join-Path $env:RUNNER_TEMP 'wg-webview2-ci.log'
+          $expected = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
+          if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $expected) {
             throw 'Unexpected change to WebView2 QA policy'
           }
           Remove-ItemProperty -LiteralPath $key -Name $name
