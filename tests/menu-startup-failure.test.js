@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {menuStartupFailure} from '../src/app/menu-startup-failure.js';
 
+test('a second menu failure preserves the pending plain text alert and recovery advice',()=>{
+ const error=new Error('WebGPU unavailable');
+ for(const locale of ['es','en']){
+  const recovery=menuStartupFailure(error,locale);
+  assert.equal(menuStartupFailure(error,locale,'<asset failed>'),'<asset failed> '+recovery);
+  assert.equal(menuStartupFailure(error,locale,error.message),recovery);
+ }
+});
+
 test('menu startup explains how to recover from a WebGPU failure in both languages',()=>{
  const error=new Error('WebGPU unavailable');
  const es=menuStartupFailure(error,'es-ES'),en=menuStartupFailure(error,'en-US');

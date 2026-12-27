@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import {menuStartupFailure} from '../src/app/menu-startup-failure.js';
 
 const source = await readFile(new URL('../src-tauri/smoke.js', import.meta.url), 'utf8');
 
@@ -156,7 +157,7 @@ test('a failed return to the menu preserves the pending alert and ends the world
   navigator:{gpu:{requestAdapter:async()=>{calls++;return null;}}},
   window:{__TAURI_INTERNALS__:{invoke:async()=>{}}},AbortController,
   leaving:false,state:null,app:{},clearWorld(){},releasePreparedLoading(){},disposeWildMenu(){},
-  loadMenu:async()=>{throw Error('WebGPU unavailable');},moneyLocale:()=>'es',menuStartupFailure:()=> 'unavailable',
+  loadMenu:async()=>{throw Error('WebGPU unavailable');},moneyLocale:()=>'es',menuStartupFailure,
   console:{error(...args){context.report.errors.push(args.map(String).join(' '));}}
  };
  await runInNewContext(`(async()=>{
@@ -172,6 +173,8 @@ test('a failed return to the menu preserves the pending alert and ends the world
  ]);
  assert.equal(context.report.ok,false);
  assert.equal(context.report.checks.loadingAtFinish.readyGateReached,false);
+ assert.match(context.app.textContent,/^Character data transfer failed No se pudo iniciar WebGPU/);
+ assert(context.app.textContent.endsWith('Wild UI · WebGPU unavailable'));
  assert.equal(context.report.checks.menuAdapterProbe.status,'no-adapter');
  assert.equal(calls,1);
 });
