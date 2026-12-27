@@ -166,12 +166,6 @@ class WorldControls {
         if (tool == 3 && wallStarted)
             out.push_back({"wall", startX, heightAt(startX, startZ), startZ, 1, 0, 1, x, endY, z});
     }
-    std::vector<WorldEffect> preview() const {
-        std::vector<WorldEffect> out;
-        if (world)
-            appendPreview(out, [this](float x, float z) { return world->heightAt(x, z); });
-        return out;
-    }
     bool sessionAim(float x, float y) {
         if (!tool || modal() || (pointerAim && cursorX == x && cursorY == y))
             return false;

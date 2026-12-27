@@ -118,7 +118,7 @@ class ActorScene {
             if (id < 0 || size_t(id) >= capacity)
                 return false;
             if (!models_[id]) {
-                if (isAnimal(id)) markers_.push_back({source.x, source.y, source.z});
+                wild::render::missingActor(markers_, id, source);
                 continue;
             }
             const auto *row = motion_.sample(i, source);

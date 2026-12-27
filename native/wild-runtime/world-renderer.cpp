@@ -1652,14 +1652,14 @@ void WorldRenderer::cancelLoad() {
 void WorldRenderer::effects(const std::vector<WorldEffect> &items) {
     if (!impl)
         return;
-    if (items.size() > 128) {
+    if (items.size() > WorldEffect::limit) {
         static bool warned = false;
         if (!warned) {
-            std::fprintf(stderr, "Aviso: máximo 128 efectos simultáneos.\n");
+            std::fprintf(stderr, "Aviso: máximo %zu efectos simultáneos.\n", WorldEffect::limit);
             warned = true;
         }
     }
-    impl->defenseEffects.assign(items.begin(), items.begin() + std::min<size_t>(items.size(), 128));
+    impl->defenseEffects.assign(items.begin(), items.begin() + std::min(items.size(), WorldEffect::limit));
 }
 bool WorldRenderer::Impl::defenseInit() {
     SDL_GPUShader *vs = createShader(gpu, "defenseVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
@@ -2200,8 +2200,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         }
         ++pending;
         const int id = wild::actors::actorIndex(a.model);
-        if (wild::actors::isAnimal(id))
-            threatMarkers.push_back({a.x, a.y, a.z});
+        wild::render::missingActor(threatMarkers, id, a);
         auto retry = retryAt.find(a.model);
         if (retry != retryAt.end() && now < retry->second) {
             unavailable = true;

@@ -11,7 +11,7 @@ class VillageScene {
     std::string observer, shownSpeaker, shownListener;
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10, shownExchange = -1, quietAt = -1;
-    float noticeResponse = 1;
+    float noticeResponse = 1, castWait = 0;
     float handoverEnd = 0, shownAffinity = 0;
     wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
@@ -52,7 +52,7 @@ class VillageScene {
         return window.previousShown && window.gap >= 0 && window.gap <= .25 && speed < 5
             ? std::min(.25f, float(window.gap) + window.remaining) : 0.f;
     }
-    static void workers(const Json &j, double elapsed, Options h, Interval window, bool casting,
+    static void workers(const Json &j, double elapsed, Options h, Interval window,
                         const std::vector<WorldActor> &before, std::vector<WorldActor> &after) {
         if (h.speed >= 5) return;
         const bool active = h.enabled && !h.hiring;
@@ -62,9 +62,9 @@ class VillageScene {
         for (auto &row : after) {
             if (!worker(row)) continue;
             row.blink = blinkAt(row.faceTraits, elapsed);
-            if (bridge) projectWorkerTransition(row, before, span, !casting && (!h.paused || window.gap==0));
-            // Only idle observers follow a cast. Keep the furrow, can reach
-            // and crop focus continuous for workers already on task.
+            if (bridge) projectWorkerTransition(row, before, span, !h.paused || window.gap==0);
+            // Only idle observers follow a cast. Keep route and crop
+            // focus continuous for workers already on task.
             row.load.field = active && !h.raid && fieldTask(row);
             expressWork(row, h.raid, active ? elapsed : -1.);
             if (emotions == j.end()) continue;
@@ -93,10 +93,11 @@ class VillageScene {
         // lifetime can end before the last gesture leaves the publication.
         const bool presentCast = !after.empty() && after.back().id == "summoned-guardian";
         const auto &gesture = presentCast && j.contains("gesture") ? j.at("gesture") : none;
-        workers(j, elapsed, h, window, !gesture.is_null(), before, after);
+        workers(j, elapsed, h, window, before, after);
         const bool continuousActing = h.enabled && poseSpan(window, h.speed) > 0 && !h.hiring && !h.paused;
-        const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && !gesture.is_null() &&
-                                  (gesture.at("kind") == "growth" || gesture.at("kind") == "multiply");
+        const auto *spell = gesture.is_null() ? nullptr : gesture.at("kind").get_ptr<const std::string *>();
+        const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && spell &&
+                                  (*spell == "growth" || *spell == "multiply");
         const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
         const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
@@ -153,13 +154,13 @@ class VillageScene {
         // restart the second half of an interrupted answer.
         constexpr float settle = .22f, release = .16f;
         const bool continuousPair = exchange == j.end() && shownExchange >= 0 && h.enabled &&
-                                    gesture.is_null() && !h.raid && !h.hiring && h.speed < 5 &&
+                                    !h.raid && !h.hiring && h.speed < 5 &&
                                     window.previousShown && window.gap >= 0 && window.gap <= .25 &&
                                     (!h.paused || window.gap == 0);
-        // A distant marker also cancels the exchange at its source. Settle
+        // A summon or distant marker cancels the exchange at its source. Settle
         // the pair without reserving an observer or a village cooldown.
         if (!continuousPair) quietAt = -1;
-        if (!local && noticePublished && continuousPair && quietAt < 0 && elapsed - shownExchange < 2.1)
+        if (!local && (noticePublished || !gesture.is_null()) && continuousPair && quietAt < 0 && elapsed - shownExchange < 2.1)
             quietAt = elapsed;
         const bool quiet = quietAt >= 0 && !local;
         const float noticeAge = float(elapsed - (quiet ? quietAt : noticedAt));
@@ -273,6 +274,43 @@ class VillageScene {
             lookAt(after[observerIndex], noticedX, noticedZ, responseAge*1.5f, elevation);
             if (acting) wild::acting::acknowledge(after[observerIndex], noticed, responseAge, noticeResponse);
         }
+        // A speaker who sees the guardian eases straight into tracking it.
+        // Compute that endpoint before blending away the greeting.
+        if (observerIndex < after.size() && spirit) {
+            if (castLook) {
+                nextGlance = started + 3.5;
+                // Delay only a third observer. Catch up before the head settles.
+                const bool third = quiet && interrupted && speaker < after.size() && listener < after.size() &&
+                                   observerIndex != speaker && observerIndex != listener;
+                castWait = third ? spirit->time + release - noticeAge : 0.f;
+            }
+            auto &p = after[observerIndex];
+            const float t = castWait > 0 && spirit->time < .70f
+                ? std::max(0.f,spirit->time-castWait)*(.70f/(.70f-castWait)) : spirit->time;
+            const float breath = p.mouth;
+            lookAt(p, spirit->x, spirit->z, t, .22f);
+            // Reduced motion still follows a visible summon with the eyes.
+            // Keep the idle jaw, head and shoulders at their authored pose.
+            if (!h.enabled) {
+                p.mouth = breath;
+                p.glance = p.lift = p.torsoTurn = p.torsoTilt = 0;
+            }
+            if (socialEyeHeight(p) > 0) {
+                // Keep the surprised mouth. Share vertical tracking between
+                // the chin and pupils, including casts lower down a slope.
+                const float dx = spirit->x-p.x, dz = spirit->z-p.z;
+                const float dy = spirit->y + .28f*spirit->scale - p.y - socialEyeHeight(p);
+                const float elevation = std::clamp(std::atan2(dy,std::sqrt(dx*dx+dz*dz)), -.22f,.31f);
+                p.mouth = std::max(p.mouth,breath);
+                const float follow = p.lift/.22f;
+                p.lift = follow*.72f*elevation;
+                p.torsoTilt *= .72f*elevation/.22f;
+                p.gazeY = beat(t,.025f,.14f,1.18f,1.56f) *
+                          std::clamp(3.2f*(elevation-p.lift),-.52f,.28f);
+                p.restTilt *= 1-follow;
+                p.restTurn *= 1-follow;
+            }
+        }
         if (speaker < after.size() && listener < after.size() && speaker != listener &&
             (!yielding || (stagger ? samePair && noticeAge < handoverEnd
                                   : noticeAge < settle && (speaker == observerIndex || listener == observerIndex)))) {
@@ -339,34 +377,6 @@ class VillageScene {
                     a.*member += mix*(endA[n]-a.*member);
                     b.*member += mix*(endB[n]-b.*member);
                 }
-            }
-        }
-        if (observerIndex < after.size() && spirit) {
-            if (castLook) nextGlance = started + 3.5;
-            auto &p = after[observerIndex];
-            const float t = spirit->time;
-            const float breath = p.mouth;
-            lookAt(p, spirit->x, spirit->z, t, .22f);
-            // Reduced motion still follows a visible summon with the eyes.
-            // Keep the idle jaw, head and shoulders at their authored pose.
-            if (!h.enabled) {
-                p.mouth = breath;
-                p.glance = p.lift = p.torsoTurn = p.torsoTilt = 0;
-            }
-            if (socialEyeHeight(p) > 0) {
-                // Keep the surprised mouth. Share vertical tracking between
-                // the chin and pupils, including casts lower down a slope.
-                const float dx = spirit->x-p.x, dz = spirit->z-p.z;
-                const float dy = spirit->y + .28f*spirit->scale - p.y - socialEyeHeight(p);
-                const float elevation = std::clamp(std::atan2(dy,std::sqrt(dx*dx+dz*dz)), -.22f,.31f);
-                p.mouth = std::max(p.mouth,breath);
-                const float follow = p.lift/.22f;
-                p.lift = follow*.72f*elevation;
-                p.torsoTilt *= .72f*elevation/.22f;
-                p.gazeY = beat(t,.025f,.14f,1.18f,1.56f) *
-                          std::clamp(3.2f*(elevation-p.lift),-.52f,.28f);
-                p.restTilt *= 1-follow;
-                p.restTurn *= 1-follow;
             }
         }
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.

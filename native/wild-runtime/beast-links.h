@@ -51,11 +51,13 @@ class BeastLinks {
     struct RigCache {
         std::weak_ptr<const motion::AnimalMotion> owner;
         std::optional<HeadChain> chain;
+        bool legsReady = false;
         std::array<size_t, 2> offsets{};
         const HeadChain &get(const Resident &resident) noexcept {
             if (!chain || owner.lock() != resident) {
                 owner = resident;
                 chain.emplace(resident->asset);
+                legsReady = false;
                 offsets = {};
             }
             return *chain;
@@ -184,8 +186,8 @@ class BeastLinks {
             if (kind == 3) {
                 const double t = std::clamp((age - .25 - .013 * (s.id % 13)) / .58, 0., 1.);
                 key.settle = float(t);
-                // Choose one step for the whole stop. A half-lift on a
-                // slope drags the sole, so keep the old adjustment there.
+                // Choose once per stop. On a mild bank the first landing
+                // must be uphill to support the second step.
                 if (t > 0 && t < 1) {
                     if (s.last.settle > 0) {
                         key.step = s.last.step;
@@ -193,7 +195,10 @@ class BeastLinks {
                         try {
                             const double x = frame.heightAt(actor.x + .25f, actor.z) - ground;
                             const double z = frame.heightAt(actor.x, actor.z + .25f) - ground;
-                            key.step = x*x + z*z <= .00625*.00625;
+                            const double rise2 = x*x + z*z;
+                            key.step = rise2 <= .00625*.00625 ||
+                                       (rise2 <= .015*.015 &&
+                                        x*std::cos(actor.yaw) - z*std::sin(actor.yaw) <= 0);
                         } catch (...) {
                             // Optional samples can fall outside the visible tile.
                         }
@@ -340,6 +345,34 @@ class BeastLinks {
         }
         return true;
     }
+    std::array<size_t, 6> leg{};
+    std::array<motion::Transform, 6> hoofRest{};
+    bool prepareLegs(const animation::MotionAsset &asset) noexcept {
+        const auto &list = asset.clipNames;
+        const auto rest = std::find(list.begin(), list.end(), "restpose") - list.begin();
+        std::array<motion::Transform, 96> neutral;
+        if (size_t(rest) >= asset.clips.size() ||
+            !asset.clips[rest].sample(0, asset.rest.data(), neutral.data(), asset.rest.size()))
+            return false;
+        const auto &nodes = asset.rig.nodes();
+        // The reference has raised arms. Borrow only the hip-to-hoof chains.
+        constexpr std::string_view legs[]{"LeftUpLeg",  "LeftLeg",  "LeftFoot",
+                                          "RightUpLeg", "RightLeg", "RightFoot"};
+        for (unsigned n = 0; n < 6; n++) {
+            auto it = std::find(asset.jointNames.begin(), asset.jointNames.end(), legs[n]);
+            if (it == asset.jointNames.end())
+                return false;
+            const auto node = asset.rig.joints()[it - asset.jointNames.begin()].node;
+            size_t k = 0;
+            for (size_t j = 0; j < node; ++j)
+                k += nodes[j].bone;
+            if (!nodes[node].bone || k >= asset.rest.size())
+                return false;
+            leg[n] = k;
+            hoofRest[n] = neutral[k];
+        }
+        return true;
+    }
     bool sample(const animation::MotionAsset &asset, unsigned speciesIndex, Key key,
                 motion::Transform *out) noexcept {
         const auto &list = asset.clipNames;
@@ -383,27 +416,12 @@ class BeastLinks {
             }
         }
         if (key.settle > 0) {
-            const auto rest = std::find(list.begin(), list.end(), "restpose") - list.begin();
-            std::array<motion::Transform, 96> neutral;
-            if (size_t(rest) >= asset.clips.size() ||
-                !asset.clips[rest].sample(0, asset.rest.data(), neutral.data(), asset.rest.size()))
-                return false;
-            const auto &nodes = asset.rig.nodes();
-            // The reference has raised arms. Borrow only the hip-to-hoof chains.
-            constexpr std::string_view legs[]{"LeftUpLeg",  "LeftLeg",  "LeftFoot",
-                                              "RightUpLeg", "RightLeg", "RightFoot"};
-            size_t leg[6];
-            for (unsigned n = 0; n < 6; n++) {
-                auto it = std::find(asset.jointNames.begin(), asset.jointNames.end(), legs[n]);
-                if (it == asset.jointNames.end())
-                    return false;
-                const auto node = asset.rig.joints()[it - asset.jointNames.begin()].node;
-                size_t k = 0;
-                for (size_t j = 0; j < node; ++j)
-                    k += nodes[j].bone;
-                if (!nodes[node].bone || k >= asset.rest.size())
-                    return false;
-                leg[n] = k;
+            // Only the warthog settles onto the rest pose. Keep its six
+            // immutable local references, never the pose on this terrain.
+            auto &rig = rigs[speciesIndex];
+            if (!rig.legsReady) {
+                if (!prepareLegs(asset)) return false;
+                rig.legsReady = true;
             }
             // The right hoof starts higher. Move it first, then transfer
             // weight before advancing the left hoof. Preserve the final pose.
@@ -414,7 +432,7 @@ class BeastLinks {
                 const float travel = key.step ? f : base;
                 for (unsigned j = side; j < side + 3; ++j) {
                     const auto k = leg[j];
-                    if (!mix(out[k], neutral[k], .84 * travel * travel * (3 - 2 * travel)))
+                    if (!mix(out[k], hoofRest[j], .84 * travel * travel * (3 - 2 * travel)))
                         return false;
                 }
                 if (!key.step || t <= 0 || t >= 1) continue;

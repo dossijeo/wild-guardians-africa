@@ -265,23 +265,15 @@ struct Screen {
     bool defenseDirty = false;
     std::vector<WorldEffect> guideEffects;
     bool prepareDefense() {
-        const bool site = actors.flight.has_value();
-        const bool targeting = player && actors.actions.targeting();
-        if (!defenseDirty && !site && !targeting && guideEffects.empty())
+        const auto *aim = player ? actors.actions.previewControls() : nullptr;
+        const auto *flight = actors.flight ? &*actors.flight : nullptr;
+        if (!defenseDirty && !flight && !aim && guideEffects.empty())
             return true;
 #ifdef WILD_WEB_PROBE
         beamVertices = 0;
 #endif
-        guideEffects.clear();
-        if (site || targeting)
-            guideEffects.assign(actors.effects().begin(), actors.effects().end());
-        if (targeting)
-            actors.actions.preview(guideEffects, [this](float x, float z) { return heightAt(x, z); });
-        if (site) {
-            const auto &f = *actors.flight;
-            travel.marker(guideEffects, f, drawnCamera, width, height, heightAt(f.targetX, f.targetZ));
-        }
-        const auto &effects = site || targeting ? guideEffects : actors.effects();
+        const auto &effects = wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
+            flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); });
         if (!effects.empty() || defense.count() || !actors.markers().empty()) {
             struct Surface {
                 const Screen &screen;

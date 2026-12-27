@@ -35,7 +35,7 @@ bool readDefenseEffects(const nlohmann::json &effects, Height heightAt, std::vec
             return false;
     }
     // Same visible limit as WorldRenderer. Keep the allocation across updates.
-    constexpr size_t limit = 128;
+    constexpr size_t limit = WorldEffect::limit;
     out.reserve(std::min(limit, effects.size()));
     out.clear();
     for (const auto &row : effects) {

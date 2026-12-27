@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <vector>
 #include <string>
 
@@ -82,6 +83,7 @@ struct WorldActor {
     float gaitSample = -1;
 };
 struct WorldEffect {
+    static constexpr std::size_t limit = 128;
     std::string kind;
     float x = 0, y = 0, z = 0, radius = 1, age = 0, duration = 1, toX = 0, toY = 0, toZ = 0;
 };

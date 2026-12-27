@@ -15,6 +15,7 @@
 #include "worker-step.h"
 #include "worker-seed.h"
 #include "actor-composition.h"
+#include "world-effects.h"
 #include "older-lids.h"
 #include <chrono>
 #include <cstring>
@@ -657,6 +658,34 @@ static void beasts(const fs::path& path) {
             low[side]=std::min(low[side],y-1.);
         }
         check(low[tick==34]>.045 && low[tick!=34]>.009 && low[tick!=34]<.03,"warthog hoof slide");
+    }
+    // Hold a lateral bank through the step. Only a higher first
+    // landing can use the flat-ground swing. Compare local rotation
+    // columns, leaving the height correction to the terrain solver.
+    {
+        const auto pig=std::find_if(actors.begin(),actors.end(),[](const auto &a){return a.model=="warthog";});
+        std::vector<WorldActor> one{*pig};
+        one[0].x=one[0].z=one[0].yaw=0;
+        struct Banked {
+            float grade;
+            float heightAt(float x,float) const {return 1.f+grade*x;}
+        };
+        std::vector<motion::JointMatrix> flat;
+        for(float grade:{0.f,-.05f,.05f,-.08f}){
+            draw.clear();links->clear();
+            for(int tick=0;tick<=24;++tick){
+                const double t=19.+.02*tick;
+                check(draw.prepare(bank,terrain,one,{},t),"bank fixture");
+                out=links->present(bank,Banked{grade},one,draw.batch(),{},nullptr,0,t,true);
+                check(out && out->size()==1,"bank support");
+            }
+            if(!grade)flat.assign(out->data(),out->data()+out->used());
+            check(flat.size()==out->used(),"bank palette");
+            bool sameSwing=true;
+            for(size_t j=0;j<flat.size();++j)
+                sameSwing &= !std::memcmp(flat[j].v.data(),out->data()[j].v.data(),12*sizeof(float));
+            check(sameSwing==(grade<=0 && grade>=-.06f),"wrong hoof on bank");
+        }
     }
     // A natural wrap while still following a waiting route needs no stop.
     draw.clear();links->clear();
@@ -2760,6 +2789,25 @@ int main(int argc,char **argv) {
         {
             WorldActor a;
             a.model="hyena";a.scale=1;a.x=3;a.z=4;a.y=8;
+            std::vector<render::ThreatMarker> markers;
+            std::vector<DefenseVertex> vertices;
+            DefenseTerrain floorMesh;
+            auto draw = [&] {
+                render::worldEffects({}, floorMesh, markers, nullptr, nullptr, 18, vertices);
+            };
+            render::missingActor(markers, actors::guardianId, a);
+            render::missingActor(markers, actors::actorIndex("olderMale"), a);
+            render::missingActor(markers, actors::actorIndex(a.model), a);
+            a.x = 6;
+            render::missingActor(markers, actors::actorIndex(a.model), a);
+            draw();
+            check(vertices.size()==24 && vertices[0].x==3 && vertices[12].x==6, "pending herd markers");
+            markers.clear();
+            draw();
+            check(vertices.empty(), "resident models clear the final markers");
+            render::worldEffects({{"growth",0,0,0,1,1,1}},floorMesh,markers,nullptr,nullptr,18,vertices);
+            check(vertices.empty(), "expired growth has no geometry");
+            a.x = 3;
             wild::render::WorldInstance disk{};
             int reads=0;
             auto floor=[&](float x,float z){++reads;return x+z;};

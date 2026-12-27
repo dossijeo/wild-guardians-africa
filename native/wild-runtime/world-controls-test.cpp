@@ -709,7 +709,15 @@ int main() {
     hover.motion.x = 730;
     hover.motion.y = 360;
     c.event(hover);
-    auto markers = c.preview();
+    std::vector<WorldEffect> markers, events{{"shield"}};
+    auto preview = [&]() -> const auto & {
+        return wild::render::composeEffects(markers, events, &c, {}, nullptr, c.camera, 1280, 720,
+            [&](float x, float z) { return f.heightAt(x,z); });
+    };
+    check(preview().size() == 3 && markers[0].kind == "aim" && markers[1].kind == "wall" &&
+          markers[2].kind == "shield", "placement before published effects");
+    events.clear();
+    preview();
     check(markers.size() == 2 && markers.back().kind == "wall" && markers.back().toX != markers.back().x,
           "wall stroke follows pointer");
     check(c.action.empty(), "hover cannot spend");
@@ -780,9 +788,9 @@ int main() {
     geometry("magic");
     press(113);
     c.live.beasts.front().eligible = false;
-    check(c.preview().empty(), "no targeting marker for an unavailable beast");
+    check(preview().empty(), "no targeting marker for an unavailable beast");
     c.live.beasts.front().eligible = true;
-    markers = c.preview();
+    preview();
     check(markers.size() == 1 && markers.front().kind == "aim" && markers.front().x == target.x,
           "aim follows the beast");
     ground.type = SDL_EVENT_MOUSE_BUTTON_DOWN;

@@ -66,4 +66,26 @@ struct GuideTravel {
                            reduced ? 0.f : age});
     }
 };
+
+// Draw placement first, then confirmed events, then the guide. Keep the
+// publication untouched and borrow it directly on frames without overlays.
+template<class Controls, class Height>
+const std::vector<WorldEffect> &composeEffects(
+    std::vector<WorldEffect> &scratch, const std::vector<WorldEffect> &published,
+    const Controls *aim, const GuideTravel &travel, const GuideFlight *flight,
+    const WorldCamera &cam, int width, int height, Height ground) {
+    scratch.clear();
+    if (aim) aim->appendPreview(scratch, ground);
+    if (scratch.empty() && !flight && published.size() <= WorldEffect::limit)
+        return published;
+    if (scratch.size() >= WorldEffect::limit) {
+        scratch.resize(WorldEffect::limit);
+        return scratch;
+    }
+    const auto count = std::min(published.size(), WorldEffect::limit - scratch.size());
+    scratch.insert(scratch.end(), published.begin(), published.begin() + count);
+    if (flight && scratch.size() < WorldEffect::limit)
+        travel.marker(scratch, *flight, cam, width, height, ground(flight->targetX, flight->targetZ));
+    return scratch;
+}
 } // namespace wild::render

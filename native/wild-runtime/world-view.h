@@ -104,6 +104,7 @@ class WorldView {
     float elapsed = 0;
     bool itemsChanged = false;
     wild::render::GuideTravel travel;
+    std::vector<WorldEffect> overlay;
 
   public:
     WorldRenderer renderer;
@@ -521,19 +522,18 @@ class WorldView {
             controls.update(dt);
         elapsed += dt;
         const auto camera = worldRevealCamera(controls.camera, reveal.progress());
-        auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
-        overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
+        const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
+        std::optional<wild::GuideFlight> flight;
         tutorial.panel().resize(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale);
         const auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
                                   travel.seconds());
         if (goal && !hidden) {
-            const auto flight = travel.pose(*goal, camera, pixelWidth, pixelHeight, guide,
-                                            [&](float x, float z) { return frame->heightAt(x, z); });
-            renderer.tutorialFlight(flight);
-            travel.marker(overlay, flight, camera, pixelWidth, pixelHeight, frame->heightAt(flight.targetX, flight.targetZ));
+            flight = travel.pose(*goal, camera, pixelWidth, pixelHeight, guide, ground);
+            renderer.tutorialFlight(*flight);
         }
-        renderer.effects(overlay);
+        renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
+            travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));
         if (narrator && showReading() && !card.graphics.reduced) {
             if (const auto *bank = renderer.tutorialGestures())
                 if (auto sample = narrator->gesture(*bank, travel.seconds(), false))

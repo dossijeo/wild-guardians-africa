@@ -1,8 +1,15 @@
 #pragma once
 #include "guardian-emit.h"
+#include "actor-catalog.h"
 
 namespace wild::render {
 struct ThreatMarker { float x, y, z; };
+
+// Call only for a missing model. A resident animal missing its pose is
+// handled by animation and must not acquire a loading marker.
+inline void missingActor(std::vector<ThreatMarker> &markers, int model, const WorldActor &row) {
+    if (actors::isAnimal(model)) markers.push_back({row.x, row.y, row.z});
+}
 
 // Markers cover missing resident animals. Beam emitters use the same pose and
 // effects as the scene. The return value is the emitted beam vertex count.

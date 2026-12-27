@@ -50,10 +50,7 @@ class ActionHud {
     }
     bool targeting() const { return drawn && controls.targeting(); }
     bool aim(float x, float y) { return drawn && controls.sessionAim(x, y); }
-    template <class Height> void preview(std::vector<WorldEffect> &out, Height heightAt) const {
-        if (targeting())
-            controls.appendPreview(out, heightAt);
-    }
+    const WorldControls *previewControls() const { return targeting() ? &controls : nullptr; }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     int key(int code) { return drawn ? controls.sessionKey(code) : -1; }

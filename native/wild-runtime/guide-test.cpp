@@ -84,7 +84,23 @@ int main() {
         std::vector<WorldEffect> marks;
         travel.marker(marks, flight, cam, size.first, size.second, 0);
         CHECK(marks.size() == 1 && marks[0].kind == "tutorial" && marks[0].age == 0);
+        std::vector<WorldEffect> scratch, confirmed{{"growth"}};
+        auto compose = [&](const WorldControls *controls, const wild::GuideFlight *trip)
+                -> const std::vector<WorldEffect> & {
+            return wild::render::composeEffects(scratch, confirmed, controls, travel, trip, cam,
+                size.first, size.second, [](float, float) { return 0.f; });
+        };
+        c.camera = cam;
+        const auto &effects = compose(&c, &flight);
+        CHECK(effects.size() == 3 && effects[0].kind == "aim" && effects[1].kind == "growth" &&
+              effects[2].kind == "tutorial");
+        CHECK(&compose(nullptr, nullptr) == &confirmed && scratch.empty());
+        confirmed.resize(WorldEffect::limit, confirmed.front());
+        CHECK(compose(&c, &flight).size() == WorldEffect::limit &&
+              scratch.front().kind == "aim" && scratch.back().kind == "growth");
         flight.targetZ = 100;
+        confirmed.clear();
+        CHECK(compose(nullptr, &flight).empty());
         travel.marker(marks, flight, cam, size.first, size.second, 0);
         CHECK(marks.size() == 1);
         CHECK(!travel.update(0, true, 0) && travel.update(8, false, 0));

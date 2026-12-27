@@ -456,6 +456,19 @@ int main() {
         partialStep(40.325,1.7125,0);
         check(gaze==world.actors()[0].gazeX,"Pause moved path gaze");
         hud.paused=false;
+        // The guardian can draw an idle observer, never take the bend
+        // away from the carrier, even on a repeated publication.
+        grow["gesture"]={{"kind","growth"},{"at",40.325},
+                         {"origin",{{"x",0},{"z",6},{"y",1}}},
+                         {"contact",{{"x",2},{"z",3},{"y",2}}}};
+        partialStep(40.325,1.7125,1);
+        check(world.actors()[0].gazeX==gaze,"Summon reset carrier gaze");
+        row[3]=2.56;
+        row[5]=.46;
+        partialStep(40.3375,1.73125,1);
+        check(world.actors()[0].gazeX>.2f && !world.actors()[0].load.planted,
+              "Carrier lost bend during summon");
+        grow["gesture"]=nullptr;
         row[5]=0;
         row[2]="idle";
         partialStep(40.35,0,1);
@@ -1021,6 +1034,27 @@ int main() {
         check(!world.actors()[0].glance && !world.actors()[1].glance,"Remote release lingered");
         sample(1141.22);
         check(world.actors()[2].gazeY<-.24f,"Distant notice consumed cooldown");
+
+        // The producer drops the exchange when a summon appears.
+        for (int target : {2,6}) {
+            const double start=1150.+target;
+            grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",start}};
+            sample(start+.68);
+            grow.erase("exchange");
+            grow["gesture"]={{"kind","multiply"},{"at",start+.7},
+                             {"origin",{{"x",target},{"z",6},{"y",1}}},
+                             {"contact",{{"x",target},{"z",3},{"y",2}}}};
+            sample(start+.70);
+            check(world.actors()[0].glance>.5f,"Summon cut a greeting");
+            sample(start+.78);
+            check(std::abs(world.actors()[0].glance-.28f)<.005f && !world.actors()[2].gazeY,
+                  "Summon interrupted the handover");
+            pausePair(start+.78);
+            sample(start+1.18);
+            check(!world.actors()[1].glance && world.actors()[target==2?0:2].gazeY<0,
+                  "Observer missed summon after greeting");
+            grow["gesture"]=nullptr;
+        }
 
         // Accessibility changes the amplitude, never who can see the summon.
         prefs.reduced=true;
