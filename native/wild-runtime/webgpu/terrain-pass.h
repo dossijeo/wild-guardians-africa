@@ -1,5 +1,6 @@
 #pragma once
-#include "../world-scene.h"
+#include "../world-terrain-geometry.h"
+#include "geometry-selection.h"
 #include "../terrain-pipeline.h"
 #include "pipeline.h"
 #include "pass-resources.h"
@@ -23,8 +24,8 @@ class TerrainPass {
     WGPUSampler groundSampler_ = nullptr, shadowSampler_ = nullptr;
     WGPUBuffer vertices_ = nullptr, indices_ = nullptr, camera_ = nullptr, scene_ = nullptr;
     WGPUBindGroup groups_[4]{};
-    std::uint64_t vertexBytes_ = 0, indexBytes_ = 0;
-    std::uint32_t indexCount_ = 0;
+    GeometrySelection selection_;
+    WGPURenderBundle bundle_ = nullptr;
     static constexpr std::uint64_t maxBuffer = 0x7ffffffcu;
     static bool error(const char *text) noexcept {
         std::fprintf(stderr, "WebGPU terrain: %s\n", text);
@@ -83,18 +84,21 @@ class TerrainPass {
     ~TerrainPass() { release(); }
     bool init(WGPUDevice dev, WGPUTextureFormat format, const char *vs, const char *ps, WGPUTextureView day,
               WGPUTextureView night, WGPUSampler skySampler, std::uint8_t *ground, unsigned width,
-              unsigned height, const void *vertices, unsigned vertexCount, const std::uint32_t *indices,
-              unsigned indexCount) {
+              unsigned height, const std::vector<GroundVertex> &vertices, const render::ResidentGround &groundMesh,
+              const char *selectCS) {
+        const auto vertexCount = vertices.size();
+        const auto indexCount = groundMesh.indices.size();
+        const auto *indices = groundMesh.indices.data();
         if (device_)
             return error("already initialized");
-        if (!dev || !vs || !*vs || !ps || !*ps || !day || !night || !skySampler || !ground || !vertices ||
+        if (!dev || !vs || !*vs || !ps || !*ps || !day || !night || !skySampler || !ground || !selectCS ||
             !indices || !width || width != height || (width & (width - 1)) || width > 8192 || height > 8192 ||
-            !vertexCount || !indexCount || indexCount % 3 ||
+            !vertexCount || !indexCount || indexCount % 2 ||
             (format != WGPUTextureFormat_BGRA8Unorm && format != WGPUTextureFormat_RGBA8Unorm))
             return error("invalid initialization arguments");
         static_assert(sizeof(wild::WorldScene) == 576, "WorldScene must match Scene WGSL uniform");
-        const std::uint64_t vertexBytes = std::uint64_t(vertexCount) * 52u,
-                            indexBytes = std::uint64_t(indexCount) * 4u;
+        const std::uint64_t vertexBytes = std::uint64_t(vertexCount) * sizeof(GroundVertex),
+                            indexBytes = std::uint64_t(indexCount) * sizeof(uint16_t);
         const std::uint64_t texBytes = std::uint64_t(width) * height * 4u;
         if (vertexBytes > maxBuffer || indexBytes > maxBuffer ||
             texBytes > std::numeric_limits<std::size_t>::max())
@@ -157,7 +161,7 @@ class TerrainPass {
             return error("terrain resource creation failed");
         }
         resources::uploadSquare(queue_, ground_, ground, width, ground);
-        wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices, static_cast<std::size_t>(vertexBytes));
+        wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices.data(), static_cast<std::size_t>(vertexBytes));
         wgpuQueueWriteBuffer(queue_, indices_, 0, indices, static_cast<std::size_t>(indexBytes));
         if (!renderShadow([](auto) { return true; })) {
             release();
@@ -192,10 +196,36 @@ class TerrainPass {
             release();
             return error("bind group creation failed");
         }
-        vertexBytes_ = vertexBytes;
-        indexBytes_ = indexBytes;
-        indexCount_ = indexCount;
+        if (!selection_.init(device_, queue_, selectCS, groundMesh.meshlets, render::selectionBudget)) {
+            release();
+            return error("terrain selector creation failed");
+        }
+        WGPURenderBundleEncoderDescriptor desc{};
+        desc.colorFormatCount = 1;
+        desc.colorFormats = &format;
+        desc.depthStencilFormat = WGPUTextureFormat_Depth32Float;
+        desc.sampleCount = 1;
+        auto encoder = wgpuDeviceCreateRenderBundleEncoder(device_, &desc);
+        if (!encoder) {
+            release();
+            return error("terrain bundle encoder failed");
+        }
+        wgpuRenderBundleEncoderSetPipeline(encoder, pipeline_);
+        for (unsigned i = 0; i < 4; ++i)
+            wgpuRenderBundleEncoderSetBindGroup(encoder, i, groups_[i], 0, nullptr);
+        wgpuRenderBundleEncoderSetVertexBuffer(encoder, 0, vertices_, 0, vertexBytes);
+        wgpuRenderBundleEncoderSetIndexBuffer(encoder, indices_, WGPUIndexFormat_Uint16, 0, indexBytes);
+        selection_.encode(encoder);
+        bundle_ = wgpuRenderBundleEncoderFinish(encoder, nullptr);
+        wgpuRenderBundleEncoderRelease(encoder);
+        if (!bundle_) {
+            release();
+            return error("terrain bundle creation failed");
+        }
         return true;
+    }
+    bool select(WGPUCommandEncoder encoder, const geometry::View &view) {
+        return selection_.record(encoder, queue_, view);
     }
     // Submit the enclosing encoder before the next encode: uniform buffers are reused.
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp) {
@@ -212,15 +242,13 @@ class TerrainPass {
         }
         wgpuQueueWriteBuffer(queue_, camera_, 0, vp, 16 * sizeof(float));
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
-        wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
-        for (unsigned i = 0; i < 4; i++)
-            wgpuRenderPassEncoderSetBindGroup(pass, i, groups_[i], 0, nullptr);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, vertices_, 0, vertexBytes_);
-        wgpuRenderPassEncoderSetIndexBuffer(pass, indices_, WGPUIndexFormat_Uint32, 0, indexBytes_);
-        wgpuRenderPassEncoderDrawIndexed(pass, indexCount_, 1, 0, 0, 0);
+        wgpuRenderPassEncoderExecuteBundles(pass, 1, &bundle_);
         return true;
     }
     void release() noexcept {
+        if (bundle_) wgpuRenderBundleRelease(bundle_);
+        bundle_ = nullptr;
+        selection_.release();
         for (auto &g : groups_) {
             if (g)
                 wgpuBindGroupRelease(g);
@@ -262,8 +290,6 @@ class TerrainPass {
         groundView_ = shadowView_ = nullptr;
         groundSampler_ = shadowSampler_ = nullptr;
         vertices_ = indices_ = camera_ = scene_ = nullptr;
-        vertexBytes_ = indexBytes_ = 0;
-        indexCount_ = 0;
     }
 };
 } // namespace wild::webgpu

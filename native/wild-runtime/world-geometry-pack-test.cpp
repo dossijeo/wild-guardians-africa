@@ -3,7 +3,30 @@
 #include <limits>
 #include <string>
 
+#include "world-terrain-geometry.h"
+
 int main() {
+    const auto check = [](bool ok) { if (!ok) throw std::runtime_error("Invalid terrain packing"); };
+    {
+        constexpr size_t grid = wild::render::TerrainTopology::grid;
+        std::vector<wild::GroundVertex> vertices(2 * grid);
+        for (size_t i = 0; i < vertices.size(); ++i) {
+            vertices[i].x = float(i / grid * 48 + i % 49);
+            vertices[i].z = float(i % grid / 49);
+        }
+        wild::render::ResidentGround ground;
+        check(ground.build(vertices) && ground.indices.size() % 2 == 0);
+        bool seen[2]{};
+        for (auto &m : ground.meshlets) {
+            const unsigned sector = m.bounds.x >= 48;
+            seen[sector] = true;
+            check(m.firstIndex + m.indexCount <= ground.indices.size());
+            for (unsigned i = 0; i < m.indexCount; ++i)
+                check(ground.indices[m.firstIndex + i] / grid == sector);
+        }
+        check(seen[0] && seen[1]);
+    }
+
     float vertices[3][8] = {{0,0,0}, {1,0,0}, {0,0,1}};
     uint32_t indices[]{0,1,2};
     const auto h = wild::geometry::build({vertices,3,32,indices,3});

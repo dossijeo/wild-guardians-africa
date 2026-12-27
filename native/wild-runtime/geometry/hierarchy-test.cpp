@@ -1,4 +1,5 @@
 #include "page-reader.h"
+#include "dispatch.h"
 #include "shadow-region.h"
 #include <sstream>
 #include <algorithm>
@@ -14,6 +15,26 @@ static void check(bool pass) {
 }
 
 int main() {
+    {
+        DispatchPlan plan;
+        std::vector<SelectionBatch<void>> jobs;
+        check(!plan.prepare(jobs, 0) && !plan.commandBytes && !plan.outputBytes);
+        jobs.push_back({{0, 33}, {0, 8}});
+        jobs.push_back({{33, 2}, {8, 257}});
+        check(plan.prepare(jobs, 3851) && !plan.commandBytes);
+        check(!plan.prepare(jobs, 3852) && plan.commandBytes == 740 && plan.outputBytes == 3112);
+        check(jobs[1].draws.first == 33 && jobs[1].draws.count == 4 && jobs[1].firstOutput == 264);
+        check(groupsX(jobs[0]) == 2 && groupsX(jobs[1]) == 2);
+        check(tiles(256) == 1 && uniforms(View{}, jobs[1]).tiles == 2);
+        jobs[0].clusters.count = 65536;
+        check(plan.prepare(jobs, UINT64_MAX));
+        jobs.resize(1);
+        jobs[0] = {{0, 1}, {}};
+        check(!plan.prepare(jobs, 24) && plan.outputBytes == 4 && groupsX(jobs[0]) == 1);
+        jobs[0].instances.count = 65535u * 256u + 1u;
+        check(plan.prepare(jobs, UINT64_MAX));
+        check(reserveSize(160, 1000) == 200 && reserveSize(160, 180) == 180);
+    }
     // Orthographic XY with twice the horizontal density. Test both sides of
     // an edit, untouched pixels and casters just outside the image.
     {

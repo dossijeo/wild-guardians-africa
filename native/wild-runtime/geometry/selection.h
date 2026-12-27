@@ -1,18 +1,12 @@
 #pragma once
-#include "view.h"
+#include "dispatch.h"
 #include <SDL3/SDL_gpu.h>
 
 namespace wild::geometry {
 // Instance stream layout in bytes: xyz translation and uniform scale, then
 // yaw in radians, application data, positive local X stretch, application data.
 // Non-instanced meshes use an empty instance range and world-space positions.
-struct Batch {
-    Range clusters, instances;
-    float displacement = 0;
-    Range draws{};
-    uint32_t firstOutput = 0;
-    SDL_GPUBuffer *resident = nullptr; // optional local page stream
-};
+using Batch = SelectionBatch<SDL_GPUBuffer>;
 
 class Selection {
     SDL_GPUDevice *device = nullptr;

@@ -242,9 +242,9 @@ class UiPass {
         return true;
     }
     // Record world and UI in order into a single render pass and submission.
-    template <class Background>
+    template <class Prepare, class Background>
     bool draw(WGPUTextureView target, unsigned width, unsigned height, const UiVertex *vertices,
-              std::size_t count, Background &&background, bool page = false) {
+              std::size_t count, Prepare &&prepare, Background &&background, bool page = false) {
         if (!device_ || !target || !width || !height || width > 8192 || height > 8192 ||
             (count && !vertices) || count > std::numeric_limits<std::uint32_t>::max() ||
             count > maxVertexBytes / sizeof(UiVertex))
@@ -262,6 +262,10 @@ class UiPass {
         const auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
         if (!encoder)
             return error("command encoder creation failed");
+        if (!prepare(encoder)) {
+            wgpuCommandEncoderRelease(encoder);
+            return false;
+        }
         WGPURenderPassColorAttachment color{};
         color.view = target;
         color.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;

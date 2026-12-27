@@ -7,7 +7,7 @@
 #include "sky-pipeline.h"
 #include "world-camera.h"
 #include "prop-pipeline.h"
-#include "ground-grid.h"
+#include "world-terrain-geometry.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
@@ -528,17 +528,8 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         if (!appendChunkGeometry(chunk, out.extent, unsigned(frame.biome), out.terrain, out.water))
             return false;
     }
-    // Chunks can stream independently. Lock their common edges, including
-    // the outer rim, so neighbouring cuts cannot introduce a T-junction.
-    constexpr size_t grid = 49 * 49;
-    std::array<uint8_t, grid> locks{};
-    std::vector<uint32_t> topology;
-    topology.reserve(48 * 48 * 6);
-    wild::groundIndices(topology, 0);
-    for (Uint32 z = 0; z <= 48; ++z)
-        for (Uint32 x = 0; x <= 48; ++x)
-            locks[z * 49 + x] = x == 0 || z == 0 || x == 48 || z == 48;
-    const float weights[] = {.15f,.15f,.15f, .01f,.01f, .5f,.5f,.5f, .5f,.5f};
+    const wild::render::TerrainTopology topology;
+    constexpr size_t grid = topology.grid;
     std::vector<wild::geometry::Hierarchy> chunks(frame.chunks.size());
     // Each worker writes only its chunk's material attributes and plant beds.
     // Keep the original iteration order when publishing the finished cells.
@@ -550,8 +541,7 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
             if (i >= chunks.size()) break;
             vegetation[i].add(frame.chunks[i], out.terrain.data() + grid*i);
             if (isCancelled()) break;
-            chunks[i] = wild::geometry::build({out.terrain.data()+grid*i, grid, sizeof(GroundVertex),
-                                               topology.data(), topology.size(), weights, 10, 0, locks.data()});
+            chunks[i] = topology.build(out.terrain.data() + grid * i);
         }
     };
     try {
@@ -2758,8 +2748,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         if (wild::render::actorContact(a, a.y, disk)) visible.push_back(disk);
     });
     const auto contacts = Uint32(visible.size());
-    const auto view = wild::geometry::View::perspective(vp.x, eye.x, eye.y, eye.z,
-                                                       .5f * h / std::tan(worldHalfFov), .5f);
+    const auto view = wild::render::selectionView(vp.x, eye.x, eye.y, eye.z, h);
     p.meadow.gather(visible, p.batches, p.worldItems, eye, forward, elapsed, view);
     p.visibleCount = Uint32(visible.size());
     if (p.visibleCount > p.instanceCapacity && !p.ensureInstanceCapacity((p.visibleCount + 4095u) & ~4095u)) {
@@ -2804,7 +2793,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         const auto range = resident ? wild::geometry::Range{0, p.stream.count(batch.mesh)} : m.clusters;
         p.dispatches.push_back({range, {batch.first, batch.count}, displacement, {}, 0, resident});
     }
-    if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, 128ull << 20)) {
+    if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, wild::render::selectionBudget)) {
         error = SDL_GetError();
         return false;
     }

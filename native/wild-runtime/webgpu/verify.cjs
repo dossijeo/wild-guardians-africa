@@ -828,8 +828,29 @@ async function night() {
       }
       i += n + 97 * 97;
     }
-    if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
-    const sunlit = await check(daytime, 1280, 720);
+    // Observe real calls until the first terrain frame, before admitting other meshes.
+    const selection = {indirect: 0, dispatches: 0, bundles: 0};
+    const restore = [];
+    function track(proto, name, key) {
+      const original = proto[name];
+      proto[name] = function(...args) {
+        ++selection[key];
+        return original.apply(this, args);
+      };
+      restore.push(() => { proto[name] = original; });
+    }
+    let sunlit;
+    try {
+      track(GPURenderBundleEncoder.prototype, 'drawIndexedIndirect', 'indirect');
+      track(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'dispatches');
+      track(GPURenderPassEncoder.prototype, 'executeBundles', 'bundles');
+      if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
+      sunlit = await check(daytime, 1280, 720);
+      if (selection.indirect < chunks || !selection.dispatches || !selection.bundles)
+        throw Error('Missing GPU terrain selection ' + JSON.stringify(selection));
+    } finally {
+      for (const reset of restore) reset();
+    }
     if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
     if (window.captureGround) await window.captureGround('day');
     const objects = ground.props.length / 7;
@@ -1186,6 +1207,7 @@ async function night() {
     return {
       targetId,
       chunks,
+      selection,
       terrainBytes,
       waterBytes,
       objects,

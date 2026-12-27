@@ -1,6 +1,6 @@
 # Wild Virtual Geometry
 
-El módulo C++17 construye jerarquías de triángulos y selecciona sus mallas visibles en SDL_GPU. La biblioteca de CPU funciona sin ventana, simulación ni dependencia de SDL. El host aporta los datos, los materiales y el artefacto compilado para el backend.
+El módulo C++17 construye jerarquías de triángulos y comparte los rangos de selección, la distribución del trabajo y los datos del shader entre SDL_GPU y WebGPU. La biblioteca de CPU funciona sin ventana, simulación ni dependencia de SDL. El host aporta los datos, los materiales y el artefacto compilado para el backend.
 
 ## Construcción
 
@@ -51,7 +51,7 @@ El plan de escena de `world-geometry-plan.h` conserva la última selección util
 
 ## Validación
 
-`wild-geometry-test` comprueba topología, orientación, error proyectado, cobertura de las esferas y presupuestos. `wild-world-geometry-pack-test` comprueba el empaquetado. `wild-geometry-gpu-test direct3d12 archivo.runtime.dxbc` y `wild-geometry-gpu-test vulkan archivo.spv` leen los comandos en una prueba aislada para verificar la selección, el descarte fuera de cámara, el orden estable y los lotes de tamaño irregular. También comprueban cargas asíncronas, expulsión bajo presupuesto, recorte, daño de páginas y cierre de escena. La generación de MSL y WGSL no implica ejecución en Metal o WebGPU.
+`wild-geometry-test` comprueba topología, orientación, error proyectado, cobertura de las esferas y presupuestos. `wild-world-geometry-pack-test` comprueba el empaquetado. `wild-geometry-gpu-test direct3d12 archivo.runtime.dxbc` y `wild-geometry-gpu-test vulkan archivo.spv` leen los comandos en una prueba aislada para verificar la selección, el descarte fuera de cámara, el orden estable y los lotes de tamaño irregular. También comprueban cargas asíncronas, expulsión bajo presupuesto, recorte, daño de páginas y cierre de escena. Para verificar la selección en el terreno real de campaña en WebGPU, consultar [la prueba del navegador](../webgpu/README.md#primera-superficie-de-campaña). La generación de MSL por sí sola no comprueba Metal.
 
 ## Pruebas de selección en otros backends
 

@@ -401,13 +401,12 @@ struct Screen {
             return false;
         const unsigned count = (size - groundBytes) / tileBytes;
         std::vector<wild::GroundVertex> vertices;
-        std::vector<uint32_t> indices;
         vertices.reserve(count * grid);
-        indices.reserve(count * 48 * 48 * 6);
         tiles.resize(count);
         wild::GroundExtent extent;
         float nearest = wild::GroundExtent::farthest;
-        std::array<float, tileBytes / sizeof(float)> tile;
+        // Reuse the decode area across sectors without consuming the WASM stack used by meshoptimizer.
+        std::vector<float> tile(tileBytes / sizeof(float));
         for (unsigned j = 0; j < count; ++j) {
             std::memcpy(tile.data(), src + groundBytes + j * tileBytes, tileBytes);
             for (float v : tile)
@@ -421,7 +420,6 @@ struct Screen {
             tiles[j].cx = cx;
             tiles[j].cz = cz;
             std::copy_n(heights, grid, tiles[j].heights.begin());
-            wild::groundIndices(indices, vertices.size());
             extent.append(vertices, index, cx, cz, heights, heights + grid, [&](const auto &v) {
                 const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
                 if (d < nearest) {
@@ -437,9 +435,15 @@ struct Screen {
         std::copy_n(extent.bounds, 4, bounds);
         sun = extent.sunProjection();
         biome = index;
+        wild::render::ResidentGround mesh;
+        try {
+            if (!mesh.build(vertices)) return false;
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "Terrain hierarchy: %s\n", e.what());
+            return false;
+        }
         terrainReady = terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(),
-                                    sky.nightView(), sky.skySampler(), src, 1024, 1024, vertices.data(),
-                                    vertices.size(), indices.data(), indices.size());
+                                    sky.nightView(), sky.skySampler(), src, 1024, 1024, vertices, mesh, geometrySelector);
         return terrainReady;
     }
     WGPUDevice device = nullptr;
@@ -493,6 +497,11 @@ struct Screen {
         bool drawn = target &&
                      pass.draw(
                          target, w, h, v, n,
+                         [&](WGPUCommandEncoder encoder) {
+                             if (!scene || !vp) return true;
+                             const auto *eye = scene->eyeNight;
+                             return terrain.select(encoder, wild::render::selectionView(vp, eye[0], eye[1], eye[2], h));
+                         },
                          [&](WGPURenderPassEncoder encoder) {
                              if (!scene) return true;
                              Commands commands{*this, encoder, *scene, vp};

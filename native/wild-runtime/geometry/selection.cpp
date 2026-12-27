@@ -4,16 +4,7 @@
 
 namespace wild::geometry {
 namespace {
-constexpr uint32_t commandSize = sizeof(SDL_GPUIndexedIndirectDrawCommand);
-static_assert(commandSize == 20);
-struct Uniforms {
-    View view;
-    Range clusters, instances;
-    uint32_t draw, output, tiles;
-    float displacement;
-};
-static_assert(sizeof(Uniforms) == 144);
-uint32_t tiles(uint32_t count) { return count ? 1 + (count - 1) / 256 : 1; }
+static_assert(commandSize == sizeof(SDL_GPUIndexedIndirectDrawCommand));
 } // namespace
 
 bool Selection::init(SDL_GPUDevice *gpu, SDL_GPUShaderFormat format, const Uint8 *code, size_t size,
@@ -52,24 +43,10 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
                        SDL_GPUBuffer *instances, std::vector<Batch> &batches, uint64_t budget) {
     if (!pipeline || !meshlets || !instances || !std::isfinite(view.eyeScale[3]) || view.eyeScale[3] <= 0)
         return SDL_SetError("Invalid geometry selection");
-    uint64_t draws = 0, slots = 0;
-    for (auto &b : batches) {
-        const auto n = tiles(b.instances.count);
-        if (!b.clusters.count || b.clusters.count > 65535 || n > 65535 ||
-            uint64_t(b.clusters.first) + b.clusters.count > UINT32_MAX / sizeof(Meshlet) ||
-            uint64_t(b.instances.first) + b.instances.count > UINT32_MAX / 32)
-            return SDL_SetError("Geometry dispatch out of range");
-        b.draws = {uint32_t(draws), b.clusters.count * n};
-        b.firstOutput = b.instances.count ? uint32_t(slots) : 0;
-        draws += b.draws.count;
-        slots += uint64_t(b.clusters.count) * b.instances.count;
-        if (draws > UINT32_MAX / commandSize || slots > UINT32_MAX / 4)
-            return SDL_SetError("Geometry output overflow");
-    }
-    if (!draws) return true;
-    const auto args = uint32_t(draws * commandSize), data = uint32_t(std::max<uint64_t>(1, slots) * 4);
-    if (uint64_t(args) + data > budget)
-        return SDL_SetError("Geometry scratch budget exceeded");
+    DispatchPlan plan;
+    if (const char *error = plan.prepare(batches, budget)) return SDL_SetError("%s", error);
+    if (!plan.commandBytes) return true;
+    const auto args = plan.commandBytes, data = plan.outputBytes;
     // Grow with slack to absorb small changes in visibility. A lower budget
     // also releases surplus capacity without waiting for in-flight frames.
     if (uint64_t(commandBytes) + outputBytes > budget) clear();
@@ -77,7 +54,7 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
                        SDL_GPUBufferUsageFlags usage, uint64_t limit) {
         if (capacity >= need && capacity <= limit) return true;
         SDL_GPUBufferCreateInfo info{};
-        info.size = uint32_t(std::min<uint64_t>({limit, UINT32_MAX, uint64_t(need) + (need/16)*4}));
+        info.size = reserveSize(need, limit);
         info.usage = usage | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
         auto *next = SDL_CreateGPUBuffer(device, &info);
         if (!next) return false;
@@ -97,16 +74,15 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
     SDL_GPUBuffer *reads[] = {meshlets, instances};
     SDL_BindGPUComputeStorageBuffers(pass, 0, reads, 2);
     for (const auto &b : batches) {
-        const auto n = tiles(b.instances.count);
         auto *source = b.resident ? b.resident : meshlets;
         if (source != reads[0]) {
             reads[0] = source;
             SDL_BindGPUComputeStorageBuffers(pass, 0, reads, 1);
         }
-        const Uniforms u{view, b.clusters, b.instances, b.draws.first, b.firstOutput, n, b.displacement};
+        const Uniforms u = uniforms(view, b);
         SDL_PushGPUComputeUniformData(cmd, 0, &u, sizeof(u));
-        const auto x = b.instances.count <= 8 ? (b.clusters.count + 31) / 32 : b.clusters.count;
-        SDL_DispatchGPUCompute(pass, x, n, 1);
+        const auto x = groupsX(b);
+        SDL_DispatchGPUCompute(pass, x, u.tiles, 1);
     }
     SDL_EndGPUComputePass(pass);
     return true;

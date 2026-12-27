@@ -1,4 +1,5 @@
 #pragma once
+constexpr char geometrySelector[] = R"wgsl(@selectCS@)wgsl";
 constexpr char vertexSource[] = R"wgsl(@vs_main@)wgsl";
 constexpr char fragmentSource[] = R"wgsl(@ps_main@)wgsl";
 constexpr char skyVertex[] = R"wgsl(@screenVS@)wgsl";
