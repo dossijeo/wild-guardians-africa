@@ -22,6 +22,32 @@ struct PageRecord {
 };
 static_assert(sizeof(Header) == 28 && sizeof(PageRecord) == 20);
 
+// Keep WVG1 byte ranges stable on disk. The GPU can use a narrower element
+// type per binding because both direct and indirect offsets count indices.
+inline bool narrowIndices(size_t vertices) { return vertices <= size_t(UINT16_MAX) + 1; }
+
+inline void appendIndices(std::vector<uint8_t> &out, const uint8_t *src, size_t count, size_t vertices) {
+    const bool narrow = narrowIndices(vertices);
+    const size_t stride = narrow ? 2 : 4;
+    if (out.size() > UINT32_MAX-3 || count > (UINT32_MAX-3-out.size())/stride)
+        throw std::length_error("Geometry index stream too large");
+    const size_t first = out.size();
+    // Align the next mesh and the end of the SDL upload, including odd counts.
+    out.resize((first + count*stride + 3) & ~size_t(3));
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t index;
+        std::memcpy(&index, src+i*4, 4);
+        if (index >= vertices)
+            throw std::runtime_error("Geometry index out of bounds");
+        if (narrow) {
+            const auto v = uint16_t(index);
+            std::memcpy(out.data()+first+2*i, &v, 2);
+        }
+    }
+    if (!narrow && count)
+        std::memcpy(out.data()+first, src, count*4);
+}
+
 inline uint32_t sourceId(const uint8_t *vertices, size_t count, const uint8_t *indices, size_t elements) {
     // Detect a stale resource pair without hashing texture payloads.
     uint32_t id = 2166136261u;
@@ -99,12 +125,7 @@ class Reader {
             used += m.indexCount;
         }
         require(used == h.elements);
-        for (size_t i = 0; i < used; ++i) {
-            uint32_t index;
-            std::memcpy(&index, data.data()+cursor+i*4, 4);
-            require(index < vertices);
-        }
-        indices.insert(indices.end(), data.begin()+cursor, data.begin()+cursor+used*4);
+        appendIndices(indices, data.data()+cursor, used, vertices);
         cursor += used*4;
         return {uint32_t(first), h.clusters};
     }

@@ -1,4 +1,5 @@
-#include "hierarchy.h"
+#include "page-reader.h"
+#include <sstream>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,6 +26,56 @@ int main() {
     const auto h = build(input);
     check(h.indices.size() > indices.size() && h.pages.size() > 2);
     check(h.residentPages(UINT64_MAX) == h.pages.size());
+    PageSource source;
+    auto &d = source.directory;
+    d.pages = h.pages;
+    d.records = h.meshlets;
+    d.refinement = h.refinement;
+    d.validate(uint32_t(h.indices.size()), 2);
+    check(d.roots && d.roots < d.pages.size());
+    source.vertices = uint32_t(input.vertexCount);
+    const std::string packed(reinterpret_cast<const char *>(h.indices.data()), h.indices.size()*4);
+    std::istringstream file(packed);
+    for (uint32_t count = d.roots; count <= d.pages.size(); ++count) {
+        auto payload = source.load(count, file);
+        const auto &prefix = d.prefixes[count];
+        check(prefix.bytes == payload.records.size()*sizeof(Meshlet)+payload.indices.size());
+        check(d.required(prefix.error) <= count);
+        uint32_t sent = 0;
+        auto emitted = shadowCut(payload.records, 0, [&](Range r) {
+            check(r.first + r.count <= prefix.elements);
+            sent += r.count;
+        });
+        check(sent && sent == emitted && sent <= input.indexCount);
+        if (count == d.pages.size()) check(sent == input.indexCount);
+    }
+    std::istringstream truncated(packed.substr(0,packed.size()-1));
+    try { source.load(uint32_t(d.pages.size()), truncated); return 1; }
+    catch (const std::runtime_error &) {}
+    auto bad = d;
+    bad.refinement[bad.pages.front().meshlets.first] = 0;
+    try { bad.validate(uint32_t(h.indices.size()),2); return 1; }
+    catch (const std::invalid_argument &) {}
+    const uint32_t last = d.required(0);
+    check(last > d.roots);
+    std::vector<Demand> demands{{&d,1e8f,d.roots,d.roots},{&d,1e7f,d.roots,d.roots}};
+    Residency residency;
+    const auto budget = d.prefixes[last].bytes;
+    residency.plan(demands,budget);
+    check(demands[0].target == last && demands[1].target == d.roots);
+    demands[0].current = last;
+    demands[0].importance = 0;
+    residency.plan(demands,budget);
+    check(demands[1].target == last && demands[0].target == d.roots);
+    demands[1].current = last;
+    demands[1].importance = 0;
+    residency.plan(demands,budget);
+    check(demands[1].target == last);
+    for (int i = 0; i < 91; ++i) residency.plan(demands,budget);
+    check(demands[1].target == d.roots);
+    demands[0].importance = 1e8f;
+    residency.plan(demands,0);
+    check(demands[0].target == d.roots && demands[1].target == d.roots);
     uint64_t bytes = 0;
     std::vector<Meshlet> records;
     std::vector<uint32_t> elements;

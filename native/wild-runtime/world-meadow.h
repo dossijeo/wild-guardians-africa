@@ -1,10 +1,32 @@
 #pragma once
+#include "world-composition.h"
+#include "ground-grid.h"
+#include "geometry/view.h"
+
+namespace wild::render {
+struct InstanceBatch {
+    size_t mesh = 0;
+    uint32_t first = 0, count = 0;
+};
+
 // Village trails and undergrowth. The camera only culls the prepared cells.
 // This never changes placement, terrain heights or simulation navigation.
 struct Meadow {
+    using V3 = sun::V3;
     struct Bed {
         float x, z;
-        std::vector<Instance> plants;
+        std::vector<WorldInstance> plants;
+        float y = 0, extent = 0, maxScale = 0;
+        void measure() {
+            y = plants.front().y;
+            float radiusSq = 0;
+            for (const auto &p : plants) {
+                const V3 d{p.x-x, p.y-y, p.z-z};
+                radiusSq = std::max(radiusSq, dot(d, d));
+                maxScale = std::max(maxScale, p.scale);
+            }
+            extent = std::sqrt(radiusSq);
+        }
     };
     struct Path {
         float u, v;
@@ -14,6 +36,8 @@ struct Meadow {
     };
     std::vector<Bed> beds[3];
     size_t meshes[3]{};
+    float reach[3]{};
+    static constexpr float windMargin = 3.f;
     std::vector<Path> paths;
     struct Clearance {
         float x, z, innerSq, outerSq;
@@ -101,13 +125,17 @@ struct Meadow {
         m.wear += (wear * (.88f + fine * .12f) - m.wear) * blend;
         return m;
     }
-    void gather(std::vector<Instance> &out, std::vector<Batch> &batches,
-                const std::vector<WorldItem> &objects, V3 eye, V3 forward, float seconds) {
+    void gather(std::vector<WorldInstance> &out, std::vector<InstanceBatch> &batches,
+                const std::vector<WorldItem> &objects, V3 eye, V3 forward, float seconds,
+                const wild::geometry::View &view) {
         for (int k = 0; k < 3; k++) {
-            Uint32 base = Uint32(out.size());
+            uint32_t base = uint32_t(out.size());
             for (auto &cell : beds[k]) {
                 float dx = cell.x - eye.x, dz = cell.z - eye.z;
-                if (dx * dx + dz * dz > 54 * 54)
+                // Cover and distance fading only shrink plants. Include the same
+                // displacement allowance as the GPU, plus a small rounding margin.
+                const float bound = cell.extent + cell.maxScale * reach[k] + windMargin + .01f;
+                if (dx * dx + dz * dz > 54 * 54 || !view.intersects({cell.x, cell.y, cell.z, bound}))
                     continue;
                 nearby.clear();
                 for (const auto &object : objects) {
@@ -146,7 +174,7 @@ struct Meadow {
                 }
             }
             if (out.size() > base)
-                batches.push_back({meshes[k], base, Uint32(out.size() - base)});
+                batches.push_back({meshes[k], base, uint32_t(out.size() - base)});
         }
     }
     void add(const WorldChunk &c, GroundVertex *ground) {
@@ -239,8 +267,11 @@ struct Meadow {
                         }
                 }
                 for (int k = 0; k < 3; k++)
-                    if (!tile[k].plants.empty())
+                    if (!tile[k].plants.empty()) {
+                        tile[k].measure();
                         beds[k].push_back(std::move(tile[k]));
+                    }
             }
     }
 };
+} // namespace wild::render

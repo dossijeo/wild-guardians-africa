@@ -1,5 +1,6 @@
 #define SDL_MAIN_HANDLED
 #include "selection.h"
+#include "stream.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <array>
@@ -14,6 +15,56 @@ using namespace wild::geometry;
 namespace {
 void check(bool good, const char *what) {
     if (!good) throw std::runtime_error(std::string(what) + ": " + SDL_GetError());
+}
+
+void verifyStreaming(SDL_GPUDevice *gpu) {
+    struct Asset { PageSource source; uint32_t base = 1; };
+    std::array<Asset, 2> assets;
+    for (auto &asset : assets) {
+        auto &source = asset.source;
+        source.vertices = 4;
+        source.generated = {0,1,2,2,3,0,0,1,2};
+        auto &d = source.directory;
+        d.pages = {{{1,1},{6,3},true}, {{0,1},{0,6},false}};
+        d.records = {{{},{},{},0,.1f,0,6}, {{},{},{},.1f,std::numeric_limits<float>::max(),6,3}};
+        d.refinement = {UINT32_MAX,1};
+        d.validate(9,2);
+    }
+    const auto &sizes = assets[0].source.directory.prefixes;
+    const auto fixed = 2*sizes[1].bytes, budget = fixed + sizes[2].bytes;
+    Stream stream;
+    auto open = [&] { stream.open(gpu, assets, std::array<Asset, 0>{}, fixed); };
+    auto focus = [&](size_t i) {
+        const auto start = SDL_GetTicks();
+        do {
+            stream.want(i, 100.f);
+            stream.want(1-i, 20.f);
+            stream.update(budget);
+            const auto &s = stream.statistics();
+            check(s.detailBytes + s.reservedBytes <= budget-fixed, "page reservation");
+            if (!s.pending) return;
+            SDL_Delay(1);
+        } while (SDL_GetTicks()-start < 5000);
+        check(false, "stream deadline");
+    };
+    open();
+    for (size_t i : {0,1,0}) {
+        focus(i);
+        check(stream.indices(i) && stream.records(i) && stream.pages(i) == 2, "resident detail");
+        check(!stream.indices(1-i) && stream.pages(1-i) == 1, "eviction");
+    }
+    stream.trim();
+    stream.want(1,100.f);
+    stream.update(budget);
+    check(!stream.statistics().detailBytes && !stream.statistics().pending, "pressure cooldown");
+    open();
+    stream.want(1,100.f);
+    stream.update(budget);
+    stream.clear(); // cancel or retire a request during scene change
+    assets[0].source.generated.resize(3);
+    open();
+    focus(0);
+    check(stream.statistics().errors == 1 && stream.pages(0) == 1, "damaged detail keeps root");
 }
 
 // Readback and synchronization are confined to this validation executable.
@@ -133,7 +184,8 @@ int main(int argc, char **argv) {
         gpu = SDL_CreateGPUDevice(format,false,argv[1]);
         check(gpu, "device");
         verify(gpu, format, argv[2]);
-        std::printf("PASS %s geometry selection, culling, compact indices, indirect arguments\n",argv[1]);
+        verifyStreaming(gpu);
+        std::printf("PASS %s geometry selection, culling, compact indices, indirect arguments, streaming\n",argv[1]);
         status = 0;
     } catch (const std::exception &e) {
         std::fprintf(stderr,"%s\n",e.what());

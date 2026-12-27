@@ -1,21 +1,8 @@
 #pragma once
-#include "hierarchy.h"
+#include "view.h"
 #include <SDL3/SDL_gpu.h>
 
 namespace wild::geometry {
-// Column-major world-to-clip, SDL depth range [0,1].
-struct View {
-    float planes[6][4], eyeScale[4];
-    static View perspective(const float *matrix, float x, float y, float z, float focalPixels, float tolerance);
-    // Conservative host-side rejection of entire sets before staging instances.
-    bool intersects(const Sphere &s) const {
-        for (const auto &p : planes)
-            if (p[0]*s.x + p[1]*s.y + p[2]*s.z + p[3] < -s.radius)
-                return false;
-        return true;
-    }
-};
-
 // Instance stream layout in bytes: xyz translation and uniform scale, then
 // yaw in radians, application data, positive local X stretch, application data.
 // Non-instanced meshes use an empty instance range and world-space positions.
@@ -24,6 +11,7 @@ struct Batch {
     float displacement = 0;
     Range draws{};
     uint32_t firstOutput = 0;
+    SDL_GPUBuffer *resident = nullptr; // optional local page stream
 };
 
 class Selection {

@@ -16,21 +16,6 @@ static_assert(sizeof(Uniforms) == 144);
 uint32_t tiles(uint32_t count) { return count ? 1 + (count - 1) / 256 : 1; }
 } // namespace
 
-View View::perspective(const float *m, float x, float y, float z, float focal, float tolerance) {
-    View out{{}, {x, y, z, focal / tolerance}};
-    for (int i = 0; i < 6; ++i) {
-        auto &p = out.planes[i];
-        for (int j = 0; j < 4; ++j) {
-            const float *column = m + j * 4;
-            p[j] = i == 4 ? column[2] : column[3] + (i % 2 ? -column[i/2] : column[i/2]);
-        }
-        float length = std::sqrt(p[0]*p[0] + p[1]*p[1] + p[2]*p[2]);
-        if (length > 0)
-            for (float &v : p) v /= length;
-    }
-    return out;
-}
-
 bool Selection::init(SDL_GPUDevice *gpu, SDL_GPUShaderFormat format, const Uint8 *code, size_t size,
                      const char *entry) {
     release();
@@ -113,6 +98,11 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
     SDL_BindGPUComputeStorageBuffers(pass, 0, reads, 2);
     for (const auto &b : batches) {
         const auto n = tiles(b.instances.count);
+        auto *source = b.resident ? b.resident : meshlets;
+        if (source != reads[0]) {
+            reads[0] = source;
+            SDL_BindGPUComputeStorageBuffers(pass, 0, reads, 1);
+        }
         const Uniforms u{view, b.clusters, b.instances, b.draws.first, b.firstOutput, n, b.displacement};
         SDL_PushGPUComputeUniformData(cmd, 0, &u, sizeof(u));
         const auto x = b.instances.count <= 8 ? (b.clusters.count + 31) / 32 : b.clusters.count;
