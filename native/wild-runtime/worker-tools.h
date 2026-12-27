@@ -189,6 +189,13 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
     float amount = ((1 - fade) * ramp(.5f + edge * .25f) +
                     fade * ramp((edge + c.bias) / c.width) * ramp(proximity / .18f)) *
                    ramp((c.top + .085f - pos.y) / .085f);
+    // The upper edge of the young farmer's left sleeve meets her sash.
+    // Transfer only the outer fold. Keep the shared underarm seam soft.
+    if (cut == cuffs && !right && upper >= 0) {
+        const float fold = ramp((pos.x - .10f) / .08f) * ramp((pos.y - .70f) / .13f) *
+                           ramp((.875f - pos.y) / .05f) * ramp(proximity / .26f);
+        amount += (1 - amount) * fold;
+    }
     if (!amount)
         return;
     float move = 0;

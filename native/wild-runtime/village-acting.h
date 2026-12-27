@@ -332,14 +332,15 @@ inline float effortSmile(const WorldActor &p,float effort) noexcept {
 inline void followWork(WorldActor &p, float effort) noexcept {
     if (!p.load.field) return;
     const bool older=p.model=="olderMale" || p.model=="olderFemale";
-    const float t=p.time, focus=.31f+.22f*p.curiosity();
+    const float t=p.time;
     const float lead=.07f*(older?1.f:.55f)+.04f*p.energy();
     const float look=t+lead;
+    const float ground=.79f+.13f*p.curiosity();
     if (p.clip=="plant") {
         const float sow=beat(look,.34f,.98f,1.32f,2.02f);
         const float smooth=beat(t,1.47f,1.92f,2.59f,3.14f);
         const float reach=beat(t,3.14f,3.54f,3.59f,3.8f);
-        p.gazeY=-focus*(sow+.62f*smooth+.52f*reach);
+        p.gazeY=-ground*beat(look,.12f,.46f,3.38f,4.22f)*(.92f+.08f*sow);
         p.gazeX=-.18f*sow+.09f*smooth-.24f*reach;
         p.smile=.15f*beat(t,1.28f,1.71f,2.04f,2.47f)-.09f*reach;
     } else if (p.clip=="water") {
@@ -347,15 +348,15 @@ inline void followWork(WorldActor &p, float effort) noexcept {
         const float stream=beat(t,.54f,1.24f,2.61f,3.13f);
         const float level=beat(t,2.65f,2.99f,3.06f,3.38f);
         p.gazeX=-.24f*tip-.10f*stream-.17f*level;
-        p.gazeY=-focus*(.78f*tip+.65f*stream+.46f*level);
+        p.gazeY=-ground*beat(look,-.12f,.28f,3.06f,3.46f)*(.91f+.09f*stream);
         p.smile=.15f*stream-.105f*tip-.08f*level;
     } else if (p.clip=="Dig") {
         const float release=beat(hoePhase(t),.1f,.42f,.52f,.86f);
-        p.gazeY=-focus*(.92f-.31f*release);
+        p.gazeY=-ground*(.94f-.12f*release);
         p.gazeX=.32f-.23f*release;
     } else if (p.clip=="harvest") {
         const float pull=p.load.pickup?effort:beat(look,.43f,1.15f,1.59f,2.36f);
-        p.gazeY=-focus*pull;
+        p.gazeY=-ground*beat(look,.12f,.48f,3.18f,3.65f)*(.84f+.16f*pull);
         p.gazeX=p.load.pickup?0.f:-.16f*beat(look,.25f,.76f,.86f,1.38f);
     }
 }

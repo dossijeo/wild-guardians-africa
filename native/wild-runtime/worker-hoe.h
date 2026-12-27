@@ -5,27 +5,27 @@ namespace wild::acting::repair {
 using namespace grip;
 struct Handle {
     // Paired grips in fits order, front (left) hand then rear (right).
-    float across, depth, curl, knuckle, outward, back, hinge, sleeve, tip, bend, tx, ty, tz;
+    float across, depth, curl, knuckle, poleY, poleZ, hinge, sleeve, tip, bend, tx, ty, tz;
 };
 // Both palms mirror the young farmer's orientation in shaft space.
 // Depth, thumb opposition and finger joints follow each hand's proportions.
 inline constexpr float gripYaw = 2.49032164f, gripPitch = -0.53172803f, gripRoll = -3.03627205f;
 inline constexpr Handle profiles[] = {
-    {0.03382220f, 0.06579031f, 1.22940755f, 0.00737215f, 4.94514890f, 1.03161130f, 0.08740266f, 2.00000000f,
+    {0.03382220f, 0.06579031f, 1.22940755f, 0.00737215f, -0.35f, -0.28f, 0.08740266f, 0.8f,
      0.12805390f, 1.61227798f, 0.01995122f, 0.00831224f, -0.01899963f},
-    {0.04998049f, 0.05500000f, 1.07973456f, 0.01850419f, 7.49199370f, 3.48048712f, 0.08829445f, 0.36722624f,
+    {0.04998049f, 0.05500000f, 1.07973456f, 0.01850419f, -0.11f, -0.073f, 0.08829445f, -0.22f,
      0.12844960f, 1.40586293f, 0.01996780f, -0.02004609f, -0.01022378f},
-    {0.03520386f, 0.08462434f, 0.80582875f, 0.00639644f, 4.57491300f, 2.83831070f, 0.10584848f, -0.06663540f,
+    {0.03520386f, 0.08462434f, 0.80582875f, 0.00639644f, -0.35f, -0.28f, 0.10584848f, 1.04f,
      0.13441551f, 1.17076552f, 0.02382347f, 0.00641589f, -0.03202694f},
-    {0.04644506f, 0.10682601f, 0.63767737f, -0.00957472f, 5.52011866f, 1.51400297f, 0.10800000f, 0.52606106f,
+    {0.04644506f, 0.10682601f, 0.63767737f, -0.00957472f, -0.11f, -0.073f, 0.10800000f, -0.26f,
      0.13871890f, 1.97507143f, 0.01567273f, -0.01247375f, 0.00315109f},
-    {0.04515827f, 0.05500000f, 1.55069828f, 0.00137482f, 0.59331040f, 2.01340200f, 0.07660454f, 0.47971510f,
+    {0.04515827f, 0.05500000f, 1.55069828f, 0.00137482f, -0.3f, -0.24f, 0.07660454f, 0.26f,
      0.12880230f, 1.86524093f, -0.00327433f, -0.00067938f, -0.00091371f},
-    {0.04457834f, 0.09564562f, 0.60655528f, 0.00260539f, 4.41198118f, 0.05982542f, 0.08396614f, 0.58873099f,
+    {0.04457834f, 0.09564562f, 0.60655528f, 0.00260539f, 0.093f, -0.107f, 0.08396614f, -0.28f,
      0.13072860f, 1.19647551f, -0.00296229f, -0.01205665f, 0.00065014f},
-    {0.03761997f, 0.07788359f, 1.20176446f, -0.00001298f, 3.93583660f, 2.73439570f, 0.10071128f, 2.00000000f,
+    {0.03761997f, 0.07788359f, 1.20176446f, -0.00001298f, -0.22f, -0.14f, 0.10071128f, 0.78f,
      0.11814450f, 1.45219243f, 0.01549829f, -0.00080573f, -0.00344781f},
-    {0.05421169f, 0.07978068f, 1.16137147f, 0.00000000f, 6.00410279f, 1.05294513f, 0.09320835f, -0.20098940f,
+    {0.05421169f, 0.07978068f, 1.16137147f, 0.00000000f, 0.079f, -0.085f, 0.09320835f, 0.12f,
      0.11738180f, 1.47133660f, 0.02850153f, -0.00314578f, 0.00151991f},
 };
 static_assert(std::size(profiles) == 2 * std::size(fits));
@@ -33,13 +33,14 @@ static_assert(std::size(profiles) == 2 * std::size(fits));
 // a longitudinal plane through the handle, turned to clear the apron.
 // Rotation around the handle preserves all three axial projections.
 struct Sleeve {
-    float x, y, z, forearmRoll, elbowY, around;
+    float x, y, z, forearmRoll, around;
+    V rear;
 };
 inline constexpr Sleeve sleeves[] = {
-    {0.03800610f, 0.01991510f, 0.00173000f, 0.31922420f, 2.56756730f, -0.30416200f},
-    {-0.00097950f, 0.02870760f, 0.03154970f, -0.20505100f, 1.75870610f, -0.28240250f},
-    {-0.00149590f, -0.00928670f, 0.03579690f, -0.83676710f, 3.47688600f, -0.54834430f},
-    {0.03804880f, 0.04178350f, 0.01865110f, 0.00008740f, 3.36849260f, -0.11828830f},
+    {0.03800610f, 0.01991510f, 0.00173000f, 0.31922420f, -0.30416200f, {}},
+    {-0.00097950f, 0.02870760f, 0.03154970f, 0.17494900f, -0.28240250f, {-.030f,-.016f,.013f}},
+    {0.006f, -0.012f, 0.053f, -0.39f, -0.54834430f, {-.023f,-.007f,.009f}},
+    {0.03804880f, 0.04178350f, 0.01865110f, 0.00008740f, -0.11828830f, {.015f,.032f,.029f}},
 };
 static_assert(std::size(sleeves) == std::size(fits));
 inline bool setArm(float *row, const float *rest, const Arm &arm, const Handle &g, bool right, float height,
@@ -64,9 +65,7 @@ inline bool setArm(float *row, const float *rest, const Arm &arm, const Handle &
 
     V wrist = point(shaft, V{0, height, 0} - across * g.across - d * g.depth);
     // Let the right clavicle follow the wider rear grip on shorter arms.
-    V follow = right ? V{} : V{sleeve.x, sleeve.y, sleeve.z};
-    if (right && (profile == 1 || profile == 2))
-        follow = V{-.030f, -.016f, .013f};
+    V follow = right ? sleeve.rear : V{sleeve.x, sleeve.y, sleeve.z};
     V path = wrist - follow - shoulder;
     float length = std::sqrt(dot(path, path));
     if (!(length > .01f))
@@ -82,7 +81,8 @@ inline bool setArm(float *row, const float *rest, const Arm &arm, const Handle &
     length -= advance;
     float along = (dot(a, a) - dot(b, b) + length * length) / (2 * length);
     float radius = dot(a, a) - along * along;
-    V down{-sign * g.outward, right ? -1.f : sleeve.elbowY, g.back};
+    // Keep the elbow outside the rib cage and behind the shoulder-to-wrist line.
+    V down{-sign, g.poleY, g.poleZ};
     V radial = down - n * dot(n, down);
     if (!(dot(radial, radial) > 1.e-6f && radius > 0))
         return false;
@@ -124,7 +124,12 @@ inline bool setArm(float *row, const float *rest, const Arm &arm, const Handle &
     if (dot(origin - shoulder, origin - shoulder) > .070f * .070f)
         return false;
     V from = axis(clav, arm.elbow - arm.shoulder);
-    return swing(clav, old, origin, from, from * .72f + u * .28f);
+    if (!swing(clav, old, origin, from, from * .72f + u * .28f))
+        return false;
+    // The front sleeve shares the shoulder cap with the clavicle.
+    if (!right && profile == 2)
+        twist(clav, origin, u, -.48f);
+    return true;
 }
 struct Stroke {
     float angle, azimuth, x, z, pitch, yaw, gap, pivot;

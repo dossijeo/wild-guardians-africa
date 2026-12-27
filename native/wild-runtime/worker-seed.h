@@ -91,6 +91,8 @@ struct SeedBed {
                         transform(m, point(m, pivot), seam, [](V x) { return x; });
                     }
                 }
+                if (!workElbow(out + bone * 16, arm, bone == 14))
+                    return false;
                 // Open each hinge in its moving parent frame. Interpolating
                 // the fingertip around the wrist stretches the second joint.
                 const int extra = bone == 9 ? 21 : 26;

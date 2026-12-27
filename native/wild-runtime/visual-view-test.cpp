@@ -529,6 +529,8 @@ int main() {
             row[2]="water";
             partialStep(now+.1,.57,1);
             check(p[0].gazeX<-.15f && p[0].gazeY<-.18f && !p[0].mouth,"Lost pour");
+            partialStep(now+.12,1.85,1);
+            check(p[0].gazeY < -.75f, "Looked past crop during watering");
             row[2]="Dig";
             partialStep(now+.15,1.40,1);
             const auto wind=p[0].mouth;

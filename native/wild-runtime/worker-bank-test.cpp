@@ -48,11 +48,56 @@ static void profile(const fs::path &directory, const std::string &model) {
         require(std::find(clip.attachments.begin(), clip.attachments.end(),
                           id) == clip.attachments.end(),
                 model + ": Dig accessory bound to another clip");
+  // Reject the whole Plant adjustment, without dropping unrelated corrections.
+  const auto plantSlot = actorClip(asset, model, "Plant") - asset.clips.data();
+  const auto alertSlot = actorClip(asset, model, "Alert") - asset.clips.data();
+  auto rejected = [&](const uint8_t *input) {
+    ActorUpload trial;
+    trial.matrices = upload.matrices;
+    trial.matrices.slices[plantSlot].data = input;
+    std::vector<float> scratch;
+    wild::acting::grip::freeHands(model, asset, trial, scratch);
+    require(trial.matrices.slices[plantSlot].data == input &&
+            trial.matrices.slices[alertSlot].data != upload.matrices.slices[alertSlot].data,
+            model + ": partial Plant adjustment or discarded Alert");
+  };
+  auto &bones = asset.clips[plantSlot].bones;
+  auto raw = upload.matrices.slices[plantSlot];
+  for (int id : {9, 10, 14, 15}) {
+    auto saved = bones[id];
+    bones[id] = "unknown";
+    rejected(raw.data);
+    bones[id] = saved;
+  }
+  std::vector<uint8_t> broken(raw.data, raw.data + raw.length);
+  for (int arm : {9, 14}) {
+    auto *last = broken.data() + broken.size() - (28 - arm) * 64;
+    std::memset(last, 0, 128);
+    rejected(broken.data());
+    std::memcpy(last, raw.data + (last - broken.data()), 128);
+  }
   Preparation prepared;
   prepared.prepare(model, asset, upload);
   require(prepared.poses.rest && prepared.poses.stepReady &&
               !prepared.stridePalette.empty() && !prepared.gripPalette.empty(),
           model + ": walk/carry preparation incomplete");
+  // Check the uploaded poses. The head should lead down to the crop even
+  // during a blink, with no reset at the sowing-to-water boundary.
+  auto facing = [&](const char *name, unsigned frame) {
+    auto *c = actorClip(asset, model, name);
+    require(c && frame < c->frames, model + ": field sample");
+    const auto &slice = upload.matrices.slices[c - asset.clips.data()];
+    const auto bones = c->bones.size() + c->attachments.size();
+    wild::acting::grip::V direction;
+    std::memcpy(&direction, slice.data + (frame * bones + 5) * 64 + 32, 12);
+    return direction;
+  };
+  for (const char *clip : {"Water", "Harvest", "Plant", "Dig"}) {
+    const auto v = facing(clip, 48);
+    require(v.y < -.39f && v.y > -.72f && v.z > .60f, model + ": field sightline " + clip);
+  }
+  const auto seam = facing("Water", 0) - facing("Plant", 114);
+  require(wild::acting::grip::dot(seam, seam) < .00001f, model + ": lost plant focus");
   WorldActor actor;
   actor.id = "worker-1";
   actor.model = model;

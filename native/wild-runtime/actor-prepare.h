@@ -9,6 +9,7 @@
 #include "worker-load.h"
 #include "worker-stride.h"
 #include "worker-seed.h"
+#include "worker-focus.h"
 #include "older-lids.h"
 
 namespace wild::actors {
@@ -17,7 +18,7 @@ struct Preparation {
     std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette, stridePalette, freeHandPalette;
     // The source borrows the adjusted vertices and matrices until upload completes.
     wild::acting::watering::Binding fingers;
-    std::vector<float> toolPalette, hoePalette;
+    std::vector<float> toolPalette, hoePalette, harvestPalette;
     wild::acting::WorkerPoses poses;
     wild::acting::LashChart lashes;
     std::vector<uint8_t> earUV, bootWeights, guardianBody;
@@ -54,6 +55,7 @@ struct Preparation {
         }
         wild::acting::stride::prepare(model, data, source, stridePalette);
         wild::acting::grip::freeHands(model, data, source, freeHandPalette);
+        wild::acting::field::prepare(data, source, model, toolPalette, hoePalette, freeHandPalette, harvestPalette);
         if (wild::acting::grip::prepare(model, data, source, gripPalette))
             poses.build(model, data, source, stridePalette);
         if (poses.hoeReady)

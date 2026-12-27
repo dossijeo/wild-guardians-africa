@@ -119,7 +119,35 @@ inline void followPalm(float *palm) noexcept {
             return;
     std::memcpy(palm + 28, palm + 12, 3 * sizeof(float));
 }
-// These three visual clips also have independent translations on Middle4.
+// Low forward working poses only. Swing the elbow on the circle about
+// the reach axis, preserving lengths, seam offsets and wrist contact.
+inline bool workElbow(float *m, const Arm &arm, bool right) {
+    const auto shoulder = point(m, arm.shoulder), wrist = point(m + 16, arm.wrist);
+    const auto a = point(m, arm.elbow) - shoulder, b = wrist - point(m + 16, arm.elbow);
+    const auto path = a + b;
+    const float d2 = dot(path, path), yz2 = path.y * path.y + path.z * path.z;
+    if (!(yz2 > .0001f))
+        return false;
+    const auto along = path * (dot(a, path) / d2);
+    const auto radial = a - along;
+    const float r2 = dot(radial, radial);
+    if (r2 < 1.e-8f)
+        return true;
+    const auto back = V{0, -path.z, path.y} * (1.f / std::sqrt(yz2));
+    const auto outside = cross(path, back) * ((right ? -1.f : 1.f) / std::sqrt(d2));
+    const float radius = std::sqrt(r2);
+    const float bias = .24f + .18f * std::clamp((.045f - radius) / .021f, 0.f, 1.f);
+    if (dot(radial, back) >= bias * radius)
+        return true;
+    const auto x = along + (back * bias + outside * std::sqrt(1.f - bias * bias)) * radius;
+    float upper[16];
+    std::memcpy(upper, m, sizeof upper);
+    if (!swing(upper, shoulder, shoulder, a, x) || !swing(m + 16, wrist, wrist, b, path - x))
+        return false;
+    std::memcpy(m, upper, sizeof upper);
+    return true;
+}
+// Three clips need a finger correction. Plant uses the same upload scratch.
 // Only replace the upload view. The authored data and any dynamic pose
 // stay intact, and no new rows are sent to the renderer.
 inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpload &source,
@@ -129,19 +157,26 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
     if (data.clips.size() > source.matrices.slices.size() || !scratch.empty())
         return;
     constexpr size_t stride = 28 * 16;
-    size_t slots[3]{}, count = 0, floats = 0;
+    const auto fit = std::find_if(std::begin(fits), std::end(fits), [&](const auto &f) { return f.model == model; });
+    if (fit == std::end(fits))
+        return;
+    size_t slots[4]{}, count = 0, floats = 0;
     for (size_t i = 0; i < data.clips.size(); ++i) {
         const auto &c = data.clips[i];
         const auto &slice = source.matrices.slices[i];
         const unsigned expected = c.name == "Alert" ? 123 : c.name == "Fall" ? 108 :
-                                  c.name == "Worker_GetUp" ? 97 : 0;
+                                  c.name == "Worker_GetUp" ? 97 : c.name == "Plant" ? 115 : 0;
         if (!expected || c.frames != expected || c.layers != 1 || !c.attachments.empty() ||
             c.bones.size() != 28 || c.bones[11] != "mixamorigLeftHand" ||
             c.bones[12] != "mixamorigLeftHandMiddle4" || c.bones[16] != "mixamorigRightHand" ||
             c.bones[17] != "mixamorigRightHandMiddle4" || !slice.data ||
             slice.length != c.frames * stride * sizeof(float))
             continue;
-        if (count == 3)
+        if (c.name == "Plant" &&
+            (c.bones[9] != "mixamorigLeftArm" || c.bones[10] != "mixamorigLeftForeArm" ||
+             c.bones[14] != "mixamorigRightArm" || c.bones[15] != "mixamorigRightForeArm"))
+            continue;
+        if (count == 4)
             return;
         slots[count++] = i;
         floats += c.frames * stride;
@@ -150,12 +185,27 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
     float *out = scratch.data();
     for (size_t i = 0; i < count; ++i) {
         auto &slice = source.matrices.slices[slots[i]];
-        std::memcpy(out, slice.data, slice.length);
-        slice.data = reinterpret_cast<const uint8_t *>(out);
-        for (unsigned k = 0; k < data.clips[slots[i]].frames; ++k, out += stride) {
-            followPalm(out + 11 * 16);
-            followPalm(out + 16 * 16);
+        auto *row = out;
+        out += slice.length / sizeof(float);
+        std::memcpy(row, slice.data, slice.length);
+        const auto &clip = data.clips[slots[i]];
+        bool valid = true;
+        for (unsigned k = 0; k < clip.frames; ++k) {
+            auto *pose = row + k * stride;
+            if (clip.name == "Plant") {
+                if (!workElbow(pose + 9 * 16, fit->left, false) ||
+                    !workElbow(pose + 14 * 16, fit->right, true)) {
+                    valid = false;
+                    break;
+                }
+                continue;
+            }
+            followPalm(pose + 11 * 16);
+            followPalm(pose + 16 * 16);
         }
+        // Publish only after both arms pass every frame. Later clips own independent ranges.
+        if (valid)
+            slice.data = reinterpret_cast<const uint8_t *>(row);
     }
 }
 // Distribute the twist between the sleeve and cuff without moving either joint.

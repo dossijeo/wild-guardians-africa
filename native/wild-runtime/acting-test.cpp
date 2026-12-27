@@ -1058,10 +1058,13 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         WorkerPoses planting;
         SeedBed bed;
         std::vector<float> work;
-        const auto before=source.matrices.slices;
-        check(planting.build(model,data,source,work) &&
-              bed.prepare(model,data,source,planting,work,hoe),"Plant handoff unavailable");
-        source.matrices.slices=before;
+        ActorUpload prepared;
+        prepared.matrices = source.matrices;
+        std::vector<float> unladen;
+        grip::freeHands(model, data, prepared, unladen);
+        const auto before=prepared.matrices.slices;
+        check(planting.build(model,data,prepared,work) &&
+              bed.prepare(model,data,prepared,planting,work,hoe),"Plant handoff unavailable");
         planting.handMesh = fingers.index;
         planting.hoeReady = true;
         WorldActor actor{};
@@ -1192,6 +1195,35 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 check(grip::dot(delta,delta)<1.e-9f,"Seed handoff popped");
             }
         }
+        // A low elbow can still fold forwards. Check both the signed bend and
+        // the angle, including interpolation by the vertex shader.
+        auto workingArms = [&](const uint8_t *rows, unsigned count, unsigned bones) {
+            for (unsigned tick = 0; tick <= (count - 1) * 4; ++tick) {
+                unsigned k = std::min(tick / 4, count - 2);
+                for (int side : {0, 1}) {
+                    float m[48], next[48];
+                    const auto *p = rows + (k * bones + (side ? 14 : 9)) * 64;
+                    std::memcpy(m, p, sizeof m);
+                    std::memcpy(next, p + bones * 64, sizeof next);
+                    for (int j = 0; j < 48; ++j)
+                        m[j] += (next[j] - m[j]) * (.25f * tick - k);
+                    const auto &arm = side ? profile.right : profile.left;
+                    for (int pivot : {0, 16}) {
+                        const auto e = grip::point(m + pivot, arm.elbow);
+                        const auto a = e - grip::point(m, arm.shoulder);
+                        const auto b = grip::point(m + 32, arm.wrist) - e;
+                        float len = std::sqrt(grip::dot(a, a) * grip::dot(b, b));
+                        check(a.y < -.02f && len > .01f && grip::cross(b, a).x > .015f * len &&
+                                  grip::dot(a, b) > -.8f * len, "Reversed or overflexed working elbow");
+                    }
+                }
+            }
+        };
+        workingArms(reinterpret_cast<const uint8_t *>(hoe.data()), 70, 32);
+        workingArms(reinterpret_cast<const uint8_t *>(work.data()+offset*4), SeedBed::steps+1, 28);
+        for (size_t n = 0; n < data.clips.size(); ++n)
+            if (data.clips[n].name == "Plant")
+                workingArms(before[n].data, 115, 28);
         auto inward=[&](const float *row) {
             for(int side:{0,1}) {
                 const auto *basis=fingers.restBasis.data();
@@ -1248,6 +1280,12 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 auto joint=elbow-grip::point(m+16,arm.elbow);
                 check(grip::dot(seam,seam)<1.e-9f && grip::dot(joint,joint)<1.e-9f &&
                       elbow.y<shoulder.y,"Split or inverted hoe arm");
+                if (i == 9 && model == "youngFemale") {
+                    float trace = 0;
+                    for (int c : {0, 4, 8})
+                        trace += grip::dot(grip::col(m - 16 + c), grip::col(m + c));
+                    check(trace > 1.f, "Shoulder cap twists through a right angle");
+                }
                 auto upper=arm.elbow-arm.shoulder;
                 check(std::abs(grip::dot(elbow-shoulder,elbow-shoulder)-grip::dot(upper,upper))<1.e-6f,
                       "Stretched upper arm");
@@ -1412,12 +1450,19 @@ static void idleLoop(const fs::path &path) {
         trial.matrices = source.matrices;
         std::vector<float> hands;
         grip::freeHands(path.stem().string(), data, trial, hands);
-        check(hands.size() == (123 + 108 + 97) * 28 * 16 &&
+        check(hands.size() == (123 + 108 + 97 + 115) * 28 * 16 &&
               trial.matrices.bytes == source.matrices.bytes, "Unexpected free-hand layout");
         for (size_t i = 0; i < data.clips.size(); ++i) {
             const auto &clip = data.clips[i];
             const auto *old = source.matrices.slices[i].data;
             const auto *now = trial.matrices.slices[i].data;
+            if (clip.name == "Plant") {
+                for (unsigned k = 0; k < clip.frames; ++k)
+                    for (int j = 0; j < 28; ++j)
+                        if (j != 9 && j != 10 && j != 14 && j != 15)
+                            check(!std::memcmp(now + (k*28+j)*64, old + (k*28+j)*64, 64), "Plant changed another joint");
+                continue;
+            }
             if (clip.name != "Alert" && clip.name != "Fall" && clip.name != "Worker_GetUp") {
                 check(now == old, "Free hand changed another action");
                 continue;
