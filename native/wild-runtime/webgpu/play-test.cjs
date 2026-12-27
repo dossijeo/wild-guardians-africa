@@ -88,6 +88,7 @@ async function run() {
     });
     page.on('pageerror', e => errors.push(String(e)));
     page.on('request', req => paths.push(new URL(req.url()).pathname));
+    await page.addInitScript(require('./observe-effects.cjs'));
     // Observe real Worker publications without issuing commands or altering replies.
     await page.addInitScript(() => {
       window.state = {};
@@ -150,6 +151,7 @@ async function run() {
     await view('home');
     assert(!paths.some(p => /engine\/|hud.wgu|selector.wgu|sky-day|actors\//.test(p)));
     assert(!paths.includes('/intro.mp4'), 'Opening requested on home');
+    assert(!paths.some(p => p.startsWith('/effects/')));
     await capture('home');
     await click(1215, 35);
     await wait(() => document.documentElement.lang === 'en');
@@ -225,6 +227,8 @@ async function run() {
     await wait(() => state.guide === 'plant');
     await click(1080, 555);
     await wait(() => state.hiring);
+    await wait(() => playedEffects.includes('ui_buy'));
+    assert.equal(await page.evaluate(() => playedEffects.filter(id => id === 'ui_buy').length), 1);
     for (const k of ['1', '2', '3', '4', 'Enter']) await key(k);
     await wait(() => state.reading === 'basic.work');
     await dismiss('basic.work');
@@ -257,6 +261,9 @@ async function run() {
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
     await wait(() => lifecycle.started === 2 && state.time > 0 && state.workers === 4 && state.plants === 1);
     await capture('restored');
+    const sounds = await page.evaluate(() => playedEffects);
+    console.log('Event audio', sounds);
+    assert.equal(sounds.filter(id => id === 'ui_buy').length, 1, 'Replayed purchase after restore');
     await leave();
     assert.equal(
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');

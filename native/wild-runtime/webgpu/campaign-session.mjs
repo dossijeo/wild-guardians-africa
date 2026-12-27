@@ -37,6 +37,7 @@ export function campaignSession({
     channel.terminate();
     controls?.close();
     playback?.close();
+    hud.clearEffects?.();
     latest = binary = command = publishedBinary = snapshot = undefined;
   }
   function fail(error) {
@@ -50,6 +51,9 @@ export function campaignSession({
   async function send(input) {
     const packet = await channel.send(input);
     checkOpen();
+    // Each accepted reply is consumed once, even when two replies feed one view.
+    // Never replay effects on restore, resize or a redraw of the same snapshot.
+    if (packet.state.cues?.length) hud.acceptEffects?.(packet.state.cues);
     command = input;
     binary = packet.binary.length ? packet.binary : undefined;
     return packet.state;

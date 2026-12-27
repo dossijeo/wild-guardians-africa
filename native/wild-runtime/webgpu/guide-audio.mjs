@@ -1,10 +1,14 @@
 import {tutorialVoice} from './tutorial-voice.mjs';
+import {eventAudio} from './event-audio.mjs';
+import {cues} from './event-catalog.mjs';
 
 // The audio clock is the only per-frame input. Skeleton and mouth curves
 // remain in the renderer; no JS arrays of transforms cross this boundary.
 export function guideAudio(module, refresh) {
   let resume, ended, hiring = false;
+  let effects;
   const voice = tutorialVoice({
+    onEnabled(context) { effects ??= eventAudio(context, cues); },
     onEnded: (id, variant, text) => ended?.(id, variant, text),
     async beforeStart(signal) {
       // Only gate local playback. Campaign replies and input stay independent.
@@ -51,6 +55,8 @@ export function guideAudio(module, refresh) {
   }
   return {
     enable: voice.enable,
+    acceptEffects(ids) { effects?.accept(ids); },
+    clearEffects() { effects?.clear(); },
     onEnd(callback) { ended = callback; },
     interrupt: voice.interrupt,
     publish(state, en) { hiring = !!state.hiring; voice.publish(state, en); },
@@ -74,6 +80,7 @@ export function guideAudio(module, refresh) {
       closed = true;
       ended = null;
       controller.abort();
+      effects?.close();
       void voice.close();
     }
   };

@@ -119,6 +119,7 @@ export function tutorialVoice(options = {}) {
         if (closed) return false;
         if (context.state && context.state !== 'running') throw Error('audio context not running');
         enabled = true;
+        options.onEnabled?.(context);
         launch();
         return true;
       } catch (error) {

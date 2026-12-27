@@ -100,6 +100,22 @@ function click(c) {
   c.canvas.emit('pointerdown', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}});
   c.canvas.emit('pointerup', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}})
 }
+test('effects follow replies once, never the initial snapshot, resize or teardown', async () => {
+  const audio = [];
+  const c = context({hud: {guideHit: () => 80, acceptEffects: ids => audio.push(...ids),
+                           clearEffects: () => audio.push('clear')}});
+  c.worker.reply({...base, hiring: true, cues: ['old']}, [], ground);
+  await c.session.ready;
+  click(c);
+  await tick();
+  c.worker.reply({...base, cues: ['npc_hit', 'npc_fall']});
+  await tick();
+  c.session.resize(640, 360);
+  c.session.resize(1280, 720);
+  c.session.close();
+  c.session.close();
+  assert.deepEqual(audio, ['npc_hit', 'npc_fall', 'clear']);
+});
 test('no tutorial reopens and hires', async () => {
   let c = context({hud: {guideHit: () => 80}});
   assert.equal(c.worker.sent[0].command.snapshot, 'large-snapshot');

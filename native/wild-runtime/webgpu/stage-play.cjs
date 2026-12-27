@@ -1,6 +1,14 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
+const effects = fs.readFileSync(path.join(__dirname, '../event-cues.inc'), 'utf8').trim().split(/\r?\n/).map(line => {
+  const cue = /^WILD_CUE\("([a-z_]+)", [123]\)$/.exec(line);
+  if (!cue) throw Error('Invalid event cue ' + line);
+  return 'effects/' + cue[1] + '.wav';
+});
 const graphicsNames = [
+  'event-audio.mjs',
+  'event-catalog.mjs',
+  ...effects,
   'play.mjs',
   'opening.mjs',
   'intro.mp4',

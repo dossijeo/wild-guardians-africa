@@ -8,38 +8,22 @@
 #include <thread>
 #include <unordered_map>
 namespace {
-constexpr std::array<const char *, 24> names = {{"game_attack_alert",
-                                                 "game_attack_over",
-                                                 "spirit_power_activate",
-                                                 "beast_take_damage",
-                                                 "build_place",
-                                                 "build_wood",
-                                                 "build_stone",
-                                                 "build_adobe",
-                                                 "build_repair",
-                                                 "wall_hit_thorns",
-                                                 "wall_hit_wood",
-                                                 "wall_hit_stone",
-                                                 "wall_hit_adobe",
-                                                 "wall_hit_reinforced_adobe",
-                                                 "wall_collapse_full",
-                                                 "ui_buy",
-                                                 "farm_crop_to_crate",
-                                                 "eco_crop_sold",
-                                                 "farm_crate_move",
-                                                 "ui_click",
-                                                 "npc_hit",
-                                                 "npc_fall",
-                                                 "beast_hit_character",
-                                                 "game_farmer_hurt"}};
+struct Cue {
+    const char *name;
+    int rank;
+};
+constexpr Cue cues[] = {
+#define WILD_CUE(name, rank) {name, rank},
+#include "event-cues.inc"
+#undef WILD_CUE
+};
 constexpr size_t maxQueue = 16, maxClip = 4u * 1024 * 1024, maxCache = 16u * 1024 * 1024;
 constexpr Uint64 ttl = 500, cooldown = 180;
 int priority(const std::string &id) {
-    if (id == "game_farmer_hurt" || id == "npc_fall" || id == "game_attack_alert")
-        return 3;
-    if (id == "beast_hit_character" || id == "spirit_power_activate" || id == "game_attack_over")
-        return 2;
-    return 1;
+    for (const auto &cue : cues)
+        if (id == cue.name)
+            return cue.rank;
+    return 0;
 }
 struct Clip {
     SDL_AudioSpec spec{};
@@ -177,7 +161,7 @@ void DefenseSound::open(float gain) {
 bool DefenseSound::play(const std::string &cue) {
     auto &p = *impl;
     if (!p.active || p.paused || p.deviceFailed || p.gain <= 0 ||
-        std::none_of(names.begin(), names.end(), [&](const char *n) { return cue == n; }))
+        !priority(cue))
         return false;
     auto now = SDL_GetTicks();
     std::lock_guard<std::mutex> lock(p.mutex);

@@ -19,6 +19,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(g, 'placed0.wgl');
   put(g, 'verify.cjs');
   put(g, 'raid-motion.json');
+  put(g, 'effects/unlisted.wav');
   for (const n of engineNames) put(e, n);
   for (const n of resources) put(e, 'motion-packs/' + n);
   put(e, 'campaign.cjs');
@@ -32,6 +33,9 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);
+  assert.equal(fs.readdirSync(path.join(out, 'effects')).length, 24);
+  assert(fs.existsSync(path.join(out, 'effects/spirit_power_activate.wav')));
+  assert(!fs.existsSync(path.join(out, 'effects/unlisted.wav')));
   assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'PLAY');
   assert(fs.existsSync(path.join(out, 'opening.mjs')));
   assert(fs.existsSync(path.join(out, 'intro.mp4')));
@@ -47,6 +51,10 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
   assert.equal(fs.existsSync(bad), false);
   put(g, 'wild-webgpu.js');
+  fs.unlinkSync(path.join(g, 'effects/ui_click.wav'));
+  assert.throws(() => stage(g, e, bad, resources, env));
+  assert.equal(fs.existsSync(bad), false);
+  put(g, 'effects/ui_click.wav');
   fs.unlinkSync(path.join(g, 'intro.mp4'));
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);

@@ -2,7 +2,7 @@
 
 ## Portada jugable
 
-`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura y del tutorial. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.
+`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura, el tutorial y los eventos de partida. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.
 
 Al abrir la portada solo se solicita su atlas, además del programa. La textura del selector se libera al salir de la selección. Al entrar en una partida se libera la portada y se prepara el HUD con el cielo. Volver tras la confirmación cierra el Worker, el audio y los recursos de la escena. El siguiente menú reutiliza el dispositivo WebGPU y la instancia WASM. El guardado en Continuar es explícito.
 
@@ -211,6 +211,14 @@ El navegador utiliza WorldControls para el menú, las tarjetas, los objetivos y 
 Conecta tutorialInput(canvas, hud, send, playback, {back, save}) al iniciar la sesión. El anfitrión debe proporcionar back para cerrar la partida y volver a su menú tras la confirmación. La función opcional save recibe el JSON del punto de control y tiene prioridad sobre store. Si se omiten ambos, el navegador solicita una descarga. El banco de prueba usa IndexedDB y pasa únicamente el identificador de la ranura a la siguiente página. Escape cancela la herramienta o el panel actual, y abre Menú si no hay ninguno. B, C, M y H abren construcción, cultivo, magias y contratación adicional cuando estén disponibles.
 
 El reloj se suspende mientras hay un panel abierto y conserva la pausa manual. Las órdenes que llegan durante un avance esperan a su confirmación. Si entre tanto se bloquea la partida, se descarta la orden pendiente. La presentación nunca decide si se ha gastado energía o dinero.
+
+### Sonidos de eventos
+
+El navegador comparte con Windows los 24 nombres y prioridades de `event-cues.inc`. Antes de configurar WebGPU, prepara junto al atlas nativo los WAV de `defense/` y `media/click.wav`. CMake genera el catálogo y copia únicamente los archivos seleccionados en `effects/`. El menú y la película no precargan esos WAV.
+
+Cada respuesta confirmada del Worker entrega sus efectos una vez. Redibujar, redimensionar y recuperar una partida no disparan eventos anteriores. La voz y los efectos comparten el contexto Web Audio. Desactivar el sonido en portada evita abrirlo. La descarga y la decodificación son asíncronas. Se admiten cuatro voces de efectos simultáneas, con prioridad para las alertas, 180 ms entre repeticiones y 500 ms de vigencia por evento. La caché conserva hasta 16 MiB de muestras decodificadas, aparte de los sonidos en reproducción y las decodificaciones pendientes.
+
+Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. Los marcadores de trabajo en el campo y los motivos musicales tienen una ruta distinta en Windows y quedan pendientes en el navegador.
 
 ### Despertar en una partida avanzada
 

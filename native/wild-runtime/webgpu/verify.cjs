@@ -7,6 +7,8 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
+for (const name of require('./stage-play.cjs').graphicsNames)
+  if (name.startsWith('event-') || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
 files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
 for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
@@ -403,6 +405,8 @@ async function tutorial({snapshot, en}) {
       if(session.count!==beforeWall+1 || latest.note || !walls.length ||
          balance-latest.money!==walls.length*latest.defense.cost[0])
         throw Error('Wall miss '+JSON.stringify([latest.note,walls.length,balance,latest.money]));
+      for (const id of ['spirit_power_activate','ui_buy','build_place'])
+        await waitFor(()=>window.playedEffects.includes(id),'Web Audio '+id+': '+window.playedEffects);
       await hud.settlePlacement();
       if(window.captureGround)await window.captureGround('wall-en');
       if(latest.elapsed!==elapsed || !playback.paused) throw Error('Action changed pause');
@@ -1154,6 +1158,7 @@ async function run() {
     browser = await chromium.launch({channel, headless: true, timeout: 20000});
     console.log('browser', browser.version());
     const page = await browser.newPage(), errors = [];
+    await page.addInitScript(require('./observe-effects.cjs'));
     page.on('console', m => {
       if (m.type() === 'error') {errors.push(m.text());console.error(m.text());}
     });
