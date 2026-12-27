@@ -13,8 +13,8 @@ const selectorFile=path.join(pub,'content/selector.json'),groundFile=path.join(p
 const json=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const selector=json(selectorFile),grounds=json(groundFile);
 if(!Array.isArray(selector.biomes)||selector.biomes.length!==map.length||map.some(([id],i)=>selector.biomes[i].id!==id))throw Error('Selector biome order changed');
-function asset(url) {
- if(typeof url!=='string'||!url.startsWith('/assets/'))throw Error('Invalid asset URL '+url);
+function asset(url,prefix='/assets/') {
+ if(typeof url!=='string'||!url.startsWith(prefix))throw Error('Invalid asset URL '+url);
  const rel=url.slice(1);if(rel.split(/[\\/]/).includes('..'))throw Error('Asset escapes public');
  const file=path.resolve(pub,rel);if(!file.startsWith(pub+path.sep)||!fs.statSync(file).isFile())throw Error('Missing asset '+url);
  return file;
@@ -25,12 +25,19 @@ function albedo(list) {
 const plans=map.map(([id,key],i)=>{
  const manifest=path.join(pub,`content/biome-${key}.json`),pack=json(manifest),ground=grounds[key];
  if(pack.biomeId!==key||!Array.isArray(pack.assets)||pack.assets.length!==20||!ground?.base||pack.binary?.encoding!=='external-binary')throw Error('Invalid biome '+key);
- const base=albedo(pack.textures),sets=(pack.textureSets??[]).map(albedo),used=new Set();
- for(const a of pack.assets){
+ const materials=pack.assets.map(a=>{
   if(!a.lods?.[0])throw Error('Missing LOD0 '+key);
-  const t=a.textureSet===undefined?base:sets[a.textureSet];if(!t)throw Error('Invalid texture set '+key);used.add(t);
- }
- return {id,key,index:i,manifest,pack,binary:asset(pack.binary.url),ground:asset(ground.base),base,sets,used:[...used]};
+  // One source of color per mesh. Resolve corner seams offline so the two
+  // graphics APIs consume the same UVs without a second sampler or draw.
+  const near=a.nearTextures;
+  if(near?.textures?.baseColor){
+   const file=url=>asset(url,'/content/trees-near/');
+   return {color:file(near.textures.baseColor),corners:file(near.cornerUV)};
+  }
+  return {color:albedo(a.textureSet===undefined?pack.textures:pack.textureSets?.[a.textureSet])};
+ });
+ const used=materials.flatMap(v=>v.corners?[v.color,v.corners]:[v.color]);
+ return {id,key,index:i,manifest,pack,binary:asset(pack.binary.url),ground:asset(ground.base),materials,used};
 });
 const blades=asset('/assets/visual-lab/continuous-grass/modules.json');
 const yardFiles=['webgpu-savanna-yard.js','webgpu-village-yard.js'].map(x=>path.join(root,'src/rendering',x));
@@ -38,7 +45,7 @@ const inputs=[__filename,selectorFile,groundFile,blades,...yardFiles,...plans.fl
 if(inputsOnly){console.log(JSON.stringify([...new Set(inputs)]));return;}
 const dest=path.resolve(args[1]),sharp=createRequire(path.join(root,'package.json'))('sharp');
 sharp.concurrency(1);
-function geometry(buffer,lod,removed,name) {
+function geometry(buffer,lod,removed,name,corners) {
  function view(d,type) {
   const size=type==='<u2'?2:4;
   if(!d||d.type!==type||!Number.isSafeInteger(d.offset)||d.offset<0||!Number.isSafeInteger(d.count)||d.count<0||d.offset+size*d.count>buffer.length)throw Error('Invalid '+type+' descriptor '+name);
@@ -56,17 +63,34 @@ function geometry(buffer,lod,removed,name) {
  }
  const remove=new Set(removed??[]);
  if(remove.size!==(removed??[]).length||[...remove].some(t=>!Number.isInteger(t)||t<0||t>=idx.count/3))throw Error('Invalid cleanup '+name);
+ if(corners && corners.length!==idx.count*8)throw Error('Invalid corner UV count '+name);
+ const remap=corners?new Map():null,split=corners?Buffer.allocUnsafe(idx.count*32):null;
  const indices=Buffer.alloc((idx.count-remove.size*3)*4);let destOffset=0;
  for(let triangle=0;triangle<idx.count/3;triangle++) {
   for(let corner=0;corner<3;corner++) {
    const k=triangle*3+corner,at=idx.offset+k*(idx.type==='<u2'?2:4);
    const value=idx.type==='<u2'?buffer.readUInt16LE(at):buffer.readUInt32LE(at);
    if(value>=p.count/3)throw Error('Index out of bounds '+name);
-   if(!remove.has(triangle)){indices.writeUInt32LE(value,destOffset);destOffset+=4;}
+   if(remove.has(triangle))continue;
+   let vertex=value;
+   if(corners){
+    // Cleanup indices refer to the unfiltered triangles. Read by original
+    // corner, even when an earlier triangle has been removed.
+    const u=corners.readFloatLE(k*8),v=corners.readFloatLE(k*8+4);
+    if(!Number.isFinite(u)||!Number.isFinite(v))throw Error('Invalid corner UV '+name);
+    const key=value+':'+u+':'+v;
+    vertex=remap.get(key);
+    if(vertex===undefined){
+     vertex=remap.size;remap.set(key,vertex);
+     vertices.copy(split,vertex*32,value*32,value*32+24);
+     corners.copy(split,vertex*32+24,k*8,k*8+8);
+    }
+   }
+   indices.writeUInt32LE(vertex,destOffset);destOffset+=4;
   }
  }
  if(!indices.length)throw Error('Empty mesh after cleanup '+name);
- return {vertices,indices,bounds};
+ return {vertices:split?split.subarray(0,remap.size*32):vertices,indices,bounds};
 }
 // Reuse the two geometry factories and per-biome palette at build time.
 const yardModule={exports:{}};
@@ -126,8 +150,9 @@ async function make(plan) {
   const id=textures.length;textures.push({width:info.width,height:info.height,data:rgba});ids.set(key,id);return id;
  }
  for(let slot=0;slot<20;slot++) {
-  const a=plan.pack.assets[slot],file=a.textureSet===undefined?plan.base:plan.sets[a.textureSet];
-  const mesh=geometry(data,a.lods[0],a.geometryCleanup?.removedTriangles?.[0],`${plan.key}:${slot}`);
+  const a=plan.pack.assets[slot],{color:file,corners}=plan.materials[slot];
+  const mesh=geometry(data,a.lods[0],a.geometryCleanup?.removedTriangles?.[0],plan.key+':'+slot,
+                      corners&&fs.readFileSync(corners));
   meshes.push({name:`prop:${slot}`,textureId:await texture(file),...mesh});
  }
  const textureId=await texture(plan.ground,true);

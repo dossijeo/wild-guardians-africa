@@ -134,6 +134,16 @@ SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShader
     return wild::shaders::create(gpu, module, entry,
                                  stage, uniforms, samplers, storageBuffers);
 }
+bool readSection(std::ifstream &file, uint8_t *dst, size_t bytes, const std::atomic_bool *cancelled) {
+    while (bytes) {
+        if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
+        const size_t count = std::min<size_t>(1024 * 1024, bytes);
+        if (!file.read(reinterpret_cast<char *>(dst), std::streamsize(count))) return false;
+        dst += count;
+        bytes -= count;
+    }
+    return true;
+}
 bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, size_t maximum,
                const std::atomic_bool *cancelled) {
     LoadReadScope timing(path);
@@ -146,13 +156,7 @@ bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, siz
     f.seekg(0);
     if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
     out.resize(static_cast<size_t>(len));
-    for (size_t offset = 0; offset < out.size();) {
-        if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
-        const size_t count = std::min<size_t>(1024 * 1024, out.size() - offset);
-        if (!f.read(reinterpret_cast<char *>(out.data() + offset), std::streamsize(count))) return false;
-        offset += count;
-    }
-    return true;
+    return readSection(f, out.data(), out.size(), cancelled);
 }
 // Plan a single upload without duplicating all pixels and geometry on the heap.
 // D3D12 can copy RGBA8 rows directly from 512-byte offsets with 256-byte pitch.
@@ -314,8 +318,21 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
                std::vector<Mesh> &meshes, std::vector<Texture> &textures,
                std::unordered_map<std::string, size_t> &byName, std::vector<uint8_t> &verts,
                std::vector<uint8_t> &inds, const std::atomic_bool *cancelled) {
-    std::vector<uint8_t> data;
-    if (!readBytes(path, data, 256 * 1024 * 1024, cancelled) || data.size() < 24)
+    // The WGL directory is small. Read each image into its final staging
+    // span instead of keeping a second copy of every atlas in the package.
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    const auto fileSize = input.tellg();
+    if (fileSize < 24 || fileSize > 256 * 1024 * 1024)
+        return SDL_SetError("Invalid WGL package size");
+    const auto size = uint64_t(fileSize);
+    auto readAt = [&](uint32_t offset, std::vector<uint8_t> &out, size_t start, size_t bytes) {
+        LoadReadScope timing(path);
+        if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
+        out.resize(start + bytes);
+        return input.seekg(offset) && readSection(input, out.data() + start, bytes, cancelled);
+    };
+    std::vector<uint8_t> data, sourceIndices;
+    if (!readAt(0, data, 0, 24))
         return SDL_SetError("No se pudo leer recurso WGL del mundo");
     const auto file = packs / (path.stem().u8string() + ".wvg");
     std::ifstream baked(file, std::ios::binary | std::ios::ate);
@@ -327,12 +344,14 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
                (uint32_t(data[p + 3]) << 24);
     };
-    if (std::memcmp(data.data(), "WGL1", 4) || u32(4) != 1 || u32(16) != data.size())
+    if (std::memcmp(data.data(), "WGL1", 4) || u32(4) != 1 || u32(16) != size)
         return SDL_SetError("Cabecera WGL del mundo inválida");
     Uint32 count = u32(8), texCount = u32(12);
     uint64_t header = 24ull + uint64_t(count) * 96 + uint64_t(texCount) * 16;
-    if (count > 2000 || texCount > 256 || header > data.size() || textures.size() + texCount > 512)
+    if (count > 2000 || texCount > 256 || header > size || textures.size() + texCount > 512)
         return SDL_SetError("Índice WGL demasiado grande");
+    if (!readAt(24, data, 24, size_t(header) - 24))
+        return SDL_SetError("Truncated WGL directory");
     size_t textureBase = textures.size();
     for (Uint32 i = 0; i < texCount; i++) {
         size_t at = 24 + size_t(count) * 96 + size_t(i) * 16;
@@ -341,9 +360,10 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         t.h = u32(at + 4);
         Uint32 offset = u32(at + 8), bytes = u32(at + 12);
         if (!t.w || !t.h || t.w > 2048 || t.h > 2048 || uint64_t(t.w) * t.h * 4 != bytes || offset < header ||
-            uint64_t(offset) + bytes > data.size())
+            uint64_t(offset) + bytes > size)
             return SDL_SetError("Textura WGL inválida");
-        t.pixels.assign(data.begin() + offset, data.begin() + offset + bytes);
+        if (!readAt(offset, t.pixels, 0, bytes))
+            return SDL_SetError("Truncated WGL texture");
         textures.push_back(std::move(t));
     }
     for (Uint32 i = 0; i < count; i++) {
@@ -359,16 +379,18 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         m.icount = u32(at + 56);
         if (tid >= texCount || !m.vcount || m.vcount > 2000000 || !m.icount || m.icount % 3 ||
             m.icount > 6000000 || vo < header || io < header ||
-            uint64_t(vo) + uint64_t(m.vcount) * 32 > data.size() ||
-            uint64_t(io) + uint64_t(m.icount) * 4 > data.size() || byName.count(m.name))
+            uint64_t(vo) + uint64_t(m.vcount) * 32 > size ||
+            uint64_t(io) + uint64_t(m.icount) * 4 > size || byName.count(m.name))
             return SDL_SetError("Malla WGL inválida o duplicada");
         if (verts.size() + uint64_t(m.vcount) * 32 > UINT32_MAX)
             return SDL_SetError("Geometría WGL demasiado grande");
         m.texture = Uint32(textureBase + tid);
         m.voffset = Uint32(verts.size());
         m.ioffset = Uint32(inds.size());
-        verts.insert(verts.end(), data.begin() + vo, data.begin() + vo + size_t(m.vcount) * 32);
-        const auto id = world_pack::sourceId(data.data()+vo, m.vcount, data.data()+io, m.icount);
+        if (!readAt(vo, verts, m.voffset, size_t(m.vcount) * 32) ||
+            !readAt(io, sourceIndices, 0, size_t(m.icount) * 4))
+            return SDL_SetError("Truncated WGL mesh");
+        const auto id = world_pack::sourceId(verts.data() + m.voffset, m.vcount, sourceIndices.data(), m.icount);
         try {
             m.source = reader.directory(m.vcount, m.icount, id);
             m.source.path = file;

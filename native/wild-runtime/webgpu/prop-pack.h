@@ -135,11 +135,12 @@ inline bool namedPack(const uint8_t *data, size_t bytes, const std::vector<std::
     return namedPackImpl(data, bytes, names, meshes, textures, false);
 }
 inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &meshes,
-                     std::vector<PropTexture> &textures) {
+                     std::vector<PropTexture> &textures, unsigned first = 0, unsigned count = 20) {
+    if (first >= 20 || !count || count > 20 - first) return false;
     try {
         std::vector<std::string> names;
-        names.reserve(20);
-        for (int i = 0; i < 20; i++)
+        names.reserve(count);
+        for (unsigned i = first; i < first + count; i++)
             names.push_back("prop:" + std::to_string(i));
         return namedPackImpl(data, bytes, names, meshes, textures, true);
     } catch (...) {

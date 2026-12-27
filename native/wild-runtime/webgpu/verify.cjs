@@ -18,7 +18,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^(?:site-[01]-[0-5]-[0-4]\.json|full-(?:biome[0-5]|culture[0-4])\.rgba)$/.test(name) || /^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs','fresh-site.mjs','selector.wgu', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'prop-stream.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs','fresh-site.mjs','selector.wgu', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));

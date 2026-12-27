@@ -335,6 +335,8 @@ struct Screen {
         defenseDirty = true;
         return true;
     }
+    std::vector<float> propRows;
+    unsigned nextProp = 0;
     bool propsReady = false;
     wild::webgpu::WaterPass water;
     bool waterReady = false;
@@ -679,23 +681,48 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
 }
 EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     if (!screen || !screen->terrainReady || screen->placementReady || screen->propsReady || !upload ||
-        screen->biome != biome || !count || count > 65536)
+        screen->biome != biome || count > 65536 || (count != 0) != (screen->nextProp == 0))
         return 0;
     auto data = std::move(upload);
     auto instanceBytes = count * 7 * sizeof(float);
-    if (bytes <= instanceBytes)
+    if (bytes < instanceBytes + 24)
         return 0;
+    const auto *pack = data.get() + instanceBytes;
+    uint32_t slots = 0;
+    std::memcpy(&slots, pack + 8, sizeof(slots));
     std::vector<wild::webgpu::PropMesh> meshes;
     std::vector<wild::webgpu::PropTexture> textures;
-    if (!wild::webgpu::propPack(data.get() + instanceBytes, bytes - instanceBytes, meshes, textures))
+    if (!wild::webgpu::propPack(pack, bytes - instanceBytes, meshes, textures, screen->nextProp, slots))
         return 0;
+    // The placement arrives once. Group rows by global mesh slot and retain
+    // their original order within each draw. Each page uses local slot IDs.
+    auto &rows = screen->propRows;
+    if (count) {
+        rows.resize(size_t(count) * 7);
+        std::memcpy(rows.data(), data.get(), instanceBytes);
+    }
+    const auto end = screen->nextProp + slots;
+    std::vector<float> page;
+    page.reserve(rows.size());
+    for (size_t i = 0; i < rows.size(); i += 7) {
+        const float slot = rows[i+6];
+        if (!std::isfinite(slot) || slot < 0 || slot >= 20 || std::floor(slot) != slot) return 0;
+        if (slot < screen->nextProp || slot >= end) continue;
+        page.insert(page.end(), rows.data() + i, rows.data() + i + 7);
+        page.back() -= screen->nextProp;
+    }
     const auto &sky = screen->sky;
     const auto &terrain = screen->terrain;
-    screen->propsReady = screen->objects.append(screen->device, screen->format, propVertex, propFragment,
-                                                sky.dayView(), sky.nightView(), sky.skySampler(),
-                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
-                                                textures, reinterpret_cast<const float *>(data.get()), count);
-    return screen->propsReady;
+    if (!page.empty() && !screen->objects.append(screen->device, screen->format, propVertex, propFragment,
+                                               sky.dayView(), sky.nightView(), sky.skySampler(),
+                                               terrain.shadowView(), terrain.shadowSampler(), meshes,
+                                               textures, page.data(), unsigned(page.size()/7)))
+        return 0;
+    screen->nextProp = end;
+    if (end < 20) return 1;
+    std::vector<float>().swap(rows);
+    screen->propsReady = true;
+    return 2;
 }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
     if (!screen || !screen->terrainReady || !size || size > 8 * 1024 * 1024)

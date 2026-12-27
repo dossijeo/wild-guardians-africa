@@ -78,6 +78,8 @@ if(BUILD_TESTING)
     target_link_options(wild-world-geometry-pack-test PRIVATE -static)
   endif()
   add_test(NAME wild-world-geometry-pack-test COMMAND wild-world-geometry-pack-test)
+  add_test(NAME wild-world-detail-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/world-detail-test.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/world")
   foreach(control IN ITEMS world-controls hiring-instruction)
     add_executable(wild-${control}-test ${control}-test.cpp)
     target_compile_features(wild-${control}-test PRIVATE cxx_std_17)

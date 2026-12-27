@@ -15,4 +15,18 @@ fs.writeFileSync(dest, data.subarray(offset, offset + bytes));
 // grass geometry. Images stay byte-identical to their desktop counterparts.
 const props = entries.filter(m => m.name.startsWith('prop:'));
 if (props.length !== 20) throw Error('Missing biome props');
-fs.writeFileSync(propDest, subset(props));
+// Emit consecutive slots together. A complete atlas and its geometry fit
+// one staging reservation, irrespective of how many other atlases are used.
+const fd = fs.openSync(propDest, 'w');
+try {
+  for (let first = 0; first < props.length;) {
+    let last = first + 1;
+    while (last < props.length && props[last].texture === props[first].texture) ++last;
+    const page = subset(props.slice(first, last));
+    if (page.length > 46 * 1024 * 1024) throw Error('Object page exceeds upload budget');
+    fs.writeFileSync(fd, page);
+    first = last;
+  }
+} finally {
+  fs.closeSync(fd);
+}

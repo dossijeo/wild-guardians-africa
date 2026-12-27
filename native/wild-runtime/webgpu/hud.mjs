@@ -1,3 +1,4 @@
+import {uploadProps} from './prop-stream.mjs';
 import {placementStream} from './placement-stream.mjs';
 import {guideAudio} from './guide-audio.mjs';
 import {actorStream} from './actor-stream.mjs';
@@ -112,18 +113,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       propsRequested = true;
       if (!props.length) return true;
       const response = await fetch(new URL('./props' + biome + '.wgl', import.meta.url));
-      if (!response.ok) throw Error('Objects HTTP ' + response.status);
-      const n = Number(response.headers.get('Content-Length'));
-      const limit = 48 * 1024 * 1024 - props.byteLength;
-      if (n > limit) throw Error('Oversized object package');
-      const data = await response.arrayBuffer();
-      if (closed) return false;
-      if (!data.byteLength || data.byteLength > limit) throw Error('Invalid object package');
-      const base = module._wildReserve(data.byteLength + props.byteLength);
-      if (!base) throw Error('Cannot reserve object staging');
-      module.HEAPU8.set(new Uint8Array(props.buffer, props.byteOffset, props.byteLength), base);
-      module.HEAPU8.set(new Uint8Array(data), base + props.byteLength);
-      if (!module._wildProps(biome, props.length / 7)) throw Error('Object initialization failed');
+      if (!await uploadProps(response, module, biome, props, () => closed)) return false;
       refresh();
       return true;
     },
