@@ -198,7 +198,7 @@ function openMenu(
       loading = null;
     }
     try {
-      const ptr = module._wildSlotInput(events.indexOf(kind), x, y);
+      const ptr = module._wildSlotInput(events.indexOf(kind), x, y, canvas.width, canvas.height);
       if (ptr) {
         const command = JSON.parse(module.UTF8ToString(ptr));
         if (home) {

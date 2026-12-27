@@ -1,7 +1,16 @@
 #include "wild-menu.h"
 struct MenuInspection {
     using Control = WildMenu::Control;
-    static auto layout(const WildMenu &menu) { return menu.layout(); }
+    static auto layout(const WildMenu &menu) {
+        auto items = menu.layout();
+        for (auto &c : items) {
+            c.x *= menu.space.scale;
+            c.y *= menu.space.scale;
+            c.w *= menu.space.scale;
+            c.h *= menu.space.scale;
+        }
+        return items;
+    }
     static int selection(const WildMenu &menu, bool biome) {
         return biome ? menu.galleryBiome : menu.galleryCulture;
     }
@@ -294,8 +303,9 @@ static void menuFlows() {
 }
 
 static void geometry() {
-    const std::pair<int, int> sizes[] = {{1280, 800}, {740, 360}, {390, 844}};
-    const char *pages[] = {"continue", "delete",  "options", "light", "library", "credits", "cinema",
+    const std::pair<int, int> sizes[] = {{1280, 800}, {740, 360}, {390, 844}, {2424, 1080},
+                                         {1920, 1080}, {3840, 2160}, {1024, 768}};
+    const char *pages[] = {"home", "continue", "delete",  "options", "light", "library", "credits", "cinema",
                            "preview",  "summary", "error",   "help",  "exit",    "biome",   "culture"};
     for (const auto size : sizes) {
         for (bool english : {false, true}) {
@@ -351,7 +361,27 @@ static void geometry() {
     }
 }
 
+static void sharedButtons() {
+    for (auto [w, h] : {std::pair{1280, 720}, {1920, 1080}, {2424, 1080}, {3840, 2160}}) {
+        for (bool compact : {false, true}) {
+            WildMenu menu;
+            menu.compactHome = compact;
+            menu.resize(w, h);
+            const auto start = control(menu, "new");
+            const auto resume = control(menu, "continue");
+            check(std::abs(start.h / h - .118f) < .001f, "shared button proportion");
+            check(std::abs(resume.y - start.y) >= start.h, "home targets separate");
+            touch(menu, "new", w, h);
+            check(compact ? menu.action == "new" : menu.screen == "biome", "new game responds at physical center");
+            menu.show("culture", "culture0");
+            click(menu, "next");
+            check(menu.action == "start", "culture confirmation responds at physical center");
+        }
+    }
+}
+
 int main() {
+    sharedButtons();
     originalInteractions();
     menuFlows();
     geometry();

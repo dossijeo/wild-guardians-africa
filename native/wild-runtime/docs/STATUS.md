@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**255 · Menú y cámara táctil compartidos.** La presentación C++ usa una escala común para el dibujo y la entrada del menú. Mantiene la resolución del mundo. Un dedo gira e inclina la cámara y dos dedos desplazan y acercan la vista alrededor del punto medio. WebGPU actualiza también las dimensiones al recibir entrada entre el cambio de tamaño y el siguiente cuadro. El aumento de los botones del HUD de partida queda pendiente.
+
+La recogida de cajas conserva la fase del paso durante la elevación y la frenada. Los cuatro perfiles anticipan el apoyo a partir de la misma cadencia de transporte. En movimiento reducido el testigo de una acción del guardián usa la misma selección y solo dirige los ojos. Se capturaron 88 vistas laterales con frenada a los 220 ms. La hierba limita la revisión de los pies. Queda una segunda flexión al parar antes, a los 120 ms.
+
+Pasaron 20 pruebas nativas y 82 de soporte web. Las 36 imágenes D3D12 de seis biomas coinciden con 254 y con el paquete WRS. En 360 cuadros de órbita el p99 fue de 1,49 ms y el máximo de 26,23 ms. En la noche 8 a 5× y 720p, 599 intervalos dieron un p99 de 39,24 ms y un máximo de 42,77 ms.
+
+Edge 159 sobre NVIDIA Turing alcanzó el día 9 y reabrió la partida con BC7 y con RGBA. Se comprobó el tutorial en español e inglés, el selector, la cancelación del borrado y la restauración exacta al importar. La distribución web de 293 archivos completó dos arranques y cierres. Se probó el salto de la apertura, el descenso desde el cielo y la continuación sin volver a cargar el vídeo.
+
 **254 · Selección del terreno por sectores.** SDL_GPU y WebGPU comparten en C++ los límites de los sectores y la decisión de cuáles quedan fuera de cámara. WebGPU agrupa tramos consecutivos, reutiliza el lote de dibujo y limpia los comandos sobrantes antes de dibujar. El shader HLSL sigue eligiendo el detalle de cada malla. La versión web conserva la geometría descargada en memoria.
 
 En una partida de 23 sectores, el selector de terreno de WebGPU evaluó 761 de 1741 grupos de triángulos en la vista inicial y 1059 al girar 180°. Al volver recuperó la imagen sin volver a grabar el lote. La vista inicial necesitó tres despachos de cómputo más por cuadro. Esta prueba mide el trabajo del selector, sin demostrar una mejora de FPS. Coincidieron con el lote 253 las diez capturas comparadas de Edge con BC7 y las 36 imágenes D3D12 de seis biomas.

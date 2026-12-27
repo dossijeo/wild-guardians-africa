@@ -192,7 +192,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     }
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
-    if ((p.step.halt != Step::none || p.step.redirect.to != Step::none) &&
+    if (((p.step.halt != Step::none && p.step.halt != Step::box) || p.step.redirect.to != Step::none) &&
         (travelling(from) || from == Step::rest || from == Step::watch) &&
         (travelling(to) || to == Step::rest || to == Step::watch) &&
         p.step.age >= 0 && p.step.age < activeStep(p.step,from)) {
@@ -247,7 +247,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
               a.time + rate*(stepDuration(source,to) - .035f - age), age, weight};
 }
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
-    if (a.step.from == Step::none) return;
+    if (a.step.from == Step::none || a.clip=="carry") return;
     const bool returning = a.step.redirect.to != Step::none && p.step.redirect.to != Step::none &&
                            p.step.age < redirectHome;
     const float start = p.clip == a.clip || returning ? p.step.age :
@@ -295,8 +295,24 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     if(dx*dx+dz*dz>1.f)return;
     projectStep(a,p,span);
     if (pathLook) followPath(a,p,span,dx*dx+dz*dz);
+    // A delivery can interrupt the first stride out of a queue. The box
+    // route has no stop redirect, so retain its interrupted clocks here.
+    if (a.clip=="idle" || (a.clip!="carry" && a.step.from==Step::box)) {
+        const bool leaving = p.clip=="carry" && p.step.from==Step::box &&
+                             p.load.planted>0 && p.load.planted<1;
+        if (leaving || (p.step.halt==Step::box &&
+                        ((p.load.release>0 && p.load.release<.34f) || a.step.from==Step::box))) {
+            a.step.halt = Step::box;
+            a.step.haltAge = leaving ? p.step.phase : p.step.haltAge;
+            a.step.haltTarget = leaving ? p.step.target : p.step.haltTarget;
+            a.load.rise = p.load.rise;
+        }
+    }
     if(span==0){
-        if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0)a.load=p.load;
+        if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0) {
+            a.load=p.load;
+            if (a.clip=="carry" && p.step.from==Step::box) a.step=p.step;
+        }
         return;
     }
     if(a.clip=="harvest" && p.clip=="harvest"){
@@ -314,6 +330,19 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         float start=pickup?1.f:p.load.planted;
         a.load.planted=std::clamp(start+(still?span/.20f:-span/.17f),0.f,1.f);
         a.load.rise=std::min(1.f,(pickup?0.f:p.load.rise)+span/.18f);
+        // Keep a single stride anchor through the transfer. Re-evaluating
+        // the nearest gait frame while holding the crate skips whole keys.
+        if (p.clip=="carry" && p.step.from==Step::box && start>0 && start<1) {
+            a.step=p.step;
+        } else if (start==0.f && still && span<=.125f) {
+            // At a closed gate the gait clock freezes. Traverse the same
+            // path backwards from that exact subframe to the standing hold.
+            a.step={Step::box,1.f,p.time,0,0};
+        } else if (start==1.f && !still && span<=.125f) {
+            // Loaded strides advance at 1.5 clip seconds per second for all ages.
+            const float phase=a.time+1.5f*(.129f-span);
+            a.step={Step::box,pickup?0.f:p.load.rise,phase,0,0};
+        }
     }else if(a.clip=="idle"){
         if(p.clip=="carry"){
             a.load.release=std::min(1.f,span/.35f);

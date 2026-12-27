@@ -109,13 +109,15 @@ class WorldControls {
             return;
         }
         if (touchCount() == 1) {
-            pan(x - touches[i].x, y - touches[i].y);
+            traveling = false;
+            wild::touchOrbit(camera, x - touches[i].x, y - touches[i].y, height);
         } else {
             int j = 1 - i;
             float ox = touches[i].x - touches[j].x, oy = touches[i].y - touches[j].y;
             float nx = x - touches[j].x, ny = y - touches[j].y;
             if (x != touches[i].x || y != touches[i].y) traveling = false;
-            wild::pinchCamera(camera, homeX, homeZ, ox, oy, nx, ny);
+            wild::pinchCamera(camera, homeX, homeZ, width, height, touches[j].x, touches[j].y,
+                              ox, oy, nx, ny);
         }
         touches[i].x = x;
         touches[i].y = y;

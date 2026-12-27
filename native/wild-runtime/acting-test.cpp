@@ -1223,6 +1223,71 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                       "Last idle blend lost at restart");
         }
     }
+    // A gate closes on a fractional gait key. Preserve it both at the
+    // start of braking and when another publication repeats the same tick.
+    {
+        WorldActor moving;
+        moving.model=model;
+        moving.faceTraits=3;
+        moving.clip="carry";
+        moving.time=1.114f;
+        moving.load.carry=true;
+        auto stopped=moving;
+        projectWorkerTransition(stopped,{moving},.04f);
+        check(stopped.step.from==Step::box && stopped.load.planted>0,"Lost gate anchor");
+        auto repeat=moving;
+        projectWorkerTransition(repeat,{stopped},0.f);
+        check(repeat.step.from==Step::box && repeat.step.target==stopped.step.target &&
+              repeat.load.planted==stopped.load.planted,"Paused crate changed pose");
+        interpolateLoad(moving,stopped,1.f);
+        wild::actors::Sample held;
+        check(wild::actors::sample(data,moving,held,&shared) &&
+              wild::actors::sample(data,stopped,sample,&shared) &&
+              held.lowerA==sample.lowerA && held.lowerB==sample.lowerB &&
+              std::abs(held.fraction-sample.fraction)<.0001f,"Jump on gate closure");
+    }
+    // Interrupt a launch from a queue during each part of the transfer.
+    for (float span : {.04f,.05f,.08f}) {
+        WorldActor queued;
+        queued.model=model;
+        queued.faceTraits=3;
+        queued.clip="carry";
+        queued.load.carry=true;
+        queued.load.planted=1;
+        queued.time=2.74f;
+        for (int n=1; n*span<.17f; ++n) {
+            WorldActor step;
+            step.model=model;
+            step.faceTraits=3;
+            step.clip="carry";
+            step.x=1.08f*n*span;
+            step.time=std::fmod(2.74f+n*span*1.5f,2.875f);
+            projectWorkerTransition(step,{queued},span);
+            check(step.step.from==Step::box, "Lost stride through crate lift");
+            if (n==1)
+                check(std::abs(step.step.target-(step.time+1.5f*(.129f-span)))<.00001f,
+                      "Loaded stride must anticipate the same cadence for all ages");
+            wild::actors::Sample held;
+            check(wild::actors::sample(data,step,held,&shared),"Missing launch");
+            for (auto next : {"idle","walk","run","carry"}) {
+                WorldActor out;
+                out.model=model;
+                out.faceTraits=3;
+                out.clip=next;
+                if (out.clip=="carry") {
+                    out.time=step.time;
+                    out.x=step.x;
+                }
+                projectWorkerTransition(out,{step},.04f);
+                interpolateLoad(step,out,1.f);
+                interpolateStep(step,out,1.f);
+                check(wild::actors::sample(data,out,sample,&shared),"Missing interrupted lift");
+                check(sample.lowerA==held.lowerA && sample.lowerB==held.lowerB &&
+                      std::abs(sample.fraction-held.fraction)<.0001f,"Jump leaving crate launch");
+            }
+            queued=step;
+        }
+    }
     // A future asset with real recovery motion must keep the original palette.
     CratePoses changed;
     std::vector<float> scratch;

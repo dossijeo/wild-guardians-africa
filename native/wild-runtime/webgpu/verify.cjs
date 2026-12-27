@@ -79,8 +79,8 @@ async function selectSite({en, random}) {
         menu.resize(390,844);
         await show('cultsmall');
         menu.resize(1280,720);
-        await wait();
-        await key({x:1000,y:109});
+        // Hit-test before the resized menu's first redraw.
+        await key({x:1136,y:106});
         await window.waitArt('full-culture0');
         await show('portraitzoom');
         await key(['Escape','Enter']);
@@ -458,7 +458,7 @@ async function resumeSaved(slotId) {
   const draw=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   await draw();
   await window.captureGround('slots-en');
-  await window.tutorialKeys({x:825,y:345});
+  await window.tutorialKeys({x:989,y:344});
   await draw();
   await window.captureGround('delete-en');
   await window.tutorialKeys(['Escape']);
@@ -508,9 +508,9 @@ async function eraseSaved(id) {
   const menu=window.openSlots({store,english:false});
   try {
     await menu.ready;
-    await window.tutorialKeys({x:825,y:345});
+    await window.tutorialKeys({x:989,y:344});
     await new Promise(resolve=>setTimeout(resolve,450));
-    await window.tutorialKeys({x:710,y:478});
+    await window.tutorialKeys({x:810,y:588});
     const until=performance.now()+4000;
     while((await store.list()).length){
       if(performance.now()>until)throw Error('Erased summary still visible');
@@ -1373,7 +1373,7 @@ async function run() {
       await page.exposeFunction('importSlot', async text=>{
         const [picker]=await Promise.all([
           page.waitForEvent('filechooser',{timeout:5000}),
-          page.locator('#wild').click({position:{x:705,y:468}})
+          page.locator('#wild').click({position:{x:766,y:569}})
         ]);
         await picker.setFiles({name:'campaign.json',mimeType:'application/json',buffer:Buffer.from(text)});
       });

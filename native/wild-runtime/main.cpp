@@ -1259,8 +1259,13 @@ int main(int argc, char **argv) {
                     fail("smoke-input tamaño lógico");
                     return 1;
                 }
-                const float logicalX = (.55f * width) * float(logicalW) / width;
-                const float logicalY = (.418f * height) * float(logicalH) / height;
+                float x, y;
+                if (!app.wildMenu.controlCenter("new", x, y)) {
+                    fail("smoke-input nueva partida");
+                    return 1;
+                }
+                const float logicalX = x * logicalW;
+                const float logicalY = y * logicalH;
                 input.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
                 input.button.windowID = windowId;
                 input.button.which = 0;
@@ -1290,15 +1295,17 @@ int main(int argc, char **argv) {
                     return 1;
                 }
             } else {
-                // Help's center is specified in physical pixels; SDL touch uses [0,1].
-                const float side = std::min(44.f, std::min(float(width), float(height)) * .12f);
-                const float helpX = float(width) - 12.f - side * .5f, helpY = 12.f + side * .5f;
+                float helpX, helpY;
+                if (!app.wildMenu.controlCenter("help", helpX, helpY)) {
+                    fail("smoke-input ayuda");
+                    return 1;
+                }
                 input.type = SDL_EVENT_FINGER_DOWN;
                 input.tfinger.windowID = windowId;
                 input.tfinger.touchID = 1;
                 input.tfinger.fingerID = 1;
-                input.tfinger.x = helpX / width;
-                input.tfinger.y = helpY / height;
+                input.tfinger.x = helpX;
+                input.tfinger.y = helpY;
                 input.tfinger.pressure = 1;
                 if (!SDL_PushEvent(&input)) {
                     fail("smoke-input toque abajo");

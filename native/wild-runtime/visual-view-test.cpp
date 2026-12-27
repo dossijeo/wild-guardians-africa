@@ -959,6 +959,55 @@ int main() {
                   "Paused exchange transferred to another pair");
             hud.paused=false;
         }
+
+        // Accessibility changes the amplitude, never who can see the summon.
+        prefs.reduced=true;
+        controls.open(frame,game,prefs);
+        grow.erase("exchange");
+        grow.erase("village");
+        grow["gesture"]={{"kind","multiply"},{"at",1300.},
+                         {"origin",{{"x",2},{"z",6},{"y",1}}},
+                         {"contact",{{"x",2},{"z",3},{"y",2}}}};
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,3.14159265,.3,0}),
+                                  J::array({"worker-2","youngFemale","idle",3,3,3.14159265,.2,0})});
+        auto still=[](const WorldActor &p) {
+            return !p.glance && !p.lift && !p.torsoTurn && !p.torsoTilt;
+        };
+        auto unseen=[&](const WorldActor &p) { return still(p) && !p.gazeX && !p.gazeY; };
+        sample(1300.); sample(1300.7);
+        check(unseen(world.actors()[0]) && unseen(world.actors()[1]),"Reduced backwards glance");
+        grow["actors"][1][5]=0;
+        grow["gesture"]["at"]=1302.;
+        sample(1302.); sample(1302.7);
+        const auto observer=world.actors()[1];
+        check(unseen(world.actors()[0]) && still(observer) && observer.gazeY<0 &&
+              observer.gazeX<0,"Reduced observer missed visible summon");
+        hud.paused=true;
+        sample(1302.7);
+        check(still(world.actors()[1]) && world.actors()[1].gazeX==observer.gazeX &&
+              world.actors()[1].gazeY==observer.gazeY,"Paused observer changed target");
+        hud.paused=false;
+        hud.speed=5;
+        grow["gesture"]["at"]=1306.;
+        sample(1306.); sample(1306.7);
+        check(unseen(world.actors()[0]) && unseen(world.actors()[1]),"Fast summon glance");
+        hud.speed=1;
+        prefs.reduced=false;
+        controls.open(frame,game,prefs);
+
+        // Loading another campaign with the same worker ids and an earlier
+        // clock must not inherit the previous observer or the refractory time.
+        check(pub.close(2) && pub.begin(3),"New campaign with a summon");
+        grow["actors"][0][5]=0;
+        grow["actors"][1][5]=3.14159265;
+        grow["gesture"]["at"]=1303.;
+        for (int n=0;n<2;++n) {
+            grow["elapsed"]=1303.+n*.7;
+            check(pub.publish(3,n+1,grow.dump()) &&
+                  world.projectPublished(game,frame,controls,pub,pub.read(3),3),"Reload summon");
+            world.interpolatePublished(frame,1);
+        }
+        check(world.actors()[0].lift<0 && unseen(world.actors()[1]),"Stale observer after reload");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

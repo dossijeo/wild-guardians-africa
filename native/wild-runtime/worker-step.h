@@ -257,6 +257,11 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         }
     }
     const auto hold = poses.rise + CratePoses::riseSteps * CratePoses::loaded;
+    if (from==Step::box && poses.carryEnd && cue.halt==Step::box) {
+        const float progress = (cue.age-.012f)/(.30f*(settle-.012f));
+        if (progress < 1)
+            return poses.interruptedLift(a,cue.phase,cue.planted,cue.age/.012f,std::max(0.f,progress));
+    }
     if (!restart && cue.age < .012f) {
         if (from == Step::box && cue.planted > 0)
             return {start, hold, CratePoses::ease(cue.planted)};

@@ -251,9 +251,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (held.second) {
       const other = primary ? held.second : held;
       hud.camera(4, (e.clientX - other.x) * sx, (e.clientY - other.y) * sy,
-                 (from.x - other.x) * sx, (from.y - other.y) * sy);
+                 (from.x - other.x) * sx, (from.y - other.y) * sy,
+                 (other.x - r.left) * sx, (other.y - r.top) * sy);
     } else {
-      hud.camera(held.orbit ? 2 : 1, dx * sx, dy * sy);
+      hud.camera(held.touch ? 6 : held.orbit ? 2 : 1, dx * sx, dy * sy);
     }
     from.x = e.clientX;
     from.y = e.clientY;

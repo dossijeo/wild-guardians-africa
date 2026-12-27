@@ -1,5 +1,6 @@
 #pragma once
 #include "world-frame.h"
+#include "world-scene.h"
 #include <algorithm>
 #include <cmath>
 namespace wild {
@@ -15,20 +16,36 @@ inline void orbitCamera(WorldCamera &camera, float dx, float dy) {
 inline void zoomCamera(WorldCamera &camera, float delta) {
     camera.distance = std::clamp(camera.distance * std::exp(-delta * .12f), 4.f, 65.f);
 }
-inline void pinchCamera(WorldCamera &camera, float homeX, float homeZ, float ox, float oy, float nx,
-                        float ny) {
-    constexpr float pi = 3.14159265358979323846f;
-    float oldDist = std::hypot(ox, oy), newDist = std::hypot(nx, ny);
-    panCamera(camera, homeX, homeZ, (nx - ox) * .5f, (ny - oy) * .5f);
-    if (oldDist > 4 && newDist > 4) {
-        camera.distance = std::clamp(camera.distance * oldDist / newDist, 4.f, 65.f);
-        float da = std::atan2(ny, nx) - std::atan2(oy, ox);
-        while (da > pi)
-            da -= 2 * pi;
-        while (da < -pi)
-            da += 2 * pi;
-        camera.yaw -= da;
-    }
+inline void touchOrbit(WorldCamera &camera, float dx, float dy, int height) {
+    if (height <= 0) return;
+    const float gain = 3.f / height;
+    camera.yaw += dx * gain;
+    camera.pitch = std::clamp(camera.pitch - dy * gain, .101f, 1.5058f);
+}
+
+// Anchor the pinch midpoint on the horizontal plane through the camera target.
+// The same 40-degree FOV and axes as pickWorldGround, without marching the mesh.
+inline void pinchCamera(WorldCamera &camera, float homeX, float homeZ, int width, int height,
+                        float otherX, float otherY, float ox, float oy, float nx, float ny) {
+    if (width <= 0 || height <= 0 || !std::isfinite(otherX) || !std::isfinite(otherY)) return;
+    const float oldDist = std::hypot(ox, oy), newDist = std::hypot(nx, ny);
+    const float distance = camera.distance;
+    if (std::min(oldDist, newDist) > height * .01f)
+        camera.distance = std::clamp(distance * oldDist / newDist, 4.f, 65.f);
+    const float tanHalfFov = std::tan(worldHalfFov);
+    const float pitch = std::clamp(camera.pitch, .08f, 1.48f);
+    const float sp = std::sin(pitch), cp = std::cos(pitch);
+    const float y0 = (height - 2 * otherY - oy) * tanHalfFov / height;
+    const float y1 = (height - 2 * otherY - ny) * tanHalfFov / height;
+    const float x0 = (2 * otherX + ox - width) * tanHalfFov / height;
+    const float x1 = (2 * otherX + nx - width) * tanHalfFov / height;
+    // Near the horizon a ray may miss the plane. Keep motion finite there.
+    const float a = distance / std::max(.25f, sp - y0 * cp);
+    const float b = camera.distance / std::max(.25f, sp - y1 * cp);
+    const float right = (a * x0 - b * x1) * sp, back = b * y1 - a * y0;
+    const float c = std::cos(camera.yaw), s = std::sin(camera.yaw);
+    camera.x = std::clamp(camera.x + c * right + s * back, homeX - 48, homeX + 48);
+    camera.z = std::clamp(camera.z - s * right + c * back, homeZ - 48, homeZ + 48);
 }
 template <class Height> bool liftCamera(WorldCamera &camera, Height heightAt) {
     float vertical = camera.distance * std::sin(camera.pitch),

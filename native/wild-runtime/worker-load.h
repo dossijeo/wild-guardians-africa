@@ -227,13 +227,54 @@ struct CratePoses {
         normal.mix += (side - normal.mix) * ease((1 - release) / (1 - settle));
         return normal;
     }
+    Sample carryPhase(float phase) const noexcept {
+        const double t = phase >= 0 && std::isfinite(phase) ?
+                         (phase >= 2.875f ? std::fmod(double(phase), 2.875) : phase) : 0.;
+        const unsigned i = std::min(86u, unsigned(t*30));
+        const double end = i == 86 ? carryEnd : (i+1)/30.;
+        const float u = std::min(1.f, float((t - i/30.) / (end - i/30.)));
+        return {carryBase+i*loaded,carryBase+(i+1)*loaded,u};
+    }
+    static Sample pair(unsigned first, unsigned step, unsigned count, float t) noexcept {
+        const auto part = std::min(count - 1, unsigned(t));
+        return Sample{first + part * step, first + (part + 1) * step, t - part};
+    }
+    // Three spans share exact endpoints. Resolve the lift subframe,
+    // pass through one stride key, then recover the live gait subframe.
+    Sample launchPose(float planted, float step, float clock, float start, float target) const noexcept {
+        constexpr float bend = .052f, launch = .129f;
+        const float t = .17f*(1.f-planted);
+        const unsigned key = unsigned(riseSteps * ease(start+bend/.18f)+.5f);
+        if (t < bend)
+            return pair(rise, loaded, riseSteps, step+(float(key)-step)*ease(t/bend));
+        const auto anchor = carryPhase(target);
+        const unsigned frame = anchor.mix < .5f ? anchor.a : anchor.b;
+        if (t < launch)
+            return {rise + key*loaded,frame,ease((t-bend)/(launch-bend))};
+        const unsigned index = (frame-carryBase)/loaded;
+        const float phase = index == 87 ? float(carryEnd) : index/30.f;
+        const float tail = (t-launch)/(.17f-launch);
+        const float offset = std::remainder(clock-phase,2.875f);
+        const float time = phase+offset*tail;
+        return carryPhase(time<0 ? time+2.875f : time);
+    }
+    Sample interruptedLift(const WorldActor &a, float clock, float planted, float lead, float settle) const noexcept {
+        auto pose = launchPose(planted, riseSteps*ease(a.load.rise), clock, a.step.haltAge, a.step.haltTarget);
+        const unsigned hold = rise + riseSteps * loaded;
+        if (pose.a == hold || pose.b == hold) {
+            pose.mix += (float(pose.b == hold)-pose.mix)*settle;
+            return pose;
+        }
+        const bool right = pose.mix >= .5f;
+        if (lead < 1) {
+            pose.mix += (float(right)-pose.mix)*lead;
+            return pose;
+        }
+        return {right ? pose.b : pose.a, hold, settle};
+    }
     Sample select(const WorldActor &a, Sample normal) const noexcept {
         if (!rest)
             return normal;
-        auto pair = [](unsigned first, unsigned step, unsigned count, float t) {
-            const auto part = std::min(count - 1, unsigned(t));
-            return Sample{first + part * step, first + (part + 1) * step, t - part};
-        };
         if (a.clip == "harvest" && a.load.pickup && a.time > .4f)
             return latePickup(a.time, a.load.lastPhase, normal);
         const auto standing = rise + riseSteps * loaded;
@@ -241,6 +282,8 @@ struct CratePoses {
             float step = riseSteps * ease(a.load.rise);
             if (a.load.planted == 1)
                 return pair(rise, loaded, riseSteps, step);
+            if (carryEnd && a.step.from==WorldActor::Step::box && a.step.phase>=0 && a.step.phase<=1)
+                return launchPose(a.load.planted,step,a.time,a.step.phase,a.step.target);
             const auto frame = normal.mix < .5f ? normal.a : normal.b;
             return {frame, rise + unsigned(step + .5f) * loaded, ease(a.load.planted)};
         }
@@ -251,15 +294,15 @@ struct CratePoses {
                 if (carryEnd) {
                     // Carry_Crate ends on a short interval. Match the live
                     // sampler even on a half-key and at the loop boundary.
-                    const double time = a.load.lastPhase >= 2.875f ? std::fmod(double(a.load.lastPhase), 2.875)
-                                                               : std::max(0.f, a.load.lastPhase);
-                    const unsigned i = std::min(86u, unsigned(time*30));
-                    const double end = i == 86 ? carryEnd : (i+1)/30.;
-                    const float mix = std::min(1.f, float((time - i/30.) / (end - i/30.)));
-                    k = i + unsigned(mix >= .5f);
-                    if (t < crateLead && !a.load.planted)
-                        return {carryBase + i * loaded, carryBase + (i+1) * loaded,
-                                mix + (float(mix >= .5f) - mix) * (t / crateLead)};
+                    if (a.step.halt==WorldActor::Step::box)
+                        return interruptedLift(a,a.load.lastPhase,a.load.planted,t/crateLead,crateSettle(t));
+                    auto pose = carryPhase(a.load.lastPhase);
+                    const bool right = pose.mix >= .5f;
+                    k = ((right ? pose.b : pose.a)-carryBase)/loaded;
+                    if (t < crateLead && !a.load.planted) {
+                        pose.mix += (float(right)-pose.mix)*(t/crateLead);
+                        return pose;
+                    }
                 }
                 const float planted = ease(a.load.planted);
                 return {carryBase + k * loaded, standing, planted + (1 - planted) * crateSettle(t)};

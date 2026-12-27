@@ -244,6 +244,9 @@ test('camera moves never place a building, including a return to the start', () 
   emit('pointerdown', 210, 2);
   emit('pointermove', 260, 2);
   emit('pointerup', 260, 2);
+  emit('pointerdown', 180, 0, 1, 'touch');
+  emit('pointermove', 220, 0, 1, 'touch');
+  emit('pointerup', 220, 0, 1, 'touch');
   emit('pointerdown', 160, 0, 1, 'touch');
   emit('pointerdown', 260, 0, 2, 'touch');
   emit('pointermove', 300, 0, 2, 'touch');
@@ -251,14 +254,14 @@ test('camera moves never place a building, including a return to the start', () 
   emit('pointerup', 160, 0, 1, 'touch');
   f.canvas.emit('wheel', {deltaY: -100});
   f.win.emit('keydown', {key: 'r'});
-  assert.deepEqual(moves, [[1,100,0],[1,-100,0],[2,100,0],[4,280,0,200,0],[3,1],[0,1]]);
+  assert.deepEqual(moves, [[1,100,0],[1,-100,0],[2,100,0],[6,80,0],[4,280,0,200,0,300,170],[3,1],[0,1]]);
   assert.deepEqual(f.sends, []);
   f.input.publish(state());
   f.canvas.emit('wheel', {deltaY: -100});
   f.win.emit('keydown', {key: 'r'});
   f.input.close();
   f.canvas.emit('wheel', {deltaY: -100});
-  assert.equal(moves.length, 6);
+  assert.equal(moves.length, 7);
 });
 
 test('campaign panels pause the clock and a queued command follows exactly one outstanding advance', async () => {

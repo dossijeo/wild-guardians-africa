@@ -97,7 +97,6 @@ class VillageScene {
         const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
         const auto *spirit = agricultural && !after.empty() && after.back().id == "summoned-guardian"
                                  ? &after.back() : nullptr;
-        if (castLook && !h.enabled) nextGlance = started + 3.5;
         // A neighbour can notice an arrival or a completed job, never the request.
         // Keep the point after the flecks expire so the head can settle naturally.
         auto neighbour = [](const WorldActor &a, float dx, float dz, float d) {
@@ -139,7 +138,7 @@ class VillageScene {
         const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
         const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
         const float rangeSq = localLook ? 25.f : 49.f;
-        float best = castLook && h.enabled ? 3.f*rangeSq : rangeSq;
+        float best = castLook ? 3.f*rangeSq : rangeSq;
         size_t observerIndex = after.size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
@@ -184,7 +183,7 @@ class VillageScene {
                     const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
                     const float interest = localLook ? actor.sociability() : actor.curiosity();
                     float score = d/(1.f+.55f*interest);
-                    if (castLook && h.enabled) {
+                    if (castLook) {
                         // The spell originates beside the crop. Only select a
                         // neighbour facing the actual performer, not the crop.
                         if (!spirit || !(d < rangeSq)) continue;
@@ -306,12 +305,18 @@ class VillageScene {
             }
         }
         if (observerIndex < after.size() && spirit) {
-            if (castLook && h.enabled) nextGlance = started + 3.5;
+            if (castLook) nextGlance = started + 3.5;
             auto &p = after[observerIndex];
             const float t = spirit->time;
             const float breath = p.mouth;
             lookAt(p, spirit->x, spirit->z, t, .22f);
-            if (h.enabled && socialEyeHeight(p) > 0) {
+            // Reduced motion still follows a visible summon with the eyes.
+            // Keep the idle jaw, head and shoulders at their authored pose.
+            if (!h.enabled) {
+                p.mouth = breath;
+                p.glance = p.lift = p.torsoTurn = p.torsoTilt = 0;
+            }
+            if (socialEyeHeight(p) > 0) {
                 // Keep the surprised mouth. Share vertical tracking between
                 // the chin and pupils, including casts lower down a slope.
                 const float dx = spirit->x-p.x, dz = spirit->z-p.z;

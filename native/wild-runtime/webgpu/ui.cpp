@@ -181,7 +181,8 @@ struct Screen {
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
 
-    bool moveCamera(int action, float dx, float dy, float oldX, float oldY) {
+    bool moveCamera(int action, float dx, float dy, float oldX, float oldY,
+                    float otherX = 0, float otherY = 0) {
         if (!action) {
             manualCamera.reset();
             manualSequence = 0;
@@ -199,7 +200,11 @@ struct Screen {
         case 2: wild::orbitCamera(cam, dx, dy); break;
         case 3: wild::zoomCamera(cam, dx); break;
         case 5: cam.x = dx; cam.z = dy; break;
-        case 4: wild::pinchCamera(cam, focus[0], focus[2], oldX, oldY, dx, dy); break;
+        case 4:
+            wild::pinchCamera(cam, focus[0], focus[2], drawnWidth, drawnHeight, otherX, otherY,
+                              oldX, oldY, dx, dy);
+            break;
+        case 6: wild::touchOrbit(cam, dx, dy, drawnHeight); break;
         default: return false;
         }
         if (!std::isfinite(cam.yaw) || !std::isfinite(cam.distance) || !std::isfinite(heightAt(cam.x,cam.z)))
@@ -579,8 +584,12 @@ EMSCRIPTEN_KEEPALIVE int wildSlots(unsigned size, int english, int failed) {
     return screen && !screen->terrainReady && size && size <= screen->staging.size() &&
            screen->slots.open(screen->staging.data(), size, english, failed);
 }
-EMSCRIPTEN_KEEPALIVE const char *wildSlotInput(unsigned key, float x, float y) {
-    return screen ? screen->slots.input(key, x, y) : nullptr;
+EMSCRIPTEN_KEEPALIVE const char *wildSlotInput(unsigned key, float x, float y, unsigned width, unsigned height) {
+    if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192)
+        return nullptr;
+    // A pointer can arrive between resizing the canvas and the next animation frame.
+    screen->slots.menu.resize(width, height);
+    return screen->slots.input(key, x, y);
 }
 EMSCRIPTEN_KEEPALIVE void wildSlotError() {
     if (screen) {
@@ -806,8 +815,8 @@ EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) {
     return tutorial.leaveAccepted() ? -1 : int(submit);
 }
 EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->actors.tutorial.count(i) : 0; }
-EMSCRIPTEN_KEEPALIVE int wildCameraInput(int action, float dx, float dy, float oldX, float oldY) {
-    return screen && screen->moveCamera(action, dx, dy, oldX, oldY);
+EMSCRIPTEN_KEEPALIVE int wildCameraInput(int action, float dx, float dy, float oldX, float oldY, float otherX, float otherY) {
+    return screen && screen->moveCamera(action, dx, dy, oldX, oldY, otherX, otherY);
 }
 EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int suggested, int rejected) {
     if (!screen) return;

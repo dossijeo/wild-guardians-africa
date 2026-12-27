@@ -26,6 +26,11 @@ static void terrainPick() {
     check(wild::pickWorldGround(cam, 1280, 720, 640, 360, x, z, flat) &&
           std::abs(x - 3) < .001f && std::abs(z - 4) < .001f, "ground center");
     check(wild::pickWorldGround(cam, 1280, 720, 800, 360, x, z, flat) && x > 3, "ground right");
+    auto moved = cam;
+    wild::pinchCamera(moved, 3, 4, 1280, 720, 520, 360, 240, 0, 300, 60);
+    check(moved.x < cam.x && moved.z < cam.z, "terrain follows right and down");
+    check(wild::pickWorldGround(moved, 1280, 720, 670, 390, x, z, flat) &&
+          std::abs(x - 3) < .002f && std::abs(z - 4) < .002f, "pinch midpoint anchored");
     check(wild::pickWorldGround(cam, 390, 844, 195, 422, x, z,
                                [](float, float) { return 2.f; }) && z > 4, "raised terrain");
     int calls = 0;
@@ -129,6 +134,20 @@ int main() {
     c.resize(390, 844);
     e = {};
     e.type = SDL_EVENT_FINGER_DOWN;
+    e.tfinger.fingerID = 5;
+    e.tfinger.x = .3f;
+    e.tfinger.y = .45f;
+    c.event(e);
+    const auto start = c.camera;
+    e.type = SDL_EVENT_FINGER_MOTION;
+    e.tfinger.x += .10f;
+    e.tfinger.y -= .06f;
+    c.event(e);
+    check(c.camera.yaw > start.yaw && c.camera.pitch > start.pitch, "one finger rotates and tilts");
+    check(c.camera.x == start.x && c.camera.z == start.z, "one finger does not translate");
+    c.cancelPointer();
+    e = {};
+    e.type = SDL_EVENT_FINGER_DOWN;
     e.tfinger.fingerID = 3;
     e.tfinger.x = .2f;
     e.tfinger.y = .5f;
@@ -142,6 +161,10 @@ int main() {
     e.tfinger.x = .95f;
     c.event(e);
     check(c.camera.distance < d, "pinch zoom");
+    const auto pinch = c.camera;
+    e.tfinger.y += .05f;
+    c.event(e);
+    check(pinch.yaw == c.camera.yaw && pinch.pitch == c.camera.pitch, "two fingers never orbit");
     c.cancelPointer();
     c.info = false;
     e = {};

@@ -1,5 +1,5 @@
 #pragma once
-#include "wild-ui.h"
+#include "ui-space.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -58,15 +58,27 @@ struct WildMenu {
         show("error", "back");
     }
     void resize(int w, int h) {
-        width = std::max(1, w);
-        height = std::max(1, h);
+        space.resize(w, h, true);
+        width = std::max(1, space.width);
+        height = std::max(1, space.height);
+    }
+    bool controlCenter(const char *id, float &x, float &y) const {
+        for (const auto &c : layout()) {
+            if (c.id == id && c.enabled) {
+                x = (c.x + c.w * .5f) / width;
+                y = (c.y + c.h * .5f) / height;
+                return true;
+            }
+        }
+        return false;
     }
     void cancelPointer() {
         pressed.clear();
         activeFinger = false;
         mouseDown = false;
     }
-    void event(const SDL_Event &ev) {
+    void event(const SDL_Event &raw) {
+        const SDL_Event ev = space.input(raw);
         if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST || ev.type == SDL_EVENT_FINGER_CANCELED) {
             cancelPointer();
             return;
@@ -146,6 +158,14 @@ struct WildMenu {
         }
     }
     void draw(WildUI &ui, float time) {
+        const size_t start = ui.vertices.size();
+        drawMenu(ui, time);
+        space.apply(ui, start);
+    }
+
+  private:
+    wild::engine::UiSpace space;
+    void drawMenu(WildUI &ui, float time) {
         (void)time;
         const auto controls = layout();
         const float w = float(width), h = float(height), cx = w * .5f;
@@ -488,7 +508,7 @@ struct WildMenu {
             out.push_back({id, label, sprite, x, y, ww, hh, kind, selected, enabled});
         };
         if (screen == "home" && compactHome) {
-            const float bh = std::min({72.f, w * .195f, h * .137f}), bw = bh * 4.05f;
+            const float bh = std::min({72.f, w * .195f, h * .118f}), bw = bh * 4.05f;
             add("new", tr("Juego nuevo", "New game"), cx - bw * .5f, h * .525f, bw, bh);
             add("continue", tr("Continuar", "Continue"), cx - bw * .5f, h * .525f + bh * 1.18f, bw, bh);
             const float s = std::min({48.f, h * .12f, w * .16f});
@@ -516,13 +536,17 @@ struct WildMenu {
             const float rl = std::sqrt(fx * fx + fz * fz), rx = -fz / rl, rz = fx / rl, ux = -fy * rz,
                         uy = rz * fx - rx * fz, uz = fy * rx;
             const float f = 1.f / std::tan(16.f * 3.14159265358979323846f / 180.f);
+            const bool largeTouchTargets = w >= h;
+            int row = 0;
             for (const auto &p : pts) {
                 float dx = p.x - ex, dy = p.y - ey, dz = p.z - ez, depth = dx * fx + dy * fy + dz * fz;
                 float ndcx = (dx * rx + dz * rz) * f / (aspect * depth) - .035f,
                       ndcy = (dx * ux + dy * uy + dz * uz) * f / depth - .115f;
                 float x = (ndcx + 1.f) * w * .5f, y = (1.f - ndcy) * h * .5f;
-                float sz = std::min(52.f, std::max(36.f, h * .069f)),
-                      bw = std::min(sz * 4.05f, w - x + sz * .5f - 10.f);
+                // Preserve door alignment while keeping adjacent touch targets disjoint.
+                if (largeTouchTargets) y = h * (.29f + .124f * row++);
+                float sz = largeTouchTargets ? h * .118f : std::min(52.f, std::max(36.f, h * .069f));
+                float bw = std::min(sz * 4.05f, w - x + sz * .5f - 10.f);
                 add(p.id,
                     english ? (std::string(p.id) == "continue"  ? "Continue"
                                : std::string(p.id) == "new"     ? "New game"
@@ -533,8 +557,9 @@ struct WildMenu {
                     x - sz * .5f, y - sz * .5f, std::max(1.f, bw), sz);
             }
             float s = std::min(44.f, std::min(w, h) * .12f);
-            add("help", "?", w - s - 12.f, 12.f, s, s);
-            add("audio", musicOn ? "M+" : "M-", 12.f, 12.f, s, s);
+            const float edge = w > 2.f * h ? 36.f : 12.f;
+            add("help", "?", w - s - edge, 12.f, s, s);
+            add("audio", musicOn ? "M+" : "M-", edge, 12.f, s, s);
             return out;
         }
         const float margin = std::min(16.f, w * .03f), pw = panelWidth(w, margin),
