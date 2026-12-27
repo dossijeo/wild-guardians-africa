@@ -34,3 +34,11 @@ Desde la raíz web, `.coordination/native/relay.cjs` delega en el script nativo.
 | `ack ID` | Marca la revisión en curso. |
 | `pause ID`, `resume ID` | Detiene o reanuda el relevo. |
 | `close ID` | Cierra la supervisión del proyecto, no una fase intermedia. |
+
+## Espacio de compilación
+
+El lanzador local de Astra para trabajos nativos cpp usa `tools/validation-cache.cjs` antes de medir espacio y compilar. Solo se ejecuta con la reserva de GPU y del agente. El registro privado jobs.log recoge las etapas y la variación de espacio libre. El mínimo de 30 GiB sigue vigente. La ejecución normal del juego y las compilaciones de distribución no limpian carpetas del usuario.
+
+Desde native/wild-runtime se puede consultar el inventario con `node tools/validation-cache.cjs <raíz-web> --preview`. El parámetro `--apply` elimina individualmente los archivos identificados y después las carpetas vacías. Solo admite copias de validación en `.cache/sdl3-phase3` de nombre SDL seguido de tres a cinco cifras y una letra minúscula, con recibo, ejecutable y motor reconocidos. Conserva las tres últimas, la más reciente por tipo de motor, las de menos de cuatro horas y las que contengan `.keep`. También excluye etapas con perfil no vacío, enlaces simbólicos, archivos inesperados, archivos más recientes que el recibo o discrepancias de hash del ejecutable o de los componentes registrados del motor. El tamaño lógico puede incluir enlaces físicos y archivos comprimidos, por lo que la medición útil es la diferencia de espacio libre.
+
+Los temporales de cada validación se alojan en el directorio privado que el lanzador libera al terminar. Las capturas, los perfiles y el árbol activo menu4 se mantienen fuera del alcance de la rotación.
