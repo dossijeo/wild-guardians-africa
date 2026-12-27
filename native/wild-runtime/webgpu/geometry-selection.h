@@ -46,17 +46,10 @@ class GeometrySelection {
                uint64_t budget, bool props) {
         if (!dev || !pipeline_ || !clusters || !transforms || jobs.empty())
             return false;
-        for (const auto &b : jobs) {
-            if ((props && !b.instances.count) || !std::isfinite(b.displacement) || b.displacement < 0 ||
-                (uint64_t(b.clusters.first) + b.clusters.count) * sizeof(geometry::Meshlet) >
-                    wgpuBufferGetSize(clusters) ||
-                (props &&
-                 (uint64_t(b.instances.first) + b.instances.count) * 32 > wgpuBufferGetSize(transforms)))
-                return false;
-        }
         geometry::DispatchPlan plan;
-        if (plan.prepare(jobs, budget) || !plan.commandBytes)
-            return false;
+        const geometry::SelectionBounds bounds{wgpuBufferGetSize(clusters),
+            props ? wgpuBufferGetSize(transforms) : std::numeric_limits<uint64_t>::max(), props};
+        if (plan.prepare(jobs, budget, bounds) || !plan.commandBytes) return false;
         WGPUSupportedLimits limits{};
         if (!wgpuDeviceGetLimits(dev, &limits))
             return false;
@@ -121,7 +114,9 @@ class GeometrySelection {
             return false;
         }
         wgpuQueueWriteBuffer(queue, clusters_, 0, meshlets.data(), bytes);
-        if (!setup(dev, clusters_, clusters_, {{{0, uint32_t(meshlets.size())}, {}}}, budget, false)) {
+        std::vector<Batch> jobs;
+        geometry::appendSelectionBatch(jobs, {0, uint32_t(meshlets.size())}, static_cast<void *>(nullptr), 0);
+        if (!setup(dev, clusters_, clusters_, std::move(jobs), budget, false)) {
             release();
             return false;
         }
@@ -142,15 +137,7 @@ class GeometrySelection {
         return true;
     }
     bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) const {
-        if (!pipeline_ || !encoder || !queue || !std::isfinite(view.eyeScale[3]) || view.eyeScale[3] <= 0)
-            return false;
-        for (const auto &p : view.planes)
-            for (float v : p)
-                if (!std::isfinite(v))
-                    return false;
-        for (float v : view.eyeScale)
-            if (!std::isfinite(v))
-                return false;
+        if (!pipeline_ || !encoder || !queue || !geometry::validSelectionView(view)) return false;
         for (size_t i = 0; i < batches_.size(); ++i) {
             auto u = geometry::uniforms(view, batches_[i], props_);
             std::memcpy(staging_.data() + i * stride_, &u, sizeof u);
@@ -177,7 +164,7 @@ class GeometrySelection {
         const auto &b = batches_.front();
         for (uint32_t i = 0; i < b.draws.count; ++i)
             wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
-                                                       uint64_t(b.draws.first + i) * geometry::commandSize);
+                                                       geometry::commandOffset(b, i));
     }
     bool encodeProps(WGPURenderBundleEncoder encoder, size_t job) const {
         if (!props_ || !encoder || job >= batches_.size())
@@ -188,7 +175,7 @@ class GeometrySelection {
             wgpuRenderBundleEncoderSetVertexBuffer(encoder, 1, compact_, uint64_t(r.first) * 4,
                                                    uint64_t(r.count) * 4);
             wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
-                                                       uint64_t(b.draws.first + i) * geometry::commandSize);
+                                                       geometry::commandOffset(b, i));
         }
         return true;
     }

@@ -1,3 +1,4 @@
+#include "world-mesh-pack.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -179,55 +180,33 @@ bool WildLabs::Impl::load() {
     std::vector<uint8_t> data(static_cast<size_t>(length));
     if (!file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size())))
         return SDL_SetError("WGL truncado");
-    auto u32 = [&](size_t p) -> uint32_t {
-        return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
-               (uint32_t(data[p + 3]) << 24);
-    };
-    auto f32 = [&](size_t p) {
-        uint32_t bits = u32(p);
-        float f;
-        std::memcpy(&f, &bits, 4);
-        return f;
-    };
-    if (std::memcmp(data.data(), "WGL1", 4) || u32(4) != 1 || u32(16) != data.size())
-        return SDL_SetError("Cabecera WGL inválida");
-    const uint32_t count = u32(8), texCount = u32(12);
-    const uint64_t header = 24ull + uint64_t(count) * 96 + uint64_t(texCount) * 16;
-    if (count != 65 || !texCount || texCount > 64 || header > data.size())
+    wild::wgl::Directory table;
+    if (!table.inspect(data.data(), data.size()) || table.meshes != 65 ||
+        !table.textures || table.textures > 64)
         return SDL_SetError("Índice WGL inválido");
+    const auto count = table.meshes, texCount = table.textures;
+    if (!table.extra || table.extra > texCount) return SDL_SetError("Falta fondo de laboratorio");
+    studio = table.extra - 1;
     uint64_t vertexBytes = 0, indexBytes = 0;
     meshes.reserve(count);
-    if (!u32(20) || u32(20) > texCount)
-        return SDL_SetError("Falta fondo de laboratorio");
-    studio = u32(20) - 1;
     textures.resize(texCount);
     for (uint32_t i = 0; i < count; i++) {
-        size_t at = 24 + size_t(i) * 96, len = 0;
-        while (len < 48 && data[at + len])
-            ++len;
-        if (!len || len == 48)
-            return SDL_SetError("Nombre de malla WGL inválido");
-        Mesh m;
-        m.name.assign(reinterpret_cast<const char *>(data.data() + at), len);
-        m.texture = u32(at + 48);
-        m.vcount = u32(at + 52);
-        m.icount = u32(at + 56);
-        m.sourceV = u32(at + 60);
-        m.sourceI = u32(at + 64);
-        if (m.texture >= texCount || !m.vcount || m.vcount > 2000000 || !m.icount || m.icount % 3 ||
-            m.icount > 6000000 || m.sourceV < header || m.sourceI < header ||
-            uint64_t(m.sourceV) + uint64_t(m.vcount) * 32 > data.size() ||
-            uint64_t(m.sourceI) + uint64_t(m.icount) * 4 > data.size() ||
-            !byName.emplace(m.name, meshes.size()).second)
+        wild::wgl::MeshSpan row;
+        if (!table.mesh(data.data(), i, row) || !row.validIndices(data.data()))
             return SDL_SetError("Malla WGL inválida");
+        Mesh m;
+        m.name = row.name;
+        if (!byName.emplace(m.name, meshes.size()).second) return SDL_SetError("Malla WGL duplicada");
+        m.texture = row.texture;
+        m.vcount = row.vertices;
+        m.icount = row.indices;
+        m.sourceV = row.vertexOffset;
+        m.sourceI = row.indexOffset;
         for (int j = 0; j < 6; j++) {
-            m.bounds[j] = f32(at + 68 + j * 4);
-            if (!std::isfinite(m.bounds[j]))
-                return SDL_SetError("Límites WGL inválidos");
+            const auto bits = wild::wgl::word(row.bounds + j * 4);
+            std::memcpy(&m.bounds[j], &bits, sizeof(float));
+            if (!std::isfinite(m.bounds[j])) return SDL_SetError("Límites WGL inválidos");
         }
-        for (uint32_t j = 0; j < m.icount; j++)
-            if (u32(m.sourceI + size_t(j) * 4) >= m.vcount)
-                return SDL_SetError("Índice WGL fuera de rango");
         m.voffset = static_cast<uint32_t>(vertexBytes);
         m.ioffset = static_cast<uint32_t>(indexBytes);
         vertexBytes += uint64_t(m.vcount) * 32;
@@ -237,15 +216,13 @@ bool WildLabs::Impl::load() {
     if (vertexBytes > UINT32_MAX || indexBytes > UINT32_MAX)
         return SDL_SetError("Geometría WGL demasiado grande");
     for (uint32_t i = 0; i < texCount; i++) {
-        size_t at = 24 + size_t(count) * 96 + size_t(i) * 16;
+        wild::wgl::ImageSpan image;
+        if (!table.rgba(data.data(), i, image)) return SDL_SetError("Textura WGL inválida");
         auto &t = textures[i];
-        t.w = u32(at);
-        t.h = u32(at + 4);
-        t.offset = u32(at + 8);
-        t.size = u32(at + 12);
-        if (!t.w || !t.h || t.w > 1024 || t.h > 1024 || uint64_t(t.w) * t.h * 4 != t.size ||
-            t.offset < header || uint64_t(t.offset) + t.size > data.size())
-            return SDL_SetError("Textura WGL inválida");
+        t.w = image.w;
+        t.h = image.h;
+        t.offset = image.offset;
+        t.size = image.bytes;
     }
     SDL_GPUBufferCreateInfo b{};
     b.usage = SDL_GPU_BUFFERUSAGE_VERTEX;

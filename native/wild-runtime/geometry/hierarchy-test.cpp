@@ -45,6 +45,33 @@ int main() {
         check(plan.prepare(jobs, UINT64_MAX));
         check(reserveSize(160, 1000) == 200 && reserveSize(160, 180) == 180);
     }
+    {
+        DispatchPlan plan;
+        std::vector<SelectionBatch<int>> jobs;
+        int buffer = 0;
+        check(appendSelectionBatch(jobs, {8, 3}, static_cast<int *>(nullptr), 0) == 0);
+        check(appendSelectionBatch(jobs, {12, 6}, &buffer, 2, {5, 259}, .5f) == 1);
+        check(jobs[0].clusters.first == 8 && jobs[1].clusters.first == 0 && jobs[1].resident == &buffer);
+        SelectionBounds bounds{11*sizeof(Meshlet), 264*32};
+        check(!plan.prepare(jobs, 10000, bounds));
+        check(commandOffset(jobs[1], 3) == 120 && compactRange(jobs[1], 1).count == 3);
+        bounds.requireInstances = true;
+        check(plan.prepare(jobs, 10000, bounds));
+        bounds.requireInstances = false;
+        --bounds.clusterBytes;
+        check(plan.prepare(jobs, 10000, bounds));
+        ++bounds.clusterBytes;
+        --bounds.instanceBytes;
+        check(plan.prepare(jobs, 10000, bounds));
+        jobs[1].displacement = -1;
+        check(plan.prepare(jobs, 10000));
+        View v{};
+        check(!validSelectionView(v));
+        v.eyeScale[3] = 1;
+        check(validSelectionView(v));
+        v.planes[1][1] = std::numeric_limits<float>::quiet_NaN();
+        check(!validSelectionView(v));
+    }
     // Orthographic XY with twice the horizontal density. Test both sides of
     // an edit, untouched pixels and casters just outside the image.
     {

@@ -1,3 +1,4 @@
+#include "world-mesh-pack.h"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -130,26 +131,18 @@ bool LoadingRenderer::Impl::load() {
     std::vector<uint8_t> data;
     if (!readBytes(dir / "wild-labs.wgl", data, 120 * 1024 * 1024) || data.size() < 24)
         return SDL_SetError("No se pudo leer wild-labs.wgl");
-    auto u32 = [&](size_t p) -> uint32_t {
-        return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
-               (uint32_t(data[p + 3]) << 24);
-    };
-    if (std::memcmp(data.data(), "WGL1", 4) || u32(4) != 1 || u32(16) != data.size())
-        return SDL_SetError("Formato de maíz incompatible");
-    Uint32 count = u32(8), texCount = u32(12);
-    uint64_t header = 24ull + uint64_t(count) * 96 + uint64_t(texCount) * 16;
-    if (count > 1000 || !texCount || texCount > 64 || header > data.size())
+    wild::wgl::Directory table;
+    if (!table.inspect(data.data(), data.size()) || table.meshes > 1000 ||
+        !table.textures || table.textures > 64)
         return SDL_SetError("Índice de maíz inválido");
+    const auto texCount = table.textures;
     std::vector<uint8_t> vertexData, indexData;
     std::array<bool, 5> found{};
     std::vector<bool> used(texCount, false);
-    for (Uint32 i = 0; i < count; i++) {
-        size_t at = 24 + size_t(i) * 96, len = 0;
-        while (len < 48 && data[at + len])
-            ++len;
-        if (len == 48)
-            return SDL_SetError("Nombre de malla inválido");
-        std::string name(reinterpret_cast<const char *>(data.data() + at), len);
+    for (Uint32 i = 0; i < table.meshes; i++) {
+        wild::wgl::MeshSpan row;
+        if (!table.mesh(data.data(), i, row)) return SDL_SetError("Geometría de maíz inválida");
+        const auto name = row.name;
         const std::string prefix = "crop:maiz:";
         if (name.size() != prefix.size() + 1 || name.compare(0, prefix.size(), prefix) != 0)
             continue;
@@ -157,18 +150,11 @@ bool LoadingRenderer::Impl::load() {
         if (stage < 0 || stage >= 5 || found[stage])
             return SDL_SetError("Etapa de maíz duplicada");
         Mesh m;
-        m.texture = u32(at + 48);
-        m.vcount = u32(at + 52);
-        m.icount = u32(at + 56);
-        Uint32 vo = u32(at + 60), io = u32(at + 64);
-        if (m.texture >= texCount || !m.vcount || m.vcount > 2000000 || !m.icount || m.icount % 3 ||
-            m.icount > 6000000 || vo < header || io < header ||
-            uint64_t(vo) + uint64_t(m.vcount) * 32 > data.size() ||
-            uint64_t(io) + uint64_t(m.icount) * 4 > data.size())
-            return SDL_SetError("Geometría de maíz inválida");
-        for (Uint32 k = 0; k < m.icount; k++)
-            if (u32(io + size_t(k) * 4) >= m.vcount)
-                return SDL_SetError("Índice de maíz inválido");
+        m.texture = row.texture;
+        m.vcount = row.vertices;
+        m.icount = row.indices;
+        const auto vo = row.vertexOffset, io = row.indexOffset;
+        if (!row.validIndices(data.data())) return SDL_SetError("Índice de maíz inválido");
         m.voffset = Uint32(vertexData.size());
         m.ioffset = Uint32(indexData.size());
         vertexData.insert(vertexData.end(), data.begin() + vo, data.begin() + vo + size_t(m.vcount) * 32);
@@ -192,16 +178,13 @@ bool LoadingRenderer::Impl::load() {
            indexOffset = pack(indexData.data(), indexData.size());
     for (Uint32 i = 0; i < texCount; i++)
         if (used[i]) {
-            size_t at = 24 + size_t(count) * 96 + size_t(i) * 16;
+            wild::wgl::ImageSpan image;
+            if (!table.rgba(data.data(), i, image)) return SDL_SetError("Textura de maíz inválida");
             auto &t = textures[i];
-            t.w = u32(at);
-            t.h = u32(at + 4);
-            Uint32 off = u32(at + 8);
-            t.size = u32(at + 12);
-            if (!t.w || !t.h || t.w > 1024 || t.h > 1024 || uint64_t(t.w) * t.h * 4 != t.size ||
-                off < header || uint64_t(off) + t.size > data.size())
-                return SDL_SetError("Textura de maíz inválida");
-            t.offset = pack(data.data() + off, t.size);
+            t.w = image.w;
+            t.h = image.h;
+            t.size = image.bytes;
+            t.offset = pack(data.data() + image.offset, t.size);
         }
     const char *names[] = {"soil.rgba", "mesa.rgba"};
     const Uint32 tw[] = {1024, 1024}, th[] = {1024, 400};

@@ -351,9 +351,9 @@ class PropPass {
                     if (d.shadow.empty() || allRecords.size() + payload.records.size() > UINT32_MAX)
                         return false;
                     if (d.count) {
-                        d.job = jobs.size();
-                        jobs.push_back({{uint32_t(allRecords.size()), uint32_t(payload.records.size())},
-                                        {d.first, d.count}});
+                        d.job = geometry::appendSelectionBatch(jobs,
+                            {uint32_t(allRecords.size()), uint32_t(payload.records.size())},
+                            static_cast<void *>(nullptr), 0, {d.first, d.count});
                     }
                     allRecords.insert(allRecords.end(), payload.records.begin(), payload.records.end());
                 }

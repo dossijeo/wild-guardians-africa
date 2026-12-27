@@ -30,6 +30,16 @@ static void checkPages(const std::filesystem::path &root) {
             check(load() && !meshes.empty() && meshes.size() == geometry.size(), "invalid page");
             for (const auto &g : geometry) check(!g.records.empty() && !g.indices.empty(), "empty hierarchy");
             auto original = geometry.front().records.data();
+            // No source range may overlap the directory or the attached hierarchy.
+            for (size_t field : {24u + 60u, 24u + 64u, 24u + header[2]*96u + 8u}) {
+                uint32_t saved;
+                std::memcpy(&saved, data.data()+field, 4);
+                for (uint32_t invalid : {0u, offset - 1}) {
+                    std::memcpy(data.data()+field, &invalid, 4);
+                    check(!load() && geometry.front().records.data() == original, "invalid source span accepted");
+                }
+                std::memcpy(data.data()+field, &saved, 4);
+            }
             data[offset + 12] ^= 1; // source ID
             check(!load() && geometry.front().records.data() == original, "stale geometry accepted");
             data[offset + 12] ^= 1;

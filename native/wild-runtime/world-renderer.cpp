@@ -36,6 +36,7 @@
 #include "geometry/stream.h"
 #include "world-geometry-plan.h"
 #include "world-geometry-pack.h"
+#include "world-mesh-pack.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -385,70 +386,54 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
     if (length <= 0 || length > 256*1024*1024)
         return SDL_SetError("Invalid geometry package for %s", path.filename().u8string().c_str());
     world_pack::Reader reader(baked, uint64_t(length));
-    auto u32 = [&](size_t p) -> uint32_t {
-        return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
-               (uint32_t(data[p + 3]) << 24);
-    };
-    if (std::memcmp(data.data(), "WGL1", 4) || u32(4) != 1 || u32(16) != size)
+    wild::wgl::Directory table;
+    if (!table.inspect(data.data(), size) || textures.size() + table.textures > 512)
         return SDL_SetError("Cabecera WGL del mundo inválida");
-    Uint32 count = u32(8), texCount = u32(12);
-    uint64_t header = 24ull + uint64_t(count) * 96 + uint64_t(texCount) * 16;
-    if (count > 2000 || texCount > 256 || header > size || textures.size() + texCount > 512)
-        return SDL_SetError("Índice WGL demasiado grande");
-    if (!readAt(24, data, 24, size_t(header) - 24))
+    if (!readAt(24, data, 24, table.header - 24))
         return SDL_SetError("Truncated WGL directory");
-    size_t textureBase = textures.size();
-    for (Uint32 i = 0; i < texCount; i++) {
-        size_t at = 24 + size_t(count) * 96 + size_t(i) * 16;
-        Texture t;
-        t.w = u32(at);
-        t.h = u32(at + 4);
-        Uint32 offset = u32(at + 8), bytes = u32(at + 12);
-        std::vector<uint8_t> tag;
-        if (!wild::texture::worldSpan({t.w, t.h}, header, size, offset, bytes, t.bc7, [&](Uint32 off) {
+    const auto textureBase = textures.size();
+    std::vector<uint8_t> tag;
+    for (Uint32 i = 0; i < table.textures; ++i) {
+        wild::wgl::ImageSpan image;
+        if (!table.image(data.data(), i, image, [&](Uint32 off) {
                 return readAt(off, tag, 0, 4) ? tag.data() : nullptr;
             }))
             return SDL_SetError("Invalid WGL image span");
-        if (!readAt(offset, t.pixels, 0, bytes))
+        Texture t;
+        t.w = image.w;
+        t.h = image.h;
+        t.bc7 = image.bc7;
+        if (!readAt(image.offset, t.pixels, 0, image.bytes))
             return SDL_SetError("Truncated WGL texture");
         textures.push_back(std::move(t));
     }
-    for (Uint32 i = 0; i < count; i++) {
-        size_t at = 24 + size_t(i) * 96, len = 0;
-        while (len < 48 && data[at + len])
-            ++len;
-        if (!len || len == 48)
-            return SDL_SetError("Nombre de malla WGL inválido");
+    for (Uint32 i = 0; i < table.meshes; ++i) {
+        wild::wgl::MeshSpan row;
+        if (!table.mesh(data.data(), i, row)) return SDL_SetError("Malla WGL inválida");
         Mesh m;
-        m.name.assign(reinterpret_cast<const char *>(data.data() + at), len);
-        Uint32 tid = u32(at + 48), vo = u32(at + 60), io = u32(at + 64);
-        m.vcount = u32(at + 52);
-        m.icount = u32(at + 56);
-        if (tid >= texCount || !m.vcount || m.vcount > 2000000 || !m.icount || m.icount % 3 ||
-            m.icount > 6000000 || vo < header || io < header ||
-            uint64_t(vo) + uint64_t(m.vcount) * 32 > size ||
-            uint64_t(io) + uint64_t(m.icount) * 4 > size || byName.count(m.name))
-            return SDL_SetError("Malla WGL inválida o duplicada");
+        m.name = row.name;
+        if (byName.count(m.name)) return SDL_SetError("Malla WGL duplicada");
+        m.vcount = row.vertices;
+        m.icount = row.indices;
         if (verts.size() + uint64_t(m.vcount) * 32 > UINT32_MAX)
             return SDL_SetError("Geometría WGL demasiado grande");
-        m.texture = Uint32(textureBase + tid);
+        m.texture = Uint32(textureBase + row.texture);
         m.voffset = Uint32(verts.size());
         m.ioffset = Uint32(inds.size());
-        if (!readAt(vo, verts, m.voffset, size_t(m.vcount) * 32) ||
-            !readAt(io, sourceIndices, 0, size_t(m.icount) * 4))
+        if (!readAt(row.vertexOffset, verts, m.voffset, size_t(m.vcount) * 32) ||
+            !readAt(row.indexOffset, sourceIndices, 0, size_t(m.icount) * 4))
             return SDL_SetError("Truncated WGL mesh");
-        const auto id = world_pack::sourceId(verts.data() + m.voffset, m.vcount, sourceIndices.data(), m.icount);
         try {
-            m.source = reader.directory(m.vcount, m.icount, id);
+            const auto caster = casters.find(m.name);
+            auto mesh = reader.initial(verts.data() + m.voffset, m.vcount, sourceIndices.data(), m.icount,
+                                       world_pack::Reader::Access::reopenable,
+                                       caster == casters.end() ? 0.f : caster->second);
+            m.source = std::move(mesh.source);
             m.source.path = location.path;
             m.source.region = baked.region();
+            m.base = mesh.pages;
             const auto &d = m.source.directory;
-            const auto caster = casters.find(m.name);
-            m.base = caster == casters.end() ? d.roots : d.required(.05f / caster->second);
-            // A whole tiny resource is cheaper than an extra allocation,
-            // and repeated fine cutouts should be present on the first frame.
-            if (d.prefixes.back().bytes <= 4096) m.base = uint32_t(d.pages.size());
-            auto root = m.source.load(m.base, baked);
+            const auto &root = mesh.payload;
             if (clusters.size() + root.records.size() > UINT32_MAX/sizeof(wild::geometry::Meshlet) ||
                 inds.size() + root.indices.size() > UINT32_MAX)
                 throw std::length_error("Geometry pool overflow");
@@ -2848,16 +2833,17 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     for (auto i : p.visibleSectors) {
         const size_t id = p.meshes.size()+i;
         auto *resident = p.stream.records(id);
-        const auto range = resident ? wild::geometry::Range{0,p.stream.count(id)} : p.sectors[i].clusters;
-        p.dispatches.push_back({range, {}, 0, {}, 0, resident});
+        wild::geometry::appendSelectionBatch(p.dispatches, p.sectors[i].clusters, resident,
+                                             resident ? p.stream.count(id) : 0);
     }
     for (const auto &batch : p.batches) {
         const auto &m = p.meshes[batch.mesh];
         const bool grass = batch.first >= contacts;
         const float displacement = grass ? Meadow::windMargin : (pulses.affects(m.name) ? 1.f : 0.f);
         auto *resident = p.stream.records(batch.mesh);
-        const auto range = resident ? wild::geometry::Range{0, p.stream.count(batch.mesh)} : m.clusters;
-        p.dispatches.push_back({range, {batch.first, batch.count}, displacement, {}, 0, resident});
+        wild::geometry::appendSelectionBatch(p.dispatches, m.clusters, resident,
+                                             resident ? p.stream.count(batch.mesh) : 0,
+                                             {batch.first, batch.count}, displacement);
     }
     if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, wild::render::selectionBudget)) {
         error = SDL_GetError();

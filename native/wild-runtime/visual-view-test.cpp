@@ -856,6 +856,46 @@ int main() {
         check(!wild::acting::landedWorker(lastPose,landed,.05f),"Overrode physical owner");
         lastPose.motionId=0;lastPose.faceTraits^=1;
         check(!wild::acting::landedWorker(lastPose,landed,.05f),"Transferred exit between people");
+        // The closest farmer is looking away from the caster. A second
+        // neighbour can see the same spell, below her on the slope.
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,3.14159265,.3,0}),
+                                  J::array({"worker-2","youngFemale","idle",3,3,0,.2,0})});
+        grow["gesture"]={{"kind","multiply"},{"at",1100.},
+                         {"origin",{{"x",2},{"z",6},{"y",1}}},
+                         {"contact",{{"x",2},{"z",3},{"y",2}}}};
+        sample(1100.); sample(1100.7);
+        check(!world.actors()[0].lift && world.actors()[1].lift < 0 && world.actors()[1].gazeY < 0,
+              "Observer missed the visible caster below");
+        grow["actors"][1][5]=3.14159265;
+        grow["gesture"]["at"]=1104.;
+        sample(1104.); sample(1104.7);
+        check(!world.actors()[0].lift && !world.actors()[1].lift,"Backwards cast glance");
+        grow["actors"][1][5]=0;
+        grow["gesture"]["at"]=1106.5;
+        sample(1106.5); sample(1107.2);
+        check(world.actors()[1].lift < 0,"Unseen cast consumed the next glance");
+        // A third neighbour takes over without cutting the first pair.
+        grow["gesture"]=nullptr;
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,0,.2,0}),
+                                 J::array({"worker-2","youngFemale","idle",4,3,0,.2,0}),
+                                 J::array({"worker-3","olderFemale","idle",6,3,0,.2,0})});
+        for (double lag : {0.,.235}) {
+            const double start=1110.+20*lag;
+            grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",start}};
+            sample(start+.69);
+            grow["village"]=J::array({J::array({"repair",6,4,lag,.65})});
+            sample(start+.70);
+            grow.erase("village");
+            check(world.actors()[0].glance>.5f && !world.actors()[2].gazeY,"Third neighbour cut a greeting");
+            sample(start+.78);
+            check(std::abs(world.actors()[0].glance-.28f)<.005f && !world.actors()[2].lift,"Overlapping reactions");
+            pausePair(start+.78);
+            sample(start+1.1);
+            check(!world.actors()[0].glance && !world.actors()[1].glance && world.actors()[2].gazeY<-.24f,
+                  "Third neighbour missed the repair");
+            sample(start+1.85);
+            check(!world.actors()[0].glance && !world.actors()[2].gazeY,"Replayed handover");
+        }
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

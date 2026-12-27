@@ -12,6 +12,7 @@ class VillageScene {
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10, shownExchange = -1;
     float noticeResponse = 1;
+    float handoverEnd = 0;
     wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
     float noticedX = 0, noticedZ = 0;
@@ -92,7 +93,9 @@ class VillageScene {
         const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
         const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
-        if (castLook) nextGlance = started + 3.5;
+        const auto *spirit = agricultural && !after.empty() && after.back().id == "summoned-guardian"
+                                 ? &after.back() : nullptr;
+        if (castLook && !h.enabled) nextGlance = started + 3.5;
         // A neighbour can notice an arrival or a completed job, never the request.
         // Keep the point after the flecks expire so the head can settle naturally.
         auto neighbour = [](const WorldActor &a, float dx, float dz, float d) {
@@ -134,7 +137,7 @@ class VillageScene {
         const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
         const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
         const float rangeSq = localLook ? 25.f : 49.f;
-        float best = rangeSq;
+        float best = castLook && h.enabled ? 3.f*rangeSq : rangeSq;
         size_t observerIndex = after.size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
@@ -142,7 +145,7 @@ class VillageScene {
         // restart the second half of an interrupted answer.
         constexpr float settle = .22f;
         const float noticeAge = float(elapsed - noticedAt);
-        const bool yielding = local && h.enabled && noticeAge < settle;
+        const bool yielding = local && h.enabled && (localLook || noticeAge < settle || noticeAge < handoverEnd);
         // A paused republication can retain an already projected pair, never start one.
         const bool eligible = exchange != j.end() && gesture.is_null() && !h.raid &&
                               !h.hiring && h.speed < 5 &&
@@ -150,6 +153,7 @@ class VillageScene {
         const double exchangeStart = eligible ? exchange->at("at").get<double>() : -1;
         const bool social = eligible && (!h.paused || exchangeStart == shownExchange) &&
                             (local ? yielding && exchangeStart < noticedAt : exchangeStart > noticedAt);
+        const bool samePair = shownExchange >= 0 && exchangeStart == shownExchange;
         shownExchange = -1;
         const auto *from = social ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
         const auto *to = social ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
@@ -174,7 +178,18 @@ class VillageScene {
                 if (choose) {
                     const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
                     const float interest = localLook ? actor.sociability() : actor.curiosity();
-                    const float score = d/(1.f+.55f*interest);
+                    float score = d/(1.f+.55f*interest);
+                    if (castLook && h.enabled) {
+                        // The spell originates beside the crop. Only select a
+                        // neighbour facing the actual performer, not the crop.
+                        if (!spirit || !(d < rangeSq)) continue;
+                        const float x = spirit->x - actor.x, z = spirit->z - actor.z;
+                        const float forward = x*std::sin(actor.yaw) + z*std::cos(actor.yaw);
+                        const float range = x*x+z*z;
+                        if (!(forward > 0 && range > .01f && std::isfinite(range))) continue;
+                        const float facing = forward/std::sqrt(range);
+                        score *= 1.f + 1.5f*(1.f-facing);
+                    }
                     if (d < rangeSq && (!localLook || neighbour(actor, dx, dz, d)) &&
                         (score < best || (score==best && actor.id<observer))) {
                         best = score;
@@ -185,6 +200,12 @@ class VillageScene {
             }
         }
         const bool acting = h.enabled && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
+        constexpr float release = .16f;
+        if (localLook) {
+            const bool third = yielding && samePair && speaker < after.size() && listener < after.size() &&
+                               speaker != listener && speaker != observerIndex && listener != observerIndex;
+            handoverEnd = third ? noticeAge + release : 0.f;
+        }
         if (localLook && observerIndex<after.size()) {
             const auto &p=after[observerIndex];
             noticeResponse=1.f;
@@ -201,15 +222,24 @@ class VillageScene {
                 }
             }
         }
+        // A third neighbour takes over only once both speakers have relaxed.
+        // Fit the response inside the original notice and keep two active faces at most.
+        const bool stagger = local && h.enabled && handoverEnd > 0;
+        const float responseAge = stagger ? (noticeAge-handoverEnd)*(1.1f/(1.1f-handoverEnd)) : noticeAge;
         if (observerIndex >= after.size()) observer.clear();
-        else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
-        if (local && acting && observerIndex < after.size())
-            wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt),noticeResponse);
+        else if (local && responseAge >= 0) {
+            // Inspect a repair directly, without the upward greeting first.
+            const float elevation = acting && noticed == Notice::repair ? 0.f : .04f;
+            lookAt(after[observerIndex], noticedX, noticedZ, responseAge*1.5f, elevation);
+            if (acting) wild::acting::acknowledge(after[observerIndex], noticed, responseAge, noticeResponse);
+        }
         if (speaker < after.size() && listener < after.size() && speaker != listener &&
-            (!yielding || speaker == observerIndex || listener == observerIndex)) {
+            (!yielding || (stagger ? samePair && noticeAge < handoverEnd
+                                  : noticeAge < settle && (speaker == observerIndex || listener == observerIndex)))) {
             auto &a = after[speaker], &b = after[listener];
             shownExchange = exchangeStart;
-            const float t = float((yielding ? noticedAt : elapsed)-exchangeStart);
+            const double cutoff = noticedAt + (stagger ? handoverEnd-release : 0.f);
+            const float t = float((yielding ? cutoff : elapsed)-exchangeStart);
             // Keep the new target as the endpoint. Save only the channels
             // the greeting can write, never copy either actor or its bones.
             constexpr float WorldActor::*channels[] = {
@@ -257,7 +287,8 @@ class VillageScene {
             a.smile=wild::acting::greetingSmile(moodA,a.smile);
             b.smile=wild::acting::greetingSmile(moodB,b.smile);
             if (yielding) {
-                const float u=noticeAge/settle, mix=u*u*(3.f-2.f*u);
+                const float u = stagger ? std::clamp(1.f-(handoverEnd-noticeAge)/release,0.f,1.f) : noticeAge/settle;
+                const float mix=u*u*(3.f-2.f*u);
                 for (size_t n=0; n<std::size(channels); ++n) {
                     const auto member=channels[n];
                     a.*member += mix*(endA[n]-a.*member);
@@ -265,9 +296,27 @@ class VillageScene {
                 }
             }
         }
-        if (observerIndex < after.size() && agricultural && after.back().id == "summoned-guardian") {
-            const auto &spirit = after.back();
-            lookAt(after[observerIndex], spirit.x, spirit.z, spirit.time, .22f);
+        if (observerIndex < after.size() && spirit) {
+            if (castLook && h.enabled) nextGlance = started + 3.5;
+            auto &p = after[observerIndex];
+            const float t = spirit->time;
+            const float breath = p.mouth;
+            lookAt(p, spirit->x, spirit->z, t, .22f);
+            if (h.enabled && socialEyeHeight(p) > 0) {
+                // Keep the surprised mouth. Share vertical tracking between
+                // the chin and pupils, including casts lower down a slope.
+                const float dx = spirit->x-p.x, dz = spirit->z-p.z;
+                const float dy = spirit->y + .28f*spirit->scale - p.y - socialEyeHeight(p);
+                const float elevation = std::clamp(std::atan2(dy,std::sqrt(dx*dx+dz*dz)), -.22f,.31f);
+                p.mouth = std::max(p.mouth,breath);
+                const float follow = p.lift/.22f;
+                p.lift = follow*.72f*elevation;
+                p.torsoTilt *= .72f*elevation/.22f;
+                p.gazeY = beat(t,.025f,.14f,1.18f,1.56f) *
+                          std::clamp(3.2f*(elevation-p.lift),-.52f,.28f);
+                p.restTilt *= 1-follow;
+                p.restTurn *= 1-follow;
+            }
         }
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {

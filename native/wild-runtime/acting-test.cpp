@@ -614,6 +614,23 @@ static void beasts(const fs::path& path) {
         check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0001f,"snap leaving wait");
     show(25.74);show(25.84);
     check(canonical(25.88),"stale turn");
+    // A missed display update must not put a settled foot back on
+    // Walking key zero or replay a second arrival.
+    draw.clear();links->clear();
+    for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=0;}
+    for(int tick=0;tick<=30;++tick) out=show(26.+tick*.04);
+    std::memcpy(original.data(),out->data(),original.size()*64);
+    out=show(27.4);
+    for(size_t i=0;i<actors.size();++i){
+        auto resident=bank.share(actors[i].model);
+        const auto &names=resident->asset.jointNames;
+        for(size_t j=0;j<names.size();++j)
+            if(names[j]=="LeftFoot" || names[j]=="RightFoot") {
+                const auto k=out->offset(i)+j;
+                check(!std::memcmp(&original[k],out->data()+k,64),"Foot reset after a missed wait frame");
+            }
+    }
+    draw.clear();links->clear();
     double clock=28;
     for(const char *clip:{"walk","run"}){
         for(auto &a:actors){a.clip=clip;a.time=0;a.stance=State::none;a.gaitSample=-1;}

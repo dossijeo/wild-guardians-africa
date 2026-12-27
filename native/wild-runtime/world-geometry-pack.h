@@ -4,6 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <ostream>
+#include <utility>
 
 // WGL adapter. The engine's hierarchy builder has no dependency on this format.
 namespace world_pack {
@@ -93,6 +94,12 @@ class MemoryRange final : public std::streambuf {
     }
 };
 
+struct InitialMesh {
+    wild::geometry::PageSource source;
+    wild::geometry::Payload payload;
+    uint32_t pages;
+};
+
 class Reader {
     std::istream &input;
     const uint64_t size;
@@ -149,6 +156,20 @@ class Reader {
         source.firstByte = cursor;
         cursor += payload;
         return source;
+    }
+
+    // Transient ranges cannot be read again after upload. Reopenable sources
+    // retain only the coarse cut plus any detail needed by the first sun pass.
+    enum class Access { transient, reopenable };
+    InitialMesh initial(const uint8_t *vertices, uint32_t count, const uint8_t *indices,
+                        uint32_t elements, Access access, float casterScale = 0) {
+        auto source = directory(count, elements, sourceId(vertices, count, indices, elements));
+        const auto &d = source.directory;
+        uint32_t pages = uint32_t(d.pages.size());
+        if (access == Access::reopenable && d.prefixes.back().bytes > 4096)
+            pages = casterScale > 0 ? d.required(.05f / casterScale) : d.roots;
+        auto payload = source.load(pages, input);
+        return {std::move(source), std::move(payload), pages};
     }
 };
 } // namespace world_pack

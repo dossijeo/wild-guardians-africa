@@ -41,7 +41,7 @@ void Selection::release() {
 
 bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffer *meshlets,
                        SDL_GPUBuffer *instances, std::vector<Batch> &batches, uint64_t budget) {
-    if (!pipeline || !meshlets || !instances || !std::isfinite(view.eyeScale[3]) || view.eyeScale[3] <= 0)
+    if (!pipeline || !meshlets || !instances || !validSelectionView(view))
         return SDL_SetError("Invalid geometry selection");
     DispatchPlan plan;
     if (const char *error = plan.prepare(batches, budget)) return SDL_SetError("%s", error);
@@ -67,7 +67,9 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
         !reserve(output, outputBytes, data, SDL_GPU_BUFFERUSAGE_VERTEX, budget-commandBytes))
         return false;
 
-    SDL_GPUStorageBufferReadWriteBinding writes[] = {{commands, true}, {output, true}};
+    SDL_GPUStorageBufferReadWriteBinding writes[2]{};
+    writes[0].buffer = commands; writes[0].cycle = true;
+    writes[1].buffer = output; writes[1].cycle = true;
     auto *pass = SDL_BeginGPUComputePass(cmd, nullptr, 0, writes, 2);
     if (!pass) return false;
     SDL_BindGPUComputePipeline(pass, pipeline);
@@ -89,6 +91,6 @@ bool Selection::record(SDL_GPUCommandBuffer *cmd, const View &view, SDL_GPUBuffe
 }
 
 void Selection::draw(SDL_GPURenderPass *pass, const Batch &batch) const {
-    SDL_DrawGPUIndexedPrimitivesIndirect(pass, commands, batch.draws.first * commandSize, batch.draws.count);
+    SDL_DrawGPUIndexedPrimitivesIndirect(pass, commands, Uint32(commandOffset(batch)), batch.draws.count);
 }
 } // namespace wild::geometry

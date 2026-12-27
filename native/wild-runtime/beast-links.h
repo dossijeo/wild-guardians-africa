@@ -113,10 +113,21 @@ class BeastLinks {
             return false;
         }
         if (!s.id || s.species != kind || now < s.at || now - s.at > .12) {
+            // A missed frame invalidates velocity and links. A continuous
+            // stationary wait still shares its two clocks with AnimalDraw.
+            const bool waiting = s.id == actor.sampleId && s.species == kind && now > s.at &&
+                                 s.still >= 0 && s.stance == State::pause && actor.stance == State::pause &&
+                                 clip == Clip::walk && actor.time == 0;
+            const double since = waiting ? s.since : now;
+            const double still = waiting ? s.still : -1.;
             s = {};
             s.id = actor.sampleId;
             s.species = kind;
-            s.since = now;
+            s.since = since;
+            if (waiting) {
+                s.stance = State::pause;
+                s.still = still;
+            }
         }
         const bool wasStill = s.still >= 0;
         const bool paused = wasStill && (s.at - s.still >= .19 || (s.start > 0 && s.start == s.still));
