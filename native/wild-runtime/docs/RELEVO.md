@@ -42,3 +42,13 @@ El lanzador local de Astra para trabajos nativos cpp usa `tools/validation-cache
 Desde native/wild-runtime se puede consultar el inventario con `node tools/validation-cache.cjs <raíz-web> --preview`. El parámetro `--apply` elimina individualmente los archivos identificados y después las carpetas vacías. Solo admite copias de validación en `.cache/sdl3-phase3` de nombre SDL seguido de tres a cinco cifras y una letra minúscula, con recibo, ejecutable y motor reconocidos. Conserva las tres últimas, la más reciente por tipo de motor, las de menos de cuatro horas y las que contengan `.keep`. También excluye etapas con perfil no vacío, enlaces simbólicos, archivos inesperados, archivos más recientes que el recibo o discrepancias de hash del ejecutable o de los componentes registrados del motor. El tamaño lógico puede incluir enlaces físicos y archivos comprimidos, por lo que la medición útil es la diferencia de espacio libre.
 
 Los temporales de cada validación se alojan en el directorio privado que el lanzador libera al terminar. Las capturas, los perfiles y el árbol activo menu4 se mantienen fuera del alcance de la rotación.
+
+### Capturas de validación
+
+Al publicar una tanda nativa verificada, registrar únicamente los grupos de capturas rutinarias que ya se revisaron y se puedan reproducir. Usar el número de la receta, la revisión publicada y los nombres exactos que pasaron. Por ejemplo, para la receta 262 en PowerShell desde `native/wild-runtime`
+
+```powershell
+node tools/capture-cache.cjs $web --reviewed 262 2a71da51325d987058271c05fbf86272d56b5bf8 world262a packed262c preview262h preview262i play262q
+```
+
+Ese registro activa la rotación. Se mantienen los dos últimos números de receta registrados. De los anteriores solo caducan los PNG incluidos expresamente en su recibo y con el mismo tamaño, fecha y SHA-256. El recibo y la carpeta permanecen. Se excluyen capturas de animación dirigidas, archivos de terceros, enlaces y grupos sin registrar. Si un grupo tiene fallos pendientes o constituye una referencia, omitirlo del registro. Para proteger un grupo ya registrado, crear un archivo vacío con su nombre seguido de `.keep` en la raíz de la caché, por ejemplo `preview262h.keep`. También se admite `.keep` dentro de una carpeta o `.keep` al final del nombre de un PNG. Consultar con `node tools/capture-cache.cjs $web --preview`. El registro es local y no se distribuye con el juego.
