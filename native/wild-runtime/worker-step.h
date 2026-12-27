@@ -216,6 +216,15 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     const bool restart = interrupted && travelling(to);
     unsigned origin = start;
     float lead = .012f;
+    if (from == Step::rest && travelling(to) && cue.planted >= .86f && cue.planted < 1.f) {
+        const auto pose = CratePoses::finishDrop(poses.offset(*src, 0, 0),
+            {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), first.mix}, cue.planted);
+        const bool right = pose.mix >= .5f;
+        origin = right ? pose.b : pose.a;
+        lead = .012f + .035f * std::min(pose.mix, 1.f - pose.mix);
+        if (cue.age < lead)
+            return {pose.a, pose.b, pose.mix + (float(right) - pose.mix) * (cue.age / lead)};
+    }
     if (restart) {
         const auto id = poses.stepIndex[unsigned(cue.halt) - 1];
         if (id >= asset.clips.size()) return normal;
@@ -250,7 +259,7 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     const auto hold = poses.rise + CratePoses::riseSteps * CratePoses::loaded;
     if (!restart && cue.age < .012f) {
         if (from == Step::box && cue.planted > 0)
-            return {start, hold, cue.planted};
+            return {start, hold, CratePoses::ease(cue.planted)};
         float mix = first.mix + (float(first.mix >= .5f) - first.mix) * (cue.age / .012f);
         return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), mix, from == Step::water};
     }
@@ -283,7 +292,8 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     if (from == Step::box) {
         // Draw only the skeleton. Preserve both wrists until the box is gone.
         if (segment(.30f, hold)) {
-            result.mix = cue.planted + (1 - cue.planted) * result.mix;
+            const float planted = CratePoses::ease(cue.planted);
+            result.mix = planted + (1 - planted) * result.mix;
             return result;
         }
         const float x = std::min(1.f, (u - .30f) / .33f) * CratePoses::releaseSteps;

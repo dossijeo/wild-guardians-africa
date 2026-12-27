@@ -140,23 +140,28 @@ struct Screen {
                 std::swap(from->grouped, to->grouped);
                 continue;
             }
-            if (!objects.update(r.batch, to->grouped)) return false;
+            if (!objects.update(r.batch, to->grouped, {sun.x, wild::render::shadowResolution})) return false;
             uploads++;
         }
         std::swap(current, incoming);
         placementReady = true;
-        return !relight || prepareSun();
+        return !relight || prepareSun(false);
     }
 
-    bool prepareSun() {
+    bool prepareSun(bool full = true) {
         if (!placementReady || staged)
             return false;
-        if (propsReady && !objects.prepareSun(sunFragment, sun.x))
+        const auto region = full ? wild::render::fullShadow : objects.pendingSun();
+        if (region.empty()) return true;
+        if (propsReady && !objects.prepareSun(sunFragment, sun.x, skyVertex, resetSunFragment))
             return false;
-        shadowsReady =
-            terrain.renderShadow([&](auto pass) { return !propsReady || objects.encodeSun(pass); });
-        if (shadowsReady)
+        shadowsReady = terrain.renderShadow([&](auto pass) {
+            return !propsReady || objects.encodeSun(pass, region);
+        }, wild::render::wholeMap(region));
+        if (shadowsReady) {
+            objects.sunSubmitted();
             shadowPasses++;
+        }
         return shadowsReady;
     }
     WildUI ui;

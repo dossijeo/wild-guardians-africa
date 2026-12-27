@@ -938,6 +938,27 @@ int main() {
             sample(start+1.85);
             check(!world.actors()[0].glance && !world.actors()[2].gazeY,"Replayed handover");
         }
+        // A publication can arrive mid-exchange. Only fade a pair that was actually shown.
+        grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",1120.}};
+        grow["village"]=J::array({J::array({"repair",2,4,0.,.65})});
+        sample(1120.7);
+        check(!world.actors()[0].glance && !world.actors()[1].glance,"Unseen reply appeared on repair");
+        grow.erase("village");
+        sample(1121.1);
+        check(world.actors()[0].gazeY<-.24f,"Skipped reply blocked repair");
+        for (bool reverse : {false,true}) {
+            const double at=reverse ? 1130. : 1125.;
+            grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",at}};
+            sample(at+.65);
+            check(world.actors()[0].glance>.5f,"Missing conversation before pause");
+            hud.paused=true;
+            grow["exchange"]["from"]=reverse ? "worker-2" : "worker-1";
+            grow["exchange"]["to"]=reverse ? "worker-1" : "worker-3";
+            sample(at+.65);
+            check(!world.actors()[0].glance && !world.actors()[1].glance && !world.actors()[2].glance,
+                  "Paused exchange transferred to another pair");
+            hud.paused=false;
+        }
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

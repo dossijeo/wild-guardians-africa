@@ -23,6 +23,8 @@ class PropPass {
         WGPUBuffer vb = nullptr, ib = nullptr;
         uint64_t vbSize = 0, ibSize = 0;
         bool castsSun = true;
+        render::geometry_plan::ShadowCasters casters;
+        unsigned sunFirst = 0, sunCount = 0;
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Uint32;
         unsigned indexCount = 0, texture = 0;
     };
@@ -94,15 +96,15 @@ class PropPass {
         }
         void draw(WGPURenderPassEncoder pass, bool sun) const {
             wgpuRenderPassEncoderSetBindGroup(pass, 0, sun ? sunGroup0_ : group0_, 0, nullptr);
-            // The first half stays in catalogue order for the sun. Only
-            // mutable pages need the camera's compact identifiers after it.
+            // Mutable pages keep the camera identifiers after the independent
+            // light selection. Fixed pages already use indirect camera draws.
             if (!sun && visible.ids.empty()) return;
             wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, sun ? 0 : idBytes_, idBytes_);
             for (size_t i = 0; i < meshes_.size(); ++i) {
                 const auto &m = meshes_[i];
-                const auto count = sun ? m.count : visible.ranges[i].count;
-                const auto first = sun ? m.first : visible.ranges[i].first;
-                if (count && (!sun || m.castsSun)) {
+                const auto count = sun ? m.sunCount : visible.ranges[i].count;
+                const auto first = sun ? m.sunFirst : visible.ranges[i].first;
+                if (count) {
                     wgpuRenderPassEncoderSetBindGroup(
                         pass, 2, sun ? textures_[m.texture].sunGroup : textures_[m.texture].group, 0,
                         nullptr);
@@ -110,8 +112,7 @@ class PropPass {
                     wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, m.indexFormat, 0, m.ibSize);
                     if (virtual_ && sun) {
                         for (const auto &range : m.shadow)
-                            wgpuRenderPassEncoderDrawIndexed(pass, range.count, m.count, range.first, 0,
-                                                             m.first);
+                            wgpuRenderPassEncoderDrawIndexed(pass, range.count, count, range.first, 0, first);
                     } else
                         wgpuRenderPassEncoderDrawIndexed(pass, m.indexCount, count, 0, 0, first);
                 }
@@ -131,6 +132,9 @@ class PropPass {
     WGPUTextureFormat format_ = WGPUTextureFormat_Undefined;
     WGPURenderPipeline sunPipeline_ = nullptr;
     WGPUShaderModule sunShader_ = nullptr;
+    WGPURenderPipeline resetSun_ = nullptr;
+    std::vector<uint32_t> sunIds_;
+    geometry::ShadowRegion pendingSun_{};
     WGPUBuffer sunCamera_ = nullptr;
     WGPUBindGroup sunGroup1_ = nullptr;
     static constexpr uint64_t maxBuffer = 0x7ffffffcu;
@@ -176,6 +180,9 @@ class PropPass {
             wgpuBindGroupRelease(sunGroup1_);
         if (sunCamera_)
             wgpuBufferRelease(sunCamera_);
+        if (resetSun_)
+            wgpuRenderPipelineRelease(resetSun_);
+        resetSun_ = nullptr;
         if (sunPipeline_)
             wgpuRenderPipelineRelease(sunPipeline_);
         if (sunShader_)
@@ -287,9 +294,6 @@ class PropPass {
                     allRecords.insert(allRecords.end(), payload.records.begin(), payload.records.end());
                 }
             }
-            std::vector<uint32_t> ids(std::max(count, 1u));
-            for (unsigned i = 0; i < count; ++i)
-                ids[i] = i;
             if (!device_) {
                 device_ = dev;
                 format_ = format;
@@ -359,7 +363,6 @@ class PropPass {
                 if (count) {
                     wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact_.data(), count * 32u);
                 }
-                wgpuQueueWriteBuffer(queue_, batch.ids_, 0, ids.data(), batch.idBytes_);
             }
             for (unsigned i = 0; i < meshes.size(); i++) {
                 const auto &s = meshes[i];
@@ -372,6 +375,13 @@ class PropPass {
                                     : WGPUIndexFormat_Uint32;
                 d.indexCount = s.indexCount;
                 d.castsSun = s.castsSun;
+                if (d.castsSun && !moving) {
+                    d.casters.reach = s.reach;
+                    if (page) {
+                        d.casters.fixed = d.count;
+                        d.casters.project(page->sun, compact_, d.first, d.count, true, false, pendingSun_);
+                    }
+                }
                 d.texture = s.texture;
                 if (geometryData) {
                     const auto &payload = (*geometryData)[i];
@@ -475,7 +485,8 @@ class PropPass {
     }
     size_t batchCount() const noexcept { return pages_.size(); }
     // Submit commands using this page before updating its buffers.
-    bool update(size_t batchIndex, const render::GroupedInstances &grouped) {
+    bool update(size_t batchIndex, const render::GroupedInstances &grouped,
+                const geometry::ShadowProjection &sun) {
         const auto count = grouped.size();
         if (!device_ || batchIndex >= pages_.size() ||
             count > 200000)
@@ -491,9 +502,6 @@ class PropPass {
                 while (capacity < count)
                     capacity *= 2;
                 const uint64_t storageBytes = uint64_t(capacity) * 32, idBytes = uint64_t(capacity) * 4;
-                std::vector<uint32_t> ids(capacity);
-                for (unsigned i = 0; i < capacity; ++i)
-                    ids[i] = i;
                 WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage);
                 WGPUBuffer id = resources::buffer(device_, 2 * idBytes, WGPUBufferUsage_Vertex);
                 WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr;
@@ -516,7 +524,6 @@ class PropPass {
                     return false;
                 }
                 wgpuQueueWriteBuffer(queue_, data, 0, compact_.data(), size_t(count) * 32);
-                wgpuQueueWriteBuffer(queue_, id, 0, ids.data(), size_t(idBytes));
                 if (batch.sunGroup0_)
                     wgpuBindGroupRelease(batch.sunGroup0_);
                 if (batch.group0_)
@@ -536,6 +543,9 @@ class PropPass {
                 wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact_.data(), size_t(count) * 32);
             }
             setRanges(batch, counts);
+            for (auto &m : batch.meshes_)
+                if (m.castsSun)
+                    m.casters.project(sun, compact_, m.first, m.count, false, false, pendingSun_);
             return true;
         } catch (...) {
             return false;
@@ -670,7 +680,9 @@ class PropPass {
         return true;
     }
     // The enclosing command buffer must be submitted before changing sunVP again.
-    bool prepareSun(const char *sunFragment, const float *sunVP) {
+    geometry::ShadowRegion pendingSun() const { return pendingSun_; }
+    void sunSubmitted() { pendingSun_ = {}; }
+    bool prepareSun(const char *sunFragment, const float *sunVP, const char *screenVS, const char *resetPS) {
         if (!device_ || !sunFragment || !*sunFragment || !sunVP)
             return false;
         for (unsigned i = 0; i < 16; ++i)
@@ -689,7 +701,15 @@ class PropPass {
         desc.info.target_info.num_color_targets = 0;
         desc.info.target_info.color_target_descriptions = nullptr;
         sunPipeline_ = createPipeline(device_, desc.info, vs_, "virtualPropVS", sunShader_, "sunPS");
-        if (!sunPipeline_) {
+        desc.info.vertex_input_state = {};
+        desc.info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+        const auto vertex = resources::shader(device_, screenVS);
+        const auto fragment = resources::shader(device_, resetPS);
+        if (vertex && fragment)
+            resetSun_ = createPipeline(device_, desc.info, vertex, "screenVS", fragment, "resetSunPS");
+        if (vertex) wgpuShaderModuleRelease(vertex);
+        if (fragment) wgpuShaderModuleRelease(fragment);
+        if (!sunPipeline_ || !resetSun_) {
             releaseSun();
             return false;
         }
@@ -715,18 +735,40 @@ class PropPass {
         wgpuQueueWriteBuffer(queue_, sunCamera_, 0, sunVP, 64);
         return true;
     }
-    bool encodeSun(WGPURenderPassEncoder pass) {
-        if (!device_ || !sunPipeline_ || !pass)
+    bool encodeSun(WGPURenderPassEncoder pass, const geometry::ShadowRegion &region) {
+        if (!device_ || !sunPipeline_ || !pass || region.empty())
             return false;
+        const bool full = render::wholeMap(region);
+        if (!full) {
+            wgpuRenderPassEncoderSetScissorRect(pass, region.left, region.top,
+                                                region.right - region.left, region.bottom - region.top);
+            wgpuRenderPassEncoderSetPipeline(pass, resetSun_);
+            wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+        }
         wgpuRenderPassEncoderSetPipeline(pass, sunPipeline_);
         wgpuRenderPassEncoderSetBindGroup(pass, 1, sunGroup1_, 0, nullptr);
-        for (auto &page : pages_)
+        for (auto &page : pages_) {
+            sunIds_.clear();
+            for (auto &m : page->meshes_) {
+                m.sunFirst = unsigned(sunIds_.size());
+                if (m.castsSun)
+                    m.casters.select(m.count, region, full, [&](size_t j) {
+                        sunIds_.push_back(m.first + uint32_t(j));
+                    });
+                m.sunCount = unsigned(sunIds_.size()) - m.sunFirst;
+            }
+            if (sunIds_.empty()) continue;
+            const size_t bytes = sunIds_.size() * sizeof(uint32_t);
+            if (bytes > page->idBytes_) return false;
+            wgpuQueueWriteBuffer(queue_, page->ids_, 0, sunIds_.data(), bytes);
             page->draw(pass, true);
+        }
         return true;
     }
     void release() noexcept {
         releaseSun();
 
+        pendingSun_ = {};
         moving_.reset();
         movingVisible_ = false;
         pages_.clear();

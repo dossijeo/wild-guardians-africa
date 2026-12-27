@@ -1122,8 +1122,37 @@ async function night() {
     const cropsOff = await show({...daytime, placed: {...start.placed, plants: []}});
     if (start.placed.plants.length && (base.count <= cropsOff.count || cropsOff.suns !== base.suns ||
         base.lower === cropsOff.lower || cropsOff.uploads <= base.uploads)) throw Error('Crop delta');
-    const hidden = await show({...daytime, placed: {structures: [], plants: []}});
-    const full = await show(daytime);
+    // Each mutation must clear and repopulate only the affected D32 region.
+    // Compare the visible receivers with an explicit full pass below.
+    const windows = [];
+    const begin = GPUCommandEncoder.prototype.beginRenderPass;
+    const scissor = GPURenderPassEncoder.prototype.setScissorRect;
+    const depths = new WeakSet();
+    let hidden, full;
+    try {
+      GPUCommandEncoder.prototype.beginRenderPass = function(desc) {
+        const pass = begin.apply(this, arguments);
+        if (!desc.colorAttachments.length && desc.depthStencilAttachment?.depthLoadOp === 'load')
+          depths.add(pass);
+        return pass;
+      };
+      GPURenderPassEncoder.prototype.setScissorRect = function(x, y, w, h) {
+        if (depths.has(this)) windows.push([x, y, w, h]);
+        return scissor.apply(this, arguments);
+      };
+      hidden = await show({...daytime, placed: {structures: [], plants: []}});
+      full = await show(daytime);
+    } finally {
+      GPUCommandEncoder.prototype.beginRenderPass = begin;
+      GPURenderPassEncoder.prototype.setScissorRect = scissor;
+    }
+    if (windows.length !== 2 || windows.some(([x, y, w, h]) =>
+        !w || !h || w*h >= 2048*2048 || x+w > 2048 || y+h > 2048))
+      throw Error('Missing partial solar update ' + JSON.stringify(windows));
+    hud.lightScene();
+    if ((await check(daytime, 1280, 720)).lower !== full.lower)
+      throw Error('Partial solar update differs from complete redraw');
+    selection.sunWindows = windows.map(rect => rect.join(','));
     if (hidden.count >= cropsOff.count || hidden.suns !== cropsOff.suns + 1 ||
         full.suns !== hidden.suns + 1 || full.pages !== base.pages || full.count !== base.count ||
         hidden.lower === full.lower || full.lower !== base.lower) throw Error('Structure delta');

@@ -25,24 +25,63 @@ struct Sector {
     wild::geometry::Sphere bounds;
     uint32_t base = 0, voffset = 0, ioffset = 0;
 };
-struct Mesh {
+// The light sees every caster, including rows omitted from the camera pass.
+// Fixed scenery keeps its projected bounds. Only mutable rows need a copy
+// of their last transform to invalidate both sides of a change.
+struct ShadowCasters {
+    float reach = 0;
+    size_t fixed = 0;
+    std::vector<geometry::ShadowRegion> footprints;
+    std::vector<Instance> previousCasters;
+
+    void project(const geometry::ShadowProjection &sun, const std::vector<Instance> &rows,
+                 size_t first, size_t count, bool initial, bool recut, geometry::ShadowRegion &pending) {
+        const auto bounds = [&](const Instance &v) {
+            return sun.project({v.x, v.y, v.z, v.stretch() * reach});
+        };
+        if (initial) {
+            footprints.clear();
+            footprints.reserve(count);
+            for (size_t i = 0; i < fixed; ++i) footprints.push_back(bounds(rows[first+i]));
+        } else if (recut) {
+            for (const auto &area : footprints) pending.include(area);
+        }
+        const auto begin = rows.begin() + first + fixed;
+        const size_t dynamic = count - fixed;
+        const size_t old = previousCasters.size();
+        footprints.resize(count);
+        for (size_t i = 0; i < std::max(old, dynamic); ++i) {
+            if (!initial && !recut && i < old && i < dynamic &&
+                !std::memcmp(&previousCasters[i], &begin[i], sizeof(Instance))) continue;
+            if (!initial && i < old) pending.include(bounds(previousCasters[i]));
+            if (i < dynamic) {
+                footprints[fixed+i] = bounds(begin[i]);
+                if (!initial) pending.include(footprints[fixed+i]);
+            }
+        }
+        previousCasters.assign(begin, begin + dynamic);
+    }
+
+    template<class Emit>
+    void select(size_t count, const geometry::ShadowRegion &region, bool full, Emit emit) const {
+        for (size_t j = 0; j < count; ++j)
+            if (full || region.overlaps(footprints[j])) emit(j);
+    }
+};
+struct Mesh : ShadowCasters {
     std::string name;
     uint32_t texture = 0, vcount = 0, icount = 0, voffset = 0, ioffset = 0;
     wild::geometry::Range clusters;
     wild::geometry::PageSource source;
     uint32_t base = 0, shadowPages = 0;
-    float reach = 0, shadowImportance = 0;
+    float shadowImportance = 0;
     uint32_t cutPages = 0;
     float cutTolerance = 0;
     bool shadowCutChanged(uint32_t available) const {
         return std::min(shadowPages, available) != std::min(shadowPages, cutPages);
     }
     std::vector<wild::geometry::Range> sunRanges;
-    // The immutable prefix never participates in object-list diffs.
-    size_t fixed = 0;
     float fixedScale = 0;
-    std::vector<wild::geometry::ShadowRegion> footprints;
-    std::vector<Instance> previousCasters;
 };
 
 // The page provider owns transfers and
@@ -57,21 +96,12 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         if (!staticCaster(m.name)) continue;
         const auto &group = groups[id];
         const auto &geometry = m.source.directory;
-        const auto bounds = [&](const Instance &v) {
-            return projection.project({v.x, v.y, v.z, v.stretch() * m.reach});
-        };
-        if (initial) {
-            m.footprints.reserve(group.size());
-            for (size_t i = 0; i < m.fixed; ++i) {
-                m.footprints.push_back(bounds(group[i]));
+        if (initial)
+            for (size_t i = 0; i < m.fixed; ++i)
                 m.fixedScale = std::max(m.fixedScale, group[i].stretch());
-            }
-        }
         m.shadowPages = 0;
         m.shadowImportance = 0;
-        auto &previous = m.previousCasters;
-        if (previous.empty() && group.empty()) continue;
-        const size_t dynamic = group.size() - m.fixed;
+        if (m.previousCasters.empty() && group.empty()) continue;
         float scale = m.fixedScale;
         for (size_t i = m.fixed; i < group.size(); ++i)
             scale = std::max(scale, group[i].stretch());
@@ -82,19 +112,7 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         // every copy of a mesh, even copies that did not move.
         if (!group.empty()) m.shadowPages = requested;
         const bool recut = m.cutTolerance != tolerance || m.shadowCutChanged(count);
-        if (!initial && recut)
-            for (const auto &area : m.footprints) pendingSun.include(area);
-        m.footprints.resize(m.fixed);
-        for (size_t i = 0; i < std::max(previous.size(), dynamic); ++i) {
-            const bool had = i < previous.size(), has = i < dynamic;
-            const auto idx = m.fixed + i;
-            if (has) m.footprints.push_back(bounds(group[idx]));
-            if (initial || (!recut && had && has && !std::memcmp(&previous[i], &group[idx], sizeof(Instance))))
-                continue;
-            if (had) pendingSun.include(bounds(previous[i]));
-            if (has) pendingSun.include(m.footprints[idx]);
-        }
-        previous.assign(group.begin() + m.fixed, group.end());
+        m.project(projection, group, 0, group.size(), initial, recut, pendingSun);
         if (group.empty()) continue;
         if (requested > m.base) m.shadowImportance = .8f / tolerance;
         if (m.cutPages != count || m.cutTolerance != tolerance) {
@@ -113,9 +131,7 @@ inline void casters(const std::vector<Mesh> &meshes, const Groups &groups,
     for (size_t i = 0; i < groups.size(); ++i) {
         if (!staticCaster(meshes[i].name)) continue;
         const uint32_t first = uint32_t(all.size());
-        for (size_t j = 0; j < groups[i].size(); ++j)
-            if (full || pendingSun.overlaps(meshes[i].footprints[j]))
-                all.push_back(groups[i][j]);
+        meshes[i].select(groups[i].size(), pendingSun, full, [&](size_t j) { all.push_back(groups[i][j]); });
         if (all.size() != first)
             draw.push_back({i, first, uint32_t(all.size()) - first});
     }

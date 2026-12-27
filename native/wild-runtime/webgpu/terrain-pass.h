@@ -45,13 +45,13 @@ class TerrainPass {
     }
 
   public:
-    template <class Draw> bool renderShadow(Draw draw) {
+    template <class Draw> bool renderShadow(Draw draw, bool clear = true) {
         auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
         if (!encoder)
             return false;
         WGPURenderPassDepthStencilAttachment depth{};
         depth.view = shadowView_;
-        depth.depthLoadOp = WGPULoadOp_Clear;
+        depth.depthLoadOp = clear ? WGPULoadOp_Clear : WGPULoadOp_Load;
         depth.depthStoreOp = WGPUStoreOp_Store;
         depth.depthClearValue = 1.f;
         WGPURenderPassDescriptor desc{};

@@ -7,6 +7,88 @@
 
 #include "world-visible-plan.h"
 
+static void checkSunPlanContract() {
+    using namespace wild;
+    using namespace wild::render;
+    using namespace wild::render::geometry_plan;
+    auto check = [](bool ok) {
+        if (!ok)
+            throw std::runtime_error("solar plan contract");
+    };
+    struct Pages {
+        uint32_t pages(size_t) const { return 1; }
+    } pages;
+    std::vector<Mesh> meshes(3);
+    meshes[0].name = "unit:home";
+    meshes[1].name = "prop:rock";
+    meshes[2].name = "crop:maiz:1";
+    for (auto &m : meshes) {
+        m.reach = .04f;
+        m.base = 1;
+        auto &d = m.source.directory;
+        geometry::Meshlet cluster{};
+        cluster.bounds = {0, 0, 0, .04f};
+        cluster.refined = cluster.bounds;
+        cluster.parent = cluster.bounds;
+        cluster.error = 0;
+        cluster.parentError = std::numeric_limits<float>::max();
+        cluster.firstIndex = 0;
+        cluster.indexCount = 3;
+        d.records.push_back(cluster);
+        d.refinement.push_back(UINT32_MAX);
+        d.pages.push_back({{0, 1}, {0, 3}, true});
+        d.validate(3, 2);
+    }
+    meshes[1].fixed = 1;
+    Groups groups(3);
+    groups[0].push_back({-.5f, 0, 0, 1, 0, 1, 1, 0});
+    groups[1].push_back({-.48f, 0, -100, 1, 0, 1, 1, 0}); // behind a +Z-facing camera
+    groups[2].push_back({-.5f, 0, 0, 1, 0, 1, 1, 0});
+    sun::Matrix sun{};
+    sun.x[0] = sun.x[5] = sun.x[10] = sun.x[15] = 1;
+    geometry::ShadowProjection projection(sun.x, shadowResolution);
+    auto footprint = [&](const Instance &v) {
+        return projection.project({v.x, v.y, v.z, v.stretch() * .04f});
+    };
+    geometry::ShadowRegion pending{};
+    prepareSun(true, sun, meshes, groups, pages, pending);
+    check(pending.empty() && meshes[0].previousCasters.size() == 1 && meshes[1].footprints.size() == 1);
+    check(meshes[0].sunRanges.size() == 1 && meshes[0].sunRanges[0].first == 0 &&
+          meshes[0].sunRanges[0].count == 3);
+    check(meshes[2].previousCasters.empty() && meshes[2].sunRanges.empty());
+    prepareSun(false, sun, meshes, groups, pages, pending);
+    check(pending.empty());
+    const auto old = groups[0][0];
+    groups[0][0].x = .5f;
+    const auto moved = groups[0][0];
+    prepareSun(false, sun, meshes, groups, pages, pending);
+    check(pending.overlaps(footprint(old)) && pending.overlaps(footprint(moved)));
+    std::vector<Instance> selected;
+    std::vector<Batch> draws;
+    casters(meshes, groups, pending, false, selected, draws);
+    check(selected.size() == 2 && draws.size() == 2 && draws[0].mesh == 0 && draws[1].mesh == 1);
+    check(selected[1].z == -100); // no camera is supplied to the shadow selection
+    groups[0].clear();
+    pending = {};
+    prepareSun(false, sun, meshes, groups, pages, pending);
+    check(!pending.empty() && pending.overlaps(footprint(moved)) && meshes[0].previousCasters.empty());
+    selected.clear();
+    draws.clear();
+    casters(meshes, groups, pending, false, selected, draws);
+    for (const auto &d : draws)
+        check(d.mesh != 0 && d.mesh != 2);
+    pending = {};
+    prepareSun(false, sun, meshes, groups, pages, pending);
+    check(pending.empty());
+    groups[2][0].x = .75f;
+    prepareSun(false, sun, meshes, groups, pages, pending);
+    check(pending.empty());
+    selected.clear();
+    draws.clear();
+    casters(meshes, groups, {}, true, selected, draws);
+    check(selected.size() == 1 && draws.size() == 1 && draws[0].mesh == 1 && selected[0].z == -100);
+}
+
 static void checkVisiblePlanContract() {
     using namespace wild;
     using namespace wild::render;
@@ -115,6 +197,7 @@ static void checkVisiblePlanContract() {
 }
 
 int main() {
+    checkSunPlanContract();
     checkVisiblePlanContract();
     const auto check = [](bool ok) { if (!ok) throw std::runtime_error("Invalid terrain packing"); };
     {

@@ -5,7 +5,7 @@ namespace wild::acting::field {
 // The task bearing is already in actor-local +Z. Split the sightline between
 // the authored head pose and the live eye cue. Never retarget a nearby plant.
 enum class Task { sow, pour, gather, hoe };
-inline void aim(float *row, const ActorPackage &asset, Task task, float weight, bool vest,
+inline void aim(float *row, const ActorPackage &asset, Task task, float weight, bool spinePivot,
                 grip::V target) {
     using namespace grip;
     if (weight <= 0)
@@ -25,10 +25,9 @@ inline void aim(float *row, const ActorPackage &asset, Task task, float weight, 
                                      task == Task::pour ? .59f : .65f);
     const float turn = weight * std::clamp(std::atan2(ray.x, ray.z) - yaw, -.19f, .19f);
     const float tilt = weight * std::clamp(desired - pitch, -.10f, .50f);
-    const auto pivot = point(row + (vest ? 3 : 4) * 16, col(asset.neckPivot.data()));
+    const auto pivot = point(row + (spinePivot ? 3 : 4) * 16, col(asset.neckPivot.data()));
     const V lateral{std::cos(yaw), 0, -std::sin(yaw)};
-    // The older man's hoe palette remaps the neck lane to his vest.
-    for (int j = vest ? 5 : 4; j <= 7; ++j) {
+    for (int j = 4; j <= 7; ++j) {
         const float share = j == 4 ? .45f : 1.f;
         twist(row + j * 16, pivot, lateral, share * tilt);
         twist(row + j * 16, pivot, {0, 1, 0}, share * turn);

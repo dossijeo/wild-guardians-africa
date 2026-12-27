@@ -8,7 +8,7 @@ namespace wild::acting {
 // gesture clocks and contact ownership persist between publications.
 class VillageScene {
     using Json = nlohmann::json;
-    std::string observer;
+    std::string observer, shownSpeaker, shownListener;
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10, shownExchange = -1;
     float noticeResponse = 1;
@@ -153,12 +153,15 @@ class VillageScene {
                               !h.hiring && h.speed < 5 &&
                               (!h.paused || (shownExchange >= 0 && window.previousShown && window.gap == 0));
         const double exchangeStart = eligible ? exchange->at("at").get<double>() : -1;
-        const bool social = eligible && (!h.paused || exchangeStart == shownExchange) &&
-                            (local ? yielding && exchangeStart < noticedAt : exchangeStart > noticedAt);
-        const bool samePair = shownExchange >= 0 && exchangeStart == shownExchange;
+        const bool candidate = eligible && (local ? yielding && exchangeStart < noticedAt : exchangeStart > noticedAt);
+        const auto *from = candidate ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
+        const auto *to = candidate ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
+        // A timestamp alone cannot identify a pair or the direction of a reply.
+        // On a notice, only ease out a greeting the player has already seen.
+        const bool samePair = candidate && shownExchange >= 0 && exchangeStart == shownExchange &&
+                              shownSpeaker == *from && shownListener == *to;
+        const bool social = samePair || (candidate && !h.paused && !local);
         shownExchange = -1;
-        const auto *from = social ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
-        const auto *to = social ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
         const size_t absent = observerIndex;
         size_t speaker = absent, listener = absent;
         for (size_t i = 0; i < after.size(); ++i) {
@@ -239,6 +242,10 @@ class VillageScene {
             (!yielding || (stagger ? samePair && noticeAge < handoverEnd
                                   : noticeAge < settle && (speaker == observerIndex || listener == observerIndex)))) {
             auto &a = after[speaker], &b = after[listener];
+            if (!samePair) {
+                shownSpeaker = a.id;
+                shownListener = b.id;
+            }
             shownExchange = exchangeStart;
             const double cutoff = noticedAt + (stagger ? handoverEnd-release : 0.f);
             const float t = float((yielding ? cutoff : elapsed)-exchangeStart);

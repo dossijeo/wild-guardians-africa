@@ -222,10 +222,6 @@ inline bool sample(float *row, const float *rest, unsigned i, unsigned k, const 
         if (!setArm(row, rest, arm, profiles[2 * i + side], side, side ? .468f : .468f - s.gap, i))
             return false;
     }
-    if (i == 0) {
-        // Move upper waistcoat weights with the spine instead of the legs.
-        std::memcpy(row + 4 * 16, row + 3 * 16, 64);
-    }
     // Extend the wooden shaft only. Pin the bottom to the socket and
     // retain the collar at the rear hand and leave both blade pieces rigid.
     for (int c = 0; c < 3; c++) {
@@ -263,15 +259,6 @@ inline void bindHoe(const ActorMesh &mesh, const grip::Fit &fit, watering::Bindi
                 h = 20;
             if (h == 26 || h == 27)
                 h = 25;
-            if (profile == 0) {
-                // The neck shares the spine basis at release. Slots 2
-                // and 4 each restore one thigh
-                // influence on the vest as the worker returns to Plant.
-                if (bone == 2 || bone == 4)
-                    h = 3;
-                if ((bone == 18 || bone == 23) && v.y > .64f && v.y < .92f && std::abs(v.x) < .17f)
-                    h = bone == 18 ? 2 : 4;
-            }
             unsigned packed = ids[k] | (h << 5);
             ids[k] = uint16_t(packed);
             if (!wt[k] || (h != 11 && h != 12 && h != 16 && h != 17))

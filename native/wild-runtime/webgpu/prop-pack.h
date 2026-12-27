@@ -73,11 +73,15 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
             if (seen[slot])
                 return false;
             seen[slot] = true;
-            for (size_t j = 0; j < size_t(row.vertices) * 8; j++) {
-                uint32_t bits = wgl::word(data + row.vertexOffset + j * 4);
-                float f;
-                std::memcpy(&f, &bits, 4);
-                if (!std::isfinite(f)) return false;
+            // Placement pages have no meshlet directory. Measure their local
+            // bounding sphere while validating the packed xyz stream.
+            float radius2 = 0;
+            for (size_t j = 0; j < row.vertices; ++j) {
+                float v[8];
+                std::memcpy(v, data + row.vertexOffset + j * sizeof(v), sizeof(v));
+                for (float f : v)
+                    if (!std::isfinite(f)) return false;
+                radius2 = std::max(radius2, v[0]*v[0] + v[1]*v[1] + v[2]*v[2]);
             }
             if (!row.validIndices(data)) return false;
             const auto &t = all[row.texture];
@@ -89,7 +93,7 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
             if (tex == outTex.size())
                 outTex.push_back({data + t.offset, t.w, t.h, t.bc7});
             found[slot] = {data + row.vertexOffset, row.vertices, data + row.indexOffset, row.indices,
-                           tex, render::staticCaster(name)};
+                           tex, render::staticCaster(name), std::sqrt(radius2)};
         }
         for (bool v : seen)
             if (!v)

@@ -2543,8 +2543,7 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     }
     const SDL_Rect region{pendingSun.left, pendingSun.top, pendingSun.right - pendingSun.left,
                           pendingSun.bottom - pendingSun.top};
-    constexpr int extent = wild::render::shadowResolution;
-    const bool full = region.w == extent && region.h == extent;
+    const bool full = wild::render::wholeMap(pendingSun);
     std::vector<Instance> all;
     std::vector<Batch> draw;
     wild::render::geometry_plan::casters(meshes, groups, pendingSun, full, all, draw);

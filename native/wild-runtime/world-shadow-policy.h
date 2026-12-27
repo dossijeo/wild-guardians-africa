@@ -13,6 +13,11 @@ inline constexpr bool staticCaster(std::string_view mesh) noexcept {
 // One projected-error budget for both fully resident and paged geometry.
 // A group shares its shadow draw, so its largest instance sets the cut.
 inline constexpr int shadowResolution = 2048;
+inline constexpr geometry::ShadowRegion fullShadow{0, 0, shadowResolution, shadowResolution};
+inline bool wholeMap(const geometry::ShadowRegion &region) {
+    return region.left == 0 && region.top == 0 && region.right == shadowResolution &&
+           region.bottom == shadowResolution;
+}
 
 inline float shadowTolerance(const geometry::ShadowProjection &projection, float stretch) {
     return .65f / std::max(.0001f, projection.density * stretch);

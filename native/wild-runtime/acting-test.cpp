@@ -1129,6 +1129,70 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     worker.load.rise = 0;
     check(wild::actors::sample(data, worker, sample, &shared) &&
               sample.lowerA == shared.rise && sample.fraction == 0, "Pickup row not selected");
+    // The box disappears at delivery, but the skeleton must start
+    // exactly on the displayed phase, including partial braking.
+    worker.load.rise = 1;
+    for (float phase : {.35f, 1.12f, 2.55f, 2.874f}) {
+        for (float planted : {0.f, .2f, .8f, 1.f}) {
+            worker.time = phase;
+            worker.load.planted = planted;
+            wild::actors::Sample held;
+            check(wild::actors::sample(data,worker,held,&shared),"Missing carry pose");
+            for (auto next : {"idle","walk","run"}) {
+                WorldActor out;
+                out.model=model;
+                out.clip=next;
+                if (out.clip=="idle") {
+                    out.load.lastPhase=phase;
+                    out.load.release=.000001f;
+                    out.load.planted=planted;
+                } else {
+                    out.step={WorldActor::Step::box,phase,.2f,0,planted};
+                }
+                check(wild::actors::sample(data,out,sample,&shared),"Missing delivery pose");
+                auto weight=[](const auto &s, unsigned row) {
+                    return (s.lowerA==row ? 1.f-s.fraction : 0.f) + (s.lowerB==row ? s.fraction : 0.f);
+                };
+                for (auto row : {held.lowerA,held.lowerB,sample.lowerA,sample.lowerB})
+                    check(std::abs(weight(held,row)-weight(sample,row))<.00002f,"Delivery changed carry phase");
+            }
+        }
+    }
+    // A restart in the last part of the drop still owns the blended
+    // shoulders. Compare equivalent keys, since idle zero is also stored in Walk.
+    for (float release : {.86f, .90f, .95f, .96f, .98f, .99f, 1.f}) {
+        WorldActor p;
+        p.clip="idle";
+        p.model=model;
+        p.faceTraits=3;
+        p.time=2.27f;
+        p.load.release=release;
+        p.load.planted=.9f;
+        wild::actors::Sample before;
+        check(wild::actors::sample(data,p,before,&shared),"Missing idle release");
+        const auto &idle = data.clips.at(shared.stepIndex[unsigned(Step::rest)-1]);
+        auto sameRow = [&](unsigned key) {
+            return key == shared.rise+(CratePoses::riseSteps+1)*CratePoses::loaded+
+                          CratePoses::releaseSteps*CratePoses::skeleton ? idle.baseFloat4 : key;
+        };
+        auto weight=[&](const auto &s, unsigned row) {
+            return (sameRow(s.lowerA)==row ? 1.f-s.fraction : 0.f) +
+                   (sameRow(s.lowerB)==row ? s.fraction : 0.f);
+        };
+        for (auto next : {"walk","run"}) {
+            WorldActor out;
+            out.model=model;
+            out.faceTraits=3;
+            out.clip=next;
+            out.time=.04f;
+            projectWorkerTransition(out,{p},.04f);
+            interpolateStep(p,out,1);
+            check(wild::actors::sample(data,out,sample,&shared),"Missing step after delivery");
+            for (auto row : {before.lowerA,before.lowerB,sample.lowerA,sample.lowerB})
+                check(std::abs(weight(before,sameRow(row))-weight(sample,sameRow(row)))<.00002f,
+                      "Last idle blend lost at restart");
+        }
+    }
     // A future asset with real recovery motion must keep the original palette.
     CratePoses changed;
     std::vector<float> scratch;
@@ -1271,10 +1335,42 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             check(std::abs(sum-1)<.0001f,"Invalid trouser weights");
             ++legs[p.x<0];
         }
+        int shirt = 0;
+        for (size_t j=0; j<raw.length; j+=60) {
+            auto *v=corrected.data()+j;
+            uint16_t ids[4], old[4];
+            float w[4], prior[4];
+            std::memcpy(ids,v+32,8);
+            std::memcpy(old,ids,8);
+            std::memcpy(prior,v+40,16);
+            watering::waistcoat(v,body,ids);
+            std::memcpy(v+32,ids,8);
+            std::memcpy(w,v+40,16);
+            if (!std::memcmp(prior,w,16) && !std::memcmp(ids,old,8)) continue;
+            grip::V p;
+            std::memcpy(&p,v,12);
+            p=grip::point(body.bind.data(),p);
+            check(p.y>.64f && p.y<.91f && std::abs(p.x)<.158f, "Waistcoat extent");
+            float total=0, thigh=0;
+            for (int k=0;k<4;++k) {
+                total+=w[k];
+                if (ids[k]==18 || ids[k]==23) thigh+=w[k];
+                check(w[k]>=0 && (ids[k]==old[k] || ((old[k]==18 || old[k]==23) && ids[k]==1)),
+                      "Invalid waistcoat mapping");
+                if (old[k]!=0 && old[k]!=1 && old[k]!=18 && old[k]!=23)
+                    check(w[k]==prior[k], "Waistcoat pulled an arm or face");
+            }
+            check(std::abs(total-1)<.0001f,"Waistcoat weights");
+            if (p.y>.80f && std::abs(p.x)<.033f && p.z>.04f) {
+                check(thigh<.0001f, "Thigh still drives shirt");
+                ++shirt;
+            }
+        }
+        check(shirt>3, "Missing shirt repair");
         check(legs[0]>50 && legs[1]>50,"Missing trouser correction");
     }
     if (const auto *cut = watering::flared(body,profile)) {
-        int freed[2]{}, shoulderSeam = 0, panel = 0;
+        int cleared[2]{}, freed[2]{}, shoulderSeam = 0, panel = 0;
         for(size_t j=0;j<raw.length;j+=60){
             auto *p=corrected.data()+j;
             uint16_t ids[4];
@@ -1296,6 +1392,18 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 if(change<-.3f)++freed[pos.x<0];
             }
             check(std::abs(total)<1.e-6f,"Flared cuff lost influence");
+            if (model == "olderMale") {
+                if (std::abs(pos.x) <= .158f)
+                    check(!std::memcmp(before,after,16), "Cuff moved the waistcoat");
+                if (std::abs(pos.x) > .21f && std::abs(pos.x) < .25f && pos.y > .66f &&
+                    pos.y < .69f && pos.z > -.055f && pos.z < .02f) {
+                    for (int k=0;k<4;++k) {
+                        if (ids[k]!=18 && ids[k]!=23) continue;
+                        check(after[k] < .0001f, "Thigh still drives rolled cuff");
+                        if (before[k] > .3f) ++cleared[pos.x<0];
+                    }
+                }
+            }
             // Shared sleeve/sash boundary at the front of the young farmer's left arm.
             if (model == "youngFemale" && pos.x > .125f && pos.x < .165f &&
                 pos.y > .805f && pos.y < .88f && pos.z > .095f && pos.z < .125f) {
@@ -1332,6 +1440,8 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         }
         check(model != "youngFemale" || panel>500,"Missing vest correction");
         check(model != "youngFemale" || shoulderSeam >= 10, "Missing shoulder seam");
+        if (model == "olderMale")
+            check(cleared[0] && cleared[1], "Missing rolled cuff controls");
         check(freed[0]>10 && freed[1]>10, "No flared cuff correction");
     }
     raw.data=corrected.data();
@@ -1368,6 +1478,22 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
     check(ready==(dig!=data.clips.end()), "Unexpected hoe layout");
     if (ready) {
         constexpr size_t stride=32*16;
+        if (model=="olderMale") {
+            unsigned checked=0;
+            for (size_t j=0; j<fingers.bytes.size(); j+=60) {
+                uint16_t ids[4];
+                float weights[4];
+                std::memcpy(ids, fingers.bytes.data()+j+32, sizeof ids);
+                std::memcpy(weights, fingers.bytes.data()+j+40, sizeof weights);
+                for (int k=0;k<4;++k) {
+                    const auto bone=ids[k]&31;
+                    if (!weights[k] || (bone!=2 && bone!=4 && bone!=18 && bone!=23)) continue;
+                    check(((ids[k]>>5)&31)==bone, "Hoe reassigned a thigh or neck to the waistcoat");
+                    ++checked;
+                }
+            }
+            check(checked>1000, "Missing waistcoat control");
+        }
         WorkerPoses planting;
         SeedBed bed;
         std::vector<float> work;
@@ -1464,6 +1590,15 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(bed.start>=planting.returnOffset(planting.returnRows)+112 && (offset+13*112)*4==work.size(),"Plant overlap");
         check(!std::memcmp(work.data()+offset*4,hoe.data()+12*stride,28*64),"Hoe release popped");
         const auto *last=work.data()+work.size()-28*16;
+        if (model=="olderMale") {
+            const auto plant = std::find_if(data.clips.begin(),data.clips.end(),
+                                             [](const auto &c){return c.name=="Plant";});
+            check(plant!=data.clips.end(), "Missing Plant");
+            const auto index = size_t(plant-data.clips.begin());
+            for (int j : {2,4,18,23})
+                check(!std::memcmp(last+16*j,prepared.matrices.slices[index].data+(30*28+j)*64,64),
+                      "Hoe release changed neck or leg");
+        }
         // The finger joints must not sweep out past both endpoint poses.
         // Check the actual packed skin, including the second hinge.
         const auto *firstSeed = work.data() + offset * 4;

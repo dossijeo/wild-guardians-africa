@@ -123,8 +123,8 @@ inline float resumedWork(Step from, Step to, float age) noexcept {
 }
 // Resume the same grip and hand descent after even a single idle publication.
 inline float releaseAge(float t) noexcept {
-    const float r=t/.34f;
-    const float u=t<.34f ?  .30f*r*r*(3-2*r) : .30f+.33f*((t-.34f)/.52f);
+    if (t < crateLead) return .012f * (t / crateLead);
+    const float u=t<.34f ? .30f*crateSettle(t) : .30f+.33f*((t-.34f)/.52f);
     return .012f + (.30f-.035f-.012f)*u;
 }
 // Use the last displayed actor, including an unfinished publication.
@@ -238,8 +238,13 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     const bool dropping = from==Step::rest && travelling(to) && p.load.release>0 && p.load.release<.86f;
     const auto source = dropping ? Step::box : from;
     const float age = span + (dropping ? releaseAge(p.load.release) : 0.f);
+    // After lowering the arms the only remaining load cue is the
+    // interpolation from the first idle key to the live breathing phase.
+    const float weight = source == Step::box ? p.load.planted :
+                         from == Step::rest && travelling(to) && p.load.release >= .86f &&
+                         p.load.release < 1.f ? p.load.release : 0.f;
     a.step = {source, dropping ? p.load.lastPhase : p.time,
-              a.time + rate*(stepDuration(source,to) - .035f - age), age, p.load.planted};
+              a.time + rate*(stepDuration(source,to) - .035f - age), age, weight};
 }
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (a.step.from == Step::none) return;

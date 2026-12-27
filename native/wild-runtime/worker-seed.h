@@ -46,10 +46,6 @@ struct SeedBed {
         alias(22, 12);
         alias(26, 16);
         alias(27, 17);
-        if (model == "olderMale") {
-            alias(2, 18);
-            alias(4, 23);
-        }
         for (unsigned k = 0; k <= steps; k++) {
             auto out = dst + k * row * 4;
             if (k == 0 || k == steps) {

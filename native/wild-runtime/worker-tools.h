@@ -144,13 +144,17 @@ inline constexpr Cuff cuffs[] = {
     {45.8f,-10.5f,-12.6f,-5.3f,-1.1f, 25.4f,.79f,.14f, 6,92},
     {48.5f, -6.9f, -7.4f,-19.f,4.5f, 23.4f,.85f,.11f,12,80},
     {40.0f,-17.1f,  -.6f,-5.1f,-8.f,-25.7f,.82f,.11f,36,80},
-    {40.7f,-18.7f,-16.1f,-5.6f,-4.5f,-27.1f,.83f,.11f,36,80}
+    {40.7f,-18.7f,-16.1f,-5.6f,-4.5f,-27.1f,.83f,.11f,36,80},
+    {48.7f,-30.f,-27.9f,-9.1f,-5.3f,-10.f,.836f,.098f,28,66},
+    {46.f,-26.f,-14.2f,-1.7f,-27.7f,-12.4f,.836f,.098f,28,66}
 };
 inline const Cuff *flared(const ActorMesh &mesh, const Fit &fit) noexcept {
     if (fit.model == "youngFemale" && mesh.name == "Mesh0_1" && mesh.vertices == 14689)
         return cuffs;
     if (fit.model == "olderFemale" && mesh.name == "Mesh0001" && mesh.vertices == 20833)
         return cuffs + 2;
+    if (fit.model == "olderMale" && mesh.name == "Mesh0001" && mesh.vertices == 16169)
+        return cuffs + 4;
     return nullptr;
 }
 inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cuff *cut, const uint16_t *ids) {
@@ -198,6 +202,8 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
     float amount = ((1 - fade) * ramp(.5f + edge / band) +
                     fade * ramp((edge + c.bias) / c.width) * ramp(proximity / .18f)) *
                    ramp((c.top + .085f - pos.y) / .085f);
+    if (cut == cuffs + 4)
+        amount *= ramp((std::abs(pos.x) - .158f) / .037f);
     // The upper edge of the young farmer's left sleeve meets her sash.
     // Transfer only the outer fold. Keep the shared underarm seam soft.
     float shoulder = 0;
@@ -326,6 +332,45 @@ inline void trouserWeights(uint8_t *p, const ActorMesh &mesh, const uint16_t *id
         weights[k] *= (ids[k] >= 23) == own ? gain : fade;
     std::memcpy(p + 40, weights, 16);
 }
+// Keep the shirt with the chest on deep bends. Fall off toward the
+// knotted sash and underarms without moving the fingers or outer cuffs.
+inline void waistcoat(uint8_t *p, const ActorMesh &mesh, uint16_t *ids) noexcept {
+    V a;
+    std::memcpy(&a, p, sizeof a);
+    a = point(mesh.bind.data(), a);
+    if (a.y <= .64f || a.y >= .91f || std::abs(a.x) >= .158f)
+        return;
+    auto smooth = [](float t) {
+        t = std::clamp(t, 0.f, 1.f);
+        return t * t * (3 - 2 * t);
+    };
+    float w[4];
+    std::memcpy(w, p + 40, sizeof w);
+    int hip = -1, spine = -1;
+    for (int k = 0; k < 4; ++k) {
+        if (w[k] && (ids[k] == 11 || ids[k] == 12 || ids[k] == 16 || ids[k] == 17))
+            return;
+        if (ids[k] == 0) hip = k;
+        if (ids[k] == 1) spine = k;
+    }
+    const float lift = smooth((a.y - .64f) / .153f);
+    const float t = lift * smooth((.158f - std::abs(a.x)) / .124f);
+    for (int k = 0; k < 4; ++k) {
+        if ((ids[k] != 18 && ids[k] != 23) || !w[k])
+            continue;
+        if (hip < 0 && spine < 0) {
+            // The shirt collar has no free lane. Reuse its thigh slot.
+            if (a.y > .78f && std::abs(a.x) < .11f) ids[k] = 1;
+            continue;
+        }
+        const float delta = w[k] * t;
+        const float upper = hip < 0 ? delta : spine < 0 ? 0.f : delta * lift;
+        w[k] -= delta;
+        if (spine >= 0) w[spine] += upper;
+        if (hip >= 0) w[hip] += delta - upper;
+    }
+    std::memcpy(p + 40, w, sizeof w);
+}
 struct Binding {
     std::vector<uint8_t> bytes;
     size_t index = SIZE_MAX;
@@ -343,6 +388,11 @@ struct Binding {
             bytes.assign(slice.data, slice.data + slice.length);
             const bool trousers = fit.model == "olderMale" && mesh.name == "Mesh0001" &&
                                   mesh.vertices == 16169;
+            const bool coat = trousers && !asset.clips.empty() && asset.clips.front().bones.size() == 28 &&
+                              asset.clips.front().bones[0] == "mixamorigHips" &&
+                              asset.clips.front().bones[1] == "mixamorigSpine" &&
+                              asset.clips.front().bones[18] == "mixamorigLeftUpLeg" &&
+                              asset.clips.front().bones[23] == "mixamorigRightUpLeg";
             const auto *cut = flared(mesh, fit);
             const bool panel = cut == cuffs && !asset.clips.empty() && asset.clips.front().bones.size() == 28 &&
                                asset.clips.front().bones[1] == "mixamorigSpine";
@@ -358,6 +408,8 @@ struct Binding {
                     vest(p, mesh, ids);
                 if (trousers)
                     trouserWeights(p, mesh, ids);
+                if (coat)
+                    waistcoat(p, mesh, ids);
                 unsigned first = 0;
                 for (auto &id : ids) {
                     if (id >= 28)

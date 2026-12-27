@@ -14,6 +14,14 @@ inline float beat(float t, float start, float peak, float release, float end) no
     return s*s*(3-2*s);
 }
 
+// First settle the final moving crate sample onto its nearest key.
+// Both the standing release and an immediate restart use this clock.
+constexpr float crateLead = .012f / .35f;
+inline float crateSettle(float release) noexcept {
+    const float r = std::clamp((release - crateLead) / (.34f - crateLead), 0.f, 1.f);
+    return r*r*(3-2*r);
+}
+
 enum class Phrase { Original, Present, Detail, Listen, Main, Warn, Celebrate };
 
 struct Speech {

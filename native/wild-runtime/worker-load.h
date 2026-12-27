@@ -1,5 +1,6 @@
 #pragma once
 #include "worker-stride.h"
+#include "acting-beat.h"
 #include <array>
 #include <algorithm>
 #include "world-frame.h"
@@ -20,6 +21,7 @@ struct CratePoses {
     // Resolve locomotion, load and optional work clips once at upload.
     unsigned hoeReach = 0, catchUp = 0, harvestBase = 0;
     bool stepReady = false;
+    double carryEnd = 0;
     std::array<unsigned, 5> stepIndex{};
     unsigned harvestIndex = UINT32_MAX, waterIndex = UINT32_MAX;
     unsigned passingOffset(bool leftFree) const noexcept {
@@ -216,6 +218,15 @@ struct CratePoses {
         const float t = row + (reachSteps-row) * std::clamp((time-end)/(3.6f-end),0.f,1.f);
         return pickupSample(.4f + t * (3.2f/reachSteps));
     }
+    // After the hands return to idle, restore its exact subframe.
+    static Sample finishDrop(unsigned home, Sample normal, float release) noexcept {
+        const float side = float(normal.mix >= .5f);
+        constexpr float settle = .986f; // Last 4.9 ms restore the live subframe.
+        if (release < settle)
+            return {home, side ? normal.b : normal.a, ease((release - .86f) / (settle - .86f))};
+        normal.mix += (side - normal.mix) * ease((1 - release) / (1 - settle));
+        return normal;
+    }
     Sample select(const WorldActor &a, Sample normal) const noexcept {
         if (!rest)
             return normal;
@@ -237,14 +248,26 @@ struct CratePoses {
             float t = a.load.release;
             if (t < .34f) {
                 unsigned k = unsigned(std::clamp(a.load.lastPhase * 30.f + .5f, 0.f, 87.f));
-                return {carryBase + k * loaded, standing,
-                        a.load.planted + (1 - a.load.planted) * ease(t / .34f)};
+                if (carryEnd) {
+                    // Carry_Crate ends on a short interval. Match the live
+                    // sampler even on a half-key and at the loop boundary.
+                    const double time = a.load.lastPhase >= 2.875f ? std::fmod(double(a.load.lastPhase), 2.875)
+                                                               : std::max(0.f, a.load.lastPhase);
+                    const unsigned i = std::min(86u, unsigned(time*30));
+                    const double end = i == 86 ? carryEnd : (i+1)/30.;
+                    const float mix = std::min(1.f, float((time - i/30.) / (end - i/30.)));
+                    k = i + unsigned(mix >= .5f);
+                    if (t < crateLead && !a.load.planted)
+                        return {carryBase + i * loaded, carryBase + (i+1) * loaded,
+                                mix + (float(mix >= .5f) - mix) * (t / crateLead)};
+                }
+                const float planted = ease(a.load.planted);
+                return {carryBase + k * loaded, standing, planted + (1 - planted) * crateSettle(t)};
             }
             auto drop = standing + loaded;
             if (t < .86f)
                 return pair(drop, skeleton, releaseSteps, releaseSteps * (t - .34f) / .52f);
-            return {drop + releaseSteps * skeleton, normal.mix < .5f ? normal.a : normal.b,
-                    ease((t - .86f) / .14f)};
+            return finishDrop(drop + releaseSteps * skeleton, normal, t);
         }
         return normal;
     }
@@ -412,7 +435,12 @@ struct CratePoses {
             }
         }
         rollback.rest = nullptr;
-        carryBase = asset.clips[carry].baseFloat4;
+        const auto &box = asset.clips[carry];
+        carryBase = box.baseFloat4;
+        carryEnd = box.loop && box.duration == 2.875 && box.times.size() == 88 &&
+                   box.times.back() > 86./30 && box.times.back() <= box.duration ? box.times.back() : 0.;
+        for (unsigned i = 0; carryEnd && i < 87; ++i)
+            if (box.times[i] != double(i)/30) carryEnd = 0;
         rest = wc.baseFloat4 + 352 * skeleton;
         reach = rest + skeleton;
         rise = reach + (reachSteps + 1) * skeleton;
