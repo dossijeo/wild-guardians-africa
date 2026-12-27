@@ -17,8 +17,13 @@ function(wild_scene_resources folder converter)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${inputs})
   set(outputs ${ARGN})
   list(TRANSFORM outputs PREPEND "${WILD_RUNTIME_DIR}/${folder}/")
+  set(encoderEnv)
+  if(converter STREQUAL "convert-world" OR converter STREQUAL "convert-villages")
+    set(encoderEnv "WILD_ATLAS_ENCODER=$<TARGET_FILE:wild-atlas-encoder>")
+    list(APPEND inputs wild-atlas-encoder "${CMAKE_CURRENT_SOURCE_DIR}/world-atlas.cjs")
+  endif()
   add_custom_command(OUTPUT ${outputs}
-    COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
+    COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" ${encoderEnv} "${NODE_EXECUTABLE}"
       "${script}" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/${folder}"
     DEPENDS "${script}" ${inputs} VERBATIM)
   add_custom_target(${converter} DEPENDS ${outputs})

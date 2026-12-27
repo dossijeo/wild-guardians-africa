@@ -119,6 +119,17 @@ inline float releaseAge(float t) noexcept {
 inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept {
     const auto to = workerStep(a.clip);
     auto from = workerStep(p.clip);
+    if (a.clip == "plant") {
+        if (a.time < 0 || (p.clip == a.clip && p.time >= .20f)) return;
+        if (p.clip == a.clip && travelling(p.step.from) && a.time >= p.time) {
+            a.step = p.step;
+            a.step.age += span;
+        } else if (travelling(from) && a.time == 0 && span > 0 && span <= .125f &&
+                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+            a.step = {from, p.time, 0, span, 0};
+        }
+        return;
+    }
     // A standalone watering task starts with the same closed grip as
     // Plant ends on. Only bridge a fresh start from a stable stride or idle.
     if (a.clip == "water") {
@@ -220,7 +231,7 @@ inline void followPath(WorldActor &a,const WorldActor &p,float span,float travel
 // A late join or ambiguous interval leaves the normal Harvest untouched.
 inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span,
                                     bool pathLook=true) noexcept {
-    if(!worker(a) || (a.clip!="harvest" && a.clip!="water" && workerStep(a.clip)==Step::none))return;
+    if(!worker(a) || (a.clip!="plant" && a.clip!="harvest" && a.clip!="water" && workerStep(a.clip)==Step::none))return;
     auto it=std::find_if(before.begin(),before.end(),[&](const auto& p){return p.id==a.id;});
     if(it==before.end()||!worker(*it)||it->model!=a.model||it->faceTraits!=a.faceTraits)return;
     const auto &p=*it;

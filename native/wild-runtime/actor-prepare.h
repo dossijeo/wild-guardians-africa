@@ -22,7 +22,7 @@ struct Preparation {
     wild::acting::WorkerPoses poses;
     wild::acting::LashChart lashes;
     std::vector<uint8_t> earUV, bootWeights, guardianBody;
-    std::vector<float> spellPalette;
+    std::vector<float> spellPalette, hoeReachPalette;
     std::vector<bool> color, normal;
     int lashSkin = -1, lashLids = -1;
     void prepare(const std::string &model, ActorPackage &data, ActorUpload &source) {
@@ -58,8 +58,8 @@ struct Preparation {
         wild::acting::field::prepare(data, source, model, toolPalette, hoePalette, freeHandPalette, harvestPalette);
         if (wild::acting::grip::prepare(model, data, source, gripPalette))
             poses.build(model, data, source, stridePalette);
-        if (poses.hoeReady)
-            poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette);
+        if (poses.hoeReady && poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette))
+            poses.prepareReach(model, data, source, hoePalette, hoeReachPalette);
         // The WGA uses scalar roughness and no metal map on these two surfaces.
         // Reuse that linear slot, with unit roughness restored in the pixel shader.
 

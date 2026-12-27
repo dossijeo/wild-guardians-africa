@@ -147,7 +147,8 @@ async function make(plan) {
   // Sharp may report premultiplied processing during resize; its returned
   // RGBA pixels are unpremultiplied again, verified by the alpha fixture.
   if(info.channels!==4||!info.width||!info.height||info.width>2048||info.height>2048||rgba.length!==info.width*info.height*4)throw Error('Invalid albedo '+file);
-  const id=textures.length;textures.push({width:info.width,height:info.height,data:rgba});ids.set(key,id);return id;
+  const data=ground?rgba:require('./world-atlas.cjs').encodeAtlas(rgba,info.width,info.height);
+  const id=textures.length;textures.push({width:info.width,height:info.height,data});ids.set(key,id);return id;
  }
  for(let slot=0;slot<20;slot++) {
   const a=plan.pack.assets[slot],{color:file,corners}=plan.materials[slot];
@@ -174,7 +175,7 @@ async function make(plan) {
   const t=textures[i],at=24+meshes.length*96+i*16;header.writeUInt32LE(t.width,at);header.writeUInt32LE(t.height,at+4);header.writeUInt32LE(offset,at+8);header.writeUInt32LE(t.data.length,at+12);payload.push(t.data);offset+=t.data.length;
  }
  if(offset>120*1024*1024)throw Error('WGL exceeds 120 MiB: '+plan.key);
- header.writeUInt32LE(offset,16);const file=path.join(dest,`biome${plan.index}.wgl`);fs.writeFileSync(file,Buffer.concat([header,...payload],offset));
+ header.writeUInt32LE(offset,16);const file=path.join(dest,`biome${plan.index}.wgl`);require('./world-atlas.cjs').publish(file,Buffer.concat([header,...payload],offset));
  console.log(JSON.stringify({biome:plan.key,file,meshes:meshes.length,textures:textures.length,bytes:offset}));
 }
 (async()=>{fs.mkdirSync(dest,{recursive:true});for(const plan of plans)await make(plan);})().catch(error=>{console.error(error.stack||error);process.exitCode=1;});

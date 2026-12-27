@@ -25,8 +25,21 @@ static std::vector<UploadItem> realTextures(const char *file) {
         unsigned char row[16];
         assert(in.read(reinterpret_cast<char *>(row), sizeof(row)));
         auto texture = UploadItem::rgba(u32(row), u32(row + 4));
-        assert(texture.bytes == u32(row + 12));
-        items.push_back(texture);
+        if (texture.bytes == u32(row + 12)) {
+            items.push_back(texture);
+        } else {
+            uint32_t w = texture.width, h = texture.height;
+            uint64_t bytes = 36;
+            for (unsigned mip = 0;; ++mip) {
+                const auto t = UploadItem::blocks(w, h, mip);
+                items.push_back(t);
+                bytes += t.bytes;
+                if (w == 1 && h == 1) break;
+                w = std::max(1u, w / 2);
+                h = std::max(1u, h / 2);
+            }
+            assert(bytes == u32(row + 12));
+        }
     }
     return items;
 }
@@ -52,10 +65,10 @@ int main(int argc, char **argv) {
             const auto &item = items[s.item];
             assert(s.sourceOffset == progress[s.item]);
             assert(s.transferOffset + s.transferBytes <= batch.transferBytes);
-            if (s.kind == UploadItem::Kind::RGBA8) {
+            if (s.kind != UploadItem::Kind::Buffer) {
                 assert(s.transferOffset % 512 == 0 && s.rowPitch % 256 == 0 && s.rowPitch >= s.rowBytes);
                 assert(s.firstRow * uint64_t(s.rowBytes) == s.sourceOffset &&
-                       s.firstRow + s.rows <= item.height);
+                       s.firstRow + s.rows <= item.rows());
                 progress[s.item] += uint64_t(s.rowBytes) * s.rows;
             } else {
                 assert(s.transferOffset % 4 == 0 && s.destinationOffset == s.sourceOffset);

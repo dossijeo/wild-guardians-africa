@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "world-upload-draft.h"
+#include "world-upload-sources.h"
 #include <cassert>
 #include <iostream>
 #include <vector>
@@ -65,6 +66,35 @@ struct End final : WorldUploadFinish {
 };
 using S = WorldUploadDraft::State;
 int main() {
+    // Mips share one allocation. Even a single tail texel needs 16 bytes.
+    {
+        int target = 0;
+        std::vector<WorldUploadPayload> chain;
+        std::vector<uint8_t> data(80);
+        auto start = data.data();
+        addWorldTexture(chain, std::move(data), 8, 4, &target, true);
+        assert(chain.size() == 4);
+        size_t offset = 0;
+        for (size_t i = 0; i < chain.size(); ++i) {
+            auto &mip = chain[i];
+            assert(mip.item.mip == i && mip.item.kind == UploadItem::Kind::BC7);
+            assert(mip.keepAlive == chain.front().keepAlive && mip.bytes == start + offset);
+            offset += mip.size;
+        }
+        assert(offset == 80);
+        bool rejected = false;
+        try {
+            addWorldTexture(chain, std::vector<uint8_t>(79), 8, 4, &target, true);
+        } catch (const std::invalid_argument &) { rejected = true; }
+        assert(rejected && chain.size() == 4);
+        UploadPlan plan({UploadItem::blocks(128, 12, 0)});
+        for (unsigned j = 0; j < 3; ++j) {
+            auto batch = plan.next(512);
+            assert(batch.slices.size() == 1 && batch.done == (j == 2));
+            const auto &s = batch.slices.front();
+            assert(s.firstRow == j && s.rows == 1 && s.rowBytes == 512 && s.sourceOffset == j * 512);
+        }
+    }
     Fake gpu;
     End end;
     auto data = std::make_shared<std::vector<uint8_t>>(4096, 42);

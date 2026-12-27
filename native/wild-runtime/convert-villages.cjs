@@ -60,9 +60,10 @@ async function convert(v, id) {
   assert.equal(v.vertexBytes, v.vertexCount * 32);
   assert.equal(raw.length, v.vertexBytes + v.indexCount * 4);
   const units = v.units.map(unit => mesh(v, raw, unit));
-  const {data, info} = await sharp(asset(v.textures.color))
+  const {data:rgba, info} = await sharp(asset(v.textures.color))
     .resize(2048,2048,{fit:'inside',withoutEnlargement:true}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.equal(info.channels, 4);
+  const data = require('./world-atlas.cjs').encodeAtlas(rgba, info.width, info.height);
   const header = Buffer.alloc(24 + units.length * 96 + 16);
   header.write('WGL1');
   header.writeUInt32LE(1,4);
@@ -85,7 +86,7 @@ async function convert(v, id) {
   [info.width,info.height,at,data.length].forEach((v,i) => header.writeUInt32LE(v,header.length-16+i*4));
   header.writeUInt32LE(at + data.length,16);
   payload.push(data);
-  fs.writeFileSync(path.join(output, 'village' + id + '.wgl'), Buffer.concat(payload));
+  require('./world-atlas.cjs').publish(path.join(output, 'village' + id + '.wgl'), Buffer.concat(payload));
   console.log(v.id, units.length, 'units', at+data.length, 'bytes');
 }
 async function main() {

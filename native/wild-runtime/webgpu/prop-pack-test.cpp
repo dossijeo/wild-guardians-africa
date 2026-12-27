@@ -36,6 +36,22 @@ int main(int argc, char **argv) {
                 return unsigned(copy[p]) | (unsigned(copy[p + 1]) << 8) | (unsigned(copy[p + 2]) << 16) |
                        (unsigned(copy[p + 3]) << 24);
             };
+            // Corrupt a real packed atlas without changing the enclosing file size.
+            // Neither failure may replace the previously published views.
+            for (unsigned k = 0; k < u(12); ++k) {
+                const auto at = 24 + 96 * u(8) + k * 16;
+                if (u(at + 12) == u(at) * u(at + 4) * 4) continue;
+                const auto offset = u(at + 8);
+                copy[offset] ^= 1;
+                check(!wild::webgpu::propPack(copy.data(), copy.size(), m, t) && m[0].vertices == old,
+                      "invalid BC7M tag");
+                copy[offset] ^= 1;
+                copy[at + 12] ^= 1;
+                check(!wild::webgpu::propPack(copy.data(), copy.size(), m, t) && m[0].vertices == old,
+                      "invalid BC7M length");
+                copy[at + 12] ^= 1;
+                break;
+            }
             auto vo = u(24 + 60);
             copy[vo] = 0;
             copy[vo + 1] = 0;

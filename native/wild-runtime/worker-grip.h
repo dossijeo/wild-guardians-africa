@@ -192,6 +192,25 @@ inline void balanceRise(float *row, const Fit &fit, unsigned k) {
 // Three clips need a finger correction. Plant uses the same upload scratch.
 // Only replace the upload view. The authored data and any dynamic pose
 // stay intact, and no new rows are sent to the renderer.
+// Swing the chain rigidly around the shoulder while passing the skirt.
+// The sowing hand is free only at the two ends of the clip.
+inline bool skirtClearance(float *m, const Arm &arm, bool right, unsigned frame) {
+    const auto ramp = [](float t) {
+        t = std::clamp(t, 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
+    };
+    const float edge = float(std::min(frame, 114u - frame));
+    const float reach = right ? .067f * (1.f - ramp((edge - 11.f) / 6.f))
+                              : .041f + .029f * (1.f - ramp((edge - 13.f) / 7.f));
+    const float amount = reach * ramp(edge / 10.f);
+    if (!amount) return true;
+    const auto shoulder = point(m, arm.shoulder);
+    const auto path = point(m + 32, arm.wrist) - shoulder;
+    const auto target = path + V{right ? -amount : amount, 0.f, .7f * amount};
+    for (unsigned j = 0; j < 4; ++j)
+        if (!swing(m + 16 * j, shoulder, shoulder, path, target)) return false;
+    return true;
+}
 inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpload &source,
                       std::vector<float> &scratch) {
     if (model != "olderMale" && model != "olderFemale" && model != "youngMale" && model != "youngFemale")
@@ -236,7 +255,10 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
             auto *pose = row + k * stride;
             if (clip.name == "Plant") {
                 if (!workElbow(pose + 9 * 16, fit->left, false) ||
-                    !workElbow(pose + 14 * 16, fit->right, true)) {
+                    !workElbow(pose + 14 * 16, fit->right, true) ||
+                    (model == "olderFemale" &&
+                     (!skirtClearance(pose + 9 * 16, fit->left, false, k) ||
+                      !skirtClearance(pose + 14 * 16, fit->right, true, k)))) {
                     valid = false;
                     break;
                 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "block-texture-sdl.h"
 #include "upload-stager.h"
 #include <SDL3/SDL.h>
 
@@ -43,12 +44,16 @@ class SDLUploadDriver final : public UploadDriver {
             source.transfer_buffer = transfer;
             source.offset = Uint32(slice.transferOffset);
             source.pixels_per_row = slice.rowPitch / 4;
-            source.rows_per_layer = slice.rows;
+            const bool bc = item.kind == UploadItem::Kind::BC7;
+            const bool physical = bc && wild::texture::physicalBlockExtent(device);
+            const uint32_t scale = bc ? 4 : 1;
+            source.rows_per_layer = slice.rows * scale;
             SDL_GPUTextureRegion dest{};
             dest.texture = static_cast<SDL_GPUTexture *>(target);
-            dest.y = slice.firstRow;
-            dest.w = item.width;
-            dest.h = slice.rows;
+            dest.mip_level = item.mip;
+            dest.y = slice.firstRow * scale;
+            dest.w = wild::texture::copyExtent(item.width, physical);
+            dest.h = wild::texture::copyExtent(std::min(item.height - dest.y, slice.rows * scale), physical);
             dest.d = 1;
             SDL_UploadToGPUTexture(pass, &source, &dest, false);
         }

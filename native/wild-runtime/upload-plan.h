@@ -10,9 +10,16 @@
 // CPU-only plan. Each batch describes one independently mapped transfer buffer.
 // RGBA8 rows are copied without resampling; padding is never read as image data.
 struct UploadItem {
-    enum class Kind { Buffer, RGBA8 } kind;
+    enum class Kind { Buffer, RGBA8, BC7 } kind;
     uint64_t bytes = 0;
-    uint32_t width = 0, height = 0;
+    uint32_t width = 0, height = 0, mip = 0;
+    uint32_t rows() const { return kind == Kind::BC7 ? (height + 3) / 4 : height; }
+    uint32_t rowBytes() const { return kind == Kind::BC7 ? (width + 3) / 4 * 16 : width * 4; }
+    static UploadItem blocks(uint32_t w, uint32_t h, uint32_t level) {
+        UploadItem v{Kind::BC7, 0, w, h, level};
+        v.bytes = uint64_t(v.rows()) * v.rowBytes();
+        return v;
+    }
     static UploadItem buffer(uint64_t bytes) { return {Kind::Buffer, bytes, 0, 0}; }
     static UploadItem rgba(uint32_t w, uint32_t h) { return {Kind::RGBA8, uint64_t(w) * h * 4, w, h}; }
 };
@@ -41,7 +48,7 @@ class UploadPlan {
                 if (!v.bytes || v.bytes > UINT32_MAX || (v.bytes & 3))
                     throw std::invalid_argument("invalid buffer");
             } else if (!v.width || !v.height || v.width > 4096 || v.height > 4096 ||
-                       v.bytes != uint64_t(v.width) * v.height * 4)
+                       v.mip > 12 || v.bytes != uint64_t(v.rowBytes()) * v.rows())
                 throw std::invalid_argument("invalid texture");
         }
     }
@@ -60,7 +67,7 @@ class UploadPlan {
         uint64_t used = 0;
         while (item < items.size() && batch.slices.size() < maxSlices) {
             const auto &v = items[item];
-            const uint64_t offset = align(used, v.kind == UploadItem::Kind::RGBA8 ? 512 : 4);
+            const uint64_t offset = align(used, v.kind != UploadItem::Kind::Buffer ? 512 : 4);
             if (offset >= budget)
                 break;
             UploadSlice slice;
@@ -80,9 +87,9 @@ class UploadPlan {
                     position = 0;
                 }
             } else {
-                const uint64_t row = uint64_t(v.width) * 4, pitch = align(row, 256);
+                const uint64_t row = v.rowBytes(), pitch = align(row, 256);
                 const uint64_t rows =
-                    std::min<uint64_t>(v.height - position, (uint64_t(budget) - offset) / pitch);
+                    std::min<uint64_t>(v.rows() - position, (uint64_t(budget) - offset) / pitch);
                 if (!rows)
                     break;
                 slice.sourceOffset = position * row;
@@ -92,7 +99,7 @@ class UploadPlan {
                 slice.rows = uint32_t(rows);
                 slice.transferBytes = uint32_t(pitch * rows);
                 position += rows;
-                if (position == v.height) {
+                if (position == v.rows()) {
                     ++item;
                     position = 0;
                 }

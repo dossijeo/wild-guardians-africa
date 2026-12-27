@@ -268,7 +268,7 @@ struct Texture {
     Uint32 w = 0, h = 0, levels = 1;
     std::vector<uint8_t> pixels;
     SDL_GPUTexture *gpu = nullptr;
-    bool panorama = false;
+    bool panorama = false, bc7 = false;
 };
 using Batch = wild::render::InstanceBatch;
 using wild::render::Meadow;
@@ -402,9 +402,11 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         t.w = u32(at);
         t.h = u32(at + 4);
         Uint32 offset = u32(at + 8), bytes = u32(at + 12);
-        if (!t.w || !t.h || t.w > 2048 || t.h > 2048 || uint64_t(t.w) * t.h * 4 != bytes || offset < header ||
-            uint64_t(offset) + bytes > size)
-            return SDL_SetError("Textura WGL inválida");
+        std::vector<uint8_t> tag;
+        if (!wild::texture::worldSpan({t.w, t.h}, header, size, offset, bytes, t.bc7, [&](Uint32 off) {
+                return readAt(off, tag, 0, 4) ? tag.data() : nullptr;
+            }))
+            return SDL_SetError("Invalid WGL image span");
         if (!readAt(offset, t.pixels, 0, bytes))
             return SDL_SetError("Truncated WGL texture");
         textures.push_back(std::move(t));
@@ -848,7 +850,7 @@ struct WorldRenderer::Impl {
 
 bool WorldRenderer::Impl::recordWorldFinal(SDL_GPUCommandBuffer *cmd, const std::vector<Batch> &sunBatches) {
     for (const auto &t : textures)
-        if (t.levels > 1)
+        if (!t.bc7 && t.levels > 1)
             SDL_GenerateMipmapsForGPUTexture(cmd, t.gpu);
     SDL_GPUDepthStencilTargetInfo sunTarget{};
     sunTarget.texture = sunDepth;
@@ -921,9 +923,11 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
             t.panorama ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
         info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
         if (!t.panorama) {
-            info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
-            for (Uint32 size = std::max(t.w, t.h); size > 1; size >>= 1)
-                ++t.levels;
+            if (t.bc7)
+                info.format = SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM;
+            else
+                info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+            t.levels = wild::texture::Level{t.w, t.h}.levels();
         }
         info.width = t.w;
         info.height = t.h;
@@ -950,7 +954,7 @@ bool WorldRenderer::Impl::startWorldUpload() {
         addWorldBuffer(payloads, std::move(source.waterData), waterVertices);
         addWorldBuffer(payloads, std::move(source.sunInstances), instances);
         for (auto &t : textures)
-            addWorldTexture(payloads, std::move(t.pixels), t.w, t.h, t.gpu);
+            addWorldTexture(payloads, std::move(t.pixels), t.w, t.h, t.gpu, t.bc7);
         worldUpload = std::make_unique<AsyncWorld>(this, std::move(source.sunBatches), std::move(payloads));
         worldCreate.reset();
         return true;
@@ -1069,8 +1073,17 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const uint64_t clusterBytes = clusterData.size() * sizeof(wild::geometry::Meshlet);
     uint64_t total = vertexData.size() + indexData.size() + groundBytes + groundIndexBytes + waterBytes + clusterBytes +
                      sunInstances.size() * sizeof(Instance);
-    for (const auto &t : textures)
+    const bool bc7 = SDL_GPUTextureSupportsFormat(gpu, SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM,
+                                                   SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    for (auto &t : textures) {
+        if (t.bc7 && !wild::texture::Level{t.w, t.h}.supportsBlocks(bc7)) {
+            if (total + size_t(t.w) * t.h * 4 > 512ull * 1024 * 1024)
+                return SDL_SetError("World texture expansion exceeds upload limit");
+            t.pixels = wild::texture::expand(t.pixels.data(), {t.w, t.h});
+            t.bc7 = false;
+        }
         total += t.pixels.size();
+    }
     if (!total || total > 512ull * 1024 * 1024 || groundBytes > UINT32_MAX || groundIndexBytes > UINT32_MAX ||
         waterBytes > UINT32_MAX)
         return SDL_SetError("Recursos del mundo demasiado grandes");
@@ -1113,8 +1126,18 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     const auto wo = upload.buffer(waterData.data(), size_t(waterBytes));
     const auto sunOffset = upload.buffer(sunInstances.data(), sunInstances.size() * sizeof(Instance));
     std::vector<Uint32> textureOffsets;
-    for (const auto &t : textures)
-        textureOffsets.push_back(upload.rgba(t.pixels.data(), t.pixels.size(), t.w, t.h));
+    for (const auto &t : textures) {
+        if (!t.bc7) {
+            textureOffsets.push_back(upload.rgba(t.pixels.data(), t.pixels.size(), t.w, t.h));
+            continue;
+        }
+        auto *data = t.pixels.data();
+        for (wild::texture::Level level{t.w, t.h};; level = level.next()) {
+            textureOffsets.push_back(upload.bc7(data, level));
+            if (level.last()) break;
+            data += level.bytes();
+        }
+    }
     auto *transfer = upload.stage(gpu);
     if (!transfer)
         return false;
@@ -1145,19 +1168,24 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         pushBuffer(waterVertices, wo, Uint32(waterBytes));
     if (!sunInstances.empty())
         pushBuffer(instances, sunOffset, Uint32(sunInstances.size() * sizeof(Instance)));
-    for (size_t i = 0; i < textures.size(); i++) {
-        const auto &t = textures[i];
-        SDL_GPUTextureTransferInfo src{};
-        src.transfer_buffer = transfer;
-        src.offset = textureOffsets[i];
-        src.pixels_per_row = UploadLayout::rowPixels(t.w);
-        src.rows_per_layer = t.h;
-        SDL_GPUTextureRegion dst{};
-        dst.texture = t.gpu;
-        dst.w = t.w;
-        dst.h = t.h;
-        dst.d = 1;
-        SDL_UploadToGPUTexture(copy, &src, &dst, false);
+    const bool physicalBlocks = wild::texture::physicalBlockExtent(gpu);
+    size_t cursor = 0;
+    for (const auto &t : textures) {
+        wild::texture::Level level{t.w, t.h};
+        for (Uint32 mip = 0; mip < (t.bc7 ? t.levels : 1u); ++mip, level = level.next()) {
+            SDL_GPUTextureTransferInfo src{};
+            src.transfer_buffer = transfer;
+            src.offset = textureOffsets[cursor++];
+            src.pixels_per_row = UploadLayout::rowPixels(level.width);
+            src.rows_per_layer = t.bc7 ? level.rows() * 4 : level.height;
+            SDL_GPUTextureRegion dst{};
+            dst.texture = t.gpu;
+            dst.mip_level = mip;
+            dst.w = wild::texture::copyExtent(level.width, t.bc7 && physicalBlocks);
+            dst.h = wild::texture::copyExtent(level.height, t.bc7 && physicalBlocks);
+            dst.d = 1;
+            SDL_UploadToGPUTexture(copy, &src, &dst, false);
+        }
     }
     SDL_EndGPUCopyPass(copy);
     if (!recordWorldFinal(cmd, sunBatches)) {

@@ -139,23 +139,13 @@ class ActorPass {
                                      WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
         if (!out.tex || !(out.view = wgpuTextureCreateView(out.tex, nullptr)))
             return false;
-        WGPUImageCopyTexture dst{};
-        dst.texture = out.tex;
-        dst.aspect = WGPUTextureAspect_All;
-        WGPUTextureDataLayout layout{};
-        wild::texture::Level level{i.width, i.height};
         if (i.bc7) {
-            auto *data = i.pixels;
-            for (unsigned mip = 0; mip < levels; ++mip, level = level.next()) {
-                dst.mipLevel = mip;
-                layout.bytesPerRow = uint32_t(level.row());
-                layout.rowsPerImage = level.rows();
-                // WebGPU copies use the physical block extent, including 2x2 and 1x1.
-                WGPUExtent3D size{(level.width + 3u) & ~3u, level.rows() * 4, 1};
-                wgpuQueueWriteTexture(queue_, &dst, data, level.bytes(), &layout, &size);
-                data += level.bytes();
-            }
+            resources::uploadBlocks(queue_, out.tex, i.pixels, {i.width, i.height});
         } else {
+            WGPUImageCopyTexture dst{};
+            dst.texture = out.tex;
+            dst.aspect = WGPUTextureAspect_All;
+            WGPUTextureDataLayout layout{};
             layout.bytesPerRow = i.width * 4;
             layout.rowsPerImage = i.height;
             WGPUExtent3D size{i.width, i.height, 1};

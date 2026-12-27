@@ -1405,6 +1405,56 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             }
         };
         for(unsigned k=0;k<=SeedBed::steps;k++)inward(work.data()+(offset+k*112)*4);
+        planting.seed = bed;
+        const auto runIndex = planting.stepIndex[unsigned(Step::run)-1];
+        const auto &run = data.clips[runIndex];
+        auto &slot = prepared.matrices.slices[runIndex];
+        const auto originalRun = slot;
+        const auto bytesBefore = prepared.matrices.bytes;
+        std::vector<float> reach;
+        std::vector<uint8_t> distinct(slot.data, slot.data+slot.length);
+        distinct.back() ^= 1;
+        slot.data = distinct.data();
+        check(!planting.prepareReach(model,data,prepared,hoe,reach) && !planting.hoeReach &&
+              slot.data==distinct.data(), "Changed a distinct recovery pose");
+        slot = originalRun;
+        check(planting.prepareReach(model,data,prepared,hoe,reach) && planting.hoeReach &&
+              slot.length==originalRun.length && prepared.matrices.bytes==bytesBefore, "Missing hoe reach");
+        for (unsigned l=0;l<5;++l) for (unsigned k=0;k<21;++k) {
+            unsigned off = planting.offset(run,l,k)-run.baseFloat4;
+            check(!std::memcmp(originalRun.data+(l*21+k)*28*64,slot.data+off*16,28*64),
+                  "Hoe reach changed running or recovery");
+        }
+        workingArms(slot.data+85*28*64, SeedBed::steps+1, 28);
+        for (auto from : {Step::walk, Step::run}) {
+            WorldActor x{"worker-1",model,"plant",0,.025f,0,0,0};
+            x.load.field=true;
+            x.step={from,.05f,0,0,0};
+            std::vector<WorldItem> items{{"crop:maiz:1",0,.012f,.83f}};
+            const auto &src=data.clips[planting.stepIndex[unsigned(from)-1]];
+            const auto calls=allocation_test::calls;
+            for (int k=0;k<=300;++k) {
+                auto projected=x;
+                projected.time=k*.001f;
+                projected.step.age=projected.time/1.5f+.05f;
+                if(!k)projected.step.age=0;
+                planting.project(projected,items);
+                wild::actors::Sample sample;
+                check(projected.clip=="Dig" && wild::actors::sample(data,projected,sample,&planting) &&
+                      sample.fraction>=0 && sample.fraction<=1, "Missing initial stroke");
+                if(!k)check(sample.lowerA==planting.offset(src,0,1) && sample.shift==0 &&
+                            std::abs(sample.fraction-.5f)<.00001f, "Sowing lost the last stride");
+                if(k!=200)check(sample.skeletonOnly==(k<200), "Hoe appeared before the grasp");
+                if(k>200) {
+                    projected.step={};
+                    wild::actors::Sample ref;
+                    check(wild::actors::sample(data,projected,ref,&planting) && sample.shift==5 &&
+                          sample.lowerA==ref.lowerA && sample.lowerB==ref.lowerB &&
+                          sample.fraction==ref.fraction,"Sowing shifted the strike");
+                }
+            }
+            check(calls==allocation_test::calls,"Allocation during sowing");
+        }
         for(float d:{.83f,1.03f}) for(int deg=0;deg<360;deg+=5){
             const float yaw=deg*.0174532925f;
             WorldActor a{"worker-1",model,"plant",24,.025f,-17,yaw,.30f};
@@ -1654,10 +1704,36 @@ static void idleLoop(const fs::path &path) {
             const auto *old = source.matrices.slices[i].data;
             const auto *now = trial.matrices.slices[i].data;
             if (clip.name == "Plant") {
-                for (unsigned k = 0; k < clip.frames; ++k)
-                    for (int j = 0; j < 28; ++j)
-                        if (j != 9 && j != 10 && j != 14 && j != 15)
-                            check(!std::memcmp(now + (k*28+j)*64, old + (k*28+j)*64, 64), "Plant changed another joint");
+                for (unsigned k = 0; k < clip.frames; ++k) {
+                    const bool skirt = path.stem() == "olderFemale" && k && k + 1 < clip.frames;
+                    for (int j = 0; j < 28; ++j) {
+                        if (j == 9 || j == 10 || j == 14 || j == 15) continue;
+                        const bool left = j == 11 || j == 12;
+                        const bool right = j == 16 || j == 17;
+                        auto offset = (k * 28 + j) * 64;
+                        if (!skirt || !(left || (right && (k < 17 || k > 97)))) {
+                            check(!std::memcmp(now + offset, old + offset, 64), "Plant changed another joint");
+                            continue;
+                        }
+                        const auto &fit = *std::find_if(std::begin(grip::fits), std::end(grip::fits),
+                                                       [](const auto &f) { return f.model == "olderFemale"; });
+                        const auto &arm = left ? fit.left : fit.right;
+                        float upper[16], before[16], after[16];
+                        std::memcpy(upper, old + (k * 28 + (left ? 9 : 14)) * 64, 64);
+                        std::memcpy(before, old + offset, 64);
+                        std::memcpy(after, now + offset, 64);
+                        const auto shoulder = grip::point(upper, arm.shoulder);
+                        for (auto v : {arm.wrist, arm.wrist + grip::V{0, -.08f, .03f}}) {
+                            auto a = grip::point(before, v) - shoulder;
+                            auto b = grip::point(after, v) - shoulder;
+                            check(std::abs(grip::dot(a,a) - grip::dot(b,b)) < 2.e-6f,
+                                  "Skirt clearance stretched the arm");
+                            if (k == 10 || (left && k == 45))
+                                check((left ? 1.f : -1.f) * (b.x - a.x) > .015f,
+                                      "Plant hand brushed the skirt");
+                        }
+                    }
+                }
                 continue;
             }
             if (clip.name != "Alert" && clip.name != "Fall" && clip.name != "Worker_GetUp") {

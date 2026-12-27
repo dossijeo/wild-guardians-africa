@@ -33,13 +33,10 @@ struct ActorImage {
     const uint8_t *pixels = nullptr;
     bool bc7 = false;
     Uint32 mipLevels() const {
-        Uint32 count = 1;
-        for (auto size = std::max(width, height); size > 1; size >>= 1)
-            ++count;
-        return count;
+        return wild::texture::Level{width, height}.levels();
     }
     bool needsExpansion(bool supported) const {
-        return bc7 && (!supported || width % 4 || height % 4);
+        return bc7 && !wild::texture::Level{width, height}.supportsBlocks(supported);
     }
     // The returned view borrows either the package or the caller's scratch.
     // SDL stages a batch. WebGPU can discard scratch after each queue write.

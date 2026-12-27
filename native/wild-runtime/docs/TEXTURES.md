@@ -15,3 +15,9 @@ En dispositivos sin soporte se reconstruye el nivel base con [bcdec](https://git
 WGUI y WGN2 de versión 2 guardan las mismas tablas y codifican cada superficie RGBA como registros de cuatro bytes con el códec de vértices de meshoptimizer. Esto conserva cada canal y las métricas de los glifos. El conversor comprueba la recuperación byte por byte. Los lectores también aceptan la versión 1 sin compresión. El juego decodifica el atlas en paralelo con la preparación del menú y entrega los mismos píxeles RGBA a la GPU. El ahorro de este bloque es de almacenamiento y transferencia de archivos.
 
 El empaquetador de HUD necesita el módulo meshoptimizer del proyecto web accesible desde la ruta del atlas. La compilación WebGPU comparte la dependencia nativa fijada en meshoptimizer.cmake y acepta FETCHCONTENT_SOURCE_DIR_MESHOPTIMIZER para compilar sin red. La distribución web incluye meshoptimizer.txt.
+
+## Escenarios
+
+Los 6 biomas y las 5 aldeas conservan el directorio de geometría WGL1 y los nombres de las mallas. Los atlas de objetos se convierten durante la compilación con [bc7enc de Richard Geldreich](https://github.com/richgel999/bc7enc/tree/f66c2e489b07138f2673a2fb3d27c1aa1d565c48), bajo MIT. Es una herramienta del anfitrión. FETCHCONTENT_SOURCE_DIR_BC7ENC permite usar la copia local. Para compilar de forma cruzada se necesita ejecutar el conversor en el anfitrión.
+
+Una entrada de ancho por alto por cuatro bytes sigue siendo RGBA8. Las entradas BC7M contienen la etiqueta de cuatro bytes, 32 bytes de SHA-256 de los píxeles de autoría para el control de procedencia y la cadena BC7 completa en UNORM. SDL sube por filas de bloques dentro del presupuesto de transferencia. WebGPU usa la misma cadena cuando el adaptador acepta BC. Ambos pueden recuperar el primer nivel RGBA8 en CPU. El terreno de cada bioma conserva su disposición RGBA8 para los lectores que acceden por posición fija.

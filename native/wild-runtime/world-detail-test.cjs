@@ -30,7 +30,16 @@ async function verify(key,number) {
    assert.equal(u(tex+4),height);
    assert.equal(width,height);
    assert.equal(width&(width-1),0);
-   assert.ok(pack.subarray(u(tex+8),u(tex+8)+u(tex+12)).equals(image.data),a.name);
+   const span = pack.subarray(u(tex+8),u(tex+8)+u(tex+12));
+   if (span.length === image.data.length) {
+    assert.ok(span.equals(image.data),a.name);
+   } else {
+    assert.equal(span.toString('ascii', 0, 4), 'BC7M');
+    assert.ok(span.subarray(4,36).equals(require('node:crypto').createHash('sha256').update(image.data).digest()), a.name);
+    let bytes = 36;
+    for (let w = width; w; w >>= 1) bytes += Math.max(w,4) ** 2;
+    assert.equal(span.length,bytes,a.name);
+   }
    ++detailed;
   }
   const removed=new Set(a.geometryCleanup?.removedTriangles?.[0]);

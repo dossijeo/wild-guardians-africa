@@ -121,6 +121,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const auto &poses = prepared ? *prepared : plain;
     Poses::Sample rows{poses.offset(*clip, lo, Uint32(a)), poses.offset(*clip, lo, Uint32(b)),
                        float(std::clamp((time - clip->times[a]) / span, 0., 1.))};
+    bool gripHoe = false;
     const bool planting = fieldPlant && entity.load.furrow && poses.seed.start &&
                           time >= poses.seed.release && time < poses.seed.end;
     const bool reachCan = fieldPlant && a >= Poses::canStart;
@@ -136,7 +137,9 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
             rows = poses.seed.sample(float(time));
         else if (reachCan)
             rows = {poses.canOffset(Uint32(a)), poses.canOffset(Uint32(b)), rows.mix};
-        if (cue.from != WorldActor::Step::none)
+        if (cue.from != WorldActor::Step::none && (fieldPlant || entity.load.furrow))
+            rows = poses.approach(entity, asset, *clip, rows, gripHoe);
+        else if (cue.from != WorldActor::Step::none)
             rows = wild::acting::stepSample(entity, asset, *clip, poses, rows);
     }
     out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
@@ -145,7 +148,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (poses.handMesh < asset.meshes.size()) {
         out.hand = &asset.meshes[poses.handMesh];
         out.packedHoe = poses.hoeReady;
-        if (poses.hoeReady && (planting || (!live && clip->name == "Dig")))
+        if (poses.hoeReady && (planting || (!live && clip->name == "Dig" && (!rows.skeletonOnly || gripHoe))))
             out.shift = 5;
         else if (rows.canGrip || reachCan || (!live && !rows.skeletonOnly && clip->name == "Water"))
             out.shift = 10;

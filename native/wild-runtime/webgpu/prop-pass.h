@@ -176,16 +176,24 @@ class PropPass {
         sunShader_ = nullptr;
     }
     bool uploadTexture(const PropTexture &src, Texture &dst, std::vector<uint8_t> &scratch) {
-        unsigned levels = 1;
-        for (unsigned n = std::max(src.width, src.height); n > 1; n >>= 1)
-            ++levels;
-        dst.tex = resources::texture(device_, WGPUTextureFormat_RGBA8Unorm, src.width, src.height,
+        const texture::Level level{src.width, src.height};
+        const auto levels = level.levels();
+        const bool blocks = src.bc7 && level.supportsBlocks(
+            wgpuDeviceHasFeature(device_, WGPUFeatureName_TextureCompressionBC));
+        const auto format = blocks ? WGPUTextureFormat_BC7RGBAUnorm : WGPUTextureFormat_RGBA8Unorm;
+        dst.tex = resources::texture(device_, format, src.width, src.height,
                                      WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
         if (!dst.tex || !(dst.view = wgpuTextureCreateView(dst.tex, nullptr)))
             return false;
-        // Keep the pack read-only. Only the first reduced level needs scratch.
-        scratch.resize(size_t(src.width) * src.width);
-        resources::uploadSquare(queue_, dst.tex, src.pixels, src.width, scratch.data());
+        if (blocks) {
+            resources::uploadBlocks(queue_, dst.tex, src.pixels, level);
+        } else if (src.bc7) {
+            auto pixels = texture::expand(src.pixels, level);
+            resources::uploadSquare(queue_, dst.tex, pixels.data(), src.width, pixels.data());
+        } else {
+            scratch.resize(size_t(src.width) * src.width);
+            resources::uploadSquare(queue_, dst.tex, src.pixels, src.width, scratch.data());
+        }
         return true;
     }
 

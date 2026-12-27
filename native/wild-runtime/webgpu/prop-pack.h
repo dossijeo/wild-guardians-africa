@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-shadow-policy.h"
+#include "../block-texture.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +21,7 @@ struct PropMesh {
 struct PropTexture {
     const uint8_t *pixels;
     unsigned width, height;
+    bool bc7 = false;
 };
 inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<std::string> &requested,
                           std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
@@ -48,14 +50,15 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
             return false;
         struct Tex {
             unsigned w, h, off, n;
+            bool bc7 = false;
         };
         std::vector<Tex> all;
         all.reserve(tn);
         for (unsigned i = 0; i < tn; i++) {
             size_t p = 24 + size_t(count) * 96 + size_t(i) * 16;
             Tex t{u(p), u(p + 4), u(p + 8), u(p + 12)};
-            if (!t.w || !t.h || t.w > 2048 || t.h > 2048 || uint64_t(t.w) * t.h * 4 != t.n ||
-                t.off < header || uint64_t(t.off) + t.n > bytes)
+            if (!texture::worldSpan({t.w, t.h}, header, bytes, t.off, t.n, t.bc7,
+                                    [&](unsigned off) { return data + off; }))
                 return false;
             all.push_back(t);
         }
@@ -113,11 +116,11 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
             const auto &t = all[tid];
             unsigned tex = 0;
             for (; tex < outTex.size(); tex++)
-                if (outTex[tex].width == t.w && outTex[tex].height == t.h &&
+                if (outTex[tex].width == t.w && outTex[tex].height == t.h && outTex[tex].bc7 == t.bc7 &&
                     !std::memcmp(outTex[tex].pixels, data + t.off, t.n))
                     break;
             if (tex == outTex.size())
-                outTex.push_back({data + t.off, t.w, t.h});
+                outTex.push_back({data + t.off, t.w, t.h, t.bc7});
             found[slot] = {data + vo, vc, data + io, ic, tex, render::staticCaster(name)};
         }
         for (bool v : seen)

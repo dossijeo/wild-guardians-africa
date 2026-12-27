@@ -19,6 +19,12 @@ struct Level {
     size_t row() const { return size_t((width + 3) / 4) * 16; }
     uint32_t rows() const { return (height + 3) / 4; }
     size_t bytes() const { return row() * rows(); }
+    bool supportsBlocks(bool deviceBC) const { return deviceBC && !(width % 4 || height % 4); }
+    uint32_t levels() const {
+        uint32_t count = 1;
+        for (auto size = std::max(width, height); size > 1; size >>= 1) ++count;
+        return count;
+    }
     bool last() const { return width == 1 && height == 1; }
     Level next() const { return {std::max(1u, width / 2), std::max(1u, height / 2)}; }
     size_t chain() const {
@@ -29,6 +35,27 @@ struct Level {
         }
     }
 };
+
+// WGL texture payloads start with BC7M and the SHA-256 of the source RGBA.
+constexpr size_t worldHeader = 4 + 32;
+// Read only the tag on disk, or borrow it directly from the received page.
+// Keep raw legacy spans intact. The returned offsets exclude the BC7M header.
+template<class ReadTag>
+inline bool worldSpan(Level surface, size_t header, uint64_t size, uint32_t &offset, uint32_t &bytes,
+                      bool &blocks, ReadTag readTag) {
+    const auto w = surface.width, h = surface.height;
+    if (!w || !h || w > 2048 || h > 2048 || offset < header || uint64_t(offset) + bytes > size)
+        return false;
+    blocks = w * h * 4 != bytes;
+    if (!blocks) return true;
+    if (bytes != worldHeader + surface.chain() || offset > UINT32_MAX - worldHeader)
+        return false;
+    const auto *tag = readTag(offset);
+    if (!tag || std::memcmp(tag, "BC7M", 4)) return false;
+    offset += uint32_t(worldHeader);
+    bytes -= uint32_t(worldHeader);
+    return true;
+}
 
 inline void sample(const uint8_t *blocks, Level l, uint32_t x, uint32_t y, uint8_t *rgb) {
     uint8_t pixels[64];

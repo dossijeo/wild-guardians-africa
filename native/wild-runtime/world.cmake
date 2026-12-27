@@ -48,6 +48,20 @@ if(MSVC)
   target_compile_options(wild-profile PRIVATE /utf-8 /bigobj)
 endif()
 target_link_libraries(wild-native PRIVATE wild-terrain)
+# Offline only. Do not configure the upstream sample program or its dependencies.
+include(FetchContent)
+FetchContent_Declare(bc7enc
+  URL https://codeload.github.com/richgel999/bc7enc/tar.gz/f66c2e489b07138f2673a2fb3d27c1aa1d565c48
+  URL_HASH SHA256=5c3632dcf5227c15ef987696c23d34be993f2341278ff8a5a37bd23ea714dce9
+  SOURCE_SUBDIR offline-only)
+FetchContent_MakeAvailable(bc7enc)
+set_source_files_properties("${bc7enc_SOURCE_DIR}/bc7enc.c" PROPERTIES LANGUAGE CXX)
+add_executable(wild-atlas-encoder encode-atlas.cpp "${bc7enc_SOURCE_DIR}/bc7enc.c")
+target_include_directories(wild-atlas-encoder PRIVATE "${bc7enc_SOURCE_DIR}")
+target_compile_features(wild-atlas-encoder PRIVATE cxx_std_17)
+if(MINGW)
+  target_link_options(wild-atlas-encoder PRIVATE -static)
+endif()
 wild_scene_resources(world convert-world biome0.wgl biome1.wgl biome2.wgl biome3.wgl biome4.wgl biome5.wgl)
 wild_scene_resources(world convert-villages village0.wgl village1.wgl village2.wgl village3.wgl village4.wgl)
 add_executable(wild-geometry-compiler convert-geometry.cpp)

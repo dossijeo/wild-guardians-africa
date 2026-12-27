@@ -18,6 +18,7 @@ struct CratePoses {
                   capacity);
     unsigned rest = 0, reach = 0, rise = 0, carryBase = 0;
     // Resolve locomotion, load and optional work clips once at upload.
+    unsigned hoeReach = 0;
     bool stepReady = false;
     std::array<unsigned, 5> stepIndex{};
     unsigned harvestIndex = UINT32_MAX, waterIndex = UINT32_MAX;
@@ -226,6 +227,8 @@ struct CratePoses {
         return normal;
     }
     unsigned offset(const ActorClip &clip, unsigned layer, unsigned frame) const noexcept {
+        if (hoeReach && layer == 4 && clip.name == "Run")
+            return hoeReach - skeleton;
         if (rest && layer == 4 && clip.name == "Walk_Skip")
             return rest;
         return clip.baseFloat4 +

@@ -514,6 +514,22 @@ int main() {
             row[2]="plant";
             const auto &p=world.actors();
             const auto now=43.+double(seq);
+            for (bool running : {true,false}) {
+                const double clock=now-(running?5.5:5.);
+                row[2]=running?"run":"walk";
+                partialStep(clock,.42,1);
+                row[2]="plant";
+                partialStep(clock+.05,0,0);
+                check(step().from==(running?Step::run:Step::walk) && step().age==0 &&
+                      p[0].load.field, "Sowing lost the incoming stride");
+                world.interpolatePublished(frame,.025f);
+                partialStep(clock+.10,.05,1);
+                check(std::abs(step().age-.10f)<1e-5f,"Sowing restarted during approach");
+                partialStep(clock+.20,.21,1);
+                check(step().from!=Step::none,"Sowing lost the interpolated release");
+                partialStep(clock+.25,.26,1);
+                check(step().from==Step::none,"Sowing delayed the hoe");
+            }
             for (auto from : {Step::run,Step::walk,Step::rest}) {
                 double clock=now-(from==Step::run?4.:from==Step::walk?3.5:3.);
                 row[2]=from==Step::run?"run":from==Step::walk?"walk":"idle";

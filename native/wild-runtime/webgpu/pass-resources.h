@@ -1,5 +1,7 @@
 #pragma once
 #include <webgpu/webgpu.h>
+#include "../block-texture.h"
+#include "../rgba-mip.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -23,6 +25,22 @@ inline WGPUTexture texture(WGPUDevice dev, WGPUTextureFormat fmt, unsigned w, un
     d.usage = usage;
     return wgpuDeviceCreateTexture(dev, &d);
 }
+// WebGPU copies use the physical block extent, including 2x2 and 1x1.
+inline void uploadBlocks(WGPUQueue queue, WGPUTexture image, const uint8_t *data,
+                         wild::texture::Level level) {
+    WGPUImageCopyTexture dest{};
+    dest.texture = image;
+    dest.aspect = WGPUTextureAspect_All;
+    WGPUTextureDataLayout layout{};
+    for (;; level = level.next(), ++dest.mipLevel) {
+        layout.bytesPerRow = uint32_t(level.row());
+        layout.rowsPerImage = level.rows();
+        const WGPUExtent3D size{(level.width + 3u) & ~3u, level.rows() * 4, 1};
+        wgpuQueueWriteTexture(queue, &dest, data, level.bytes(), &layout, &size);
+        if (level.last()) break;
+        data += level.bytes();
+    }
+}
 // scratch can alias the source or hold only the first reduced level.
 inline void uploadSquare(WGPUQueue queue, WGPUTexture image, const uint8_t *pixels, unsigned width,
                          uint8_t *scratch) {
@@ -38,14 +56,7 @@ inline void uploadSquare(WGPUQueue queue, WGPUTexture image, const uint8_t *pixe
         const WGPUExtent3D size{side, side, 1};
         wgpuQueueWriteTexture(queue, &dest, pixels, side * side * 4, &layout, &size);
         ++dest.mipLevel;
-        unsigned dst = 0;
-        for (unsigned y = 0; y + 1 < side; y += 2)
-            for (unsigned x = 0; x + 1 < side; x += 2) {
-                auto src = pixels + 4 * (y * side + x);
-                for (unsigned c = 0; c < 4; ++c)
-                    scratch[dst++] =
-                        uint8_t((src[c] + src[c + 4] + src[c + side * 4] + src[c + side * 4 + 4] + 2) / 4);
-            }
+        wild::texture::reduceSquare(pixels, side, scratch);
         pixels = scratch;
     }
 }
