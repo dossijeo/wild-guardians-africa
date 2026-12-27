@@ -47,6 +47,8 @@ function inspect(dir) {
   }
 }
 inspect(root);
+const musicEnabled = fs.readFileSync(files.get('/event-catalog.mjs'), 'utf8').startsWith('export const musicEnabled = true;');
+assert.equal([...files.keys()].filter(p => p.startsWith('/music/')).length, musicEnabled ? 44 : 0);
 assert(!fs.readFileSync(files.get('/wild-webgpu.js'), 'utf8').includes('_wildProbe'));
 const server = http.createServer((req, res) => {
   const file = files.get(req.url);
@@ -154,6 +156,7 @@ async function run() {
     await view('home');
     assert(!paths.some(p => /engine\/|hud.wgu|selector.wgu|sky-day|actors\//.test(p)));
     assert(!paths.includes('/intro.mp4'), 'Opening requested on home');
+    assert(!paths.some(p => p.startsWith('/music/')), 'Gameplay music requested on home');
     assert(!paths.some(p => p.startsWith('/effects/')));
     await capture('home');
     await click(1215, 35);

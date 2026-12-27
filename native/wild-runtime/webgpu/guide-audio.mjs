@@ -1,16 +1,18 @@
 import {tutorialVoice} from './tutorial-voice.mjs';
 import {eventAudio} from './event-audio.mjs';
-import {cues, fieldClips} from './event-catalog.mjs';
+import {musicAudio} from './music-audio.mjs';
+import {cues, fieldClips, musicEnabled} from './event-catalog.mjs';
 import {fieldAudio} from './field-audio.mjs';
 
 // The audio clock is the only per-frame input. Skeleton and mouth curves
 // remain in the renderer; no JS arrays of transforms cross this boundary.
 export function guideAudio(module, refresh) {
   let resume, ended, hiring = false;
-  let effects, field, paused = true;
+  let effects, field, music, paused = true;
   const voice = tutorialVoice({
     onEnabled(context) {
       effects ??= eventAudio(context, cues);
+      if (musicEnabled) music ??= musicAudio(module, context);
       field ??= fieldAudio(module, context, fieldClips);
       field.pause(paused);
     },
@@ -60,10 +62,15 @@ export function guideAudio(module, refresh) {
   }
   return {
     enable: voice.enable,
+    acceptMusic: musicEnabled ? state => music?.accept(state) : undefined,
     acceptEffects(ids) { effects?.accept(ids); },
     acceptField(state) { field?.accept(state); },
-    pauseField(value) { paused = value; field?.pause(value); },
-    clearEffects() { effects?.clear(); field?.clear(); paused = true; },
+    pauseField(value, suspendMusic = value) {
+      paused = value;
+      field?.pause(value);
+      music?.pause(suspendMusic);
+    },
+    clearEffects() { music?.clear(); effects?.clear(); field?.clear(); paused = true; },
     onEnd(callback) { ended = callback; },
     interrupt: voice.interrupt,
     publish(state, en) { hiring = !!state.hiring; voice.publish(state, en); },
@@ -87,6 +94,7 @@ export function guideAudio(module, refresh) {
       closed = true;
       ended = null;
       controller.abort();
+      music?.clear();
       field?.close();
       effects?.close();
       void voice.close();

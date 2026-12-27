@@ -6,6 +6,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   let clock = module._wildClockOpen();
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
+  let musicBlocked = true;
   let panel = false, issuing = false, onIdle;
   let previous = performance.now();
   // Start suspended. Reading the tutorial must not accumulate simulation time.
@@ -22,7 +23,8 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   }
   function changed() {
     if (!clock) return;
-    pauseField?.(blocked || paused || panel || document.hidden);
+    const suspended = paused || panel || document.hidden;
+    pauseField?.(blocked || suspended, musicBlocked || suspended);
     frame();
     clearTimeout(timer);
     timer = null;
@@ -36,7 +38,10 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     const wasBlocked = blocked;
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
               !!state.tutorial?.presentation || !!guidedTool(state);
-    if (blocked !== wasBlocked) {
+    // Dawn and result phrases can play while the simulation awaits input.
+    const wasMuted = musicBlocked;
+    musicBlocked = blocked && !state.hiring && state.result === null;
+    if (blocked !== wasBlocked || wasMuted !== musicBlocked) {
       if (blocked) panel = false;
       else module._wildClockResume(clock);
       changed();

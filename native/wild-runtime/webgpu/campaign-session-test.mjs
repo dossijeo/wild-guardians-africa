@@ -116,6 +116,29 @@ test('effects follow replies once, never the initial snapshot, resize or teardow
   c.session.close();
   assert.deepEqual(audio, ['npc_hit', 'npc_fall', 'clear']);
 });
+test('music opt-in, restored baseline, immediate effect fallback and dawn suppression', async () => {
+  const heard = [], consumed = [];
+  const c = context({hud: {
+    acceptMusic({music}) {
+      consumed.push(music.sequence);
+      if (music.sequence === 3) return 'game_attack_alert';
+    },
+    acceptEffects(ids) { heard.push(...ids); }
+  }});
+  assert.equal(c.worker.sent[0].command.musicEvents, 1);
+  c.worker.reply({...base, music: {sequence: 1, starting: true, facts: []}}, [], ground);
+  await c.session.ready;
+  for (const [sequence, id, type] of [[2,'alert','RaidSpawned'], [3,'alert','RaidSpawned'], [4,'over','Dawn']]) {
+    const reply = c.session.playback.issue({action:'test'});
+    await tick();
+    c.worker.reply({...base, music: {sequence, facts: [[type]]}, cues: ['game_attack_' + id, 'npc_hit']});
+    await reply;
+  }
+  c.session.resize(640, 360);
+  c.session.close();
+  assert.deepEqual(consumed, [1,2,3,4]);
+  assert.deepEqual(heard, ['game_attack_alert', 'npc_hit', 'npc_hit', 'npc_hit']);
+});
 test('no tutorial reopens and hires', async () => {
   let c = context({hud: {guideHit: () => 80}});
   assert.equal(c.worker.sent[0].command.snapshot, 'large-snapshot');

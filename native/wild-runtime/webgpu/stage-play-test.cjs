@@ -14,6 +14,8 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   let g = path.join(root, 'graphics'), e = path.join(root, 'engine'), a = path.join(root, 'actors'),
       t = path.join(root, 'tutorial'), out = path.join(root, 'out');
   for (const n of graphicsNames) put(g, n);
+  put(g, 'event-catalog.mjs', 'export const musicEnabled = false;');
+  put(g, 'music/A/WG_01_fundacion.wav');
   put(g, 'play.html', 'PLAY');
   put(g, 'index.html', 'TEST');
   put(g, 'placed0.wgl');
@@ -48,6 +50,11 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, out, resources, env), /already exists/);
   assert.throws(() => stage(g, e, 'relative', resources, env), /absolute/);
   let bad = path.join(root, 'bad');
+  assert(!fs.existsSync(path.join(out, 'music')));
+  put(g, 'event-catalog.mjs', 'export const musicEnabled = true;');
+  assert.throws(() => stage(g, e, bad, resources, env), /ENOENT/);
+  assert(!fs.existsSync(bad));
+  put(g, 'event-catalog.mjs', 'export const musicEnabled = false;');
   put(g, 'wild-webgpu.js', '_wildProbe');
   assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
   assert.equal(fs.existsSync(bad), false);

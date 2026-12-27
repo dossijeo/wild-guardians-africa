@@ -16,6 +16,7 @@
 #include "placement-plan.h"
 #include "actor-scene.h"
 #include "field-voices.h"
+#include "music-cues.h"
 #include "defense-pass.h"
 #include "vortex-pass.h"
 #include <array>
@@ -60,6 +61,7 @@ struct Screen {
     nlohmann::json villages;
     std::vector<uint8_t> staging;
     wild::webgpu::FieldVoices fieldVoices;
+    wild::webgpu::MusicCues musicCues;
     unsigned uploads = 0, shadowPasses = 0;
     bool staged = false;
     static const Page *page(const Plan &plan, unsigned id) {
@@ -680,6 +682,15 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
     if (screen->staging.size() < size)
         screen->staging.resize(size);
     return screen->staging.data();
+}
+EMSCRIPTEN_KEEPALIVE const char *wildMusicCue(unsigned size, unsigned current, double now, int paused) {
+    if (!screen || size > screen->staging.size()) return nullptr;
+    try {
+        return screen->musicCues.update(screen->staging.data(), size, current, now, paused != 0);
+    } catch (const nlohmann::json::exception &) {
+        screen->musicCues = {};
+        return nullptr;
+    }
 }
 EMSCRIPTEN_KEEPALIVE const uint32_t *wildFieldAudio(unsigned action, unsigned size) {
     if (!screen || size > screen->staging.size())

@@ -218,7 +218,17 @@ El navegador comparte con Windows los 24 nombres y prioridades de `event-cues.in
 
 Cada respuesta confirmada del Worker entrega sus efectos una vez. Redibujar, redimensionar y recuperar una partida no disparan eventos anteriores. La voz y los efectos comparten el contexto Web Audio. Desactivar el sonido en portada evita abrirlo. La descarga y la decodificación son asíncronas. Se admiten cuatro voces de efectos simultáneas, con prioridad para las alertas, 180 ms entre repeticiones y 500 ms de vigencia por evento. La caché conserva hasta 16 MiB de muestras decodificadas, aparte de los sonidos en reproducción y las decodificaciones pendientes.
 
-Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. Los motivos musicales siguen pendientes en el navegador.
+Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. También reconocen los WAV de los motivos de partida.
+
+### Motivos de partida
+
+Configura `WILD_WEB_MUSIC_DIR` con el directorio convertido para SDL3. Por defecto se busca `gameplay-music` junto a `wild-ui.wgu`. Si falta `cortes.json`, CMake genera la versión sin motivos. Si existe, exige los 22 WAV de cada banco A y B bajo `audio/`, con los nombres del selector compartido. Al cambiar de paquete vuelve a configurar antes de ejecutar `stage-play.cjs`. La distribución solo incluye los 44 cortes habilitados y excluye las pistas largas, el archivo fuente y los WAV sobrantes.
+
+La sesión solicita `musicEvents` al Worker. La primera respuesta fija el punto de partida y las posteriores aportan los eventos confirmados. `GameplayMusicInbox` y `gameplay_cues::Selection` en WASM aplican las mismas reglas de prioridad y repetición que en SDL3. Al amanecer se usa el banco del día que termina. Las actualizaciones sin eventos ni cambios relevantes se quedan en el navegador.
+
+Web Audio prepara en serie cinco avisos del banco activo a partir del segundo 270 o durante una incursión. Reserva hasta 12 MiB de caché decodificada para ellos. La alerta y la retirada ordinarias solo se sustituyen cuando arranca su motivo a tiempo. El resto de cortes se carga a demanda. Se conserva una frase en espera, una activa y hasta 80 ms de la anterior al sustituirla. El límite de caché excluye esas voces, las descargas y las decodificaciones pendientes.
+
+Pausar, abrir un panel o esconder la pestaña conserva la posición del motivo. El amanecer y el desenlace pueden sonar mientras el juego espera la respuesta del jugador. Salir cancela las solicitudes y descarta las decodificaciones tardías. Se usa el volumen musical inicial de SDL3 (55 %) junto al interruptor general de sonido. Quedan pendientes las pistas continuas y la mezcla sincronizada con ellas.
 
 ### Audio de campo
 

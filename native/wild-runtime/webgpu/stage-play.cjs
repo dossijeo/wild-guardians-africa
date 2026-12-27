@@ -11,6 +11,7 @@ const field = fs.readFileSync(path.join(__dirname, '../field-sounds.inc'), 'utf8
   return 'effects/' + cue[1] + '.wav';
 });
 const graphicsNames = [
+  'music-audio.mjs',
   'field-audio.mjs',
   ...field,
   'event-audio.mjs',
@@ -59,6 +60,15 @@ const engineNames = [
   'campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
   'content/destruction.json', 'content/worker-center-templates.json'
 ];
+function musicFiles(g) {
+  const marker = fs.readFileSync(path.join(g, 'event-catalog.mjs'), 'utf8').split(/\r?\n/, 1)[0];
+  if (marker === 'export const musicEnabled = false;') return [];
+  if (marker !== 'export const musicEnabled = true;') throw Error('Invalid music catalog');
+  const src = fs.readFileSync(path.join(__dirname, '../gameplay-music-selection.h'), 'utf8');
+  const ids = new Set(src.match(/WG_\d\d_[a-z]+/g));
+  if (ids.size !== 22) throw Error('Invalid cue count');
+  return ['A', 'B'].flatMap(bank => [...ids].map(id => 'music/' + bank + '/' + id + '.wav'));
+}
 function stage(graphics, engine, dest, resources, env = process.env) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
@@ -85,6 +95,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   }
   add('index.html', g, 'play.html');
   for (const n of graphicsNames) add(n, g, n);
+  for (const n of musicFiles(g)) add(n, g, n);
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
   const pages = fs.readdirSync(g).filter(n => /^placed\d+\.wgl$/.test(n)).sort();
@@ -115,6 +126,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
 module.exports = {
   stage,
   graphicsNames,
+  musicFiles,
   engineNames,
   models
 };

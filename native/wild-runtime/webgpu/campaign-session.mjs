@@ -53,7 +53,13 @@ export function campaignSession({
     checkOpen();
     // Each accepted reply is consumed once, even when two replies feed one view.
     // Never replay effects on restore, resize or a redraw of the same snapshot.
-    if (packet.state.cues?.length) hud.acceptEffects?.(packet.state.cues);
+    const replaced = hud.acceptMusic?.(packet.state);
+    const cues = packet.state.cues;
+    if (cues?.length) {
+      const over = packet.state.result != null || packet.state.music?.facts.some(row => row[0] === 'Dawn');
+      hud.acceptEffects?.(replaced || over ? cues.filter(id =>
+        id !== replaced && !(over && id === 'game_attack_over')) : cues);
+    }
     hud.acceptField?.(packet.state);
     command = input;
     binary = packet.binary.length ? packet.binary : undefined;
@@ -113,6 +119,7 @@ export function campaignSession({
       checkOpen();
     }
     const input = {action: 'start', snapshot};
+    if (hud.acceptMusic) input.musicEvents = 1;
     if (generateVillage) input.generateVillage = true;
     if (tutorial) input.tutorial = {enabled: true, seen, language: english ? 'en' : 'es'};
     const pending = channel.send(input);
@@ -145,6 +152,7 @@ export function campaignSession({
     }
     // A resumed task may start a new voice, never replay historical one-shots.
     hud.pauseField?.(true);
+    hud.acceptMusic?.(first);
     hud.acceptField?.(first);
     if (first.tutorial?.presentation) {
       first = await send({action: 'tutorialPresent', narrating: null});

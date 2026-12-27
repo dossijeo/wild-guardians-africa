@@ -8,7 +8,9 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const name of require('./stage-play.cjs').graphicsNames)
-  if (name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
+  if (name === 'music-audio.mjs' || name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
+const motifs = require('./stage-play.cjs').musicFiles(graphics);
+for (const name of motifs) files.set('/'+name,path.join(graphics,name));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
 files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
 for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
@@ -572,6 +574,7 @@ async function resumeAwakening({slotId,day,target,elapsed}){
 async function nightControls(earned) {
   const {campaignStore}=await import('./campaign-store.mjs');
   const store=campaignStore(), {hud}=window.presentation;
+  const {musicEnabled} = await import('./event-catalog.mjs');
   const snapshot=earned ?? await (await fetch('/raid-motion.json')).json();
   snapshot.slotId=crypto.randomUUID();
   const slot=await store.save(JSON.stringify(snapshot));
@@ -609,6 +612,8 @@ async function nightControls(earned) {
       }
     });
     const first=await session.ready;
+    if(musicEnabled && (!first.music?.starting || first.music.facts.length || window.playedMusic.length))
+      throw Error('Missing music baseline or historical replay');
     if(!earned && (!first.raid || !first.defense.enabled[3] || !first.defense.enabled[0]))
       throw Error('Expected attack and shield during a raid');
     await window.tutorialKeys(['p']);
@@ -721,6 +726,11 @@ async function nightControls(earned) {
     if(!dawn.hiring || dawn.day!==first.day+1 || dawn.nights!==first.nights+1 ||
        dawn.tutorial?.presentation || dawn.tutorial?.hiringNarration || session.playback.active)
       throw Error('Daybreak without ordinary hiring '+JSON.stringify([dawn.day,dawn.pauses,dawn.result]));
+    if(musicEnabled) {
+      if(!dawn.music?.facts.some(row=>row[0]==='Dawn'))throw Error('Missing dawn event');
+      const bank=first.day%2?'A':'B';
+      await wait(()=>window.playedMusic.some(id=>id.startsWith(bank+'/WG_08_') || id===bank+'/WG_12_memoria'));
+    }
     if(window.captureGround)await window.captureGround('daily-hire');
     await item(73);
     await item(84);
@@ -745,7 +755,7 @@ async function nightControls(earned) {
     if(window.captureGround)await window.captureGround('daily-work');
     session.close();
     const draws=await window.presentation.finish();
-    return {day:first.day,target:focus[0],ring,canBless,draws,dawn:dawn.day,
+    return {music:window.playedMusic,day:first.day,target:focus[0],ring,canBless,draws,dawn:dawn.day,
             crew:hired.crew,wage:dawn.money-hired.state.money,resumed:latest.elapsed-dawn.elapsed};
   }finally{
     session?.close();
@@ -1241,6 +1251,13 @@ async function run() {
         await reload();
         console.log('restored blessing',await page.evaluate(resumeAwakening,copy));
         await reload();
+      }
+      if (motifs.length) {
+        await page.evaluate(()=>document.querySelector('#wild').addEventListener('click',()=>{
+          window.unlocked=window.presentation.hud.enableGuide();
+        },{once:true}));
+        await page.locator('#wild').click({position:{x:150,y:120}});
+        if (!await page.evaluate(()=>window.unlocked)) throw Error('Music audio not enabled');
       }
       console.log('nightControls',await page.evaluate(nightControls));
       await page.reload();
