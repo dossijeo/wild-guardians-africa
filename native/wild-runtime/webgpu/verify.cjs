@@ -325,6 +325,23 @@ async function tutorial({snapshot, en}) {
     const expectPanel=(open,name)=>{
       if(hud.panelOpen()!==open) throw Error('Wrong panel state: '+name);
     };
+    const keys=async (...names)=>{await window.tutorialKeys(names);await repaint();};
+    const beforeFocus=session.count;
+    await keys('c','Shift+Tab');
+    expectPanel(true,'keyboard focus');
+    if(window.captureGround && !en) await window.captureGround('keyboard-'+lang);
+    await keys('Space');
+    expectPanel(false,'keyboard close');
+    await keys('Escape','Tab','Enter');
+    expectPanel(true,'keyboard information');
+    if(hud.guideHit(640,425)!==81)throw Error('Missing information close');
+    await keys('Tab','Enter');
+    expectPanel(false,'keyboard close information');
+    await click(1200,265);
+    await keys('Enter');
+    expectPanel(false,'keyboard cancel exit');
+    if(returned || session.count!==beforeFocus || !playback.paused)
+      throw Error('Keyboard navigation modified the campaign');
     for(const [y,id,label] of [[265,17,'back'],[328,13,'build'],[391,14,'grow'],[454,21,'powers']]) {
       if(hud.guideHit(1200,y)!==id) throw Error('Missing '+label);
       await click(1200,y);
@@ -1012,7 +1029,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

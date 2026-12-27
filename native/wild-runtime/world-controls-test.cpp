@@ -33,7 +33,29 @@ static void terrainPick() {
     cam.pitch = .08f;
     check(!wild::pickWorldGround(cam, 1280, 720, 640, 0, x, z, flat), "sky");
 }
+static void sessionKeyboard() {
+    WorldControls c; Campaign g; c.resize(1280,720); c.live.active=true; c.live.canCenter=true;
+    check(c.sessionKey(0)==-1, "session unknown key");
+    check(c.sessionKey(4)==11, "space without focus pauses");
+    check(c.sessionKey(1)==-2 && c.testLiveFocus()==10, "tab focuses first");
+    check(c.sessionKey(3)==10, "enter dispatches focused menu");
+    c.sessionInput(g,10,0,0,[](float&,float&){return false;});
+    check(c.bloqueaReloj(), "menu modal opens");
+    check(c.sessionKey(1)==-2 && c.testLiveFocus()>0, "tab focuses visible modal item");
+    const int focused=c.testLiveFocus(); check(c.sessionKey(3)==focused, "enter dispatches modal focus");
+    check(c.sessionKey(2)==-2 && c.testLiveFocus()!=focused, "reverse cycles modal");
+    c.sessionInput(g,0,0,0,[](float&,float&){return false;});
+    check(!c.bloqueaReloj(), "modal closes");
+    check(c.sessionKey(3)==-2, "stale focus cannot dispatch");
+    c.sessionInput(g,13,0,0,[](float&,float&){return false;});
+    check(c.sessionKey(3)==6, "enter selects screen center while targeting");
+    c.sessionInput(g,19,0,0,[](float&,float&){return false;});
+    c.sessionInput(g,17,0,0,[](float&,float&){return false;});
+    check(c.bloqueaReloj() && c.testLiveFocus()==82, "exit confirmation defaults to cancel");
+    check(c.sessionKey(3)==82, "enter dispatches default cancel");
+}
 int main() {
+    sessionKeyboard();
     terrainPick();
     WorldFrame f;
     f.x = 10;

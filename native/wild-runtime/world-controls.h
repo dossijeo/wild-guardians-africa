@@ -236,6 +236,33 @@ class WorldControls {
         const int id = itemAt(x, y);
         return id >= 0 ? id : tool && !modal() && y > hudHeaderBottom() ? 6 : 0;
     }
+    // -1 unhandled, -2 handled without dispatch, positive ID for sessionInput.
+    int sessionKey(int key) {
+        if ((!live.active && !live.hiring) || key < 1 || key > 4) return -1;
+        pointerAim = false;
+        if (key == 1 || key == 2) {
+            auto a = liveItems();
+            if (!a.empty()) {
+                int idx = -1;
+                for (size_t i = 0; i < a.size(); ++i) if (a[i].id == liveFocus) idx = int(i);
+                const int delta = key == 2 ? -1 : 1;
+                if (idx < 0) idx = delta > 0 ? 0 : int(a.size()) - 1;
+                else idx = (idx + delta + int(a.size())) % int(a.size());
+                liveFocus = a[idx].id; showFocus = true;
+            }
+            return -2;
+        }
+        if (livePointer || mouse || touchCount() != 0) return -1;
+        if (tool && !modal() && key == 3 && !showFocus && !live.busy) return 6;
+        if (showFocus) {
+            const auto visible = liveItems();
+            if (std::any_of(visible.begin(), visible.end(), [&](const HudItem &i) { return i.id == liveFocus; }))
+                return liveFocus;
+            return -2;
+        }
+        if (key == 4 && !modal()) return 11;
+        return -2;
+    }
     const LiveTarget *threat() const {
         if (live.beasts.empty()) return nullptr;
         auto next = std::find_if(live.beasts.begin(), live.beasts.end(),
@@ -1271,36 +1298,16 @@ class WorldControls {
                     choose(17);
                     return true;
                 }
-                if (k == SDLK_TAB) {
-                    auto a = liveItems();
-                    if (!a.empty()) {
-                        int idx = -1;
-                        for (size_t i = 0; i < a.size(); i++)
-                            if (a[i].id == liveFocus)
-                                idx = int(i);
-                        int delta = (e.key.mod & SDL_KMOD_SHIFT) ? -1 : 1;
-                        if (idx < 0)
-                            idx = delta > 0 ? 0 : int(a.size()) - 1;
-                        else
-                            idx = (idx + delta + int(a.size())) % int(a.size());
-                        liveFocus = a[idx].id;
-                        showFocus = true;
-                    }
-                    return true;
-                }
-                if ((k == SDLK_RETURN || k == SDLK_SPACE) && !livePointer && !mouse && touchCount() == 0) {
-                    if (tool && !modal() && k == SDLK_RETURN && !showFocus && !live.busy) {
+                if (k == SDLK_TAB || k == SDLK_RETURN || k == SDLK_SPACE) {
+                    const int code = k == SDLK_TAB ? ((e.key.mod & SDL_KMOD_SHIFT) ? 2 : 1)
+                                                  : k == SDLK_RETURN ? 3 : 4;
+                    const int id = sessionKey(code);
+                    if (id == 6) {
                         feedback.clear();
                         if (!performPick(width * .5f, height * .5f))
                             feedback = english ? "No valid target here" : "No hay objetivo válido aquí";
-                    } else if (showFocus) {
-                        const auto visible = liveItems();
-                        if (std::any_of(visible.begin(), visible.end(),
-                                        [&](const HudItem &i) { return i.id == liveFocus; }))
-                            choose(liveFocus);
-                    } else if (k == SDLK_SPACE && !modal())
-                        choose(11);
-                    return true;
+                    } else if (id > 0) choose(id);
+                    if (id != -1) return true;
                 }
                 if (!modal() && k == SDLK_P) {
                     choose(11);

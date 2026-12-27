@@ -324,3 +324,32 @@ test('unguided campaigns can hire without a tutorial projection', async () => {
   await tick();
   f.input.close();
 });
+
+test('campaign keys honor HUD focus, camera centre and exclusive pointer ownership', () => {
+  const {input, win, canvas, hud} = fixture();
+  input.close();
+  const keys = [], clicks = [], controls = [];
+  let active = true;
+  hud.panelOpen = () => false;
+  hud.panelKey = key => { keys.push(key); return [-1, -2, -2, 6, 11][key]; };
+  hud.panelInput = (...args) => { clicks.push(args); };
+  const play = {get active() { return active; }, control(id) { controls.push(id); }, setPanel() {}};
+  const session = tutorialInput(canvas, hud, assert.fail, play, {back: assert.fail});
+  const press = (key, options = {}) => win.emit('keydown', {key, ...options});
+  assert(press('Tab').prevented);
+  assert(press('Tab', {shiftKey:true}).prevented);
+  press('Tab', {ctrlKey:true});
+  press('Enter', {target:{tagName:'INPUT'}});
+  press('Enter', {repeat:true});
+  canvas.emit('pointerdown', {button:0, pointerId:3, clientX:20, clientY:30});
+  press('Enter');
+  canvas.emit('pointercancel', {pointerId:3});
+  assert(press('Enter').prevented);
+  assert(press(' ').prevented);
+  active = false;
+  assert(!press('Tab').prevented);
+  assert.deepEqual(keys,[1,2,3,4]);
+  assert.deepEqual(clicks,[[6,400,200]]);
+  assert.deepEqual(controls,[11]);
+  session.close();
+});

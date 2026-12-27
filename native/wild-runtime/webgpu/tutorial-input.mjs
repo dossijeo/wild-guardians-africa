@@ -99,9 +99,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   function panel(id, event) {
     held = null;
+    if (id === 11 || id === 12) return playback.control(id);
     const r = event && canvas.getBoundingClientRect();
-    const command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : 0,
-                                    r ? (event.clientY - r.top) * canvas.height / r.height : 0);
+    const command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : canvas.width / 2,
+                                    r ? (event.clientY - r.top) * canvas.height / r.height : canvas.height / 2);
     playback.setPanel(hud.panelOpen());
     if (!command) return;
     if (command.action === 'back') {
@@ -138,6 +139,17 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
         return;
       }
       if (playback?.active && hud.panelInput) {
+        // WorldControls owns focus and validates it against the current panel.
+        const key = k === 'tab' ? (e.shiftKey ? 2 : 1) : k === 'enter' ? 3 :
+            (k === ' ' || k === 'spacebar') ? 4 : 0;
+        if (key && hud.panelKey) {
+          if (held) return;
+          const item = hud.panelKey(key);
+          if (item === -1) return;
+          e.preventDefault();
+          if (item > 0) panel(item);
+          return;
+        }
         const id = k === 'escape' ? 0 : hud.panelOpen() ? null :
             ({b:13, c:14, m:21, h:15})[k];
         if (id != null) {

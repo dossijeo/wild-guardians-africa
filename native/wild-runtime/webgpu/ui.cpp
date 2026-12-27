@@ -815,6 +815,9 @@ EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
     return screen && screen->player && std::isfinite(x) && std::isfinite(y) &&
            screen->actors.actions.aim(x, y);
 }
+EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
+    return screen && screen->player ? screen->actors.actions.key(key) : -1;
+}
 EMSCRIPTEN_KEEPALIVE const char *wildPanelInput(int id, float x, float y) {
     if (!screen || !screen->player || !std::isfinite(x) || !std::isfinite(y)) return nullptr;
     return screen->actors.actions.input(*screen,id,x,y);
