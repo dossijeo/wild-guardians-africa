@@ -14,13 +14,14 @@ struct CastExpression {
 inline CastExpression castExpression(std::string_view clip,float t) noexcept {
     if (!(t>0 && t<2.2f)) return {};
     if (clip=="Spell_Attack")
-        return {.47f*beat(t,.04f,.20f,.52f,1.18f),0,0};
+        // Narrow focus just before the confirmed 240 ms hit, then release.
+        return {.425f*beat(t,.04f,.16f,.31f,1.18f)+.065f*beat(t,.105f,.205f,.23f,.31f),0,0};
     if (clip=="Spell_Shield")
-        return {.36f*beat(t,.16f,.45f,.85f,1.43f),.16f*beat(t,.88f,1.21f,1.35f,1.71f),0};
+        return {.38f*beat(t,.16f,.43f,.94f,1.37f),.19f*beat(t,.99f,1.28f,1.39f,1.71f),0};
     if (clip=="Spell_Grow")
-        return {.19f*beat(t,.15f,.42f,.52f,.87f),.44f*beat(t,.52f,.91f,1.23f,1.77f),0};
+        return {.23f*beat(t,.15f,.39f,.48f,.81f),.45f*beat(t,.52f,.95f,1.22f,1.77f),0};
     if (clip=="Spell_Multiply")
-        return {0,.32f*beat(t,.72f,1.08f,1.33f,1.82f),.39f*beat(t,.32f,.57f,.68f,1.02f)};
+        return {0,.37f*beat(t,.72f,1.04f,1.29f,1.82f),.415f*beat(t,.32f,.54f,.64f,.96f)};
     return {};
 }
 }

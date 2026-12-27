@@ -30,6 +30,14 @@ int main(int argc, char **argv) {
         auto third = bank.sample("ES_01", "es", 13.5, 13.5, true, false);
         check(!es->explanation && second && second->explanation==1 && third && third->explanation==2,
               "explanation order changed after seeking");
+        using wild::acting::Phrase;
+        auto role = [&](double t) {
+            return bank.sample("ES_02","es",t,t,true,false).value().phrase;
+        };
+        check(role(.7)==Phrase::Present && role(3.56)==Phrase::Detail && role(6.42)==Phrase::Main &&
+              role(12.54)==Phrase::Listen && role(15.16)==Phrase::Detail, "phrase hierarchy");
+        check(next->phrase==Phrase::Celebrate && tail->phrase!=Phrase::Main &&
+              gap->phrase==Phrase::Original, "overlap or silent phrase");
         auto silent = bank.sample("ES_01", "es", 1, .175, false, false);
         check(silent && silent->clip == "Idle" && silent->idleWeight == 1, "silent idle");
         auto reduced = bank.sample("ES_01", "es", 1, .175, true, true);

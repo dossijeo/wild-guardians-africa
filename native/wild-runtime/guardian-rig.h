@@ -34,11 +34,26 @@ struct GuardianRig {
             out[i] = m[i] * p[0] + m[i + 4] * p[1] + m[i + 8] * p[2] + m[i + 12] * w;
         return out;
     }
-    void point(float *skin, Vec target, float weight) const {
+    void point(float *skin, Vec target, float weight, bool handoff = false) const {
+        if (weight <= 0) return;
         auto mat = [&](size_t k) { return skin + 16 * joints[k].index; };
         auto delta = [&](size_t k) { return sub(target, transform(mat(k), joints[k].origin, 1)); };
         auto left = delta(0), right = delta(3);
-        size_t first = dot(left, left) < dot(right, right) ? 0 : 3;
+        const float gap = dot(left,left) - dot(right,right);
+        const size_t first = gap < 0 ? 0 : 3;
+        reach(skin,target,first,weight);
+        if (!handoff) return;
+        // Distance to the bisector in shoulder spans. Keep the primary
+        // solve intact and bring in the other hand only near the crossing.
+        const auto span = sub(left,right);
+        const float band = 1.5f * dot(span,span);
+        if (std::abs(gap) >= band || band < 1e-8f) return;
+        const float x = 1.f - std::abs(gap)/band;
+        reach(skin,target,3-first,weight*x*x*(3.f-2.f*x));
+    }
+  private:
+    void reach(float *skin, Vec target, size_t first, float weight) const {
+        auto mat = [&](size_t k) { return skin + 16 * joints[k].index; };
         // Same joint limits and shortest rotations as guardian-pointing.js.
         constexpr float limits[] = {.95f, 1.05f, 1.25f};
         for (size_t k = first; k < first + 3; ++k) {
@@ -68,7 +83,9 @@ struct GuardianRig {
                 }
         }
     }
-    void sample(std::vector<float> &out, size_t count, float phase, Vec target, float weight) const {
+  public:
+    void sample(std::vector<float> &out, size_t count, float phase, Vec target, float weight,
+                bool handoff = false) const {
         const size_t stride = count * 16;
         size_t a = size_t(phase), b = (a + 1) % (frames.size() / stride);
         const float u = phase - float(a);
@@ -77,6 +94,6 @@ struct GuardianRig {
             const float v = frames[a * stride + i];
             out[i] = v + u * (frames[b * stride + i] - v);
         }
-        point(out.data(), target, std::clamp(weight, 0.f, 1.f));
+        point(out.data(), target, std::clamp(weight, 0.f, 1.f), handoff);
     }
 };

@@ -14,10 +14,13 @@ inline float beat(float t, float start, float peak, float release, float end) no
     return s*s*(3-2*s);
 }
 
+enum class Phrase { Original, Present, Detail, Listen, Main, Warn, Celebrate };
+
 struct Speech {
     float pitch=0, turn=0, roll=0, eyes=0, tips=0, innerTips=0;
 };
-inline Speech accent(std::string_view clip,float u,float weight,unsigned explanation=0) noexcept {
+inline Speech accent(std::string_view clip,float u,float weight,unsigned explanation=0,
+                     Phrase phrasing=Phrase::Original) noexcept {
     if (!(weight>0 && u>0 && u<1)) return {};
     const float gather=weight*beat(u,.015f,.13f,.16f,.31f);
     const float emphasis=weight*beat(u,.14f,.34f,.45f,.73f);
@@ -28,6 +31,19 @@ inline Speech accent(std::string_view clip,float u,float weight,unsigned explana
     const float inner=weight*(beat(u,.21f,.38f,.43f,.61f)-.54f*beat(u,.51f,.68f,.7f,.91f));
     const float focus=weight*beat(u,.01f,.09f,.18f,.41f);
     const float returnLook=weight*beat(u,.49f,.57f,.62f,.78f);
+    if (phrasing==Phrase::Warn) {
+        const float steady=weight*beat(u,.03f,.14f,.57f,.83f);
+        return {.104f*emphasis-.027f*gather-.022f*settle,0,-.018f*emphasis,
+                .016f*steady,-.135f*follow,-.097f*inner};
+    }
+    if (phrasing==Phrase::Celebrate) {
+        const float trail=weight*(beat(u,.29f,.48f,.54f,.73f)-.48f*beat(u,.64f,.79f,.82f,.995f));
+        return {.067f*gather-.098f*emphasis+.043f*settle,.046f*emphasis,
+                .077f*emphasis-.033f*settle,-.048f*focus+.025f*returnLook,.19f*trail,.137f*inner};
+    }
+    if (phrasing==Phrase::Listen)
+        return {-.035f*emphasis+.019f*settle,.009f*emphasis,.047f*emphasis,
+                -.012f*focus,.047f*follow,.035f*inner};
     if (clip=="Warning") // Pull back before the shorter, more decisive accent.
         return {.104f*emphasis-.060f*gather-.035f*settle, 0, -.024f*emphasis,
                  .036f*focus-.023f*returnLook,-.135f*follow,-.097f*inner};

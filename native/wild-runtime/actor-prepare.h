@@ -1,5 +1,7 @@
 #pragma once
 #include "actor-assets.h"
+#include "guardian-arms.h"
+#include "guardian-cast.h"
 #include "worker-boots.h"
 #include "worker-lashes.h"
 #include "worker-ears.h"
@@ -18,7 +20,8 @@ struct Preparation {
     std::vector<float> toolPalette, hoePalette;
     wild::acting::WorkerPoses poses;
     wild::acting::LashChart lashes;
-    std::vector<uint8_t> earUV, bootWeights;
+    std::vector<uint8_t> earUV, bootWeights, guardianBody;
+    std::vector<float> spellPalette;
     std::vector<bool> color, normal;
     int lashSkin = -1, lashLids = -1;
     void prepare(const std::string &model, ActorPackage &data, ActorUpload &source) {
@@ -27,6 +30,10 @@ struct Preparation {
         static constexpr uint8_t whitePixel[] = {255, 255, 255, 255};
         static constexpr uint8_t flatPixel[] = {128, 128, 255, 255};
 
+        if (model == "guardian") {
+            wild::acting::guardianArms(data, source, guardianBody);
+            wild::acting::casting::prepare(data, source, spellPalette);
+        }
         if (model == "youngFemale")
             wild::acting::prepareBoots(data, source, bootWeights);
 

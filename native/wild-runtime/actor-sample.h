@@ -95,19 +95,23 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         time *= 1 - x * x * (3 - 2 * x);
     }
     const auto next = std::upper_bound(clip->times.begin(), clip->times.end(), time);
-    const std::size_t a = next == clip->times.begin()
+    // Tutorial_Idle stores 360 keys for 12 seconds, without a duplicate endpoint.
+    const bool wrap = next == clip->times.end() && !live && clip->loop &&
+                      clip->duration > clip->times.back() && entity.model == "guardian" &&
+                      clip->name == "Tutorial_Idle" && clip->times.front() == 0;
+    const std::size_t a = wrap ? clip->frames - 1 : next == clip->times.begin()
                               ? 0
                               : std::min<std::size_t>(std::size_t(next - clip->times.begin() - 1),
                                                       clip->frames - 2),
-                      b = a + 1;
-    const double span = clip->times[b] - clip->times[a];
+                      b = wrap ? 0 : a + 1;
+    const double span = (wrap ? clip->duration : clip->times[b]) - clip->times[a];
     if (!std::isfinite(time) || !std::isfinite(span) || span <= 0)
         return false;
     const std::uint64_t stride = (std::uint64_t(clip->bones.size()) + clip->attachments.size()) * 4;
     const float layer = entity.recoveryExit * float(clip->layers - 1);
     const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
     if (stride > UINT32_MAX ||
-        std::uint64_t(clip->baseFloat4) + (std::uint64_t(hi) * clip->frames + b) * stride > UINT32_MAX)
+        std::uint64_t(clip->baseFloat4) + (std::uint64_t(hi) * clip->frames + std::max(a,b)) * stride > UINT32_MAX)
         return false;
     // Resolve the matrix rows once per actor, before drawing any meshes.
     // The final walk layer aliases a single rest pose after packing the transitions.

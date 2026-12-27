@@ -31,11 +31,13 @@ class GuardianVoicePose {
         int property;
         bool step;
         std::vector<double> values;
+        float lag = 0;
     };
     struct Clip {
         double duration;
         std::vector<Track> tracks;
     };
+    int leftShoulder=-1, rightShoulder=-1;
     int head=-1, leftEye=-1, rightEye=-1;
     std::array<int,4> tips{{-1,-1,-1,-1}};
     std::vector<Node> nodes_;
@@ -147,6 +149,8 @@ class GuardianVoicePose {
             const auto &name = n.at("name").get_ref<const std::string &>();
             const auto index=int(p.nodes_.size());
             if (name=="Head") p.head=index;
+            else if (name=="ShoulderL") p.leftShoulder=index;
+            else if (name=="ShoulderR") p.rightShoulder=index;
             else if (name=="EyeL") p.leftEye=index;
             else if (name=="EyeR") p.rightEye=index;
             else if (name.size()==12 && name.compare(0,8,"Feather0")==0 && name[8]>='0' &&
@@ -200,6 +204,9 @@ class GuardianVoicePose {
                     std::any_of(
                         tr.values.begin(), tr.values.end(), [](double x) { return !std::isfinite(x); }))
                     throw std::runtime_error("Invalid track");
+                const auto &joint = j.at("nodes").at(tr.node).at("name").get_ref<const std::string &>();
+                if (joint == "HandL" || joint == "HandR") tr.lag = 1;
+                if (joint == "ForearmL" || joint == "ForearmR") tr.lag = .45f;
                 c.tracks.push_back(std::move(tr));
             }
             p.clips_.emplace(it.key(), std::move(c));
@@ -214,7 +221,8 @@ class GuardianVoicePose {
     }
     // Window thread only. Reuse scratch space and the caller’s palette across frames.
     void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
-                float weight, bool reducedMotion = false, bool acting = false, unsigned explanation = 0) {
+                float weight, bool reducedMotion = false, bool acting = false, unsigned explanation = 0,
+                wild::acting::Phrase phrase = wild::acting::Phrase::Original, bool pointing = false) {
         if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
             !std::isfinite(weight) || weight < 0 || weight > 1)
             throw std::runtime_error("Invalid sample time or weight");
@@ -222,12 +230,42 @@ class GuardianVoicePose {
             throw std::runtime_error("Invalid gesture");
         std::fill(acc.begin(), acc.end(), std::array<Acc, 3>{});
         nodes = nodes_;
+        using wild::acting::Phrase;
+        if (!acting || reducedMotion || weight <= 0) phrase = Phrase::Original;
+        const float phase = acting && !reducedMotion && weight > 0
+            ? float(gestureTime / clips_.at(gesture).duration) : 0;
+        double delay = 0;
+        float liftL = 0, liftR = 0;
+        // Leave the entire chain feeding the pointing solver untouched.
+        if (!pointing && phrase != Phrase::Original) {
+            const float envelope = weight * weight * (3 - 2 * weight);
+            const float strength = phrase == Phrase::Detail ? .57f : phrase == Phrase::Listen ? .24f
+                                 : phrase == Phrase::Present ? .81f : 1.f;
+            // Torso-space lifts pivot at the clavicles. One palm takes
+            // the detail while the other settles, both rest for listening.
+            const float lead = envelope * wild::acting::beat(phase,.035f,.31f,.43f,.88f);
+            const float follow = envelope * wild::acting::beat(phase,.12f,.4f,.55f,.96f);
+            switch (phrase) {
+            case Phrase::Present: liftL=.085f*lead; liftR=.045f*follow; break;
+            case Phrase::Detail:
+                liftL = explanation%2 ? .16f*lead : -.09f*follow;
+                liftR = explanation%2 ? -.09f*follow : .16f*lead;
+                break;
+            case Phrase::Listen: liftL=-.17f*lead; liftR=-.19f*follow; break;
+            case Phrase::Main: liftL=.09f*follow; liftR=.15f*lead; break;
+            default: break;
+            }
+            weight = strength * envelope;
+            delay = (phrase == Phrase::Celebrate ? .047 : .022) *
+                    wild::acting::beat(phase,0,.33f,.66f,1) * clips_.at(gesture).duration;
+        }
         auto apply = [&](const std::string &name, double clock, double w, bool loop) {
             if (w <= 0)
                 return;
             const auto &clip = clips_.at(name);
-            const double time = loop ? std::fmod(clock, clip.duration) : std::min(clock, clip.duration);
+            const double clockTime = loop ? std::fmod(clock, clip.duration) : std::min(clock, clip.duration);
             for (const auto &t : clip.tracks) {
+                const double time = loop ? clockTime : std::max(0., clockTime - delay*t.lag);
                 const auto &ts = times_[t.times];
                 auto it = std::upper_bound(ts.begin(), ts.end(), time);
                 size_t hi = size_t(it - ts.begin()), lo = hi ? hi - 1 : 0;
@@ -285,7 +323,9 @@ class GuardianVoicePose {
                     target = a.value;
             }
         if (acting && !reducedMotion && weight>0 && head>=0) {
-            const auto a=wild::acting::accent(gesture,float(gestureTime/clips_.at(gesture).duration),weight,explanation);
+            const auto a=wild::acting::accent(gesture,phase,weight,explanation,phrase);
+            if (leftShoulder>=0) wild::acting::turnJoint(nodes[leftShoulder].q,2,-liftL);
+            if (rightShoulder>=0) wild::acting::turnJoint(nodes[rightShoulder].q,2,liftR);
             auto &q=nodes[head].q;
             wild::acting::turnJoint(q,0,a.pitch);
             wild::acting::turnJoint(q,1,a.turn);

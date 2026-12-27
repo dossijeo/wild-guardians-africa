@@ -1,5 +1,8 @@
 #include "animation/tests/count-new.h"
 #include "guardian-voice-pose.h"
+#include "guardian-rig.h"
+#include "guardian-arms.h"
+#include "guardian-cast.h"
 #include "cast-expression.h"
 #include "motion/animal-draw.h"
 #include "village-acting.h"
@@ -54,7 +57,141 @@ static void followPalmTest() {
 }
 float WorldFrame::heightAt(float,float) const {return 1.f;} // Test-only flat surface.
 
+static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
+    auto original=upload.matrices.slices;
+    const auto bytes=upload.matrices.bytes;
+    std::vector<float> scratch;
+    check(casting::prepare(asset,upload,scratch)==4 && bytes==upload.matrices.bytes,"spell budget");
+    for(size_t i=0;i<asset.clips.size();i++) {
+        const auto &clip=asset.clips[i];
+        if(clip.name=="Tutorial_Idle") {
+            check(original[i].data==upload.matrices.slices[i].data,"tutorial changed");
+            continue;
+        }
+        bool changed=false;
+        for(size_t k=0;k<clip.frames;k++) {
+            float pose[37*16];
+            const size_t offset=k*sizeof(pose);
+            std::memcpy(pose,original[i].data+offset,sizeof pose);
+            float next[37*16];
+            std::memcpy(next,upload.matrices.slices[i].data+offset,sizeof next);
+            if(k==0 || k+1==clip.frames) check(!std::memcmp(pose,next,sizeof pose),"spell boundary");
+            changed|=std::memcmp(pose+32,next+32,64)!=0;
+            for(int j:{0,13,14,15,17,18,19})
+                check(!std::memcmp(pose+16*j,next+16*j,64),"spell displaced an arm");
+            using R=GuardianRig;
+            for(int side=0;side<2;side++) {
+                const int joint=side?20:16;
+                R::Vec rest{side?.215f:-.215f,-.075f,.040f};
+                auto a=pose+joint*16;
+                auto b=next+joint*16;
+                auto wrist=R::transform(a,rest,1);
+                auto err=R::sub(wrist,R::transform(b,rest,1));
+                check(R::dot(err,err)<1e-12f,"spell wrist moved");
+                const auto &e=clip.emit[k];
+                auto axis=R::unit(R::sub({e[3*side],e[3*side+1],e[3*side+2]},wrist));
+                for(int col=0;col<3;col++) {
+                    const int j=col*4;
+                    R::Vec d{a[j]-b[j],a[j+1]-b[j+1],a[j+2]-b[j+2]};
+                    check(std::abs(R::dot(axis,d))<1e-6f,"spell emission axis");
+                }
+            }
+        }
+        check(changed,"missing spell phrasing");
+    }
+    upload.matrices.slices=std::move(original);
+}
+static void guardianSockets(const fs::path &path) {
+    ActorPackage asset;
+    ActorUpload upload;
+    std::string err;
+    check(readActorPackage(path,asset,upload,err),"guardian package");
+    {
+        auto it = std::find_if(asset.clips.begin(), asset.clips.end(),
+                               [](const auto &c) { return c.name == "Tutorial_Idle"; });
+        check(it != asset.clips.end() && it->loop && it->frames >= 2 &&
+              it->duration > it->times.back(), "Guardian idle loop fixture");
+        const auto &clip = *it;
+        const Uint32 stride = Uint32((clip.bones.size() + clip.attachments.size()) * 4);
+        WorldActor guide;
+        guide.model = "guardian";
+        guide.clip = "Tutorial_Idle";
+        wild::actors::Sample sample;
+        guide.time = float((clip.times.back() + clip.duration) * .5);
+        check(wild::actors::sample(asset, guide, sample), "Idle seam sample rejected");
+        check(sample.lowerA == clip.baseFloat4 + Uint32(clip.frames - 1) * stride &&
+              sample.lowerB == clip.baseFloat4 && sample.fraction > .45f && sample.fraction < .55f,
+              "Idle seam did not blend last frame to first");
+        guide.time = float(clip.duration + clip.times[1] * .5);
+        check(wild::actors::sample(asset, guide, sample) && sample.lowerA == clip.baseFloat4 &&
+              sample.lowerB == clip.baseFloat4 + stride && sample.fraction > .45f && sample.fraction < .55f,
+              "Idle clock did not resume at first frame");
+    }
+    {
+        auto &clips = asset.clips;
+        const size_t a = clips[0].name == "Tutorial_Idle" ? 1 : 0;
+        const size_t b = clips[a+1].name == "Tutorial_Idle" ? a+2 : a+1;
+        const auto saved = clips[b].name;
+        clips[b].name = clips[a].name;
+        std::vector<float> scratch;
+        check(!casting::prepare(asset, upload, scratch) && scratch.empty(), "duplicate spell accepted");
+        clips[b].name = saved;
+    }
+    castFrames(asset,upload);
+    const auto *old=upload.vertices.slices.front().data;
+    std::vector<uint8_t> copy;
+    check(guardianArms(asset,upload,copy)>0,"guardian arm profile");
+    check(upload.vertices.slices.front().data==copy.data(),"arm upload lifetime");
+    int socket[2]={};
+    for(size_t i=0;i<copy.size();i+=60) {
+        const auto *v=copy.data()+i;
+        check(!std::memcmp(old+i,v,32) && !std::memcmp(old+i+56,v+56,4),"guardian surface changed");
+        uint16_t joints[4],original[4];
+        float w[4],ow[4],p[3];
+        std::memcpy(joints,v+32,8); std::memcpy(w,v+40,16);
+        std::memcpy(original,old+i+32,8); std::memcpy(ow,old+i+40,16);
+        std::memcpy(p,v,12);
+        int side=p[0]>0?1:0, upper=14+4*side;
+        float sum=0,hand=0,elbow=0,prior=0;
+        for(int k=0;k<4;k++) {
+            sum+=w[k];
+            check(w[k]>=0,"negative guardian weight");
+            if(joints[k]==upper+2) hand+=w[k];
+            if(original[k]==upper+2) hand-=ow[k];
+            if(joints[k]==upper || joints[k]==upper+1) elbow+=w[k];
+            if(original[k]==upper || original[k]==upper+1) prior+=ow[k];
+        }
+        check(std::abs(sum-1)<.0001f && std::abs(hand)<.00001f,"guardian weight or hand changed");
+        if(std::abs(p[0])>.116f && std::abs(p[0])<.145f && p[1]<-.038f && p[1]>-.056f &&
+           p[2]>.018f && p[2]<.065f && prior>.02f) {
+            check(elbow>.999f,"elbow pulled into cloak");
+            ++socket[side];
+        }
+    }
+    check(socket[0] && socket[1],"missing elbow coverage");
+}
 static void guardian(const fs::path &path) {
+    GuardianRig rig;
+    std::array<float,96> rest{};
+    for (size_t i=0;i<6;i++) {
+        rig.joints[i]={i,{i<3?-.1f:.1f,.1f*float(i%3),0},{0,1,0}};
+        for(int k=0;k<4;k++) rest[16*i+5*k]=1;
+    }
+    auto previousPose=rest;
+    for (int step=-100;step<=100;++step) {
+        GuardianRig::Vec aim{step*.003f,.3f,.6f};
+        auto pose=rest,reference=rest;
+        rig.point(reference.data(),aim,1);
+        rig.point(pose.data(),aim,0,true);
+        check(pose==rest,"zero point weight");
+        rig.point(pose.data(),aim,1,true);
+        const size_t lead=step<0?0:48;
+        check(!std::memcmp(pose.data()+lead,reference.data()+lead,48*sizeof(float)),"primary aim");
+        if (std::abs(step)>55) check(pose==reference,"extra hand outside crossing");
+        if (step>-100) for (size_t i=0;i<pose.size();i++)
+            check(std::abs(pose[i]-previousPose[i])<.15f,"pointing handoff discontinuity");
+        previousPose=pose;
+    }
     auto g=GuardianVoicePose::load(path);
     std::ifstream in(path);
     const auto json=nlohmann::json::parse(in);
@@ -67,6 +204,26 @@ static void guardian(const fs::path &path) {
         const auto count=allocation_test::calls;
         for(int i=0;i<16;++i) g.sample(sample,.35,clip,1.34,1,false,true);
         check(count==allocation_test::calls,"heap during guardian accent");
+        std::vector<float> portrait,flight;
+        const auto phrase=clip=="Explain"?Phrase::Detail:
+                          clip=="Warning"?Phrase::Warn:Phrase::Celebrate;
+        g.sample(portrait,.35,clip,1.34,1,false,true,0,phrase);
+        g.sample(flight,.35,clip,1.34,1,false,true,0,phrase,true);
+        const auto before=allocation_test::calls;
+        g.sample(portrait,.35,clip,1.34,1,false,true,0,phrase);
+        check(before==allocation_test::calls,"heap during phrasing");
+        bool hand=false;
+        for (size_t j=0;j<names.size();++j) {
+            const auto &n=names[j];
+            if (n=="Head" || n=="EyeL" || n=="EyeR" || n.rfind("Feather",0)==0) continue;
+            check(!std::memcmp(base.data()+16*j,flight.data()+16*j,64),"pointing chain changed");
+            if (n=="HandL" || n=="HandR")
+                hand|=std::memcmp(base.data()+16*j,portrait.data()+16*j,64)!=0;
+        }
+        check(hand,"missing portrait hand phrasing");
+        g.sample(flight,.35,clip,1.34,1,true,true,0,phrase);
+        g.sample(portrait,.35,clip,1.34,1,true,false);
+        check(flight==portrait,"reduced phrasing");
         int changed=0;
         for (size_t j=0;j<names.size();++j) {
             if (!std::memcmp(base.data()+16*j,sample.data()+16*j,64)) continue;
@@ -130,6 +287,8 @@ static void cadence() {
 }
 static void spells() {
     check(!castExpression("Tutorial_Idle",.7f),"cast expression leaked into guide");
+    check(castExpression("Spell_Attack",.21f).focus>castExpression("Spell_Attack",.31f).focus,
+          "attack release");
     check(castExpression("Spell_Attack",.3f).focus>.4f,"attack focus");
     check(castExpression("Spell_Shield",1.24f).joy>.13f,"shield release");
     check(castExpression("Spell_Grow",1.f).joy>.4f,"growth");
@@ -1200,6 +1359,7 @@ static void lashes(const fs::path &path) {
 int main(int argc,char **argv) {
     try {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
+        guardianSockets(fs::u8path(argv[3]).parent_path() / "guardian.wga");
         followPalmTest();guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderFemale.wga");

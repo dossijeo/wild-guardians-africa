@@ -7,9 +7,7 @@
 #include "actor-motion.h"
 #include "tutorial-hud.h"
 #include "action-hud.h"
-#include "../guide-flight.h"
-#include "../guardian-voice-pose.h"
-#include "../tutorial-guardian-gestures.h"
+#include "../guide-palette.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -52,7 +50,7 @@ class ActorScene {
     std::string voiceId_, language_;
     double played_ = -1;
     size_t worldCount_ = 0, worldBones_ = 0;
-    bool dirty_ = false;
+    bool dirty_ = false, reduced_ = false;
     bool appendGuide(float seconds) {
         const auto &m = *models_[guardianId];
         if (!std::isfinite(seconds) || seconds < 0)
@@ -62,32 +60,26 @@ class ActorScene {
         guide_.scale = 1;
         guide_.bones.clear();
         std::optional<GuardianFaceFrame> face;
+        const auto *clip = wild::actors::actorClip(m.package, guide_.model, guide_.clip);
+        std::optional<GuardianGestureSample> cue;
+        if (speech_ && played_ >= 0) {
+            cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, reduced_);
+            face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, reduced_);
+        }
+        if (!clip || !wild::guidePalette(guide_.bones, *clip, m.package.pointing.get(),
+                                        speech_ ? &speech_->rig : nullptr, cue ? &*cue : nullptr,
+                                        seconds, flight ? &*flight : nullptr))
+            return false;
         if (flight) {
             const auto &f = *flight;
-            const auto *clip = wild::actors::actorClip(m.package, guide_.model, guide_.clip);
-            if (!clip || !m.package.pointing || !(f.scale > 0) || !clip->frames)
-                return false;
             guide_.x = f.x;
             guide_.y = f.y;
             guide_.z = f.z;
             guide_.yaw = f.yaw;
             guide_.scale = f.scale;
             guide_.time = f.time;
-            const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
-            m.package.pointing->sample(guide_.bones, clip->bones.size(), phase,
-                                       wild::guideAim<GuardianRig::Vec>(f), f.weight);
-            bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
-        } else if (speech_ && played_ >= 0) {
-            const auto pose = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
-            if (pose) {
-                speech_->rig.sample(guide_.bones, seconds, pose->clip, pose->gestureTime, pose->gestureWeight,
-                                    false, true, pose->explanation);
-                if (guide_.bones.size() != m.package.clips.front().bones.size() * 16)
-                    return false;
-                bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
-            }
-            face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, false);
         }
+        bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
         wild::actors::Sample sample{};
         const auto &actor = guide_;
         if (!wild::actors::sample(m.package, actor, sample))
@@ -198,6 +190,7 @@ class ActorScene {
     ActorPass pass;
     TutorialHud tutorial;
     ActionHud actions;
+    bool reducedMotion() const { return reduced_; }
     std::optional<wild::GuideFlight> flight;
     const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
     bool guiding() const { return draws_.size() > worldCount_; }
@@ -263,6 +256,7 @@ class ActorScene {
         binary_.clear();
         if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
+        reduced_ = state.value("reducedMotion", false);
         dirty_ = true;
         return true;
     }

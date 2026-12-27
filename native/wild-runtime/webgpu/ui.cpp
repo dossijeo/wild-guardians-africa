@@ -959,7 +959,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             }
             screen->flightAge += float(std::clamp((now - screen->flightLast) * .001, 0., .06));
             screen->flightLast = now;
-            const float t = std::min(1.f, screen->flightAge / .6f);
+            const float t = actors.reducedMotion() ? 1.f : std::min(1.f, screen->flightAge / .6f);
             const float u = t * t * (3.f - 2.f * t);
             const float tx = float(goal->x), ty = float(goal->y), tz = float(goal->z);
             if (screen->manualSequence != goal->sequence) {
@@ -968,7 +968,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 cam.z += (tz - cam.z) * u;
             }
             actors.flight = wild::guideFlight(tx,ty,tz,cam,width,height,actors.tutorial.origin(width,height),
-                screen->flightAge,screen->flightAge,false,
+                screen->flightAge,screen->flightAge,actors.reducedMotion(),
                 [](float gx,float gz){ return screen->heightAt(gx,gz); });
         }
         if (screen->reveal.moving())

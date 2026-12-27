@@ -23,7 +23,7 @@
 #include "guardian-facial-pose.h"
 #endif
 #include "tutorial-guardian-gestures.h"
-#include "guardian-voice-pose.h"
+#include "guide-palette.h"
 #include "upload-stager-sdl.h"
 #include "world-upload-finish-sdl.h"
 #include "world-upload-sources.h"
@@ -2316,22 +2316,15 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             const auto &asset = found->second->data;
             const auto *clip = actorClip(asset, "guardian", "Tutorial_Idle");
             auto *rig = found->second->voiceRig.get();
-            if (clip && rig && impl->speech) {
-                const auto &s = *impl->speech;
-                auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
-                rig->pose.sample(out, impl->flight ? impl->flight->time : impl->guide.time,
-                                 s.clip, s.gestureTime, s.gestureWeight, false, true, s.explanation);
+            auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
+            if (!clip || !wild::guidePalette(out, *clip, asset.pointing.get(), rig ? &rig->pose : nullptr,
+                                             impl->speech ? &*impl->speech : nullptr, impl->guide.time,
+                                             impl->flight ? &*impl->flight : nullptr)) {
+                error = "Invalid Guardian tutorial pose";
+                return false;
             }
-            if (impl->flight && clip && asset.pointing && impl->flight->scale > 0 &&
-                std::isfinite(impl->flight->time) && impl->flight->time >= 0) {
+            if (impl->flight) {
                 const auto &f = *impl->flight;
-                const auto aim = wild::guideAim<GuardianRig::Vec>(f);
-                const float phase = float(std::fmod(f.time * clip->rate, double(clip->frames)));
-                // The pointing arm has priority over the speech gesture.
-                if (rig && impl->speech)
-                    asset.pointing->point(impl->pointingPalette.data(), aim, std::clamp(f.weight, 0.f, 1.f));
-                else
-                    asset.pointing->sample(impl->pointingPalette, clip->bones.size(), phase, aim, f.weight);
                 impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", f.x, f.y, f.z,
                                              f.yaw, f.time, f.scale, 0, std::move(impl->pointingPalette)});
             }

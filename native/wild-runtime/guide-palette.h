@@ -1,0 +1,46 @@
+#pragma once
+#include "actor-assets.h"
+#include "guardian-voice-pose.h"
+#include "guide-flight.h"
+#include "tutorial-guardian-gestures.h"
+
+namespace wild {
+// Both backends sample the spoken gesture before imposing the target.
+// An empty palette lets the portrait use the ordinary GPU idle loop.
+inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const GuardianRig *pointing,
+                         GuardianVoicePose *voice, const GuardianGestureSample *cue,
+                         float seconds, const GuideFlight *flight) {
+    bones.clear();
+    const float clock = flight ? flight->time : seconds;
+    if (!std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
+        return false;
+    const bool spoken = voice && cue && cue->gestureWeight > 0;
+    if (spoken) {
+        voice->sample(bones, clock, cue->clip, cue->gestureTime, cue->gestureWeight,
+                      false, true, cue->explanation, cue->phrase, flight != nullptr);
+        if (bones.size() != clip.bones.size() * 16)
+            return false;
+    }
+    if (!flight)
+        return true;
+    if (!pointing || !(flight->scale > 0) || !std::isfinite(flight->scale) || !std::isfinite(flight->weight))
+        return false;
+    const auto aim = guideAim<GuardianRig::Vec>(*flight);
+    for (const float v : aim)
+        if (!std::isfinite(v))
+            return false;
+    const float weight = std::clamp(flight->weight, 0.f, 1.f);
+    if (spoken) {
+        pointing->point(bones.data(), aim, weight, true);
+    } else {
+        const double phase = std::fmod(clock * clip.rate, double(clip.frames));
+        if (!std::isfinite(phase) || phase < 0 ||
+            pointing->frames.size() != clip.frames * clip.bones.size() * 16)
+            return false;
+        // A phase just below the seam can round up to the frame count.
+        pointing->sample(bones, clip.bones.size(), float(phase) < clip.frames ? float(phase) : 0.f,
+                         aim, weight, true);
+    }
+    return true;
+}
+} // namespace wild

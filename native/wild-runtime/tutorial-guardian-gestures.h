@@ -1,4 +1,5 @@
 #pragma once
+#include "acting-beat.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -16,6 +17,7 @@
 struct GuardianGestureEvent {
     std::string clip;
     double start = 0, end = 0;
+    wild::acting::Phrase phrase = wild::acting::Phrase::Original;
 };
 struct GuardianGestureVoice {
     std::string language;
@@ -27,6 +29,7 @@ struct GuardianGestureSample {
     double idleTime = 0, floatTime = 0, mantleTime = 0, gestureTime = 0;
     float idleWeight = 1, floatWeight = 1, mantleWeight = 1, gestureWeight = 0;
     bool requiresUnbakedGesture = false;
+    wild::acting::Phrase phrase = wild::acting::Phrase::Original;
     unsigned explanation = 0; // Zero-based within the current line.
 };
 
@@ -76,6 +79,27 @@ class GuardianGestureBank {
                     throw std::runtime_error("Invalid Guardian gesture");
                 voice.gestures.push_back(std::move(item));
             }
+            // Use visible duration after overlap, never language-specific IDs.
+            using wild::acting::Phrase;
+            double covered = 0, longest = 0;
+            GuardianGestureEvent *main = nullptr;
+            for (auto &cue : voice.gestures) {
+                const double visible = cue.end - std::max(covered, cue.start);
+                covered = std::max(covered, cue.end);
+                if (cue.clip == "Explain" && visible > longest + 1e-6) {
+                    longest = visible;
+                    main = &cue;
+                }
+            }
+            unsigned secondary = 0;
+            for (auto &cue : voice.gestures) {
+                if (cue.clip == "Warning") cue.phrase = Phrase::Warn;
+                if (cue.clip == "Enthusiasm") cue.phrase = Phrase::Celebrate;
+                if (cue.clip != "Explain") continue;
+                if (&cue == main) cue.phrase = Phrase::Main;
+                else if (&cue == &voice.gestures.front()) cue.phrase = Phrase::Present;
+                else cue.phrase = secondary++ % 2 ? Phrase::Listen : Phrase::Detail;
+            }
             if (!bank.voices_.emplace(id, std::move(voice)).second)
                 throw std::runtime_error("Duplicate Guardian voice");
         }
@@ -108,6 +132,7 @@ class GuardianGestureBank {
                     // hidden behind its predecessor only fades in once visible.
                     const double onset = std::max(available,event.start);
                     s.clip = event.clip;
+                    s.phrase = event.phrase;
                     if (s.clip=="Explain") s.explanation=explanations;
                     s.gestureWeight = float(
                         std::min({1.0, (voiceTime - onset) / .35, (event.end - voiceTime) / .45}));

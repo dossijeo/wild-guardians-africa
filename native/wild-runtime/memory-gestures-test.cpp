@@ -1,6 +1,6 @@
 #include "guardian-voice-pose.h"
 #include "tutorial-guardian-gestures.h"
-#include "actor-assets.h"
+#include "guide-palette.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -53,6 +53,25 @@ int main(int argc, char **argv) {
         auto f = GuardianGestureBank::load(argv[2]),
              m = GuardianGestureBank::loadMemory(gesture.data(), gesture.size());
         check(f.voices() == m.voices() && f.voices() > 0, "voices mismatch");
+        const auto idle = std::find_if(p.clips.begin(), p.clips.end(),
+                                       [](const auto &clip) { return clip.name == "Tutorial_Idle"; });
+        check(idle != p.clips.end() && p.pointing, "missing pointer");
+        const auto cue = m.sample("ES_02", "es", 6.42, 6.42, true, false);
+        check(cue && cue->gestureWeight > 0, "missing spoken gesture");
+        std::vector<float> composed, expected, pointing;
+        for (float x : {-2.f, -.01f, 0.f, .01f, 2.f}) {
+            wild::GuideFlight flight{0, 1, 0, 0, 2.4f, 6.42f, 1, x, 0, 3};
+            check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &flight),
+                  "missing speech while pointing");
+            file.sample(expected, flight.time, cue->clip, cue->gestureTime, cue->gestureWeight,
+                        false, true, cue->explanation, cue->phrase, true);
+            p.pointing->point(expected.data(), wild::guideAim<GuardianRig::Vec>(flight), 1, true);
+            check(composed == expected, "different flight composition from memory");
+            check(wild::guidePalette(pointing, *idle, p.pointing.get(), nullptr, nullptr, 0, &flight) &&
+                      pointing.size() == composed.size() && pointing != composed, "flight lost speech");
+        }
+        check(wild::guidePalette(composed, *idle, p.pointing.get(), nullptr, nullptr, 0, nullptr) &&
+                  composed.empty(), "idle retained previous pose");
         auto json = nlohmann::json::parse(gesture.begin(), gesture.end());
         size_t cases = 0;
         for (const auto &r : json.at("records")) {
@@ -71,7 +90,7 @@ int main(int argc, char **argv) {
                                       a->idleWeight == b->idleWeight && a->floatWeight == b->floatWeight &&
                                       a->mantleWeight == b->mantleWeight &&
                                       a->requiresUnbakedGesture == b->requiresUnbakedGesture &&
-                                      a->explanation == b->explanation,
+                                      a->explanation == b->explanation && a->phrase == b->phrase,
                                   "gesture mismatch");
                         }
                         ++cases;
