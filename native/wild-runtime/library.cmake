@@ -15,8 +15,9 @@ wild_json_file(json.hpp single_include/nlohmann/json.hpp aaf127c04cb31c406e5b04a
 wild_json_file(json-license.txt LICENSE.MIT 46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603)
 
 set(TEMPLATES "${CMAKE_CURRENT_BINARY_DIR}/generated/campaign-templates.h")
-add_custom_command(OUTPUT "${TEMPLATES}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-campaign.cjs" "${WILD_ASSET_ROOT}" "${TEMPLATES}"
+set(WILD_HIRING_DATA "${CMAKE_CURRENT_BINARY_DIR}/generated/hiring-data.inc")
+add_custom_command(OUTPUT "${TEMPLATES}" "${WILD_HIRING_DATA}"
+  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-campaign.cjs" "${WILD_ASSET_ROOT}" "${TEMPLATES}" "${WILD_HIRING_DATA}"
   DEPENDS convert-campaign.cjs "${WILD_ASSET_ROOT}/public/content/selector.json"
   DEPFILE "${TEMPLATES}.d" VERBATIM)
 add_library(wild-profile STATIC profile.cpp "${TEMPLATES}")

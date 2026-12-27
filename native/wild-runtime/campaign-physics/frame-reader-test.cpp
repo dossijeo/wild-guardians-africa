@@ -1,4 +1,5 @@
 #include "frame-reader.h"
+#include "frame-writer.h"
 #include "frame-session.h"
 #include <cstdint>
 #include <iostream>
@@ -121,6 +122,22 @@ int main() {
     try {
         sessionChecks();
         const auto packet = frame(2, 3) + std::string("{}\0\nX", 5);
+        wild::campaign::FrameWriter writer;
+        check(writer.write("{}", {0, 10, 'X'}) == packet, "binary wire compatibility");
+        check(writer.write("[]") == frame(2, 0) + "[]", "stale body bytes");
+        auto rejects = [&](std::string_view json, const std::vector<std::uint8_t> &data) {
+            try {
+                writer.write(json, data);
+            } catch (const std::invalid_argument &) {
+                return;
+            }
+            throw std::runtime_error("invalid frame accepted");
+        };
+        rejects("", {});
+        rejects("{\n}", {});
+        rejects("{}", std::vector<std::uint8_t>(FrameReader::maxBinary + 1));
+        const std::string text = "{\"value\":\"" + std::string(65536, 'a') + "\"}";
+        check(writer.write(text) == frame(static_cast<std::uint32_t>(text.size()), 0) + text, "large frame");
         for (std::size_t stride = 1; stride <= packet.size(); ++stride) {
             FrameReader r;
             for (std::size_t i = 0; i < packet.size(); i += stride)

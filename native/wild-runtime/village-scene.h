@@ -24,7 +24,7 @@ class VillageScene {
         double at = -1;
         bool speaker = false;
         uint32_t face = 0;
-        float glance, lift, gazeX, gazeY, turn, tilt, smile;
+        float glance, lift, gazeX, gazeY, turn, tilt, smile, restTurn, restTilt;
     } parting{};
     static float lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
@@ -62,7 +62,7 @@ class VillageScene {
                 if (old.id!=idle.id || old.faceTraits!=idle.faceTraits || old.model!=idle.model ||
                     old.clip!="idle" || !worker(old)) continue;
                 parting = {now-gap, speaker, idle.faceTraits, old.glance, old.lift, old.gazeX, old.gazeY,
-                           old.torsoTurn, old.torsoTilt, old.smile};
+                           old.torsoTurn, old.torsoTilt, old.smile, old.restTurn, old.restTilt};
                 break;
             }
         }
@@ -81,6 +81,12 @@ class VillageScene {
         p->gazeX += w*(parting.gazeX-p->gazeX);
         p->gazeY += w*(parting.gazeY-p->gazeY);
         p->smile += w*(parting.smile-p->smile);
+        // Eye contact suppresses the underlying rest pose. Recover it
+        // over the same interval, only while the producer still sends it.
+        if (p->restTurn || p->restTilt) {
+            p->restTurn += w*(parting.restTurn-p->restTurn);
+            p->restTilt += w*(parting.restTilt-p->restTilt);
+        }
     }
 
   public:
@@ -257,12 +263,6 @@ class VillageScene {
         const bool samePair = interrupted || (candidate && shownExchange >= 0 && exchangeStart == shownExchange &&
                                               shownSpeaker == *from && shownListener == *to);
         const bool social = samePair || (candidate && !h.paused && !local);
-        if (parting.at >= 0 || continuousPair) {
-            if (canFollow && gesture.is_null() && !local && !quiet)
-                finishPair(before, after, elapsed, window.gap, continuousPair);
-            else
-                parting.at = -1;
-        }
         shownExchange = -1;
         const size_t absent = observerIndex;
         size_t speaker = absent, listener = absent;
@@ -327,6 +327,12 @@ class VillageScene {
                 }
                 if (actor.id == observer) observerIndex = i;
             }
+        }
+        if (parting.at >= 0 || continuousPair) {
+            if (canFollow && gesture.is_null() && !local && !quiet)
+                finishPair(before, after, elapsed, window.gap, continuousPair);
+            else
+                parting.at = -1;
         }
         const bool acting = h.enabled && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
         if (localLook) {

@@ -686,7 +686,7 @@ struct WorldRenderer::Impl {
     SDL_GPUGraphicsPipeline *vortexPipeline = nullptr;
     Uint32 defenseCapacity = 0, defenseCount = 0;
     bool defenseInit();
-    bool defensePrepare(SDL_GPUCommandBuffer *, float cameraDistance);
+    bool defensePrepare(SDL_GPUCommandBuffer *, const WorldCamera &);
     SDL_GPUTexture *color = nullptr, *depth = nullptr, *sunDepth = nullptr;
     Uint32 width = 0, height = 0;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *terrainVertices = nullptr,
@@ -1695,11 +1695,11 @@ bool WorldRenderer::Impl::defenseInit() {
         SDL_ReleaseGPUShader(gpu, ps);
     return vortexPipeline != nullptr;
 }
-bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float cameraDistance) {
+bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &camera) {
     auto &verts = effectVertices;
     const auto *guardian = castSource.get(worldActors);
     wild::render::worldEffects(defenseEffects, defenseTerrain, threatMarkers, guardian,
-        guardian ? &actorAssets.at(guardian->model)->data : nullptr, cameraDistance, verts);
+        guardian ? &actorAssets.at(guardian->model)->data : nullptr, camera, verts);
     defenseCount = Uint32(verts.size());
     if (!defenseCount)
         return true;
@@ -2676,7 +2676,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    if (!p.defensePrepare(cmd, cam.distance) || !p.prepareLiveBones(cmd, poses)) {
+    if (!p.defensePrepare(cmd, cam) || !p.prepareLiveBones(cmd, poses)) {
         error = SDL_GetError();
         return false;
     }

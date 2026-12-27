@@ -107,6 +107,31 @@ int main() {
                 before=after;
             }
         }
+        // Face to face, little of the rest rhythm is hidden by the head
+        // turn itself. Let it return with the other farewell channels.
+        {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after(2);
+            std::vector<WorldEffect> effects;
+            J j={{"exchange",{{"from","worker-a"},{"to","worker-b"},{"at",40.}}},
+                 {"rests",{{"worker-a",J::array({.11,-.04})}}}};
+            for(int t : {0,40,100,200}) {
+                for(int i=0;i<2;++i) {
+                    auto &p=after[i];
+                    p={}; p.id=i?"worker-b":"worker-a"; p.faceTraits=42+i;
+                    p.model="olderFemale"; p.z=2.f*i; p.yaw=i?3.14159265f:0;
+                    p.clip=i&&t?"walk":"idle";
+                }
+                scene.present(j,40.8+.001*t,{false,false,false,true,1},
+                              {t==100?.06:t==200?.10:.04,0,t>0},before,after,effects,
+                              [](float,float){return 0.f;});
+                const float w=t==0 ? 0.f : t==40 ? .104f : t==100 ? .5f : 1.f;
+                check(std::abs(after[0].restTurn-.11f*w)<.00001f &&
+                      std::abs(after[0].restTilt+.04f*w)<.00001f,"Farewell snapped rest pose");
+                before=after;
+                j.erase("exchange");
+            }
+        }
         Campaign game;
         WorldFrame frame;
         frame.items.emplace_back().mesh = "unit:village";

@@ -358,6 +358,17 @@ class BeastLinks {
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
                                  : 0;
+                    // The exit route may turn all the way back on the
+                    // first moving frame after a strike. Blend that bearing
+                    // over the same running link, without delaying the root.
+                    if (attack(prev) && clip == Clip::run && actor.stance == State::leave &&
+                        dt > 0 && distance2 > .000001f && distance2 < 1.f) {
+                        const float arc = std::remainder(s.from.heading - key.heading, 6.2831853f);
+                        // Let a normal change of course lead the body. Only
+                        // carry the full heading across a sudden reversal.
+                        const float u = std::clamp((std::abs(arc) - .72f) / .78f, 0.f, 1.f);
+                        s.turn = arc * (u*u*(3.f-2.f*u));
+                    }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);
                 }

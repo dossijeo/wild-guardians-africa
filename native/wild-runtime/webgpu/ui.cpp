@@ -234,7 +234,6 @@ struct Screen {
     double guideLast = -1;
     wild::render::GuideTravel travel;
     wild::render::CameraFocus guideFocus;
-    float cameraDistance = 38;
 #ifdef WILD_WEB_PROBE
     unsigned beamVertices = 0;
     bool showVortex = true;
@@ -292,7 +291,7 @@ struct Screen {
                 }
             };
             [[maybe_unused]] const auto beams = wild::render::worldEffects(effects, Surface{*this},
-                actors.markers(), actors.guardian(), actors.guardianAsset(), cameraDistance, vertices);
+                actors.markers(), actors.guardian(), actors.guardianAsset(), drawnCamera, vertices);
 #ifdef WILD_WEB_PROBE
             beamVertices = unsigned(beams);
 #endif
@@ -973,12 +972,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 screen->cameraDirty = false;
             }
             cam = *screen->manualCamera;
-            distance = cam.distance;
-        }
-        if (screen->cameraDistance != distance) {
-            screen->cameraDistance = distance;
-            if (screen->actors.guardian())
-                screen->defenseDirty = true;
         }
         auto &travel = screen->travel;
         const double now = emscripten_get_now();
@@ -999,6 +992,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         }
         cam = worldRevealCamera(cam, screen->reveal.progress());
         actors.flight = travel.flight(cue, cam, layout.origin, ground);
+        if (screen->drawnCamera.distance != cam.distance && actors.guardian())
+            screen->defenseDirty = true;
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],

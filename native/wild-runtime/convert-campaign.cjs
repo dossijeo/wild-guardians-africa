@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js';", resolveDir: root },
+  stdin: { contents: "export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -25,6 +25,34 @@ const states = BIOMES.map(biome=>CULTURES.map(culture=>{
 }));
 fs.mkdirSync(path.dirname(dest), {recursive:true});
 fs.writeFileSync(dest, '#pragma once\nstatic constexpr char campaignTemplates[] = R"WG(' + JSON.stringify(states).match(/.{1,4096}/g).join(')WG"\nR"WG(') + ')WG";\n');
+if (process.argv[4]) {
+  const {young_wage:young, older_wage:older} = api.exports.BALANCE.workers;
+  const metres = api.exports.dailyRunMetres();
+  assert.ok([young,older].every(n=>Number.isSafeInteger(n) && n>0) && Number.isFinite(metres) && metres>0);
+  const names = ['Idle','Walk_Skip','Run','Plant','Water','Harvest','Carry_Crate','Alert','Fall','Worker_GetUp','Dig'];
+  const {workers, PROFILES, WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} = api.exports;
+  const prices = api.exports.BALANCE.walls.map(w=>w.cost);
+  assert.ok(prices.length && prices.every(n=>Number.isSafeInteger(n)&&n>0));
+  const spellSeconds = ['shield','growth','multiply','attack'].map(id=>api.exports.BALANCE.spells.find(v=>v.id===id).duration_seconds);
+  assert.ok(spellSeconds.every(n=>Number.isFinite(n)&&n>=0));
+  const rows = ['inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
+    'inline constexpr double spellSeconds[] = {' + spellSeconds.join(', ') + '};',
+    'inline constexpr double gestureEnd = ' + api.exports.GUARDIAN_ATTACK_TIMING.gestureEnd + ';',
+    'inline constexpr Terms terms{' + [young,older,metres].join(', ') + '};',
+    'inline constexpr double workerRadius = ' + api.exports.WORKER_SPATIAL_PROFILE.radius + ';',
+    'inline constexpr double exitSeconds = ' + RECOVERY_EXIT_SECONDS + ';',
+    'inline constexpr WorkerClips workers[] = {'];
+  for (const {id,speed} of PROFILES) {
+    assert.match(id,/^[a-zA-Z]+$/);
+    const clips = names.map(name=>{
+      const spec = name==='Worker_GetUp' ? WORKER_RECOVERY[id] : workers[id].actions[name];
+      assert.ok(Number.isFinite(spec.duration) && spec.duration>0);
+      return '{' + spec.duration + ', ' + (name!=='Worker_GetUp' && !!spec.loop) + '}';
+    });
+    rows.push('    {"'+id+'", '+speed+', {'+clips.join(', ')+'}},');
+  }
+  fs.writeFileSync(process.argv[4], rows.join('\n') + '\n};\n');
+}
 const escape = s=>s.replaceAll('\\','/').replaceAll(' ','\\ ');
 fs.writeFileSync(dest+'.d', escape(dest)+': '+Object.keys(build.metafile.inputs)
   .filter(s=>!s.startsWith('<')).map(s=>escape(path.resolve(root,s))).join(' ')+'\n');

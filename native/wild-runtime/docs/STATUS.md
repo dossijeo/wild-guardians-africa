@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**269 · Cámara de efectos y reglas de campaña.** Los rayos del guardián reciben la cámara final de la escena en SDL_GPU y WebGPU. Se elimina la distancia que el navegador guardaba antes de aplicar el enfoque y el descenso inicial. Al terminar una conversación el vecino recupera su postura en 200 ms. Las bestias enlazan el ataque con la retirada sin invertir de golpe el cuerpo. Revisadas 34 capturas dirigidas en D3D12. La hierba limita la inspección de los pies.
+
+Las pruebas contrastan el emisor WGP1 y las reglas C++ con la campaña de referencia. Coinciden 112 contrataciones completas, 136 poses y 256 estados de defensa. La campaña jugable continúa con V8 en Windows y con el Worker en navegador. En 180 segundos simulados, los cuatro granjeros se alejaron más de un diámetro de su punto de entrada sin solaparse en 721 muestras. El último tardó 93,75 s. Sigue pendiente reducir la espera.
+
+Pasaron 39 pruebas nativas y 83 de JavaScript. Las 36 imágenes D3D12 de seis biomas coinciden con la referencia y el paquete. En la noche 8 a 5× y 720p el p99 fue de 40,68 ms y el máximo de 46,56 ms en 599 intervalos. Edge 159 llegó al día 9 y reabrió la partida con BC7 y con RGBA. La distribución web de 293 archivos pasó el inicio con salto de la cinemática, el tutorial, la contratación, la lectura de ocho pistas por rangos y el guardado con miniatura de 256 × 144.
+
 **268 · Salida de la aldea y matrices de animación.** La contratación sigue contando los cuatro contratos. La escena muestra al trabajador cuando la simulación lo admite en la puerta. Si espera una ruta se queda en reposo. Esta corrección evita superponer a quienes aún esperan dentro. Sigue pendiente reducir la espera de los últimos en salir. Se regeneraron los paquetes de campaña para V8 y para navegador. Las pruebas comprueban que al contratar sale uno y que al reabrir se mantiene la separación.
 
 SDL_GPU y WebGPU comparten el cálculo de las posiciones y los límites de las matrices. El retrato y el vuelo del guardián se suben en WebGPU desde su propia paleta, sin concatenarla cada cuadro con las matrices del mundo. En un cuadro con cambios de mundo y guía pueden hacerse dos escrituras. La mirada de los granjeros conserva la curva si se pierde una actualización breve y acompaña la transición a la huida y la entrega de cajas.

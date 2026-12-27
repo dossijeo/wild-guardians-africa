@@ -996,6 +996,34 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // A retreat can publish its first displacement and new bearing together.
+    // The contact is over. Carry only the old orientation into the running link.
+    for(float yaw:{-3.08f,3.08f}) {
+        links->clear();
+        draw.clear();
+        for(auto &a:actors) {
+            a.clip="Weapon_Combo"; a.stance=State::none; a.time=.76f; a.yaw=0;
+        }
+        out=show(clock);
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        const auto calls=allocation_test::calls;
+        for(auto &a:actors) {
+            a.clip="run"; a.stance=State::leave; a.time=.04f; a.yaw=yaw; a.z-=.06f;
+        }
+        out=show(clock+.04);
+        for(size_t i=0;i<actors.size();++i) {
+            check(out->origin(i)==draw.batch()->origin(i),"Retreat displaced origin");
+            for(size_t j=out->offset(i);j<out->offset(i)+out->count(i);++j)
+                for(int k=0;k<12;++k)
+                    check(std::abs(out->data()[j].v[k]-original[j].v[k])<.0001f,"Retreat snapped heading");
+        }
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        out=show(clock+.04);
+        check(!std::memcmp(original.data(),out->data(),original.size()*64),"Paused retreat advanced");
+        show(clock+.14);
+        check(canonical(clock+.24) && calls==allocation_test::calls,"Retreat failed to settle");
+        clock+=1;
+    }
     // A route reversal rotates the travelling body over several samples.
     // Repeated presentation must not spend any more of that turn.
     for (const char *clip : {"walk","run"}) for (int ms : {10,20,40}) {
@@ -3079,7 +3107,7 @@ int main(int argc,char **argv) {
             std::vector<DefenseVertex> vertices;
             DefenseTerrain floorMesh;
             auto draw = [&] {
-                render::worldEffects({}, floorMesh, markers, nullptr, nullptr, 18, vertices);
+                render::worldEffects({}, floorMesh, markers, nullptr, nullptr, WorldCamera{}, vertices);
             };
             render::missingActor(markers, actors::guardianId, a);
             render::missingActor(markers, actors::actorIndex("olderMale"), a);
@@ -3091,7 +3119,7 @@ int main(int argc,char **argv) {
             markers.clear();
             draw();
             check(vertices.empty(), "resident models clear the final markers");
-            render::worldEffects({{"growth",0,0,0,1,1,1}},floorMesh,markers,nullptr,nullptr,18,vertices);
+            render::worldEffects({{"growth",0,0,0,1,1,1}},floorMesh,markers,nullptr,nullptr,WorldCamera{},vertices);
             check(vertices.empty(), "expired growth has no geometry");
             a.x = 3;
             wild::render::WorldInstance disk{};

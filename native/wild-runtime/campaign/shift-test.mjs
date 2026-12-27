@@ -1,0 +1,151 @@
+import {createRequire} from 'node:module';
+import {createPoseResolver} from '../actors/actor-poses.mjs';
+import {temperament} from '../actors/temperament.mjs';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+
+const [root, program] = process.argv.slice(2);
+const require = createRequire(resolve(root, 'package.json'));
+// Use the actual game modules, including their JSON imports, in the test
+// process only. Neither esbuild nor a JS engine is linked to the C++ rules.
+const build = require('esbuild').buildSync({
+  stdin:{contents:`
+    export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
+    export {newGame,hire,hireAdditional} from './src/simulation/game.js';
+    export {PROFILES} from './src/simulation/workforce.js';
+    export {BALANCE} from './src/simulation/balance.js';
+    export {createPlant} from './src/simulation/crops.js';
+    export {WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
+    export {dailyRunMetres} from './src/simulation/locomotion.js';`,resolveDir:root},
+  alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
+  define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
+});
+const {defenseView,newGame,hire,hireAdditional,PROFILES,BALANCE,createPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+  await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
+const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
+const requests = [], expected = [];
+function send(game, crew, {extra=false,center='structure-1',reject=false}={}) {
+  const id = 'hire-'+requests.length;
+  const selection = Object.fromEntries(keys.map((key,i)=>[key,crew[i]]));
+  const terms = {young:BALANCE.workers.young_wage,older:BALANCE.workers.older_wage,dailyRun:dailyRunMetres()};
+  requests.push(JSON.stringify({game,id,crew,extra,center,...terms}));
+  const execute = () => extra ? hireAdditional(game,id,selection,center) : hire(game,id,selection);
+  if (reject) assert.throws(execute);
+  else assert.notEqual(execute(),false);
+  expected.push(JSON.stringify({game,accepted:!reject}));
+}
+
+for (let variant=0;variant<16;variant++) {
+  const g = newGame({seed:321+variant,slotId:'test'});
+  g.tutorial.step='hire';
+  g.pauses.push('hiring');
+  g.nextId=100;
+  g.sequence=40;
+  g.villages[0].entry={x:22,z:5};
+  g.villages.push({id:'village-2',x:-9,z:14});
+  g.people.push({id:'person-1',profile:PROFILES[0].id,recoveryUntil:2});
+  for (let index=1;index<=3;index++) {
+    const center = {id:'structure-'+index,kind:'center',status:'intact',x:index*3,z:2,
+      villageId:index===2?'village-2':'village-1',created:4-index};
+    if(index===3 && variant%2)center.status='ruined';
+    g.structures.push(center);
+    for(let i=0;i<index;i++) {
+      const crop = BALANCE.crops[(i+variant)%BALANCE.crops.length];
+      const p = createPlant('plant-'+index+'-'+i,crop.id,index,1,center.id);
+      if(i===1) p.growth = crop.growth_seconds;
+      if(i===2) p.alive=false;
+      if(i===0&&variant%3===0) p.blessing={version:1};
+      g.plants.push(p);
+    }
+  }
+  g.crates.push({id:'crate-1',x:4,z:0,delivered:false},{id:'crate-2',x:1,z:0,delivered:true});
+  send(g,[99,0,0,0],{reject:true});
+  send(g,[variant%4,1,1,variant%3]);
+  g.time=100;
+  send(g,[0,0,0,1],{extra:true,center:'missing',reject:true});
+  send(g,[0,1,0,1],{extra:true});
+  g.time=250;
+  send(g,[1,0,0,0],{extra:true,reject:true});
+  send(g,[0,1,0,0],{extra:true});
+  g.day++;
+  g.time=0;
+  g.pauses.push('hiring');
+  g.workers[0].status='home';
+  const w = g.workers[1];
+  w.status='acting';
+  w.taskId='task-old';
+  g.tasks.push({id:'task-old',kind:'water',targetId:'plant-1-0',centerId:'structure-1',workerId:w.id});
+  send(g,[1,1,1,1]);
+  assert.equal(new Set(g.workers.map(w=>w.personId)).size,g.workers.length);
+}
+const shifts = expected.length;
+const poses = createPoseResolver({
+  workers:require('./public/content/worker-actions.json'), recoveries:WORKER_RECOVERY,
+  exitSeconds:RECOVERY_EXIT_SECONDS, speeds:Object.fromEntries(PROFILES.map(p=>[p.id,p.speed]))
+});
+const clips = {Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
+  Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
+for(const {id:profile} of PROFILES) {
+  const cases = [
+    {status:'idle'}, {status:'idle',idleState:{mode:'watch',elapsed:2}},
+    {status:'waiting',idleState:{mode:'walk',elapsed:1},walkPhase:1.75},
+    ...['pending-farm-arrival-resources','native-farm-arrival-held','native-farm-arrival'].flatMap(nativeRouteAdmission=>
+      [{status:'arriving',nativeRouteAdmission},{status:'arriving',nativeRouteAdmission,fallRemaining:.9}]),
+    {status:'arriving'}, {status:'returning',running:true}, {status:'carrying',carryPhase:.5},
+    {status:'fleeing',incapacitated:true}, {status:'fleeing',running:false},
+    {status:'walking',gateWaiting:true}, {status:'carrying',gateWaiting:true},
+    {status:'incapacitated',recovery:{elapsed:.8},downHeading:.1}, {status:'idle',recoveryExitRemaining:.1},
+    {status:'incapacitated',fallRemaining:.9,downHeading:.5},
+    ...['initial','water','harvest','repair','crate'].flatMap(kind=>[.5,2.1,4.2].map(actionRemaining=>
+      ({status:'acting',taskId:'task-2',actionRemaining,kind})))
+  ];
+  for (const {kind,...pose} of cases) {
+    const w={id:'worker-2',personId:'person-1',x:3,z:-2,heading:1,profile,...pose};
+    const task={id:'task-2',kind},elapsed=17.25;
+    const a=poses.worker(w,task,elapsed);
+    requests.push(JSON.stringify({pose:true, game:{workers:[w],tasks:[task],elapsed}}));
+    expected.push(JSON.stringify([[w.id,profile,clips[a.name],w.x,w.z,w.downHeading??w.heading,
+      a.time,a.recoveryExit,w.personId,temperament(w)]]));
+  }
+}
+const poseCount = expected.length-shifts;
+for (let variant=0;variant<256;++variant) {
+  const g = newGame({seed:321,slotId:'test'});
+  g.day = variant&1 ? 2 : 1;
+  g.time = variant&2 ? 300 : 96;
+  g.elapsed = 17.25;
+  g.ledger.balance.n = String([0,29,30,40,325,800][variant%6]);
+  if (variant&4) g.structures.push({id:'s1',kind:'center',status:'intact',x:-2,z:5,hp:3,maxHp:5});
+  g.structures.push({id:'s2',kind:'wall',status:'intact',x:3,z:-2,hp:5,maxHp:5},
+    {id:'s3',kind:'wall',status:'ruined',x:0,z:0,hp:0,maxHp:5});
+  if (variant&8) g.tasks.push({kind:'repair',targetId:'s3'});
+  g.awakenings = {progress:variant&16 ? 100 : 50, enabled:variant%5!==0};
+  g.pauses = [[],['tutorial-action'],['menu'],['tutorial-action','hiring']][variant>>5&3];
+  g.plants = [{id:'p1',x:4,z:0,species:'maiz',alive:true},{id:'p2',x:-1,z:0,species:'maiz',alive:true,blessing:{}},
+              {id:'p3',x:-1,z:1,species:'maiz',alive:false}];
+  if (variant&128) {
+    const a={id:'a1',status:'entering',radius:.8,x:2,z:1};
+    if (variant%3===0) a.magicImpact={impactAt:17,point:{x:1,z:4}};
+    if (variant%5===0) g.guardianAttackStartedAt=16;
+    g.raid={animals:[a,{...a,id:'a2',status:'retreating'},{...a,id:'a3',status:'gone'}]};
+    if (variant%7===0) g.spells.push({kind:'shield',x:0,z:0,radius:1.95,remaining:BALANCE.spells[0].duration_seconds});
+  }
+  g.cooldowns.shield=variant%3===1 ? 10 : 0;
+  requests.push(JSON.stringify({defense:true,game:g}));
+  expected.push(JSON.stringify(defenseView(g)));
+}
+const result=spawnSync(program,[],{input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024});
+if(result.error)throw result.error;
+assert.equal(result.status,0,result.stderr);
+const native = result.stdout.trim().split(/\r?\n/);
+assert.equal(native.length,expected.length);
+for (let i=0;i<native.length;i++) {
+  const a=JSON.parse(native[i]), b=JSON.parse(expected[i]);
+  if(i>=shifts){assert.deepEqual(a,b,requests[i]);continue;}
+  assert.equal(a.accepted,b.accepted,'case '+i);
+  for(const key of new Set([...Object.keys(a.game),...Object.keys(b.game)]))
+    assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
+}
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(native.length-shifts-poseCount)+' defense states matched');

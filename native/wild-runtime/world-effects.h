@@ -16,7 +16,7 @@ inline void missingActor(std::vector<ThreatMarker> &markers, int model, const Wo
 template<class Terrain>
 size_t worldEffects(const std::vector<WorldEffect> &effects, const Terrain &surface,
                     const std::vector<ThreatMarker> &threatMarkers, const WorldActor *guardian,
-                    const ActorPackage *asset, float distance, std::vector<DefenseVertex> &verts) {
+                    const ActorPackage *asset, const WorldCamera &camera, std::vector<DefenseVertex> &verts) {
     buildDefenseGeometry(effects, surface, verts);
     // A small amber chevron stays at the confirmed threat until its mesh is
     // visible. It has no collision, extra hit area or effect on the simulation.
@@ -32,7 +32,7 @@ size_t worldEffects(const std::vector<WorldEffect> &effects, const Terrain &surf
     }
     const auto before = verts.size();
     if (guardian && asset)
-        appendGuardianBeams(verts, *guardian, *asset, effects, distance);
+        appendGuardianBeams(verts, *guardian, *asset, effects, camera.distance);
     return verts.size() - before;
 }
 } // namespace wild::render

@@ -20,6 +20,9 @@ class FrameReader {
     }
 
   public:
+    static constexpr std::size_t maxJson = 96u * 1024u * 1024u;
+    static constexpr std::size_t maxBinary = 4u * 1024u * 1024u;
+
     bool append(const char *data, std::size_t size) {
         if (invalid_)
             return false;
@@ -44,7 +47,7 @@ class FrameReader {
                 }
                 jsonSize_ = le(header_.data() + 4);
                 binarySize_ = le(header_.data() + 8);
-                if (!jsonSize_ || jsonSize_ > 96u * 1024u * 1024u || binarySize_ > 4u * 1024u * 1024u) {
+                if (!jsonSize_ || jsonSize_ > maxJson || binarySize_ > maxBinary) {
                     invalid_ = true;
                     return false;
                 }
