@@ -6,6 +6,7 @@
 #include <filesystem>
 #include "world-frame.h"
 #include "guide-flight.h"
+#include "geometry/residency.h"
 
 namespace wild::motion { class PaletteBatch; class SampleRows; }
 
@@ -25,6 +26,11 @@ class WorldRenderer {
     WorldRenderer(const WorldRenderer &) = delete;
     WorldRenderer &operator=(const WorldRenderer &) = delete;
     bool init(SDL_GPUDevice *, SDL_GPUTextureFormat);
+    // Total world geometry bytes, excluding textures, instances and compute scratch.
+    // A lower request is clamped to the non-evictable base.
+    void geometryBudget(uint64_t bytes);
+    void trimGeometry();
+    wild::geometry::StreamStats geometryStats() const;
     bool load(const WorldFrame &);
     static std::shared_ptr<WorldPreparedAssets> readAssets(const WorldFrame &, const std::filesystem::path &,
                                                             const std::shared_ptr<std::atomic_bool> &cancelled);

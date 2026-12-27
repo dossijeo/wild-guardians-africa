@@ -8,7 +8,7 @@
 namespace wild::geometry {
 struct StreamStats {
     uint64_t fixedBytes = 0, detailBytes = 0, reservedBytes = 0, uploaded = 0;
-    uint32_t basePages = 0, detailPages = 0, loads = 0, evictions = 0, errors = 0;
+    uint32_t basePages = 0, detailPages = 0, loads = 0, fileLoads = 0, evictions = 0, errors = 0;
     uint64_t shadowTriangles = 0, shadowSource = 0;
     uint32_t shadowPasses = 0;
     bool pending = false;
@@ -141,27 +141,39 @@ class Residency {
             auto &a = assets[i];
             a.target = a.base;
             if (a.base == a.directory->pages.size()) continue;
-            if (a.importance > 0) a.idle = 0;
+            // A distant resource that fits in its fallback is as cold as an
+            // invisible one. Give it the same grace period during camera pans.
+            if (a.importance * a.directory->prefixes[a.base].error > .8f) a.idle = 0;
             else if (a.current == a.base || a.idle >= 90) continue;
             else ++a.idle;
             order.push_back(i);
         }
         auto rank = [&](size_t i) {
             const auto &a = assets[i];
-            return a.importance > 0 ? a.importance * (a.current > a.base ? 1.15f : 1.f)
-                                    : -float(a.idle);
+            return a.idle ? -float(a.idle) : a.importance * (a.current > a.base ? 1.15f : 1.f);
         };
         std::sort(order.begin(), order.end(), [&](size_t i, size_t j) {
             return rank(i) == rank(j) ? i < j : rank(i) > rank(j);
         });
         for (auto i : order) {
             auto &a = assets[i];
-            auto n = a.importance > 0 ? a.directory->required(.8f / a.importance) : a.current;
-            if (n < a.current && a.importance * a.directory->prefixes[n].error > .4f)
-                n = a.current;
+            auto n = a.idle ? a.current : a.directory->required(.8f / a.importance);
             while (n > a.base && a.size(n) > available) --n;
             a.target = std::max(a.base, n);
             available -= a.size(a.target);
+        }
+        // Only use leftover space. Avoid replacing a live allocation just
+        // to shrink it, or re-uploading a small resource one page at a time.
+        for (auto i : order) {
+            auto &a = assets[i];
+            if (a.idle || a.target == a.base) continue;
+            const auto full = uint32_t(a.directory->pages.size());
+            const auto keep = a.size(full) <= 64 * 1024 ? full : a.current;
+            if (keep <= a.target) continue;
+            const auto extra = a.size(keep) - a.size(a.target);
+            if (extra > available) continue;
+            available -= extra;
+            a.target = keep;
         }
         return order;
     }

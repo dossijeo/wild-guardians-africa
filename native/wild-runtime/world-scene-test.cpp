@@ -1,4 +1,5 @@
 #include "world-instances.h"
+#include "world-geometry-plan.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
@@ -28,6 +29,30 @@ struct Recording {
     bool portrait() { calls += "P"; return true; }
     void endPortrait() { calls += "]"; }
 };
+void shadowPlan() {
+    using namespace wild::render::geometry_plan;
+    Mesh tree;
+    tree.name = "prop:0";
+    tree.shadowPages = 4;
+    tree.cutPages = 2;
+    check(tree.shadowCutChanged(1) && tree.shadowCutChanged(3) && !tree.shadowCutChanged(2),
+          "partial detail eviction and upload");
+    tree.cutPages = 5;
+    check(tree.shadowCutChanged(3) && !tree.shadowCutChanged(4) && !tree.shadowCutChanged(6),
+          "shadow cut saturated or reduced");
+    tree.footprints.push_back({1,1,7,7});
+    Mesh crop;
+    crop.name = "crop:maiz:1";
+    Groups groups(2);
+    for (auto &g : groups) g.push_back({0,0,0,1,0,1,1,0});
+    for (bool full : {false,true}) {
+        std::vector<Instance> instances;
+        std::vector<Batch> batches;
+        casters({tree,crop}, groups, {4,4,10,10}, full, instances, batches);
+        check(instances.size() == 1 && batches.size() == 1 && batches[0].mesh == 0,
+              "only static casters in both sun passes");
+    }
+}
 void composition() {
     using namespace wild::render;
     Recording gpu;
@@ -87,6 +112,7 @@ void composition() {
 }
 int main() {
     try {
+        shadowPlan();
         composition();
         wild::WorldScene s{};
         s.viewForward[3] = 9;

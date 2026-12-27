@@ -31,6 +31,8 @@
 #include "world-retirement.h"
 #include "shader-library.h"
 #include "geometry/selection.h"
+#include "geometry/stream.h"
+#include "world-geometry-plan.h"
 #include "world-geometry-pack.h"
 #include <algorithm>
 #include <array>
@@ -221,12 +223,8 @@ using Instance = wild::render::WorldInstance;
 SDL_GPUIndexElementSize indexSize(size_t vertices) {
     return world_pack::narrowIndices(vertices) ? SDL_GPU_INDEXELEMENTSIZE_16BIT : SDL_GPU_INDEXELEMENTSIZE_32BIT;
 }
-struct Mesh {
-    std::string name;
-    Uint32 texture = 0, vcount = 0, icount = 0, voffset = 0, ioffset = 0;
-    wild::geometry::Range clusters;
-    float reach = 0;
-};
+using wild::render::geometry_plan::Sector;
+using wild::render::geometry_plan::Mesh;
 struct Texture {
     Uint32 w = 0, h = 0, levels = 1;
     std::vector<uint8_t> pixels;
@@ -311,6 +309,7 @@ bool appendChunkGeometry(const WorldChunk &chunk, wild::GroundExtent &extent, un
 
 // Appends one validated WGL1 package; the scene owns the resulting arrays.
 bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &packs,
+               const std::unordered_map<std::string,float> &casters,
                std::vector<wild::geometry::Meshlet> &clusters,
                std::vector<Mesh> &meshes, std::vector<Texture> &textures,
                std::unordered_map<std::string, size_t> &byName, std::vector<uint8_t> &verts,
@@ -318,10 +317,12 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
     std::vector<uint8_t> data;
     if (!readBytes(path, data, 256 * 1024 * 1024, cancelled) || data.size() < 24)
         return SDL_SetError("No se pudo leer recurso WGL del mundo");
-    std::vector<uint8_t> baked;
-    if (!readBytes(packs / (path.stem().u8string() + ".wvg"), baked, 256 * 1024 * 1024, cancelled))
-        return SDL_SetError("Missing geometry package for %s", path.filename().u8string().c_str());
-    world_pack::Reader reader(baked);
+    const auto file = packs / (path.stem().u8string() + ".wvg");
+    std::ifstream baked(file, std::ios::binary | std::ios::ate);
+    const auto length = baked.tellg();
+    if (length <= 0 || length > 256*1024*1024)
+        return SDL_SetError("Invalid geometry package for %s", path.filename().u8string().c_str());
+    world_pack::Reader reader(baked, uint64_t(length));
     auto u32 = [&](size_t p) -> uint32_t {
         return uint32_t(data[p]) | (uint32_t(data[p + 1]) << 8) | (uint32_t(data[p + 2]) << 16) |
                (uint32_t(data[p + 3]) << 24);
@@ -369,9 +370,23 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         verts.insert(verts.end(), data.begin() + vo, data.begin() + vo + size_t(m.vcount) * 32);
         const auto id = world_pack::sourceId(data.data()+vo, m.vcount, data.data()+io, m.icount);
         try {
-            m.clusters = reader.append(m.vcount, m.icount, id, clusters, inds);
-            for (size_t j = m.clusters.first; j < clusters.size(); ++j) {
-                const auto &s = clusters[j].bounds;
+            m.source = reader.directory(m.vcount, m.icount, id);
+            m.source.path = file;
+            const auto &d = m.source.directory;
+            const auto caster = casters.find(m.name);
+            m.base = caster == casters.end() ? d.roots : d.required(.05f / caster->second);
+            // A whole tiny resource is cheaper than an extra allocation,
+            // and repeated fine cutouts should be present on the first frame.
+            if (d.prefixes.back().bytes <= 4096) m.base = uint32_t(d.pages.size());
+            auto root = m.source.load(m.base, baked);
+            if (clusters.size() + root.records.size() > UINT32_MAX/sizeof(wild::geometry::Meshlet) ||
+                inds.size() + root.indices.size() > UINT32_MAX)
+                throw std::length_error("Geometry pool overflow");
+            m.clusters = {uint32_t(clusters.size()), uint32_t(root.records.size())};
+            clusters.insert(clusters.end(), root.records.begin(), root.records.end());
+            inds.insert(inds.end(), root.indices.begin(), root.indices.end());
+            for (const auto &record : d.records) {
+                const auto &s = record.bounds;
                 m.reach = std::max(m.reach, std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z) + s.radius);
             }
         } catch (const std::exception &e) {
@@ -387,6 +402,7 @@ struct PreparedGeometry {
     std::vector<GroundVertex> terrain, water;
     std::vector<uint8_t> indices;
     std::vector<wild::geometry::Meshlet> meshlets;
+    std::vector<Sector> sectors;
     Meadow meadow;
     wild::GroundExtent extent;
     uint64_t fingerprint = 0;
@@ -493,8 +509,7 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     } catch (const std::exception &e) {
         return SDL_SetError("Terrain hierarchy: %s", e.what());
     }
-    std::vector<uint32_t> elements;
-    elements.reserve(topology.size()*chunks.size()*2);
+    out.sectors.resize(chunks.size());
     for (size_t i = 0; i < chunks.size(); ++i) {
         if (isCancelled()) return SDL_SetError("Carga cancelada");
         for (size_t kind = 0; kind < 3; ++kind) {
@@ -502,15 +517,34 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
             auto &dst = out.meadow.beds[kind];
             dst.insert(dst.end(), std::make_move_iterator(cells.begin()), std::make_move_iterator(cells.end()));
         }
-        for (auto m : chunks[i].meshlets) {
-            m.firstIndex += Uint32(elements.size());
-            out.meshlets.push_back(m);
+        auto &tile = out.sectors[i];
+        auto &d = tile.source.directory;
+        d.pages = std::move(chunks[i].pages);
+        d.records = std::move(chunks[i].meshlets);
+        d.refinement = std::move(chunks[i].refinement);
+        tile.source.vertices = grid;
+        d.validate(uint32_t(chunks[i].indices.size()), 2);
+        tile.source.generated.reserve(chunks[i].indices.size());
+        for (auto index : chunks[i].indices) {
+            if (index >= grid) return SDL_SetError("Invalid terrain page index");
+            tile.source.generated.push_back(uint16_t(index));
         }
-        for (auto index : chunks[i].indices)
-            elements.push_back(index + Uint32(i*grid));
+        const auto &c = out.terrain[i*grid + grid/2];
+        float radius = 0;
+        for (size_t j = i*grid; j < (i+1)*grid; ++j) {
+            const auto &v = out.terrain[j];
+            const float dx = v.x-c.x, dy = v.y-c.y, dz = v.z-c.z;
+            radius = std::max(radius, dx*dx + dy*dy + dz*dz);
+        }
+        tile.bounds = {c.x, c.y, c.z, std::sqrt(radius)+.01f};
+        tile.base = d.required(.045f);
+        tile.voffset = uint32_t(i * grid * sizeof(GroundVertex));
+        tile.ioffset = uint32_t(out.indices.size());
+        auto root = tile.source.load(tile.base);
+        tile.clusters = {uint32_t(out.meshlets.size()), uint32_t(root.records.size())};
+        out.meshlets.insert(out.meshlets.end(), root.records.begin(), root.records.end());
+        out.indices.insert(out.indices.end(), root.indices.begin(), root.indices.end());
     }
-    world_pack::appendIndices(out.indices, reinterpret_cast<const uint8_t *>(elements.data()),
-                              elements.size(), out.terrain.size());
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
     out.fingerprint = geometryFingerprint(frame, cancelled);
@@ -550,10 +584,20 @@ struct WorldPreparedAssets {
         });
         const auto readStart = LoadTrace::Clock::now();
         const auto packs = dir / "world" / "geometry";
-        if (!appendWGL(dir / "wild-labs.wgl", packs, clusters, meshes, textures, byName, vertexData, indexData, cancelled) ||
-            !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), packs, clusters, meshes, textures, byName,
+        std::unordered_map<std::string,float> casters;
+        for (const auto &chunk : frame.chunks)
+            for (const auto &prop : chunk.props) {
+                auto &scale = casters["prop:" + std::to_string(prop.slot)];
+                scale = std::max(scale, prop.scale);
+            }
+        for (const auto &item : frame.items) {
+            auto &scale = casters[item.mesh];
+            scale = std::max(scale, item.scale * std::max(1.f, item.scaleX));
+        }
+        if (!appendWGL(dir / "wild-labs.wgl", packs, casters, clusters, meshes, textures, byName, vertexData, indexData, cancelled) ||
+            !appendWGL(dir / "world" / ("biome" + std::to_string(frame.biome) + ".wgl"), packs, casters, clusters, meshes, textures, byName,
                        vertexData, indexData, cancelled) ||
-            !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), packs, clusters, meshes, textures,
+            !appendWGL(dir / "world" / ("village" + std::to_string(frame.culture) + ".wgl"), packs, casters, clusters, meshes, textures,
                        byName, vertexData, indexData, cancelled))
             return false;
         const auto loadTexture = [&](const char *name, size_t &id, Uint32 width, Uint32 height,
@@ -586,8 +630,9 @@ struct WorldPreparedAssets {
 
 struct WorldRenderer::Impl {
     wild::geometry::Selection selection;
-    SDL_GPUIndexElementSize groundIndexSize{};
-    wild::geometry::Range groundClusters{};
+    uint64_t geometryLimit = 64ull << 20;
+    std::vector<Sector> sectors;
+    std::vector<size_t> visibleSectors;
     std::vector<wild::geometry::Batch> dispatches;
     std::vector<wild::geometry::Meshlet> clusterData;
     SDL_GPUBuffer *clusterBuffer = nullptr;
@@ -664,12 +709,16 @@ struct WorldRenderer::Impl {
     uint32_t waterSeed = 42;
     size_t bedTexture = 0;
     float bedLow = 0, bedSpan = 0;
+    SDL_GPUGraphicsPipeline *resetSun = nullptr;
     SDL_GPUGraphicsPipeline *sky = nullptr, *terrain = nullptr, *props = nullptr, *water = nullptr,
                             *sunPipeline = nullptr, *shadows = nullptr, *screen = nullptr;
     std::vector<Mesh> meshes;
+    wild::geometry::Stream stream; // borrows page sources from meshes and sectors
     std::vector<Texture> textures;
     std::unordered_map<std::string, size_t> byName;
-    std::vector<std::vector<Instance>> groups, propGroups;
+    std::vector<std::vector<Instance>> groups;
+    size_t fixedCount = 0;
+    wild::geometry::ShadowRegion pendingSun{};
     std::vector<WorldItem> worldItems;
     std::vector<WorldActor> worldActors;
     SDL_GPUBuffer *liveBones = nullptr;
@@ -703,9 +752,12 @@ struct WorldRenderer::Impl {
     bool createWorldStep(const WorldCreateStep &);
     bool startWorldUpload();
     bool recordWorldFinal(SDL_GPUCommandBuffer *, const std::vector<Batch> &);
-    bool groupItems(const std::vector<WorldItem> &, std::vector<std::vector<Instance>> &, float *);
+    std::vector<std::pair<size_t, Instance>> pendingObjects;
+    bool prepareObjects(const std::vector<WorldItem> &, float *);
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
+    void prepareSun(bool initial);
+    void drawSun(SDL_GPURenderPass *, const std::vector<Batch> &);
     bool updateSun(SDL_GPUCommandBuffer *);
     std::future<void> loading;
 #ifdef WILD_VALIDATION_PROFILE_ONLY
@@ -751,18 +803,7 @@ bool WorldRenderer::Impl::recordWorldFinal(SDL_GPUCommandBuffer *cmd, const std:
     if (!sunPass)
         return false;
     SDL_PushGPUVertexUniformData(cmd, 0, &sunVP, sizeof(sunVP));
-    SDL_BindGPUGraphicsPipeline(sunPass, sunPipeline);
-    for (const auto &batch : sunBatches) {
-        const auto &m = meshes[batch.mesh];
-        SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
-                                     {instances, batch.first * Uint32(sizeof(Instance))}};
-        SDL_GPUBufferBinding ib{indices, m.ioffset};
-        SDL_GPUTextureSamplerBinding tex{textures[m.texture].gpu, clampSampler};
-        SDL_BindGPUVertexBuffers(sunPass, 0, vb, 2);
-        SDL_BindGPUIndexBuffer(sunPass, &ib, indexSize(m.vcount));
-        SDL_BindGPUFragmentSamplers(sunPass, 0, &tex, 1);
-        SDL_DrawGPUIndexedPrimitives(sunPass, m.icount, batch.count, 0, 0, 0);
-    }
+    drawSun(sunPass, sunBatches);
     SDL_EndGPURenderPass(sunPass);
     return true;
 }
@@ -806,7 +847,7 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
         info.type = SDL_GPU_TEXTURETYPE_2D;
         info.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
         info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        info.width = info.height = 2048;
+        info.width = info.height = wild::render::geometry_plan::shadowResolution;
         info.layer_count_or_depth = info.num_levels = 1;
         info.sample_count = SDL_GPU_SAMPLECOUNT_1;
         sunDepth = SDL_CreateGPUTexture(gpu, &info);
@@ -883,11 +924,11 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
             return false;
     }
     auto terrainData = std::move(assets->geometry->terrain);
-    groundIndexSize = indexSize(terrainData.size());
     auto terrainIndex = std::move(assets->geometry->indices);
     clusterData = std::move(assets->clusters);
     const auto &land = assets->geometry->meshlets;
-    groundClusters = {Uint32(clusterData.size()), Uint32(land.size())};
+    sectors = std::move(assets->geometry->sectors);
+    for (auto &tile : sectors) tile.clusters.first += Uint32(clusterData.size());
     clusterData.insert(clusterData.end(), land.begin(), land.end());
     auto waterData = std::move(assets->geometry->water);
     meadow = std::move(assets->geometry->meadow);
@@ -942,9 +983,14 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
             groups[m->second].push_back({prop.x, prop.y, prop.z, prop.scale, prop.yaw, prop.radius, 1, 0});
         }
     }
-    propGroups = groups;
+    fixedCount = 0;
+    for (size_t i = 0; i < groups.size(); ++i) {
+        meshes[i].fixed = groups[i].size();
+        fixedCount += groups[i].size();
+    }
     worldItems = frame.items;
-    if (!groupItems(frame.items, groups, lamps)) return false;
+    if (!prepareObjects(frame.items, lamps)) return false;
+    for (const auto &[id, instance] : pendingObjects) groups[id].push_back(instance);
     uint64_t totalInstances = 0;
     for (const auto &g : groups)
         totalInstances += g.size();
@@ -954,12 +1000,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     std::vector<Instance> sunInstances;
     sunInstances.reserve(size_t(totalInstances));
     std::vector<Batch> sunBatches;
-    for (size_t i = 0; i < groups.size(); ++i) {
-        Uint32 first = Uint32(sunInstances.size());
-        sunInstances.insert(sunInstances.end(), groups[i].begin(), groups[i].end());
-        if (!groups[i].empty())
-            sunBatches.push_back({i, first, Uint32(groups[i].size())});
-    }
+    wild::render::geometry_plan::casters(meshes, groups, {}, true, sunInstances, sunBatches);
     waterCount = Uint32(waterData.size());
     biome = frame.biome;
     night = frame.night;
@@ -975,6 +1016,13 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     if (!total || total > 512ull * 1024 * 1024 || groundBytes > UINT32_MAX || groundIndexBytes > UINT32_MAX ||
         waterBytes > UINT32_MAX)
         return SDL_SetError("Recursos del mundo demasiado grandes");
+    try {
+        stream.open(gpu, meshes, sectors, vertexData.size() + indexData.size() + groundBytes + groundIndexBytes +
+                    waterBytes + clusterBytes);
+        prepareSun(true);
+    } catch (const std::exception &e) {
+        return SDL_SetError("Geometry streaming unavailable: %s", e.what());
+    }
     resourceSizes = {Uint32(vertexData.size()), Uint32(indexData.size()), Uint32(groundBytes),
                      Uint32(groundIndexBytes), Uint32(waterBytes)};
     if (incremental) {
@@ -1085,11 +1133,12 @@ bool WorldRenderer::Impl::pipelines() {
                   *propPS = createShader(gpu, "propPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4),
                   *waterPS = createShader(gpu, "waterPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7),
                   *sunPS = createShader(gpu, "sunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1),
+                  *resetPS = createShader(gpu, "resetSunPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *shadowVS = createShader(gpu, "shadowVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
                   *shadowPS = createShader(gpu, "shadowPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0),
                   *screenPS = createShader(gpu, "screenPS", SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
     if (fullVS && skyPS && terrainVS && terrainPS && propVS && virtualVS && propPS && waterPS && sunPS && shadowVS &&
-        shadowPS && screenPS) {
+        shadowPS && screenPS && resetPS) {
         auto backdrop = wild::sky::description(format);
         backdrop.info.vertex_shader = fullVS;
         backdrop.info.fragment_shader = skyPS;
@@ -1134,6 +1183,11 @@ bool WorldRenderer::Impl::pipelines() {
         p.target_info.num_color_targets = 0;
         p.target_info.color_target_descriptions = nullptr;
         sunPipeline = SDL_CreateGPUGraphicsPipeline(gpu, &p);
+        p.vertex_shader = fullVS;
+        p.vertex_input_state = {};
+        p.fragment_shader = resetPS;
+        p.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+        resetSun = SDL_CreateGPUGraphicsPipeline(gpu, &p);
         p.target_info.num_color_targets = 1;
         p.target_info.color_target_descriptions = &out;
         p.vertex_shader = fullVS;
@@ -1161,13 +1215,15 @@ bool WorldRenderer::Impl::pipelines() {
         SDL_ReleaseGPUShader(gpu, waterPS);
     if (sunPS)
         SDL_ReleaseGPUShader(gpu, sunPS);
+    if (resetPS)
+        SDL_ReleaseGPUShader(gpu, resetPS);
     if (shadowVS)
         SDL_ReleaseGPUShader(gpu, shadowVS);
     if (shadowPS)
         SDL_ReleaseGPUShader(gpu, shadowPS);
     if (screenPS)
         SDL_ReleaseGPUShader(gpu, screenPS);
-    if (!(sky && terrain && props && water && sunPipeline && shadows && screen))
+    if (!(sky && terrain && props && water && sunPipeline && resetSun && shadows && screen))
         return false;
     SDL_GPUSamplerCreateInfo s{};
     s.min_filter = s.mag_filter = SDL_GPU_FILTER_LINEAR;
@@ -1270,10 +1326,15 @@ void WorldRenderer::Impl::clearScene() {
         if (t.gpu)
             SDL_ReleaseGPUTexture(gpu, t.gpu);
     textures.clear();
+    stream.clear();
+    sectors.clear();
+    visibleSectors.clear();
     meshes.clear();
     byName.clear();
     groups.clear();
-    propGroups.clear();
+    pendingObjects = {};
+    fixedCount = 0;
+    pendingSun = {};
     worldItems.clear();
     meadow = Meadow{};
     worldActors.clear();
@@ -1338,6 +1399,8 @@ void WorldRenderer::Impl::destroy() {
         SDL_ReleaseGPUGraphicsPipeline(gpu, screen);
     if (sunPipeline)
         SDL_ReleaseGPUGraphicsPipeline(gpu, sunPipeline);
+    if (resetSun)
+        SDL_ReleaseGPUGraphicsPipeline(gpu, resetSun);
 #ifdef WILD_GUARDIAN_FACE_BANK
     for (auto *pipeline : speaking)
         if (pipeline)
@@ -1350,6 +1413,21 @@ void WorldRenderer::Impl::destroy() {
     gpu = nullptr;
 }
 WorldRenderer::WorldRenderer() = default;
+void WorldRenderer::trimGeometry() {
+    if (!impl) return;
+    impl->stream.trim();
+    // Update before the next sun pass, which precedes frame page requests.
+    impl->sunDirty = true;
+}
+void WorldRenderer::geometryBudget(uint64_t bytes) {
+    if (impl) impl->geometryLimit = bytes;
+}
+wild::geometry::StreamStats WorldRenderer::geometryStats() const {
+    if (!impl) return {};
+    auto result = impl->stream.statistics();
+    result.pending |= impl->sunDirty;
+    return result;
+}
 WorldRenderer::~WorldRenderer() { release(); }
 bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     if (impl)
@@ -1647,8 +1725,9 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float camera
     SDL_EndGPUCopyPass(copy);
     return true;
 }
-bool WorldRenderer::Impl::groupItems(const std::vector<WorldItem> &items,
-                                     std::vector<std::vector<Instance>> &target, float *lights) {
+bool WorldRenderer::Impl::prepareObjects(const std::vector<WorldItem> &items, float *lights) {
+    pendingObjects.clear();
+    pendingObjects.reserve(items.size());
     const char *missing = nullptr;
     if (wild::render::prepareItems(items, lights, [&](const std::string &name, const Instance &instance) {
             auto found = byName.find(name);
@@ -1656,7 +1735,7 @@ bool WorldRenderer::Impl::groupItems(const std::vector<WorldItem> &items,
                 missing = name.c_str();
                 return false;
             }
-            target[found->second].push_back(instance);
+            pendingObjects.emplace_back(found->second, instance);
             return true;
         })) return true;
     return missing ? SDL_SetError("Falta malla de mundo %s", missing) : SDL_SetError("Objeto de mundo inválido");
@@ -1666,17 +1745,14 @@ bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
         std::equal(items.begin(), items.end(), worldItems.begin(), wild::render::sameItem))
         return true;
     const bool structuresChanged = !wild::render::sameStructures(items, worldItems);
-    auto next = propGroups;
-    float nextLamps[48]{};
-    if (!groupItems(items, next, nextLamps)) return false;
-    uint64_t count = 0;
-    for (const auto &g : next)
-        count += g.size();
-    if (count > 200000)
+    if (fixedCount > 200000 || items.size() > 200000 - fixedCount)
         return SDL_SetError("Demasiadas instancias de mundo");
-    if (!ensureInstanceCapacity(Uint32(count)))
+    float nextLamps[48]{};
+    if (!prepareObjects(items, nextLamps) || !ensureInstanceCapacity(Uint32(fixedCount + items.size())))
         return false;
-    groups = std::move(next);
+    // Change only the mutable suffix after all validation has succeeded.
+    for (size_t i = 0; i < groups.size(); ++i) groups[i].resize(meshes[i].fixed);
+    for (const auto &[id, instance] : pendingObjects) groups[id].push_back(instance);
     worldItems = items;
     std::copy_n(nextLamps, 48, lamps);
     sunDirty |= structuresChanged;
@@ -2381,15 +2457,45 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     SDL_EndGPUCopyPass(copy);
     return true;
 }
+void WorldRenderer::Impl::prepareSun(bool initial) {
+    wild::render::geometry_plan::prepareSun(initial, sunVP, meshes, groups, stream, pendingSun);
+}
+void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Batch> &draw) {
+    SDL_BindGPUGraphicsPipeline(pass, sunPipeline);
+    uint64_t source = 0, actual = 0;
+    for (size_t i = 0; i < meshes.size(); ++i)
+        source += uint64_t(groups[i].size()) * meshes[i].icount;
+    for (const auto &batch : draw) {
+        const auto &m = meshes[batch.mesh];
+        auto *pages = stream.indices(batch.mesh);
+        SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
+                                     {instances, batch.first * Uint32(sizeof(Instance))}};
+        SDL_GPUBufferBinding ib{pages ? pages : indices, pages ? 0u : m.ioffset};
+        SDL_GPUTextureSamplerBinding tex{textures[m.texture].gpu, clampSampler};
+        SDL_BindGPUVertexBuffers(pass, 0, vb, 2);
+        SDL_BindGPUIndexBuffer(pass, &ib, indexSize(m.vcount));
+        SDL_BindGPUFragmentSamplers(pass, 0, &tex, 1);
+        for (const auto &r : m.sunRanges) {
+            SDL_DrawGPUIndexedPrimitives(pass, r.count, batch.count, r.first, 0, 0);
+            actual += uint64_t(batch.count) * r.count;
+        }
+    }
+    stream.shadowWork(actual/3, source/3);
+}
+
 bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
+    prepareSun(false);
+    if (pendingSun.empty()) {
+        sunDirty = false;
+        return true;
+    }
+    const SDL_Rect region{pendingSun.left, pendingSun.top, pendingSun.right - pendingSun.left,
+                          pendingSun.bottom - pendingSun.top};
+    constexpr int extent = wild::render::geometry_plan::shadowResolution;
+    const bool full = region.w == extent && region.h == extent;
     std::vector<Instance> all;
     std::vector<Batch> draw;
-    for (size_t i = 0; i < groups.size(); ++i) {
-        const Uint32 first = Uint32(all.size());
-        all.insert(all.end(), groups[i].begin(), groups[i].end());
-        if (!groups[i].empty())
-            draw.push_back({i, first, Uint32(groups[i].size())});
-    }
+    wild::render::geometry_plan::casters(meshes, groups, pendingSun, full, all, draw);
     if (!all.empty()) {
         void *mapped = SDL_MapGPUTransferBuffer(gpu, instanceTransfer, true);
         if (!mapped)
@@ -2407,26 +2513,21 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     SDL_GPUDepthStencilTargetInfo target{};
     target.texture = sunDepth;
     target.clear_depth = 1;
-    target.load_op = SDL_GPU_LOADOP_CLEAR;
+    target.load_op = full ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     target.store_op = SDL_GPU_STOREOP_STORE;
     target.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     target.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &target);
     if (!pass)
         return false;
-    SDL_PushGPUVertexUniformData(cmd, 0, &sunVP, sizeof(sunVP));
-    SDL_BindGPUGraphicsPipeline(pass, sunPipeline);
-    for (const auto &batch : draw) {
-        const auto &m = meshes[batch.mesh];
-        SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
-                                     {instances, batch.first * Uint32(sizeof(Instance))}};
-        SDL_GPUBufferBinding ib{indices, m.ioffset};
-        SDL_GPUTextureSamplerBinding tex{textures[m.texture].gpu, clampSampler};
-        SDL_BindGPUVertexBuffers(pass, 0, vb, 2);
-        SDL_BindGPUIndexBuffer(pass, &ib, indexSize(m.vcount));
-        SDL_BindGPUFragmentSamplers(pass, 0, &tex, 1);
-        SDL_DrawGPUIndexedPrimitives(pass, m.icount, batch.count, 0, 0, 0);
+    if (!full) {
+        SDL_SetGPUScissor(pass, &region);
+        SDL_BindGPUGraphicsPipeline(pass, resetSun);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     }
+    SDL_PushGPUVertexUniformData(cmd, 0, &sunVP, sizeof(sunVP));
+    drawSun(pass, draw);
+    pendingSun = {};
     SDL_EndGPURenderPass(pass);
     sunDirty = false;
     return true;
@@ -2614,13 +2715,23 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     // Keep the contact pass on the original instance stream. Main geometry
     // consumes the GPU-compacted stream and its per-material indirect ranges.
+    p.sunDirty |= wild::render::geometry_plan::requestPages(
+        view, eye, p.meshes, p.sectors, p.batches, visible, contacts,
+        p.visibleSectors, p.stream, p.geometryLimit);
     p.dispatches.clear();
-    p.dispatches.push_back({p.groundClusters, {}});
+    for (auto i : p.visibleSectors) {
+        const size_t id = p.meshes.size()+i;
+        auto *resident = p.stream.records(id);
+        const auto range = resident ? wild::geometry::Range{0,p.stream.count(id)} : p.sectors[i].clusters;
+        p.dispatches.push_back({range, {}, 0, {}, 0, resident});
+    }
     for (const auto &batch : p.batches) {
         const auto &m = p.meshes[batch.mesh];
         const bool grass = batch.first >= contacts;
         const float displacement = grass ? Meadow::windMargin : (pulses.affects(m.name) ? 1.f : 0.f);
-        p.dispatches.push_back({m.clusters, {batch.first, batch.count}, displacement});
+        auto *resident = p.stream.records(batch.mesh);
+        const auto range = resident ? wild::geometry::Range{0, p.stream.count(batch.mesh)} : m.clusters;
+        p.dispatches.push_back({range, {batch.first, batch.count}, displacement, {}, 0, resident});
     }
     if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, 128ull << 20)) {
         error = SDL_GetError();
@@ -2669,11 +2780,17 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         bool terrain() {
             SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
             SDL_BindGPUGraphicsPipeline(pass, p.terrain);
-            SDL_GPUBufferBinding terrainV{p.terrainVertices, 0}, terrainI{p.terrainIndices, 0};
-            SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
-            SDL_BindGPUIndexBuffer(pass, &terrainI, p.groundIndexSize);
             SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
-            p.selection.draw(pass, p.dispatches.front());
+            size_t dispatch = 0;
+            for (auto i : p.visibleSectors) {
+                const auto &tile = p.sectors[i];
+                auto *detail = p.stream.indices(p.meshes.size()+i);
+                SDL_GPUBufferBinding terrainV{p.terrainVertices, tile.voffset};
+                SDL_GPUBufferBinding terrainI{detail ? detail : p.terrainIndices, detail ? 0u : tile.ioffset};
+                SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
+                SDL_BindGPUIndexBuffer(pass, &terrainI, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+                p.selection.draw(pass, p.dispatches[dispatch++]);
+            }
             return true;
         }
         bool contacts() {
@@ -2687,12 +2804,13 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         bool props() {
             SDL_BindGPUGraphicsPipeline(pass, p.props);
             SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
-            size_t dispatch = 1;
+            size_t dispatch = p.visibleSectors.size();
             for (const auto &batch : p.batches) {
                 const auto &m = p.meshes[batch.mesh];
                 SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
                                                    {p.selection.instanceIndices(), 0}};
-                SDL_GPUBufferBinding index{p.indices, m.ioffset};
+                auto *pages = p.stream.indices(batch.mesh);
+                SDL_GPUBufferBinding index{pages ? pages : p.indices, pages ? 0u : m.ioffset};
                 SDL_GPUTextureSamplerBinding tex[] = {
                     {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
                     ground[1],

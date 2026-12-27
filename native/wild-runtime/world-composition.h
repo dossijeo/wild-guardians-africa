@@ -41,6 +41,7 @@ inline void environment(WorldScene &s, const Environment &e, unsigned width, uns
 
 struct WorldInstance {
     float x, y, z, scale, yaw, radius, scaleX, pad;
+    float stretch() const { return scale * std::max(1.f, scaleX); }
 };
 static_assert(sizeof(WorldInstance) == 32);
 inline void footprints(WorldScene &s, const WorldInstance *disks, size_t count) {

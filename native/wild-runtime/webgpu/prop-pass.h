@@ -17,6 +17,7 @@ class PropPass {
     struct Mesh {
         WGPUBuffer vb = nullptr, ib = nullptr;
         uint64_t vbSize = 0, ibSize = 0;
+        bool castsSun = true;
         unsigned indexCount = 0, texture = 0, first = 0, count = 0;
     };
     struct Texture {
@@ -77,7 +78,7 @@ class PropPass {
             wgpuRenderPassEncoderSetBindGroup(pass, 0, sun ? sunGroup0_ : group0_, 0, nullptr);
             wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, 0, idBytes_);
             for (const auto &m : meshes_)
-                if (m.count) {
+                if (m.count && (!sun || m.castsSun)) {
                     wgpuRenderPassEncoderSetBindGroup(
                         pass, 2, sun ? textures_[m.texture].sunGroup : textures_[m.texture].group, 0,
                         nullptr);
@@ -307,6 +308,7 @@ class PropPass {
                 d.vbSize = uint64_t(s.vertexCount) * 32;
                 d.ibSize = uint64_t(s.indexCount) * 4;
                 d.indexCount = s.indexCount;
+                d.castsSun = s.castsSun;
                 d.texture = s.texture;
                 d.vb = buffer(d.vbSize, WGPUBufferUsage_Vertex);
                 d.ib = buffer(d.ibSize, WGPUBufferUsage_Index);

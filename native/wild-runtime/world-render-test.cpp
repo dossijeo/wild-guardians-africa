@@ -209,10 +209,24 @@ bool orbit(Resources &r, const WorldFrame &frame, WorldCamera camera) {
     });
 }
 bool capture(Resources &r, const WorldCamera &camera, std::vector<uint8_t> &out, float seconds = 0.f,
-             const wild::motion::PaletteBatch *poses = nullptr) {
+             const wild::motion::PaletteBatch *poses = nullptr, bool settle = true) {
+    // Compare effects and poses against the same geometry. Stream changes
+    // between two stills would otherwise be counted as animation pixels.
+    // Keep the first-frame measurement and timed orbits on the live path.
+    const auto start = Clock::now();
     auto *cmd = render(r, camera, seconds, poses);
+    while (cmd && settle && r.renderer.geometryStats().pending) {
+        if (!SDL_SubmitGPUCommandBuffer(cmd)) return fail("geometry warmup");
+        if (elapsedMs(start) > 5000) return fail("geometry streaming timeout");
+        SDL_Delay(1);
+        cmd = render(r, camera, seconds, poses);
+    }
     if (!cmd)
         return false;
+    if (r.renderer.geometryStats().errors) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return fail("geometry streaming error");
+    }
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
         SDL_CancelGPUCommandBuffer(cmd);
@@ -1741,7 +1755,7 @@ int main(int argc, char **argv) {
             camera.pitch = .68f;
             camera.distance = 38.f;
             std::vector<uint8_t> first, moved;
-            if (!capture(r, camera, first))
+            if (!capture(r, camera, first, 0.f, nullptr, !measure))
                 return 1;
             if (measure)
                 reportMemory("first-frame", elapsedMs(start));

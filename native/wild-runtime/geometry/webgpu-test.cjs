@@ -2,11 +2,11 @@
 // Browser equivalent of selection-test.cpp. Only this test maps the results.
 const fs = require('node:fs');
 const http = require('node:http');
-const [file, lib, channel = 'msedge'] = process.argv.slice(2);
+const [file, lib, channel = 'msedge', worldShaders] = process.argv.slice(2);
 if (!file) throw Error('Expected generated geometry-selectCS.wgsl');
 const {chromium} = require(lib || 'playwright-core');
 
-async function verify(code) {
+async function verify({code, reset}) {
   const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});
   if (!adapter) throw Error('WebGPU unavailable');
   const indirect = adapter.features.has('indirect-first-instance');
@@ -80,12 +80,43 @@ async function verify(code) {
     }
     read.unmap();
   }
+  if (reset) {
+    const format = 'depth32float', size = [64,64];
+    const depth = device.createTexture({size,format,
+      usage:GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC});
+    const clear = await device.createRenderPipelineAsync({
+      layout:'auto',
+      vertex:{module:device.createShaderModule({code:reset.vertex}),entryPoint:'screenVS'},
+      fragment:{module:device.createShaderModule({code:reset.fragment}),entryPoint:'resetSunPS',targets:[]},
+      depthStencil:{format,depthWriteEnabled:true,depthCompare:'always'}
+    });
+    const output = buffer(64*64*4,U.COPY_DST | U.MAP_READ);
+    const encoder = device.createCommandEncoder();
+    const view = depth.createView();
+    const begin = depthLoadOp => encoder.beginRenderPass({colorAttachments:[],
+      depthStencilAttachment:{view,depthLoadOp,depthClearValue:.25,depthStoreOp:'store'}});
+    begin('clear').end();
+    const patch = begin('load');
+    patch.setPipeline(clear);
+    patch.setScissorRect(7,11,23,17);
+    patch.draw(3);
+    patch.end();
+    encoder.copyTextureToBuffer({texture:depth,aspect:'depth-only'},{buffer:output,bytesPerRow:256},size);
+    device.queue.submit([encoder.finish()]);
+    await output.mapAsync(GPUMapMode.READ);
+    const pixels = new Float32Array(output.getMappedRange());
+    for (let y=0;y<64;y++) for (let x=0;x<64;x++) {
+      const inside = x>=7 && x<30 && y>=11 && y<28;
+      check(pixels[y*64+x] === (inside ? 1 : .25),'shadow depth at '+x+','+y);
+    }
+    output.unmap();
+  }
   const error = await device.popErrorScope();
   if (error) throw Error(error.message);
   const info = adapter.info;
   device.destroy();
   return {vendor:info.vendor,architecture:info.architecture,description:info.description,
-          fallback:info.isFallbackAdapter,indirectFirstInstance:indirect};
+          fallback:info.isFallbackAdapter,indirectFirstInstance:indirect,shadowReset:!!reset};
 }
 async function main() {
   const server = http.createServer((_,response)=>response.end('<!doctype html><title>Geometry</title>'));
@@ -95,7 +126,11 @@ async function main() {
     browser = await chromium.launch({channel,headless:true,timeout:20000});
     const page = await browser.newPage();
     await page.goto('http://127.0.0.1:'+server.address().port);
-    const result = await page.evaluate(verify,fs.readFileSync(file,'utf8'));
+    const reset = worldShaders && {
+      vertex:fs.readFileSync(worldShaders+'/world-screenVS.wgsl','utf8'),
+      fragment:fs.readFileSync(worldShaders+'/world-resetSunPS.wgsl','utf8')
+    };
+    const result = await page.evaluate(verify,{code:fs.readFileSync(file,'utf8'),reset});
     console.log('PASS WebGPU selector',browser.version(),result);
   } finally {
     await browser?.close();

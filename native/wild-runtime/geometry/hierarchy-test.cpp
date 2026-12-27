@@ -1,4 +1,5 @@
 #include "page-reader.h"
+#include "shadow-region.h"
 #include <sstream>
 #include <algorithm>
 #include <array>
@@ -13,6 +14,25 @@ static void check(bool pass) {
 }
 
 int main() {
+    // Orthographic XY with twice the horizontal density. Test both sides of
+    // an edit, untouched pixels and casters just outside the image.
+    {
+        const float matrix[] = {1,0,0,0, 0,.5f,0,0, 0,0,1,0, 0,0,0,1};
+        const ShadowProjection light(matrix, 1024);
+        const auto old = light.project({-.75f,1,0,.125f});
+        const auto moved = light.project({0,-1,0,.125f});
+        check(old.left == 62 && old.top == 190 && old.right == 194 && old.bottom == 322);
+        check(!old.overlaps(moved));
+        ShadowRegion region;
+        region.include(old);
+        region.include(moved);
+        check(region.overlaps(old) && region.overlaps(moved));
+        check(region.overlaps(light.project({-.5f,0,-10,.25f})));
+        check(!region.overlaps(light.project({.8f,0,1,.1f})));
+        check(light.project({2,0,0,.25f}).empty());
+        check(light.project({1.01f,0,0,.25f}).right == 1024);
+        check(!region.overlaps({region.right, 0, 1024, 1024}));
+    }
     std::vector<float> positions;
     std::vector<uint32_t> indices;
     for (unsigned y = 0; y <= 64; ++y)
@@ -68,11 +88,19 @@ int main() {
     residency.plan(demands,budget);
     check(demands[1].target == last && demands[0].target == d.roots);
     demands[1].current = last;
-    demands[1].importance = 0;
+    demands[1].importance = .1f / d.prefixes[d.roots].error;
     residency.plan(demands,budget);
-    check(demands[1].target == last);
+    check(demands[1].target == last && demands[1].idle == 1);
     for (int i = 0; i < 91; ++i) residency.plan(demands,budget);
     check(demands[1].target == d.roots);
+    demands[1].current = d.roots;
+    demands[1].importance = 1e7f;
+    demands[0].importance = 1e8f;
+    residency.plan(demands,budget * 2);
+    check(demands[0].target == last && demands[1].target == last);
+    residency.plan(demands,budget - 1);
+    check(demands[0].target < last &&
+          demands[0].size(demands[0].target) + demands[1].size(demands[1].target) < budget);
     demands[0].importance = 1e8f;
     residency.plan(demands,0);
     check(demands[0].target == d.roots && demands[1].target == d.roots);

@@ -218,6 +218,7 @@ class Stream {
             const auto &a = demands[job.slot];
             if (item.records) {
                 ++stats.loads;
+                if (slots[job.slot].source->generated.empty()) ++stats.fileLoads;
                 stats.uploaded += a.size(job.count);
             }
             if (item.readFailed) {

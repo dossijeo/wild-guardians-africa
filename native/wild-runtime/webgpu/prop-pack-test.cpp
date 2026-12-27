@@ -75,6 +75,10 @@ int main(int argc, char **argv) {
             check(m.size() == 2 && m[0].vertices == b.data() + u(24 + size_t(count - 1) * 96 + 60) &&
                       m[1].vertices == b.data() + u(24 + 60),
                   "requested order");
+            if (file == 5) {
+                check(wild::webgpu::namedPack(b.data(), b.size(), {"crop:maiz:1", "wall:zarzas_intacto"}, m, t) &&
+                          m.size() == 2 && !m[0].castsSun && m[1].castsSun, "static sun caster selection");
+            }
             auto first = m[0].vertices;
             check(!wild::webgpu::namedPack(b.data(), b.size(), {n[0], n[0]}, m, t) && m[0].vertices == first,
                   "duplicate requested");

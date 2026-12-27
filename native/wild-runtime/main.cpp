@@ -6,6 +6,7 @@
 #include <SDL3/SDL_main.h>
 #include <windows.h>
 #include <commdlg.h>
+#include <atomic>
 #include "license-view.h"
 
 #include <cstdio>
@@ -590,6 +591,20 @@ void drawOverlay(void *context, SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pa
 
 } // namespace
 
+namespace {
+// SDL can deliver memory warnings on a different thread even when the
+// application is suspended. GPU objects stay owned by the render thread.
+std::atomic_bool trimPending{false};
+bool SDLCALL memoryWarning(void *, SDL_Event *event) {
+    if (event->type == SDL_EVENT_LOW_MEMORY) trimPending.store(true, std::memory_order_relaxed);
+    return true;
+}
+struct MemoryWatch {
+    bool watching = SDL_AddEventWatch(memoryWarning, nullptr);
+    ~MemoryWatch() { if (watching) SDL_RemoveEventWatch(memoryWarning, nullptr); }
+};
+}
+
 int main(int argc, char **argv) {
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     const char *menuDiagnostic = SDL_getenv("WG_MENU_NO_3D");
@@ -678,7 +693,10 @@ int main(int argc, char **argv) {
     SessionTrace trace;
     GpuFenceSession gpuTrace(app.gpu);
 
+    MemoryWatch memoryWatch;
     while (running) {
+        if (trimPending.exchange(false, std::memory_order_relaxed))
+            app.world.renderer.trimGeometry();
         const Uint64 loopStart = trace.now();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {

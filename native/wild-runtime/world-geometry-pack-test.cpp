@@ -13,23 +13,32 @@ int main() {
     const std::vector<uint8_t> good(text.begin(), text.end());
     auto valid = [](const std::vector<uint8_t> &data) {
         try {
-            world_pack::Reader reader(data);
-            std::vector<wild::geometry::Meshlet> records;
-            std::vector<uint8_t> elements;
-            auto range = reader.append(3,3,42,records,elements);
-            return reader.done() && range.first == 0 && range.count == 1 && elements.size() == 8;
-        } catch (const std::runtime_error &) { return false; }
+            std::istringstream input(std::string(data.begin(), data.end()));
+            world_pack::Reader reader(input, data.size());
+            const auto source = reader.directory(3,3,42);
+            auto first = source.load(source.directory.roots, input);
+            return reader.done() && first.records.size() == 1 && first.indices.size() == 8;
+        } catch (const std::exception &) { return false; }
     };
     if (!valid(good)) return 1;
-    std::vector<uint8_t> streamBytes;
+    auto convert = [&](const uint32_t *values, uint32_t count) {
+        wild::geometry::PageSource source;
+        source.vertices = count;
+        auto &d = source.directory;
+        d.pages = h.pages;
+        d.records = h.meshlets;
+        d.refinement = h.refinement;
+        d.validate(3, world_pack::narrowIndices(count) ? 2 : 4);
+        std::istringstream input(std::string(reinterpret_cast<const char *>(values),12));
+        return source.load(1,input).indices;
+    };
     uint32_t narrow[]{65535,0,1234}, wide[]{65536,1,1234};
-    world_pack::appendIndices(streamBytes,reinterpret_cast<const uint8_t *>(narrow),3,65536);
-    world_pack::appendIndices(streamBytes,reinterpret_cast<const uint8_t *>(wide),3,65537);
+    const auto a = convert(narrow,65536), b = convert(wide,65537);
     const uint16_t expected[]{65535,0,1234,0};
-    if (streamBytes.size() != 20 || std::memcmp(streamBytes.data(),expected,8) ||
-        std::memcmp(streamBytes.data()+8,wide,12)) return 4;
+    if (a.size() != 8 || b.size() != 12 || std::memcmp(a.data(),expected,8) ||
+        std::memcmp(b.data(),wide,12)) return 4;
     try {
-        world_pack::appendIndices(streamBytes,reinterpret_cast<const uint8_t *>(wide),3,65536);
+        convert(wide,65536);
         return 5;
     } catch (const std::runtime_error &) {}
     for (size_t i = 0; i < good.size(); ++i)

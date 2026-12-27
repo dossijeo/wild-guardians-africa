@@ -287,6 +287,8 @@ float sunVisibility(float3 world,float n){
  return sum*.25;
 }
 void sunPS(Out i){clip(map.Sample(smp,i.uv).a-.15);}
+// Reset only the scissored part of an existing shadow map.
+float resetSunPS() : SV_Depth { return 1.0; }
 float3 surfaceLight(float3 color,float3 normal,float3 world){
  float3 surfaceNormal=normalize(normal);
  float n=saturate(dot(surfaceNormal,normalize(float3(-.4,.8,.6))));

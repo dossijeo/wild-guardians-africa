@@ -1,6 +1,7 @@
 #pragma once
 #include "world-composition.h"
 #include "world-sun.h"
+#include "world-shadow-policy.h"
 
 namespace wild::render {
 inline bool sameItem(const WorldItem &a, const WorldItem &b) {
@@ -8,10 +9,7 @@ inline bool sameItem(const WorldItem &a, const WorldItem &b) {
            a.yaw == b.yaw && a.radius == b.radius && a.scaleX == b.scaleX;
 }
 inline bool sameStructures(const std::vector<WorldItem> &a, const std::vector<WorldItem> &b) {
-    auto structural = [](const WorldItem &v) {
-        return v.mesh.rfind("unit:", 0) == 0 || v.mesh.rfind("house:", 0) == 0 ||
-               v.mesh.rfind("wall:", 0) == 0;
-    };
+    auto structural = [](const WorldItem &v) { return staticCaster(v.mesh); };
     auto x = a.begin(), y = b.begin();
     for (;;) {
         x = std::find_if(x, a.end(), structural);

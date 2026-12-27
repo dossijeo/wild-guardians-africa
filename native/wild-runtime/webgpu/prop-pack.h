@@ -1,4 +1,5 @@
 #pragma once
+#include "../world-shadow-policy.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -14,6 +15,7 @@ struct PropMesh {
     unsigned vertexCount;
     const void *indices;
     unsigned indexCount, texture;
+    bool castsSun = true;
 };
 struct PropTexture {
     const uint8_t *pixels;
@@ -116,7 +118,7 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
                     break;
             if (tex == outTex.size())
                 outTex.push_back({data + t.off, t.w, t.h});
-            found[slot] = {data + vo, vc, data + io, ic, tex};
+            found[slot] = {data + vo, vc, data + io, ic, tex, render::staticCaster(name)};
         }
         for (bool v : seen)
             if (!v)
