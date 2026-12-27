@@ -432,7 +432,7 @@ class WorldControls {
         for (bool &b : rotateKeys)
             b = false;
     }
-    void event(const SDL_Event &e) {
+    void event(const SDL_Event &e, float pixelsPerUnit = 1.f) {
         if (liveEvent(e))
             return;
         if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -497,10 +497,12 @@ class WorldControls {
         if (e.type == SDL_EVENT_MOUSE_MOTION && mouse) {
             float x = e.motion.x, y = e.motion.y;
             if (armed < 0) {
+                // Hit tests use HUD units. Mouse camera sensitivity uses window pixels.
+                const float dx = (x - lastX) * pixelsPerUnit, dy = (y - lastY) * pixelsPerUnit;
                 if (mouse == SDL_BUTTON_LEFT)
-                    pan(x - lastX, y - lastY);
+                    pan(dx, dy);
                 else
-                    orbit(x - lastX, y - lastY);
+                    orbit(dx, dy);
             }
             lastX = x;
             lastY = y;

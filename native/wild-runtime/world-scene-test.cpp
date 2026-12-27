@@ -115,6 +115,19 @@ void shadowPlan() {
         check(records.size() == 4 && jobs.size() == 2 && draws[1].job == SIZE_MAX &&
               jobs[1].clusters.first == 2 && jobs[1].instances.first == 1, "skip unused slot");
         check(!prepareFixedPage(props, 19, projection, payloads, draws, records, jobs), "invalid last slot");
+        payloads[1].records.resize(5);
+        check(packPage(payloads, draws, records, true) && records.size() == 9, "retain hidden cover");
+        check(prepareCoverSelections(draws, {{0,0,1},{2,1,257}}, 258, jobs), "split cover upload");
+        wild::geometry::DispatchPlan active;
+        check(!active.prepare(jobs, UINT64_MAX) && jobs.size() == 2 && draws[1].job == SIZE_MAX &&
+              draws[2].job == 1 && jobs[1].clusters.first == 7 && jobs[1].instances.first == 1 &&
+              jobs[1].draws.first == 2 && jobs[1].firstOutput == 2 &&
+              jobs[1].displacement == wild::render::Meadow::windMargin, "packed cover offsets");
+        check(prepareCoverSelections(draws, {{1,0,258}}, 258, jobs) && draws[0].job == SIZE_MAX &&
+              draws[1].job == 0 && draws[2].job == SIZE_MAX, "camera cut retires stale jobs");
+        check(!prepareCoverSelections(draws, {{0,0,2},{1,1,2}}, 3, jobs) &&
+              !prepareCoverSelections(draws, {{0,0,2},{0,2,1}}, 3, jobs) &&
+              !prepareCoverSelections(draws, {{0,0,2}}, 3, jobs), "cover must partition upload");
     }
     Mesh tree;
     tree.name = "prop:0";

@@ -1223,6 +1223,74 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                       "Last idle blend lost at restart");
         }
     }
+    // A partial stop can reach the standing key before the brake clock
+    // completes. The fresh step must no longer chase the pre-stop stride.
+    {
+        WorldActor last;
+        last.model=model;
+        last.faceTraits=3;
+        last.clip="harvest";
+        last.time=3.58f;
+        last.load.pickup=true;
+        auto move=[&](bool walking,float span) {
+            WorldActor next;
+            next.clip="carry";
+            next.model=model;
+            next.faceTraits=3;
+            next.z=last.z+(walking ? 1.08f*span : 0.f);
+            const float clock=last.clip=="carry" ? last.time : 2.45f;
+            next.time=std::fmod(clock+(walking ? 1.5f*span : 0.f),2.875f);
+            projectWorkerTransition(next,{last},span);
+            last=next;
+        };
+        for (int n=0;n<8;++n) move(true,.02f);
+        for (int n=0;n<9;++n) move(false,.02f);
+        const float elapsed=.17f*(1-last.load.planted);
+        const float target=last.time+1.5f*(.129f-elapsed);
+        move(true,.02f);
+        check(std::abs(std::remainder(last.step.target-target,2.875f))<.00001f,
+              "Restart chased stale crate stride");
+        const auto planted=last.load.planted;
+        move(false,.04f);
+        check(last.load.planted==planted,"Transient obstruction reversed the stride");
+        const auto stopped=last;
+        move(false,0);
+        check(last.step.age==stopped.step.age && last.step.target==stopped.step.target &&
+              last.load.planted==planted,"Pause reset interrupted crate transfer");
+        for (int n=0;n<6;++n) move(false,.04f);
+        check(last.load.planted==1,"Persistent obstruction never settled");
+    }
+    // A gate may close before the first full stride. Braking may draw the
+    // feet back under the torso, but must never reverse the crate pickup.
+    for (int stop : {1,2,4,6,8}) {
+        WorldActor previous;
+        previous.model=model;
+        previous.faceTraits=3;
+        previous.clip="harvest";
+        previous.time=3.58f;
+        previous.load.pickup=true;
+        const unsigned standing=shared.rise+CratePoses::riseSteps*CratePoses::loaded;
+        for (int tick=1;tick<=20;tick++) {
+            WorldActor next;
+            next.model=model;
+            next.faceTraits=3;
+            next.clip="carry";
+            next.z=.0216f*std::min(tick,stop);
+            next.time=1.f+.03f*std::min(tick,stop);
+            projectWorkerTransition(next,{previous},.02f);
+            if (tick>=4) {
+                for (float tail : {1.f,.5f,0.f}) {
+                    auto pose=next;
+                    interpolateLoad(previous,pose,tail);
+                    check(wild::actors::sample(data,pose,sample,&shared),"Gate lost crate pose");
+                    auto bent=[&](unsigned row){return row>=shared.rise && row<standing;};
+                    check((!bent(sample.lowerA) || sample.fraction>.9999f) &&
+                          (!bent(sample.lowerB) || sample.fraction<.0001f),"Gate reversed the pickup");
+                }
+            }
+            previous=next;
+        }
+    }
     // A gate closes on a fractional gait key. Preserve it both at the
     // start of braking and when another publication repeats the same tick.
     {

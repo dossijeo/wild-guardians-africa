@@ -241,16 +241,20 @@ struct CratePoses {
     }
     // Three spans share exact endpoints. Resolve the lift subframe,
     // pass through one stride key, then recover the live gait subframe.
-    Sample launchPose(float planted, float step, float clock, float start, float target) const noexcept {
+    Sample launchPose(float planted, float lift, float clock, float start, float target) const noexcept {
         constexpr float bend = .052f, launch = .129f;
         const float t = .17f*(1.f-planted);
-        const unsigned key = unsigned(riseSteps * ease(start+bend/.18f)+.5f);
-        if (t < bend)
-            return pair(rise, loaded, riseSteps, step+(float(key)-step)*ease(t/bend));
+        // Lift once. A blocked stride can run back to standing, but it
+        // must never reverse the lift or take the crate back to the ground.
+        if (t < bend) {
+            const float elapsed = std::max(t, .18f*(lift-start));
+            const float u = start+(1-start)*std::min(1.f,elapsed/bend);
+            return pair(rise, loaded, riseSteps, riseSteps*ease(std::max(u,lift)));
+        }
         const auto anchor = carryPhase(target);
         const unsigned frame = anchor.mix < .5f ? anchor.a : anchor.b;
         if (t < launch)
-            return {rise + key*loaded,frame,ease((t-bend)/(launch-bend))};
+            return {rise + riseSteps*loaded,frame,ease((t-bend)/(launch-bend))};
         const unsigned index = (frame-carryBase)/loaded;
         const float phase = index == 87 ? float(carryEnd) : index/30.f;
         const float tail = (t-launch)/(.17f-launch);
@@ -259,7 +263,7 @@ struct CratePoses {
         return carryPhase(time<0 ? time+2.875f : time);
     }
     Sample interruptedLift(const WorldActor &a, float clock, float planted, float lead, float settle) const noexcept {
-        auto pose = launchPose(planted, riseSteps*ease(a.load.rise), clock, a.step.haltAge, a.step.haltTarget);
+        auto pose = launchPose(planted, a.load.rise, clock, a.step.haltAge, a.step.haltTarget);
         const unsigned hold = rise + riseSteps * loaded;
         if (pose.a == hold || pose.b == hold) {
             pose.mix += (float(pose.b == hold)-pose.mix)*settle;
@@ -279,11 +283,11 @@ struct CratePoses {
             return latePickup(a.time, a.load.lastPhase, normal);
         const auto standing = rise + riseSteps * loaded;
         if (a.clip == "carry" && a.load.planted > 0) {
+            if (carryEnd && a.step.from==WorldActor::Step::box && a.step.phase>=0 && a.step.phase<=1)
+                return launchPose(a.load.planted,a.load.rise,a.time,a.step.phase,a.step.target);
             float step = riseSteps * ease(a.load.rise);
             if (a.load.planted == 1)
                 return pair(rise, loaded, riseSteps, step);
-            if (carryEnd && a.step.from==WorldActor::Step::box && a.step.phase>=0 && a.step.phase<=1)
-                return launchPose(a.load.planted,step,a.time,a.step.phase,a.step.target);
             const auto frame = normal.mix < .5f ? normal.a : normal.b;
             return {frame, rise + unsigned(step + .5f) * loaded, ease(a.load.planted)};
         }

@@ -234,7 +234,7 @@ async function run() {
     await wait(() => !state.reading);
     await key('c');
     await wait(() => state.guide === 'plant');
-    await click(1080, 555);
+    await click(1020, 555);
     await wait(() => state.hiring);
     await wait(() => playedEffects.includes('ui_buy'));
     assert.equal(await page.evaluate(() => playedEffects.filter(id => id === 'ui_buy').length), 1);
@@ -262,8 +262,8 @@ async function run() {
     }
     await wait(() => ['farm_sow','farm_seeds_drop','farm_watering_can','farm_water_soil']
         .every(id => playedEffects.includes(id)));
-    await click(1248, 30);
-    await click(640, 342);
+    await click(1218, 61);
+    await click(640, 326);
     await wait(async () => {
       const store = (await import('./campaign-store.mjs')).campaignStore();
       try {
@@ -273,8 +273,8 @@ async function run() {
       }
     });
     async function leave() {
-      await click(1200, 265);
-      await click(720, 413);
+      await click(1165, 216);
+      await click(809, 462);
       await view('home');
     }
     await leave();

@@ -115,6 +115,14 @@ async function startRandom(choice) {
 // Advance the campaign only after a gesture on each reading.
 async function tutorial({snapshot, en}) {
   const {hud, check} = window.presentation;
+  // Probe the published hit map at the test viewport and click its interior.
+  // Never synthesize a control ID or bypass pointer handling.
+  function button(id) {
+    for(let y=10;y<720;y+=16) for(let x=10;x<1280;x+=16)
+      if(hud.guideHit(x,y)===id && hud.guideHit(x-6,y-6)===id && hud.guideHit(x+6,y+6)===id)
+        return {x,y};
+    throw Error('Missing button '+id);
+  }
   if(!await window.unlocked) throw Error('Guide audio not enabled');
   const {campaignStore}=await import('./campaign-store.mjs');
   const store=campaignStore();
@@ -208,7 +216,7 @@ async function tutorial({snapshot, en}) {
   const repaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   await repaint();
   if (window.captureGround) await window.captureGround('build-'+lang);
-  const {reply:goal}=await interact('tutorialGuide',false,en?{x:1200,y:328}:['b']);
+  const {reply:goal}=await interact('tutorialGuide',false,en?button(3):['b']);
   if(en && goal.guide?.target!==null) throw Error('Manual dismissal should suppress the site');
   if(!en) {
     if(goal.guide?.target?.target!=='center-site') throw Error('Missing center site '+JSON.stringify(goal.guide));
@@ -228,7 +236,7 @@ async function tutorial({snapshot, en}) {
   const progress=hud.guideFlight();
   await repaint();
   if (en) {
-    if(hud.groundPick(1200,454,1280,720)) throw Error('Powers button leaked a ground pick');
+    if(hud.groundPick(1164,504,1280,720)) throw Error('Powers button leaked a ground pick');
     const pick=()=>hud.groundPick(810,425,1280,720);
     const original=pick();
     if (!original) throw Error('Missing ground before camera input');
@@ -254,7 +262,7 @@ async function tutorial({snapshot, en}) {
     await spoken();
     await interact(undefined,!en);
     await repaint();
-    const {reply:plant}=await interact('tutorialGuide',false,en?{x:1200,y:391}:['c']);
+    const {reply:plant}=await interact('tutorialGuide',false,en?button(3):['c']);
     if(en ? plant.guide?.target!==null : plant.guide?.target?.target!=='plant-site')
       throw Error('Unexpected planting site '+JSON.stringify(plant.guide));
     const until=performance.now()+8000;
@@ -267,7 +275,7 @@ async function tutorial({snapshot, en}) {
     if(!staff.hiring || staff.placed?.plants?.length!==1 || staff.tutorial?.hiringNarration?.id!=='basic.hiring')
       throw Error('No hiring task');
     await window.tutorialKeys(['2','3','4']);
-    await window.firstHire();
+    await window.tutorialKeys(button(70));
     await check(staff,390,844,en);
     if(window.captureGround) await window.captureGround('hire-narrow-'+lang);
     await check(staff,1280,720,en);
@@ -293,14 +301,14 @@ async function tutorial({snapshot, en}) {
     };
     await waitFor(()=>advances>=3,'clock start');
     await repaint();
-    await window.tutorialKeys({x:1150,y:685});
+    await window.tutorialKeys(button(11));
     await waitFor(()=>playback.paused && !playback.busy,'pause');
     const before=latest.elapsed, count=advances;
     if(before-working.elapsed>(performance.now()-started)/1000+.01)
       throw Error('Tutorial time counted toward simulation');
     await window.tutorialKeys(['x']);
     if(playback.speed!==2) throw Error('Expected double speed');
-    await window.tutorialKeys({x:1225,y:685});
+    await window.tutorialKeys(button(12));
     if(playback.speed!==5) throw Error('Expected 5x speed');
     await repaint();
     if(window.captureGround) await window.captureGround('player-'+lang);
@@ -315,6 +323,7 @@ async function tutorial({snapshot, en}) {
     await window.tutorialKeys(['x']);
     if(playback.speed!==1) throw Error('Expected regular speed');
     const click=async (x,y)=>{await window.tutorialKeys({x,y});await repaint();};
+    const press=async id=>{const {x,y}=button(id);await click(x,y);};
     const expectPanel=(open,name)=>{
       if(hud.panelOpen()!==open) throw Error('Wrong panel state: '+name);
     };
@@ -327,17 +336,16 @@ async function tutorial({snapshot, en}) {
     expectPanel(false,'keyboard close');
     await keys('Escape','Tab','Enter');
     expectPanel(true,'keyboard information');
-    if(hud.guideHit(640,425)!==81)throw Error('Missing information close');
+    button(81);
     await keys('Tab','Enter');
     expectPanel(false,'keyboard close information');
-    await click(1200,265);
+    await press(17);
     await keys('Enter');
     expectPanel(false,'keyboard cancel exit');
     if(returned || session.count!==beforeFocus || !playback.paused)
       throw Error('Keyboard navigation modified the campaign');
-    for(const [y,id,label] of [[265,17,'back'],[328,13,'build'],[391,14,'grow'],[454,21,'powers']]) {
-      if(hud.guideHit(1200,y)!==id) throw Error('Missing '+label);
-      await click(1200,y);
+    for(const [id,label] of [[17,'back'],[13,'build'],[14,'grow'],[21,'powers']]) {
+      await press(id);
       expectPanel(true,label);
       if(window.captureGround && !en && id===21) await window.captureGround('powers-'+lang);
       await window.tutorialKeys(['Escape']);
@@ -347,15 +355,11 @@ async function tutorial({snapshot, en}) {
     if(en) {
       // Click a confirmed plant with the free camera used for sowing. No
       // synthetic IDs are passed to the spell or construction commands.
-      const card=async id=>{
-        for(let y=150;y<590;y+=25) for(let x=240;x<1040;x+=25)
-          if(hud.guideHit(x,y)===id){await click(x,y);return;}
-        throw Error('Missing card '+id);
-      };
+      const card=press;
       const target=latest.defense.crops[0];
       if(!target?.[4] || !latest.defense.enabled[1])throw Error('Missing growth target');
       const elapsed=latest.elapsed;
-      await click(1200,454);
+      await press(21);
       await card(111);
       expectPanel(false,'growth selected');
       if(hud.guideHit(655,520)!==6)throw Error('Missing spell targeting');
@@ -368,7 +372,7 @@ async function tutorial({snapshot, en}) {
           e[0]==='growth' && Math.hypot(e[1]-target[1],e[2]-target[2])<.001))
         throw Error('Growth miss '+JSON.stringify({target,note:latest.note,count:session.count-actions}));
       if(window.captureGround)await window.captureGround('growth-en');
-      await click(1200,391);
+      await press(14);
       await card(40);
       expectPanel(false,'plant selected');
       const planted=session.count;
@@ -377,7 +381,7 @@ async function tutorial({snapshot, en}) {
       if(session.count!==planted+1 || latest.note || latest.placed.plants.length!==2)
         throw Error('Plant miss '+JSON.stringify([latest.note,latest.placed.plants.length]));
       const wallMode=async()=>{
-        await click(1200,328);
+        await press(13);
         await card(101);
         await card(120);
         expectPanel(false,'wall selected');
@@ -403,23 +407,23 @@ async function tutorial({snapshot, en}) {
       if(latest.elapsed!==elapsed || !playback.paused) throw Error('Action changed pause');
     }
     if(returned) throw Error('Cancellation left the session');
-    if(hud.guideHit(525,61)!==23 || latest.energy!==0 || latest.defense.canBless)
+    if(latest.energy!==0 || latest.defense.canBless)
       throw Error('Expected the locked awakening meter');
-    await click(525,61);
+    await press(23);
     expectPanel(false,'locked awakening');
     await check(latest,390,844,en);
     if(window.captureGround && !en) await window.captureGround('portrait-'+lang);
     if(hud.guideHit(340,365)!==13 || hud.guideHit(340,475)!==14)
       throw Error('Misplaced portrait actions');
     await check(latest,1280,720,en);
-    await click(1248,30);
+    await press(10);
     expectPanel(true,'menu');
-    await click(640,290);
+    await press(16);
     expectPanel(true,'information');
-    await click(640,425);
+    await press(81);
     expectPanel(false,'information closed');
-    await click(1248,30);
-    await click(640,342);
+    await press(10);
+    await press(18);
     await waitFor(()=>!!saved,'menu save '+latest.note);
     if(!latest.save || !JSON.parse(latest.save).workerNativeAuthorityCheckpoint || saved.day!==latest.day)
       throw Error('Invalid menu save');
@@ -435,8 +439,8 @@ async function tutorial({snapshot, en}) {
     if(window.captureGround)await window.captureGround('saved-'+lang);
     if(!en)await store.erase(saved.id);
     await waitFor(()=>!playback.busy,'saved');
-    await click(1200,265);
-    await click(720,413);
+    await press(17);
+    await press(83);
     if(!returned || playback.active) throw Error('Exit confirmation missing');
   }
   playback.close();
@@ -824,7 +828,25 @@ async function night() {
     let sunlit, landscape, objectSelection;
     try {
       track(GPURenderBundleEncoder.prototype, 'drawIndexedIndirect', 'indirect');
-      track(GPURenderPassEncoder.prototype, 'drawIndexedIndirect', 'moving');
+      // Measure the actual indirect and compact-ID buffers used by moving
+      // cover. Static geometry is encoded in bundles, not in this pass.
+      let ids = 0;
+      const pass = GPURenderPassEncoder.prototype;
+      const vertex = pass.setVertexBuffer, indirect = pass.drawIndexedIndirect;
+      pass.setVertexBuffer = function(slot, buffer, offset = 0, size) {
+        if (slot === 1 && buffer) {
+          if (offset + (size ?? buffer.size - offset) > buffer.size) throw Error('Cover ID overflow');
+          ids = buffer.size;
+        }
+        return vertex.apply(this, arguments);
+      };
+      pass.drawIndexedIndirect = function(buffer, offset) {
+        if (!ids || offset % 20 || offset + 20 > buffer.size) throw Error('Cover command overflow');
+        ++selection.moving;
+        selection.coverBytes = ids + buffer.size;
+        return indirect.apply(this, arguments);
+      };
+      restore.push(() => { pass.setVertexBuffer = vertex; pass.drawIndexedIndirect = indirect; });
       track(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'dispatches');
       track(GPURenderPassEncoder.prototype, 'executeBundles', 'bundles');
       // Only terrain is loaded here. Its resident bundle must outlive a turn
@@ -865,6 +887,7 @@ async function night() {
       if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
       landscape = await check(daytime, 1280, 720);
       objectSelection = {indirect: selection.indirect - terrain.indirect,
+                         coverBytes: selection.coverBytes,
                          moving: selection.moving - terrain.moving,
                          dispatches: selection.dispatches - terrain.dispatches,
                          bundles: selection.bundles - terrain.bundles};
@@ -1368,8 +1391,6 @@ async function run() {
         await page.mouse.move(x+(button==='left'?-222:60), y+(button==='left'?115:-30), {steps:5});
         await page.mouse.up({button});
       });
-      await page.exposeFunction('firstHire', () =>
-        page.locator('#wild').click({position:{x:420,y:374}}));
       await page.exposeFunction('importSlot', async text=>{
         const [picker]=await Promise.all([
           page.waitForEvent('filechooser',{timeout:5000}),

@@ -1,5 +1,17 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**256 · Vegetación en movimiento y controles de partida.** El plan de geometría C++ empaqueta los grupos de mallas y calcula los rangos activos según la distribución real de instancias. WebGPU reutiliza el plan de despacho de SDL3 y reserva una sola vez el espacio de índices y órdenes indirectas para todas las particiones posibles. Los grupos sin instancias se omiten. Se mantienen los shaders HLSL y los búferes residentes del terreno.
+
+En Edge con GPU NVIDIA Turing y BC7, la suma de los dos búferes de vegetación medidos pasó de 534.528 a 400.936 bytes, un 25 % menos. Se mantuvieron los 64 dibujos indirectos de la toma y los tres recuentos de terreno. En 37 pares de capturas el 76 % inferior coincidió píxel a píxel al excluir la franja superior del HUD. La cifra de memoria corresponde solo a esos dos búferes. Sigue pendiente unificar la residencia de detalle cuando la web lea páginas a demanda.
+
+La partida usa la misma escala de botones y coordenadas que el menú. Se conserva el tamaño compacto del texto y el retrato del tutorial, la resolución de la escena y la sensibilidad del ratón. El control de navegador localiza los botones mediante las áreas interactivas del HUD y realiza las pulsaciones en el lienzo. Los dos recorridos de tutorial ES y EN incluyeron contratación de cuatro personas. Se comprobó el guardado y la restauración de la campaña.
+
+Se corrigió la doble flexión al detenerse 120 ms después de arrancar con la caja y el apoyo al reanudar la marcha tras una espera breve. Se capturaron 96 vistas laterales de los cuatro perfiles en D3D12. La vegetación oculta parte de los pies.
+
+Pasaron las 20 pruebas de Windows, las cuatro de actuación y controles repetidas tras el ajuste de ratón, 431 comprobaciones de recursos, los diez actos en ambos idiomas y los tres laboratorios. Las 36 vistas D3D12 de seis biomas coincidieron con el lote anterior y con el paquete WRS. En la misma noche a 1280 × 720 y 5×, con 599 intervalos por versión, el p99 pasó de 39,24 a 38,99 ms y el máximo de 42,77 a 46,15 ms. Ninguna muestra superó los 50 ms. Una pasada por versión no establece una mejora de cadencia.
+
+WebGPU pasó las 82 pruebas JS y llegó al día 9 con reapertura tanto con BC7 como con RGBA en Edge. El paquete de producción de 293 archivos completó inicio y salto de la apertura, tutorial, siembra, riego, guardado y continuación. Se verificaron ocho pistas sincronizadas y ocho respuestas parciales HTTP. La prueba omitió el resto del vídeo tras el arranque.
+
 **255 · Menú y cámara táctil compartidos.** La presentación C++ usa una escala común para el dibujo y la entrada del menú. Mantiene la resolución del mundo. Un dedo gira e inclina la cámara y dos dedos desplazan y acercan la vista alrededor del punto medio. WebGPU actualiza también las dimensiones al recibir entrada entre el cambio de tamaño y el siguiente cuadro. El aumento de los botones del HUD de partida queda pendiente.
 
 La recogida de cajas conserva la fase del paso durante la elevación y la frenada. Los cuatro perfiles anticipan el apoyo a partir de la misma cadencia de transporte. En movimiento reducido el testigo de una acción del guardián usa la misma selección y solo dirige los ojos. Se capturaron 88 vistas laterales con frenada a los 220 ms. La hierba limita la revisión de los pies. Queda una segunda flexión al parar antes, a los 120 ms.

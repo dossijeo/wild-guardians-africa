@@ -299,7 +299,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     // route has no stop redirect, so retain its interrupted clocks here.
     if (a.clip=="idle" || (a.clip!="carry" && a.step.from==Step::box)) {
         const bool leaving = p.clip=="carry" && p.step.from==Step::box &&
-                             p.load.planted>0 && p.load.planted<1;
+                             p.load.planted>0 && (p.load.planted<1 || p.load.rise<1);
         if (leaving || (p.step.halt==Step::box &&
                         ((p.load.release>0 && p.load.release<.34f) || a.step.from==Step::box))) {
             a.step.halt = Step::box;
@@ -332,16 +332,32 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         a.load.rise=std::min(1.f,(pickup?0.f:p.load.rise)+span/.18f);
         // Keep a single stride anchor through the transfer. Re-evaluating
         // the nearest gait frame while holding the crate skips whole keys.
-        if (p.clip=="carry" && p.step.from==Step::box && start>0 && start<1) {
+        if (p.clip=="carry" && p.step.from==Step::box && start>0 && (start<1 || (still && p.load.rise<1))) {
             a.step=p.step;
+            // While both feet still share the standing pose, a restart can
+            // safely aim at a fresh stride. Once visible, keep its key fixed.
+            const float progress=.17f*(1.f-start);
+            if (still) {
+                // A second obstruction can last just one publication.
+                // Keep that brief hold from rewinding an unfinished step.
+                if (p.step.planted>0 && p.step.age<.05f)
+                    a.load.planted=std::min(1.f,start+std::max(0.f,p.step.age+span-.05f)/.20f);
+                a.step.age+=span;
+            } else if (p.step.age>0) {
+                if (progress<=.052f)
+                    a.step.target=a.time+1.5f*(.129f-progress-span);
+                a.step.planted=start;
+                a.step.age=0;
+            }
         } else if (start==0.f && still && span<=.125f) {
             // At a closed gate the gait clock freezes. Traverse the same
             // path backwards from that exact subframe to the standing hold.
-            a.step={Step::box,1.f,p.time,0,0};
+            a.step={Step::box,1.f,p.time,span,0};
         } else if (start==1.f && !still && span<=.125f) {
             // Loaded strides advance at 1.5 clip seconds per second for all ages.
             const float phase=a.time+1.5f*(.129f-span);
-            a.step={Step::box,pickup?0.f:p.load.rise,phase,0,0};
+            const float lift = pickup ? 0.f : p.step.from==Step::box ? p.step.phase : p.load.rise;
+            a.step={Step::box,lift,phase,0,0};
         }
     }else if(a.clip=="idle"){
         if(p.clip=="carry"){

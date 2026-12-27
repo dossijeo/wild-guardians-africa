@@ -1,6 +1,6 @@
 #pragma once
 #include "../geometry/dispatch.h"
-#include "../world-terrain-geometry.h"
+#include "../world-geometry-plan.h"
 #include "pass-resources.h"
 #include <cmath>
 #include <cstring>
@@ -20,7 +20,7 @@ class GeometrySelection {
     std::vector<WGPUBindGroup> params_;
     uint64_t stride_ = 0;
     bool props_ = false;
-    uint64_t scratch_ = 0;
+    geometry::DispatchPlan reservation_{};
     std::vector<uint8_t> staging_;
 
     bool bind(WGPUDevice dev, WGPUBindGroup &group, unsigned index, WGPUBuffer a, WGPUBuffer b = nullptr,
@@ -46,13 +46,15 @@ class GeometrySelection {
         return group != nullptr;
     }
     bool setup(WGPUDevice dev, WGPUBuffer clusters, WGPUBuffer transforms, std::vector<Batch> jobs,
-               uint64_t budget, bool props) {
+               uint64_t budget, bool props, uint32_t partition = 0) {
         if (!dev || !pipeline_ || !clusters || !transforms || jobs.empty())
             return false;
         geometry::DispatchPlan plan;
         const geometry::SelectionBounds bounds{wgpuBufferGetSize(clusters),
             props ? wgpuBufferGetSize(transforms) : std::numeric_limits<uint64_t>::max(), props};
-        if (plan.prepare(jobs, budget, bounds) || !plan.commandBytes) return false;
+        const auto error = partition ? plan.reservePartition(jobs, partition, budget, bounds)
+                                     : plan.prepare(jobs, budget, bounds);
+        if (error || !plan.commandBytes) return false;
         WGPUSupportedLimits limits{};
         if (!wgpuDeviceGetLimits(dev, &limits))
             return false;
@@ -87,7 +89,7 @@ class GeometrySelection {
                 return false;
         staging_.resize(stride_ * slots);
         jobs.reserve(slots);
-        scratch_ = uint64_t(plan.commandBytes) + plan.outputBytes;
+        reservation_ = plan;
         batches_ = std::move(jobs);
         props_ = props;
         return true;
@@ -98,7 +100,7 @@ class GeometrySelection {
     GeometrySelection(const GeometrySelection &) = delete;
     GeometrySelection &operator=(const GeometrySelection &) = delete;
     ~GeometrySelection() { release(); }
-    uint64_t scratch() const noexcept { return scratch_; }
+    uint64_t scratch() const noexcept { return uint64_t(reservation_.commandBytes) + reservation_.outputBytes; }
     WGPUComputePipeline pipeline() const noexcept { return pipeline_; } // borrowed
     bool init(WGPUDevice dev, WGPUQueue queue, const char *shader,
               const render::ResidentGround &ground, uint64_t budget) {
@@ -134,26 +136,24 @@ class GeometrySelection {
     // Borrow the source buffers for the page lifetime. Retain the shared
     // pipeline so terrain and prop pages can be destroyed in either order.
     bool initProps(WGPUDevice dev, WGPUComputePipeline shared, WGPUBuffer clusters, WGPUBuffer transforms,
-                   std::vector<Batch> jobs, uint64_t budget) {
+                   std::vector<Batch> jobs, uint64_t budget, uint32_t partition = 0) {
         if (pipeline_ || !shared)
             return false;
         pipeline_ = shared;
         wgpuComputePipelineReference(pipeline_);
-        if (!setup(dev, clusters, transforms, std::move(jobs), budget, true)) {
+        if (!setup(dev, clusters, transforms, std::move(jobs), budget, true, partition)) {
             release();
             return false;
         }
         return true;
     }
-    // Dynamic pages keep their maximum command and output spans. Only the
-    // populated prefix of each span is dispatched and drawn this frame.
-    bool setInstances(size_t job, geometry::Range active, unsigned capacity) {
-        if (!props_ || job >= batches_.size() || uint64_t(active.first) + active.count > capacity)
-            return false;
-        auto &b = batches_[job];
-        b.instances = active;
-        b.draws.count = active.count ? geometry::tiles(active.count) * b.clusters.count : 0;
-        return true;
+    template<class Meshes>
+    bool updateCover(Meshes &meshes, const std::vector<render::InstanceBatch> &ranges, uint32_t rows) {
+        if (!props_ || meshes.size() != params_.size() ||
+            !render::geometry_plan::prepareCoverSelections(meshes, ranges, rows, batches_)) return false;
+        geometry::DispatchPlan active;
+        return !active.prepare(batches_, scratch()) && active.commandBytes <= reservation_.commandBytes &&
+               active.outputBytes <= reservation_.outputBytes;
     }
     bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) {
         if (!pipeline_ || !encoder || !queue || !geometry::validSelectionView(view)) return false;
@@ -238,7 +238,7 @@ class GeometrySelection {
         terrainDraws_ = 0;
         staging_.clear();
         stride_ = 0;
-        scratch_ = 0;
+        reservation_ = {};
         props_ = false;
     }
 };

@@ -61,6 +61,30 @@ inline uint32_t reserveSize(uint32_t need, uint64_t limit) {
 }
 struct DispatchPlan {
     uint32_t commandBytes = 0, outputBytes = 0;
+    // A partition of one instance upload needs at most one initial tile per
+    // mesh. Each additional tile consumes 256 rows. Charging every extra
+    // tile to the largest mesh bounds the commands, regardless of split.
+    // These are reservation offsets only. Run prepare on the actual ranges
+    // before recording commands, as for a streamed instance upload.
+    template<class B> const char* reservePartition(std::vector<B> &jobs, uint32_t capacity,
+                                                  uint64_t budget, SelectionBounds bounds) {
+        commandBytes = outputBytes = 0;
+        if (!capacity || jobs.empty()) return "Empty geometry partition";
+        auto *largest = jobs.data();
+        for (auto &job : jobs) {
+            job.instances = {0, 1};
+            if (job.clusters.count > largest->clusters.count) largest = &job;
+        }
+        largest->instances.count = capacity;
+        if (auto error = prepare(jobs, UINT64_MAX, bounds)) return error;
+        // Every input row is compacted by only one mesh.
+        outputBytes = uint32_t(uint64_t(largest->clusters.count) * capacity * sizeof(uint32_t));
+        if (uint64_t(commandBytes) + outputBytes > budget) {
+            commandBytes = outputBytes = 0;
+            return "Geometry scratch budget exceeded";
+        }
+        return nullptr;
+    }
     template<class B> const char* prepare(std::vector<B> &batches, uint64_t budget, SelectionBounds bounds = {}) {
         commandBytes = outputBytes = 0;
         uint64_t draws = 0, slots = 0;

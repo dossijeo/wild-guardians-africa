@@ -15,6 +15,13 @@ struct UiSpace {
         width = int(std::round(w / scale));
         height = int(std::round(h / scale));
     }
+    template<class Rect> Rect physical(Rect rect) const {
+        rect.x *= scale;
+        rect.y *= scale;
+        rect.w *= scale;
+        rect.h *= scale;
+        return rect;
+    }
     SDL_Event input(SDL_Event e) const {
         if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
             e.button.x /= scale;

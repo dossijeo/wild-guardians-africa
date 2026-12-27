@@ -3,6 +3,7 @@
 #include "campaign-loader.h"
 #include "campaign-view.h"
 #include "world-controls.h"
+#include "ui-space.h"
 #include "world-reveal.h"
 #include "world-ambient.h"
 #include "world-renderer.h"
@@ -387,8 +388,12 @@ class WorldView {
         active = false;
         reveal.finish();
     }
-    void event(const SDL_Event &ev, int w, int h) {
+    void event(const SDL_Event &raw, int pixelWidth, int pixelHeight) {
         if (live.moviePending()) return;
+        wild::engine::UiSpace space;
+        space.resize(pixelWidth, pixelHeight, true);
+        const auto ev = space.input(raw);
+        const int w = space.width, h = space.height;
         controls.resize(w, h);
         if (reveal.moving()) {
             if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat &&
@@ -401,10 +406,10 @@ class WorldView {
             card.event(ev, w, h);
             return;
         }
-        tutorial.panel().resize(w, h, controls.playbackLeft());
+        tutorial.panel().resize(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale);
         const bool tutorialVisible = showReading();
         std::optional<TutorialDismiss> request;
-        if (tutorial.event(ev, w, h, tutorialVisible, request)) {
+        if (tutorial.event(raw, pixelWidth, pixelHeight, tutorialVisible, request)) {
             controls.cancelPointer();
             if (request) {
                 if (narrator)
@@ -413,7 +418,7 @@ class WorldView {
             }
             return;
         }
-        controls.event(ev);
+        controls.event(ev, space.scale);
         if (controls.action == "hire" && narrator && live.reading.view() &&
             live.reading.view()->id == "basic.hiring")
             narrator->manualAdvance(live.reading);
@@ -490,7 +495,12 @@ class WorldView {
             tutorial.cancel();
         card.inPlay = controls.live.active;
     }
-    bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu, int w, int h, float dt) {
+    bool prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, const WildMenu &menu,
+                 int pixelWidth, int pixelHeight, float dt) {
+        wild::engine::UiSpace space;
+        space.resize(pixelWidth, pixelHeight, true);
+        const int w = space.width, h = space.height;
+        const size_t firstVertex = ui.vertices.size();
         introDrawn = false;
         controls.resize(w, h);
         if (!suspended)
@@ -513,15 +523,15 @@ class WorldView {
         const auto camera = worldRevealCamera(controls.camera, reveal.progress());
         auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
         overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
-        tutorial.panel().resize(w, h, controls.playbackLeft());
+        tutorial.panel().resize(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale);
         const auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
                                   travel.seconds());
         if (goal && !hidden) {
-            const auto flight = travel.pose(*goal, camera, w, h, guide,
+            const auto flight = travel.pose(*goal, camera, pixelWidth, pixelHeight, guide,
                                             [&](float x, float z) { return frame->heightAt(x, z); });
             renderer.tutorialFlight(flight);
-            travel.marker(overlay, flight, camera, w, h, frame->heightAt(flight.targetX, flight.targetZ));
+            travel.marker(overlay, flight, camera, pixelWidth, pixelHeight, frame->heightAt(flight.targetX, flight.targetZ));
         }
         renderer.effects(overlay);
         if (narrator && showReading() && !card.graphics.reduced) {
@@ -576,7 +586,7 @@ class WorldView {
         if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows))
             return false;
         itemsChanged = false;
-        if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, display ? display : palettes))
+        if (!renderer.prepare(cmd, camera, pixelWidth, pixelHeight, card.graphics.reduced ? 0.f : elapsed, display ? display : palettes))
             return false;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.accepted(palettes);
@@ -585,14 +595,15 @@ class WorldView {
             return true;
         if (card.active)
             card.draw(ui, menu, w, h);
-        else {
+        else
             controls.draw(ui, renderer.assetWarning(), showReading());
-            if (showReading()) {
-                const auto before = ui.vertices.size();
-                tutorial.panel().draw(ui);
-                introDrawn = controls.live.active && live.reading.view()->id == "basic.introduction" &&
-                             ui.vertices.size() > before;
-            }
+        space.apply(ui, firstVertex);
+        // Keep the reading and the 3D portrait in physical pixels.
+        if (!card.active && showReading()) {
+            const auto before = ui.vertices.size();
+            tutorial.panel().draw(ui);
+            introDrawn = controls.live.active && live.reading.view()->id == "basic.introduction" &&
+                         ui.vertices.size() > before;
         }
         return true;
     }

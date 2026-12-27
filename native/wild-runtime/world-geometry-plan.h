@@ -202,43 +202,79 @@ void prepareSelections(std::vector<geometry::SelectionBatch<Buffer>> &out,
     }
 }
 
-// Immutable instance groups only need a single cut and one set of indirect
-// jobs for their lifetime. Dynamic groups still use incremental invalidation.
+// A resident cover page has immutable meshlets and a varying partition of
+// the same instance upload. Keep the order supplied by gatherCover and pack
+// only active jobs, using the same dispatch planner as the streamed path.
+template<class Meshes>
+bool prepareCoverSelections(Meshes &meshes, const std::vector<Batch> &ranges, uint32_t rows,
+                            std::vector<geometry::SelectionBatch<void>> &jobs) {
+    jobs.clear();
+    for (auto &m : meshes) m.job = SIZE_MAX;
+    uint32_t cursor = 0;
+    for (const auto &r : ranges) {
+        if (r.mesh >= meshes.size() || !r.count || r.first != cursor || r.count > rows - cursor)
+            return false;
+        auto &m = meshes[r.mesh];
+        if (m.job != SIZE_MAX) return false;
+        m.job = geometry::appendSelectionBatch(jobs, m.clusters, static_cast<void *>(nullptr), 0,
+                                               {r.first, r.count}, Meadow::windMargin);
+        cursor += r.count;
+    }
+    return cursor == rows;
+}
+
+// Immutable groups skip unused slots. Moving groups may need every mesh
+// after a camera change, but share a single instance allocation.
 struct FixedDraw {
     uint32_t first = 0, count = 0;
     size_t job = SIZE_MAX;
     std::vector<geometry::Range> shadow;
+    geometry::Range clusters{};
 };
 
 template<class Draw>
-bool prepareFixedPage(const BiomeProps &props, unsigned first, const geometry::ShadowProjection &sun,
-                      const std::vector<geometry::Payload> &payloads, std::vector<Draw> &draws,
-                      std::vector<geometry::Meshlet> &records, std::vector<geometry::SelectionBatch<void>> &jobs) {
-    if (draws.size() != payloads.size() || first >= 20 || draws.size() > 20 - first) return false;
+bool packPage(const std::vector<geometry::Payload> &payloads, std::vector<Draw> &draws,
+              std::vector<geometry::Meshlet> &records, bool moving) {
+    if (payloads.size() != draws.size() || payloads.empty()) return false;
     size_t total = 0;
     for (size_t i = 0; i < draws.size(); ++i) {
-        if (draws[i].count != props.slot(first + i).size()) return false;
-        if (!draws[i].count) continue;
+        if (!moving && !draws[i].count) continue;
         const auto n = payloads[i].records.size();
         if (!n || n > UINT32_MAX / sizeof(geometry::Meshlet) - total) return false;
         total += n;
     }
     records.clear();
     records.reserve(total);
+    for (size_t i = 0; i < draws.size(); ++i) {
+        auto &draw = draws[i];
+        draw.clusters = {};
+        draw.job = SIZE_MAX;
+        draw.shadow.clear();
+        if (!moving && !draw.count) continue;
+        const auto &source = payloads[i].records;
+        draw.clusters = {uint32_t(records.size()), uint32_t(source.size())};
+        records.insert(records.end(), source.begin(), source.end());
+    }
+    return true;
+}
+
+template<class Draw>
+bool prepareFixedPage(const BiomeProps &props, unsigned first, const geometry::ShadowProjection &sun,
+                      const std::vector<geometry::Payload> &payloads, std::vector<Draw> &draws,
+                      std::vector<geometry::Meshlet> &records, std::vector<geometry::SelectionBatch<void>> &jobs) {
+    if (first >= 20 || draws.size() > 20 - first) return false;
+    for (size_t i = 0; i < draws.size(); ++i)
+        if (draws[i].count != props.slot(first + i).size()) return false;
+    if (!packPage(payloads, draws, records, false)) return false;
     jobs.clear();
     jobs.reserve(draws.size());
     for (size_t i = 0; i < draws.size(); ++i) {
         auto &draw = draws[i];
-        draw.job = SIZE_MAX;
-        draw.shadow.clear();
         if (!draw.count) continue;
-        const auto &source = payloads[i].records;
-        shadowRanges(source, shadowTolerance(sun, props.maxScale(first + i)), draw.shadow);
+        shadowRanges(payloads[i].records, shadowTolerance(sun, props.maxScale(first + i)), draw.shadow);
         if (draw.shadow.empty()) return false;
-        draw.job = geometry::appendSelectionBatch(jobs,
-            {uint32_t(records.size()), uint32_t(source.size())}, static_cast<void *>(nullptr), 0,
-            {draw.first, draw.count});
-        records.insert(records.end(), source.begin(), source.end());
+        draw.job = geometry::appendSelectionBatch(jobs, draw.clusters, static_cast<void *>(nullptr), 0,
+                                                   {draw.first, draw.count});
     }
     return true;
 }

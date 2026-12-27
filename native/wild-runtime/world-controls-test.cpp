@@ -1,5 +1,6 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
+#include "ui-space.h"
 #include "webgpu/tutorial-hud.h"
 #include <cmath>
 #include <cstdio>
@@ -39,6 +40,38 @@ static void terrainPick() {
     cam.pitch = .08f;
     check(!wild::pickWorldGround(cam, 1280, 720, 640, 0, x, z, flat), "sky");
 }
+static void scaledHud() {
+    for (auto [w,h] : {std::pair{960,540}, {1280,720}, {2424,1080}, {3840,2160}, {390,844}}) {
+        wild::engine::UiSpace space;
+        space.resize(w,h,true);
+        WorldControls controls;
+        controls.resize(space.width, space.height);
+        controls.live.active = true;
+        const wild::HudActions actions(space.width, space.height, false);
+        const auto button = space.physical(actions.rect(10));
+        SDL_Event tap{};
+        tap.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+        tap.button.x = button.x + button.w * .5f;
+        tap.button.y = button.y + button.h * .5f;
+        const auto local = space.input(tap);
+        check(controls.sessionHit(local.button.x, local.button.y) == 10, "scaled HUD menu hit");
+        check(button.x + button.w <= w && button.y + button.h <= h, "scaled HUD inside window");
+        if (w == 2424) check(button.h >= 126.f, "touchable Pixel HUD");
+        auto camera = controls.camera;
+        tap.button.button = SDL_BUTTON_RIGHT;
+        tap.button.x = w * .5f;
+        tap.button.y = h * .5f;
+        controls.event(space.input(tap), space.scale);
+        SDL_Event drag{};
+        drag.type = SDL_EVENT_MOUSE_MOTION;
+        drag.motion.x = tap.button.x + 45;
+        drag.motion.y = tap.button.y - 20;
+        controls.event(space.input(drag), space.scale);
+        wild::orbitCamera(camera, 45, -20);
+        check(std::abs(camera.yaw - controls.camera.yaw) < .00001f &&
+              std::abs(camera.pitch - controls.camera.pitch) < .00001f, "mouse orbit independent of HUD scale");
+    }
+}
 static void sessionKeyboard() {
     WorldControls c; Campaign g; c.resize(1280,720); c.live.active=true; c.live.canCenter=true;
     check(c.sessionKey(0)==-1, "session unknown key");
@@ -61,6 +94,7 @@ static void sessionKeyboard() {
     check(c.sessionKey(3)==82, "enter dispatches default cancel");
 }
 int main() {
+    scaledHud();
     sessionKeyboard();
     terrainPick();
     WorldFrame f;

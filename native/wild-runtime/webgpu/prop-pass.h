@@ -43,7 +43,6 @@ class PropPass {
         WGPUBindGroup group0_ = nullptr, sunGroup0_ = nullptr;
         uint64_t storageBytes_ = 0, idBytes_ = 0, selectionBytes_ = 0;
         bool virtual_ = false;
-        std::vector<geometry::SelectionBatch<void>> dynamicJobs;
         unsigned capacity = 0;
         WGPUBuffer clusters_ = nullptr;
         WGPURenderBundle bundle_ = nullptr;
@@ -233,7 +232,6 @@ class PropPass {
         const std::vector<geometry::Payload> &geometry;
         WGPUTextureView atlas;
         WGPUSampler sampler;
-        float displacement;
     };
     bool append(WGPUDevice dev, WGPUTextureFormat format, const char *vs, const char *ps, WGPUTextureView day,
                 WGPUTextureView night, WGPUSampler skySampler, WGPUTextureView shadow,
@@ -284,16 +282,8 @@ class PropPass {
             std::vector<geometry::SelectionBatch<void>> jobs;
             if (page && !render::geometry_plan::prepareFixedPage(page->props, page->first, page->sun,
                     page->geometry, batch.meshes_, allRecords, jobs)) return false;
-            if (moving) {
-                for (const auto &payload : moving->geometry) {
-                    const auto n = payload.records.size();
-                    if (!n || n > UINT32_MAX / sizeof(geometry::Meshlet) - allRecords.size()) return false;
-                    geometry::appendSelectionBatch(batch.dynamicJobs,
-                        {uint32_t(allRecords.size()), uint32_t(n)}, static_cast<void *>(nullptr),
-                        0, {}, moving->displacement);
-                    allRecords.insert(allRecords.end(), payload.records.begin(), payload.records.end());
-                }
-            }
+            if (moving && !render::geometry_plan::packPage(moving->geometry, batch.meshes_, allRecords, true))
+                return false;
             if (!device_) {
                 device_ = dev;
                 format_ = format;
@@ -577,8 +567,8 @@ class PropPass {
         if (rows.size() > batch.capacity) {
             unsigned capacity = 256;
             while (capacity < rows.size()) capacity *= 2;
-            auto jobs = batch.dynamicJobs;
-            for (auto &job : jobs) job.instances = {0, capacity};
+            std::vector<geometry::SelectionBatch<void>> jobs(batch.meshes_.size());
+            for (size_t i = 0; i < jobs.size(); ++i) jobs[i].clusters = batch.meshes_[i].clusters;
             const uint64_t bytes = uint64_t(capacity) * sizeof(rows.front());
             auto data = resources::buffer(device_, bytes, WGPUBufferUsage_Storage);
             if (!data) return false;
@@ -595,7 +585,7 @@ class PropPass {
             selectionBytes_ -= batch.selectionBytes_;
             batch.selectionBytes_ = 0;
             if (!batch.selection_.initProps(device_, selector, batch.clusters_, data, std::move(jobs),
-                                            render::selectionBudget - selectionBytes_)) {
+                                            render::selectionBudget - selectionBytes_, capacity)) {
                 wgpuBindGroupRelease(group0);
                 wgpuBufferRelease(data);
                 return false;
@@ -608,18 +598,7 @@ class PropPass {
             batch.selectionBytes_ = batch.selection_.scratch();
             selectionBytes_ += batch.selectionBytes_;
         }
-        for (auto &m : batch.meshes_) m.count = 0;
-        for (const auto &r : ranges) {
-            if (r.mesh >= batch.meshes_.size() || uint64_t(r.first) + r.count > rows.size()) return false;
-            auto &m = batch.meshes_[r.mesh];
-            m.first = r.first;
-            m.count = r.count;
-        }
-        for (size_t i = 0; i < batch.meshes_.size(); ++i) {
-            const auto &m = batch.meshes_[i];
-            if (!batch.selection_.setInstances(i, {m.count ? m.first : 0u, m.count}, batch.capacity))
-                return false;
-        }
+        if (!batch.selection_.updateCover(batch.meshes_, ranges, uint32_t(rows.size()))) return false;
         wgpuQueueWriteBuffer(queue_, batch.instances_, 0, rows.data(), rows.size() * sizeof(rows.front()));
         movingVisible_ = true;
         return true;
@@ -671,10 +650,10 @@ class PropPass {
             wgpuRenderPassEncoderSetBindGroup(pass, 3, group3_, 0, nullptr);
             for (size_t i = 0; i < batch.meshes_.size(); ++i) {
                 const auto &m = batch.meshes_[i];
-                if (!m.count) continue;
+                if (m.job == SIZE_MAX) continue;
                 wgpuRenderPassEncoderSetVertexBuffer(pass, 0, m.vb, 0, m.vbSize);
                 wgpuRenderPassEncoderSetIndexBuffer(pass, m.ib, m.indexFormat, 0, m.ibSize);
-                if (!batch.selection_.encodeProps(pass, i)) return false;
+                if (!batch.selection_.encodeProps(pass, m.job)) return false;
             }
         }
         return true;

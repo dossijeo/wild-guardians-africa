@@ -131,6 +131,7 @@ class TutorialHud {
     }
     int guidedTool() const { return hiring_ ? 0 : visible() ? -1 : tool_; }
     bool visible() const { return presentation_.view().has_value(); }
+    bool reading() const { return !hiring_ && visible(); }
     bool hire(int id) { return hiring_ && drawn_ && staff_.hiringInput(id); }
     bool leaving() const { return hiring_ && drawn_ && staff_.hiringLeaving(); }
     bool leaveAccepted() const { return hiring_ && drawn_ && staff_.hiringLeaveAccepted(); }

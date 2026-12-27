@@ -46,6 +46,23 @@ int main() {
         check(reserveSize(160, 1000) == 200 && reserveSize(160, 180) == 180);
     }
     {
+        DispatchPlan capacity, frame;
+        std::vector<SelectionBatch<void>> jobs{{{0,3}},{{3,7}},{{10,2}}};
+        SelectionBounds bounds{12*sizeof(Meshlet), 1024*32, true};
+        const uint32_t commands = (3+7*4+2)*commandSize, ids = 1024*7*4;
+        check(!capacity.reservePartition(jobs, 1024, commands+ids, bounds));
+        check(capacity.commandBytes == commands && capacity.outputBytes == ids);
+        for (uint32_t n=1; n<=1022; ++n) {
+            jobs[0].instances = {0,n};
+            jobs[1].instances = {n,1023-n};
+            jobs[2].instances = {1023,1};
+            check(!frame.prepare(jobs, commands+ids, bounds));
+            check(frame.commandBytes <= commands && frame.outputBytes <= ids);
+        }
+        check(capacity.reservePartition(jobs, 1024, commands+ids-1, bounds));
+        check(capacity.reservePartition(jobs, 1025, UINT64_MAX, bounds));
+    }
+    {
         DispatchPlan plan;
         std::vector<SelectionBatch<int>> jobs;
         int buffer = 0;

@@ -102,7 +102,7 @@ class ActionHud {
             if (const auto *b = controls.threat()) host.moveCamera(5, b->x, b->z, 0, 0);
             return nullptr;
         }
-        controls.sessionInput(view, id, x, y, [&](float &gx, float &gz) {
+        controls.sessionInput(view, id, x / host.hudSpace.scale, y / host.hudSpace.scale, [&](float &gx, float &gz) {
             return pickWorldGround(host.drawnCamera, host.drawnWidth, host.drawnHeight, x, y, gx, gz,
                                    [&](float px, float pz) { return host.heightAt(px, pz); });
         });

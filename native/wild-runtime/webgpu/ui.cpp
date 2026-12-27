@@ -221,6 +221,7 @@ struct Screen {
     wild::webgpu::ActorScene actors;
     wild::webgpu::DefensePass defense;
     wild::webgpu::VortexPass vortex;
+    wild::engine::UiSpace hudSpace;
     TutorialPanelRect guideViewport;
     double guideLast = -1;
     wild::render::GuideTravel travel;
@@ -371,7 +372,7 @@ struct Screen {
                           sky.skySampler(), atlas, 1024, 1024, ground.vertices, ground.mesh, geometrySelector))
             return false;
         const wild::webgpu::PropPass::MovingPage page{
-            geometry, terrain.groundView(), terrain.groundSampler(), wild::render::Meadow::windMargin};
+            geometry, terrain.groundView(), terrain.groundSampler()};
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes,
                             textures, nullptr, &page)) return false;
@@ -824,10 +825,20 @@ EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int sugges
     tutorial.placement(tool, active, suggested, rejected);
     if (!active && tool) tutorial.goal.reset();
 }
+static int hitHud(float x, float y) {
+    if (!screen) return 0;
+    if (!screen->player && screen->actors.tutorial.reading())
+        return screen->actors.tutorial.hit(x, y);
+    x /= screen->hudSpace.scale;
+    y /= screen->hudSpace.scale;
+    if (screen->player && screen->drawnWidth >= 320 && screen->drawnHeight >= 240)
+        return screen->actors.actions.hit(x, y);
+    return screen->actors.tutorial.hit(x, y);
+}
 EMSCRIPTEN_KEEPALIVE const float *wildGroundPick(float x, float y, unsigned width, unsigned height) {
     if (!screen || !screen->terrainReady || width != screen->drawnWidth || height != screen->drawnHeight ||
         x < 0 || y < 0 || x >= width || y >= height ||
-        (screen->player ? screen->actors.actions.hit(x,y) : screen->actors.tutorial.hit(x,y)) != 6)
+        hitHud(x, y) != 6)
         return nullptr;
     auto &s = *screen;
     return wild::pickWorldGround(s.drawnCamera, width, height, x, y, s.pick[0], s.pick[1],
@@ -851,7 +862,7 @@ EMSCRIPTEN_KEEPALIVE int wildPanelTargeting() {
 }
 EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
     return screen && screen->player && std::isfinite(x) && std::isfinite(y) &&
-           screen->actors.actions.aim(x, y);
+           screen->actors.actions.aim(x / screen->hudSpace.scale, y / screen->hudSpace.scale);
 }
 EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
     return screen && screen->player ? screen->actors.actions.key(key) : -1;
@@ -863,12 +874,7 @@ EMSCRIPTEN_KEEPALIVE const char *wildPanelInput(int id, float x, float y) {
 EMSCRIPTEN_KEEPALIVE void wildExtraAccepted() {
     if (screen) screen->actors.actions.extraAccepted();
 }
-EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) {
-    if (screen && screen->player && screen->drawnWidth >= 320 && screen->drawnHeight >= 240) {
-        return screen->actors.actions.hit(x,y);
-    }
-    return screen ? screen->actors.tutorial.hit(x, y) : 0;
-}
+EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) { return hitHud(x, y); }
 EMSCRIPTEN_KEEPALIVE int wildInstallSpeech(unsigned tracks, unsigned gestures) {
     if (!screen || tracks > 4 * 1024 * 1024 || gestures > 1024 * 1024 ||
         tracks + gestures > screen->staging.size())
@@ -905,6 +911,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         !std::isfinite(time))
         return 0;
     screen->drawnWidth = screen->drawnHeight = 0;
+    auto &space = screen->hudSpace;
+    space.resize(width, height, true);
+    const int sw = space.width, sh = space.height;
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);
     float vp[16];
@@ -976,13 +985,16 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     auto &ui = screen->ui;
     ui.begin();
     auto &actions = screen->actors.actions;
-    if (!actions.draw(ui, width, height, day, time, money, english != 0, screen->player,
+    if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
-        drawHudHeader(ui, width, height, day, time, money, english != 0);
-        actions.guided(ui, width, height, english != 0, screen->actors.tutorial.guidedTool());
+        drawHudHeader(ui, sw, sh, day, time, money, english != 0);
+        actions.guided(ui, sw, sh, english != 0, screen->actors.tutorial.guidedTool());
     }
     screen->actors.played(voiceSeconds);
-    screen->guideViewport = screen->actors.tutorial.draw(ui, width, height, money);
+    auto &tutorial = screen->actors.tutorial;
+    if (!tutorial.reading()) tutorial.draw(ui, sw, sh, money);
+    space.apply(ui);
+    screen->guideViewport = tutorial.reading() ? tutorial.draw(ui, width, height, money) : TutorialPanelRect{};
     if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
                         screen->terrainReady ? vp : nullptr)) return 0;
     screen->drawnWidth = width;
