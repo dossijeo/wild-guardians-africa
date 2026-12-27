@@ -10,7 +10,8 @@ const output = document.querySelector('#result'), canvas=document.querySelector(
 async function render() {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error('WebGPU unavailable');
-  const device = await adapter.requestDevice();
+  const useBlocks = adapter.features.has('texture-compression-bc') && location.hash !== '#rgba';
+  const device = await adapter.requestDevice({requiredFeatures: useBlocks ? ['texture-compression-bc'] : []});
   const module = await createWildGpu({preinitializedWebGPUDevice: device});
   device.pushErrorScope('validation');
   const bgra = navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm';
@@ -88,7 +89,7 @@ async function render() {
     if(error)throw error;
     return hud.submitted;
   }};
-  return {format:bgra?'bgra8unorm':'rgba8unorm', adapter:adapter.info?.architecture, pixels,first,portrait,turned,night};
+  return {bc:device.features.has('texture-compression-bc'),format:bgra?'bgra8unorm':'rgba8unorm', adapter:adapter.info?.architecture, pixels,first,portrait,turned,night};
 }
 render().then(data=>{ output.value=JSON.stringify(data); output.dataset.status='pass'; })
   .catch(e=>{ output.value=e.message; output.dataset.status='error'; console.error(e); });

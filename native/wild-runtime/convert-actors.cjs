@@ -19,7 +19,8 @@ const output = inputsOnly ? null : path.resolve(args[1]);
 const publicRoot = path.join(root, 'public');
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const {bakeCavity} = require('./beast-cavity.cjs');
-const inputs = new Set([__filename, require.resolve('./actors-clips.cjs'), require.resolve('./beast-cavity.cjs')]);
+const bc = require('./block-texture.cjs');
+const inputs = new Set([__filename, require.resolve('./block-texture.cjs'), require.resolve('./actors-clips.cjs'), require.resolve('./beast-cavity.cjs')]);
 function add(file) { inputs.add(path.resolve(file)); return file; }
 function local(base, name) {
   const file = path.resolve(base, name);
@@ -39,11 +40,15 @@ function plan(id) {
     if (typeof image.uri !== 'string' || /^(?:[a-z]+:|\/)/i.test(image.uri)) throw Error('Unsupported texture URI: ' + id);
     add(local(base, image.uri));
   }
+  for (const f of pkg.variants.bc7?.files ?? [])
+    if (f.path.endsWith('.ktx2')) add(local(dir, f.path));
   const clips = clipPaths(root, id);
   for (const clip of clips) { add(clip.json); add(clip.binary); }
   return {id, dir, base, pkg, glb, mapping, materialDoc, clips};
 }
 const plans = [...workers, ...animals].map(plan);
+const encoderPath = add(path.join(root, 'tools/encode-native-texture.mjs'));
+add(path.join(root, 'tools/experiments/pack_native_bc7.mjs'));
 add(require.resolve('./bake-guardian.cjs'));
 plans.push({id:'guardian',glb:add(path.join(publicRoot,'content/guardian/guardian.glb')),
   hands:add(path.join(root,'src/rendering/guardian-hand-emitters.js'))});
@@ -110,18 +115,37 @@ async function main() {
       const offset = length; parts.push(buffer); length += buffer.length; return offset;
     }
     const textureIds = new Map();
-    async function texture(index) {
+    async function texture(index, usage) {
       if (index == null) return -1;
       const source = p.materialDoc.textures?.[index]?.source;
       const image = p.materialDoc.images?.[source];
       if (!image?.uri&&!p.embedded?.[source]) throw Error('Missing material texture: ' + p.id);
-      if (textureIds.has(source)) return textureIds.get(source);
+      const key = source + ':' + usage;
+      if (textureIds.has(key)) return textureIds.get(key);
       const file = p.embedded?.[source]??local(p.base, image.uri);
-      const {data, info} = await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-      if (info.channels !== 4 || data.length !== info.width * info.height * 4) throw Error('Invalid texture: ' + p.id);
+      const input = Buffer.isBuffer(file) ? file : fs.readFileSync(file);
+      const {width, height} = await sharp(input).metadata();
+      const prefix = 'bc7/' + bc.hash(input) + '-' + usage + '-';
+      const record = p.pkg?.variants.bc7?.files?.find(f => f.path.startsWith(prefix) && f.path.endsWith('.ktx2'));
+      const compressed = width >= 4 && height >= 4 && !(width % 4 || height % 4);
+      let data;
+      if (record && compressed) {
+        const ktx = fs.readFileSync(local(p.dir, record.path));
+        if (bc.hash(ktx) !== record.sha256) throw Error('Corrupt actor texture ' + record.path);
+        data = bc.unpack(ktx, width, height, usage === 'color');
+      } else if (compressed) {
+        const {encodeNativeTexture} = await import(pathToFileURL(encoderPath).href);
+        const srgb = usage === 'color';
+        const ktx = await encodeNativeTexture(input, {source:p.id, srgb, format:'bc7'});
+        data = bc.unpack(Buffer.from(ktx.bytes), width, height, srgb);
+      } else {
+        data = await sharp(input).ensureAlpha().raw().toBuffer();
+        if (data.length !== width * height * 4) throw Error('Invalid texture: ' + p.id);
+      }
       const id = descriptors.textures.length;
-      descriptors.textures.push({width:info.width,height:info.height,offset:append(data),length:data.length});
-      textureIds.set(source, id); return id;
+      descriptors.textures.push({width,height,offset:append(data),length:data.length,
+        ...(compressed ? {format:'bc7'} : {})});
+      textureIds.set(key, id); return id;
     }
     for (const material of p.materialDoc.materials ?? []) {
       const mr = material.pbrMetallicRoughness ?? {};
@@ -131,9 +155,9 @@ async function main() {
         name:material.name ?? '', baseColorFactor:mr.baseColorFactor ?? [1,1,1,1],
         metallic:matteWorkerBody ? 0 : (mr.metallicFactor ?? 1), roughness:matteWorkerBody ? 0.88 : (mr.roughnessFactor ?? 1),
         alphaMode:material.alphaMode ?? 'OPAQUE', alphaCutoff:material.alphaCutoff ?? 0.5,
-        doubleSided:!!material.doubleSided, albedo:await texture(mr.baseColorTexture?.index),
-        normal:await texture(material.normalTexture?.index), normalScale:material.normalTexture?.scale ?? 1,
-        metallicRoughness:await texture(mr.metallicRoughnessTexture?.index),
+        doubleSided:!!material.doubleSided, albedo:await texture(mr.baseColorTexture?.index, 'color'),
+        normal:await texture(material.normalTexture?.index, 'normal'), normalScale:material.normalTexture?.scale ?? 1,
+        metallicRoughness:await texture(mr.metallicRoughnessTexture?.index, 'data'),
       });
     }
     const seen = new Set();

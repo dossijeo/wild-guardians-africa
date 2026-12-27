@@ -80,7 +80,7 @@ struct LashChart {
                     return std::min(dim-1,unsigned(std::clamp(v,0.f,1.f)*dim));
                 };
                 unsigned u=uv(A.u*r+B.u*s+C.u*t,image.width),v=uv(A.v*r+B.v*s+C.v*t,image.height);
-                std::memcpy(&pixels[i*4],image.pixels+(u+v*image.width)*4,3);
+                std::memcpy(&pixels[i*4], image.rgb(u,v).data(), 3);
             }
         }
         // The authored grids have 41 rows of 65 vertices. Row 34 is the

@@ -31,7 +31,7 @@ inline bool separateEarUV(const ActorPackage &asset, ActorUpload &upload, std::v
     auto spot = [&](size_t i, float x, float y) {
         auto t = uv(i);
         return std::abs(t[0] - x) < .1f && std::abs(t[1] - y) < .1f &&
-               im.pixels[4 * (size_t(t[1]) * 2048 + size_t(t[0]))] < 40;
+               im.rgb(Uint32(t[0]), Uint32(t[1]))[0] < 40;
     };
     if (!spot(1645, 174.4f, 932.7f) || !spot(805, 760.3f, 999.f) || !spot(856, 786.3f, 1071.6f))
         return false;

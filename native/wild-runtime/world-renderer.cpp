@@ -19,6 +19,7 @@
 #include "actor-assets.h"
 #include "actor-catalog.h"
 #include "actor-prepare.h"
+#include "block-texture-sdl.h"
 #include "actor-sample.h"
 #include "actor-pipeline.h"
 #include "actor-composition.h"
@@ -196,6 +197,13 @@ class UploadLayout {
         return Uint32(start);
     }
     static Uint32 rowPixels(Uint32 width) { return (width + 63u) & ~63u; }
+    Uint32 bc7(const uint8_t *pixels, wild::texture::Level level) {
+        const auto offset = (size + 511) & ~uint64_t(511);
+        const size_t pitch = size_t(rowPixels(level.width)) * 4;
+        spans.push_back({pixels, level.row(), pitch, level.rows(), size_t(offset)});
+        size = offset + pitch * uint64_t(level.rows());
+        return Uint32(offset);
+    }
     Uint32 rgba(const uint8_t *pixels, size_t length, Uint32 width, Uint32 height) {
         const auto offset = (size + 511) & ~uint64_t(511);
         const size_t pitch = size_t(rowPixels(width)) * 4;
@@ -1945,9 +1953,26 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     asset->lashSkin = prepared.lashSkin;
     asset->lashLids = prepared.lashLids;
     const auto &color = prepared.color, &normal = prepared.normal;
+    // Resolve capabilities on the loader lane. Only a device without a required
+    // sampling format needs CPU expansion and GPU mip generation.
+    auto supports = [&](SDL_GPUTextureFormat f) {
+        return SDL_GPUTextureSupportsFormat(gpu, f, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    };
+    const bool linearBC = supports(SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM);
+    const bool colorBC = supports(SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB);
+    std::vector<std::vector<uint8_t>> expanded;
     uint64_t total = source.vertices.bytes + source.indices.bytes + source.matrices.bytes;
-    for (const auto &img : source.images)
+    for (size_t i = 0; i < source.images.size(); ++i) {
+        auto &img = source.images[i];
+        if (img.needsExpansion((!color[i] || colorBC) && (!normal[i] || linearBC))) {
+            if (total + uint64_t(img.width) * img.height * 4 > 512ull * 1024 * 1024) {
+                message = "Actores demasiado grandes";
+                return false;
+            }
+            img = img.expanded(expanded.emplace_back());
+        }
         total += img.size();
+    }
     if (total > 512ull * 1024 * 1024 || total > UINT32_MAX) {
         message = "Actores demasiado grandes";
         return false;
@@ -1985,8 +2010,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
         auto &dst = asset->images[i];
-        for (Uint32 size = std::max(img.width, img.height); size > 1; size >>= 1)
-            ++dst.levels;
+        dst.levels = img.mipLevels();
         SDL_GPUTextureCreateInfo t{};
         t.type = SDL_GPU_TEXTURETYPE_2D;
         t.width = img.width;
@@ -1994,15 +2018,16 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         t.layer_count_or_depth = 1;
         t.num_levels = dst.levels;
         t.sample_count = SDL_GPU_SAMPLECOUNT_1;
-        t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        t.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        if (!img.bc7) t.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
         if (color[i]) {
-            t.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+            t.format = img.bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
             dst.srgb = SDL_CreateGPUTexture(gpu, &t);
             if (!dst.srgb)
                 return fail();
         }
         if (normal[i]) {
-            t.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+            t.format = img.bc7 ? SDL_GPU_TEXTUREFORMAT_BC7_RGBA_UNORM : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
             dst.linear = SDL_CreateGPUTexture(gpu, &t);
             if (!dst.linear)
                 return fail();
@@ -2018,8 +2043,18 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
     std::vector<Uint32> imageOffsets;
     if (cancelled)
         return false;
-    for (const auto &img : source.images)
-        imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
+    for (const auto &img : source.images) {
+        if (!img.bc7) {
+            imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
+            continue;
+        }
+        const uint8_t *data = img.pixels;
+        for (wild::texture::Level level{img.width, img.height};; level = level.next()) {
+            imageOffsets.push_back(upload.bc7(data, level));
+            data += level.bytes();
+            if (level.last()) break;
+        }
+    }
     auto *transfer = upload.stage(gpu, &actorUpload);
     if (!transfer)
         return fail();
@@ -2066,27 +2101,33 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         }
     }
 #endif
+    const bool physicalBlocks = wild::texture::physicalBlockExtent(gpu);
+    size_t cursor = 0;
     for (size_t i = 0; i < source.images.size(); ++i) {
         const auto &img = source.images[i];
         const auto &gpuImage = asset->images[i];
-        SDL_GPUTextureTransferInfo src{};
-        src.transfer_buffer = transfer;
-        src.offset = imageOffsets[i];
-        src.pixels_per_row = UploadLayout::rowPixels(img.width);
-        src.rows_per_layer = img.height;
-        for (SDL_GPUTexture *tex : {gpuImage.srgb, gpuImage.linear})
-            if (tex) {
-                SDL_GPUTextureRegion dst{};
-                dst.texture = tex;
-                dst.w = img.width;
-                dst.h = img.height;
-                dst.d = 1;
-                SDL_UploadToGPUTexture(copy, &src, &dst, false);
-            }
+        wild::texture::Level level{img.width, img.height};
+        for (Uint32 mip = 0; mip < (img.bc7 ? gpuImage.levels : 1u); ++mip, level = level.next()) {
+            SDL_GPUTextureTransferInfo src{};
+            src.transfer_buffer = transfer;
+            src.offset = imageOffsets[cursor++];
+            src.pixels_per_row = UploadLayout::rowPixels(level.width);
+            src.rows_per_layer = img.bc7 ? level.rows() * 4 : level.height;
+            for (SDL_GPUTexture *tex : {gpuImage.srgb, gpuImage.linear})
+                if (tex) {
+                    SDL_GPUTextureRegion dst{};
+                    dst.texture = tex;
+                    dst.mip_level = mip;
+                    dst.w = wild::texture::copyExtent(level.width, img.bc7 && physicalBlocks);
+                    dst.h = wild::texture::copyExtent(level.height, img.bc7 && physicalBlocks);
+                    dst.d = 1;
+                    SDL_UploadToGPUTexture(copy, &src, &dst, false);
+                }
+        }
     }
     SDL_EndGPUCopyPass(copy);
-    for (const auto &img : asset->images)
-        if (img.levels > 1) {
+    for (size_t i = 0; i < asset->images.size(); ++i)
+        if (const auto &img = asset->images[i]; img.levels > 1 && !source.images[i].bc7) {
             if (img.srgb)
                 SDL_GenerateMipmapsForGPUTexture(cmd, img.srgb);
             if (img.linear)

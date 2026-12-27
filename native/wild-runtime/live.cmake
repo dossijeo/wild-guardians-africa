@@ -86,9 +86,16 @@ wild_scene_resources(defense convert-defense
     wall_hit_reinforced_adobe.wav wall_collapse_full.wav npc_hit.wav npc_fall.wav beast_hit_character.wav game_farmer_hurt.wav
     ui_buy.wav farm_crop_to_crate.wav eco_crop_sold.wav farm_crate_move.wav farm_watering_can.wav farm_water_soil.wav farm_sow.wav farm_seeds_drop.wav
     farm_harvest_pick.wav farm_plant_pull.wav eco_item_pickup.wav)
+add_custom_target(wild-bcdec-license
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/licenses"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bcdec/LICENSE.txt"
+          "${WILD_RUNTIME_DIR}/licenses/bcdec.txt" VERBATIM)
 wild_scene_resources(world/actors convert-actors olderMale.wga olderFemale.wga youngMale.wga youngFemale.wga
    warthog.wga lion.wga buffalo.wga rhino.wga hyena.wga guardian.wga)
+add_dependencies(convert-actors wild-bcdec-license)
 if(BUILD_TESTING)
+  add_test(NAME wild-block-texture-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/block-texture-test.cjs")
   if(WILD_SESSION_THREAD_CLOCK)
     add_executable(wild-production-clock-test EXCLUDE_FROM_ALL session-production-clock-test.cpp defense-sound.cpp water-sound.cpp)
     target_include_directories(wild-production-clock-test PRIVATE "${WILD_JSON_DIR}")

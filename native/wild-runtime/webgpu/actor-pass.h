@@ -125,22 +125,43 @@ class ActorPass {
         }
         return off == s.bytes;
     }
-    bool texture(Image &out, const ActorImage &i, bool srgb) {
+    bool texture(Image &out, ActorImage i, bool srgb, bool supportsBC) {
         if (!i.pixels || !i.width || !i.height || i.width > 4096 || i.height > 4096)
             return false;
-        out.tex = resources::texture(
-            device_, srgb ? WGPUTextureFormat_RGBA8UnormSrgb : WGPUTextureFormat_RGBA8Unorm, i.width,
-            i.height, WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst);
+        std::vector<uint8_t> scratch;
+        if (i.needsExpansion(supportsBC))
+            i = i.expanded(scratch);
+        const unsigned levels = i.bc7 ? i.mipLevels() : 1;
+        WGPUTextureFormat fmt = srgb ? WGPUTextureFormat_RGBA8UnormSrgb : WGPUTextureFormat_RGBA8Unorm;
+        if (i.bc7)
+            fmt = srgb ? WGPUTextureFormat_BC7RGBAUnormSrgb : WGPUTextureFormat_BC7RGBAUnorm;
+        out.tex = resources::texture(device_, fmt, i.width, i.height,
+                                     WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
         if (!out.tex || !(out.view = wgpuTextureCreateView(out.tex, nullptr)))
             return false;
         WGPUImageCopyTexture dst{};
         dst.texture = out.tex;
         dst.aspect = WGPUTextureAspect_All;
         WGPUTextureDataLayout layout{};
-        layout.bytesPerRow = i.width * 4;
-        layout.rowsPerImage = i.height;
-        WGPUExtent3D size{i.width, i.height, 1};
-        wgpuQueueWriteTexture(queue_, &dst, i.pixels, i.size(), &layout, &size);
+        wild::texture::Level level{i.width, i.height};
+        if (i.bc7) {
+            auto *data = i.pixels;
+            for (unsigned mip = 0; mip < levels; ++mip, level = level.next()) {
+                dst.mipLevel = mip;
+                layout.bytesPerRow = uint32_t(level.row());
+                layout.rowsPerImage = level.rows();
+                // WebGPU copies use the physical block extent, including 2x2 and 1x1.
+                WGPUExtent3D size{(level.width + 3u) & ~3u, level.rows() * 4, 1};
+                wgpuQueueWriteTexture(queue_, &dst, data, level.bytes(), &layout, &size);
+                data += level.bytes();
+            }
+        } else {
+            layout.bytesPerRow = i.width * 4;
+            layout.rowsPerImage = i.height;
+            WGPUExtent3D size{i.width, i.height, 1};
+            wgpuQueueWriteTexture(queue_, &dst, i.pixels,
+                                  size_t(i.width) * i.height * 4, &layout, &size);
+        }
         return true;
     }
     bool prepareLive(const std::vector<float> &bones) {
@@ -453,7 +474,7 @@ class ActorPass {
                 if (mat.alpha < 0 || mat.alpha > 2)
                     return false;
                 for (int idx : {mat.albedo, mat.normal, mat.metallicRoughness})
-                    if (idx < -1 || idx >= int(u.images.size()))
+                    if (idx < 0 || idx >= int(u.images.size()))
                         return false;
             }
             for (unsigned pipe = 0; pipe < 2; pipe++) {
@@ -485,20 +506,19 @@ class ActorPass {
                 }
                 m->faceMaterials.resize(p.materials.size());
             }
-            static const uint8_t white[4] = {255, 255, 255, 255}, flat[4] = {128, 128, 255, 255};
-            ActorImage fallbackWhite{1, 1, white}, fallbackFlat{1, 1, flat};
+            // Preparation has already bound the shared identity maps.
+            const bool supportsBC = wgpuDeviceHasFeature(device_, WGPUFeatureName_TextureCompressionBC);
             m->materialGroups.resize(p.materials.size());
-            m->images.resize((u.images.size() + 2) * 2);
+            m->images.resize(u.images.size() * 2);
             for (size_t n = 0; n < p.materials.size(); n++) {
                 const auto &a = p.materials[n];
                 int refs[3] = {a.albedo, a.normal, a.metallicRoughness};
                 size_t imageIndex[3]{};
                 for (unsigned k = 0; k < 3; k++) {
-                    size_t index = refs[k] >= 0 ? size_t(refs[k]) : u.images.size() + (k == 1 ? 1 : 0);
+                    const size_t index = size_t(refs[k]);
                     imageIndex[k] = index * 2 + (k == 0 ? 1 : 0);
-                    const ActorImage &src =
-                        refs[k] >= 0 ? u.images[index] : (k == 1 ? fallbackFlat : fallbackWhite);
-                    if (!m->images[imageIndex[k]].view && !texture(m->images[imageIndex[k]], src, k == 0))
+                    Image &image = m->images[imageIndex[k]];
+                    if (!image.view && !texture(image, u.images[index], k == 0, supportsBC))
                         return false;
                 }
                 for (unsigned pipe = 0; pipe < 2; pipe++) {

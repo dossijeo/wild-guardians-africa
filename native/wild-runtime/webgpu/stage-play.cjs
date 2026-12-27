@@ -102,6 +102,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
     files.set(name, p)
   }
   add('index.html', g, 'play.html');
+  add('licenses/bcdec.txt', path.resolve(__dirname, '../third_party/bcdec'), 'LICENSE.txt');
   for (const n of graphicsNames) add(n, g, n);
   for (const n of musicFiles(g)) add(n, g, n);
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))

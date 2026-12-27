@@ -38,7 +38,8 @@ async function play() {
   announce('loading', tr('Preparando…', 'Getting ready…'));
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw Error(tr('Se necesita WebGPU.', 'WebGPU is required.'));
-  const device = await adapter.requestDevice();
+  const requiredFeatures = adapter.features.has('texture-compression-bc') ? ['texture-compression-bc'] : [];
+  const device = await adapter.requestDevice({requiredFeatures});
   const module = await createWildGpu({preinitializedWebGPUDevice: device});
   const bgra = navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm';
   const store = campaignStore();

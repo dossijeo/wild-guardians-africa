@@ -1,0 +1,11 @@
+# Texturas del renderizador
+
+## Personajes
+
+La tabla textures de WGA1 acepta dos representaciones. Sin format o con rgba8 contiene el nivel base RGBA8. Con bc7 conserva una cadena completa de bloques de 16 bytes, de mayor a menor resolución, sin relleno entre niveles. La vista del material decide entre sRGB para color y lineal para datos. Tanto el lector JS como C++ comprueban dimensiones, tamaño de la cadena y límites del archivo.
+
+El conversor identifica el mapa por el SHA-256 de la imagen fuente y su función en el material. Para los KTX2 nativos verifica la suma del manifiesto, el formato, las dimensiones y la tabla de niveles. Extrae directamente los bloques. Cuando falta un mapa alineado, el codificador de tools/encode-native-texture.mjs lo produce durante la construcción. El banco facial WGF se debe regenerar con el nuevo WGA. Ambos destinos utilizan el mismo banco de personajes.
+
+SDL comprueba el soporte de muestreo de cada formato en el dispositivo. Para los bloques usa una textura de solo muestreo y sube los niveles en el mismo envío que la geometría. Las huellas de D3D12 se alinean a bloques enteros incluso para los últimos niveles. Véase [SDL 15348](https://github.com/libsdl-org/SDL/issues/15348). WebGPU solicita texture-compression-bc cuando el adaptador lo ofrece. La página de diagnóstico con #rgba permite ensayar la alternativa y verify.cjs la activa con WILD_TEST_RGBA=1.
+
+En dispositivos sin soporte se reconstruye el nivel base con [bcdec](https://github.com/iOrange/bcdec/tree/80859ed3b7afb1c527a2a99d70c61457bea72d0c), bajo MIT. La copia local solo normaliza espacios al final de línea. La licencia se distribuye en licenses/bcdec.txt. Los ajustes de los rostros que necesitan muestras en CPU leen únicamente el bloque de cada coordenada.

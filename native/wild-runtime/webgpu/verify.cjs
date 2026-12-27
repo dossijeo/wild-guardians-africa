@@ -1249,7 +1249,8 @@ async function run() {
       errors.push(e.message);
       console.error(e);
     });
-    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html' +
+                    (process.env.WILD_TEST_RGBA === '1' ? '#rgba' : ''));
     const result = page.locator('output[data-status]');
     await result.waitFor();
     console.log('graphics', await result.textContent());

@@ -35,6 +35,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);
+  assert.match(fs.readFileSync(path.join(out, 'licenses/bcdec.txt'), 'utf8'), /Sergii Kudlai/);
   assert.equal(fs.readdirSync(path.join(out, 'effects')).length, 31);
   assert(fs.existsSync(path.join(out, 'effects/farm_sow.wav')));
   assert(fs.existsSync(path.join(out, 'effects/spirit_power_activate.wav')));

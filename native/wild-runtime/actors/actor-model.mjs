@@ -60,7 +60,15 @@ export function openActorModel(bytes) {
   for (const t of textures) {
     const w = uint(t.width, 4096, 'invalid texture width'),
       h = uint(t.height, 4096, 'invalid texture height');
-    if (!w || !h || t.length !== w * h * 4) fail('invalid texture size');
+    let size = w * h * 4;
+    if (t.format === 'bc7') {
+      size = 0;
+      for (let x = w, y = h; ; x = Math.max(1, x >> 1), y = Math.max(1, y >> 1)) {
+        size += Math.ceil(x / 4) * Math.ceil(y / 4) * 16;
+        if (x <= 1 && y <= 1) break;
+      }
+    } else if (t.format !== undefined && t.format !== 'rgba8') fail('invalid texture format');
+    if (!w || !h || t.length !== size) fail('invalid texture size');
     region(t.offset, t.length, 'invalid texture range');
   }
   const materials = table(doc.materials, 1024, 'invalid materials');

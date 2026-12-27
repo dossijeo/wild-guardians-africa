@@ -1486,7 +1486,7 @@ static void earTest(const ActorPackage &data, ActorUpload &source) {
                   "Outside ear seam");
             check(v[6] >= 0 && v[6] < 1 && v[7] >= 0 && v[7] < 1, "Ear atlas bounds");
             if (std::abs(v[0]) > .221f)
-                check(im.pixels[(size_t(v[7] * 2048) * 2048 + size_t(v[6] * 2048)) * 4] > 75,
+                check(im.rgb(Uint32(v[6] * 2048), Uint32(v[7] * 2048))[0] > 75,
                       "Hair on helix");
         }
     }

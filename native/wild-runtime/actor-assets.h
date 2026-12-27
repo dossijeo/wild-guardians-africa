@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <json.hpp>
 #include "guardian-rig.h"
+#include "block-texture.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-bank.h"
 #endif
@@ -30,7 +31,34 @@ struct ActorMaterial {
 struct ActorImage {
     Uint32 width = 0, height = 0;
     const uint8_t *pixels = nullptr;
-    size_t size() const { return size_t(width) * height * 4; }
+    bool bc7 = false;
+    Uint32 mipLevels() const {
+        Uint32 count = 1;
+        for (auto size = std::max(width, height); size > 1; size >>= 1)
+            ++count;
+        return count;
+    }
+    bool needsExpansion(bool supported) const {
+        return bc7 && (!supported || width % 4 || height % 4);
+    }
+    // The returned view borrows either the package or the caller's scratch.
+    // SDL stages a batch. WebGPU can discard scratch after each queue write.
+    ActorImage expanded(std::vector<uint8_t> &scratch) const {
+        scratch = wild::texture::expand(pixels, {width, height});
+        return {width, height, scratch.data()};
+    }
+    std::array<uint8_t, 3> rgb(Uint32 x, Uint32 y) const {
+        std::array<uint8_t, 3> value{};
+        if (!pixels || x >= width || y >= height) throw std::out_of_range("Actor texel");
+        if (bc7)
+            wild::texture::sample(pixels, {width, height}, x, y, value.data());
+        else
+            std::memcpy(value.data(), pixels + (size_t(y) * width + x) * 4, 3);
+        return value;
+    }
+    size_t size() const {
+        return bc7 ? wild::texture::Level{width, height}.chain() : size_t(width) * height * 4;
+    }
 };
 struct ActorMesh {
     std::string name, channel, attachment;
@@ -127,8 +155,10 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
             image.width = item.at("width").get<Uint32>();
             image.height = item.at("height").get<Uint32>();
             uint64_t len = item.at("length").get<uint64_t>();
-            if (!image.width || !image.height || image.width > 4096 || image.height > 4096 ||
-                len != uint64_t(image.width) * image.height * 4)
+            auto format = item.value("format", std::string("rgba8"));
+            image.bc7 = format == "bc7";
+            if ((!image.bc7 && format != "rgba8") || !image.width || !image.height ||
+                image.width > 4096 || image.height > 4096 || len != image.size())
                 throw std::runtime_error("Textura WGA inválida");
             const auto *data = region(item.at("offset").get<uint64_t>(), len);
             image.pixels = data;
