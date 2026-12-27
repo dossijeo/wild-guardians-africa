@@ -340,7 +340,15 @@ inline void followWork(WorldActor &p, float effort) noexcept {
         const float sow=beat(look,.34f,.98f,1.32f,2.02f);
         const float smooth=beat(t,1.47f,1.92f,2.59f,3.14f);
         const float reach=beat(t,3.14f,3.54f,3.59f,3.8f);
-        p.gazeY=-ground*beat(look,.12f,.46f,3.38f,4.22f)*(.92f+.08f*sow);
+        // The field projects the first .60 s to Dig after this cue. Settle
+        // before the blade arrives at .30 s, then follow the sowing hand.
+        float focus=beat(look,.06f,.30f,3.54f,4.12f)*(.92f+.08f*sow);
+        if (t>3.54f) {
+            // End on the same eye position as the first Water frame.
+            const float hold=beat(lead,-.12f,.28f,3.06f,3.46f)*.91f;
+            focus=hold+(.92f-hold)*reach;
+        }
+        p.gazeY=-ground*focus;
         p.gazeX=-.18f*sow+.09f*smooth-.24f*reach;
         p.smile=.15f*beat(t,1.28f,1.71f,2.04f,2.47f)-.09f*reach;
     } else if (p.clip=="water") {

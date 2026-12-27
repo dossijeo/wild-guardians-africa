@@ -147,6 +147,48 @@ inline bool workElbow(float *m, const Arm &arm, bool right) {
     std::memcpy(m, upper, sizeof upper);
     return true;
 }
+// The right palm braces the rise. Guide the free arm outside the bent knee
+// as one rigid chain. The young man also touches down on the left at 28.
+inline void balanceRise(float *row, const Fit &fit, unsigned k) {
+    const unsigned start = fit.model == "youngMale" ? 28 : 21;
+    if (k <= start || k >= 96)
+        return;
+    auto ease = [k](float a, float b) {
+        float t = std::clamp((float(k) - a) / (b - a), 0.f, 1.f);
+        return t * t * (3.f - 2.f * t);
+    };
+    auto steer = [](float *m, int count, V pivot, V from, V to) {
+        for (int j = 0; j < count; ++j)
+            if (!swing(m + 16 * j, pivot, pivot, from, to))
+                return;
+    };
+    auto m = row + 9 * 16;
+    const V pivot = point(m, fit.left.shoulder);
+    V direction = point(m + 32, fit.left.wrist) - pivot;
+    const float span = std::sqrt(dot(direction, direction));
+    if (!(span > .01f))
+        return;
+    direction = direction * (1.f / span);
+    V goal{.91f, .16f, .37f};
+    goal = goal + (V{.82f, -.37f, .35f} - goal) * ease(31, 45);
+    goal = goal + (V{.89f, .01f, .5f} - goal) * ease(45, 59);
+    goal = goal + (V{.5f, -.51f, .79f} - goal) * ease(58, 66);
+    goal = goal + (V{.50f, -.88f, .04f} - goal) * ease(65, 79);
+    const float reach = ease(float(start), 32) * ease(96, 89);
+    steer(m, 4, pivot, direction, direction + (goal - direction) * reach);
+
+    // Uncurl the wrists only after the load has left that hand.
+    for (int side : {0, 1}) {
+        const float amount = .82f * ease(side ? 65 : 60, 76) * ease(96, 87);
+        if (!amount)
+            continue;
+        const auto &arm = side ? fit.right : fit.left;
+        auto palm = row + (side ? 16 : 11) * 16;
+        const V along = arm.wrist - arm.elbow;
+        const V a = axis(palm, along), b = axis(palm - 16, along);
+        steer(palm, 2, point(palm, arm.wrist), a, a + (b - a) * amount);
+    }
+}
 // Three clips need a finger correction. Plant uses the same upload scratch.
 // Only replace the upload view. The authored data and any dynamic pose
 // stay intact, and no new rows are sent to the renderer.
@@ -172,7 +214,7 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
             c.bones[17] != "mixamorigRightHandMiddle4" || !slice.data ||
             slice.length != c.frames * stride * sizeof(float))
             continue;
-        if (c.name == "Plant" &&
+        if ((c.name == "Plant" || c.name == "Worker_GetUp") &&
             (c.bones[9] != "mixamorigLeftArm" || c.bones[10] != "mixamorigLeftForeArm" ||
              c.bones[14] != "mixamorigRightArm" || c.bones[15] != "mixamorigRightForeArm"))
             continue;
@@ -202,6 +244,8 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
             }
             followPalm(pose + 11 * 16);
             followPalm(pose + 16 * 16);
+            if (clip.name == "Worker_GetUp")
+                balanceRise(pose, *fit, k);
         }
         // Publish only after both arms pass every frame. Later clips own independent ranges.
         if (valid)

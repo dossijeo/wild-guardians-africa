@@ -526,7 +526,11 @@ int main() {
             check(p[0].load.field && p[0].gazeY<-.2f && !p[0].mouth,"Seed focus");
             partialStep(now+.05,3.54,1);
             check(p[0].gazeX<-.2f && p[0].time==3.54f,"Can anticipation");
+            partialStep(now+.06,3.8,1);
+            const float atCan=p[0].gazeY;
             row[2]="water";
+            partialStep(now+.07,0.,1);
+            check(atCan<-.1f && std::abs(atCan-p[0].gazeY)<1.e-5f,"Crop gaze jumped at handoff");
             partialStep(now+.1,.57,1);
             check(p[0].gazeX<-.15f && p[0].gazeY<-.18f && !p[0].mouth,"Lost pour");
             partialStep(now+.12,1.85,1);
@@ -579,6 +583,33 @@ int main() {
             partialStep(now+.6,.04,0);
             check(!world.actors()[0].gazeY,"Late alarm replayed previous work");
         }
+        // An unseen marker must neither cut a conversation nor consume
+        // the next glance. An eligible repair still wins over an arrival.
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,0,.2,0}),
+                                 J::array({"worker-2","youngFemale","idle",4,3,0,.2,0})});
+        grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",790.}};
+        sample(790.55);
+        check(world.actors()[0].lift>0,"No greeting before notice");
+        grow["village"]=J::array({J::array({"arrival",40,40,0,.65}),J::array({"repair",2,1,0,.65})});
+        sample(790.6);
+        check(world.actors()[0].lift>0,"Unseen notice interrupted conversation");
+        grow["village"]=J::array({J::array({"arrival",2,5,0,.65}),J::array({"repair",2,5,0,.65})});
+        sample(790.7);
+        const auto turn=world.actors()[0].glance;
+        check(turn>.5f,"Cut greeting on repair");
+        grow.erase("village");
+        sample(790.81);
+        check(std::abs(world.actors()[0].glance-.5f*turn)<.005f,"Did not settle toward repair");
+        sample(791.09);
+        check(world.actors()[0].gazeY<-.3f && !world.actors()[1].lift,"Visible repair lost priority");
+        sample(791.85);
+        check(!world.actors()[1].lift && !world.actors()[1].glance,"Replayed reply after repair");
+        grow.erase("exchange");
+        grow["village"]=J::array({J::array({"repair",40,40,0,.65}),J::array({"bless",2,5,0,.65})});
+        sample(795.);
+        grow.erase("village");
+        sample(795.37);
+        check(world.actors()[0].gazeY>0 && !world.actors()[1].lift,"Distant repair hid blessing");
         // Three simultaneous village cues and two tied observers.
         grow["actors"]=J::array({J::array({"worker-2","youngFemale","idle",2,3,0,.2,0}),
                                  J::array({"worker-1","olderMale","idle",2,3,0,.2,0})});

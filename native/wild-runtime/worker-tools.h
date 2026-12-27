@@ -165,7 +165,8 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
     pos = point(mesh.bind.data(), pos);
     bool right = pos.x < 0;
     const auto &c = cut[right];
-    if (std::abs(pos.x) <= .05f || pos.y <= .60f || pos.y >= c.top + .085f)
+    const bool leftFold = cut == cuffs && !right;
+    if (std::abs(pos.x) <= .05f || pos.y <= .60f || pos.y >= (leftFold ? .90f : c.top + .085f))
         return;
     float w[4];
     std::memcpy(w, p + 40, sizeof w);
@@ -191,12 +192,19 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
                    ramp((c.top + .085f - pos.y) / .085f);
     // The upper edge of the young farmer's left sleeve meets her sash.
     // Transfer only the outer fold. Keep the shared underarm seam soft.
-    if (cut == cuffs && !right && upper >= 0) {
+    float shoulder = 0;
+    if (leftFold && upper >= 0) {
         const float fold = ramp((pos.x - .10f) / .08f) * ramp((pos.y - .70f) / .13f) *
                            ramp((.875f - pos.y) / .05f) * ramp(proximity / .26f);
         amount += (1 - amount) * fold;
+        // The diagonal seam above the elbow follows the upper arm only.
+        // Taper before the sash and leave the back panel on the torso.
+        float front = ramp((pos.z - .035f) / .046f) * ramp((.139f - pos.z) / .019f);
+        float seam = ramp((pos.x - .099f + .18f * (pos.y - .82f)) / .061f);
+        float span = ramp((pos.y - .757f) / .045f) * ramp((.90f - pos.y) / .056f);
+        shoulder = .975f * front * seam * span * ramp(proximity / .19f);
     }
-    if (!amount)
+    if (!amount && !shoulder)
         return;
     float move = 0;
     for (int k = 0; k < 4; ++k) {
@@ -204,6 +212,11 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
         float delta = w[k] * amount;
         w[k] -= delta;
         move += delta;
+        if (shoulder) {
+            float lift = w[k] * shoulder;
+            w[k] -= lift;
+            w[upper] += lift;
+        }
     }
     const auto &a = right ? fit.right : fit.left;
     float share = fore < 0 ? 0 : upper < 0 ? 1 : ramp((a.elbow.y + .045f - pos.y) / .102f);

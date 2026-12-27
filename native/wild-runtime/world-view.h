@@ -502,7 +502,7 @@ class WorldView {
                                           ? hiringReading->text : noInstruction);
         const auto goal = live.guideTarget();
         const bool hidden = reveal.moving() || card.active || controls.bloqueaReloj() || controls.guideTool().empty();
-        if (travel.update(goal ? goal->sequence : 0, hidden, dt)) {
+        if (travel.update(goal ? goal->sequence : 0, hidden, dt, card.graphics.reduced)) {
             controls.focusCenter(float(goal->x), float(goal->z), false);
             if (SDL_getenv("WG_FRAME_TRACE"))
                 SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
@@ -516,22 +516,21 @@ class WorldView {
         tutorial.panel().resize(w, h, controls.playbackLeft());
         const auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
-                                  card.graphics.reduced ? 0.f : elapsed);
+                                  travel.seconds());
         if (goal && !hidden) {
-            const auto flight = travel.pose(*goal, camera, w, h, guide, elapsed, card.graphics.reduced,
+            const auto flight = travel.pose(*goal, camera, w, h, guide,
                                             [&](float x, float z) { return frame->heightAt(x, z); });
             renderer.tutorialFlight(flight);
-            travel.marker(overlay, flight, camera, w, h, frame->heightAt(flight.targetX, flight.targetZ),
-                          card.graphics.reduced);
+            travel.marker(overlay, flight, camera, w, h, frame->heightAt(flight.targetX, flight.targetZ));
         }
         renderer.effects(overlay);
         if (narrator && showReading() && !card.graphics.reduced) {
             if (const auto *bank = renderer.tutorialGestures())
-                if (auto sample = narrator->gesture(*bank, elapsed, false))
+                if (auto sample = narrator->gesture(*bank, travel.seconds(), false))
                     renderer.tutorialGesture(*sample);
 #ifdef WILD_GUARDIAN_FACE_BANK
             if (const auto *unit = renderer.tutorialFaceUnit())
-                if (auto sample = narrator->face(*unit, elapsed, false))
+                if (auto sample = narrator->face(*unit, travel.seconds(), false))
                     renderer.tutorialFace(*sample);
 #endif
         }

@@ -59,6 +59,16 @@ int main(int argc, char **argv) {
         const auto cue = m.sample("ES_02", "es", 6.42, 6.42, true, false);
         check(cue && cue->gestureWeight > 0, "missing spoken gesture");
         std::vector<float> composed, expected, pointing;
+        wild::GuideFlight launch{0, 1, 0, 0, 2.4f, 6.42f, 0, 2, 0, 3};
+        check(wild::guidePalette(expected, *idle, p.pointing.get(), &file, &*cue, launch.time, nullptr) &&
+                  wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch) &&
+                  composed == expected, "speech popped on takeoff");
+        launch.weight = .5f;
+        file.sample(expected, launch.time, cue->clip, cue->gestureTime, cue->gestureWeight, false, true,
+                    cue->explanation, cue->phrase, .5f);
+        p.pointing->point(expected.data(), wild::guideAim<GuardianRig::Vec>(launch), .5f, true);
+        check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch) &&
+                  composed == expected, "partial aim lost speech");
         for (float x : {-2.f, -.01f, 0.f, .01f, 2.f}) {
             wild::GuideFlight flight{0, 1, 0, 0, 2.4f, 6.42f, 1, x, 0, 3};
             check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &flight),

@@ -34,10 +34,19 @@ inline void focusCamera(WorldCamera &cam, float fromX, float fromZ, float tx, fl
 struct GuideTravel {
     std::uint64_t sequence = 0;
     float age = 0;
+    // The pose clock runs for the session, even while the portrait is hidden.
+    // Only the trajectory and marker restart when a new target is selected.
+    float elapsed = 0;
+    bool reduced = false;
+
+    float seconds() const { return reduced ? 0.f : elapsed; }
 
     // Hiding the HUD suspends the current target. Losing it ends this trip.
-    bool update(std::uint64_t target, bool hidden, float dt) {
-        if (!target) { *this = {}; return false; }
+    bool update(std::uint64_t target, bool hidden, float dt, bool reduceMotion = false) {
+        reduced = reduceMotion;
+        dt = std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
+        elapsed += dt;
+        if (!target) { sequence = 0; age = 0; return false; }
         if (hidden) return false;
         const bool start = sequence != target;
         if (start) { sequence = target; age = 0; }
@@ -46,12 +55,12 @@ struct GuideTravel {
     }
     template<class Target, class Rect, class Height>
     GuideFlight pose(const Target &target, const WorldCamera &cam, int w, int h, const Rect &origin,
-                     float elapsed, bool reduced, Height ground) const {
+                     Height ground) const {
         return guideFlight(float(target.x), float(target.y), float(target.z), cam, w, h, origin,
-                           age, elapsed, reduced, ground);
+                           age, seconds(), reduced, ground);
     }
     void marker(std::vector<WorldEffect> &out, const GuideFlight &flight, const WorldCamera &cam,
-                int w, int h, float ground, bool reduced) const {
+                int w, int h, float ground) const {
         if (projectGuide(flight.targetX, ground, flight.targetZ, cam, w, h))
             out.push_back({"tutorial", flight.targetX, flight.targetY, flight.targetZ, .36f,
                            reduced ? 0.f : age});

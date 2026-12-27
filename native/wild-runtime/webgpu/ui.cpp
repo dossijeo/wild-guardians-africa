@@ -212,9 +212,8 @@ struct Screen {
     wild::webgpu::DefensePass defense;
     wild::webgpu::VortexPass vortex;
     TutorialPanelRect guideViewport;
-    double guideStart = -1, flightLast = 0;
+    double guideLast = -1;
     wild::render::GuideTravel travel;
-    float guideTime = 0;
     float cameraDistance = 38;
 #ifdef WILD_WEB_PROBE
     unsigned beamVertices = 0;
@@ -293,8 +292,7 @@ struct Screen {
             actors.actions.preview(guideEffects, [this](float x, float z) { return heightAt(x, z); });
         if (site) {
             const auto &f = *actors.flight;
-            travel.marker(guideEffects, f, drawnCamera, width, height, heightAt(f.targetX, f.targetZ),
-                          actors.reducedMotion());
+            travel.marker(guideEffects, f, drawnCamera, width, height, heightAt(f.targetX, f.targetZ));
         }
         const auto &effects = site || targeting ? guideEffects : actors.effects();
         if (!effects.empty() || defense.count() || !actors.markers().empty()) {
@@ -485,7 +483,7 @@ struct Screen {
         }
         if (vp && scene && skyReady &&
             (!actors.prepare(*scene, [&](float x, float z) { return heightAt(x, z); },
-                             current.items(), guideViewport.w > 0, guideTime) || !prepareDefense()))
+                             current.items(), guideViewport.w > 0, travel.seconds()) || !prepareDefense()))
             return false;
         WGPUSurfaceTexture next{};
         wgpuSurfaceGetCurrentTexture(surface, &next);
@@ -999,9 +997,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const bool hidden = screen->reveal.moving() || actors.summoned() || width < 320 || height < 240 ||
                             (screen->player && actors.actions.modal());
         const double now = emscripten_get_now();
-        const float delta = float((now - screen->flightLast) * .001);
-        screen->flightLast = now;
-        travel.update(goal ? goal->sequence : 0, hidden, delta);
+        const float delta = screen->guideLast < 0 ? 0.f : float((now - screen->guideLast) * .001);
+        screen->guideLast = now;
+        travel.update(goal ? goal->sequence : 0, hidden, delta, actors.reducedMotion());
         if (goal && !hidden) {
             const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
             if (screen->manualSequence != goal->sequence) {
@@ -1010,7 +1008,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 if (!wild::liftCamera(cam, ground)) return 0;
             }
             actors.flight = travel.pose(*goal, cam, width, height, actors.tutorial.origin(width, height),
-                                        travel.age, actors.reducedMotion(), ground);
+                                        ground);
         }
         if (screen->reveal.moving())
             cam = worldRevealCamera(cam, screen->reveal.progress());
@@ -1034,13 +1032,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     }
     screen->actors.played(voiceSeconds);
     screen->guideViewport = screen->actors.tutorial.draw(ui, width, height, money);
-    if (screen->guideViewport.w > 0) {
-        const auto now = emscripten_get_now();
-        if (screen->guideStart < 0)
-            screen->guideStart = now;
-        screen->guideTime = float((now - screen->guideStart) * .001);
-    } else
-        screen->guideStart = -1;
     if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
                         screen->terrainReady ? vp : nullptr)) return 0;
     screen->drawnWidth = width;

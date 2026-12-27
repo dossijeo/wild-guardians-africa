@@ -95,18 +95,30 @@ class VillageScene {
         if (castLook) nextGlance = started + 3.5;
         // A neighbour can notice an arrival or a completed job, never the request.
         // Keep the point after the flecks expire so the head can settle naturally.
+        auto neighbour = [](const WorldActor &a, float dx, float dz, float d) {
+            return d > .64f && d < 25.f && dx*std::sin(a.yaw)+dz*std::cos(a.yaw) < 0;
+        };
         bool localLook = false;
         if (gesture.is_null() && !h.raid && !h.hiring && !h.paused && h.speed<5 &&
             elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
             for (const auto &row : j.at("village")) {
-                if (row.at(0) != "arrival" && row.at(0) != "repair" && row.at(0) != "bless") continue;
+                const auto &key = row.at(0).get_ref<const std::string &>();
+                if (key != "arrival" && key != "repair" && key != "bless") continue;
                 const double delay = row.at(3);
                 if (delay < 0 || delay >= .25) continue;
                 using namespace wild::acting;
-                const auto kind = row.at(0)=="repair" ? Notice::repair :
-                                  row.at(0)=="bless" ? Notice::blessing : Notice::arrival;
+                const auto kind = key=="repair" ? Notice::repair :
+                                  key=="bless" ? Notice::blessing : Notice::arrival;
                 const float x=row.at(1), z=row.at(2);
                 if (localLook && !preferNotice(kind,elapsed-delay,x,z,noticed,noticedAt,noticedX,noticedZ))
+                    continue;
+                // Only a visible notice can interrupt an exchange or
+                // reserve the cooldown. Skip candidates behind all workers.
+                if (std::none_of(after.begin(), after.end(), [&](const WorldActor &a) {
+                        if (a.clip != "idle" || !worker(a)) return false;
+                        const float dx=a.x-x, dz=a.z-z;
+                        return neighbour(a, dx, dz, dx*dx+dz*dz);
+                    }))
                     continue;
                 noticed=kind;
                 noticedAt=elapsed-delay;
@@ -126,8 +138,17 @@ class VillageScene {
         size_t observerIndex = after.size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
-        const bool social = exchange != j.end() && gesture.is_null() && !h.raid && !local &&
-                            !h.hiring && !h.paused && h.speed < 5;
+        // Yield an ongoing greeting once. An expired notice must not
+        // restart the second half of an interrupted answer.
+        constexpr float settle = .22f;
+        const float noticeAge = float(elapsed - noticedAt);
+        const bool yielding = local && h.enabled && noticeAge < settle;
+        const bool social = exchange != j.end() && gesture.is_null() && !h.raid &&
+                            !h.hiring && !h.paused && h.speed < 5 &&
+                            (local ? yielding && exchange->at("at").get<double>() < noticedAt
+                                   : exchange->at("at").get<double>() > noticedAt);
+        const auto *from = social ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
+        const auto *to = social ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
         const size_t absent = observerIndex;
         size_t speaker = absent, listener = absent;
         for (size_t i = 0; i < after.size(); ++i) {
@@ -142,16 +163,15 @@ class VillageScene {
                 }
             }
             if (social) {
-                if (actor.id == exchange->at("from")) speaker = i;
-                if (actor.id == exchange->at("to")) listener = i;
+                if (actor.id == *from) speaker = i;
+                if (actor.id == *to) listener = i;
             }
             if (choose || !observer.empty()) {
                 if (choose) {
                     const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
-                    const bool neighbour = d > .64f && dx*std::sin(actor.yaw)+dz*std::cos(actor.yaw) < 0;
                     const float interest = localLook ? actor.sociability() : actor.curiosity();
                     const float score = d/(1.f+.55f*interest);
-                    if (d < rangeSq && (!localLook || neighbour) &&
+                    if (d < rangeSq && (!localLook || neighbour(actor, dx, dz, d)) &&
                         (score < best || (score==best && actor.id<observer))) {
                         best = score;
                         observer = actor.id;
@@ -181,10 +201,24 @@ class VillageScene {
         else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
         if (local && acting && observerIndex < after.size())
             wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt),noticeResponse);
-        if (speaker < after.size() && listener < after.size() && speaker != listener) {
+        if (speaker < after.size() && listener < after.size() && speaker != listener &&
+            (!yielding || speaker == observerIndex || listener == observerIndex)) {
             auto &a = after[speaker], &b = after[listener];
             const double exchangeStart = exchange->at("at").get<double>();
-            const float t = float(elapsed-exchangeStart);
+            const float t = float((yielding ? noticedAt : elapsed)-exchangeStart);
+            // Keep the new target as the endpoint. Save only the channels
+            // the greeting can write, never copy either actor or its bones.
+            constexpr float WorldActor::*channels[] = {
+                &WorldActor::glance, &WorldActor::lift, &WorldActor::gazeX, &WorldActor::gazeY,
+                &WorldActor::restTurn, &WorldActor::restTilt, &WorldActor::torsoTurn, &WorldActor::torsoTilt,
+                &WorldActor::mouth, &WorldActor::smile, &WorldActor::blink};
+            float endA[std::size(channels)], endB[std::size(channels)];
+            if (yielding) {
+                for (size_t n=0; n<std::size(channels); ++n) {
+                    endA[n]=a.*channels[n];
+                    endB[n]=b.*channels[n];
+                }
+            }
             const float familiarity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
             lookAt(a, b.x, b.z, t, .055f);
             const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
@@ -218,6 +252,14 @@ class VillageScene {
             // Speech follows the exchange, independently of the resting smile.
             a.smile=wild::acting::greetingSmile(moodA,a.smile);
             b.smile=wild::acting::greetingSmile(moodB,b.smile);
+            if (yielding) {
+                const float u=noticeAge/settle, mix=u*u*(3.f-2.f*u);
+                for (size_t n=0; n<std::size(channels); ++n) {
+                    const auto member=channels[n];
+                    a.*member += mix*(endA[n]-a.*member);
+                    b.*member += mix*(endB[n]-b.*member);
+                }
+            }
         }
         if (observerIndex < after.size() && agricultural && after.back().id == "summoned-guardian") {
             const auto &spirit = after.back();

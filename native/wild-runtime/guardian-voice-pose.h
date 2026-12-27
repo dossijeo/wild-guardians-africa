@@ -222,9 +222,9 @@ class GuardianVoicePose {
     // Window thread only. Reuse scratch space and the caller’s palette across frames.
     void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
                 float weight, bool reducedMotion = false, bool acting = false, unsigned explanation = 0,
-                wild::acting::Phrase phrase = wild::acting::Phrase::Original, bool pointing = false) {
+                wild::acting::Phrase phrase = wild::acting::Phrase::Original, float pointing = 0.f) {
         if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
-            !std::isfinite(weight) || weight < 0 || weight > 1)
+            !std::isfinite(pointing) || !std::isfinite(weight) || weight < 0 || weight > 1)
             throw std::runtime_error("Invalid sample time or weight");
         if (weight > 0 && gesture != "Explain" && gesture != "Warning" && gesture != "Enthusiasm")
             throw std::runtime_error("Invalid gesture");
@@ -236,8 +236,9 @@ class GuardianVoicePose {
             ? float(gestureTime / clips_.at(gesture).duration) : 0;
         double delay = 0;
         float liftL = 0, liftR = 0;
-        // Leave the entire chain feeding the pointing solver untouched.
-        if (!pointing && phrase != Phrase::Original) {
+        // Flight starts in the portrait pose. Yield the spoken accents as
+        // the arm reaches out, preserving the original solve at full aim.
+        if (pointing < 1.f && phrase != Phrase::Original) {
             const float envelope = weight * weight * (3 - 2 * weight);
             const float strength = phrase == Phrase::Detail ? .57f : phrase == Phrase::Listen ? .24f
                                  : phrase == Phrase::Present ? .81f : 1.f;
@@ -255,8 +256,12 @@ class GuardianVoicePose {
             case Phrase::Main: liftL=.09f*follow; liftR=.15f*lead; break;
             default: break;
             }
-            weight = strength * envelope;
-            delay = (phrase == Phrase::Celebrate ? .047 : .022) *
+            const float speech = 1.f - std::max(0.f, pointing);
+            liftL *= speech;
+            liftR *= speech;
+            weight = pointing <= 0.f ? strength * envelope :
+                     weight + speech * (strength * envelope - weight);
+            delay = speech * (phrase == Phrase::Celebrate ? .047 : .022) *
                     wild::acting::beat(phase,0,.33f,.66f,1) * clips_.at(gesture).duration;
         }
         auto apply = [&](const std::string &name, double clock, double w, bool loop) {

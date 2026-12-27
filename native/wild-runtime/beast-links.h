@@ -34,6 +34,14 @@ class BeastLinks {
         unsigned species = 0;
         State stance = State::none;
         Key last{}, from{};
+        // Only the local pose needs resampling. Head and chest are already
+        // evaluated separately and can be collapsed into the outgoing key.
+        struct Residue {
+            Clip clip{};
+            float phase = 0, settle = 0, close = 0, mix = 0;
+        };
+        std::array<Residue, 2> residue{};
+        unsigned depth = 0;
         float turn = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
@@ -71,6 +79,40 @@ class BeastLinks {
         if (now - s.since < 2.5)
             return reaction(s.stance, actor.model, s.id, now - s.since);
         return still ? watch(actor.model, s.id, now - s.still) : Inclination{};
+    }
+    static double progress(const Slot &s) noexcept {
+        if (!s.span) return 1.;
+        const double elapsed =
+            attack(s.last.clip) ? std::max(s.at - s.start, double(s.last.phase)) : s.at - s.start;
+        const double u = std::clamp(elapsed / s.span, 0., 1.);
+        return u * u * (3 - 2 * u);
+    }
+    static void hold(Slot &s, float w) noexcept {
+        if (w >= 1.f) {
+            s.from = s.last;
+            s.depth = 0;
+            return;
+        }
+        // Recreate the displayed source through two consecutive interruptions.
+        // On further churn discard the weaker side of the oldest blend.
+        if (w > 0) {
+            if (s.depth == s.residue.size()) {
+                auto &a = s.residue[0];
+                if (a.mix >= .5f) a = s.residue[1];
+                else a.mix = s.residue[1].mix;
+                --s.depth;
+            }
+            s.residue[s.depth++] = {s.from.clip,s.from.phase,s.from.settle,s.from.close,w};
+        }
+        auto blend = [w](Inclination a, Inclination b) {
+            return Inclination{a.pitch+w*(b.pitch-a.pitch), a.yaw+w*(b.yaw-a.yaw), a.roll+w*(b.roll-a.roll)};
+        };
+        auto key = w > 0 ? s.last : s.from;
+        key.head = blend(s.from.head,s.last.head);
+        key.chest = blend(s.from.chest,s.last.chest);
+        key.lead = s.from.lead + w*(s.last.lead-s.from.lead);
+        key.heading = s.last.heading + (1-w)*s.turn;
+        s.from = key;
     }
     bool observe(Slot &s, const WorldActor &actor, double now) noexcept {
         const Clip clip = identify(actor.clip);
@@ -123,9 +165,14 @@ class BeastLinks {
                 key.lead = s.last.lead;
             else if (dt > 0 && std::abs(arc) < .48f && (arc || s.last.lead)) {
                 constexpr float limit[]{0, .145f, .185f, .115f, .10f, .078f};
-                const double lag = kind == 2 ? .075 : kind >= 4 ? .145 : .10;
+                // Two animals taking the same bend can lead with different
+                // urgency. Keep the original bounds and release time.
+                const uint32_t style = uint32_t(s.id ^ (s.id >> 32)) * 2654435761u;
+                const float reach = .70f + .30f * float(style >> 24) / 255.f;
+                const double lag = (kind == 2 ? .075 : kind >= 4 ? .145 : .10) *
+                                   (.76 + .24 * double((style >> 8) & 255) / 255.);
                 const float speed = std::clamp(float(arc / dt), -2.f, 2.f);
-                const float target = std::abs(speed) < .025f ? 0.f : speed * .5f * limit[kind];
+                const float target = std::abs(speed) < .025f ? 0.f : speed * .5f * limit[kind] * reach;
                 const float t = float(1 - std::exp(-dt / lag));
                 key.lead = s.last.lead + t * (target - s.last.lead);
                 if (!target && std::abs(key.lead) < .0004f)
@@ -137,16 +184,17 @@ class BeastLinks {
         const bool change = departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
         // Repeating the same attack already joins its matching endpoints.
         if (change) {
+            const float previous = float(progress(s));
             s.span = 0;
             if (prev != Clip::none &&
                 (departing || gait || (prev != clip && (attack(clip) || attack(prev))))) {
                 const auto window = duration(clip, kind);
                 // Never restart a late attack or move a contact frame.
                 if (!attack(clip) || actor.time < window * .55) {
-                    s.from = s.last;
+                    hold(s, previous);
                     // Ease only locomotion turns. Keep attacks aimed at the actual target.
                     s.turn = (gait || departing) && !attack(clip)
-                                 ? std::clamp(std::remainder(s.last.heading - key.heading, 6.2831853f), -.72f,
+                                 ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
                                  : 0;
                     s.span = window;
@@ -272,14 +320,22 @@ class BeastLinks {
             return follow(asset, s, count, actor.yaw, 1.);
         }
         if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
-            asset.rest.size() != asset.rig.boneCount() ||
-            !sample(asset, s.span ? s.from : s.last, local.data()) ||
-            (s.span && !sample(asset, s.last, target.data())))
+            asset.rest.size() != asset.rig.boneCount())
             return false;
-        const double elapsed =
-            attack(s.last.clip) ? std::max(s.at - s.start, double(s.last.phase)) : s.at - s.start;
-        const double u = s.span ? std::clamp(elapsed / s.span, 0., 1.) : 1.;
-        const double w = u * u * (3 - 2 * u);
+        const unsigned depth = s.span ? s.depth : 0;
+        for (unsigned k=0; k<=depth; ++k) {
+            Key src = s.span ? s.from : s.last;
+            if (k<depth) {
+                const auto &r = s.residue[k];
+                src.clip=r.clip; src.phase=r.phase; src.settle=r.settle; src.close=r.close;
+            }
+            if (!sample(asset,src,k ? target.data() : local.data())) return false;
+            if (k)
+                for (size_t j=0; j<asset.rest.size(); ++j)
+                    if (!mix(local[j],target[j],s.residue[k-1].mix)) return false;
+        }
+        if (s.span && !sample(asset,s.last,target.data())) return false;
+        const double w = progress(s);
         if (s.span)
             for (size_t i = 0; i < asset.rest.size(); i++) {
                 if (!mix(local[i], target[i], w))

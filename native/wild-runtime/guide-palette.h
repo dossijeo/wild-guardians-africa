@@ -12,18 +12,18 @@ inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const
                          float seconds, const GuideFlight *flight) {
     bones.clear();
     const float clock = flight ? flight->time : seconds;
-    if (!std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
+    if ((flight && !std::isfinite(flight->weight)) || !std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
         return false;
     const bool spoken = voice && cue && cue->gestureWeight > 0;
     if (spoken) {
         voice->sample(bones, clock, cue->clip, cue->gestureTime, cue->gestureWeight,
-                      false, true, cue->explanation, cue->phrase, flight != nullptr);
+                      false, true, cue->explanation, cue->phrase, flight ? flight->weight : 0.f);
         if (bones.size() != clip.bones.size() * 16)
             return false;
     }
     if (!flight)
         return true;
-    if (!pointing || !(flight->scale > 0) || !std::isfinite(flight->scale) || !std::isfinite(flight->weight))
+    if (!pointing || !(flight->scale > 0) || !std::isfinite(flight->scale))
         return false;
     const auto aim = guideAim<GuardianRig::Vec>(*flight);
     for (const float v : aim)

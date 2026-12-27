@@ -483,6 +483,30 @@ static void beasts(const fs::path& path) {
     check(canonical(19.26,false) && canonical(19.27),"stale disabled link");
     for(auto &a:actors){a.clip="Weapon_Combo_2";a.time=.42f;}
     check(canonical(19.29),"late attack restarted");
+    // A second transition must start at the displayed pose even if the
+    // preceding gait or wind-up has not reached its target yet.
+    for (auto initial : {"walk","Weapon_Combo"}) {
+        draw.clear();
+        links->clear();
+        for (auto &a:actors) {
+            a.clip="run"; a.time=.22f; a.stance=State::none; a.gaitSample=-1;
+        }
+        show(19.40);
+        for (auto &a:actors) {a.clip=initial; a.time=0;}
+        show(19.42);
+        for (auto &a:actors) a.time=.05f;
+        out=show(19.47);
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        for (auto &a:actors) {a.clip="Charged_Upward_Slash"; a.time=0;}
+        const auto count=allocation_test::calls;
+        out=show(19.49);
+        check(count==allocation_test::calls,"heap while interrupting");
+        for (size_t j=0;j<original.size();++j)
+            for(int k=0;k<16;k++)
+                check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0001f,"snap on interrupted blend");
+        for (auto &a:actors) a.time=.24f;
+        check(canonical(19.59),"interrupted blend reached contact");
+    }
     draw.clear();links->clear();
     for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=0;a.yaw=3.11f;}
     check(canonical(20.),"settled too early");
@@ -565,6 +589,35 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // Same clip, clock, terrain and heading. Only identity differs.
+    for (const auto &animal : actors) {
+        std::vector<WorldActor> pair(2, animal);
+        for (size_t j=0; j<2; ++j) {
+            pair[j].sampleId = 41+j;
+            pair[j].stance = WorldActor::Stance::none;
+            pair[j].time = .20f;
+            pair[j].yaw = 0;
+            pair[j].clip = "walk";
+            pair[j].gaitSample = -1;
+        }
+        draw.clear();
+        links->clear();
+        for (int tick=0; tick<=12; ++tick) {
+            const double at = 35. + tick*.025;
+            for (auto &a : pair) a.yaw = float(tick)*.04f;
+            check(draw.prepare(bank,terrain,pair,{},at),"pair source");
+            out=links->present(bank,terrain,pair,draw.batch(),{},nullptr,0,at,true);
+        }
+        const auto &names=bank.request(animal.model)->asset().jointNames;
+        for (size_t j=0; j<names.size(); ++j) {
+            const auto *a=out->data()+out->offset(0)+j;
+            const auto *b=out->data()+out->offset(1)+j;
+            if (names[j]=="Head") check(std::memcmp(a,b,64)!=0,"identical bend in pair");
+            if (names[j]=="LeftFoot" || names[j]=="RightFoot")
+                check(!std::memcmp(a,b,64),"identity shifted support");
+        }
+    }
+    draw.clear();
     {
         std::vector<WorldActor> one{actors.front()};
         one[0].gaitSample = -1;
@@ -996,7 +1049,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(legs[0]>50 && legs[1]>50,"Missing trouser correction");
     }
     if (const auto *cut = watering::flared(body,profile)) {
-        int freed[2]{};
+        int freed[2]{}, shoulderSeam = 0;
         for(size_t j=0;j<raw.length;j+=60){
             auto *p=corrected.data()+j;
             uint16_t ids[4];
@@ -1018,7 +1071,18 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 if(change<-.3f)++freed[pos.x<0];
             }
             check(std::abs(total)<1.e-6f,"Flared cuff lost influence");
+            // Shared sleeve/sash boundary at the front of the young farmer's left arm.
+            if (model == "youngFemale" && pos.x > .125f && pos.x < .165f &&
+                pos.y > .805f && pos.y < .88f && pos.z > .095f && pos.z < .125f) {
+                float leg = 0;
+                for (int k = 0; k < 4; ++k)
+                    if (ids[k] == 18 || ids[k] == 23)
+                        leg += after[k];
+                check(leg < .25f, "Left upper sleeve pulled into skirt");
+                ++shoulderSeam;
+            }
         }
+        check(model != "youngFemale" || shoulderSeam >= 10, "Missing shoulder seam");
         check(freed[0]>10 && freed[1]>10, "No flared cuff correction");
     }
     raw.data=corrected.data();
@@ -1467,10 +1531,43 @@ static void idleLoop(const fs::path &path) {
                 check(now == old, "Free hand changed another action");
                 continue;
             }
+            const auto model = path.stem().string();
+            const auto fit = std::find_if(std::begin(grip::fits), std::end(grip::fits),
+                                          [&](const auto &v) { return v.model == model; });
+            check(fit != std::end(grip::fits), "Worker arm profile");
             for (unsigned k = 0; k < clip.frames; ++k) {
+                const bool rise = clip.name == "Worker_GetUp" && k < 96;
+                const bool freeLeft = rise && k > (model == "youngMale" ? 28u : 21u);
+                if (freeLeft) {
+                    float a[64], b[64];
+                    std::memcpy(a, old + (28*k+9)*64, sizeof a);
+                    std::memcpy(b, now + (28*k+9)*64, sizeof b);
+                    const auto &arm = fit->left;
+                    const auto s = grip::point(b, arm.shoulder);
+                    const auto delta = s - grip::point(a, arm.shoulder);
+                    const auto before = grip::point(a+32, arm.wrist) - grip::point(a, arm.shoulder);
+                    const auto after = grip::point(b+32, arm.wrist) - s;
+                    check(grip::dot(delta,delta) < 1e-10f &&
+                          std::abs(grip::dot(before,before)-grip::dot(after,after)) < 1e-6f,
+                          "Rise moved shoulder or stretched arm");
+                    if (k == 45 || k == 59 || k == 62)
+                        check(after.x > .23f, "Free hand inside knee");
+                }
                 for (int j = 0; j < 28; ++j) {
                     const auto *p = now + (k * 28 + j) * 64;
                     const auto *q = old + (k * 28 + j) * 64;
+                    if ((freeLeft && j >= 9 && j <= 12) || (rise && k > 65 && (j == 16 || j == 17))) {
+                        if (j == 12 || j == 17)
+                            check(!std::memcmp(p + 48, p - 16, 12), "Rise separated fingertip");
+                        if (j == 16) {
+                            float a[16], b[16];
+                            std::memcpy(a,p,64);
+                            std::memcpy(b,q,64);
+                            const auto d = grip::point(a,fit->right.wrist) - grip::point(b,fit->right.wrist);
+                            check(grip::dot(d,d) < 1e-10f, "Rise displaced supporting wrist");
+                        }
+                        continue;
+                    }
                     if (j == 12 || j == 17) {
                         check(!std::memcmp(p, q, 48) && !std::memcmp(p + 48, p - 16, 12) &&
                               !std::memcmp(p + 60, q + 60, 4), "Detached free finger or changed rotation");

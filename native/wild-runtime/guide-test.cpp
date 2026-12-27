@@ -60,15 +60,32 @@ int main() {
         CHECK(!travel.update(7, true, .05f) && travel.age == .06f);
         CHECK(!travel.update(7, false, .06f) && travel.age == .12f);
         CHECK(travel.update(8, false, 0) && travel.age == 0);
+        struct Target { float x, y, z; };
+        struct Origin { float x, y, w, h; };
+        const auto launch = [&] {
+            return travel.pose(Target{4, 0, 2}, cam, size.first, size.second, Origin{0, 0, 88, 88},
+                               [](float, float) { return 0.f; });
+        };
+        travel = {};
+        for (int i = 0; i < 642; ++i) travel.update(0, false, .01f);
+        const float portrait = travel.seconds();
+        CHECK(std::abs(portrait - 6.42f) < .001f);
+        CHECK(travel.update(9, false, 0) && launch().time == portrait && launch().weight == 0);
+        CHECK(!travel.update(9, true, .05f) && travel.age == 0 && travel.seconds() > portrait);
+        CHECK(!travel.update(9, false, .05f) && launch().time == travel.seconds());
+        CHECK(travel.update(10, false, 0) && launch().time > portrait && travel.age == 0);
+        CHECK(!travel.update(0, true, .05f, true) && travel.seconds() == 0);
+        CHECK(travel.update(11, false, .01f, true) && launch().time == 0 && launch().weight == 1);
+        CHECK(!travel.update(0, false, 0) && travel.seconds() > portrait);
         auto focused = cam;
         wild::render::focusCamera(focused, 0, 0, 4, 2, wild::render::focusDuration / 2);
         CHECK(focused.x == 2 && focused.z == 1);
         wild::GuideFlight flight{};
         std::vector<WorldEffect> marks;
-        travel.marker(marks, flight, cam, size.first, size.second, 0, true);
+        travel.marker(marks, flight, cam, size.first, size.second, 0);
         CHECK(marks.size() == 1 && marks[0].kind == "tutorial" && marks[0].age == 0);
         flight.targetZ = 100;
-        travel.marker(marks, flight, cam, size.first, size.second, 0, false);
+        travel.marker(marks, flight, cam, size.first, size.second, 0);
         CHECK(marks.size() == 1);
         CHECK(!travel.update(0, true, 0) && travel.update(8, false, 0));
         key(c, SDLK_C);
