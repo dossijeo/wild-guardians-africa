@@ -1,5 +1,11 @@
 # Wild Renderer en WebGPU
 
+## Sesión de campaña
+
+`campaignSession({module, canvas, hud, snapshot, back, save, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El indicador tutorial está activo por defecto. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.
+
+La sesión devuelve de inmediato un objeto con `ready`, `resize(w,h)` y `close()`. El cierre termina el Worker incluso durante la apertura. La promesa ready entrega el primer estado tras preparar el terreno y la entrada. El canal WGP1 admite un único comando pendiente y entrega las poses mediante una vista del mismo paquete. El reloj avanza con respuestas confirmadas sin esperar a la GPU. La página de prueba utiliza la misma sesión para ambos tutoriales y el canal directamente para conducir la incursión y su reanudación.
+
 ## Alcance
 
 La aplicación SDL3 de Windows y la prueba web construyen el mismo descriptor público de SDL_GPU en `ui-pipeline.h`. Windows lo entrega a SDL con sus shaders de Direct3D. En el navegador, `pipeline.h` traduce el estado a la API C de WebGPU y enlaza los módulos generados desde `shaders/ui.hlsl`. La prueba usa cabeceras SDL3, sin un controlador WebGPU de SDL ni un motor de escenas adicional. La superficie procede del canvas de Emscripten.

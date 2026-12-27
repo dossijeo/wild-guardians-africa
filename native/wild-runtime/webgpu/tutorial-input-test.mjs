@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tutorialInput} from './tutorial-input.mjs';
+import {guidedTool, tutorialInput} from './tutorial-input.mjs';
 class Surface {
   constructor() {
     this.handlers = new Map();
@@ -302,4 +302,25 @@ test('campaign panels pause the clock and a queued command follows exactly one o
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
   }
+});
+
+test('guided placement owns input only before the first planting and hiring', () => {
+  const opening = {tutorial: {}, day: 1, center: false, placed: {plants: []}, workers: 0, hiring: false};
+  assert.equal(guidedTool(opening), 'center');
+  const center = {...opening, center: true};
+  assert.equal(guidedTool(center), 'plant');
+  for (const change of [{day: 2}, {workers: 4}, {hiring: true}, {tutorial: null},
+                        {tutorial: {presentation: {}}}, {placed: {plants: [{}]}}])
+    assert.equal(guidedTool({...center, ...change}), null);
+});
+
+test('unguided campaigns can hire without a tutorial projection', async () => {
+  const f = fixture();
+  f.hud.hireInput = () => [1, 0, 0, 0];
+  f.input.publish({hiring: true});
+  f.win.emit('keydown', {key: 'Enter'});
+  assert.deepEqual(f.sends, [{action: 'hire', crew: [1, 0, 0, 0]}]);
+  f.resolve();
+  await tick();
+  f.input.close();
 });

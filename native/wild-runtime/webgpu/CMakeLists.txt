@@ -96,7 +96,8 @@ configure_file(guide-audio.mjs guide-audio.mjs COPYONLY)
 add_custom_target(wild-webgpu-tutorial
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${art}/tutorial" "${CMAKE_CURRENT_BINARY_DIR}/tutorial"
   VERBATIM)
-configure_file(tutorial-session.mjs tutorial-session.mjs COPYONLY)
+configure_file(campaign-channel.mjs campaign-channel.mjs COPYONLY)
+configure_file(campaign-session.mjs campaign-session.mjs COPYONLY)
 configure_file(placement-stream.mjs placement-stream.mjs COPYONLY)
 target_compile_features(wild-webgpu PRIVATE cxx_std_17)
 include(../motion-libraries.cmake)

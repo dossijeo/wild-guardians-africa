@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**201 · Sesión WebGPU y espacio de compilación.** La sesión web reúne el Worker, el transporte WGP1, el reloj C++ y la entrada del tutorial. Se conserva la selección del centro y la planta durante las pausas entre lecturas. El ensayo cpp205a detectó que el reloj arrancaba antes de seleccionar el centro. En cpp205b, Edge WebGPU completó los dos recorridos de tutorial en español e inglés, con cuatro contrataciones por partida, el guardado y la salida. El escenario de incursión usó el mismo transporte y alcanzó el día 9 en la partida original y en la reanudada. Quedan la conexión al menú web definitivo y las pruebas completas de puntería por ratón en defensas y hechizos.
+
+La rotación de paquetes de validación está documentada en RELEVO.md. El ensayo de limpieza conservó las copias recientes y una etapa con diagnóstico añadido. Se verificaron la vista previa, la exclusión de enlaces y perfiles y la segunda pasada sin cambios.
+
 **200 · Panel de partida en WebGPU.** La web usa la misma columna de acciones, medidor de Despertar, tarjetas y selección de objetivos que Windows. Durante la guía se atenúan las acciones bloqueadas y se evita construir bajo los botones. El menú suspende el reloj. El anfitrión recibe las solicitudes de retorno y los puntos de control. El atlas específico de la web ocupa 21 794 836 bytes antes de la transferencia.
 
 Windows V8 compilado y seis pruebas superadas. Pasaron 34 pruebas web. En Edge con WebGPU se probaron en español e inglés el tutorial hasta empezar a trabajar, apertura y cancelación de los paneles, Despertar bloqueado, información, guardado real y confirmación de salida. Se revisó la composición en horizontal y vertical. Otra partida llegó al día 9 tras reabrirse. La prueba recibe el guardado en memoria. Faltan la navegación al menú web definitivo y el recorrido completo por puntero de hechizos y defensas en partida avanzada.

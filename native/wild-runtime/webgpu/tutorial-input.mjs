@@ -1,3 +1,10 @@
+// The first two guided tasks keep ownership of clicks between readings.
+export function guidedTool(state) {
+  return state?.tutorial && !state.workers && !state.tutorial.presentation && state.hiring === false &&
+      typeof state.center === 'boolean' && Array.isArray(state.placed?.plants) &&
+      !state.placed.plants.length && state.day === 1 ? (state.center ? 'plant' : 'center') : null;
+}
+
 // send resolves only after the confirmed reply has been presented by the host.
 export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   if (playback && typeof host.back !== 'function') throw Error('A campaign exit handler is required');
@@ -27,8 +34,8 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   let current = null, pending = false, closed = false, held = null;
   function identity(state) {
-    if (!state || !state.tutorial || typeof state.hiring !== 'boolean') return null;
-    if (state.hiring && !state.tutorial.hiringNarration)
+    if (!state || typeof state.hiring !== 'boolean' || (!state.tutorial && !state.hiring)) return null;
+    if (state.hiring && !state.tutorial?.hiringNarration)
       return {id: '', variant: '', text: '', hiring: true, canSkip: false};
     const p = state.hiring ? state.tutorial.hiringNarration : state.tutorial.presentation;
     if (!p || typeof p.id !== 'string' || !p.id || typeof p.text !== 'string' ||
@@ -261,9 +268,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (keyOf(next) !== keyOf(current)) held = null;
       current = next;
       const prior = tool;
-      tool = !next && state?.tutorial && state.hiring === false && typeof state.center === 'boolean' &&
-              Array.isArray(state.placed?.plants) && !state.placed.plants.length && state.day === 1
-          ? (state.center ? 'plant' : 'center') : null;
+      tool = guidedTool(state);
       const goal = state?.guide, p = goal?.target?.position;
       // A manual dismissal suppresses the hint, but leaves the tool selectable.
       const wasActive = active;

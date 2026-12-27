@@ -1,3 +1,5 @@
+import {guidedTool} from './tutorial-input.mjs';
+
 // One session owns the clock and the transport. The presenter receives confirmed
 // replies but never decides how much time the campaign has consumed.
 export function campaignPlayback(module, send, publish, onError, player) {
@@ -32,7 +34,7 @@ export function campaignPlayback(module, send, publish, onError, player) {
       throw Error('Missing campaign pause state');
     const wasBlocked = blocked;
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
-              !!state.tutorial?.presentation;
+              !!state.tutorial?.presentation || !!guidedTool(state);
     if (blocked !== wasBlocked) {
       if (blocked) panel = false;
       else module._wildClockResume(clock);

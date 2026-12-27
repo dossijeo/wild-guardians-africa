@@ -4,7 +4,7 @@
 <script src="wild-webgpu.js"></script>
 <script type="module">
 import {createHud} from './hud.mjs';
-import {campaignPlayback} from './campaign-playback.mjs';
+import {campaignSession} from './campaign-session.mjs';
 const output = document.querySelector('#result'), canvas=document.querySelector('#wild');
 async function render() {
   const adapter = await navigator.gpu?.requestAdapter();
@@ -76,7 +76,7 @@ async function render() {
   await check(state,740,360,true);
   const restored=await check(state,1280,720);
   if(first.hash!==restored.hash||first.hash===portrait.hash)throw Error('HUD resize mismatch');
-  window.createPlayback=(...args)=>campaignPlayback(module,...args);
+  window.openCampaign=options=>campaignSession({module,canvas,hud,...options});
   window.presentation={hud,check,async finish(){
     hud.close();
     hud.close();

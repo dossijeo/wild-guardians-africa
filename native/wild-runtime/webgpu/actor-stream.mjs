@@ -198,13 +198,13 @@ export function actorStream(
         state.hud = {center, energy, extra, raid, workers, wages, note,
                      plants: placed?.plants?.length ?? 0, defense: permissions};
       }
-      if (tutorial) {
+      if (tutorial || hiring) {
         if (guide) {
           const {toolKind, sequence, target} = guide;
           state.guide = {toolKind, sequence, target};
         }
         const key = hiring ? 'hiringNarration' : 'presentation';
-        state.tutorial = {[key]: tutorial[key] ?? null};
+        state.tutorial = {[key]: tutorial?.[key] ?? null};
         state.hiring = !!hiring;
         if (hiring && Array.isArray(wages)) state.wages = wages.slice(0, 2);
         state.english = !!english;

@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -56,37 +56,26 @@ const server = http.createServer((req, res) => {
 });
 // Advance the campaign only after a gesture on each reading.
 async function tutorial({snapshot, en}) {
-  const {tutorialSession} = await import('./tutorial-session.mjs');
   const {hud, check} = window.presentation;
-  const worker = new Worker('./engine/campaign-worker.mjs', {type: 'module'});
-  let seq = 0, ground;
-  async function send(command) {
-    const id = ++seq;
-    let timer;
-    const data = await new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(Error('Tutorial timeout ' + command.action)), 30000);
-      worker.onerror = e => reject(Error(e.message));
-      worker.onmessage = e => resolve(e.data);
-      worker.postMessage({id, command, initialTerrain: id === 1});
-    }).finally(() => clearTimeout(timer));
-    if (data.id !== id || data.error) throw Error(command.action + ' ' + (data.error || 'invalid id'));
-    if (id === 1) ground = data.ground;
-    const v = new DataView(data.frame), n = v.getUint32(4,true);
-    if (v.getUint32(0,false) !== 0x57475031 || v.byteLength !== 12+n || v.getUint32(8,true))
-      throw Error('Expected WGP1 without physical poses at tutorial start');
-    return JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame,12,n)));
-  }
   if(!await window.unlocked) throw Error('Guide audio not enabled');
-  const {tutorialInput}=await import('./tutorial-input.mjs');
-  let controls, playback, saved, returned = false;
+  let session, playback, saved, returned=false, latest, clockError, advances=0, onCommand;
   try {
-  const {first,advance}=await tutorialSession(send,snapshot,en);
-  if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
-      !await hud.loadPlacement(ground, first.placed)) throw Error('Tutorial scene unavailable');
-  hud.lightScene();
-  hud.startActors();
+  session=window.openCampaign({
+    snapshot, english:en, width:1280, height:720,
+    save: text=>{saved=JSON.parse(text);}, back:()=>{returned=true;},
+    onError:error=>{clockError=error;},
+    onState(state,command,binary){
+      if(binary?.length) throw Error('Unexpected physical poses in tutorial');
+      latest=state;
+      if(command.action==='advance') ++advances;
+      else if(onCommand){const fn=onCommand;onCommand=null;fn(command,state);}
+    }
+  });
+  const first=await session.ready;
+  playback=session.playback;
+  if(first.tutorial?.presentation?.id!=='basic.introduction'||!first.tutorial.presentation.reading||
+     !Array.isArray(first.tutorial.profileRecords))throw Error('Missing tutorial introduction');
   const lang = en?'en':'es';
-  hud.publish(first,1280,720,en);
   const loaded=await hud.settleActors();
   const start=await check(first,1280,720,en);
   if (!loaded.faceBytes || !hud.guideVisible() || !hud.guardianDraws()) throw Error('Missing tutorial guide');
@@ -111,34 +100,21 @@ async function tutorial({snapshot, en}) {
   await new Promise(resolve=>requestAnimationFrame(resolve));
   if(window.captureGround) await window.captureGround('continued-'+lang);
   await check(first,1280,720,en);
-  let onCommand;
-  let latest, clockError, advances=0;
-  playback=window.createPlayback(send, state=>{
-    latest=state;
-    advances++;
-    controls.publish(state);
-    hud.publish(state,1280,720,en);
-  }, error=>{clockError=error;}, hud.player);
-  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command),playback,
-      {save: text => { saved=JSON.parse(text); }, back: () => { returned=true; }});
-  playback.update(first);
-  controls.publish(first);
   async function interact(expected, automatic=false, keys=null) {
     let timer;
     const completion=new Promise((resolve,reject)=>{
-      onCommand=async command=>{
+      onCommand=async (command,reply)=>{
         try {
-          if(hud.guideVoice() || (keys ? command.action!==expected : command.automatic!==automatic))
+          if(keys ? command.action!==expected : command.automatic!==automatic ||
+             (expected && (reply.tutorial?.presentation?.id!==expected || !reply.tutorial.presentation.reading)))
             throw Error('Unexpected tutorial input '+JSON.stringify(command));
-          const reply=keys ? await send(command) : await advance(command,expected);
           if(reply.note) throw Error(command.action+' rejected: '+reply.note);
-          controls.publish(reply);
           const view=await check(reply,1280,720,en);
           resolve({reply,view});
         } catch(error){reject(error);}
       };
       timer=setTimeout(()=>reject(Error('Guide control timeout '+JSON.stringify({
-        lang,seq,expected,keys,automatic,hit:keys?.x && hud.guideHit(keys.x,keys.y),
+        lang,seq:session.count,expected,keys,automatic,hit:keys?.x && hud.guideHit(keys.x,keys.y),
         panel:hud.guideVisible(),voice:hud.guideVoice()?.voiceId}))),automatic?60000:10000);
     });
     try {
@@ -149,7 +125,7 @@ async function tutorial({snapshot, en}) {
           await new Promise(resolve=>requestAnimationFrame(resolve));
         }
       }
-      if (keys?.x && !hud.guideHit(keys.x,keys.y)) throw Error('Missing button at '+JSON.stringify({keys,expected,seq}));
+      if (keys?.x && !hud.guideHit(keys.x,keys.y)) throw Error('Missing button at '+JSON.stringify({keys,expected,seq:session.count}));
       const [result]=await Promise.all([completion,automatic ? null : keys ? window.tutorialKeys(keys) : window.advanceGuide(en)]);
       return result;
     } finally {clearTimeout(timer);}
@@ -243,9 +219,8 @@ async function tutorial({snapshot, en}) {
     hired=team.workers;
     await hud.settleActors();
     if(window.captureGround) await window.captureGround('work-'+lang);
-    const {reply:working}=await interact(undefined,false);
     const started=performance.now();
-    playback.update(working);
+    const {reply:working}=await interact(undefined,false);
     const waitFor=async (condition, name)=>{
       const end=performance.now()+8000;
       while (!condition()) {
@@ -319,45 +294,24 @@ async function tutorial({snapshot, en}) {
   }
   playback.close();
   const draws=await window.presentation.finish();
-  return {lang,draws,seq,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {lang,draws,seq:session.count,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
-    playback?.close();
-    controls?.close();
-    worker.terminate();
+    session?.close();
   }
 }
 async function night() {
   const {hud, check} = window.presentation;
   const snapshot = await (await fetch('/raid-motion.json')).text();
-  const open = () => new Worker('./engine/campaign-worker.mjs', {type: 'module'});
-  let worker = open(), ground, requested = false;
-  let seq = 0, requestId = 0, bytes = 0, session;
-  let lastBinary;
+  const {campaignChannel}=await import('./campaign-channel.mjs');
+  const open=(initialTerrain=false)=>campaignChannel({initialTerrain});
+  let worker=open(true),ground;
+  let seq=0,requestId=0,bytes=0,session,lastBinary;
   async function send(command) {
-    const id = ++seq;
-    const initialTerrain = !requested;
-    requested = true;
-    let timer;
-    const data = await new Promise((resolve, reject) => {
-                   timer = setTimeout(() => reject(Error('Timeout: ' + command.action)), 30000);
-                   worker.onerror = e => reject(Error(e.message + ' at ' + e.filename + ':' + e.lineno));
-                   worker.onmessage = e => resolve(e.data);
-                   worker.postMessage({id, command, initialTerrain});
-                 }).finally(() => clearTimeout(timer));
-    if (data.id !== id || data.error) throw Error(command.action + ' ' + (data.error || 'invalid id'));
-    if (command.action === 'close') {
-      if (!data.closed) throw Error('close');
-      return;
-    }
-    if (initialTerrain) {
-      if (!data.ground?.tiles.length) throw Error(data.terrainError || 'Missing initial terrain');
-      ground = data.ground;
-    } else if (data.ground)
-      throw Error('Repeated terrain transfer');
-    const buf = data.frame, v = new DataView(buf), n = v.getUint32(4, true), b = v.getUint32(8, true);
-    if (v.getUint32(0, false) !== 0x57475031 || 12 + n + b !== buf.byteLength) throw Error('Invalid WGP1');
-    bytes += b;
-    const r = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 12, n)));
+    const id=++seq;
+    const {state:r,binary,ground:tiles,closed}=await worker.send(command);
+    if(closed)return;
+    if(tiles)ground=tiles;
+    bytes+=binary.byteLength;
     if (r.error) throw Error(r.error);
     session ??= r.impactOwners.session;
     if (!session || session !== r.impactOwners.session || r.impactOwners.seq !== id)
@@ -367,7 +321,7 @@ async function night() {
          !(r.advanceAck.inputSecondsConsumed > 0 && r.advanceAck.inputSecondsConsumed <= command.seconds)))
       throw Error('advance receipt');
     // The test caller drives commands independently, even during recovery.
-    lastBinary = b ? new Uint8Array(buf, 12+n, b) : undefined;
+    lastBinary = binary.byteLength ? binary : undefined;
     hud.publish(r, 1280, 720, false, lastBinary);
     return r;
   }
