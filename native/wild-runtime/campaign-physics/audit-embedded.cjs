@@ -111,7 +111,12 @@ function audit(
   const required = {};
   for (const name of mandatory) {
     try {
-      required[name] = regular(root, name);
+      const wrs = require('../resources/stage.cjs');
+      const archive = name.startsWith('motion-packs/') && wrs.group(name);
+      if (archive && fs.existsSync(path.join(root, archive))) {
+        if (fs.existsSync(path.join(root, name))) throw Error('Duplicate motion input');
+        wrs.readMember(regular(root, archive), path.basename(name));
+      } else required[name] = regular(root, name);
     } catch {
       errors.push('missing required ' + name);
     }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../resources/layout.h"
 #include <filesystem>
 #include <fstream>
 #include <cstdint>
@@ -46,7 +47,9 @@ class HostAssets {
         if (!allowed(relative))
             throw std::invalid_argument("Asset path is not permitted");
         const auto &root = (!motion_.empty() && relative.rfind("motion-packs/", 0) == 0) ? motion_ : root_;
-        const auto target = std::filesystem::canonical(root / std::filesystem::u8path(relative));
+        const auto asset = root / std::filesystem::u8path(relative);
+        const auto location = wild::resource::locate(asset);
+        const auto target = std::filesystem::canonical(location.path);
         auto base = root.begin(), node = target.begin();
         for (; base != root.end(); ++base, ++node)
             if (node == target.end() || *base != *node)
@@ -54,16 +57,20 @@ class HostAssets {
         if (node == target.end() || !std::filesystem::is_regular_file(target))
             throw std::runtime_error("Asset is not a regular file");
         constexpr std::uintmax_t limit = 128u * 1024u * 1024u;
-        const auto size = std::filesystem::file_size(target);
+        wild::resource::Input input(target, location.key, true);
+        if (!input || input.tellg() < 0)
+            throw std::runtime_error("Cannot open asset");
+        const auto size = static_cast<std::uintmax_t>(input.tellg());
         if (size > limit || size > static_cast<std::uintmax_t>(std::numeric_limits<std::streamsize>::max()))
             throw std::runtime_error("Asset exceeds size limit");
-        std::ifstream input(target, std::ios::binary);
+        input.seekg(0);
         if (!input)
             throw std::runtime_error("Cannot open asset");
         std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
         if (size && !input.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(size)))
             throw std::runtime_error("Cannot read complete asset");
-        if (input.peek() != std::char_traits<char>::eof() || input.bad())
+        if (input.peek() != std::char_traits<char>::eof() || input.bad() ||
+            (location.key.empty() && std::filesystem::file_size(target) != size))
             throw std::runtime_error("Asset changed during read");
         return data;
     }

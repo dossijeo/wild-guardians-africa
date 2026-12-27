@@ -1,4 +1,5 @@
 #pragma once
+#include "resources/layout.h"
 #include "campaign-loader.h"
 #include "campaign-view.h"
 #include "world-controls.h"
@@ -156,10 +157,9 @@ class WorldView {
             bool present = true;
             for (const char *name : {"warthog", "lion", "hyena", "buffalo", "rhino"}) {
                 const std::string n(name);
-                std::error_code ec;
-                if (!std::filesystem::is_regular_file(motion / (n + ".wgm2"), ec) || ec ||
-                    !std::filesystem::is_regular_file(motion / (n + ".wgs1"), ec) || ec ||
-                    !std::filesystem::is_regular_file(dir / "world" / "actors" / (n + ".wga"), ec) || ec) {
+                if (!wild::resource::available(motion / (n + ".wgm2")) ||
+                    !wild::resource::available(motion / (n + ".wgs1")) ||
+                    !wild::resource::available(dir / "world" / "actors" / (n + ".wga"))) {
                     present = false; break;
                 }
             }

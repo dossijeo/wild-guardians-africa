@@ -1,5 +1,6 @@
 #pragma once
 #include "residency.h"
+#include "../resources/archive.h"
 #include <filesystem>
 #include <fstream>
 #include <cstring>
@@ -14,6 +15,7 @@ struct Payload {
 struct PageSource {
     Directory directory;
     std::filesystem::path path;
+    wild::resource::Region region{};
     uint64_t firstByte = 0;
     uint32_t vertices = 0;
     // Procedural sectors are already in memory. Keep their compressed
@@ -53,8 +55,14 @@ struct PageSource {
         return result;
     }
     Payload load(uint32_t count) const {
-        std::ifstream input;
-        if (generated.empty()) input.open(path, std::ios::binary);
+        if (!generated.empty() || !region.length) {
+            std::ifstream input;
+            if (generated.empty()) input.open(path, std::ios::binary);
+            return load(count, input);
+        }
+        // The WVG directory already validated this byte range. Avoid another
+        // directory lookup for every refinement task.
+        wild::resource::Input input(path, region);
         return load(count, input);
     }
 };

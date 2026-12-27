@@ -1705,18 +1705,23 @@ static void idleLoop(const fs::path &path) {
             const auto *now = trial.matrices.slices[i].data;
             if (clip.name == "Plant") {
                 for (unsigned k = 0; k < clip.frames; ++k) {
-                    const bool skirt = path.stem() == "olderFemale" && k && k + 1 < clip.frames;
+                    const auto model = path.stem().string();
+                    const bool older = model == "olderFemale", young = model == "youngFemale";
+                    const bool leftFree = (older && k && k < 114) || (young && k > 20 && k < 62);
+                    const bool rightFree = (older && ((k && k < 17) || (k > 97 && k < 114))) ||
+                                           (young && k > 5 && k < 18) ||
+                                           (model == "olderMale" && k > 84 && k < 107);
                     for (int j = 0; j < 28; ++j) {
                         if (j == 9 || j == 10 || j == 14 || j == 15) continue;
                         const bool left = j == 11 || j == 12;
                         const bool right = j == 16 || j == 17;
                         auto offset = (k * 28 + j) * 64;
-                        if (!skirt || !(left || (right && (k < 17 || k > 97)))) {
+                        if (!(left && leftFree) && !(right && rightFree)) {
                             check(!std::memcmp(now + offset, old + offset, 64), "Plant changed another joint");
                             continue;
                         }
                         const auto &fit = *std::find_if(std::begin(grip::fits), std::end(grip::fits),
-                                                       [](const auto &f) { return f.model == "olderFemale"; });
+                                                       [&](const auto &f) { return f.model == model; });
                         const auto &arm = left ? fit.left : fit.right;
                         float upper[16], before[16], after[16];
                         std::memcpy(upper, old + (k * 28 + (left ? 9 : 14)) * 64, 64);
@@ -1728,9 +1733,11 @@ static void idleLoop(const fs::path &path) {
                             auto b = grip::point(after, v) - shoulder;
                             check(std::abs(grip::dot(a,a) - grip::dot(b,b)) < 2.e-6f,
                                   "Skirt clearance stretched the arm");
-                            if (k == 10 || (left && k == 45))
-                                check((left ? 1.f : -1.f) * (b.x - a.x) > .015f,
-                                      "Plant hand brushed the skirt");
+                            if ((older && (k == 10 || (left && k == 45))) ||
+                                (model == "olderMale" && k == 96) ||
+                                (young && (k == 11 || k == 35)))
+                                check((left ? 1.f : -1.f) * (b.x - a.x) > (young ? .004f : .015f),
+                                      "Plant hand brushed clothing");
                         }
                     }
                 }

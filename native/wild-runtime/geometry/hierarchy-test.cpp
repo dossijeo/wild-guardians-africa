@@ -26,6 +26,16 @@ int main() {
         check(jobs[1].draws.first == 33 && jobs[1].draws.count == 4 && jobs[1].firstOutput == 264);
         check(groupsX(jobs[0]) == 2 && groupsX(jobs[1]) == 2);
         check(tiles(256) == 1 && uniforms(View{}, jobs[1]).tiles == 2);
+        const auto local = uniforms(View{}, jobs[1], true);
+        check(local.draw == (33u | localInstanceFlag) && local.tiles == 2 && local.output == 264);
+        check(compactRange(jobs[0], 32).first == 256 && compactRange(jobs[0], 32).count == 8);
+        const Range expected[] = {{264, 256}, {520, 1}, {521, 256}, {777, 1}};
+        for (uint32_t i = 0; i < 4; ++i) {
+            const auto r = compactRange(jobs[1], i);
+            check(r.first == expected[i].first && r.count == expected[i].count);
+        }
+        check(!compactRange(jobs[1], 4).count);
+        check(!compactRange(SelectionBatch<void>{{0, 1}, {}, 0, {0, 1}}, 0).count);
         jobs[0].clusters.count = 65536;
         check(plan.prepare(jobs, UINT64_MAX));
         jobs.resize(1);

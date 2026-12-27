@@ -100,6 +100,13 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME wild-frame-trace-test COMMAND wild-frame-trace-test
            "${CMAKE_CURRENT_BINARY_DIR}/trace-test.csv")
+  add_executable(wild-resource-test resources/archive-test.cpp)
+  target_compile_features(wild-resource-test PRIVATE cxx_std_17)
+  if(MINGW)
+    target_link_options(wild-resource-test PRIVATE -static)
+  endif()
+  add_test(NAME wild-resource-test COMMAND "${NODE_EXECUTABLE}"
+           "${CMAKE_CURRENT_SOURCE_DIR}/resources/archive-test.cjs" "$<TARGET_FILE:wild-resource-test>")
   add_test(NAME wild-menu-fence-correlation-test COMMAND "${NODE_EXECUTABLE}" --test
            "${CMAKE_CURRENT_SOURCE_DIR}/menu-fence-correlate.test.cjs")
   add_test(NAME wild-trace-summary-test COMMAND "${NODE_EXECUTABLE}" --test

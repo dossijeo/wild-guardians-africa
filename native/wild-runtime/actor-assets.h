@@ -3,6 +3,7 @@
 #include <json.hpp>
 #include "guardian-rig.h"
 #include "block-texture.h"
+#include "resources/layout.h"
 #ifdef WILD_GUARDIAN_FACE_BANK
 #include "guardian-face-bank.h"
 #endif
@@ -431,7 +432,7 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
 inline bool readActorPackage(const std::filesystem::path &path, ActorPackage &out,
                              ActorUpload &upload, std::string &error) {
     try {
-        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        auto input = wild::resource::locate(path).stream(true);
         if (!input)
             throw std::runtime_error("No se pudo abrir " + path.u8string());
         auto size = input.tellg();
@@ -459,7 +460,7 @@ inline bool readGuardianFace(const std::filesystem::path &path, const ActorUploa
     try {
         if (!upload.file || upload.fileLength < 16 || upload.fileLength > 512ull * 1024 * 1024)
             throw std::runtime_error("WGA residente inválido");
-        std::ifstream input(path, std::ios::binary | std::ios::ate);
+        auto input = wild::resource::locate(path).stream(true);
         if (!input)
             throw std::runtime_error("WGF no disponible");
         auto n = input.tellg();

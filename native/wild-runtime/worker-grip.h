@@ -192,17 +192,29 @@ inline void balanceRise(float *row, const Fit &fit, unsigned k) {
 // Three clips need a finger correction. Plant uses the same upload scratch.
 // Only replace the upload view. The authored data and any dynamic pose
 // stay intact, and no new rows are sent to the renderer.
-// Swing the chain rigidly around the shoulder while passing the skirt.
-// The sowing hand is free only at the two ends of the clip.
-inline bool skirtClearance(float *m, const Arm &arm, bool right, unsigned frame) {
+// Swing the chain rigidly around the shoulder while passing the clothing.
+// Keep the sowing hand fixed during the drop and match both clip endpoints.
+inline bool plantClearance(float *m, const Arm &arm, bool right, unsigned frame, std::string_view model) {
     const auto ramp = [](float t) {
         t = std::clamp(t, 0.f, 1.f);
         return t * t * (3.f - 2.f * t);
     };
-    const float edge = float(std::min(frame, 114u - frame));
-    const float reach = right ? .067f * (1.f - ramp((edge - 11.f) / 6.f))
-                              : .041f + .029f * (1.f - ramp((edge - 13.f) / 7.f));
-    const float amount = reach * ramp(edge / 10.f);
+    const float k = float(frame);
+    const auto pass = [&](float in, float peak, float out, float end) {
+        return ramp((k - in) / (peak - in)) * ramp((end - k) / (end - out));
+    };
+    float amount = 0.f;
+    if (model == "olderFemale") {
+        const float edge = float(std::min(frame, 114u - frame));
+        const float reach = right ? .067f * (1.f - ramp((edge - 11.f) / 6.f))
+                                  : .041f + .029f * (1.f - ramp((edge - 13.f) / 7.f));
+        amount = reach * ramp(edge / 10.f);
+        if (!right) amount += .022f * pass(97, 102, 104, 110);
+    } else if (model == "youngFemale") {
+        amount = right ? .018f * pass(5, 11, 12, 18) : .014f * pass(20, 29, 48, 62);
+    } else if (model == "olderMale" && right) {
+        amount = .080f * pass(84, 94, 98, 107);
+    }
     if (!amount) return true;
     const auto shoulder = point(m, arm.shoulder);
     const auto path = point(m + 32, arm.wrist) - shoulder;
@@ -256,9 +268,8 @@ inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpl
             if (clip.name == "Plant") {
                 if (!workElbow(pose + 9 * 16, fit->left, false) ||
                     !workElbow(pose + 14 * 16, fit->right, true) ||
-                    (model == "olderFemale" &&
-                     (!skirtClearance(pose + 9 * 16, fit->left, false, k) ||
-                      !skirtClearance(pose + 14 * 16, fit->right, true, k)))) {
+                    !plantClearance(pose + 9 * 16, fit->left, false, k, model) ||
+                    !plantClearance(pose + 14 * 16, fit->right, true, k, model)) {
                     valid = false;
                     break;
                 }

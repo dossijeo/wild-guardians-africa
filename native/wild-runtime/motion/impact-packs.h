@@ -1,4 +1,5 @@
 #pragma once
+#include "../resources/layout.h"
 #include <filesystem>
 #include <system_error>
 #include <string>
@@ -9,11 +10,7 @@ inline bool impactPacksAvailable(const std::filesystem::path &directory) noexcep
     try {
         constexpr const char *names[] = {"warthog", "lion", "rhino", "hyena", "buffalo"};
         auto available = [](const std::filesystem::path &file) {
-            std::error_code ec;
-            if (!std::filesystem::is_regular_file(file, ec) || ec)
-                return false;
-            const auto bytes = std::filesystem::file_size(file, ec);
-            return !ec && bytes > 0;
+            return wild::resource::available(file);
         };
         for (const char *name : names) {
             const std::string species(name);

@@ -15,8 +15,19 @@ inline constexpr uint32_t commandSize = 20;
 struct Uniforms { View view; Range clusters, instances; uint32_t draw, output, tiles; float displacement; };
 static_assert(sizeof(Uniforms) == 144);
 inline uint32_t tiles(uint32_t count) { return count ? 1 + (count - 1) / 256 : 1; }
-template<class B> Uniforms uniforms(const View &view, const B &b) {
-    return {view, b.clusters, b.instances, b.draws.first, b.firstOutput, tiles(b.instances.count), b.displacement};
+// DispatchPlan limits draw offsets to UINT32_MAX / commandSize. The high bit
+// selects a vertex binding rebased to each draw (no indirect-first-instance).
+inline constexpr uint32_t localInstanceFlag = 0x80000000u;
+template<class B> Uniforms uniforms(const View &view, const B &b, bool localInstances = false) {
+    return {view, b.clusters, b.instances, b.draws.first | (localInstances ? localInstanceFlag : 0u),
+            b.firstOutput, tiles(b.instances.count), b.displacement};
+}
+// Offsets in compacted instance IDs, not bytes. Matches selectCS for both batch sizes.
+template<class B> Range compactRange(const B &b, uint32_t drawLocal) {
+    if (!b.instances.count || drawLocal >= b.draws.count) return {};
+    const uint32_t n = tiles(b.instances.count), start = (drawLocal % n) * 256;
+    return {b.firstOutput + (drawLocal / n) * b.instances.count + start,
+            std::min(256u, b.instances.count - start)};
 }
 template<class B> uint32_t groupsX(const B &b) {
     return b.instances.count <= 8 ? (b.clusters.count + 31) / 32 : b.clusters.count;

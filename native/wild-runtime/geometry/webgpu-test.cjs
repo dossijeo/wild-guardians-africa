@@ -45,7 +45,7 @@ async function verify({code, reset}) {
   const compact = buffer(522*4,U.VERTEX | U.STORAGE | U.COPY_SRC);
   const outputs = group(1,draws,compact);
   const read = buffer(draws.size+compact.size,U.MAP_READ | U.COPY_DST);
-  for (const near of [true,false,true]) {
+  for (const local of [false,true]) for (const near of [true,false,true]) {
     const command = device.createCommandEncoder();
     const pass = command.beginComputePass();
     pass.setPipeline(pipeline);
@@ -54,7 +54,7 @@ async function verify({code, reset}) {
     for (const [n,start,count,draw,slot,tiles] of [[3,0,0,0,0,1],[2,1,2,3,0,1],[2,1,259,5,4,2]]) {
       const view = new Float32Array(36);
       view.set([1,0,0,1,-1,0,0,1,0,1,0,1,0,-1,0,1,0,0,1,0,0,0,-1,1,0,0,near?0:-50,100]);
-      new Uint32Array(view.buffer).set([0,n,start,count,draw,slot,tiles],28);
+      new Uint32Array(view.buffer).set([0,n,start,count,draw | (local ? 0x80000000 : 0),slot,tiles],28);
       pass.setBindGroup(2,group(2,input(view,U.UNIFORM)));
       pass.dispatchWorkgroups(count>8?n:1,tiles);
     }
@@ -68,10 +68,10 @@ async function verify({code, reset}) {
     const instances = i => all[i*5+1];
     check(instances(active)===1 && instances(1-active)===0 && instances(2)===0,'projected error or frustum');
     check(instances(3+active)===2 && !instances(4-active) &&
-          ids[active*2]===1 && ids[active*2+1]===2,'small batch');
+          all[(3+active)*5+4]===(local?0:active*2) && ids[active*2]===1 && ids[active*2+1]===2,'small batch');
     for(let tile=0;tile<2;tile++) {
-      const d = 5+2*active+tile, base = all[d*5+4];
-      check(base===4+active*259+tile*256 && all[d*5+2]===active*6 &&
+      const d = 5+2*active+tile, base = 4+active*259+tile*256;
+      check(all[d*5+4]===(local?0:base) && all[d*5+2]===active*6 &&
             all[d*5]===(near?6:3) && !all[d*5+3] && !instances(5+2*(1-active)+tile),'draw layout');
       let n=0;
       for(let j=1+tile*256;j<(tile?260:257);j++)
@@ -116,7 +116,7 @@ async function verify({code, reset}) {
   const info = adapter.info;
   device.destroy();
   return {vendor:info.vendor,architecture:info.architecture,description:info.description,
-          fallback:info.isFallbackAdapter,indirectFirstInstance:indirect,shadowReset:!!reset};
+          fallback:info.isFallbackAdapter,indirectFirstInstance:indirect,localInstances:true,shadowReset:!!reset};
 }
 async function main() {
   const server = http.createServer((_,response)=>response.end('<!doctype html><title>Geometry</title>'));

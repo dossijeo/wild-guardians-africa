@@ -39,9 +39,10 @@ bool selected(uint offset, float4 origin, float4 detail) {
 }
 void writeDraw(uint command, uint offset, uint count, uint base) {
     uint2 span = clusters.Load2(offset + 56);
-    uint address = 20 * (firstDraw + command);
+    // High bit requests a per-draw vertex binding instead of firstInstance.
+    uint address = 20 * ((firstDraw & 0x7fffffffu) + command);
     draws.Store4(address, uint4(span.y, count, span.x, 0));
-    draws.Store(address + 16, base);
+    draws.Store(address + 16, (firstDraw & 0x80000000u) != 0 ? 0u : base);
 }
 
 void smallBatch(uint index) {

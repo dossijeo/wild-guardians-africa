@@ -52,14 +52,17 @@ function copy(file, name) {
   fs.copyFileSync(file, dst, fs.constants.COPYFILE_EXCL);
   return dst;
 }
+const wrs = require('../resources/stage.cjs');
+const plan = embedded && process.env.WILD_STAGE_WRS === '1' ? wrs.planner(assets, output) : null;
 for (const name of runtimeAssets) {
   fs.cpSync(path.join(assets, name), path.join(output, name), {
     recursive: true,
     errorOnExist: true,
     force: false,
-    filter: file => selected(name,file)
+    filter: file => selected(name,file) && (!plan || plan.include(file))
   });
 }
+if (plan) plan.finish();
 for (const entry of manifest.files) {
   const dst = copy(path.join(engine, entry.path), path.join('engine', entry.path));
   if (hash(dst) !== entry.sha256) throw Error('Copy mismatch: ' + entry.path);
@@ -73,7 +76,10 @@ if (embedded) {
   copy(path.join(license, 'mini_racer-0.14.1.dist-info/licenses/LICENSE'), 'licenses/mini-racer.txt');
   for (const name of require('./web-resources.cjs').resources) {
     const motion = path.join('motion-packs', name);
-    if (hash(path.join(engine, motion)) !== hash(path.join(output, motion)))
+    const archive = plan && wrs.group('motion-packs/' + name);
+    const digest = archive ? crypto.createHash('sha256').update(wrs.readMember(path.join(output, archive), name)).digest('hex') :
+                             hash(path.join(output, motion));
+    if (hash(path.join(engine, motion)) !== digest)
       throw Error('Motion package mismatch');
   }
 } else

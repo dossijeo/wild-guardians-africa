@@ -1,6 +1,7 @@
 #pragma once
 #include "motion-asset.h"
 #include "support.h"
+#include "../resources/layout.h"
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -9,7 +10,7 @@
 namespace wild::animation {
 namespace motion_file_detail {
 inline std::vector<std::uint8_t> readBounded(const std::filesystem::path &path, std::streamoff limit) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    auto in = wild::resource::locate(path).stream(true);
     if (!in)
         throw std::runtime_error("Cannot open motion asset");
     const auto size = in.tellg();

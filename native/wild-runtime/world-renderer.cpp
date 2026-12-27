@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "resources/layout.h"
 #include "sky-pipeline.h"
 #include "world-camera.h"
 #include "prop-pipeline.h"
@@ -135,7 +136,7 @@ SDL_GPUShader *createShader(SDL_GPUDevice *gpu, const char *entry, SDL_GPUShader
     return wild::shaders::create(gpu, module, entry,
                                  stage, uniforms, samplers, storageBuffers);
 }
-bool readSection(std::ifstream &file, uint8_t *dst, size_t bytes, const std::atomic_bool *cancelled) {
+bool readSection(std::istream &file, uint8_t *dst, size_t bytes, const std::atomic_bool *cancelled) {
     while (bytes) {
         if (cancelled && cancelled->load(std::memory_order_relaxed)) return false;
         const size_t count = std::min<size_t>(1024 * 1024, bytes);
@@ -363,7 +364,7 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
                std::vector<uint8_t> &inds, const std::atomic_bool *cancelled) {
     // The WGL directory is small. Read each image into its final staging
     // span instead of keeping a second copy of every atlas in the package.
-    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    auto input = wild::resource::locate(path).stream(true);
     const auto fileSize = input.tellg();
     if (fileSize < 24 || fileSize > 256 * 1024 * 1024)
         return SDL_SetError("Invalid WGL package size");
@@ -378,7 +379,8 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
     if (!readAt(0, data, 0, 24))
         return SDL_SetError("No se pudo leer recurso WGL del mundo");
     const auto file = packs / (path.stem().u8string() + ".wvg");
-    std::ifstream baked(file, std::ios::binary | std::ios::ate);
+    const auto location = wild::resource::locate(file);
+    auto baked = location.stream(true);
     const auto length = baked.tellg();
     if (length <= 0 || length > 256*1024*1024)
         return SDL_SetError("Invalid geometry package for %s", path.filename().u8string().c_str());
@@ -438,7 +440,8 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         const auto id = world_pack::sourceId(verts.data() + m.voffset, m.vcount, sourceIndices.data(), m.icount);
         try {
             m.source = reader.directory(m.vcount, m.icount, id);
-            m.source.path = file;
+            m.source.path = location.path;
+            m.source.region = baked.region();
             const auto &d = m.source.directory;
             const auto caster = casters.find(m.name);
             m.base = caster == casters.end() ? d.roots : d.required(.05f / caster->second);

@@ -1,4 +1,5 @@
 #include "media.h"
+#include "resources/layout.h"
 #include "media-pointer.h"
 #include "wild-ui.h"
 #include "ui-renderer.h"
@@ -103,13 +104,24 @@ bool safePath(const fs::path &base, const std::string &name, fs::path &result) {
     result = base / rel;
     return true;
 }
+bool readPacked(const wild::resource::Location &location, std::vector<Uint8> &bytes) {
+    auto input = location.stream(true);
+    const auto size = input.tellg();
+    if (size <= 0 || size > 32*1024*1024) return false;
+    bytes.resize(size_t(size));
+    return bool(input.seekg(0).read(reinterpret_cast<char *>(bytes.data()), size));
+}
 bool loadSound(const fs::path &file, Sound &sound) {
     SDL_AudioSpec spec{};
     Uint8 *bytes = nullptr;
     Uint32 length = 0;
-    const std::string name = file.u8string();
-    if (!SDL_LoadWAV(name.c_str(), &spec, &bytes, &length))
-        return false;
+    const auto location = wild::resource::locate(file);
+    if (!location.key.empty()) {
+        std::vector<Uint8> wav;
+        if (!readPacked(location, wav)) return false;
+        auto *io = SDL_IOFromConstMem(wav.data(), wav.size());
+        if (!io || !SDL_LoadWAV_IO(io, true, &spec, &bytes, &length)) return false;
+    } else if (!SDL_LoadWAV(file.u8string().c_str(), &spec, &bytes, &length)) return false;
     sound.data.assign(bytes, bytes + length);
     SDL_free(bytes);
     sound.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
@@ -135,8 +147,20 @@ bool image(IWICImagingFactory *factory, const fs::path &filename, std::vector<Ui
     IWICBitmapDecoder *decoder = nullptr;
     IWICBitmapFrameDecode *frame = nullptr;
     IWICFormatConverter *converter = nullptr;
-    HRESULT hr = factory->CreateDecoderFromFilename(filename.c_str(), nullptr, GENERIC_READ,
-                                                    WICDecodeMetadataCacheOnLoad, &decoder);
+    const auto location = wild::resource::locate(filename);
+    std::vector<Uint8> png;
+    HRESULT hr;
+    if (!location.key.empty()) {
+        if (!readPacked(location, png)) return false;
+        IWICStream *stream = nullptr;
+        hr = factory->CreateStream(&stream);
+        if (SUCCEEDED(hr)) hr = stream->InitializeFromMemory(png.data(), DWORD(png.size()));
+        if (SUCCEEDED(hr)) hr = factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder);
+        if (stream) stream->Release();
+    } else {
+        hr = factory->CreateDecoderFromFilename(filename.c_str(), nullptr, GENERIC_READ,
+                                                 WICDecodeMetadataCacheOnLoad, &decoder);
+    }
     if (SUCCEEDED(hr))
         hr = decoder->GetFrame(0, &frame);
     if (SUCCEEDED(hr))
@@ -389,7 +413,7 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
                 const fs::path guide = impl->base / "guides" / fs::u8path(scene.id + ".png");
                 std::vector<Uint8> guidePixels;
                 Uint32 gw = 0, gh = 0;
-                if (fs::exists(guide) && image(impl->wic, guide, guidePixels, gw, gh) && gw == iw &&
+                if (image(impl->wic, guide, guidePixels, gw, gh) && gw == iw &&
                     gh == ih && iw <= 4096) {
                     std::vector<Uint8> joined(size_t(iw) * ih * 8);
                     for (Uint32 row = 0; row < ih; ++row) {
