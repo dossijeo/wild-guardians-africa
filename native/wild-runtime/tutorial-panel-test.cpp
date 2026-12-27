@@ -66,7 +66,11 @@ int main(int argc, char **argv) {
             TutorialPresentation p;
             p.apply(TutorialView{record.id, record.variant, record.lang, record.text, true});
             TutorialPanel panel(p);
-            panel.resize(size.first, size.second);
+            const auto view = panel.prepare(size.first, size.second, 0, false);
+            CHECK(view.reading && view.portrait().w == panel.guardian().w);
+            const auto hidden = panel.prepare(size.first, size.second, 0, true);
+            CHECK(!hidden.reading && hidden.portrait().w == 0);
+            CHECK(hidden.origin.x == view.origin.x && hidden.origin.y == view.origin.y);
             ui.begin();
             panel.draw(ui);
             CHECK(!ui.vertices.empty());
@@ -107,6 +111,10 @@ int main(int argc, char **argv) {
     TutorialPresentation p;
     p.apply(TutorialView{"intro", "", "es", "Texto", true});
     TutorialPanel panel(p);
+    CHECK(!panel.prepare(319, 720, 0, false).reading);
+    CHECK(!panel.prepare(1280, 239, 0, false).reading);
+    CHECK(panel.prepare(1280, 720, 920, false).reading);
+    CHECK(panel.panel().x + panel.panel().w <= 920.f);
     panel.resize(390, 844);
     std::string longText;
     for (int i = 0; i < 180; ++i)

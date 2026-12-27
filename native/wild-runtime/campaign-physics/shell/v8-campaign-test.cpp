@@ -1,5 +1,6 @@
 #include "v8-session.h"
 #include "../../campaign-loader.h"
+#include "../../session-owner.h"
 #include "../frame-reader.h"
 #include "../local-transport.h"
 #include <atomic>
@@ -161,7 +162,7 @@ static Campaign loadCampaign(Profile profile, CampaignLoader::Source source, std
     }
     throw std::runtime_error("profile loader timeout");
 }
-static Json startProfile(Runner &runner, const Campaign &campaign, bool tutorial) {
+static Json startCommand(const Campaign &campaign, bool tutorial) {
     Json command{{"action", "start"},
                  {"snapshot", campaign.snapshot},
                  {"nativeAnimals", 1},
@@ -169,7 +170,71 @@ static Json startProfile(Runner &runner, const Campaign &campaign, bool tutorial
                  {"impactMetadataOnly", 1}};
     if (tutorial)
         command["tutorial"] = {{"enabled", true}, {"language", "es"}, {"seen", Json::array()}};
-    return runner.send(command);
+    return command;
+}
+static Json startProfile(Runner &runner, const Campaign &campaign, bool tutorial) {
+    return runner.send(startCommand(campaign, tutorial));
+}
+
+// Replay the same new game through the threaded authority. Deliberately
+// withhold HUD input until the owner has consumed the planting response.
+static void hiringClock(const fs::path &root, const Campaign &initial, const Json &plant) {
+    Transport transport;
+    transport.openAt(root);
+    VisualPublication views;
+    ResponseEffects effects;
+    SessionOwner<Transport> owner(transport, views, effects, 1);
+    const auto deadline = Clock::now() + std::chrono::seconds(30);
+    auto wait = [&] {
+        check(Clock::now() < deadline, "hiring clock timeout");
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+    auto read = [&] {
+        check(owner.state() == SessionOwner<Transport>::State::Running && !owner.faulted(),
+              "hiring clock fault");
+        while (auto batch = effects.take())
+            check(effects.ack(batch->session, batch->sequence), "hiring effect receipt");
+        auto pair = views.read(1);
+        check(pair && pair->latest, "missing owner publication");
+        return Json::parse(pair->latest->payload);
+    };
+    const auto start = startCommand(initial, true);
+    while (!owner.startCampaign(start)) wait();
+    read();
+    std::uint64_t id = 0;
+    auto command = [&](const Json &input, double dt = 0.) {
+        check(owner.command(++id, input), "hiring command rejected");
+        owner.step(0);
+        check(owner.pending(), "hiring command not sent");
+        const bool allowAdvance = dt > 0;
+        do {
+            wait();
+            owner.step(dt, allowAdvance);
+            dt = 0;
+        } while (owner.pending());
+        return read();
+    };
+    command({{"action", "tutorialDismiss"}, {"messageId", "basic.introduction"}});
+    command({{"action", "recommended"}});
+    const auto hiring = command(plant, .08);
+    check(hiring.at("hiring") == true && !hiring.at("pauses").empty(), "missing hiring pause");
+    owner.step(1);
+    check(!owner.pending() && !owner.boundaryBlocked() && std::abs(owner.backlog() - .08) < 1e-10,
+          "advanced during hiring");
+    check(command({{"action", "hire"}, {"crew", {1, 1, 1, 1}}}).at("workers") == 4, "hire failed");
+    auto ready = command({{"action", "tutorialDismiss"}, {"messageId", "basic.work"}});
+    check(ready.at("pauses").empty(), "work still paused");
+    owner.step(0);
+    check(owner.pending(), "owner did not resume after hiring");
+    while (owner.pending()) {
+        wait();
+        owner.drainInFlight();
+    }
+    const auto resumed = read();
+    check(resumed.at("elapsed").get<double>() > ready.at("elapsed").get<double>() &&
+          !owner.boundaryBlocked(), "no simulated time after hiring");
+    std::cout << "V8_HIRING_CLOCK elapsed=" << ready.at("elapsed") << " -> " << resumed.at("elapsed") << '\n';
+    owner.close();
 }
 template <class F> void mustReject(F f, const char *why) {
     try {
@@ -184,7 +249,7 @@ static void profileTrip(const fs::path &root) {
     PrivateProfiles temp;
     Profile local{temp.root / L"partida"}, destination{temp.root / L"importada-\u00f1"};
     const auto initial = loadCampaign(local, Source::Village);
-    Json saved;
+    Json saved, plant;
     std::string first;
     {
         Runner runner(root);
@@ -195,7 +260,8 @@ static void profileTrip(const fs::path &root) {
         check(runner.send({{"action", "recommended"}}).at("center").get<bool>(), "center rejected");
         const auto guide = runner.send({{"action", "tutorialGuide"}, {"toolKind", "plant"}});
         const auto &p = guide.at("guide").at("target").at("position");
-        auto planting = runner.send({{"action", "plant"}, {"x", p.at(0)}, {"z", p.at(2)}, {"crop", 0}});
+        plant = {{"action", "plant"}, {"x", p.at(0)}, {"z", p.at(2)}, {"crop", 0}};
+        auto planting = runner.send(plant);
         check(planting.at("hiring").get<bool>(), "initial hiring");
         auto team = runner.send({{"action", "hire"}, {"crew", {1, 1, 1, 1}}});
         check(team.at("workers") == 4, "hire rejected");
@@ -206,6 +272,7 @@ static void profileTrip(const fs::path &root) {
         check(saved.contains("save") && saved.at("elapsed") == state.at("elapsed"), "checkpoint missing");
         runner.close();
     }
+    hiringClock(root, initial, plant);
     const auto slot = local.saveCopy(saved.at("save").get<std::string>());
     check(slot.id != initial.id && slot.workers == 4 && slot.plants == 1, "invalid new slot");
     const auto source = local.root / "slots" / ("slot-" + slot.id + ".json");

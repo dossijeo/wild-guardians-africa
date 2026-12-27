@@ -938,6 +938,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     auto &space = screen->hudSpace;
     space.resize(width, height, true);
     const int sw = space.width, sh = space.height;
+    auto &tutorial = screen->actors.tutorial;
+    const bool modal = screen->player && screen->actors.actions.modal();
+    const auto layout = tutorial.prepare(width, height, screen->reveal.moving() || modal);
+    screen->guideViewport = layout.portrait();
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);
     wild::render::visible_plan::Projection projection;
@@ -982,7 +986,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->guideLast = now;
         // TutorialHud accepts a goal only for an active build or plant tool.
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
-            screen->player && actors.actions.modal(), actors.summoned(), goal.has_value()},
+            modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
         const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
         if (cue) {
@@ -993,8 +997,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 if (!wild::liftCamera(cam, ground)) return 0;
             }
         }
-        actors.flight = travel.flight(cue, cam, cue ? actors.tutorial.origin(width, height)
-                                                    : TutorialPanelRect{}, ground);
+        actors.flight = travel.flight(cue, cam, layout.origin, ground);
         if (screen->reveal.moving())
             cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;
@@ -1016,10 +1019,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         actions.guided(ui, sw, sh, english != 0, screen->actors.tutorial.guidedTool());
     }
     screen->actors.played(voiceSeconds);
-    auto &tutorial = screen->actors.tutorial;
-    if (!tutorial.reading()) tutorial.draw(ui, sw, sh, money);
+    if (!layout.reading) tutorial.drawControls(ui, sw, sh, money);
     space.apply(ui);
-    screen->guideViewport = tutorial.reading() ? tutorial.draw(ui, width, height, money) : TutorialPanelRect{};
+    if (layout.reading) tutorial.drawReading(ui);
     if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, world)) return 0;
     screen->drawnWidth = width;
     screen->drawnHeight = height;

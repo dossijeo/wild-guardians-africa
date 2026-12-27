@@ -50,9 +50,9 @@ class TutorialHud {
 
   public:
     std::optional<GuideTarget> goal;
-    TutorialPanelRect origin(int w, int h) {
-        panel_.resize(w, h);
-        return panel_.guardian();
+    TutorialLayout prepare(int w, int h, bool obscured) {
+        // The guided web HUD has no playback dock.
+        return panel_.prepare(w, h, 0, obscured || hiring_);
     }
     bool apply(const nlohmann::json &state, bool english) {
         try {
@@ -136,23 +136,22 @@ class TutorialHud {
     bool leaving() const { return hiring_ && drawn_ && staff_.hiringLeaving(); }
     bool leaveAccepted() const { return hiring_ && drawn_ && staff_.hiringLeaveAccepted(); }
     int count(unsigned i) const { return i < 4 && hiring_ ? staff_.crew[i] : 0; }
-    TutorialPanelRect draw(WildUI &ui, int w, int h, int money) {
+    void drawControls(WildUI &ui, int w, int h, int money) {
         if (hiring_) {
             drawn_ = w >= 320 && h >= 240;
             view_.money = money;
             if (drawn_)
                 staff_.drawHiringPanel(ui, view_, english_, w, h, instruction_);
-            return {};
+            return;
         }
+        drawn_ = false;
         select_ = cancel_ = accept_ = hint_ = {};
         if (tool_ && !visible() && w >= 320 && h >= 240)
             drawTools(ui, w, h);
-        drawn_ = visible() && w >= 320 && h >= 240;
-        if (!drawn_)
-            return {};
-        panel_.resize(w, h);
+    }
+    void drawReading(WildUI &ui) {
+        drawn_ = true;
         panel_.draw(ui);
-        return panel_.guardian();
     }
     int hit(float x, float y) const {
         if (hiring_ && drawn_)

@@ -39,7 +39,7 @@ class BeastLinks {
         Key last{}, from{};
         unsigned cached = 0;
         float pending = 0;
-        float turn = 0;
+        float turn = 0, corner = 0, x = 0, z = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
         bool clothOnly = false;
@@ -257,6 +257,22 @@ class BeastLinks {
             key.chest = {.31f * glance.pitch, .32f * glance.yaw, .22f * glance.roll};
         }
         const auto prev = s.last.clip;
+        // A new route can reverse the heading on its first moving frame.
+        // Leave the origin, stationary turns and attack aim authoritative.
+        const float dx = actor.x - s.x, dz = actor.z - s.z;
+        const float distance2 = dx*dx + dz*dz;
+        s.x = actor.x;
+        s.z = actor.z;
+        const double dt = now - s.at;
+        if (clip == prev && !attack(clip) && previousStance == actor.stance &&
+            distance2 < 1.f && (s.corner || distance2 > .000001f) && dt > 0) {
+            const float arc = std::remainder(s.last.heading + s.corner - key.heading, 6.2831853f);
+            const float limit = float(dt * (clip == Clip::run ? 15. : 11.));
+            s.corner = std::clamp(arc - std::clamp(arc, -limit, limit), -2.2f, 2.2f);
+        } else if (dt != 0 || clip != prev || previousStance != actor.stance ||
+                   distance2 != 0 || key.heading != s.last.heading) {
+            s.corner = 0;
+        }
         // Follow a sustained bend with the neck, leaving the feet on their sampled path.
         // Never infer a curve from an attack, a scripted glance or a discontinuous heading.
         if (travelling && prev == clip && !attack(clip)) {
@@ -350,7 +366,7 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.lead || key.drag ||
+        return s.span > 0 || s.corner || key.phase != actor.time || key.close || key.settle || key.lead || key.drag ||
                (actor.stance == State::none && (key.head.pitch || key.head.yaw || key.head.roll)) ||
                key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
@@ -530,7 +546,7 @@ class BeastLinks {
         const auto &chain = rigs[s.species - 1].get(resident);
         if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
             return false;
-        if (!s.span && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
+        if (!s.span && !s.corner && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
             std::copy_n(existing, count, joints.data());
             const auto &h = s.last.head;
             if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&
@@ -604,7 +620,7 @@ class BeastLinks {
         motion::AnimalState state{};
         state.x = actor.x;
         state.z = actor.z;
-        state.heading = actor.yaw + (1 - w) * s.turn;
+        state.heading = actor.yaw + double(s.corner) + (1 - w) * s.turn;
         motion::Transform root{};
         if (!motion::placeAnimal(state, origin[1], root) ||
             !asset.rig.evaluate({root, {}, local.data(), asset.rest.size()}, world.data(), world.size(),

@@ -484,6 +484,28 @@ int main() {
               std::abs(halfway.smile-.5f*(loaded.smile+released.smile))<.001f,
               "Crate expression diverged from the hands");
         check(world.actors()[0].load.release>0,"Release missing");
+        check(released.gazeY<0 && std::abs(halfway.gazeY-.5f*(loaded.gazeY+released.gazeY))<.001f,
+              "Crate gaze did not follow the grip");
+        for (auto clip : {"walk","run"}) {
+            auto holding=released;
+            holding.load.release=.34f;
+            holding.gazeY=0;
+            wild::acting::expressWork(holding,false,40.4);
+            auto moving=holding;
+            moving.clip=clip;
+            moving.load.release=0;
+            moving.step.from=wild::acting::Step::box;
+            moving.step.age=wild::acting::releaseAge(.34f);
+            moving.gazeY=0;
+            wild::acting::expressWork(moving,false,40.4);
+            check(holding.gazeY<-.3f && moving.gazeY==holding.gazeY,"Lost lowering gaze on restart");
+            for (int mode=0; mode<3; ++mode) {
+                moving.gazeY=0;
+                if (mode==2) moving.step.age=.18f;
+                wild::acting::expressWork(moving,mode==0,mode==1 ? -1. : 40.5);
+                check(moving.gazeY==0,"Lowering gaze leaked into a different task");
+            }
+        }
         row[2]="getup";
         partialStep(40.40,.1,1);
         check(!world.actors()[0].load.release,"Recovery inherited box");

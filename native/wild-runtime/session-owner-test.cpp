@@ -99,8 +99,63 @@ static void chapterBoundary(bool victory, int fault) {
     o.close();
 }
 
+// The simulation can finish planting before the HUD sees the hiring screen.
+// Account for work already elapsed but never send time into a known pause.
+static void initialHiring(bool manual) {
+    Fake t;
+    VisualPublication v;
+    ResponseEffects q;
+    SessionOwner<Fake> o(t, v, q, 1);
+    check(o.command(1, {{"action", "plant"}, {"x", 1}, {"z", 2}, {"crop", 0}}), "plant rejected");
+    o.step(0);
+    t.extra = {{"day", 1}, {"hiring", true}, {"raid", false}, {"result", nullptr},
+               {"pauses", J::array({"hiring"})}, {"note", ""}};
+    o.step(.08);
+    check(t.sends == 1 && !o.pending(), "advanced into initial hiring before HUD pause");
+    o.step(1);
+    check(t.sends == 1 && std::abs(o.clockStatus().backlog - .08) < 1e-12, "charged hiring wait");
+    if (manual) o.paused(true);
+    check(o.command(2, {{"action", "hire"}, {"crew", J::array({1, 1, 1, 1})}}), "hire rejected");
+    o.step(0);
+    t.extra["hiring"] = false;
+    t.extra["pauses"] = J::array();
+    o.step(.5);
+    if (manual) {
+        check(t.sends == 2, "hiring bypassed manual pause");
+        o.paused(false);
+        o.step(0);
+    }
+    check(t.sends == 3 && t.command.at("action") == "advance" &&
+          std::abs(t.command.at("seconds").get<double>() - .08) < 1e-12,
+          "hiring did not resume once with the original debt");
+}
+static void authorityPause() {
+    Fake t;
+    VisualPublication v;
+    ResponseEffects q;
+    SessionOwner<Fake> o(t, v, q, 1);
+    auto send = [&](int id, J command, J reply) {
+        check(o.command(id, command), "command refused during authority pause");
+        o.step(0);
+        t.extra = std::move(reply);
+        o.step(.05);
+        drain(q);
+    };
+    send(1, {{"action", "cinematicStart"}, {"act", 1}}, {{"pauses", J::array({"campaign-cinematic"})}});
+    check(t.sends == 1 && !o.pending(), "advanced into cinematic");
+    send(2, {{"action", "save"}}, J::object());
+    check(t.sends == 2 && !o.pending(), "partial reply released cinematic");
+    send(3, {{"action", "cinematicFinish"}, {"act", 1}}, {{"pauses", J::array({"tutorial"})}});
+    check(t.sends == 3 && !o.pending(), "advanced into tutorial");
+    send(4, {{"action", "tutorialDismiss"}, {"messageId", "basic.work"}}, {{"pauses", J::array()}});
+    check(t.sends == 5 && t.command.at("action") == "advance" &&
+          std::abs(t.command.at("seconds").get<double>() - .05) < 1e-12, "invalid resumed time");
+}
 int main() {
     try {
+        authorityPause();
+        initialHiring(false);
+        initialHiring(true);
         for (int fault = 0; fault <= 4; ++fault)
             chapterBoundary(true, fault);
         chapterBoundary(false, 0);

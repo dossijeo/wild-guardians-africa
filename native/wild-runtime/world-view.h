@@ -548,8 +548,11 @@ class WorldView {
                                           ? hiringReading->text : noInstruction);
         const auto goal = live.guideTarget();
         const auto &published = live.actors();
+        const bool modal = card.active || controls.bloqueaReloj() || controls.live.outcome;
+        const auto layout = tutorial.panel().prepare(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale,
+                                                     reveal.moving() || modal);
         const auto cue = travel.prepare(goal, {pixelWidth, pixelHeight, reveal.moving(),
-            card.active || controls.bloqueaReloj() || controls.live.outcome, !published.empty() && published.back().model == "guardian",
+            modal || layout.reading, !published.empty() && published.back().model == "guardian",
             !controls.guideTool().empty()}, dt, card.graphics.reduced);
         if (cue && cue->started) {
             controls.focusCenter(cue->x, cue->z, false);
@@ -561,15 +564,13 @@ class WorldView {
         elapsed += dt;
         const auto camera = worldRevealCamera(controls.camera, reveal.progress());
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
-        tutorial.panel().resize(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale);
-        const auto guide = tutorial.panel().guardian();
-        renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
-                                  travel.seconds());
-        const auto flight = travel.flight(cue, camera, guide, ground);
+        const auto guide = layout.portrait();
+        renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds());
+        const auto flight = travel.flight(cue, camera, layout.origin, ground);
         if (flight) renderer.tutorialFlight(*flight);
         renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
             travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));
-        if (narrator && showReading() && !card.graphics.reduced) {
+        if (narrator && layout.reading && !card.graphics.reduced) {
             if (const auto *bank = renderer.tutorialGestures())
                 if (auto sample = narrator->gesture(*bank, travel.seconds(), false))
                     renderer.tutorialGesture(*sample);
@@ -631,10 +632,10 @@ class WorldView {
         if (card.active)
             card.draw(ui, menu, w, h);
         else
-            controls.draw(ui, renderer.assetWarning(), showReading());
+            controls.draw(ui, renderer.assetWarning(), layout.reading);
         space.apply(ui, firstVertex);
         // Keep the reading and the 3D portrait in physical pixels.
-        if (!card.active && showReading()) {
+        if (layout.reading) {
             const auto before = ui.vertices.size();
             tutorial.panel().draw(ui);
             introDrawn = controls.live.active && live.reading.view()->id == "basic.introduction" &&

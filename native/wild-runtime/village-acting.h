@@ -587,6 +587,16 @@ inline void expressWork(WorldActor &actor, bool raid, double elapsed = -1.) noex
     const float effort = !fleeing ? workEffort(actor) : elapsed<0 ? .5f :
         float(.5+.5*std::sin(elapsed*(3.+2.*actor.energy())+(actor.faceTraits&255)*.025));
     followWork(actor,effort);
+    // Follow the descending grip, then look ahead before the arms settle.
+    // The same hand key can be reached standing or already stepping away.
+    if (!raid && elapsed>=0 && !actor.recoveryExit) {
+        const bool still=actor.clip=="idle" && actor.load.release>0 && actor.load.release<.86f;
+        if (still || (actor.step.from==Step::box && travelling(workerStep(actor.clip)))) {
+            const float age=still ? releaseAge(actor.load.release) : actor.step.age;
+            const float down=.33f+.10f*actor.curiosity();
+            actor.gazeY=std::min(actor.gazeY,-down*beat(age,0.f,.077f,.105f,.171f));
+        }
+    }
     if (fleeing) {
         actor.mouth = .36f+.20f*effort;
         actor.smile = -.55f;

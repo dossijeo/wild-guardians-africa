@@ -873,6 +873,40 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // A route reversal rotates the travelling body over several samples.
+    // Repeated presentation must not spend any more of that turn.
+    for (const char *clip : {"walk","run"}) for (int ms : {10,20,40}) {
+        links->clear();
+        draw.clear();
+        for (auto &a : actors) {
+            a.clip=clip;
+            a.stance=State::none;
+            a.time=.2f;
+            a.yaw=0;
+        }
+        check(canonical(clock),"corner at rest");
+        for (auto &a : actors) {
+            a.yaw=3.08f;
+            a.z-=.001f*ms;
+        }
+        const auto calls=allocation_test::calls;
+        const double t=clock+.001*ms;
+        out=show(t);
+        check(out!=draw.batch(),"abrupt route reversal");
+        for (size_t i=0;i<actors.size();++i)
+            check(std::memcmp(out->data()+out->offset(i),draw.batch()->data()+out->offset(i),
+                              64*out->count(i))!=0,"missing turn on species");
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        out=show(t);
+        check(!std::memcmp(original.data(),out->data(),original.size()*64),"turn advanced on pause");
+        for (int k=ms;k<=240;k+=ms)out=show(t+.001*k);
+        check(out==draw.batch() && calls==allocation_test::calls,"corner did not settle or allocated");
+        for (auto &a:actors) { a.yaw=0; a.z+=.001f*ms; }
+        check(!canonical(t+.25),"missing return turn");
+        for (auto &a:actors) { a.clip="Right_Hand_Sword_Slash"; a.time=.2f; }
+        check(canonical(t+.26),"late attack inherited route turn");
+        clock+=1;
+    }
     // Temporary bank residency must not be extended by a cached neck.
     {
         struct Temporary {

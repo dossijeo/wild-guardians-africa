@@ -12,6 +12,14 @@ struct TutorialPanelRect {
     float x = 0, y = 0, w = 0, h = 0;
     bool contains(float px, float py) const { return px >= x && px <= x + w && py >= y && py <= y + h; }
 };
+// Both the portrait viewport and the start of a flight use physical pixels.
+// Keep the launch point even when the reading has just been dismissed.
+struct TutorialLayout {
+    TutorialPanelRect origin;
+    bool reading;
+    TutorialPanelRect portrait() const { return reading ? origin : TutorialPanelRect{}; }
+};
+
 class TutorialPanel {
     TutorialPresentation &presentation_;
     int w_ = 1, h_ = 1, page_ = 0, held_ = 0;
@@ -154,6 +162,10 @@ class TutorialPanel {
         auto r = panel();
         const float s = guideSize();
         return {r.x - s, std::min(h_ - s - 3.f, r.y + (r.h - s) * .5f), s, s};
+    }
+    TutorialLayout prepare(int width, int height, float dockLeft, bool obscured) {
+        resize(width, height, dockLeft);
+        return {guardian(), !obscured && width >= 320 && height >= 240 && hasReading()};
     }
     bool canSkip() const { return presentation_.view() && presentation_.view()->canSkip; }
     bool hasReading() const { return presentation_.view().has_value(); }

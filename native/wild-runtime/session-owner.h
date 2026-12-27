@@ -214,11 +214,11 @@ template <class Transport> class SessionOwner {
         if (state_ != State::Running)
             return;
         try {
-            clock_.frame(clock_.boundaryBlocked() ? 0 : dt);
+            clock_.frame(clock_.boundaryBlocked() || authorityWaiting_ ? 0 : dt);
             drainInFlight();
             if (state_ != State::Running || local_ || clock_.pending())
                 return;
-            if (!allowAdvance && !clock_.commandQueued())
+            if ((!allowAdvance || authorityWaiting_) && !clock_.commandQueued())
                 return;
             auto next = reserve([&] { return clock_.take(); });
             if (next.kind == SessionClock::Kind::None)
@@ -506,6 +506,13 @@ template <class Transport> class SessionOwner {
             return {};
     }
     bool publishView(Json &view, std::shared_ptr<const wild::campaign::FrameBody> body = {}) {
+        // A command can open hiring or a tutorial pause. The rendering thread
+        // has not seen this reply yet. Sending an advance here would produce
+        // a zero-consumption receipt and latch an unrelated clock boundary.
+        // Keep accepting commands and let only a new authority view clear
+        // this gate. Manual pauses and unconfirmed advances remain independent.
+        if (auto p = view.find("pauses"); p != view.end() && p->is_array())
+            authorityWaiting_ = !p->empty();
         for (auto field : {"save", "cues", "music", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
             view.erase(field);
@@ -656,5 +663,6 @@ template <class Transport> class SessionOwner {
 #endif
     uint64_t lastCommandId_ = 0;
     std::optional<int64_t> hiringBoundaryDay_, victoryBoundaryDay_;
+    bool authorityWaiting_ = false;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };
