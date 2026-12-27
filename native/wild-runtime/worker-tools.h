@@ -131,6 +131,79 @@ inline void sleeveWeights(uint8_t *p, const ActorMesh &mesh, const Fit &fit) noe
     w[fore] += move;
     std::memcpy(p + 40, w, 16);
 }
+// The flared cuffs extend past the forearm capsule. These boundaries were
+// fitted in bind space to the connected sleeve below each underarm. Fade
+// the correction near the shoulder where sleeve and bodice meet.
+struct Cuff {
+    float y, z, zz, yy, yz, offset, top, fade, bias, width;
+};
+inline constexpr Cuff cuffs[] = {
+    {45.8f,-10.5f,-12.6f,-5.3f,-1.1f, 25.4f,.79f,.14f, 6,92},
+    {48.5f, -6.9f, -7.4f,-19.f,4.5f, 23.4f,.85f,.11f,12,80},
+    {40.0f,-17.1f,  -.6f,-5.1f,-8.f,-25.7f,.82f,.11f,36,80},
+    {40.7f,-18.7f,-16.1f,-5.6f,-4.5f,-27.1f,.83f,.11f,36,80}
+};
+inline const Cuff *flared(const ActorMesh &mesh, const Fit &fit) noexcept {
+    if (fit.model == "youngFemale" && mesh.name == "Mesh0_1" && mesh.vertices == 14689)
+        return cuffs;
+    if (fit.model == "olderFemale" && mesh.name == "Mesh0001" && mesh.vertices == 20833)
+        return cuffs + 2;
+    return nullptr;
+}
+inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cuff *cut, const uint16_t *ids) {
+    unsigned arms = 0, legs = 0;
+    for (int k = 0; k < 4; ++k) {
+        if (ids[k] == 11 || ids[k] == 12 || ids[k] == 16 || ids[k] == 17)
+            return;
+        arms += ids[k] == 9 || ids[k] == 10 || ids[k] == 14 || ids[k] == 15;
+        legs += ids[k] == 18 || ids[k] == 23;
+    }
+    if (!arms || !legs)
+        return;
+    V pos;
+    std::memcpy(&pos, p, sizeof pos);
+    pos = point(mesh.bind.data(), pos);
+    bool right = pos.x < 0;
+    const auto &c = cut[right];
+    if (std::abs(pos.x) <= .05f || pos.y <= .60f || pos.y >= c.top + .085f)
+        return;
+    float w[4];
+    std::memcpy(w, p + 40, sizeof w);
+    int upper = -1, fore = -1;
+    unsigned arm = right ? 14 : 9;
+    for (int k = 0; k < 4; ++k) {
+        if (w[k] > 0 && ids[k] == arm) upper = k;
+        if (w[k] > 0 && ids[k] == arm + 1) fore = k;
+    }
+    if (upper < 0 && fore < 0)
+        return;
+    auto ramp = [](float t) {
+        t = std::clamp(t, 0.f, 1.f);
+        return t * t * (3 - 2 * t);
+    };
+    float y = (pos.y - .74f) * 10, z = (pos.z - .04f) * 10;
+    float edge = (std::abs(pos.x) - .16f) * 1000 + c.offset +
+                 y * (c.y + c.yy * y + c.yz * z) + z * (c.z + c.zz * z);
+    float proximity = (upper >= 0 ? w[upper] : 0) + (fore >= 0 ? w[fore] : 0);
+    float fade = ramp((pos.y - c.top + .09f) / c.fade);
+    float amount = ((1 - fade) * ramp(.5f + edge * .25f) +
+                    fade * ramp((edge + c.bias) / c.width) * ramp(proximity / .18f)) *
+                   ramp((c.top + .085f - pos.y) / .085f);
+    if (!amount)
+        return;
+    float move = 0;
+    for (int k = 0; k < 4; ++k) {
+        if (ids[k] != 18 && ids[k] != 23) continue;
+        float delta = w[k] * amount;
+        w[k] -= delta;
+        move += delta;
+    }
+    const auto &a = right ? fit.right : fit.left;
+    float share = fore < 0 ? 0 : upper < 0 ? 1 : ramp((a.elbow.y + .045f - pos.y) / .102f);
+    if (fore >= 0) w[fore] += move * share;
+    if (upper >= 0) w[upper] += move * (1 - share);
+    std::memcpy(p + 40, w, sizeof w);
+}
 // Keep the rolled trouser legs independent below the shared inseam.
 // Work on the same transient vertex copy as the hand and sleeve adjustments.
 inline void trouserWeights(uint8_t *p, const ActorMesh &mesh, const uint16_t *ids) noexcept {
@@ -176,12 +249,15 @@ struct Binding {
             bytes.assign(slice.data, slice.data + slice.length);
             const bool trousers = fit.model == "olderMale" && mesh.name == "Mesh0001" &&
                                   mesh.vertices == 16169;
+            const auto *cut = flared(mesh, fit);
             size_t closed = 0, leftClosed = 0;
             for (size_t k = 0; k < bytes.size(); k += 60) {
                 auto p = bytes.data() + k;
                 uint16_t ids[4];
                 std::memcpy(ids, p + 32, 8);
                 sleeveWeights(p, mesh, fit);
+                if (cut)
+                    freeCuff(p, mesh, fit, cut, ids);
                 if (trousers)
                     trouserWeights(p, mesh, ids);
                 unsigned first = 0;

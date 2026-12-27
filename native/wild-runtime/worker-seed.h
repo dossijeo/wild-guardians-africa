@@ -77,36 +77,46 @@ struct SeedBed {
                 out[j] = from[j] + (seed[j] - from[j]) * t;
             for (int bone : {9, 14}) {
                 const auto &arm = bone == 9 ? fit->left : fit->right;
-                for (int j = 0; j < 4; j++) {
+                for (int j = 0; j < 3; j++) {
                     int off = (bone + j) * 16;
                     auto pivot = j == 0 ? arm.shoulder : j == 1 ? arm.elbow : arm.wrist;
                     auto m = out + off;
                     if (!rotateJoint(m, from + off, seed.data() + off, pivot, t))
                         return false;
                     if (j) {
-                        int parent = j == 3 ? 32 : 16;
+                        constexpr int parent = 16;
                         auto a = point(from + off, pivot) - point(from + off - parent, pivot);
                         auto b = point(seed.data() + off, pivot) - point(seed.data() + off - parent, pivot);
                         auto seam = point(m - parent, pivot) + a * (1 - t) + b * t;
                         transform(m, point(m, pivot), seam, [](V x) { return x; });
                     }
                 }
-                // Move the extra two pivots with the palm while opening
-                // the grip, avoiding a long sweep through the forearm.
-                int extra = bone == 9 ? 21 : 26;
+                // Open each hinge in its moving parent frame. Interpolating
+                // the fingertip around the wrist stretches the second joint.
+                const int extra = bone == 9 ? 21 : 26;
                 auto palm = out + (bone + 2) * 16;
                 auto old = from + (bone + 2) * 16;
-                for (int l = 0; l < 2; l++) {
-
-                    float *m = out + (extra + l) * 16;
-                    std::memcpy(m, from + (extra + l) * 16, 64);
-                    transform(m, col(old + 12), col(palm + 12),
-                              [&](V v) { return axis(palm, watering::local(old, v)); });
-                    float clone[16];
-                    std::memcpy(clone, m, 64);
-                    if (!rotateJoint(m, clone, palm, arm.wrist, CratePoses::ease(float(k) / 8)))
-                        return false;
-                }
+                auto thumb = out + extra * 16;
+                const float grip = 1 - t;
+                const float tipGrip = 1 - CratePoses::ease(float(k) / 8);
+                auto open = [](float *dst, const float *parent, const float *base,
+                               const float *closed, float fraction) {
+                    float bent[16];
+                    std::memcpy(bent, closed, sizeof bent);
+                    transform(bent, col(base + 12), col(parent + 12),
+                              [&](V v) { return axis(parent, watering::local(base, v)); });
+                    return CratePoses::openFingers(dst, parent, bent, fraction);
+                };
+                if (!open(palm + 16, palm, old, old + 16, grip) ||
+                    !open(thumb + 16, palm + 16, old + 16, from + (extra + 1) * 16, tipGrip))
+                    return false;
+                // The thumb opposes the handle by translation in palm space.
+                const auto offset = col(from + extra * 16 + 12) - col(old + 12);
+                const auto delta = axis(palm, watering::local(old, offset)) * grip;
+                std::memcpy(thumb, palm, 64);
+                thumb[12] += delta.x;
+                thumb[13] += delta.y;
+                thumb[14] += delta.z;
             }
         }
         // Centre of the sharpened strip of Repair_Hoe_2 at first contact.

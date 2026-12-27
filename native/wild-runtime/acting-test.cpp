@@ -965,6 +965,32 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         }
         check(legs[0]>50 && legs[1]>50,"Missing trouser correction");
     }
+    if (const auto *cut = watering::flared(body,profile)) {
+        int freed[2]{};
+        for(size_t j=0;j<raw.length;j+=60){
+            auto *p=corrected.data()+j;
+            uint16_t ids[4];
+            float before[4], after[4];
+            std::memcpy(ids,p+32,8);
+            std::memcpy(before,p+40,16);
+            watering::freeCuff(p,body,profile,cut,ids);
+            std::memcpy(after,p+40,16);
+            grip::V pos;
+            std::memcpy(&pos,p,12);
+            pos=grip::point(body.bind.data(),pos);
+            unsigned arm=pos.x<0 ? 14 : 9;
+            float total=0;
+            for(int k=0;k<4;k++){
+                float change=after[k]-before[k];
+                total+=change;
+                check(after[k]>=0 && (!change || (change<0 ? ids[k]==18 || ids[k]==23 :
+                      ids[k]==arm || ids[k]==arm+1)), "Flared sleeve changed another joint");
+                if(change<-.3f)++freed[pos.x<0];
+            }
+            check(std::abs(total)<1.e-6f,"Flared cuff lost influence");
+        }
+        check(freed[0]>10 && freed[1]>10, "No flared cuff correction");
+    }
     raw.data=corrected.data();
     check(raw.length == fingers.bytes.size(), "Hand mesh grew");
     size_t curled = 0, leftCurled = 0;
@@ -1031,6 +1057,38 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(bed.start>=planting.returnOffset(planting.returnRows)+112 && (offset+13*112)*4==work.size(),"Plant overlap");
         check(!std::memcmp(work.data()+offset*4,hoe.data()+12*stride,28*64),"Hoe release popped");
         const auto *last=work.data()+work.size()-28*16;
+        // The finger joints must not sweep out past both endpoint poses.
+        // Check the actual packed skin, including the second hinge.
+        const auto *firstSeed = work.data() + offset * 4;
+        for (size_t j=0; j<raw.length; j+=60) {
+            const auto *v=fingers.bytes.data()+j;
+            uint16_t ids[4];
+            float weights[4];
+            std::memcpy(ids,v+32,8);
+            std::memcpy(weights,v+40,16);
+            float influence[2]{};
+            for (int lane=0; lane<4; ++lane) {
+                unsigned id=ids[lane]=(ids[lane]>>5)&31;
+                if(id==11 || id==12 || id==21 || id==22)influence[0]+=weights[lane];
+                if(id==16 || id==17 || id==26 || id==27)influence[1]+=weights[lane];
+            }
+            if(std::max(influence[0],influence[1])<=.75f)continue;
+            grip::V bind;
+            std::memcpy(&bind,v,12);
+            bind=grip::point(body.bind.data(),bind);
+            const bool right=influence[1]>.75f;
+            const auto &arm=right?profile.right:profile.left;
+            auto radius=[&](const float *row) {
+                grip::V p{};
+                for(int lane=0;lane<4;++lane)
+                    p=p+grip::point(row+16*ids[lane],bind)*weights[lane];
+                auto delta=p-grip::point(row+(right?16:11)*16,arm.wrist);
+                return std::sqrt(grip::dot(delta,delta));
+            };
+            const auto limit=std::max(radius(firstSeed),radius(last))+.020f;
+            for(unsigned k=1;k<SeedBed::steps;++k)
+                check(radius(firstSeed+k*28*16)<limit,"Finger stretched during hoe release");
+        }
         for (size_t n=0;n<data.clips.size();n++) if(data.clips[n].name=="Plant") {
             std::array<float,28*16> end;
             std::memcpy(end.data(),before[n].data+30*28*64,sizeof end);
