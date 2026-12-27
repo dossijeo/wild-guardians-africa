@@ -1,7 +1,7 @@
 'use strict';
 // Preserve the exact RGBA8 bytes of the SDL ground material.
 const fs = require('node:fs');
-const [src, dest, propDest] = process.argv.slice(2);
+const [src, dest, propDest, geometry, indexFile] = process.argv.slice(2);
 const {data, u, table, end, entries, subset} = require('./wgl.cjs').openPack(src);
 const maps = entries.filter(m => m.name === 'ground');
 if (maps.length !== 1) throw Error('Missing or duplicate ground');
@@ -17,14 +17,30 @@ const props = entries.filter(m => m.name.startsWith('prop:'));
 if (props.length !== 20) throw Error('Missing biome props');
 // Emit consecutive slots together. A complete atlas and its geometry fit
 // one staging reservation, irrespective of how many other atlases are used.
+// The last header word points to the concatenated WVG records. Each
+// record is copied verbatim; the common C++ reader verifies its source ID.
+const wvg = fs.readFileSync(geometry);
+const offsets = fs.readFileSync(indexFile, 'ascii').trim().split(/\s+/).map(Number);
+if (offsets.length !== entries.length + 1 || offsets[0] !== 0 ||
+    offsets.at(-1) !== wvg.length || offsets.some((v,i) => !Number.isSafeInteger(v) || (i && v <= offsets[i-1])))
+  throw Error('Invalid geometry index');
 const fd = fs.openSync(propDest, 'w');
 try {
   for (let first = 0; first < props.length;) {
     let last = first + 1;
     while (last < props.length && props[last].texture === props[first].texture) ++last;
-    const page = subset(props.slice(first, last));
-    if (page.length > 46 * 1024 * 1024) throw Error('Object page exceeds upload budget');
+    const slots = props.slice(first, last), page = subset(slots);
+    const records = slots.map((mesh,i) => {
+      if (mesh.name !== 'prop:' + (first+i)) throw Error('Invalid slot order');
+      const j = entries.indexOf(mesh);
+      return wvg.subarray(offsets[j],offsets[j+1]);
+    });
+    const length = records.reduce((n,r) => n+r.length, page.length);
+    if (length > 46 * 1024 * 1024) throw Error('Object page exceeds upload budget');
+    page.writeUInt32LE(length, 16);
+    page.writeUInt32LE(page.length, 20);
     fs.writeFileSync(fd, page);
+    for (const record of records) fs.writeFileSync(fd, record);
     first = last;
   }
 } finally {

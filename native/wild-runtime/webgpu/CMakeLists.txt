@@ -63,11 +63,13 @@ add_custom_command(OUTPUT "${selector}" ${previews}
   DEPENDS pack-hud.cjs ../atlas-codec.cjs "${WILD_UI_ATLAS}" VERBATIM)
 foreach(biome RANGE 0 5)
   set(pack "${art}/world/biome${biome}.wgl")
+  set(hierarchy "${art}/world/geometry/biome${biome}.wvg")
+  set(offsets "${art}/geometry-index/biome${biome}.txt")
   set(props "${CMAKE_CURRENT_BINARY_DIR}/props${biome}.wgl")
   set(tile "${CMAKE_CURRENT_BINARY_DIR}/ground${biome}.rgba")
   add_custom_command(OUTPUT "${tile}" "${props}"
-    COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}" "${props}"
-    DEPENDS pack-ground.cjs wgl.cjs "${pack}" VERBATIM)
+    COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}" "${props}" "${hierarchy}" "${offsets}"
+    DEPENDS pack-ground.cjs wgl.cjs "${pack}" "${hierarchy}" "${offsets}" VERBATIM)
   list(APPEND tiles "${tile}" "${props}")
 endforeach()
 if(NOT EXISTS "${WILD_JSON_DIR}/json.hpp" OR NOT EXISTS "${WILD_RULES_DIR}/crop-rules.inc")

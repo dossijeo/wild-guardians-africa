@@ -36,7 +36,8 @@ int main() {
     const std::vector<uint8_t> good(text.begin(), text.end());
     auto valid = [](const std::vector<uint8_t> &data) {
         try {
-            std::istringstream input(std::string(data.begin(), data.end()));
+            world_pack::MemoryRange memory(data.data(), data.size());
+            std::istream input(&memory);
             world_pack::Reader reader(input, data.size());
             const auto source = reader.directory(3,3,42);
             auto first = source.load(source.directory.roots, input);

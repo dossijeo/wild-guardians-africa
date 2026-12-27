@@ -57,6 +57,29 @@ inline void write(std::ostream &out, const Hierarchy &h, uint32_t vertices, uint
     emit(h.indices.data(), h.indices.size()*4);
 }
 
+// Borrow a complete record range received from a stream. The reader and
+// PageSource use the same validated, seekable input as on disk.
+class MemoryRange final : public std::streambuf {
+    using Offset = std::streamoff;
+    pos_type seekoff(Offset delta, std::ios::seekdir dir, std::ios::openmode mode) override {
+        if (!(mode & std::ios::in)) return pos_type(-1);
+        const Offset size = egptr() - eback();
+        const Offset base = dir == std::ios::beg ? 0 : dir == std::ios::cur ? gptr() - eback() : size;
+        if (delta < -base || delta > size - base) return pos_type(-1);
+        setg(eback(), eback() + (base + delta), egptr());
+        return pos_type(base + delta);
+    }
+    pos_type seekpos(pos_type pos, std::ios::openmode mode) override {
+        return seekoff(Offset(pos), std::ios::beg, mode);
+    }
+  public:
+    MemoryRange(const uint8_t *data, size_t bytes) {
+        if (!data || !bytes || bytes > size_t(PTRDIFF_MAX)) throw std::invalid_argument("Invalid WVG range");
+        auto *begin = const_cast<char *>(reinterpret_cast<const char *>(data));
+        setg(begin, begin, begin + bytes);
+    }
+};
+
 class Reader {
     std::istream &input;
     const uint64_t size;

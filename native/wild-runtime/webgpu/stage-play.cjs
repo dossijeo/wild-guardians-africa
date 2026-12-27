@@ -120,7 +120,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   if (!Array.isArray(index.records)) throw Error('Invalid tutorial index');
   const names = new Set(['index.json', 'guardian-tracks.json', 'gestures.json']);
   for (const row of index.records) {
-    if (typeof row?.path !== 'string' || !/^[a-zA-Z0-9._-]+\.wav$/.test(row.path))
+    if (typeof row?.path !== 'string' || !/^[a-zA-Z0-9._-]+\.opus$/.test(row.path))
       throw Error('Invalid tutorial asset');
     names.add(row.path)
   }

@@ -1519,6 +1519,15 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 float det=grip::dot(grip::col(p),grip::cross(grip::col(p+4),grip::col(p+8)));
                 check(std::abs(det-(i==28?1.15f:1.f))<1.e-4f,"Hoe part distorted");
             }
+            // Keep the rear hand outside the apron at maximum pull. Measure
+            // from the cutting edge so world placement cannot affect this test.
+            if (k == 12) {
+                const auto edge = grip::point(row+30*16, {0, -.55975f, .15555f});
+                const auto wrist = grip::point(row+16*16, fit.right.wrist);
+                const auto lateral = edge.x - wrist.x;
+                const float clearance[] = {.55f, .48f, .52f, .46f};
+                check(lateral > clearance[&fit-grip::fits], "Hoe rear hand drifted");
+            }
             const auto butt=grip::point(row+28*16,{0,.55f,0});
             const auto shoulder=grip::point(row+14*16,fit.right.shoulder);
             check(butt.y<shoulder.y-.08f,"Hoe above armpit");

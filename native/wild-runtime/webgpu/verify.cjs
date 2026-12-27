@@ -32,7 +32,7 @@ if (process.env.WILD_TUTORIAL_SITES) {
   const index = JSON.parse(fs.readFileSync(path.join(base,'index.json'),'utf8'));
   const names = ['index.json','guardian-tracks.json','gestures.json'];
   for (const row of index.records) {
-    if (!/^[a-zA-Z0-9._-]+\.wav$/.test(row.path)) throw Error('Invalid tutorial asset');
+    if (!/^[a-zA-Z0-9._-]+\.opus$/.test(row.path)) throw Error('Invalid tutorial asset');
     names.push(row.path);
   }
   for(const name of names) files.set('/tutorial/'+name,path.join(base,name));
@@ -40,6 +40,7 @@ if (process.env.WILD_TUTORIAL_SITES) {
 for (const f of files.values()) fs.accessSync(f);
 const types = {
   '.wav': 'audio/wav',
+  '.opus': 'audio/ogg',
   '.wasm': 'application/wasm',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
@@ -828,7 +829,7 @@ async function night() {
       }
       i += n + 97 * 97;
     }
-    // Observe real calls until the first terrain frame, before admitting other meshes.
+    // Count terrain, then static object commands and a redraw with the same bundles.
     const selection = {indirect: 0, dispatches: 0, bundles: 0};
     const restore = [];
     function track(proto, name, key) {
@@ -839,7 +840,8 @@ async function night() {
       };
       restore.push(() => { proto[name] = original; });
     }
-    let sunlit;
+    const objects = ground.props.length / 7;
+    let sunlit, landscape, objectSelection;
     try {
       track(GPURenderBundleEncoder.prototype, 'drawIndexedIndirect', 'indirect');
       track(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'dispatches');
@@ -848,14 +850,25 @@ async function night() {
       sunlit = await check(daytime, 1280, 720);
       if (selection.indirect < chunks || !selection.dispatches || !selection.bundles)
         throw Error('Missing GPU terrain selection ' + JSON.stringify(selection));
+      if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
+      if (window.captureGround) await window.captureGround('day');
+      const terrain = {...selection};
+      if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
+      landscape = await check(daytime, 1280, 720);
+      objectSelection = {indirect: selection.indirect - terrain.indirect,
+                         dispatches: selection.dispatches - terrain.dispatches,
+                         bundles: selection.bundles - terrain.bundles};
+      if (objects && (!objectSelection.indirect || objectSelection.dispatches < 2 || objectSelection.bundles < 2))
+        throw Error('Missing object selection ' + JSON.stringify(objectSelection));
+      const firstPass = {...selection};
+      await check(daytime, 1280, 720);
+      if (selection.indirect !== firstPass.indirect ||
+          selection.dispatches - firstPass.dispatches !== objectSelection.dispatches ||
+          selection.bundles - firstPass.bundles !== objectSelection.bundles)
+        throw Error('Object bundle not reused');
     } finally {
       for (const reset of restore) reset();
     }
-    if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
-    if (window.captureGround) await window.captureGround('day');
-    const objects = ground.props.length / 7;
-    if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
-    const landscape = await check(daytime, 1280, 720);
     if (objects && landscape.lower === sunlit.lower && landscape.patch === sunlit.patch)
       throw Error('No visible instances in validation view');
     if (window.captureGround) await window.captureGround('objects');
@@ -1207,7 +1220,7 @@ async function night() {
     return {
       targetId,
       chunks,
-      selection,
+      selection, objectSelection,
       terrainBytes,
       waterBytes,
       objects,

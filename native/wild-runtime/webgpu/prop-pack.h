@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-shadow-policy.h"
+#include "../world-geometry-pack.h"
 #include "../block-texture.h"
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +26,7 @@ struct PropTexture {
 };
 inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<std::string> &requested,
                           std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
-                          bool strictProps) {
+                          bool strictProps, size_t geometryOffset = 0) {
     try {
         if (requested.empty() || requested.size() > 2000)
             return false;
@@ -42,6 +43,12 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
         };
         if (u(4) != 1 || u(16) != bytes)
             return false;
+        // Keep all texture, vertex and source-index spans inside the WGL section.
+        if (geometryOffset) {
+            if (geometryOffset < 24 || geometryOffset >= bytes || geometryOffset != u(20))
+                return false;
+            bytes = geometryOffset;
+        }
         const uint32_t count = u(8), tn = u(12);
         if (count > 2000 || tn > 256)
             return false;
@@ -138,15 +145,48 @@ inline bool namedPack(const uint8_t *data, size_t bytes, const std::vector<std::
     return namedPackImpl(data, bytes, names, meshes, textures, false);
 }
 inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &meshes,
-                     std::vector<PropTexture> &textures, unsigned first = 0, unsigned count = 20) {
+                     std::vector<PropTexture> &textures, unsigned first = 0, unsigned count = 20, size_t geometryOffset = 0) {
     if (first >= 20 || !count || count > 20 - first) return false;
     try {
         std::vector<std::string> names;
         names.reserve(count);
         for (unsigned i = first; i < first + count; i++)
             names.push_back("prop:" + std::to_string(i));
-        return namedPackImpl(data, bytes, names, meshes, textures, true);
+        return namedPackImpl(data, bytes, names, meshes, textures, true, geometryOffset);
     } catch (...) {
+        return false;
+    }
+}
+// Only materialized indices and meshlets survive the upload. WGL pointers
+// remain borrowed until the caller submits this page to the graphics API.
+inline bool propPage(const uint8_t *data, size_t bytes, unsigned first,
+                     std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
+                     std::vector<geometry::Payload> &payloads) {
+    if (!data || bytes < 24 || bytes > 48u*1024*1024) return false;
+    uint32_t slots, offset;
+    std::memcpy(&slots, data + 8, 4);
+    std::memcpy(&offset, data + 20, 4);
+    std::vector<PropMesh> views;
+    std::vector<PropTexture> images;
+    if (!offset || !propPack(data, bytes, views, images, first, slots, offset)) return false;
+    try {
+        world_pack::MemoryRange memory(data + offset, bytes - offset);
+        std::istream stream(&memory);
+        world_pack::Reader reader(stream, bytes - offset);
+        std::vector<geometry::Payload> records;
+        records.reserve(slots);
+        for (const auto &mesh : views) {
+            const auto id = world_pack::sourceId(static_cast<const uint8_t *>(mesh.vertices), mesh.vertexCount,
+                                                 static_cast<const uint8_t *>(mesh.indices), mesh.indexCount);
+            auto source = reader.directory(mesh.vertexCount, mesh.indexCount, id);
+            records.push_back(source.load(uint32_t(source.directory.pages.size()), stream));
+        }
+        if (!reader.done()) return false;
+        meshes.swap(views);
+        textures.swap(images);
+        payloads.swap(records);
+        return true;
+    } catch (const std::exception &) {
         return false;
     }
 }

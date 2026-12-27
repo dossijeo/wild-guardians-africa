@@ -83,8 +83,12 @@ struct SeedBed {
                 const auto path = point(out + (bone+2) * 16, arm.wrist) - shoulder;
                 const bool olderWoman = model == "olderFemale";
                 const bool youngerWoman = model == "youngFemale";
-                const float width = left ? (olderWoman && approach ? .22f : youngerWoman ? .17f : .115f)
-                                         : (model == "youngMale" ? 0.f : -.075f);
+                float width = model == "youngMale" ? 0.f : -.075f;
+                if (left) {
+                    width = .115f;
+                    if (olderWoman && approach) width = .22f;
+                    if (youngerWoman) width = approach ? .19f : .17f;
+                }
                 if (width != 0) {
                     const auto goal = path + V{width, 0, left ? .085f : .04f} * arc;
                     for (int j = 0; j < 3; ++j)

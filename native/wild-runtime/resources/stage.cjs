@@ -12,7 +12,7 @@ function group(relative) {
     return 'world/actors/' + stem + '.wrs';
   if (/^world\/(?:(?:biome\d+|village\d+)\.wgl|geometry\/(?:biome\d+|village\d+)\.wvg)$/.test(relative))
     return 'world/' + stem + '.wrs';
-  if (/^media\/(?:audio\/\d+-[a-z]+\.wav|guides\/\d+\.png|images\/\d+-\d+\.png)$/.test(relative)) {
+  if (/^media\/(?:audio\/\d+-[a-z]+\.(?:wav|opus)|guides\/\d+\.png|images\/\d+-\d+\.png)$/.test(relative)) {
     const id = name.split(/[.-]/)[0];
     if (id.length !== 2 || +id < 1 || +id > 50) throw Error('Invalid cinematic ID ' + id);
     return 'media/act' + String(Math.ceil(+id / 5)).padStart(2, '0') + '.wrs';

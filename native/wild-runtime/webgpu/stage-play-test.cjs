@@ -28,8 +28,8 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   for (const n of models) put(a, n + '.wga');
   put(a, 'guardian.wgf');
   put(a, 'other.wga');
-  put(t, 'index.json', JSON.stringify({records: [{path: 'voice.wav'}, {path: 'voice.wav'}]}));
-  for (const n of ['voice.wav', 'guardian-tracks.json', 'gestures.json', 'other.wav']) put(t, n);
+  put(t, 'index.json', JSON.stringify({records: [{path: 'voice.opus'}, {path: 'voice.opus'}]}));
+  for (const n of ['voice.opus', 'guardian-tracks.json', 'gestures.json', 'other.opus']) put(t, n);
   let env = {WILD_ACTOR_DIR: a, WILD_TUTORIAL_DIR: t};
   assert(graphicsNames.includes('opening.mjs'));
   assert(graphicsNames.includes('licenses/meshoptimizer.txt'));
@@ -46,9 +46,9 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(fs.existsSync(path.join(out, 'intro.mp4')));
   for (const name
            of ['verify.cjs', 'raid-motion.json', 'actors/other.wga', 'engine/campaign.cjs',
-               'tutorial/other.wav'])
+               'tutorial/other.opus'])
     assert.equal(fs.existsSync(path.join(out, name)), false);
-  assert(fs.existsSync(path.join(out, 'tutorial/voice.wav')));
+  assert(fs.existsSync(path.join(out, 'tutorial/voice.opus')));
   assert.throws(() => stage(g, e, out, resources, env), /already exists/);
   assert.throws(() => stage(g, e, 'relative', resources, env), /absolute/);
   let bad = path.join(root, 'bad');
@@ -73,7 +73,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);
   put(g, 'hud.mjs');
-  put(t, 'index.json', JSON.stringify({records: [{path: '../bad.wav'}]}));
+  put(t, 'index.json', JSON.stringify({records: [{path: '../bad.opus'}]}));
   assert.throws(() => stage(g, e, bad, resources, env), /Invalid tutorial/);
   assert.equal(fs.existsSync(bad), false)
 });

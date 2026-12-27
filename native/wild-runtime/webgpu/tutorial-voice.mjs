@@ -72,7 +72,7 @@ export function tutorialVoice(options = {}) {
         if (found.length !== 1) throw Error('voice record missing or ambiguous');
         const item = found[0];
         if (typeof item.voiceId !== 'string' || !item.voiceId || typeof item.path !== 'string' ||
-            !/^[a-zA-Z0-9._-]+\.wav$/.test(item.path))
+            !/^[a-zA-Z0-9._-]+\.opus$/.test(item.path))
           throw Error('invalid voice record');
         const bytes = await (await response(new URL(item.path, indexURL), abort.signal)).arrayBuffer();
         if (!valid()) return;

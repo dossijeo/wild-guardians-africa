@@ -8,8 +8,47 @@ void check(bool x, const char *s) {
     if (!x)
         throw std::runtime_error(s);
 }
+// Run against the actual staged byte stream, including the last partial page.
+static void checkPages(const std::filesystem::path &root) {
+    using namespace wild::webgpu;
+    for (unsigned biome = 0; biome < 6; ++biome) {
+        std::ifstream input(root / ("props" + std::to_string(biome) + ".wgl"), std::ios::binary);
+        unsigned first = 0, pages = 0;
+        while (first < 20) {
+            uint32_t header[6];
+            check(bool(input.read(reinterpret_cast<char *>(header), sizeof header)), "missing page");
+            const auto bytes = header[4], offset = header[5];
+            check(bytes <= (48u << 20) && offset > sizeof header && uint64_t(offset)+28 < bytes, "page size");
+            std::vector<uint8_t> data(bytes);
+            std::memcpy(data.data(), header, sizeof header);
+            check(bool(input.read(reinterpret_cast<char *>(data.data()+sizeof header), bytes-sizeof header)),
+                  "short page");
+            std::vector<PropMesh> meshes;
+            std::vector<PropTexture> textures;
+            std::vector<wild::geometry::Payload> geometry;
+            auto load = [&] { return propPage(data.data(), bytes, first, meshes, textures, geometry); };
+            check(load() && !meshes.empty() && meshes.size() == geometry.size(), "invalid page");
+            for (const auto &g : geometry) check(!g.records.empty() && !g.indices.empty(), "empty hierarchy");
+            auto original = geometry.front().records.data();
+            data[offset + 12] ^= 1; // source ID
+            check(!load() && geometry.front().records.data() == original, "stale geometry accepted");
+            data[offset + 12] ^= 1;
+            std::memset(data.data()+bytes-4, 0xff, 4);
+            check(!load() && geometry.front().records.data() == original, "bad final index accepted");
+            first += unsigned(meshes.size());
+            ++pages;
+        }
+        check(input.peek() == std::char_traits<char>::eof(), "trailing page");
+        std::cout << "biome " << biome << " pages " << pages << " meshes " << first << '\n';
+    }
+}
+
 int main(int argc, char **argv) {
     try {
+        if (argc == 3 && std::string(argv[1]) == "--pages") {
+            checkPages(std::filesystem::u8path(argv[2]));
+            return 0;
+        }
         check(argc == 2, "world path");
         for (int i = 0; i < 6; i++) {
             auto f = std::filesystem::u8path(argv[1]) / ("biome" + std::to_string(i) + ".wgl");

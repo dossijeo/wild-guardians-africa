@@ -4,7 +4,7 @@
 #include <iostream>
 
 int main(int argc, char **argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     try {
         std::ifstream input(std::filesystem::u8path(argv[1]), std::ios::binary | std::ios::ate);
         auto length = input.tellg();
@@ -24,6 +24,14 @@ int main(int argc, char **argv) {
         std::ofstream out;
         out.exceptions(std::ios::failbit | std::ios::badbit);
         out.open(std::filesystem::u8path(argv[2]), std::ios::binary);
+        // Build-only offsets let a packager copy complete records in mesh order
+        // without knowing the record layout or rebuilding the hierarchy.
+        std::ofstream offsets;
+        if (argc == 4) {
+            offsets.exceptions(std::ios::failbit | std::ios::badbit);
+            offsets.open(std::filesystem::u8path(argv[3]));
+            offsets << "0\n";
+        }
         const float weights[] = {.12f, .12f, .12f, .3f, .3f};
         size_t clusters = 0, pages = 0;
         for (uint32_t i = 0; i < count; ++i) {
@@ -34,10 +42,12 @@ int main(int argc, char **argv) {
             const auto *v = bytes.data()+vo, *ix = bytes.data()+io;
             auto h = wild::geometry::build({v, vc, 32, ix, ic, weights, 5, 24});
             world_pack::write(out, h, vc, ic, world_pack::sourceId(v,vc,ix,ic));
+            if (argc == 4) offsets << out.tellp() << '\n';
             clusters += h.meshlets.size();
             pages += h.pages.size();
         }
         out.close();
+        if (argc == 4) offsets.close();
         std::cout << argv[2] << " meshes=" << count << " clusters=" << clusters << " pages=" << pages << '\n';
     } catch (const std::exception &error) {
         std::cerr << argv[1] << ": " << error.what() << '\n';

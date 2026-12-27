@@ -1,32 +1,97 @@
 #pragma once
 #include "../geometry/dispatch.h"
 #include "pass-resources.h"
-
+#include <cmath>
+#include <cstring>
+#include <utility>
+#include <vector>
 namespace wild::webgpu {
-// One immutable set of world-space meshlets. Compute writes the arguments
-// of a reusable render bundle, without a count readback or a CPU draw loop.
+// Terrain owns one pipeline; prop pages share that same pipeline through a
+// retained reference. The two backends still use their own output buffers.
 class GeometrySelection {
-    geometry::SelectionBatch<void> batch_{};
+    using Batch = geometry::SelectionBatch<void>;
+    std::vector<Batch> batches_;
     WGPUComputePipeline pipeline_ = nullptr;
     WGPUBuffer clusters_ = nullptr, commands_ = nullptr, compact_ = nullptr, uniform_ = nullptr;
-    WGPUBindGroup groups_[3]{};
+    WGPUBindGroup inputs_ = nullptr, outputs_ = nullptr;
+    std::vector<WGPUBindGroup> params_;
+    uint64_t stride_ = 0;
+    bool props_ = false;
+    uint64_t scratch_ = 0;
+    mutable std::vector<uint8_t> staging_;
 
-    bool bind(WGPUDevice device, unsigned index, WGPUBuffer first, WGPUBuffer second = nullptr) {
+    bool bind(WGPUDevice dev, WGPUBindGroup &group, unsigned index, WGPUBuffer a, WGPUBuffer b = nullptr,
+              uint64_t offset = 0, uint64_t size = 0) {
         auto layout = wgpuComputePipelineGetBindGroupLayout(pipeline_, index);
-        if (!layout) return false;
-        WGPUBindGroupEntry entries[2]{};
-        entries[0].buffer = first;
-        entries[0].size = wgpuBufferGetSize(first);
-        entries[1].binding = 1;
-        entries[1].buffer = second;
-        if (second) entries[1].size = wgpuBufferGetSize(second);
+        if (!layout)
+            return false;
+        WGPUBindGroupEntry e[2]{};
+        e[0].buffer = a;
+        e[0].offset = offset;
+        e[0].size = size ? size : wgpuBufferGetSize(a);
+        if (b) {
+            e[1].binding = 1;
+            e[1].buffer = b;
+            e[1].size = wgpuBufferGetSize(b);
+        }
         WGPUBindGroupDescriptor d{};
         d.layout = layout;
-        d.entries = entries;
-        d.entryCount = second ? 2 : 1;
-        groups_[index] = wgpuDeviceCreateBindGroup(device, &d);
+        d.entries = e;
+        d.entryCount = b ? 2 : 1;
+        group = wgpuDeviceCreateBindGroup(dev, &d);
         wgpuBindGroupLayoutRelease(layout);
-        return groups_[index] != nullptr;
+        return group != nullptr;
+    }
+    bool setup(WGPUDevice dev, WGPUBuffer clusters, WGPUBuffer transforms, std::vector<Batch> jobs,
+               uint64_t budget, bool props) {
+        if (!dev || !pipeline_ || !clusters || !transforms || jobs.empty())
+            return false;
+        for (const auto &b : jobs) {
+            if ((props && !b.instances.count) || !std::isfinite(b.displacement) || b.displacement < 0 ||
+                (uint64_t(b.clusters.first) + b.clusters.count) * sizeof(geometry::Meshlet) >
+                    wgpuBufferGetSize(clusters) ||
+                (props &&
+                 (uint64_t(b.instances.first) + b.instances.count) * 32 > wgpuBufferGetSize(transforms)))
+                return false;
+        }
+        geometry::DispatchPlan plan;
+        if (plan.prepare(jobs, budget) || !plan.commandBytes)
+            return false;
+        WGPUSupportedLimits limits{};
+        if (!wgpuDeviceGetLimits(dev, &limits))
+            return false;
+        const uint64_t align = limits.limits.minUniformBufferOffsetAlignment;
+        if (!align)
+            return false;
+        stride_ = ((sizeof(geometry::Uniforms) + align - 1) / align) * align;
+        if (jobs.size() > limits.limits.maxBufferSize / stride_ ||
+            plan.commandBytes > limits.limits.maxBufferSize ||
+            plan.outputBytes > limits.limits.maxBufferSize ||
+            plan.commandBytes > limits.limits.maxStorageBufferBindingSize ||
+            plan.outputBytes > limits.limits.maxStorageBufferBindingSize ||
+            wgpuBufferGetSize(clusters) > limits.limits.maxStorageBufferBindingSize ||
+            wgpuBufferGetSize(transforms) > limits.limits.maxStorageBufferBindingSize ||
+            sizeof(geometry::Uniforms) > limits.limits.maxUniformBufferBindingSize)
+            return false;
+        commands_ =
+            resources::buffer(dev, plan.commandBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect);
+        compact_ = resources::buffer(dev, plan.outputBytes,
+                                     WGPUBufferUsage_Storage |
+                                         (props ? WGPUBufferUsage_Vertex : WGPUBufferUsage_None));
+        uniform_ = resources::buffer(dev, stride_ * jobs.size(), WGPUBufferUsage_Uniform);
+        if (!commands_ || !compact_ || !uniform_)
+            return false;
+        if (!bind(dev, inputs_, 0, clusters, transforms) || !bind(dev, outputs_, 1, commands_, compact_))
+            return false;
+        params_.resize(jobs.size());
+        for (size_t i = 0; i < jobs.size(); ++i)
+            if (!bind(dev, params_[i], 2, uniform_, nullptr, stride_ * i, sizeof(geometry::Uniforms)))
+                return false;
+        staging_.resize(stride_ * jobs.size());
+        scratch_ = uint64_t(plan.commandBytes) + plan.outputBytes;
+        batches_ = std::move(jobs);
+        props_ = props;
+        return true;
     }
 
   public:
@@ -34,63 +99,121 @@ class GeometrySelection {
     GeometrySelection(const GeometrySelection &) = delete;
     GeometrySelection &operator=(const GeometrySelection &) = delete;
     ~GeometrySelection() { release(); }
-
-    bool init(WGPUDevice device, WGPUQueue queue, const char *shader,
+    uint64_t scratch() const noexcept { return scratch_; }
+    WGPUComputePipeline pipeline() const noexcept { return pipeline_; } // borrowed
+    bool init(WGPUDevice dev, WGPUQueue queue, const char *shader,
               const std::vector<geometry::Meshlet> &meshlets, uint64_t budget) {
-        if (pipeline_ || meshlets.empty() || meshlets.size() > UINT32_MAX) return false;
-        geometry::DispatchPlan plan;
-        std::vector<geometry::SelectionBatch<void>> jobs{{{0, uint32_t(meshlets.size())}, {}}};
-        if (plan.prepare(jobs, budget)) return false;
-        batch_ = jobs.front();
+        if (pipeline_ || !dev || !queue || !shader || meshlets.empty() || meshlets.size() > UINT32_MAX)
+            return false;
         WGPUComputePipelineDescriptor d{};
-        d.compute.module = resources::shader(device, shader);
-        if (!d.compute.module) return false;
+        d.compute.module = resources::shader(dev, shader);
+        if (!d.compute.module)
+            return false;
         d.compute.entryPoint = "selectCS";
-        pipeline_ = wgpuDeviceCreateComputePipeline(device, &d);
+        pipeline_ = wgpuDeviceCreateComputePipeline(dev, &d);
         wgpuShaderModuleRelease(d.compute.module);
-        if (!pipeline_) return false;
-        const auto bytes = meshlets.size() * sizeof(geometry::Meshlet);
-        clusters_ = resources::buffer(device, bytes, WGPUBufferUsage_Storage);
-        commands_ = resources::buffer(device, plan.commandBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect);
-        compact_ = resources::buffer(device, plan.outputBytes, WGPUBufferUsage_Storage);
-        uniform_ = resources::buffer(device, sizeof(geometry::Uniforms), WGPUBufferUsage_Uniform);
-        if (!clusters_ || !commands_ || !compact_ || !uniform_) return false;
+        if (!pipeline_)
+            return false;
+        auto bytes = meshlets.size() * sizeof(geometry::Meshlet);
+        clusters_ = resources::buffer(dev, bytes, WGPUBufferUsage_Storage);
+        if (!clusters_) {
+            release();
+            return false;
+        }
         wgpuQueueWriteBuffer(queue, clusters_, 0, meshlets.data(), bytes);
-        // No instances. The shader never reads transforms for this range.
-        return bind(device, 0, clusters_, clusters_) && bind(device, 1, commands_, compact_) &&
-               bind(device, 2, uniform_);
+        if (!setup(dev, clusters_, clusters_, {{{0, uint32_t(meshlets.size())}, {}}}, budget, false)) {
+            release();
+            return false;
+        }
+        return true;
     }
-
+    // Borrow the source buffers for the page lifetime. Retain the shared
+    // pipeline so terrain and prop pages can be destroyed in either order.
+    bool initProps(WGPUDevice dev, WGPUComputePipeline shared, WGPUBuffer clusters, WGPUBuffer transforms,
+                   std::vector<Batch> jobs, uint64_t budget) {
+        if (pipeline_ || !shared)
+            return false;
+        pipeline_ = shared;
+        wgpuComputePipelineReference(pipeline_);
+        if (!setup(dev, clusters, transforms, std::move(jobs), budget, true)) {
+            release();
+            return false;
+        }
+        return true;
+    }
     bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) const {
-        if (!pipeline_ || !std::isfinite(view.eyeScale[3]) || view.eyeScale[3] <= 0) return false;
-        const auto u = geometry::uniforms(view, batch_);
-        wgpuQueueWriteBuffer(queue, uniform_, 0, &u, sizeof(u));
+        if (!pipeline_ || !encoder || !queue || !std::isfinite(view.eyeScale[3]) || view.eyeScale[3] <= 0)
+            return false;
+        for (const auto &p : view.planes)
+            for (float v : p)
+                if (!std::isfinite(v))
+                    return false;
+        for (float v : view.eyeScale)
+            if (!std::isfinite(v))
+                return false;
+        for (size_t i = 0; i < batches_.size(); ++i) {
+            auto u = geometry::uniforms(view, batches_[i], props_);
+            std::memcpy(staging_.data() + i * stride_, &u, sizeof u);
+        }
+        wgpuQueueWriteBuffer(queue, uniform_, 0, staging_.data(), staging_.size());
         auto pass = wgpuCommandEncoderBeginComputePass(encoder, nullptr);
-        if (!pass) return false;
+        if (!pass)
+            return false;
         wgpuComputePassEncoderSetPipeline(pass, pipeline_);
-        for (unsigned i = 0; i < 3; ++i)
-            wgpuComputePassEncoderSetBindGroup(pass, i, groups_[i], 0, nullptr);
-        wgpuComputePassEncoderDispatchWorkgroups(pass, geometry::groupsX(batch_), u.tiles, 1);
+        wgpuComputePassEncoderSetBindGroup(pass, 0, inputs_, 0, nullptr);
+        wgpuComputePassEncoderSetBindGroup(pass, 1, outputs_, 0, nullptr);
+        for (size_t i = 0; i < batches_.size(); ++i) {
+            wgpuComputePassEncoderSetBindGroup(pass, 2, params_[i], 0, nullptr);
+            wgpuComputePassEncoderDispatchWorkgroups(pass, geometry::groupsX(batches_[i]),
+                                                     geometry::tiles(batches_[i].instances.count), 1);
+        }
         wgpuComputePassEncoderEnd(pass);
         wgpuComputePassEncoderRelease(pass);
         return true;
     }
-
     void encode(WGPURenderBundleEncoder encoder) const {
-        for (uint32_t i = 0; i < batch_.draws.count; ++i)
-            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_, (batch_.draws.first + i) * geometry::commandSize);
+        if (props_ || batches_.empty())
+            return;
+        const auto &b = batches_.front();
+        for (uint32_t i = 0; i < b.draws.count; ++i)
+            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
+                                                       uint64_t(b.draws.first + i) * geometry::commandSize);
     }
-
-    void release() {
-        for (auto &g : groups_) {
-            if (g) wgpuBindGroupRelease(g);
-            g = nullptr;
+    bool encodeProps(WGPURenderBundleEncoder encoder, size_t job) const {
+        if (!props_ || !encoder || job >= batches_.size())
+            return false;
+        const auto &b = batches_[job];
+        for (uint32_t i = 0; i < b.draws.count; ++i) {
+            const auto r = geometry::compactRange(b, i);
+            wgpuRenderBundleEncoderSetVertexBuffer(encoder, 1, compact_, uint64_t(r.first) * 4,
+                                                   uint64_t(r.count) * 4);
+            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
+                                                       uint64_t(b.draws.first + i) * geometry::commandSize);
         }
+        return true;
+    }
+    void release() noexcept {
+        for (auto g : params_)
+            if (g)
+                wgpuBindGroupRelease(g);
+        params_.clear();
+        if (inputs_)
+            wgpuBindGroupRelease(inputs_);
+        if (outputs_)
+            wgpuBindGroupRelease(outputs_);
+        inputs_ = outputs_ = nullptr;
         for (auto b : {clusters_, commands_, compact_, uniform_})
-            if (b) wgpuBufferRelease(b);
+            if (b)
+                wgpuBufferRelease(b);
         clusters_ = commands_ = compact_ = uniform_ = nullptr;
-        if (pipeline_) wgpuComputePipelineRelease(pipeline_);
+        if (pipeline_)
+            wgpuComputePipelineRelease(pipeline_);
         pipeline_ = nullptr;
+        batches_.clear();
+        staging_.clear();
+        stride_ = 0;
+        scratch_ = 0;
+        props_ = false;
     }
 };
 } // namespace wild::webgpu

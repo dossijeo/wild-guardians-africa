@@ -11,11 +11,11 @@ for (const r of index.records) {
   check(
       typeof r.id === 'string' && typeof r.text === 'string' && ['es', 'en'].includes(r.language) &&
           typeof r.variant === 'string' && typeof r.voiceId === 'string' &&
-          /^[a-zA-Z0-9._-]+\.wav$/.test(r.path),
+          /^[a-zA-Z0-9._-]+\.opus$/.test(r.path),
       'real record');
   await readFile(dir + '/' + r.path, {
     flag: 'r'
-  }).then(b => check(b.toString('ascii', 0, 4) === 'RIFF', 'WAV'));
+  }).then(b => check(b.indexOf('OpusHead') >= 0, 'Opus'));
 }
 const es = index.records.find(r => r.id === 'basic.introduction' && r.language === 'es');
 const en = index.records.find(r => r.id === 'basic.introduction' && r.language === 'en');

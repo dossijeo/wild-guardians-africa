@@ -224,6 +224,7 @@ class TerrainPass {
         }
         return true;
     }
+    WGPUComputePipeline selector() const { return selection_.pipeline(); }
     bool select(WGPUCommandEncoder encoder, const geometry::View &view) {
         return selection_.record(encoder, queue_, view);
     }

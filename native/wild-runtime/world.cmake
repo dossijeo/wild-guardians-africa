@@ -75,11 +75,12 @@ foreach(asset IN ITEMS wild-labs world/biome0 world/biome1 world/biome2 world/bi
   get_filename_component(stem "${asset}" NAME)
   set(input "${WILD_RUNTIME_DIR}/${asset}.wgl")
   set(pack "${WILD_RUNTIME_DIR}/world/geometry/${stem}.wvg")
-  add_custom_command(OUTPUT "${pack}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/world/geometry"
-    COMMAND wild-geometry-compiler "${input}" "${pack}"
+  set(offsets "${WILD_RUNTIME_DIR}/geometry-index/${stem}.txt")
+  add_custom_command(OUTPUT "${pack}" "${offsets}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/world/geometry" "${WILD_RUNTIME_DIR}/geometry-index"
+    COMMAND wild-geometry-compiler "${input}" "${pack}" "${offsets}"
     DEPENDS wild-geometry-compiler "${input}" VERBATIM)
-  list(APPEND geometryPacks "${pack}")
+  list(APPEND geometryPacks "${pack}" "${offsets}")
 endforeach()
 add_custom_target(wild-geometry-packs DEPENDS ${geometryPacks})
 add_dependencies(wild-viewers wild-geometry-packs)

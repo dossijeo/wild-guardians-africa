@@ -1,4 +1,5 @@
 #include "media.h"
+#include "audio/prepare.h"
 #include "resources/layout.h"
 #include "media-pointer.h"
 #include "wild-ui.h"
@@ -224,6 +225,21 @@ struct WildMedia::Impl {
     float outgoing = -1, pencilProgress = 0, pencilSeed = 0;
     bool loadPending = false, voiceStarted = false;
     MediaPointer pointer;
+    wild::audio::VoicePreparation voices;
+    int requested = -1;
+    bool waiting = false;
+    void request(int index) {
+        if (index == requested || !audioInit) return;
+        fs::path path;
+        if (index >= 0 && size_t(index) < scenes.size() && scenes[index].act == scenes[scene].act &&
+            safePath(base, scenes[index].audio[english ? 1 : 0], path) && path.extension() == ".opus") {
+            requested = index;
+            voices.request(std::move(path));
+        } else {
+            requested = -1;
+            voices.request({});
+        }
+    }
     void dropPictures() {
         for (auto &p : pictures)
             if (p.renderer)
@@ -335,6 +351,7 @@ bool WildMedia::open(int act, bool english) {
     }
     impl->scene = int(it - impl->scenes.begin());
     impl->english = english;
+    impl->request(impl->scene);
     impl->elapsed = 0;
     impl->outgoing = -1;
     impl->nextScene = -1;
@@ -396,6 +413,13 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
         impl->dropPictures();
         destroySound(impl->voice);
         const Scene &scene = impl->scenes[impl->scene];
+        fs::path audio;
+        if (!safePath(impl->base, scene.audio[impl->english ? 1 : 0], audio)) {
+            error = "Invalid narration path";
+            close();
+            return false;
+        }
+        impl->request(impl->scene);
         for (size_t layerIndex = 0; layerIndex < scene.layers.size(); ++layerIndex) {
             const Layer &layer = scene.layers[layerIndex];
             fs::path filename;
@@ -437,17 +461,26 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
             }
             impl->pictures.push_back(std::move(pic));
         }
-        fs::path audio;
-        if (!safePath(impl->base, scene.audio[impl->english ? 1 : 0], audio)) {
-            error = "Invalid narration path";
-            close();
-            return false;
-        }
-        if (impl->audioInit && !loadSound(audio, impl->voice))
+        impl->waiting = impl->requested == impl->scene;
+        if (impl->audioInit && !impl->waiting && !loadSound(audio, impl->voice))
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Narration unavailable; subtitles remain visible: %s",
                         SDL_GetError());
         impl->voiceStarted = false;
         impl->loadPending = false;
+    }
+    if (impl->waiting && impl->outgoing < 0) {
+        wild::audio::Clip clip;
+        if (impl->voices.take(clip)) {
+            impl->waiting = false;
+            if (clip.frames()) {
+                SDL_AudioSpec spec{SDL_AUDIO_S16, clip.channels, wild::audio::rate};
+                impl->voice.data = std::move(clip.data);
+                impl->voice.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+            }
+            if (!impl->voice.stream)
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Narration unavailable for scene %d", impl->scene);
+            impl->request(impl->scene + 1);
+        }
     }
     if (!impl->suspended) {
         const float step = std::clamp(dt, 0.f, 0.25f);
@@ -473,8 +506,9 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
     const Scene &scene = impl->scenes[impl->scene];
     const int lang = impl->english ? 1 : 0;
     const float duration = std::max(10.f, scene.duration[lang] + 0.8f);
+    if (impl->waiting) impl->elapsed = std::min(impl->elapsed, fadeSeconds);
     const float storyTime = std::max(0.f, impl->elapsed - fadeSeconds);
-    if (mediaVoiceMayStart(impl->outgoing >= 0, impl->voiceStarted, impl->suspended, impl->elapsed,
+    if (!impl->waiting && mediaVoiceMayStart(impl->outgoing >= 0, impl->voiceStarted, impl->suspended, impl->elapsed,
                            fadeSeconds)) {
         play(impl->voice, impl->sfxGain, true);
         impl->voiceStarted = true;
@@ -542,6 +576,8 @@ void WildMedia::close() {
     }
     active = false;
     impl->loadPending = false;
+    impl->request(-1);
+    impl->waiting = false;
     impl->pointer.cancel();
     destroySound(impl->voice);
     if (impl->music.stream && impl->musicOn && !impl->suspended)

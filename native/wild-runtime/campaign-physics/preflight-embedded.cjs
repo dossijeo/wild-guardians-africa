@@ -10,6 +10,9 @@ const runtimeAssets = [
 ];
 function selected(root, file) {
   if (fs.lstatSync(file).isSymbolicLink()) throw Error('Unexpected runtime link: ' + file);
+  // Incremental builds may still contain PCM from before the voice migration.
+  if ((root === 'tutorial' || (root === 'media' && path.basename(path.dirname(file)) === 'audio')) &&
+      file.endsWith('.wav') && fs.existsSync(file.slice(0, -4) + '.opus')) return false;
   return root !== 'licenses' || !['node.txt', 'three.txt', 'rapier.txt'].includes(path.basename(file));
 }
 function checkBinary(file) {

@@ -500,7 +500,8 @@ struct Screen {
                          [&](WGPUCommandEncoder encoder) {
                              if (!scene || !vp) return true;
                              const auto *eye = scene->eyeNight;
-                             return terrain.select(encoder, wild::render::selectionView(vp, eye[0], eye[1], eye[2], h));
+                             const auto view = wild::render::selectionView(vp, eye[0], eye[1], eye[2], h);
+                             return terrain.select(encoder, view) && (!propsReady || objects.select(encoder, view));
                          },
                          [&](WGPURenderPassEncoder encoder) {
                              if (!scene) return true;
@@ -697,12 +698,12 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     if (bytes < instanceBytes + 24)
         return 0;
     const auto *pack = data.get() + instanceBytes;
-    uint32_t slots = 0;
-    std::memcpy(&slots, pack + 8, sizeof(slots));
+    std::vector<wild::geometry::Payload> geometry;
     std::vector<wild::webgpu::PropMesh> meshes;
     std::vector<wild::webgpu::PropTexture> textures;
-    if (!wild::webgpu::propPack(pack, bytes - instanceBytes, meshes, textures, screen->nextProp, slots))
+    if (!wild::webgpu::propPage(pack, bytes - instanceBytes, screen->nextProp, meshes, textures, geometry))
         return 0;
+    const auto slots = unsigned(meshes.size());
     // The placement arrives once. Group rows by global mesh slot and retain
     // their original order within each draw. Each page uses local slot IDs.
     auto &rows = screen->propRows;
@@ -725,7 +726,8 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     if (!page.empty() && !screen->objects.append(screen->device, screen->format, propVertex, propFragment,
                                                sky.dayView(), sky.nightView(), sky.skySampler(),
                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
-                                               textures, page.data(), unsigned(page.size()/7)))
+                                               textures, page.data(), unsigned(page.size()/7), 7,
+                                               terrain.selector(), &geometry))
         return 0;
     screen->nextProp = end;
     if (end < 20) return 1;

@@ -11,17 +11,17 @@ struct Handle {
 // Depth, thumb opposition and finger joints follow each hand's proportions.
 inline constexpr float gripYaw = 2.49032164f, gripPitch = -0.53172803f, gripRoll = -3.03627205f;
 inline constexpr Handle profiles[] = {
-    {0.03382220f, 0.06579031f, 1.22940755f, 0.00737215f, -0.35f, -0.28f, 0.08740266f, 0.8f,
+    {0.03382220f, 0.06579031f, 1.22940755f, 0.00737215f, -.33258f, -.28039f, 0.08740266f, 0.4f,
      0.12805390f, 1.61227798f, 0.01995122f, 0.00831224f, -0.01899963f},
-    {0.04998049f, 0.05500000f, 1.07973456f, 0.01850419f, -0.11f, -0.073f, 0.08829445f, -0.22f,
+    {0.04998049f, 0.05500000f, 1.07973456f, 0.01850419f, -.101276f, .010486f, 0.08829445f, -0.22f,
      0.12844960f, 1.40586293f, 0.01996780f, -0.02004609f, -0.01022378f},
     {0.03520386f, 0.08462434f, 0.80582875f, 0.00639644f, -0.35f, -0.28f, 0.10584848f, 1.04f,
      0.13441551f, 1.17076552f, 0.02382347f, 0.00641589f, -0.03202694f},
     {0.04644506f, 0.10682601f, 0.63767737f, -0.00957472f, -0.11f, -0.073f, 0.10800000f, -0.26f,
      0.13871890f, 1.97507143f, 0.01567273f, -0.01247375f, 0.00315109f},
-    {0.04515827f, 0.05500000f, 1.55069828f, 0.00137482f, -0.3f, -0.24f, 0.07660454f, 0.26f,
+    {0.04515827f, 0.05500000f, 1.55069828f, 0.00137482f, -.3026f, -.23515f, 0.07660454f, 0.26f,
      0.12880230f, 1.86524093f, -0.00327433f, -0.00067938f, -0.00091371f},
-    {0.04457834f, 0.09564562f, 0.60655528f, 0.00260539f, 0.093f, -0.107f, 0.08396614f, -0.28f,
+    {0.04457834f, 0.09564562f, 0.60655528f, 0.00260539f, .195214f, -.095187f, 0.08396614f, -0.28f,
      0.13072860f, 1.19647551f, -0.00296229f, -0.01205665f, 0.00065014f},
     {0.03761997f, 0.07788359f, 1.20176446f, -0.00001298f, -0.22f, -0.14f, 0.10071128f, 0.78f,
      0.11814450f, 1.45219243f, 0.01549829f, -0.00080573f, -0.00344781f},
@@ -37,9 +37,9 @@ struct Sleeve {
     V rear;
 };
 inline constexpr Sleeve sleeves[] = {
-    {0.03800610f, 0.01991510f, 0.00173000f, 0.31922420f, -0.30416200f, {}},
+    {.038f, .02968f, .00183f, 0.31922420f, -0.30416200f, {-.008888f, .000538f, .013616f}},
     {-0.00097950f, 0.02870760f, 0.03154970f, 0.17494900f, -0.28240250f, {-.030f,-.016f,.013f}},
-    {0.006f, -0.012f, 0.053f, -0.39f, -0.54834430f, {-.023f,-.007f,.009f}},
+    {.00505f, -.00614f, .05088f, -0.39f, -0.54834430f, {-.038763f, .027029f, .050591f}},
     {0.03804880f, 0.04178350f, 0.01865110f, 0.00008740f, -0.11828830f, {.015f,.032f,.029f}},
 };
 static_assert(std::size(sleeves) == std::size(fits));
@@ -132,17 +132,17 @@ inline bool setArm(float *row, const float *rest, const Arm &arm, const Handle &
     return true;
 }
 struct Stroke {
-    float angle, azimuth, x, z, pitch, yaw, gap, pivot;
+    float angle, azimuth, x, z, pitch, yaw, gap, pivot, roll, sweep;
 };
 inline constexpr Stroke strokes[] = {
-    {1.14255230f, 0.47206560f, -0.08273830f, 0.17022800f, 0.31238730f, -0.20150340f, 0.30864510f,
-     0.50000000f},
+    {1.14255230f, 0.47206560f, -0.08273830f, 0.17022800f, 0.31238730f, -0.32150340f, 0.30864510f,
+     0.50000000f, .008f, .09f},
     {1.06349700f, 0.43962200f, -0.12651190f, 0.17143690f, 0.30863550f, -0.26799070f, 0.34582550f,
-     0.55500000f},
-    {1.07385060f, 0.42420980f, -0.10861330f, 0.17527600f, 0.34460600f, -0.33313930f, 0.29521440f,
-     0.58500000f},
+     0.55500000f, -.042f, .02f},
+    {1.07385060f, 0.42420980f, -0.10861330f, 0.17527600f, 0.37460600f, -0.19313930f, 0.29521440f,
+     0.58500000f, .108f, .10f},
     {0.97865720f, 0.48794190f, -0.16679690f, 0.15382970f, 0.30446510f, -0.07374730f, 0.27500000f,
-     0.60000000f},
+     0.60000000f, -.042f, 0.f},
 };
 static_assert(std::size(strokes) == std::size(fits));
 inline V motion(float t) {
@@ -191,13 +191,18 @@ inline bool sample(float *row, const float *rest, unsigned i, unsigned k, const 
             V q = watering::local(old, v);
             return Y * q.y - X * q.x - Z * q.z;
         });
+    // Turn the whole implement about the cutting edge before solving both grips.
+    const auto contact = point(tool + 32, {0, -.55975f, .15555f});
+    if (s.sweep != 0.f)
+        for (int j = 0; j < 4; ++j)
+            twist(tool + 16 * j, contact, {0, 1, 0}, s.sweep);
     V pivot{0, s.pivot, -.035f};
     for (int j = 1; j <= 17; j++) {
         float *joint = row + j * 16;
         float weight = j == 1 ? .55f : 1.f;
         twist(joint, pivot, {1, 0, 0}, weight * (s.pitch + .063f * body));
         twist(joint, pivot, {0, 1, 0}, weight * (s.yaw - .09f * body));
-        twist(joint, pivot, {0, 0, 1}, -.042f * weight);
+        twist(joint, pivot, {0, 0, 1}, s.roll * weight);
     }
     // Borrow flexion from the authored loaded stance with a short delay.
     float weight = .57f * motion(phase + .96f - std::floor(phase + .96f)).z;

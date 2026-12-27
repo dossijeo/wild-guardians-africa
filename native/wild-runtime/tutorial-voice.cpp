@@ -1,4 +1,5 @@
 #include "tutorial-voice.h"
+#include "audio/clip.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -50,9 +51,16 @@ Result load(const std::filesystem::path &dir, Job job) {
                 result.voiceId = item.value("voiceId", std::string{});
                 ++matches;
             }
-        if (matches != 1 || !safeName(name) || name.size() < 4 || name.substr(name.size() - 4) != ".wav")
+        if (matches != 1 || !safeName(name) || (std::filesystem::path(name).extension() != ".opus" &&
+            std::filesystem::path(name).extension() != ".wav"))
             throw std::runtime_error("Tutorial clip unavailable or ambiguous");
         const auto audio = dir / name;
+        if (audio.extension() == ".opus") {
+            auto clip = wild::audio::decode(audio, 60, true);
+            result.spec = {SDL_AUDIO_S16, clip.channels, wild::audio::rate};
+            result.data = std::move(clip.data);
+            return result;
+        }
         const auto size = std::filesystem::file_size(audio);
         if (size < 44 || size > 8 * 1024 * 1024)
             throw std::runtime_error("Tutorial clip outside size limit");

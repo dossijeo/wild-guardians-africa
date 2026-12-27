@@ -11,6 +11,7 @@ const types = {
   '.wasm': 'application/wasm',
   '.json': 'application/json',
   '.wav': 'audio/wav',
+  '.opus': 'audio/ogg',
   '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4'
 };
@@ -186,7 +187,7 @@ async function run() {
     await wait(() => lifecycle.started === 1);
     assert(paths.includes('/intro.mp4'), 'Opening video not requested');
     assert(
-        !paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.wav')),
+        !paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.opus')),
         'Tutorial voice requested before opening ended');
     await capture('movie');
     const full = process.env.WILD_FULL_MOVIE === '1';
@@ -209,7 +210,7 @@ async function run() {
     console.log('Opening', playback);
     assert.equal(playback.ended, full);
     assert(playback.duration > 41 && (full ? playback.seconds >= 41.7 : playback.seconds < 41));
-    assert(!paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.wav')));
+    assert(!paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.opus')));
     await page.waitForTimeout(460);
     await capture('descent');
     await view('game');
@@ -217,10 +218,10 @@ async function run() {
     await wait(() => state.reading === 'basic.introduction');
     assert(!paths.some(p => p.startsWith('/score/')), 'Score requested during opening');
     await page
-        .waitForResponse(r => r.url().endsWith('guardian.wga') || r.url().endsWith('.wav'), {timeout: 3000})
+        .waitForResponse(r => r.url().endsWith('guardian.wga') || r.url().endsWith('.opus'), {timeout: 3000})
         .catch(() => {});
     await capture('tutorial');
-    assert(paths.some(p => p.endsWith('.wav')), 'Guide voice not requested');
+    assert(paths.some(p => p.endsWith('.opus')), 'Guide voice not requested');
     await dismiss('basic.introduction');
     await wait(() => state.reading === 'basic.center');
     await dismiss('basic.center');

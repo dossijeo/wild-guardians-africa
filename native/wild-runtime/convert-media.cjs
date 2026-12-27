@@ -64,8 +64,9 @@ async function main() {
       if(!scene.layers?.length||!scene.audio?.ES?.file||!scene.audio?.EN?.file) throw Error('Invalid scene '+scene.id);
       u32(act.number); str(scene.id); str(normalize(scene.narrationRaw)); str(normalize(scene.narrationRawEN));
       for(const lang of ['ES','EN']){
-        const name=`audio/${scene.id}-${lang.toLowerCase()}.wav`;
-        sound(input(path.join(pub,'cinematics'),scene.audio[lang].file),name);
+        const name=`audio/${scene.id}-${lang.toLowerCase()}.opus`;
+        const bytes=fs.readFileSync(input(path.join(pub,'cinematics'),scene.audio[lang].file));
+        require('./audio/opus.cjs').publish(bytes,output(name)); count(output(name));
         str(name); f32(scene.audio[lang].durationSeconds);
       }
       u32(scene.layers.length);
@@ -87,7 +88,9 @@ async function main() {
     }
   }
   if(ids.size!==50) throw Error('Expected 50 distinct scenes');
-  const index=output('timeline.wgm'); fs.writeFileSync(index,Buffer.concat(pieces)); count(index);
+  const index=output('timeline.wgm'), temp=index+'.'+process.pid+'.tmp';
+  fs.writeFileSync(temp,Buffer.concat(pieces),{flag:'wx'});
+  fs.renameSync(temp,index); count(index);
   console.log(JSON.stringify({scenes:ids.size,bytes:written,directory:out}));
 }
 main().catch(error=>{console.error(error.stack||error);process.exitCode=1;});
