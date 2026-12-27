@@ -1,5 +1,13 @@
 # Wild Renderer en WebGPU
 
+## Continuar
+
+Abre `slotMenu({module, canvas, store, english})` con el atlas y el cielo preparados, antes de cargar terreno. Usa la misma instancia de `campaignStore()` para la lista y para iniciar la campaña. Espera `ready` antes de enviar entrada. Llama a `resize(w,h)` con las dimensiones del lienzo en píxeles. La promesa `selection` entrega el UUID elegido o `null` al volver o llamar a `close()`. En ambos casos se retiran los listeners. El anfitrión mantiene la propiedad del almacén y del renderizador.
+
+El menú C++ de Windows y WebGPU comparte paginación, foco y confirmación de borrado. Solo cruzan a WASM los resúmenes de IndexedDB. Las partidas anteriores sin saldo en el resumen lo omiten hasta que se guarda una copia. Importar JSON admite archivos de hasta 64 MiB con identificador propio, sin reemplazar una partida existente. La validación completa del estado corresponde al motor al abrirlo.
+
+CMake requiere `world-sites.h` en `WILD_RULES_DIR`. Al configurar, `pack-sites.cjs` comprueba las treinta combinaciones de inicio y genera `site-ids.mjs` con el orden de biomas y culturas. Esta herramienta solo se ejecuta en la compilación.
+
 ## Sesión de campaña
 
 `campaignSession({module, canvas, hud, snapshot, back, store, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El tutorial está activo por defecto para un comienzo nuevo. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.

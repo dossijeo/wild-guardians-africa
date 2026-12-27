@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -11,6 +12,7 @@
 struct WildSlot {
     std::string id;
     int day = 0, biome = 0, culture = 0, money = 0;
+    bool hasBalance = true;
 };
 
 struct WildMenu {
@@ -391,7 +393,7 @@ struct WildMenu {
     };
     int width = 1280, height = 800, galleryBiome = 0, galleryCulture = 0;
     int slotPage = 0, actPage = 0;
-    Uint64 eraseAfter = 0;
+    std::chrono::steady_clock::time_point eraseAfter{};
     std::string errorScreen = "home", errorFocus = "new", previewScreen = "biome";
     std::string pressed;
     bool activeFinger = false, mouseDown = false;
@@ -453,6 +455,14 @@ struct WildMenu {
                  : pressed == c.id ? 0xc0ad8fff
                                    : 0xffffffff);
         highlight(u, c);
+        if (c.id.rfind("load-", 0) == 0) {
+            const auto split = c.label.find('\n');
+            const float size = std::min(20.f, c.h * .34f);
+            u.text(c.label.substr(0, split), c.x + c.w * .5f, c.y + c.h * .32f, size, c.w * .9f,
+                   0xfff4d2ff, false);
+            line(u, c.label.substr(split + 1), c.x + c.w * .5f, c.y + c.h * .71f, size * .85f, c.w * .9f);
+            return;
+        }
         const bool door =
             c.id == "continue" || c.id == "new" || c.id == "options" || c.id == "library" || c.id == "exit";
         u.text(c.label, c.x + c.w * (door ? .575f : .5f), c.y + c.h * .5f,
@@ -624,16 +634,18 @@ struct WildMenu {
                       page = std::clamp(slotPage, 0, pages - 1);
             const int count = std::min(4, std::max(0, int(slots.size()) - page * 4)),
                       rows = std::max(1, count + (slotsError ? 1 : 0));
-            const float rw = std::min(pw * .88f, 650.f), x = cx - rw * .5f, y = py + ph * .20f,
-                        rowGap = gap * .35f, rh = (ph * .55f - rowGap * (rows - 1)) / rows;
+            const float rw = std::min(pw * .88f, 650.f), x = cx - rw * .5f,
+                        rowGap = gap * .35f,
+                        rh = std::min(72.f, (ph * .55f - rowGap * (rows - 1)) / rows),
+                        y = py + ph * .475f - .5f * (rh * rows + rowGap * (rows - 1));
             if (slotsError)
                 add("retry", tr("Error al leer · Reintentar", "Read error · Retry"), x, y, rw, rh);
             for (int i = 0; i < count; ++i) {
                 const auto &slot = slots[page * 4 + i];
                 const float row = y + (i + (slotsError ? 1 : 0)) * (rh + rowGap);
                 add("load-" + slot.id,
-                    cultureName(slot.culture) + " · " + biomeName(slot.biome) + " · " + tr("Día ", "Day ") +
-                        std::to_string(slot.day) + " · " + std::to_string(slot.money),
+                    cultureName(slot.culture) + " · " + biomeName(slot.biome) + "\n" + tr("Día ", "Day ") +
+                        std::to_string(slot.day) + (slot.hasBalance ? " · " + std::to_string(slot.money) : ""),
                     x, row, rw * .72f, rh);
                 add("delete-" + slot.id, tr("Eliminar", "Delete"), x + rw * .74f, row, rw * .26f, rh);
             }
@@ -866,14 +878,14 @@ struct WildMenu {
             }
             if (id.rfind("delete-", 0) == 0) {
                 slotId = id.substr(7);
-                eraseAfter = SDL_GetTicks() + 400;
+                eraseAfter = std::chrono::steady_clock::now() + std::chrono::milliseconds(400);
                 go("delete", "back");
                 return;
             }
             return;
         }
         if (screen == "delete") {
-            if (id == "erase" && SDL_GetTicks() >= eraseAfter) {
+            if (id == "erase" && std::chrono::steady_clock::now() >= eraseAfter) {
                 action = "erase";
                 go("continue", "back");
             }

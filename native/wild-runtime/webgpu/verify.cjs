@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -348,6 +348,7 @@ async function tutorial({snapshot, en}) {
       throw Error('Invalid menu save');
     const slots=await store.list();
     if(slots.length!==1 || slots[0].id!==saved.id || slots[0].nights!==latest.nights ||
+        slots[0].money!==latest.money ||
         await store.load(saved.id)!==latest.save)throw Error('Slot bytes or summary changed');
     // A competing insert must leave the first checkpoint intact in both stores.
     let collision;
@@ -374,10 +375,30 @@ async function resumeSaved(slotId) {
   const store=campaignStore();
   const slots=await store.list();
   if(slots.length!==1 || slots[0].id!==slotId)throw Error('Missing slot after reload');
+  if(!Number.isInteger(slots[0].money))throw Error('Missing saved balance '+slots[0].money);
+  const menu=window.openSlots({store,english:true});
+  await menu.ready;
+  const draw=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  await draw();
+  await window.captureGround('slots-en');
+  await window.tutorialKeys({x:825,y:345});
+  await draw();
+  await window.captureGround('delete-en');
+  await window.tutorialKeys(['Escape']);
+  if((await store.list()).length!==1)throw Error('Cancellation deleted the slot');
+  menu.resize(390,844);
+  await draw();
+  await window.captureGround('slots-narrow-en');
+  menu.resize(1280,720);
+  await draw();
+  await window.tutorialKeys({x:575,y:345});
+  const selected=await Promise.race([menu.selection,new Promise((_,reject)=>
+    setTimeout(()=>reject(Error('Load slot timed out')),4000))]);
+  if(selected!==slotId)throw Error('Incorrect slot selection');
   let latest, advances=0, failure;
   const {hud}=window.presentation;
   const session=window.openCampaign({
-    store,slotId,english:true,width:1280,height:720,
+    store,slotId:selected,english:true,width:1280,height:720,
     back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
     onState(state,command){latest=state;if(command.action==='advance') ++advances;}
   });
@@ -400,13 +421,45 @@ async function resumeSaved(slotId) {
     if(hud.guideHit(340,365)!==13)throw Error('Restored portrait controls');
     session.close();
     const draws=await window.presentation.finish();
-    await store.erase(slotId);
-    if((await store.list()).length)throw Error('Erased summary still visible');
-    let missing=false;
-    try{await store.load(slotId);}catch(e){missing=e.message==='Campaign slot not found';}
-    if(!missing)throw Error('Erased snapshot still visible');
     return {advances,elapsed:latest.elapsed,draws};
   }finally{session.close();store.close();}
+}
+async function eraseSaved(id) {
+  const {campaignStore}=await import('./campaign-store.mjs');
+  const store=campaignStore();
+  const original=await store.load(id);
+  const menu=window.openSlots({store,english:false});
+  try {
+    await menu.ready;
+    await window.tutorialKeys({x:825,y:345});
+    await new Promise(resolve=>setTimeout(resolve,450));
+    await window.tutorialKeys({x:710,y:478});
+    const until=performance.now()+4000;
+    while((await store.list()).length){
+      if(performance.now()>until)throw Error('Erased summary still visible');
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    let missing=false;
+    try{await store.load(id);}catch(e){missing=e.message==='Campaign slot not found';}
+    if(!missing)throw Error('Erased snapshot still visible');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await window.captureGround('empty-es');
+    await window.importSlot(original);
+    const deadline=performance.now()+4000;
+    while(!(await store.list()).length){
+      if(performance.now()>deadline)throw Error('Imported summary missing');
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    if(await store.load(id)!==original)throw Error('Imported snapshot changed');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await window.captureGround('slots-es');
+    await window.tutorialKeys(['Escape']);
+    const result=await Promise.race([menu.selection,new Promise((_,reject)=>
+      setTimeout(()=>reject(Error('Exit timed out')),4000))]);
+    if(result!==null)throw Error('Back selected a slot');
+    await store.erase(id);
+    await window.presentation.finish();
+  }finally{menu.close();store.close();}
 }
 async function night() {
   const {hud, check} = window.presentation;
@@ -794,7 +847,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -832,6 +885,13 @@ async function run() {
       });
       await page.exposeFunction('firstHire', () =>
         page.locator('#wild').click({position:{x:420,y:374}}));
+      await page.exposeFunction('importSlot', async text=>{
+        const [picker]=await Promise.all([
+          page.waitForEvent('filechooser',{timeout:5000}),
+          page.locator('#wild').click({position:{x:705,y:468}})
+        ]);
+        await picker.setFiles({name:'campaign.json',mimeType:'application/json',buffer:Buffer.from(text)});
+      });
       await page.exposeFunction('tutorialKeys', async keys=>{
         if (!Array.isArray(keys)) return page.locator('#wild').click({position:keys});
         for(const key of keys) await page.keyboard.press(key);
@@ -853,6 +913,10 @@ async function run() {
           const ready=await page.waitForSelector('output[data-status]');
           if(await ready.getAttribute('data-status')!=='pass') throw Error(await ready.textContent());
           console.log('resume',await page.evaluate(resumeSaved,copy));
+          await page.reload();
+          const restored=await page.waitForSelector('output[data-status]');
+          if(await restored.getAttribute('data-status')!=='pass') throw Error(await restored.textContent());
+          await page.evaluate(eraseSaved,copy);
           await page.reload();
         }
         const ready=await page.waitForSelector('output[data-status]');

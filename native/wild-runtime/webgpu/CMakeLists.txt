@@ -96,6 +96,12 @@ configure_file(guide-audio.mjs guide-audio.mjs COPYONLY)
 add_custom_target(wild-webgpu-tutorial
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${art}/tutorial" "${CMAKE_CURRENT_BINARY_DIR}/tutorial"
   VERBATIM)
+set(site_header "${WILD_RULES_DIR}/world-sites.h")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${site_header}" pack-sites.cjs)
+execute_process(COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-sites.cjs" "${site_header}"
+                "${CMAKE_CURRENT_BINARY_DIR}/site-ids.mjs" COMMAND_ERROR_IS_FATAL ANY)
+configure_file(menu-input.mjs menu-input.mjs COPYONLY)
+configure_file(slot-menu.mjs slot-menu.mjs COPYONLY)
 configure_file(campaign-store.mjs campaign-store.mjs COPYONLY)
 configure_file(campaign-channel.mjs campaign-channel.mjs COPYONLY)
 configure_file(campaign-session.mjs campaign-session.mjs COPYONLY)

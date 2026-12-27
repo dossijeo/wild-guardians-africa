@@ -15,12 +15,19 @@ function inspect(text) {
       j.completedNights > j.day || typeof j.biome !== 'string' || !j.biome || typeof j.culture !== 'string' ||
       !j.culture)
     throw new TypeError('Invalid campaign summary');
+  const {n, d} = j.ledger?.balance ?? {};
+  if (!/^-?\d{1,20}$/.test(n) || !/^\d{1,20}$/.test(d) || BigInt(d) === 0n ||
+      BigInt(n) % BigInt(d) !== 0n)
+    throw new TypeError('Invalid balance');
+  const money = Number(BigInt(n) / BigInt(d));
+  if (money < -2147483648 || money > 2147483647) throw new RangeError('Balance out of range');
   return {
     key: idKey(j.slotId),
     row: {
       id: j.slotId,
       updated: Date.now(),
       day: j.day,
+      money,
       nights: j.completedNights,
       biome: j.biome,
       culture: j.culture

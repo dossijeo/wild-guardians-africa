@@ -1,6 +1,7 @@
 #include "../wild-ui.h"
 #include "../hud-header.h"
 #include "ui-pass.h"
+#include "slot-menu.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
 #include "../world-camera-motion.h"
@@ -147,6 +148,7 @@ struct Screen {
         return shadowsReady;
     }
     WildUI ui;
+    wild::webgpu::SlotMenu slots;
     wild::webgpu::UiPass pass;
     wild::webgpu::SkyPass sky;
     wild::webgpu::TerrainPass terrain;
@@ -529,6 +531,40 @@ EMSCRIPTEN_KEEPALIVE int wildSky() {
     screen->skyReady = screen->sky.init(screen->device, screen->format, skyVertex, skyFragment, data.get(),
                                         data.get() + panoramaSize);
     return screen->skyReady;
+}
+EMSCRIPTEN_KEEPALIVE uint8_t *wildSlotBuffer(unsigned size) {
+    if (!screen || screen->terrainReady || !size || size > 4 * 1024 * 1024)
+        return nullptr;
+    if (screen->staging.size() < size)
+        screen->staging.resize(size);
+    return screen->staging.data();
+}
+EMSCRIPTEN_KEEPALIVE int wildSlots(unsigned size, int english, int failed) {
+    return screen && !screen->terrainReady && size && size <= screen->staging.size() &&
+           screen->slots.open(screen->staging.data(), size, english, failed);
+}
+EMSCRIPTEN_KEEPALIVE const char *wildSlotInput(unsigned key, float x, float y) {
+    return screen ? screen->slots.input(key, x, y) : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE void wildSlotError() {
+    if (screen) {
+        auto &menu = screen->slots.menu;
+        menu.showError(menu.english ? "Could not update saves" : "No se pudieron actualizar las partidas");
+    }
+}
+EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {
+    if (!screen || !screen->skyReady || screen->terrainReady || width < 128 || width > 8192 ||
+        height < 64 || height > 8192)
+        return 0;
+    wild::WorldScene scene{};
+    if (!wild::setWorldView(scene, -.47f, .20f, -.86f, width, height))
+        return 0;
+    auto &menu = screen->slots.menu;
+    auto &ui = screen->ui;
+    menu.resize(width, height);
+    ui.begin();
+    menu.draw(ui, 0);
+    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene);
 }
 EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned seed, unsigned words) {
     if (!screen || !upload)
