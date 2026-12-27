@@ -199,7 +199,7 @@ class TerrainPass {
             release();
             return error("bind group creation failed");
         }
-        if (!selection_.init(device_, queue_, selectCS, groundMesh.meshlets, render::selectionBudget)) {
+        if (!selection_.init(device_, queue_, selectCS, groundMesh, render::selectionBudget)) {
             release();
             return error("terrain selector creation failed");
         }

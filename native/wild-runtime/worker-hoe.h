@@ -254,7 +254,7 @@ inline void bindHoe(const ActorMesh &mesh, const grip::Fit &fit, watering::Bindi
         for (int k = 0; k < 4; k++) {
             if (assigned[k])
                 continue;
-            unsigned bone = ids[k] & 31, h = ids[k] >> 10;
+            unsigned h = ids[k] >> 10;
             if (h == 21 || h == 22)
                 h = 20;
             if (h == 26 || h == 27)

@@ -827,12 +827,40 @@ async function night() {
       track(GPURenderPassEncoder.prototype, 'drawIndexedIndirect', 'moving');
       track(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'dispatches');
       track(GPURenderPassEncoder.prototype, 'executeBundles', 'bundles');
+      // Only terrain is loaded here. Its resident bundle must outlive a turn
+      // while unused indirect commands are cleared on the same encoder.
+      const tails = [], oldClear = GPUCommandEncoder.prototype.clearBuffer;
+      GPUCommandEncoder.prototype.clearBuffer = function(buffer, start = 0, bytes = buffer.size - start) {
+        if (buffer.usage & GPUBufferUsage.INDIRECT) {
+          if (start % 20 || bytes % 20 || start + bytes !== buffer.size)
+            throw Error('Misaligned terrain tail');
+          tails.push(start / 20);
+        }
+        return oldClear.apply(this, arguments);
+      };
+      restore.push(() => { GPUCommandEncoder.prototype.clearBuffer = oldClear; });
       if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
       sunlit = await check(daytime, 1280, 720);
       if (selection.indirect < chunks || !selection.dispatches || !selection.bundles)
         throw Error('Missing GPU terrain selection ' + JSON.stringify(selection));
       if (skyOnly.patch === sunlit.patch) throw Error('Terrain missing below horizon');
       if (window.captureGround) await window.captureGround('day');
+      const draws = selection.indirect;
+      const active = () => tails.at(-1) ?? draws;
+      const forward = active();
+      tails.length = 0;
+      hud.view(Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), Math.cos(angle) * Math.cos(pitch));
+      const turned = await check(daytime, 1280, 720);
+      const backward = active();
+      tails.length = 0;
+      hud.view(-Math.sin(angle) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(angle) * Math.cos(pitch));
+      const returned = await check(daytime, 1280, 720);
+      if (selection.indirect !== draws || !forward || !backward || Math.min(forward, backward) >= draws ||
+          active() !== forward || turned.lower === sunlit.lower || returned.lower !== sunlit.lower)
+        throw Error('Terrain camera round trip ' + JSON.stringify({draws, forward, backward,
+          returned: active(), indirect: selection.indirect, pixels: [sunlit.lower, turned.lower, returned.lower]}));
+      selection.terrainDraws = [draws, forward, backward];
+      GPUCommandEncoder.prototype.clearBuffer = oldClear;
       const terrain = {...selection};
       if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
       landscape = await check(daytime, 1280, 720);

@@ -105,7 +105,8 @@ struct GroundPublication {
                 }
                 if (render::sector_plan::appendWater(chunk.water.data(), range.count, water)) return false;
             }
-            if (!mesh.append(render::sector_plan::build(topology, vertices.data() + base, chunk, meadow), base))
+            if (!mesh.append(render::sector_plan::build(topology, vertices.data() + base, chunk, meadow),
+                             base, vertices.data() + base))
                 return false;
             chunks[i].cx = chunk.cx;
             chunks[i].cz = chunk.cz;

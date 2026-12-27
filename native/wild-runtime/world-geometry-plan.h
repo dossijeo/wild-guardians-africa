@@ -1,5 +1,6 @@
 #pragma once
 #include "world-meadow.h"
+#include "world-terrain-geometry.h"
 #include "world-shadow-policy.h"
 #include "geometry/shadow-region.h"
 #include "geometry/page-reader.h"
@@ -160,13 +161,15 @@ bool requestPages(const geometry::View &view, const V3 &eye,
         stream.want(b.mesh, importance);
     }
     visibleSectors.clear();
-    for (size_t i = 0; i < sectors.size(); ++i) {
-        const auto &s = sectors[i].bounds;
-        if (!view.intersects(s)) continue;
-        visibleSectors.push_back(i);
-        const V3 d{s.x-eye.x, s.y-eye.y, s.z-eye.z};
-        stream.want(meshes.size()+i, view.eyeScale[3] / std::max(.0001f, std::sqrt(dot(d,d))-s.radius));
-    }
+    terrainRuns(view, sectors, [&](bool visibleRun, size_t first, size_t end) {
+        if (!visibleRun) return;
+        for (size_t i = first; i < end; ++i) {
+            const auto &s = sectors[i].bounds;
+            visibleSectors.push_back(i);
+            const V3 d{s.x-eye.x, s.y-eye.y, s.z-eye.z};
+            stream.want(meshes.size()+i, view.eyeScale[3] / std::max(.0001f, std::sqrt(dot(d,d))-s.radius));
+        }
+    });
     for (size_t i = 0; i < meshes.size(); ++i)
         if (meshes[i].shadowImportance > 0) stream.want(i, meshes[i].shadowImportance);
     stream.update(geometryLimit);

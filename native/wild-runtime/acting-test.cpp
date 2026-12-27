@@ -194,6 +194,19 @@ static void guardian(const fs::path &path) {
             check(std::abs(pose[i]-previousPose[i])<.15f,"pointing handoff discontinuity");
         previousPose=pose;
     }
+    // Wide flight toward a marker behind the portrait. The leading arm
+    // must not yield and reclaim the target as the shoulders cross it.
+    for (int i=0;i<=12;++i) {
+        const float u=i/12.f;
+        GuardianRig::Vec aim{-.16f+.57f*u,-1.72f+.8f*u,-7.07f+5.1f*u};
+        auto pose=rest;
+        rig.point(pose.data(),aim,.66f+.2f*u,true);
+        check(!std::memcmp(pose.data(),rest.data(),48*sizeof(float)),"Flight changed leading hand");
+        check(std::memcmp(pose.data()+48,rest.data()+48,48*sizeof(float)),"Missing flight reach");
+        if (i) for(size_t j=48;j<pose.size();++j)
+            check(std::abs(pose[j]-previousPose[j])<.15f,"Guide wrist snapped during flight");
+        previousPose=pose;
+    }
     auto g=GuardianVoicePose::load(path);
     std::ifstream in(path);
     const auto json=nlohmann::json::parse(in);
@@ -603,6 +616,23 @@ static void beasts(const fs::path& path) {
             check(retained(), "Repeated route stops lost the displayed pose");
         }
         check(calls==allocation_test::calls,"Allocation during route stop");
+    }
+    // Three 25 Hz intervals must behave identically at different clock origins.
+    for (double base : {1.,60.,600.,7200.}) {
+        for (double gap : {.119,.120,.121}) {
+            draw.clear();
+            links->clear();
+            for(auto &a:actors){a.clip="walk";a.stance=State::none;a.time=.38f;a.gaitSample=-1;}
+            show(base);
+            for(auto &a:actors){a.clip="Weapon_Combo";a.time=0;}
+            check(canonical(base+gap)==(gap>.120),"Unstable beast link deadline");
+            for(int i=1;i<=5;i++) {
+                for(auto &a:actors)a.time=i*.04f;
+                show(base+gap+i*.04);
+            }
+            for(auto &a:actors)a.time=.24f;
+            check(canonical(base+gap+.24),"Delayed link changed attack contact");
+        }
     }
     // A natural wrap while still following a waiting route needs no stop.
     draw.clear();links->clear();

@@ -7,6 +7,46 @@
 
 #include "world-visible-plan.h"
 
+static void checkTerrainRunsContract() {
+    using namespace wild;
+    using namespace wild::render;
+    using Sector = ResidentGround::Sector;
+    struct Run { bool visible; size_t first, end; };
+    auto check = [](bool ok) {
+        if (!ok) throw std::runtime_error("terrain runs contract");
+    };
+    const std::vector<Sector> sectors{
+        {{-2,0,0,1},{0,1}}, {{0,0,0,0},{1,2}}, {{1,0,0,1},{3,3}}, {{1.1f,0,0,1},{6,4}},
+        {{2,0,0,0},{10,5}}, {{-1,0,0,0},{15,6}}, {{-2,0,0,0},{21,7}}};
+    geometry::View view{};
+    auto expect = [&](const std::vector<Sector> &input, const std::vector<Run> &expected,
+                      const std::vector<geometry::Range> &spans) {
+        size_t run = 0, span = 0;
+        terrainRuns(view, input, [&](bool visible, size_t first, size_t end) {
+            const auto &r = expected.at(run++);
+            check(r.visible == visible && r.first == first && r.end == end);
+        });
+        uint32_t cursor = 0;
+        const auto count = ResidentGround::select(view, input, [&](auto clusters, auto draws) {
+            const auto &r = spans.at(span++);
+            check(clusters.first == r.first && clusters.count == r.count);
+            check(draws.first == cursor && draws.count == r.count);
+            cursor += r.count;
+        });
+        check(count == cursor && run == expected.size() && span == spans.size());
+    };
+    expect({}, {}, {});
+    expect(sectors, {{true,0,7}}, {{0,28}});
+    view.planes[0][0] = -1; // x=1, radius=1 is tangent.
+    expect(sectors, {{true,0,3},{false,3,5},{true,5,7}}, {{0,6},{15,13}});
+    view.planes[0][0] = 1;
+    expect(sectors, {{false,0,1},{true,1,5},{false,5,7}}, {{1,14}});
+    view.planes[0][0] = -1;
+    expect(sectors, {{true,0,3},{false,3,5},{true,5,7}}, {{0,6},{15,13}});
+    view.planes[0][3] = -100;
+    expect(sectors, {{false,0,7}}, {});
+}
+
 static void checkSunPlanContract() {
     using namespace wild;
     using namespace wild::render;
@@ -197,6 +237,7 @@ static void checkVisiblePlanContract() {
 }
 
 int main() {
+    checkTerrainRunsContract();
     checkSunPlanContract();
     checkVisiblePlanContract();
     const auto check = [](bool ok) { if (!ok) throw std::runtime_error("Invalid terrain packing"); };
@@ -238,10 +279,24 @@ int main() {
                     check(a[j].x == b[j].x && a[j].z == b[j].z && a[j].plants.size() == b[j].plants.size());
             }
             check(i || base[grid / 2].wear > .8f);
-            check(ground.append(part, i * grid));
-            check(!ground.append(part, 28 * grid));
+            check(ground.append(part, i * grid, base));
+            check(!ground.append(part, 28 * grid, base));
         }
         ground.finish();
+        check(ground.sectors.size() == 2);
+        size_t cursor = 0;
+        for (const auto &s : ground.sectors) {
+            check(s.clusters.first == cursor && s.clusters.count > 0);
+            cursor += s.clusters.count;
+            check(cursor <= ground.meshlets.size());
+        }
+        check(cursor == ground.meshlets.size());
+        wild::geometry::View view{};
+        view.planes[0][0] = -1;
+        view.planes[0][3] = 5;
+        check(ResidentGround::select(view, ground.sectors, [&](auto range, auto) {
+            check(range.first == 0);
+        }) == ground.sectors.front().clusters.count);
         check(ground.indices.size() % 2 == 0);
         chunk.mask.pop_back();
         check(sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));

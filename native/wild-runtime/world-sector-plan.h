@@ -68,14 +68,7 @@ inline bool publish(geometry::Hierarchy &&hierarchy, const GroundVertex *vertice
         if (value >= grid) return false;
         tile.source.generated.push_back(uint16_t(value));
     }
-    const auto &center = vertices[grid / 2];
-    float radius = 0;
-    for (size_t j = 0; j < grid; ++j) {
-        const auto &v = vertices[j];
-        const float x = v.x - center.x, y = v.y - center.y, z = v.z - center.z;
-        radius = std::max(radius, x * x + y * y + z * z);
-    }
-    tile.bounds = {center.x, center.y, center.z, std::sqrt(radius) + .01f};
+    tile.bounds = terrainBounds(vertices);
     tile.base = directory.required(.045f);
     tile.voffset = uint32_t(index * grid * sizeof(GroundVertex));
     tile.ioffset = uint32_t(indices.size());

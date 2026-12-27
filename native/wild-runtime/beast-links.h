@@ -113,7 +113,9 @@ class BeastLinks {
             s = {};
             return false;
         }
-        if (!s.id || s.species != kind || now < s.at || now - s.at > .12) {
+        // Three 40 ms publications can subtract to slightly more than
+        // 120 ms at a later clock origin. Retain the inclusive boundary.
+        if (!s.id || s.species != kind || now < s.at || now - s.at > .1200001) {
             // A missed frame invalidates velocity and links. A continuous
             // stationary wait still shares its two clocks with AnimalDraw.
             const bool waiting = s.id == actor.sampleId && s.species == kind && now > s.at &&

@@ -39,14 +39,19 @@ struct GuardianRig {
         auto mat = [&](size_t k) { return skin + 16 * joints[k].index; };
         auto delta = [&](size_t k) { return sub(target, transform(mat(k), joints[k].origin, 1)); };
         auto left = delta(0), right = delta(3);
-        const float gap = dot(left,left) - dot(right,right);
+        const auto span = sub(left,right);
+        const float band = 1.5f * dot(span,span);
+        float gap = dot(left,left) - dot(right,right);
+        // The flight ends with the target on the positive local X side.
+        // Favour that shoulder while the target is still behind the guide.
+        // The selected hand continues to solve against the exact target.
+        if (handoff && weight < 1.f && target[2] < 0.f)
+            gap += band * (1.f-weight) * (-3.2f * target[2]);
         const size_t first = gap < 0 ? 0 : 3;
         reach(skin,target,first,weight);
         if (!handoff) return;
         // Distance to the bisector in shoulder spans. Keep the primary
         // solve intact and bring in the other hand only near the crossing.
-        const auto span = sub(left,right);
-        const float band = 1.5f * dot(span,span);
         if (std::abs(gap) >= band || band < 1e-8f) return;
         const float x = 1.f - std::abs(gap)/band;
         reach(skin,target,3-first,weight*x*x*(3.f-2.f*x));

@@ -1,5 +1,6 @@
 #pragma once
 #include "../geometry/dispatch.h"
+#include "../world-terrain-geometry.h"
 #include "pass-resources.h"
 #include <cmath>
 #include <cstring>
@@ -11,6 +12,8 @@ namespace wild::webgpu {
 class GeometrySelection {
     using Batch = geometry::SelectionBatch<void>;
     std::vector<Batch> batches_;
+    std::vector<render::ResidentGround::Sector> sectors_;
+    uint32_t terrainDraws_ = 0;
     WGPUComputePipeline pipeline_ = nullptr;
     WGPUBuffer clusters_ = nullptr, commands_ = nullptr, compact_ = nullptr, uniform_ = nullptr;
     WGPUBindGroup inputs_ = nullptr, outputs_ = nullptr;
@@ -18,7 +21,7 @@ class GeometrySelection {
     uint64_t stride_ = 0;
     bool props_ = false;
     uint64_t scratch_ = 0;
-    mutable std::vector<uint8_t> staging_;
+    std::vector<uint8_t> staging_;
 
     bool bind(WGPUDevice dev, WGPUBindGroup &group, unsigned index, WGPUBuffer a, WGPUBuffer b = nullptr,
               uint64_t offset = 0, uint64_t size = 0) {
@@ -57,7 +60,9 @@ class GeometrySelection {
         if (!align)
             return false;
         stride_ = ((sizeof(geometry::Uniforms) + align - 1) / align) * align;
-        if (jobs.size() > limits.limits.maxBufferSize / stride_ ||
+        // Alternating hidden/visible sectors are the worst case for run count.
+        const size_t slots = props ? jobs.size() : (sectors_.size() + 1) / 2;
+        if (!slots || slots > limits.limits.maxBufferSize / stride_ ||
             plan.commandBytes > limits.limits.maxBufferSize ||
             plan.outputBytes > limits.limits.maxBufferSize ||
             plan.commandBytes > limits.limits.maxStorageBufferBindingSize ||
@@ -71,16 +76,17 @@ class GeometrySelection {
         compact_ = resources::buffer(dev, plan.outputBytes,
                                      WGPUBufferUsage_Storage |
                                          (props ? WGPUBufferUsage_Vertex : WGPUBufferUsage_None));
-        uniform_ = resources::buffer(dev, stride_ * jobs.size(), WGPUBufferUsage_Uniform);
+        uniform_ = resources::buffer(dev, stride_ * slots, WGPUBufferUsage_Uniform);
         if (!commands_ || !compact_ || !uniform_)
             return false;
         if (!bind(dev, inputs_, 0, clusters, transforms) || !bind(dev, outputs_, 1, commands_, compact_))
             return false;
-        params_.resize(jobs.size());
-        for (size_t i = 0; i < jobs.size(); ++i)
+        params_.resize(slots);
+        for (size_t i = 0; i < slots; ++i)
             if (!bind(dev, params_[i], 2, uniform_, nullptr, stride_ * i, sizeof(geometry::Uniforms)))
                 return false;
-        staging_.resize(stride_ * jobs.size());
+        staging_.resize(stride_ * slots);
+        jobs.reserve(slots);
         scratch_ = uint64_t(plan.commandBytes) + plan.outputBytes;
         batches_ = std::move(jobs);
         props_ = props;
@@ -95,7 +101,8 @@ class GeometrySelection {
     uint64_t scratch() const noexcept { return scratch_; }
     WGPUComputePipeline pipeline() const noexcept { return pipeline_; } // borrowed
     bool init(WGPUDevice dev, WGPUQueue queue, const char *shader,
-              const std::vector<geometry::Meshlet> &meshlets, uint64_t budget) {
+              const render::ResidentGround &ground, uint64_t budget) {
+        const auto &meshlets = ground.meshlets;
         if (pipeline_ || !dev || !queue || !shader || meshlets.empty() || meshlets.size() > UINT32_MAX)
             return false;
         WGPUComputePipelineDescriptor d{};
@@ -114,8 +121,10 @@ class GeometrySelection {
             return false;
         }
         wgpuQueueWriteBuffer(queue, clusters_, 0, meshlets.data(), bytes);
+        sectors_ = ground.sectors;
+        terrainDraws_ = uint32_t(meshlets.size());
         std::vector<Batch> jobs;
-        geometry::appendSelectionBatch(jobs, {0, uint32_t(meshlets.size())}, static_cast<void *>(nullptr), 0);
+        geometry::appendSelectionBatch(jobs, {0, terrainDraws_}, static_cast<void *>(nullptr), 0);
         if (!setup(dev, clusters_, clusters_, std::move(jobs), budget, false)) {
             release();
             return false;
@@ -146,13 +155,26 @@ class GeometrySelection {
         b.draws.count = active.count ? geometry::tiles(active.count) * b.clusters.count : 0;
         return true;
     }
-    bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) const {
+    bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) {
         if (!pipeline_ || !encoder || !queue || !geometry::validSelectionView(view)) return false;
+        if (!props_) {
+            batches_.clear();
+            const uint32_t active = render::ResidentGround::select(view, sectors_,
+                [&](geometry::Range clusters, geometry::Range draws) {
+                    batches_.push_back({clusters, {}, 0, draws});
+                });
+            // The immutable bundle visits every command. Discard its unused
+            // suffix on this encoder, including when the whole map is hidden.
+            if (active < terrainDraws_)
+                wgpuCommandEncoderClearBuffer(encoder, commands_, uint64_t(active) * geometry::commandSize,
+                    uint64_t(terrainDraws_ - active) * geometry::commandSize);
+            if (!active) return true;
+        }
         for (size_t i = 0; i < batches_.size(); ++i) {
             auto u = geometry::uniforms(view, batches_[i], props_);
             std::memcpy(staging_.data() + i * stride_, &u, sizeof u);
         }
-        wgpuQueueWriteBuffer(queue, uniform_, 0, staging_.data(), staging_.size());
+        wgpuQueueWriteBuffer(queue, uniform_, 0, staging_.data(), stride_ * batches_.size());
         auto pass = wgpuCommandEncoderBeginComputePass(encoder, nullptr);
         if (!pass)
             return false;
@@ -170,12 +192,8 @@ class GeometrySelection {
         return true;
     }
     void encode(WGPURenderBundleEncoder encoder) const {
-        if (props_ || batches_.empty())
-            return;
-        const auto &b = batches_.front();
-        for (uint32_t i = 0; i < b.draws.count; ++i)
-            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
-                                                       geometry::commandOffset(b, i));
+        for (uint32_t i = 0; i < terrainDraws_; ++i)
+            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_, uint64_t(i) * geometry::commandSize);
     }
     template<class Emit> bool encodeProps(size_t job, Emit emit) const {
         if (!props_ || job >= batches_.size()) return false;
@@ -216,6 +234,8 @@ class GeometrySelection {
             wgpuComputePipelineRelease(pipeline_);
         pipeline_ = nullptr;
         batches_.clear();
+        sectors_.clear();
+        terrainDraws_ = 0;
         staging_.clear();
         stride_ = 0;
         scratch_ = 0;
