@@ -17,35 +17,14 @@ class TutorialHud {
     int tool_ = 0;
     bool pointing_ = false, suggested_ = false, rejected_ = false;
     std::optional<HudActions> column_;
-    TutorialPanelRect select_, cancel_, accept_, hint_;
+    HudActions::Placement buttons_{};
     void drawTools(WildUI &ui, int width, int height) {
-        const float w = float(width), h = float(height);
-        const bool plant = tool_ == 2;
         column_.emplace(width, height, false);
-        if (!pointing_) {
-            const auto r = column_->rect(plant ? 14 : 13);
-            select_ = {r.x, r.y, r.w, r.h};
-            return;
-        }
-        auto button = [&](TutorialPanelRect r, const char *label, bool primary) {
-            ui.sprite(primary ? "primary" : "button", r.x, r.y, r.w, r.h);
-            ui.text(label, r.x + r.w / 2, r.y + r.h / 2, 17, r.w * .84f);
-        };
-        cancel_ = {12, h - 56, 110, 44};
-        button(cancel_, english_ ? "Cancel" : "Cancelar", false);
-        if (suggested_ || !plant) {
-            accept_ = {128, h - 56, std::min(w - 140, 175.f), 44};
-            button(accept_,
-                   plant ? (english_ ? "Plant here" : "Sembrar aquí")
-                         : (english_ ? "Recommended site" : "Lugar recomendado"),
-                   true);
-        }
-        hint_ = {12, h - 101, std::min(w - 24, 291.f), 39};
-        ui.sprite("panel", hint_.x, hint_.y, hint_.w, hint_.h);
-        ui.text(rejected_ ? (english_ ? "Try another spot" : "Prueba en otro lugar")
-                : plant   ? (english_ ? "Tap the ground to plant" : "Pulsa el suelo para sembrar")
-                          : (english_ ? "Tap the ground to build" : "Pulsa el suelo para construir"),
-                hint_.x + hint_.w / 2, hint_.y + 19.5f, 15, hint_.w - 38, 0xffedc6ff);
+        if (!pointing_) return;
+        buttons_ = column_->placement(suggested_ || tool_ == 1);
+        HudActions::drawPlacementButton(ui, buttons_.cancel, false, tool_, english_, false);
+        HudActions::drawPlacementButton(ui, buttons_.accept, true, tool_, english_, false, true);
+        HudActions::drawHint(ui, buttons_.hint, HudActions::instruction(tool_, english_, rejected_));
     }
 
   public:
@@ -57,6 +36,7 @@ class TutorialHud {
     bool apply(const nlohmann::json &state, bool english) {
         try {
             goal.reset();
+            column_.reset();
             const bool hiring = state.contains("tutorial") && state.value("hiring", false);
             if (hiring != hiring_) {
                 staff_ = WorldControls{};
@@ -127,7 +107,7 @@ class TutorialHud {
         pointing_ = pointing;
         suggested_ = suggested;
         rejected_ = rejected;
-        select_ = cancel_ = accept_ = hint_ = {};
+        column_.reset();
     }
     int guidedTool() const { return hiring_ ? 0 : visible() ? -1 : tool_; }
     bool visible() const { return presentation_.view().has_value(); }
@@ -145,27 +125,25 @@ class TutorialHud {
             return;
         }
         drawn_ = false;
-        select_ = cancel_ = accept_ = hint_ = {};
+        column_.reset();
         if (tool_ && !visible() && w >= 320 && h >= 240)
             drawTools(ui, w, h);
     }
     void drawReading(WildUI &ui) {
+        column_.reset();
         drawn_ = true;
         panel_.draw(ui);
     }
     int hit(float x, float y) const {
         if (hiring_ && drawn_)
             return std::max(0, staff_.hiringHit(x, y));
-        if (tool_ && !visible() && !hiring_) {
-            if (select_.w && select_.contains(x, y))
-                return 3;
-            if (accept_.w && accept_.contains(x, y))
-                return 4;
-            if (cancel_.w && cancel_.contains(x, y))
-                return 5;
-            if (column_ && column_->hit(x, y)) return 0;
-            if (hint_.w && y >= 88 && !hint_.contains(x, y))
-                return 6;
+        if (column_ && tool_ && !visible() && !hiring_) {
+            const int item = column_->hit(x, y);
+            if (!pointing_) return item == HudActions::guidedAction(tool_) ? 3 : 0;
+            if (item) return 0;
+            if (buttons_.accept.hit(x, y)) return 4;
+            if (buttons_.cancel.hit(x, y)) return 5;
+            return column_->groundAt(x, y, buttons_) ? 6 : 0;
         }
         if (!drawn_ || !visible())
             return 0;

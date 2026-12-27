@@ -210,7 +210,7 @@ class WorldControls {
     }
     int sessionHit(float x, float y) const {
         const int id = itemAt(x, y);
-        return id >= 0 ? id : tool && !modal() && y > hudHeaderBottom() ? 6 : 0;
+        return id >= 0 ? id : tool && !modal() && groundAt(x, y) ? 6 : 0;
     }
     // -1 unhandled, -2 handled without dispatch, positive ID for sessionInput.
     int sessionKey(int key) {
@@ -618,9 +618,10 @@ class WorldControls {
     bool modal() const { return live.outcome || live.hiring || page != 0; }
     using Header = HudHeaderLayout;
     Header header() const { return hudHeaderLayout(width, height); }
-    float hudHeaderBottom() const {
-        auto h = header();
-        return std::max({56.f, h.cy + h.moneyW * 95 / 376, h.cy + h.clockW * 283 / 564 * .23f});
+    float hudHeaderBottom() const { return header().bottom(); }
+    bool groundAt(float x, float y) const {
+        const wild::HudActions actions(width, height, live.extra);
+        return actions.groundAt(x, y, actions.placement(tool == 1 && !live.center));
     }
     // The painter, pointer hit tests and keyboard traversal share this grid.
     struct Sheet {
@@ -845,7 +846,7 @@ class WorldControls {
             return v;
         }
         wild::HudActions actions(width, height, live.extra);
-        for (int id : {10,17,13,14,21}) {auto r=actions.rect(id);add(id,r.x,r.y,r.w,r.h);}
+        for (int id : actions.column) {auto r=actions.rect(id);add(id,r.x,r.y,r.w,r.h);}
         const float aw=actions.rect(17).w;
         if (live.raid && !live.beasts.empty() && !tool)
             add(22, 12, hudHeaderBottom() + 8, std::min(226.f, W - aw - 36), 58);
@@ -853,12 +854,14 @@ class WorldControls {
         const float player=wild::playerLeft(width);
         for (int id : {11,12}) {auto r=wild::playerRect(width,height,id);add(id,r.x,r.y,r.w,r.h);}
         if(live.extra) add(15,player-side-7,H-54,side,44);
-        {auto r=actions.rect(23);add(23,r.x,r.y,r.w,r.h);}
+        {auto r=actions.rect(actions.energyId);add(actions.energyId,r.x,r.y,r.w,r.h);}
         if (tool) {
-            float y = hudHeaderBottom() + 8;
-            add(19, 12, y, 110, 44);
-            if (tool == 1 && !live.center)
-                add(20, 128, y, std::min(175.f, W - aw - 150), 44);
+            const auto buttons = actions.placement(tool == 1 && !live.center);
+            auto addButton = [&](int id, wild::HudActions::Rect r) {
+                if (r.w > 0) add(id, r.x, r.y, r.w, r.h);
+            };
+            addButton(19, buttons.cancel);
+            addButton(20, buttons.accept);
         }
         return v;
     }
@@ -1357,7 +1360,7 @@ class WorldControls {
                     liveFocus = id;
                 return true;
             }
-            if (active && tool && !live.busy) {
+            if (active && tool && !live.busy && groundAt(x, y)) {
                 if (touchCount() || mouse) {
                     groundGesture = false;
                     return false;
@@ -1404,7 +1407,7 @@ class WorldControls {
             if (up) {
                 bool tap = !liveDragged && std::hypot(x - pressX, y - pressY) < 12;
                 groundGesture = false;
-                if (tap && itemAt(x, y) < 0 && !live.busy && performPick(x, y)) {
+                if (tap && itemAt(x, y) < 0 && groundAt(x, y) && !live.busy && performPick(x, y)) {
                     feedback.clear();
                 } else if (tap && !liveDragged)
                     feedback = english ? "No valid target here" : "No hay objetivo válido aquí";
@@ -1683,7 +1686,7 @@ class WorldControls {
         drawHudHeader(ui, width, height, game->day, game->time, game->money, english);
         for (const auto &i : items) {
             auto r = i.r;
-            if (i.id == 10 || i.id == 13 || i.id == 14 || i.id == 17 || i.id == 21 || i.id == 23) {
+            if (actions.member(i.id)) {
                 actions.draw(ui,i.id,english,live.energy,live.canBless,showFocus && liveFocus==i.id);
             } else if (i.id == 11 || i.id == 12) {
                 wild::drawPlayerPart(ui, i.id, r.x, r.y, live.paused, live.speed);
@@ -1691,10 +1694,9 @@ class WorldControls {
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 15)
                 button(i, english ? "Hire" : "Contratar", false, live.extra);
-            else if (i.id == 19)
-                button(i, english ? "Cancel" : "Cancelar");
-            else if (i.id == 20)
-                button(i, english ? "Recommended site" : "Lugar recomendado");
+            else if (i.id == 19 || i.id == 20)
+                actions.drawPlacementButton(ui, {r.x, r.y, r.w, r.h}, i.id == 20, tool, english,
+                                            showFocus && liveFocus == i.id);
             else if (i.id == 22) {
                 ui.sprite("notice", r.x, r.y, r.w, r.h);
                 ui.sprite("hud-raid", r.x + 8, r.y + 7, 39, 42);
@@ -1721,8 +1723,7 @@ class WorldControls {
             message = english ? "Model unavailable. Retrying..." : "Falta un modelo. Reintentando...";
         const bool placementHint = message.empty() && tool;
         if (placementHint)
-            message = tool == 1   ? (english ? "Tap the ground to build" : "Pulsa el suelo para construir")
-                      : tool == 2 ? (english ? "Tap the ground to plant" : "Pulsa el suelo para sembrar")
+            message = (tool == 1 || tool == 2) ? actions.instruction(tool, english)
                       : tool == 3
                           ? (wallStarted ? (english ? "Choose wall end" : "Elige el final del muro")
                                          : (english ? "Choose wall start" : "Elige el inicio del muro"))
@@ -1744,10 +1745,10 @@ class WorldControls {
                                                                                 : raidButton ? 64.f
                                                                                              : 0.f);
             const bool saved = live.saveConfirmation && !live.message.empty();
-            if (placementHint || saved) {
-                w = std::min(w, saved ? (english ? 224.f : 266.f) : 304.f);
-                ui.sprite("panel", 12, y, w, 39);
-                text(message, 12 + w / 2, y + 19.5f, 15, w - 38, 0xffedc6ff);
+            if (placementHint) {
+                actions.drawHint(ui, actions.placement(false).hint, message);
+            } else if (saved) {
+                actions.drawHint(ui, {12, y, std::min(w, english ? 224.f : 266.f), 39}, message);
             } else {
                 ui.sprite("notice", 12, y, w, 46);
                 text(message, 12 + w / 2, y + 22, 15, w - 22, 0x361b11ff);

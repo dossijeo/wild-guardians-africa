@@ -79,17 +79,7 @@ class ActionHud {
         return true;
     }
     void guided(WildUI &ui, int w, int h, bool en, int tool) const {
-        if (!tool || !available || w < 320 || h < 240)
-            return;
-        const HudActions column(w, h, false);
-        for (int id : {10, 17, 13, 14, 21, 23}) {
-            const bool enabled = id == (tool == 1 ? 13 : tool == 2 ? 14 : -1);
-            const auto begin = ui.vertices.size();
-            column.draw(ui, id, en, controls.live.energy, false, enabled);
-            if (!enabled)
-                for (auto k = begin; k < ui.vertices.size(); ++k)
-                    ui.vertices[k].a *= .48f;
-        }
+        if (available) HudActions(w, h, false).drawGuided(ui, en, controls.live.energy, tool);
     }
     template <class Host> const char *input(Host &host, int id, float x, float y) {
         if (!drawn)

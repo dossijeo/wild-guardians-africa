@@ -3,6 +3,7 @@
 #include "hud-header.h"
 #include "hud-player.h"
 #include <algorithm>
+#include <iterator>
 #include <string>
 namespace wild {
 struct HudActions {
@@ -10,6 +11,16 @@ struct HudActions {
         float x, y, w, h;
         bool hit(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
     };
+    // Draw and keyboard order. The energy control follows the playback row.
+    static constexpr int column[] = {10, 17, 13, 14, 21};
+    static constexpr int energyId = 23;
+    static constexpr bool member(int id) {
+        for (int item : column) if (item == id) return true;
+        return id == energyId;
+    }
+    static constexpr int guidedAction(int tool) {
+        return tool == 1 ? 13 : tool == 2 ? 14 : 0;
+    }
     int width, height;
     bool extra;
     HudActions(int w, int h, bool e) : width(w), height(h), extra(e) {}
@@ -39,10 +50,58 @@ struct HudActions {
         return {W - aw - 10, top + n * (ah + gap), aw, ah};
     }
     int hit(float x, float y) const {
-        for (int id : {23, 21, 14, 13, 17, 10})
-            if (rect(id).hit(x, y))
-                return id;
+        if (rect(energyId).hit(x, y)) return energyId;
+        for (auto it = std::rbegin(column); it != std::rend(column); ++it)
+            if (rect(*it).hit(x, y)) return *it;
         return 0;
+    }
+    // The notice and controls share the header and leave the right column
+    // free, including when the energy control moves down on a narrow screen.
+    struct Placement {
+        Rect cancel, accept, hint;
+    };
+    Placement placement(bool offerSite) const {
+        const float y = hudHeaderLayout(width, height).bottom() + 8;
+        // Keep the central area clear for the pointing guardian beside the site.
+        const float edge = std::min(rect(17).x - 12, std::max(214.f, width * .40f));
+        return {{12, y, 110, 44},
+                offerSite ? Rect{128, y, std::min(175.f, edge - 128), 44} : Rect{},
+                {12, y + 52, std::min(304.f, edge - 12), 39}};
+    }
+    bool groundAt(float x, float y, const Placement &p) const {
+        return x >= 0 && x < width && y > hudHeaderLayout(width, height).bottom() && y < height &&
+               !p.cancel.hit(x, y) && !p.accept.hit(x, y) && !p.hint.hit(x, y);
+    }
+    static const char *instruction(int tool, bool en, bool rejected = false) {
+        if (rejected) return en ? "Try another spot" : "Prueba en otro lugar";
+        return tool == 2 ? (en ? "Tap the ground to plant" : "Pulsa el suelo para sembrar")
+                         : (en ? "Tap the ground to build" : "Pulsa el suelo para construir");
+    }
+    static void drawHint(WildUI &ui, Rect r, const std::string &text) {
+        ui.sprite("panel", r.x, r.y, r.w, r.h);
+        ui.text(text, r.x + r.w / 2, r.y + r.h / 2, 15, r.w - 38, 0xffedc6ff);
+    }
+    static void drawPlacementButton(WildUI &ui, Rect r, bool accept, int tool, bool en, bool focused,
+                                    bool primary = false) {
+        if (r.w <= 0) return;
+        const char *text = !accept ? (en ? "Cancel" : "Cancelar")
+                           : tool == 2 ? (en ? "Plant here" : "Sembrar aquí")
+                                       : (en ? "Recommended site" : "Lugar recomendado");
+        ui.sprite(primary ? "primary" : "button", r.x, r.y, r.w, r.h);
+        if (focused) ui.sprite("focus", r.x, r.y, r.w, r.h);
+        ui.text(text, r.x + r.w / 2, r.y + r.h / 2, 17, r.w * .84f, 0xfff4d2ff);
+    }
+    void drawGuided(WildUI &ui, bool en, int energy, int tool) const {
+        if (!tool || width < 320 || height < 240) return;
+        const int active = guidedAction(tool);
+        auto item = [&](int id) {
+            const auto begin = ui.vertices.size();
+            draw(ui, id, en, energy, false, active == id);
+            if (active != id)
+                for (auto k = begin; k < ui.vertices.size(); ++k) ui.vertices[k].a *= .48f;
+        };
+        for (int id : column) item(id);
+        item(energyId);
     }
     void draw(WildUI &ui, int id, bool english, int energy, bool canBless, bool focus) const {
         auto r = rect(id);

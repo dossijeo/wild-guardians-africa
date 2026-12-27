@@ -186,6 +186,32 @@ int main() {
         grow["gesture"]["at"] = 10.;
         sample(10.9);
         check(world.actors().size() == 4 && !world.actors()[1].lift, "Late publication replayed a glance");
+        // A spell suspends the rest rows of all bystanders at once.
+        const auto previousSpell=grow["gesture"];
+        grow["gesture"]=nullptr;
+        grow["rests"]={{"worker-2",{.12,-.05}}};
+        sample(11.);
+        sample(11.20);
+        check(world.actors()[1].restTurn==.12f,"Bystander not settled before cast");
+        grow.erase("rests");
+        grow["gesture"]={{"kind","growth"},{"at",11.24},
+                         {"origin",{{"x",22},{"z",24},{"y",2}}},
+                         {"contact",{{"x",22},{"z",24},{"y",0}}}};
+        sample(11.24);
+        const auto restingTurn=world.actors()[1].restTurn;
+        check(restingTurn>.10f && restingTurn<.12f,"Spell cut idle bystander");
+        sample(11.24);
+        check(world.actors()[1].restTurn==restingTurn,"Duplicate advanced idle release");
+        sample(11.45);
+        check(!world.actors()[1].restTurn,"Rest outlived handover");
+        grow["gesture"]=nullptr;
+        grow["rests"]={{"worker-2",{.12,-.05}}};
+        sample(11.49);
+        check(world.actors()[1].restTurn>0 && world.actors()[1].restTurn<.02f,"Rest resumed abruptly");
+        sample(11.70);
+        check(world.actors()[1].restTurn==.12f,"Rest missed return");
+        grow.erase("rests");
+        grow["gesture"]=previousSpell;
         // A final published gesture can outlive its on-screen actor by
         // one frame. Do not lose a one-shot arrival at that boundary.
         grow["gesture"]["at"] = 11.8;
@@ -1070,6 +1096,27 @@ int main() {
         grow["gesture"]["at"]=1106.5;
         sample(1106.5); sample(1107.2);
         check(world.actors()[1].lift < 0,"Unseen cast consumed the next glance");
+        // A new task drops the exchange from the next publication.
+        grow["gesture"]=nullptr;
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,0,.3,0}),
+                                  J::array({"worker-2","youngFemale","idle",3,3,0,.2,0})});
+        for (int leave=0;leave<2;++leave) {
+            const double start=1108.+leave;
+            grow["actors"][0][2]=grow["actors"][1][2]="idle";
+            grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",start}};
+            sample(start+.70);
+            const float gaze=world.actors()[1-leave].glance;
+            grow.erase("exchange");
+            grow["actors"][leave][2]="walk";
+            sample(start+.74);
+            const float stay=world.actors()[1-leave].glance;
+            check(std::abs(gaze)>.1f && std::abs(stay-.896f*gaze)<.001f &&
+                  !world.actors()[leave].glance,"Work cut the idle partner's glance");
+            sample(start+.74);
+            check(world.actors()[1-leave].glance==stay,"Duplicate sample advanced farewell");
+            sample(start+.91);
+            check(!world.actors()[1-leave].glance,"Farewell outlived the exchange");
+        }
         // A third neighbour takes over without cutting the first pair.
         grow["gesture"]=nullptr;
         grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,0,.2,0}),

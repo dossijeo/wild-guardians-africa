@@ -72,6 +72,57 @@ static void scaledHud() {
               std::abs(camera.pitch - controls.camera.pitch) < .00001f, "mouse orbit independent of HUD scale");
     }
 }
+static void placementHud(WildUI &ui) {
+    for (auto [w,h] : {std::pair{320,240}, {390,844}, {616,408}, {725,408}, {1280,720}}) {
+        const wild::HudActions actions(w, h, false);
+        const auto placement = actions.placement(true);
+        const auto center = [](auto r) { return std::pair{r.x + r.w*.5f, r.y + r.h*.5f}; };
+        const auto [cx,cy] = center(placement.cancel);
+        const auto [ax,ay] = center(placement.accept);
+        const auto [hx,hy] = center(placement.hint);
+        check(placement.hint.x + placement.hint.w < actions.rect(14).x &&
+              placement.accept.x + placement.accept.w < actions.rect(13).x &&
+              placement.hint.y + placement.hint.h < h - 54, "placement clear of HUD");
+        if (w >= 616)
+            check(placement.hint.x + placement.hint.w <= .40f*w &&
+                  placement.accept.x + placement.accept.w <= .40f*w, "placement clear of guide");
+        WorldControls controls;
+        controls.resize(w,h);
+        controls.live.active = true;
+        controls.live.canCenter = true;
+        Campaign view;
+        controls.sessionInput(view,13,0,0,[](float&,float&){return false;});
+        check(controls.sessionHit(cx,cy)==19 && controls.sessionHit(ax,ay)==20 &&
+              controls.sessionHit(hx,hy)==0 && controls.sessionHit(8,10)==0, "live placement regions");
+        controls.sessionInput(view,19,cx,cy,[](float&,float&){return false;});
+        controls.sessionInput(view,20,ax,ay,[](float&,float&){return false;});
+        check(controls.action.empty(), "stale recommendation ignored");
+        wild::webgpu::TutorialHud guide;
+        for (int tool : {1,2}) {
+            guide.placement(tool,false,false,false);
+            ui.begin();
+            guide.drawControls(ui,w,h,0);
+            for (int id : {10,17,13,14,21,23}) {
+                const auto [x,y] = center(actions.rect(id));
+                check(guide.hit(x,y) == (id == (tool == 1 ? 13 : 14) ? 3 : 0), "guide selection");
+            }
+            guide.placement(tool,true,true,false);
+            check(!guide.hit(ax,ay), "ignore stale layout before draw");
+            guide.drawControls(ui,w,h,0);
+            check(guide.hit(cx,cy)==5 && guide.hit(ax,ay)==4 && guide.hit(hx,hy)==0 &&
+                  guide.hit(8,10)==0 && guide.hit(6,h-75)==6, "guided placement regions");
+            for (int id : {10,17,13,14,21,23}) {
+                const auto [x,y] = center(actions.rect(id));
+                check(guide.hit(x,y)==0, "disabled column cannot place on ground");
+            }
+            guide.placement(tool,true,false,true);
+            guide.drawControls(ui,w,h,0);
+            check(guide.hit(ax,ay)==(tool==1 ? 4 : 6), "no plant recommendation after rejection");
+            guide.drawControls(ui,319,h,0);
+            check(!guide.hit(cx,cy), "resize clears tool hit regions");
+        }
+    }
+}
 static void sessionKeyboard() {
     WorldControls c; Campaign g; c.resize(1280,720); c.live.active=true; c.live.canCenter=true;
     check(c.sessionKey(0)==-1, "session unknown key");
@@ -251,6 +302,7 @@ int main() {
     WildUI ui;
 #ifndef WORLD_UI_TEST_CAPTURE
     check(ui.load(), "real WildUI atlas loads");
+    placementHud(ui);
 #endif
     {
         WorldControls staff;

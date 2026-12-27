@@ -13,19 +13,22 @@ inline Shift timing(std::string_view clip, float t) noexcept {
     // effect rather than changing the reach of either hand.
     if (clip == "Spell_Grow") {
         float rise = beat(t, .28f, .86f, .91f, 1.52f);
-        return {-.043f * rise, -.185f * rise, .085f * beat(t, .35f, .86f, .99f, 1.44f)};
+        return {-.043f * rise, .054f * beat(t, .14f, .37f, .45f, .76f) - .185f * rise,
+                .085f * beat(t, .35f, .86f, .99f, 1.44f)};
     }
     if (clip == "Spell_Multiply") {
         float open = beat(t, .17f, .68f, .71f, 1.19f);
-        return {-.029f * open, -.117f * open, .092f * beat(t, .28f, .64f, .78f, 1.34f)};
+        return {-.029f * open, .068f * beat(t, .84f, 1.04f, 1.08f, 1.40f) - .117f * open,
+                .092f * beat(t, .28f, .64f, .78f, 1.34f)};
     }
     if (clip == "Spell_Shield") {
         float brace = beat(t, .24f, .72f, .81f, 1.17f);
-        return {-.016f * brace, -.065f * brace, .073f * beat(t, .27f, .58f, .91f, 1.36f)};
+        return {-.016f * brace, -.065f * brace - .046f * beat(t, .78f, 1.02f, 1.08f, 1.46f),
+                .073f * beat(t, .27f, .58f, .91f, 1.36f)};
     }
     if (clip == "Spell_Attack") {
         float release = beat(t, .05f, .52f, .61f, 1.42f);
-        return {-.026f * release, -.102f * release,
+        return {-.026f * release, -.102f * release + .041f * beat(t, .06f, .19f, .24f, .41f),
                 .19f * beat(t, 0, .063f, .068f, .145f) + .048f * beat(t, .02f, .14f, .38f, 1.08f)};
     }
     return {};
@@ -77,6 +80,28 @@ inline void shape(float *frame, const std::array<float, 6> &emit, Shift shift) n
             roll.apply(joint(i));
         }
 }
+// Lead the bow with a short downward glance. As the spell rises,
+// release the eyes before the head. Angles are local to the posed skull.
+inline float eyePitch(std::string_view clip, float t) noexcept {
+    if (clip == "Spell_Grow")
+        return .073f * beat(t, .05f, .22f, .42f, .70f) - .042f * beat(t, .57f, .80f, .89f, 1.18f);
+    if (clip == "Spell_Multiply")
+        return .067f * beat(t, .09f, .28f, .40f, .63f) + .043f * beat(t, .78f, .99f, 1.11f, 1.42f);
+    if (clip == "Spell_Shield")
+        return .070f * beat(t, .08f, .28f, .40f, .65f) - .035f * beat(t, .65f, .81f, .91f, 1.15f);
+    if (clip == "Spell_Attack")
+        return .069f * beat(t, 0, .085f, .23f, .45f);
+    return 0;
+}
+inline void look(float *frame, float pitch) noexcept {
+    if (!pitch) return;
+    const auto axis = R::transform(frame + 32, {1, 0, 0}, 0);
+    for (int j : {3, 4}) {
+        auto *eye = frame + j * 16;
+        const V pivot = j == 3 ? V{-.067f, .27f, .055f} : V{.052f, .286f, .055f};
+        Rotation(R::transform(eye, pivot, 1), axis, pitch).apply(eye);
+    }
+}
 inline size_t prepare(const ActorPackage &asset, ActorUpload &upload, std::vector<float> &scratch) {
     if (asset.clips.size() != 5 || upload.matrices.slices.size() < 5 || !asset.pointing)
         return 0;
@@ -107,8 +132,12 @@ inline size_t prepare(const ActorPackage &asset, ActorUpload &upload, std::vecto
         const auto &c = asset.clips[slots[i]];
         float *dst = scratch.data() + i * size;
         std::memcpy(dst, slice.data, slice.length);
-        for (size_t k = 0; k < c.frames; k++)
-            shape(dst + k * stride, c.emit[k], timing(c.name, float(c.times[k])));
+        const bool eyes = c.bones[3] == "EyeL" && c.bones[4] == "EyeR";
+        for (size_t k = 0; k < c.frames; k++) {
+            const float t = float(c.times[k]);
+            shape(dst + k * stride, c.emit[k], timing(c.name, t));
+            if (eyes) look(dst + k * stride, eyePitch(c.name, t));
+        }
         slice.data = reinterpret_cast<const uint8_t *>(dst);
     }
     return count;

@@ -80,6 +80,18 @@ static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
             std::memcpy(next,upload.matrices.slices[i].data+offset,sizeof next);
             if(k==0 || k+1==clip.frames) check(!std::memcmp(pose,next,sizeof pose),"spell boundary");
             changed|=std::memcmp(pose+32,next+32,64)!=0;
+            const float gaze=casting::eyePitch(clip.name,float(clip.times[k]));
+            check(std::abs(gaze)<.08f,"excessive cast eye motion");
+            for (int j : {3,4}) {
+                using R=GuardianRig;
+                const auto eye=next+16*j;
+                const R::Vec pivot=j==3 ? R::Vec{-.067f,.27f,.055f} : R::Vec{.052f,.286f,.055f};
+                auto centre=R::sub(R::transform(eye,pivot,1),R::transform(next+32,pivot,1));
+                check(R::dot(centre,centre)<1e-10f,"cast eye detached from head");
+                auto forward=R::transform(eye,{0,0,1},0);
+                auto up=R::transform(next+32,{0,1,0},0);
+                check(std::abs(R::dot(forward,up)+std::sin(gaze))<1e-5f,"cast gaze direction");
+            }
             for(int j:{0,13,14,15,17,18,19})
                 check(!std::memcmp(pose+16*j,next+16*j,64),"spell displaced an arm");
             using R=GuardianRig;
@@ -140,6 +152,12 @@ static void guardianSockets(const fs::path &path) {
         check(!casting::prepare(asset, upload, scratch) && scratch.empty(), "duplicate spell accepted");
         clips[b].name = saved;
     }
+    for (auto spell : {"Spell_Grow","Spell_Multiply","Spell_Attack","Spell_Shield"}) {
+        check(casting::eyePitch(spell,.20f)>.03f,"missing early gaze");
+        check(casting::eyePitch(spell,1.55f)==0.f,"cast gaze did not settle");
+    }
+    check(casting::eyePitch("Spell_Grow",.83f)<0 && casting::eyePitch("Spell_Shield",.84f)<0 &&
+          casting::eyePitch("Spell_Multiply",1.f)>0,"spell reactions matched");
     castFrames(asset,upload);
     const auto *old=upload.vertices.slices.front().data;
     std::vector<uint8_t> copy;

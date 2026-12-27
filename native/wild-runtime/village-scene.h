@@ -9,6 +9,8 @@ namespace wild::acting {
 class VillageScene {
     using Json = nlohmann::json;
     std::string observer, shownSpeaker, shownListener;
+    double restSince = -1;
+    bool casting = false;
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10, shownExchange = -1, quietAt = -1;
     float noticeResponse = 1, castWait = 0;
@@ -16,6 +18,14 @@ class VillageScene {
     wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
     float noticedX = 0, noticedZ = 0;
+    // When one partner leaves for work, the other still has a visible
+    // expression. Release only that idle worker, never the incoming task.
+    struct Parting {
+        double at = -1;
+        bool speaker = false;
+        uint32_t face = 0;
+        float glance, lift, gazeX, gazeY, turn, tilt, smile;
+    } parting{};
     static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
@@ -32,6 +42,44 @@ class VillageScene {
         const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
         p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f)*(.58f+.42f*p.energy());
         p.torsoTilt = follow * elevation * .23f;
+    }
+
+    void finishPair(const std::vector<WorldActor> &before, std::vector<WorldActor> &after,
+                    double now, double gap, bool first) {
+        WorldActor *a=nullptr, *b=nullptr;
+        for (auto &row : after) {
+            if (row.id==shownSpeaker) a=&row;
+            if (row.id==shownListener) b=&row;
+        }
+        if (first) {
+            parting.at = -1;
+            if (!a || !b || !worker(*a) || !worker(*b) || (a->clip=="idle") == (b->clip=="idle"))
+                return;
+            const bool speaker = a->clip=="idle";
+            const auto &idle = speaker ? *a : *b;
+            for (const auto &old : before) {
+                if (old.id!=idle.id || old.faceTraits!=idle.faceTraits || old.model!=idle.model ||
+                    old.clip!="idle" || !worker(old)) continue;
+                parting = {now-gap, speaker, idle.faceTraits, old.glance, old.lift, old.gazeX, old.gazeY,
+                           old.torsoTurn, old.torsoTilt, old.smile};
+                break;
+            }
+        }
+        if (parting.at < 0) return;
+        auto *p = parting.speaker ? a : b;
+        const float u = float((now-parting.at)/.20);
+        if (!p || p->clip!="idle" || !worker(*p) || p->faceTraits!=parting.face || !(u>=0 && u<1)) {
+            parting.at = -1;
+            return;
+        }
+        const float w = 1-u*u*(3-2*u);
+        p->glance = w*parting.glance;
+        p->lift = w*parting.lift;
+        p->torsoTurn = w*parting.turn;
+        p->torsoTilt = w*parting.tilt;
+        p->gazeX += w*(parting.gazeX-p->gazeX);
+        p->gazeY += w*(parting.gazeY-p->gazeY);
+        p->smile += w*(parting.smile-p->smile);
     }
 
   public:
@@ -92,7 +140,8 @@ class VillageScene {
         // Both views append the summon after the villagers. Its validated
         // lifetime can end before the last gesture leaves the publication.
         const bool presentCast = !after.empty() && after.back().id == "summoned-guardian";
-        const auto &gesture = presentCast && j.contains("gesture") ? j.at("gesture") : none;
+        const auto request = j.find("gesture");
+        const auto &gesture = presentCast && request != j.end() ? *request : none;
         workers(j, elapsed, h, window, before, after);
         const bool continuousActing = h.enabled && poseSpan(window, h.speed) > 0 && !h.hiring && !h.paused;
         const auto *spell = gesture.is_null() ? nullptr : gesture.at("kind").get_ptr<const std::string *>();
@@ -150,13 +199,36 @@ class VillageScene {
         size_t observerIndex = after.size();
         const auto exchange = j.find("exchange");
         const auto rests = j.find("rests");
+        // The producer suspends every idle rhythm during a spell, even for
+        // bystanders. Follow the published gesture, including its last frame
+        // after the guardian has left the view.
+        const bool spellVisible = request != j.end() && !request->is_null();
+        if (!h.enabled || h.raid || h.hiring || h.speed >= 5 || !window.previousShown ||
+            !(window.gap >= 0 && window.gap <= .25) || (h.paused && window.gap != 0)) {
+            restSince = -1;
+        } else if (casting != spellVisible) {
+            restSince = elapsed - window.gap;
+        }
+        casting = spellVisible;
+        float holdRest = 0;
+        if (restSince >= 0) {
+            const double age = elapsed - restSince;
+            if (age >= 0 && age < .24) {
+                auto remaining = [](double t) {
+                    const double u = std::clamp(1. - t/.24, 0., 1.);
+                    return u*u*(3. - 2.*u);
+                };
+                holdRest = float(remaining(age) / remaining(age - window.gap));
+            } else restSince = -1;
+        }
         // Yield an ongoing greeting once. An expired notice must not
         // restart the second half of an interrupted answer.
         constexpr float settle = .22f, release = .16f;
-        const bool continuousPair = exchange == j.end() && shownExchange >= 0 && h.enabled &&
+        const bool canFollow = exchange == j.end() && h.enabled &&
                                     !h.raid && !h.hiring && h.speed < 5 &&
                                     window.previousShown && window.gap >= 0 && window.gap <= .25 &&
                                     (!h.paused || window.gap == 0);
+        const bool continuousPair = canFollow && shownExchange >= 0;
         // A summon or distant marker cancels the exchange at its source. Settle
         // the pair without reserving an observer or a village cooldown.
         if (!continuousPair) quietAt = -1;
@@ -184,6 +256,12 @@ class VillageScene {
         const bool samePair = interrupted || (candidate && shownExchange >= 0 && exchangeStart == shownExchange &&
                                               shownSpeaker == *from && shownListener == *to);
         const bool social = samePair || (candidate && !h.paused && !local);
+        if (parting.at >= 0 || continuousPair) {
+            if (canFollow && gesture.is_null() && !local && !quiet)
+                finishPair(before, after, elapsed, window.gap, continuousPair);
+            else
+                parting.at = -1;
+        }
         shownExchange = -1;
         const size_t absent = observerIndex;
         size_t speaker = absent, listener = absent;
@@ -206,6 +284,18 @@ class VillageScene {
                 if (pose != rests->end()) {
                     actor.restTurn = pose->at(0);
                     actor.restTilt = pose->at(1);
+                }
+            }
+            if (holdRest > 0) {
+                const auto *old = i<before.size() && before[i].id==actor.id ? &before[i] : nullptr;
+                if (!old) {
+                    for (const auto &row : before)
+                        if (row.id==actor.id) { old=&row; break; }
+                }
+                if (old && old->clip=="idle" && old->model==actor.model && old->faceTraits==actor.faceTraits &&
+                    worker(*old)) {
+                    actor.restTurn += holdRest*(old->restTurn-actor.restTurn);
+                    actor.restTilt += holdRest*(old->restTilt-actor.restTilt);
                 }
             }
             if (social) {

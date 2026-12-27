@@ -8,6 +8,9 @@ struct HudHeaderLayout {
     float moneyX() const { return 16 + clockW; }
     float daysX() const { return moneyX() + moneyW + 6; }
     float energyX() const { return daysX() + moneyW + 10; }
+    float bottom() const {
+        return std::max({56.f, cy + moneyW * 95 / 376, cy + clockW * 283 / 564 * .23f});
+    }
 };
 inline HudHeaderLayout hudHeaderLayout(int width, int height) {
     const float w = float(width);
