@@ -92,9 +92,14 @@ class GuardianGestureBank {
                 }
             }
             unsigned secondary = 0;
+            Phrase previous = Phrase::Original;
             for (auto &cue : voice.gestures) {
-                if (cue.clip == "Warning") cue.phrase = Phrase::Warn;
-                if (cue.clip == "Enthusiasm") cue.phrase = Phrase::Celebrate;
+                // Answer the first accent instead of replaying it at full size.
+                if (cue.clip == "Warning")
+                    cue.phrase = previous == Phrase::Warn ? Phrase::Caution : Phrase::Warn;
+                if (cue.clip == "Enthusiasm")
+                    cue.phrase = previous == Phrase::Celebrate ? Phrase::Encourage : Phrase::Celebrate;
+                previous = cue.phrase;
                 if (cue.clip != "Explain") continue;
                 if (&cue == main) cue.phrase = Phrase::Main;
                 else if (&cue == &voice.gestures.front()) cue.phrase = Phrase::Present;

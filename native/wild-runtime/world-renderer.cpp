@@ -2191,7 +2191,6 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     wild::render::ActorRequest request;
     pending = 0;
     unavailable = false;
-    threatMarkers.clear();
     for (size_t i = 0; i < actors.size() + size_t(guideViewport.w > 0 || flight); ++i) {
         const auto &a = i<actors.size() ? actors[i] : guide;
         auto available = actorAssets.find(a.model);
@@ -2201,7 +2200,6 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         }
         ++pending;
         const int id = wild::actors::actorIndex(a.model);
-        wild::render::missingActor(threatMarkers, id, a);
         auto retry = retryAt.find(a.model);
         if (retry != retryAt.end() && now < retry->second) {
             unavailable = true;
@@ -2336,10 +2334,12 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             return false;
         }
     impl->streamActors(actors);
+    std::array<const ActorGpu *, std::size(wild::actors::actorNames)> resident{};
     for (const auto &a : actors) {
         auto asset = impl->actorAssets.find(a.model);
         if (asset == impl->actorAssets.end())
             continue;
+        resident[wild::actors::actorIndex(a.model)] = asset->second.get();
         const auto &package = asset->second->data;
         const auto *selected = (a.bones.empty() && !a.motionId) ? actorClip(package, a.model, a.clip)
                                                                : &package.clips.front();
@@ -2374,36 +2374,22 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
     impl->castSource = {};
     if (!impl->worldActors.empty() && impl->worldActors.back().id == "tutorial-guide")
         impl->worldActors.back().bones.swap(impl->pointingPalette);
-    if (!impl->pending) {
-        impl->worldActors = actors;
-        if (rows) {
-            for (size_t i = 0; i < actors.size(); ++i)
-                if (!rows->apply(i, impl->worldActors[i])) {
-                    error = "No se pudo aplicar la paleta de actor";
-                    return false;
-                }
-        }
-    } else {
-        impl->worldActors.clear();
-        for (size_t i = 0; i < actors.size(); ++i) {
-            const auto &a = actors[i];
-            if (!impl->actorAssets.count(a.model)) continue;
-            impl->worldActors.push_back(a);
-            if (rows && !rows->apply(i, impl->worldActors.back())) {
-                error = "No se pudo aplicar la paleta de actor";
-                return false;
-            }
-        }
+    auto &visible = impl->worldActors;
+    size_t countVisible = 0;
+    auto retain = [&](bool) {
+        if (countVisible == visible.size()) visible.emplace_back();
+        return &visible[countVisible];
+    };
+    if (!wild::render::sceneActors(actors, resident, rows, impl->worldItems, impl->threatMarkers,
+                                   wild::render::MissingPose::bakedClip, retain,
+                                   [&](size_t, int, const WorldActor &actor) {
+        impl->castSource.observe(actor, countVisible++);
+        return true;
+    })) {
+        error = "No se pudo aplicar la paleta de actor";
+        return false;
     }
-    for (size_t i = 0; i < impl->worldActors.size(); ++i) {
-        auto &worker = impl->worldActors[i];
-        impl->castSource.observe(worker, i);
-        if (!wild::render::planting(worker))
-            continue;
-        const auto model = impl->actorAssets.find(worker.model);
-        if (model != impl->actorAssets.end())
-            model->second->poses.project(worker, impl->worldItems);
-    }
+    visible.resize(countVisible);
     impl->guide.bones.clear();
     if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {
         const auto found = impl->actorAssets.find("guardian");

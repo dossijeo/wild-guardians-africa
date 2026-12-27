@@ -3,12 +3,53 @@
 #include "actor-sample.h"
 #include "guardian-facial-pose.h"
 #include "guide-palette.h"
+#include "motion/sample-rows.h"
+#include "world-effects.h"
 
 namespace wild::render {
 inline bool planting(const WorldActor &a) {
     return a.clip == "plant" && a.load.field && a.time < acting::SeedBed::end;
 }
 inline bool livePose(const WorldActor &a) { return a.motionId || !a.bones.empty(); }
+// An absent model gets a marker. A resident animal awaiting a sample can
+// only fall back to its clip when the producer supplies a usable animation.
+enum class MissingPose { bakedClip, wait };
+
+// Keep publication indices for SampleRows, even after filtering missing models.
+// A deferred pass retains each row. An immediate pass may borrow unchanged
+// rows and reuse one scratch actor for sampling and field projection.
+template<class Models, class Store, class Emit>
+bool sceneActors(const std::vector<WorldActor> &source, const Models &models,
+                 const motion::SampleRows *rows, const std::vector<WorldItem> &items,
+                 std::vector<ThreatMarker> &markers, MissingPose missing, Store store, Emit emit) {
+    markers.clear();
+    for (size_t i = 0; i < source.size(); ++i) {
+        const auto &a = source[i];
+        const int id = actors::actorIndex(a.model);
+        if (id < 0 || size_t(id) >= models.size()) return false;
+        if (!models[id]) {
+            missingActor(markers, id, a);
+            continue;
+        }
+        const bool seed = planting(a);
+        const bool sample = a.sampleId && rows;
+        if (a.sampleId && !rows && missing == MissingPose::wait) continue;
+        auto *copy = store(sample || seed);
+        if (copy) *copy = a;
+        if (sample) {
+            if (!copy || !rows->apply(i, *copy)) return false;
+            if (!copy->motionId && missing == MissingPose::wait) continue;
+        }
+        if (seed) {
+            if (!copy) return false;
+            models[id]->poses.project(*copy, items);
+        }
+        const WorldActor &row = copy ? *copy : a;
+        if (!emit(i, id, row)) return false;
+    }
+    return true;
+}
+
 // Solver and sampled pose origins can leave the surface. Moving the root
 // vertically must not lift the contact shadow or sink it below the terrain.
 template<class Height>

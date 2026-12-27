@@ -101,39 +101,21 @@ class ActorScene {
         appendMeshes(guardianId, m, actor, sample, Uint32(worldBones_ / 4), !flight, face ? &*face : nullptr);
         return draws_.size() > worldCount_;
     }
-    WorldActor planting_;
+    WorldActor scratch_;
     template <class Height> bool buildDraws(Height heightAt, const std::vector<WorldItem> &items) {
         draws_.clear();
         ranges_.clear();
-        markers_.clear();
         bones_.clear();
 #ifdef WILD_WEB_PROBE
         physical_ = sampled_ = 0;
 #endif
         if (!motion_.prepare(view_, heightAt, view_.animateAnimals))
             return false;
-        for (size_t i = 0; i < view_.actors.size(); ++i) {
-            const auto &source = view_.actors[i];
-            const int id = actorIndex(source.model);
-            if (id < 0 || size_t(id) >= capacity)
-                return false;
-            if (!models_[id]) {
-                wild::render::missingActor(markers_, id, source);
-                continue;
-            }
-            const auto *row = motion_.sample(i, source);
-            // AnimalDraw can leave an actor pending (e.g. outside the
-            // palette capacity). Never substitute an unsampled clip.
-            if (!row)
-                continue;
+        auto store = [&](bool edit) { return edit ? &scratch_ : nullptr; };
+        return wild::render::sceneActors(view_.actors, models_, motion_.rows(), items, markers_,
+                                         wild::render::MissingPose::wait, store,
+                                         [&](size_t i, int id, const WorldActor &actor) {
             const auto &m = *models_[id];
-            if (wild::render::planting(*row)) {
-                // Keep the published row for the next transition. Reuse this copy for each draw.
-                planting_ = *row;
-                m.poses.project(planting_, items);
-                row = &planting_;
-            }
-            const auto &actor = *row;
             wild::actors::Sample sample{};
             if (!wild::actors::sample(m.package, actor, sample, &m.poses)) {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
@@ -165,8 +147,8 @@ class ActorScene {
             wild::render::actorContact(actor, heightAt, disk);
             if (draws_.size() > start)
                 ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk});
-        }
-        return true;
+            return true;
+        });
     }
 
   public:

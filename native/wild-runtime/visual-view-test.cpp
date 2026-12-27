@@ -57,6 +57,36 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(0), SDL_GetError());
+        // A welcome during the release should not depend on which
+        // publication delivered the arrival notice.
+        auto welcome = [](const char *task, int shift, int lag) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after(1);
+            std::vector<WorldEffect> effects;
+            const J empty = J::object();
+            const J cue = {{"village", J::array({J::array({"arrival",0,2,lag*.001,.65})})}};
+            for (int t = 0; t <= shift + 440; t += 40) {
+                auto &p = after[0];
+                p = {};
+                p.id = "worker-1";
+                p.model = "youngFemale";
+                p.faceTraits = 42;
+                p.temperament = 255;
+                p.clip = t ? "idle" : task;
+                p.time = t ? .2f : p.clip == "harvest" ? 3.59f : p.clip == "water" ? 3.39f : 1.2f;
+                scene.present(t == shift + lag ? cue : empty, 12. + .001*t,
+                              {false,false,false,true,1}, {.04,0,t>0}, before, after, effects,
+                              [](float,float){ return 0.f; });
+                before = after;
+            }
+            return after[0].smile;
+        };
+        for (auto task : {"water","harvest","carry"}) {
+            const float early = welcome(task,40,0), middle = welcome(task,80,0);
+            check(early > .5f && early < middle && middle < .71f &&
+                  std::abs(early - welcome(task,40,80)) < .00001f &&
+                  welcome(task,400,0) == welcome("idle",400,0), "Unstable welcome after work");
+        }
         Campaign game;
         WorldFrame frame;
         frame.items.emplace_back().mesh = "unit:village";

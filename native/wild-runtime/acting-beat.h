@@ -22,7 +22,7 @@ inline float crateSettle(float release) noexcept {
     return r*r*(3-2*r);
 }
 
-enum class Phrase { Original, Present, Detail, Listen, Main, Warn, Celebrate };
+enum class Phrase { Original, Present, Detail, Listen, Main, Warn, Celebrate, Caution, Encourage };
 
 struct Speech {
     float pitch=0, turn=0, roll=0, eyes=0, tips=0, innerTips=0;

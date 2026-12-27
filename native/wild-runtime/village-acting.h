@@ -559,14 +559,21 @@ inline void followWork(WorldActor &p, float effort) noexcept {
         }
         p.gazeY=-ground*focus;
         p.gazeX=-.18f*sow+.09f*smooth-.24f*reach;
-        p.smile=.15f*beat(t,1.28f,1.71f,2.04f,2.47f)-.09f*reach;
+        // The seeds and gaze stay on the shared task clock. An outgoing
+        // worker lets the smile linger while pressing down the soil.
+        const float warmth = p.sociability();
+        p.smile=(.09f+.12f*warmth)*beat(t,1.28f,1.71f,1.86f+.36f*warmth,2.47f)-.09f*reach;
     } else if (p.clip=="water") {
         const float tip=beat(look,.18f,.61f,.93f,1.37f);
         const float stream=beat(t,.54f,1.24f,2.61f,3.13f);
         const float level=beat(t,2.65f,2.99f,3.06f,3.38f);
         p.gazeX=-.24f*tip-.10f*stream-.17f*level;
         p.gazeY=-ground*beat(look,-.12f,.28f,3.06f,3.46f)*(.91f+.09f*stream);
-        p.smile=.15f*stream-.105f*tip-.08f*level;
+        // Watch the first pour before relaxing. Let the expression fade
+        // independently of the stream, before the can returns upright.
+        const float warmth = p.sociability();
+        const float ease = beat(t,.54f,1.24f,1.97f+.64f*warmth,3.13f);
+        p.smile=(.09f+.12f*warmth)*ease-.105f*tip-.08f*level;
     } else if (p.clip=="Dig") {
         const float release=beat(hoePhase(t),.1f,.42f,.52f,.86f);
         p.gazeY=-ground*(.94f-.12f*release);

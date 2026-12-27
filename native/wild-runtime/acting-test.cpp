@@ -358,6 +358,26 @@ static void workers() {
     for (const char* model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
         WorldActor a;
         a.model=model; a.id="worker-1";a.faceTraits=42;a.clip="idle";a.x=1; a.time=1.2f;
+        for (auto task : {"plant", "water"}) {
+            auto quiet = a;
+            quiet.clip = task;
+            quiet.load.field = true;
+            quiet.temperament = 0;
+            auto warm = quiet;
+            warm.temperament = 255;
+            for (float time : {0.f, 1.8f, 2.2f, 3.35f}) {
+                quiet.time = warm.time = time;
+                expressWork(quiet, false, 12.);
+                expressWork(warm, false, 12.);
+                check(quiet.gazeX == warm.gazeX && quiet.gazeY == warm.gazeY &&
+                      quiet.blink == warm.blink && quiet.mouth == warm.mouth,
+                      "temperament moved the crop target or opened a stream");
+                if (time == 1.8f || time == 2.2f)
+                    check(warm.smile > quiet.smile + .10f, "identical field smiles");
+                else
+                    check(warm.smile == quiet.smile, "field smile outlasted the task");
+            }
+        }
         people[0]=people[1]=a;
         auto& first=people[0];auto& second=people[1];
         second.id="worker-2";second.x=2;
@@ -412,6 +432,43 @@ static void workers() {
     }
 }
 static void beasts(const fs::path& path) {
+    {
+        ActorPackage pack;
+        pack.clips.resize(2);
+        pack.materials.resize(1);
+        ActorMesh mesh;
+        for (auto &clip : pack.clips) {
+            clip.duration = 1.;
+            clip.frames = 2;
+            clip.layers = 1;
+            clip.times = {0., .5};
+            clip.bones = {"Hips"};
+        }
+        pack.clips[0].name = "Walking";
+        pack.clips[1].name = "Running";
+        pack.clips[1].baseFloat4 = 8;
+        WorldActor a;
+        a.model = "hyena";
+        a.clip = "run";
+        a.time = .25f;
+        wild::actors::Sample sample;
+        for (int mode : {0, 1, 2, 0}) {
+            a.motionId = mode == 1 ? 17 : 0;
+            a.bones.resize(mode == 2 ? 16 : 0);
+            wild::actors::Pose p{};
+            wild::actors::Material material{};
+            check(wild::actors::sample(pack, a, sample) &&
+                  wild::actors::uniforms(pack, a, sample, mesh, p, material, -1, -1, false, false, 44),
+                  "animal palette switch");
+            if (mode)
+                check(sample.clip == &pack.clips.front() && !sample.fraction &&
+                      p.offsets[0] == 44 && p.offsets[1] == 44 && p.offsets2[0] == 44 &&
+                      p.offsets2[1] == 44 && !p.timing[1] && !p.timing[2], "live palette rows");
+            else
+                check(sample.clip == &pack.clips[1] && p.offsets[0] == 8 && p.offsets[1] == 12 &&
+                      p.timing[1] == .5f, "lost packed animal phase");
+        }
+    }
     motion::AnimalBank bank;
     motion::AnimalDraw draw;
     WorldFrame terrain;
@@ -3048,6 +3105,49 @@ int main(int argc,char **argv) {
             check(!wild::render::actorContact(a,[](float,float){return NAN;},disk),"unavailable terrain");
             a.model="guardian";
             check(!wild::render::actorContact(a,floor,disk) && reads==2,"guardian contact");
+        }
+        {
+            // The first actor has no model. Sampling must still use publication
+            // index 2, not its compacted position or the preceding inline pose.
+            struct Model { WorkerPoses poses; } model;
+            std::array<const Model *, std::size(actors::actorNames)> models{};
+            models[actors::actorIndex("lion")] = &model;
+            models[actors::actorIndex("youngFemale")] = &model;
+            std::vector<WorldActor> source{
+                {"missing","hyena","walk",0,0,0,0,0,1,0,{}},
+                {"inline","lion","walk",0,0,0,0,0,1,0,{}},
+                {"live","lion","walk",1,0,3,0,0,1,0,{}},
+                {"late","lion","walk",0,0,0,0,0,1,0,{}},
+                {"worker","youngFemale","plant",0,0,0,0,0,1,0,{}}};
+            source[1].bones.resize(16);
+            source[2].sampleId = 12;
+            source[3].sampleId = 13;
+            source[4].load.field = true;
+            motion::SampleRows rows;
+            motion::PaletteBatch batch(1,1,0);
+            motion::JointMatrix joint{};
+            for (int k = 0; k < 4; ++k) joint.v[k*5] = 1;
+            check(batch.appendPalette(12,{1,2,3},&joint,1) && rows.add(2,batch), "scene row fixture");
+            std::vector<render::ThreatMarker> markers;
+            WorldActor scratch;
+            std::array<WorldActor,5> deferred{};
+            for (bool retain : {true,false}) {
+                size_t used = 0;
+                check(render::sceneActors(source,models,&rows,{},markers,
+                    retain ? render::MissingPose::bakedClip : render::MissingPose::wait,
+                    [&](bool edit) { return retain ? &deferred[used] : (edit ? &scratch : nullptr); },
+                    [&](size_t i, int, const WorldActor &row) {
+                        check(i == used + 1 + (!retain && used == 2), "scene order");
+                        if (i == 1) check(retain || &row == &source[i], "inline palette copied");
+                        if (i == 2) check(row.motionId == 12 && row.y == 2 && row.clip.empty(), "sample skipped");
+                        if (i == 3) check(retain && row.clip == "walk", "missing palette policy");
+                        if (i == 4) check(&row != &source[i], "plant projected on publication");
+                        ++used;
+                        return true;
+                    }), "scene actor preparation");
+                check(used == (retain ? 4u : 3u) && markers.size() == 1 &&
+                      !source[2].motionId && source[2].clip == "walk" && source[2].y == 0, "publication changed");
+            }
         }
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardianSockets(fs::u8path(argv[3]).parent_path() / "guardian.wga");

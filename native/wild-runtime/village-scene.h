@@ -346,11 +346,22 @@ class VillageScene {
                 const auto variation=(beat*2654435761u ^ p.faceTraits)>>24;
                 noticeResponse=.76f+.24f*float(variation)/255.f;
             } else if (noticed==wild::acting::Notice::arrival && continuousActing) {
-                for (const auto &prev:before) {
-                    if (prev.id!=p.id || prev.faceTraits!=p.faceTraits || prev.model!=p.model) continue;
-                    if (prev.load.field || prev.clip=="carry") noticeResponse=.72f+.18f*p.energy();
-                    break;
+                // Keep the welcome quiet while the hands are lowering.
+                // Evaluate the release at the event, even on a delayed notice.
+                float recovery = 1.f;
+                if (p.load.release > 0 && p.load.release < 1.f)
+                    recovery = (p.load.release - noticeAge / .35f) / .70f;
+                else if (p.step.from == Step::water || p.step.from == Step::harvest)
+                    recovery = (p.step.age - noticeAge) / workRelease(p.step.from, Step::rest);
+                else {
+                    for (const auto &prev:before) {
+                        if (prev.id!=p.id || prev.faceTraits!=p.faceTraits || prev.model!=p.model) continue;
+                        if (worker(prev) && (prev.load.field || prev.clip=="carry")) recovery = 0.f;
+                        break;
+                    }
                 }
+                const float u = std::clamp(recovery,0.f,1.f);
+                noticeResponse = 1.f - (.28f-.18f*p.energy())*(1.f-u*u*(3.f-2.f*u));
             }
         }
         // A third neighbour takes over only once both speakers have relaxed.

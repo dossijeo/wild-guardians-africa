@@ -240,13 +240,16 @@ class GuardianVoicePose {
         // the arm reaches out, preserving the original solve at full aim.
         if (pointing < 1.f && phrase != Phrase::Original) {
             const float envelope = weight * weight * (3 - 2 * weight);
-            const float strength = phrase == Phrase::Detail ? .57f : phrase == Phrase::Listen ? .24f
+            const float strength = phrase == Phrase::Caution ? .74f : phrase == Phrase::Encourage ? .78f
+                                 : phrase == Phrase::Detail ? .57f : phrase == Phrase::Listen ? .24f
                                  : phrase == Phrase::Present ? .81f : 1.f;
             // Torso-space lifts pivot at the clavicles. One palm takes
             // the detail while the other settles, both rest for listening.
             const float lead = envelope * wild::acting::beat(phase,.035f,.31f,.43f,.88f);
             const float follow = envelope * wild::acting::beat(phase,.12f,.4f,.55f,.96f);
             switch (phrase) {
+            case Phrase::Caution: liftL=-.06f*follow; liftR=-.08f*lead; break;
+            case Phrase::Encourage: liftL=.04f*lead; liftR=-.063f*follow; break;
             case Phrase::Present: liftL=.085f*lead; liftR=.045f*follow; break;
             case Phrase::Detail:
                 liftL = explanation%2 ? .16f*lead : -.09f*follow;
@@ -261,7 +264,7 @@ class GuardianVoicePose {
             liftR *= speech;
             weight = pointing <= 0.f ? strength * envelope :
                      weight + speech * (strength * envelope - weight);
-            delay = speech * (phrase == Phrase::Celebrate ? .047 : .022) *
+            delay = speech * (phrase == Phrase::Celebrate || phrase == Phrase::Encourage ? .047 : .022) *
                     wild::acting::beat(phase,0,.33f,.66f,1) * clips_.at(gesture).duration;
         }
         auto apply = [&](const std::string &name, double clock, double w, bool loop) {
@@ -328,6 +331,9 @@ class GuardianVoicePose {
                     target = a.value;
             }
         if (acting && !reducedMotion && weight>0 && head>=0) {
+            // Keep the eye and feather vocabulary, including at full aim.
+            if (phrase == Phrase::Caution) phrase = Phrase::Warn;
+            if (phrase == Phrase::Encourage) phrase = Phrase::Celebrate;
             const auto a=wild::acting::accent(gesture,phase,weight,explanation,phrase);
             if (leftShoulder>=0) wild::acting::turnJoint(nodes[leftShoulder].q,2,-liftL);
             if (rightShoulder>=0) wild::acting::turnJoint(nodes[rightShoulder].q,2,liftR);

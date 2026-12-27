@@ -3,6 +3,7 @@
 #include <cstring>
 #include "actor-view.h"
 #include "motion-bank.h"
+#include "../motion/render-palette.h"
 #include "../animal-presentation.h"
 #include "../motion/campaign-exit-queue.h"
 
@@ -24,7 +25,6 @@ class ActorMotion {
     double elapsed_ = 0;
     std::vector<uint8_t> staging_;
     size_t split_ = 0;
-    WorldActor sampled_;
 
   public:
     uint8_t *reserve(unsigned motionSize, unsigned supportSize) {
@@ -109,28 +109,13 @@ class ActorMotion {
         display_ = sampled.display;
         return true;
     }
-    // Borrow one row at a time. Never modify the actor publication, which may
-    // be used again when another model becomes resident.
-    const WorldActor *sample(size_t index, const WorldActor &actor) {
-        if (!actor.sampleId)
-            return &actor;
-        if (!draw_ || !draw_->rows())
-            return nullptr;
-        sampled_ = actor;
-        if (!draw_->rows()->apply(index, sampled_) || !sampled_.motionId)
-            return nullptr;
-        return &sampled_;
-    }
+    const motion::SampleRows *rows() const { return draw_ ? draw_->rows() : nullptr; }
     bool append(const WorldActor &actor, size_t joints, std::vector<float> &out) const {
-        if (!actor.motionId || !display_)
-            return false;
-        const auto &batch = *display_;
-        auto i = actor.motionIndex;
-        if (i >= batch.size() || batch.id(i) != actor.motionId || batch.count(i) != joints)
-            return false;
+        uint32_t offset;
+        if (!motion::resolveRenderPalette(actor, display_, joints, offset)) return false;
         const size_t start = out.size();
         out.resize(start + joints * 16);
-        std::memcpy(out.data() + start, batch.data() + batch.offset(i), joints * sizeof(motion::JointMatrix));
+        std::memcpy(out.data() + start, display_->data() + offset / 4, joints * sizeof(motion::JointMatrix));
         return true;
     }
 #ifdef WILD_WEB_PROBE

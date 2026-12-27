@@ -38,6 +38,13 @@ int main(int argc, char **argv) {
               role(12.54)==Phrase::Listen && role(15.16)==Phrase::Detail, "phrase hierarchy");
         check(next->phrase==Phrase::Celebrate && tail->phrase!=Phrase::Main &&
               gap->phrase==Phrase::Original, "overlap or silent phrase");
+        check(bank.sample("ES_20","es",5.,5.,true,false).value().phrase == Phrase::Warn &&
+              bank.sample("ES_20","es",7.,7.,true,false).value().phrase == Phrase::Caution &&
+              bank.sample("EN_03","en",2.5,2.5,true,false).value().phrase == Phrase::Encourage &&
+              bank.sample("EN_03","en",12.,12.,true,false).value().phrase == Phrase::Celebrate &&
+              bank.sample("EN_03","en",18.,18.,true,false).value().phrase == Phrase::Encourage &&
+              bank.sample("EN_03","en",18.,18.,true,true).value().phrase == Phrase::Original,
+              "repeated gesture phrasing or reduced motion");
         // A clipped phrase can turn around before reaching full strength.
         for (bool spanish : {true, false}) {
             const double start = spanish ? 5.99 : 3.76, end = spanish ? 6.57 : 3.86;

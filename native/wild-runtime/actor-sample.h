@@ -86,6 +86,13 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         !std::isfinite(clip->duration) || clip->duration <= 0)
         return false;
     const bool person = personModel(entity.model);
+    // Live animal draws need only the rig. Both hosts bind the external
+    // palette and replace all four offsets in uniforms(). Once ownership
+    // ends the next draw resolves the requested WGA clip normally.
+    if (live && !person && entity.model != "guardian") {
+        out = {&asset, &entity, clip};
+        return true;
+    }
     double time = entity.clip == "idle" && !person ? 0. : double(entity.time);
     // The last field Plant sample leads into Water. Float rounding near the
     // action boundary must not wrap it back to the first planting pose.
