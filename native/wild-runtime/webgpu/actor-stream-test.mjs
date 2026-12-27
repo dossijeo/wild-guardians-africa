@@ -60,6 +60,19 @@ test('an exit submission growing the heap cannot detach the replacement payload'
   assert.deepEqual(calls.map(x => x.binary), [[9], [3, 5]]);
   s.close();
 });
+test('campaign HUD projects energy and targets without duplicating effects or carrying the save', () => {
+  const {s,calls} = fixture();
+  const effects = [['shield',3,4,2,0,20]];
+  const defense = {canBless:true, blessings:[['plant-2',4,7,.55,true]]};
+  s.publish({...state(1,1), center:true, energy:100, workers:4, placed:{plants:[{}]},
+             defense:{...defense,effects}, save:'not a HUD field'});
+  s.present();
+  const view = calls[0].state;
+  assert.deepEqual(view.hud,{center:true,energy:100,workers:4,plants:1,defense});
+  assert.deepEqual(view.effects,effects);
+  assert.equal(view.save,undefined);
+  s.close();
+});
 test('only the current confirmed effects accompany the actor view', () => {
   const {s,calls} = fixture();
   const first = state(1,1), next = state(1,2), effects = [['shield',3,4,2,0,20]];

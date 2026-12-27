@@ -16,19 +16,15 @@ class TutorialHud {
     std::string instruction_;
     int tool_ = 0;
     bool pointing_ = false, suggested_ = false, rejected_ = false;
+    std::optional<HudActions> column_;
     TutorialPanelRect select_, cancel_, accept_, hint_;
     void drawTools(WildUI &ui, int width, int height) {
         const float w = float(width), h = float(height);
-        const bool plant = tool_ == 2, portrait = h > w * 1.08f;
+        const bool plant = tool_ == 2;
+        column_.emplace(width, height, false);
         if (!pointing_) {
-            const float sw = portrait ? std::clamp(w * .2f, 60.f, 82.f) : std::clamp(w * .15f, 100.f, 128.f);
-            const float sh = sw / (portrait ? .715f : 2.17f);
-            select_ = {w - sw - 10, (h - sh) * .5f, sw, sh};
-            ui.sprite(std::string(plant ? "hud-grow-" : "hud-build-") + (portrait ? "portrait" : "landscape"),
-                      select_.x, select_.y, sw, sh);
-            ui.text(plant ? (english_ ? "Grow" : "Cultivar") : (english_ ? "Build" : "Construir"),
-                    select_.x + sw * (portrait ? .5f : .65f), select_.y + sh * (portrait ? .72f : .55f),
-                    portrait ? 14 : 15, sw * (portrait ? .86f : .48f));
+            const auto r = column_->rect(plant ? 14 : 13);
+            select_ = {r.x, r.y, r.w, r.h};
             return;
         }
         auto button = [&](TutorialPanelRect r, const char *label, bool primary) {
@@ -133,6 +129,7 @@ class TutorialHud {
         rejected_ = rejected;
         select_ = cancel_ = accept_ = hint_ = {};
     }
+    int guidedTool() const { return hiring_ ? 0 : visible() ? -1 : tool_; }
     bool visible() const { return presentation_.view().has_value(); }
     bool hire(int id) { return hiring_ && drawn_ && staff_.hiringInput(id); }
     int count(unsigned i) const { return i < 4 && hiring_ ? staff_.crew[i] : 0; }
@@ -164,6 +161,7 @@ class TutorialHud {
                 return 4;
             if (cancel_.w && cancel_.contains(x, y))
                 return 5;
+            if (column_ && column_->hit(x, y)) return 0;
             if (hint_.w && y >= 88 && !hint_.contains(x, y))
                 return 6;
         }

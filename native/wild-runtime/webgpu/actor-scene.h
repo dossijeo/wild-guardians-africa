@@ -6,6 +6,7 @@
 #include "actor-pass.h"
 #include "actor-motion.h"
 #include "tutorial-hud.h"
+#include "action-hud.h"
 #include "../guide-flight.h"
 #include "../guardian-voice-pose.h"
 #include "../tutorial-guardian-gestures.h"
@@ -188,6 +189,7 @@ class ActorScene {
   public:
     ActorPass pass;
     TutorialHud tutorial;
+    ActionHud actions;
     std::optional<wild::GuideFlight> flight;
     const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
     bool guiding() const { return draws_.size() > worldCount_; }
@@ -251,7 +253,7 @@ class ActorScene {
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
         const bool ok = state.is_object() && view_.build(state, binary_, height);
         binary_.clear();
-        if (!ok || !motion_.accept(view_) || !tutorial.apply(state, state.value("english", false)))
+        if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
         dirty_ = true;
         return true;

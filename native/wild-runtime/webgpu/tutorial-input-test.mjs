@@ -260,3 +260,46 @@ test('camera moves never place a building, including a return to the start', () 
   f.canvas.emit('wheel', {deltaY: -100});
   assert.equal(moves.length, 6);
 });
+
+test('campaign panels pause the clock and a queued command follows exactly one outstanding advance', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  globalThis.document = new Surface();
+  const playing = {hiring:false, result:null, pauses:[]};
+  const calls = [], replies = [], errors = [];
+  let entered, finish;
+  const started = new Promise(resolve => { entered=resolve; });
+  const module = {
+    _wildClockOpen:()=>1, _wildClockFrame(){}, _wildClockClose(){}, _wildClockConfirm(){},
+    _wildClockResume(){}, _wildClockTake:()=>.05
+  };
+  const player = campaignPlayback(module, command => {
+    calls.push(command.action);
+    if(command.action !== 'advance') return Promise.resolve({...playing, saved:true});
+    entered();
+    return new Promise(resolve => { finish=()=>resolve({...playing,advanceAck:{
+      requestId:command.requestId,inputSecondsConsumed:command.seconds
+    }}); });
+  }, state=>replies.push(state), error=>errors.push(error), ()=>{});
+  try {
+    player.update(playing);
+    await started;
+    player.setPanel(true);
+    assert.equal(player.control(11),false);
+    const save = player.issue({action:'save'});
+    assert.equal(await player.issue({action:'plant'}),undefined);
+    assert.deepEqual(calls,['advance']);
+    finish();
+    assert.equal((await save).saved,true);
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.deepEqual(calls,['advance','save']);
+    assert.equal(replies.length,2);
+    assert.deepEqual(errors,[]);
+    player.setPanel(false);
+    assert.equal(player.control(11),true);
+  } finally {
+    player.close();
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});

@@ -4,17 +4,18 @@ export function campaignPlayback(module, send, publish, onError, player) {
   let clock = module._wildClockOpen();
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
+  let panel = false, issuing = false, onIdle;
   let previous = performance.now();
   // Start suspended. Reading the tutorial must not accumulate simulation time.
   module._wildClockFrame(clock, 0, 1, speed);
 
   function frame() {
     const now = performance.now();
-    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || paused || document.hidden), speed);
+    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || paused || panel || document.hidden), speed);
     previous = now;
   }
   function schedule(delay = 0) {
-    if (clock && !busy && !blocked && !paused && !document.hidden && timer === null)
+    if (clock && !busy && !issuing && !panel && !blocked && !paused && !document.hidden && timer === null)
       timer = setTimeout(step, delay);
   }
   function changed() {
@@ -33,14 +34,15 @@ export function campaignPlayback(module, send, publish, onError, player) {
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
               !!state.tutorial?.presentation;
     if (blocked !== wasBlocked) {
-      if (!blocked) module._wildClockResume(clock);
+      if (blocked) panel = false;
+      else module._wildClockResume(clock);
       changed();
       player(!blocked, paused, speed);
     }
   }
   async function step() {
     timer = null;
-    if (!clock || blocked || paused || busy || document.hidden) return;
+    if (!clock || blocked || paused || panel || busy || issuing || document.hidden) return;
     let state;
     try {
       frame();
@@ -69,11 +71,45 @@ export function campaignPlayback(module, send, publish, onError, player) {
       onError(error);
       return;
     }
+    onIdle?.();
+    onIdle = null;
     // A view failure is separate from an ambiguous transport result.
     publish(state);
   }
+  // One explicit input can follow an outstanding tick. Never replace the worker's
+  // reply handler mid-flight or replay a command after the campaign is blocked.
+  async function issue(command) {
+    if (!clock || blocked || issuing) return;
+    issuing = true;
+    try {
+      if (busy) await new Promise(resolve => { onIdle = resolve; });
+      if (!clock || blocked) return;
+      let state;
+      try {
+        state = await send(command);
+        if (!clock) return;
+        update(state);
+      } catch (error) {
+        if (clock) {
+          close();
+          onError(error);
+        }
+        return;
+      }
+      publish(state);
+      return state;
+    } finally {
+      issuing = false;
+      schedule();
+    }
+  }
+  function setPanel(open) {
+    if (!clock || blocked || panel === open) return;
+    panel = open;
+    changed();
+  }
   function control(kind) {
-    if (!clock || blocked || (kind !== 11 && kind !== 12)) return false;
+    if (!clock || blocked || panel || (kind !== 11 && kind !== 12)) return false;
     if (kind === 11) paused = !paused;
     else speed = speed === 1 ? 2 : speed === 2 ? 5 : 1;
     changed();
@@ -86,9 +122,12 @@ export function campaignPlayback(module, send, publish, onError, player) {
     document.removeEventListener('visibilitychange', changed);
     module._wildClockClose(clock);
     clock = 0;
+    onIdle?.();
+    onIdle = null;
     player(false, paused, speed);
   }
   document.addEventListener('visibilitychange', changed);
-  return {update, control, close, get busy() { return busy; },
+  return {update, control, close, issue, setPanel, get active() { return !!clock && !blocked; },
+          get busy() { return busy || issuing; },
           get paused() { return paused; }, get speed() { return speed; }};
 }

@@ -10,7 +10,11 @@ if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !
     h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
   throw Error('Invalid Wild UI atlas');
 const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon',
-  'player', 'pause-icon', 'play-icon',
+  'player', 'pause-icon', 'play-icon', 'hud-menu', 'hud-home-portrait', 'hud-home-landscape',
+  'hud-magic-portrait', 'hud-magic-landscape', 'energy-ready', 'energy-base', 'hud-energy',
+  'energy-fill', 'focus', 'notice', 'hud-raid', 'hud-center', 'hud-coin', 'sheet-card', 'sheet-chosen',
+  ...Array.from({length:8},(_,i)=>'hud-crop'+i), ...Array.from({length:4},(_,i)=>'spell'+i),
+  ...Array.from({length:5},(_,i)=>'defense-wall'+i),
   'frame_center', 'frame_top', 'frame_bottom', 'frame_left', 'frame_right',
   'frame_tl', 'frame_tr', 'frame_bl', 'frame_br', 'sheet-title', 'sheet-minus', 'sheet-plus',
   'primary', 'button', 'crew-chosen', 'crew-card', 'hud-portrait0', 'hud-portrait1',
@@ -29,21 +33,34 @@ for (let i = 0; i < n; ++i) {
 for (const name of names)
   if (!seen.has(name)) throw Error('Missing ' + name);
 items.sort((a, b) => b.height - a.height || b.width - a.width);
-const gutter = 2, width = Math.max(1024, ...items.map(i => i.width + 2 * gutter));
-let x = gutter, y = gutter, row = 0;
-for (const item of items) {
-  if (x + item.width + gutter > width) {
-    y += row + 2 * gutter;
-    x = gutter;
-    row = 0;
+// Choose the smallest fitting shelf layout at build time, retaining the original texels.
+const gutter = 2;
+function pack(width) {
+  let x = gutter, y = gutter, row = 0;
+  for (const item of items) {
+    if (x + item.width + gutter > width) {
+      y += row + 2 * gutter;
+      x = gutter;
+      row = 0;
+    }
+    item.left = x;
+    item.top = y;
+    x += item.width + 2 * gutter;
+    row = Math.max(row, item.height);
   }
-  item.left = x;
-  item.top = y;
-  x += item.width + 2 * gutter;
-  row = Math.max(row, item.height);
+  return y + row + gutter;
 }
-const height = y + row + gutter;
-if (width > 4096 || height > 4096) throw Error('HUD atlas too large');
+let width = 0, area = Infinity;
+const min = Math.max(...items.map(i => i.width + 2 * gutter));
+for (let w = Math.ceil(min / 64) * 64; w <= 4096; w += 64) {
+  const h = pack(w);
+  if (h <= 4096 && w * h < area) {
+    width = w;
+    area = w * h;
+  }
+}
+if (!width) throw Error('HUD atlas too large');
+const height = pack(width);
 const base = 20 + items.length * 64;
 const result = Buffer.alloc(base + width * height * 4);
 atlas.copy(result, 0, 0, 8);

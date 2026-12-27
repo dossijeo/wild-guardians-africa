@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**200 · Panel de partida en WebGPU.** La web usa la misma columna de acciones, medidor de Despertar, tarjetas y selección de objetivos que Windows. Durante la guía se atenúan las acciones bloqueadas y se evita construir bajo los botones. El menú suspende el reloj. El anfitrión recibe las solicitudes de retorno y los puntos de control. El atlas específico de la web ocupa 21 794 836 bytes antes de la transferencia.
+
+Windows V8 compilado y seis pruebas superadas. Pasaron 34 pruebas web. En Edge con WebGPU se probaron en español e inglés el tutorial hasta empezar a trabajar, apertura y cancelación de los paneles, Despertar bloqueado, información, guardado real y confirmación de salida. Se revisó la composición en horizontal y vertical. Otra partida llegó al día 9 tras reabrirse. La prueba recibe el guardado en memoria. Faltan la navegación al menú web definitivo y el recorrido completo por puntero de hechizos y defensas en partida avanzada.
+
 **199 · Reloj de partida y reproductor en WebGPU.** Se usa el mismo SessionClock C++ que en Windows. El Worker recibe una orden de avance cada vez y confirma el intervalo consumido. El reloj comienza suspendido para excluir el tiempo de lectura. El panel inferior derecho comparte posición, imágenes y dibujo con Windows. La interfaz web aún carece de Menú, Volver, Magias y Despertares. Construir y Cultivar aparecen por separado durante el tutorial. Windows conserva el panel completo.
 
 Se verificaron dos comienzos de partida en Edge. Tras contratar a cuatro personas, ambas sesiones avanzaron con el reloj, se detuvieron, recorrieron las velocidades 1×, 2× y 5× y reanudaron el trabajo. Se probaron ratón y teclado. Una partida independiente alcanzó el día 9 tras reabrirse. Pasaron 32 pruebas web y seis en Windows. Se revisó el reproductor en las capturas. El ensayo del reloj cubre el inicio del trabajo, no una jornada completa.

@@ -1,0 +1,39 @@
+#pragma once
+#include "world-controls.h"
+
+namespace wild {
+template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &d, Height height) {
+    d.at("unlocked").get_to(h.unlocked);
+    d.at("enabled").get_to(h.enabled);
+    d.at("capacity").get_to(h.capacity);
+    d.at("cost").get_to(h.cost);
+    h.canCenter = d.at("canCenter");
+    h.canWall = d.at("canWall");
+    h.canBless = d.at("canBless");
+    h.cooldown = d.at("cooldown");
+    auto targets = [&](const char *name, std::vector<LiveTarget> &list) {
+        list.clear();
+        for (const auto &row : d.at(name)) {
+            LiveTarget t;
+            t.id = row.at(0);
+            t.x = row.at(1);
+            t.z = row.at(2);
+            t.y = height(t.x, t.z);
+            t.radius = row.at(3);
+            t.eligible = row.at(4);
+            if (std::isfinite(t.y))
+                list.push_back(std::move(t));
+        }
+    };
+    targets("beasts", h.beasts);
+    targets("crops", h.crops);
+    targets("blessings", h.blessings);
+    // Older producers lack both fields; never retain a prior repair target.
+    h.canRepair = false;
+    h.repairs.clear();
+    if (d.contains("canRepair") && d.contains("repairs")) {
+        h.canRepair = d.at("canRepair");
+        targets("repairs", h.repairs);
+    }
+}
+} // namespace wild

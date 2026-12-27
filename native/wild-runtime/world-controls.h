@@ -1,4 +1,5 @@
 #include "hud-header.h"
+#include "hud-actions.h"
 #pragma once
 #include "wild-ui.h"
 #include "world-frame.h"
@@ -205,6 +206,48 @@ class WorldControls {
         setHiringInstruction(instruction);
         drawLive(ui, false, false);
         game = nullptr;
+    }
+    // Hosts that already own the camera supply the last presented view and terrain picker.
+    void drawSessionHud(WildUI &ui, const Campaign &view, bool en, int w, int h, const WorldCamera &cam) {
+        width = w;
+        height = h;
+        camera = cam;
+        game = &view;
+        english = en;
+        live.active = true;
+        drawLive(ui, false, false);
+        game = nullptr;
+    }
+    int sessionHit(float x, float y) const {
+        const int id = itemAt(x, y);
+        return id >= 0 ? id : tool && !modal() && y > hudHeaderBottom() ? 6 : 0;
+    }
+    const LiveTarget *threat() const {
+        if (live.beasts.empty()) return nullptr;
+        auto next = std::find_if(live.beasts.begin(), live.beasts.end(),
+                                 [](const auto &b) { return b.eligible; });
+        return next == live.beasts.end() ? &live.beasts.front() : &*next;
+    }
+    template<class Ground> void sessionInput(const Campaign &view, int id, float x, float y, Ground ground) {
+        action.clear();
+        back = info = false;
+        if (!id) id = page == 4 ? 82 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
+        if (id == 6) {
+            if (tool && !modal()) performPick(x, y, [&] { return ground(pointX, pointZ); });
+            return;
+        }
+        // A stale event cannot select an item that has left the panel.
+        for (const auto &i : liveItems()) {
+            if (i.id != id) continue;
+            game = &view;
+            choosePanel(id);
+            if (info) {
+                page = 5;
+                info = false;
+            }
+            game = nullptr;
+            break;
+        }
     }
     int hiringHit(float x, float y) const {
         return standaloneHiring ? itemAt(x, y) : -1;
@@ -753,6 +796,10 @@ class WorldControls {
                 add(live.hiring ? 84 : 81, W / 2 - w - 7, cy, w, 44);
             return v;
         }
+        if (page == 5) {
+            add(81, W/2-65, H/2+46, 130, 44);
+            return v;
+        }
         if (page == 1) {
             float pw = std::min(W - 16, 410.f), ph = std::min(H - 16, 300.f), x = (W - pw) / 2,
                   y = (H - ph) / 2;
@@ -782,31 +829,16 @@ class WorldControls {
             add(page == 9 ? 131 : 83, x + 44 + bw, y + ph - 74, bw, 44);
             return v;
         }
-        add(10, W - 56, 8, 48, 48);
-        bool portrait = H > W * 1.08f;
-        float aw = portrait ? std::clamp(W * .20f, 60.f, 82.f) : std::clamp(W * .15f, 96.f, 128.f);
-        float ah = portrait ? aw / .715f : aw / 2.17f;
-        float gap = 4;
-        float top = std::max(72.f, std::min((H - 4 * ah - 3 * gap) * .5f, H - 4 * ah - 3 * gap - 60));
-        add(17, W - aw - 10, top, aw, ah);
-        add(13, W - aw - 10, top + ah + gap, aw, ah);
-        add(14, W - aw - 10, top + 2 * (ah + gap), aw, ah);
-        add(21, W - aw - 10, top + 3 * (ah + gap), aw, ah);
+        wild::HudActions actions(width, height, live.extra);
+        for (int id : {10,17,13,14,21}) {auto r=actions.rect(id);add(id,r.x,r.y,r.w,r.h);}
+        const float aw=actions.rect(17).w;
         if (live.raid && !live.beasts.empty() && !tool)
             add(22, 12, hudHeaderBottom() + 8, std::min(226.f, W - aw - 36), 58);
-        auto h = header();
-        bool headerEnergy = W - 56 - h.energyX() >= 180;
-        // Anchor playback to the right. Optional actions grow inward.
         const float side=std::min(100.f,(W-178.f)*.5f);
         const float player=wild::playerLeft(width);
-        for (int id : {11, 12}) {
-            auto r = wild::playerRect(width, height, id);
-            add(id, r.x, r.y, r.w, r.h);
-        }
-        float left=player;
-        if(live.extra) { left-=side+7;add(15,left,H-54,side,44); }
-        if(headerEnergy) add(23,h.energyX(),h.cy-28,174,56);
-        else add(23,left-7-side,H-54,side,44);
+        for (int id : {11,12}) {auto r=wild::playerRect(width,height,id);add(id,r.x,r.y,r.w,r.h);}
+        if(live.extra) add(15,player-side-7,H-54,side,44);
+        {auto r=actions.rect(23);add(23,r.x,r.y,r.w,r.h);}
         if (tool) {
             float y = hudHeaderBottom() + 8;
             add(19, 12, y, 110, 44);
@@ -860,6 +892,17 @@ class WorldControls {
         return false;
     }
     void choose(int id) {
+        if (id != 22) return choosePanel(id);
+        if (live.busy || live.outcome) return;
+        hoverCard = -1;
+        if (const auto *target = threat()) {
+            float ox = homeX, oz = homeZ;
+            focusCenter(target->x, target->z);
+            homeX = ox;
+            homeZ = oz;
+        }
+    }
+    void choosePanel(int id) {
         hoverCard = -1;
         if (live.busy && id != 19 && id != 81 && id != 82 && id != 160 && id != 161)
             return;
@@ -967,18 +1010,6 @@ class WorldControls {
         if (id == 21) {
             cancelPointer();
             page = 7;
-            return;
-        }
-        if (id == 22) {
-            if (live.beasts.empty())
-                return;
-            auto next =
-                std::find_if(live.beasts.begin(), live.beasts.end(), [](auto &b) { return b.eligible; });
-            const auto &target = next == live.beasts.end() ? live.beasts.front() : *next;
-            float ox = homeX, oz = homeZ;
-            focusCenter(target.x, target.z);
-            homeX = ox;
-            homeZ = oz;
             return;
         }
         if (id == 23) {
@@ -1125,6 +1156,9 @@ class WorldControls {
         return true;
     }
     bool performPick(float x, float y) {
+        return performPick(x, y, [&] { return pickGround(x, y); });
+    }
+    template<class Ground> bool performPick(float x, float y, Ground ground) {
         if (tool == 9) {
             if (!live.canRepair || !pickTarget(x, y, live.repairs)) return false;
             action = "repair";
@@ -1147,7 +1181,7 @@ class WorldControls {
             if (!live.unlocked[n] || !live.enabled[n] || (n == 0 && live.cooldown > 0))
                 return false;
             if (n == 0) {
-                if (!pickGround(x, y))
+                if (!ground())
                     return false;
                 action = "shield";
             } else {
@@ -1159,7 +1193,7 @@ class WorldControls {
             pointerAim = false;
             return true;
         }
-        if (!pickGround(x, y))
+        if (!ground())
             return false;
         if (tool == 3) {
             if (!live.canWall || live.capacity[material] <= 0)
@@ -1386,7 +1420,6 @@ class WorldControls {
     }
     void drawLive(WildUI &ui, bool assetWarning, bool reading) const {
         const float W = float(width), H = float(height);
-        bool portrait = H > W * 1.08f;
         auto text = [&](const std::string &s, float x, float y, float size, float max,
                         uint32_t color = 0xfff4d2ff) { ui.text(s, x, y, size, max, color); };
         auto button = [&](const HudItem &i, const std::string &label, bool primary = false,
@@ -1623,6 +1656,17 @@ class WorldControls {
                     button(i, english ? "Return" : "Volver");
             return;
         }
+        if (page == 5) {
+            ui.sprite("white", 0, 0, W, H, 0x100b09b8);
+            const float pw = std::min(W - 16, 410.f);
+            paper(ui, (W-pw)/2, H/2-110, pw, 220, 57, english ? "Campaign" : "Partida");
+            text((english ? "Day " : "Día ") + std::to_string(game->day) +
+                 (english ? " · Balance " : " · Saldo ") + std::to_string(game->money), W/2, H/2-25, 18, pw-60, 0x431d0eff);
+            text(std::to_string(game->workers) + (english ? " workers · " : " trabajadores · ") +
+                 std::to_string(game->plants) + (english ? " crops" : " cultivos"), W/2, H/2+8, 17, pw-60, 0x431d0eff);
+            button(items.front(), english ? "Close" : "Cerrar");
+            return;
+        }
         if (page == 1) {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
             float pw = std::min(W - 16, 410.f), ph = std::min(H - 16, 300.f), x = (W - pw) / 2,
@@ -1640,25 +1684,12 @@ class WorldControls {
             }
             return;
         }
-        const float cy = header().cy;
+        wild::HudActions actions(width,height,live.extra);
         drawHudHeader(ui, width, height, game->day, game->time, game->money, english);
         for (const auto &i : items) {
             auto r = i.r;
-            if (i.id == 10) {
-                ui.sprite("hud-menu", r.x, r.y, r.w, r.h);
-                if (showFocus && liveFocus == i.id)
-                    ui.sprite("focus", r.x, r.y, r.w, r.h);
-            } else if (i.id == 13 || i.id == 14 || i.id == 17 || i.id == 21) {
-                std::string key = i.id == 13 ? "build" : i.id == 14 ? "grow" : i.id == 21 ? "magic" : "home";
-                ui.sprite("hud-" + key + (portrait ? "-portrait" : "-landscape"), r.x, r.y, r.w, r.h);
-                const char *s = i.id == 21   ? (english ? "Powers" : "Magias")
-                                : i.id == 13 ? (english ? "Build" : "Construir")
-                                : i.id == 14 ? (english ? "Grow" : "Cultivar")
-                                             : (english ? "Back" : "Volver");
-                text(s, r.x + r.w * (portrait ? .5f : .65f), r.y + r.h * (portrait ? .72f : .55f),
-                     portrait ? 14 : 15, r.w * (portrait ? .86f : i.id == 21 ? .58f : .48f));
-                if (showFocus && liveFocus == i.id)
-                    ui.sprite("focus", r.x, r.y, r.w, r.h);
+            if (i.id == 10 || i.id == 13 || i.id == 14 || i.id == 17 || i.id == 21 || i.id == 23) {
+                actions.draw(ui,i.id,english,live.energy,live.canBless,showFocus && liveFocus==i.id);
             } else if (i.id == 11 || i.id == 12) {
                 wild::drawPlayerPart(ui, i.id, r.x, r.y, live.paused, live.speed);
                 if (showFocus && liveFocus == i.id)
@@ -1678,17 +1709,7 @@ class WorldControls {
                         0x3c2114ff, false, true);
                 if (showFocus && liveFocus == 22)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
-            } else if (i.id == 23 && r.w > 100) {
-                ui.sprite(live.canBless ? "energy-ready" : "energy-base", r.x, r.y, r.w, r.h);
-                ui.sprite("hud-energy", r.x + 1, cy - 22, 52, 45);
-                ui.sprite("energy-fill", r.x + 54, cy - 1, 108.f * live.energy / 100.f, 15);
-                text(english ? "Awakening" : "Despertar", r.x + 108, cy - 12, 14, 104, 0xffdb94ff);
-                text(std::to_string(live.energy) + " / 100", r.x + 108, cy + 6.5f, 13, 104);
-                if (showFocus && liveFocus == 23)
-                    ui.sprite("focus", r.x, r.y, r.w, r.h);
-            } else if (i.id == 23)
-                button(i, (english ? "Awaken " : "Despertar ") + std::to_string(live.energy), live.canBless,
-                       live.canBless);
+            }
         }
         if (tool && !modal() && !pointerAim) {
             // Enter proyecta el centro de pantalla sobre el terreno.

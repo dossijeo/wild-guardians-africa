@@ -1,9 +1,10 @@
 // send resolves only after the confirmed reply has been presented by the host.
-export function tutorialInput(canvas, hud, send, playback = null) {
+export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
+  if (playback && typeof host.back !== 'function') throw Error('A campaign exit handler is required');
   const keyboard = canvas.ownerDocument?.defaultView ?? globalThis;
   const previousTouch = canvas.style?.touchAction;
   if (canvas.style && hud.camera) canvas.style.touchAction = 'none';
-  const canMove = () => !closed && !pending && !current && !!hud.camera;
+  const canMove = () => !closed && !pending && !current && !hud.panelOpen?.() && !!hud.camera;
   let tool = null, site = null, active = false;
   function showTool(rejected = false) {
     held = null;
@@ -52,7 +53,7 @@ export function tutorialInput(canvas, hud, send, playback = null) {
     if (!(x >= 0 && y >= 0 && x < canvas.width && y < canvas.height)) return 0;
     if (pick) return hud.groundPick?.(x, y, canvas.width, canvas.height);
     const v = hud.guideHit(x, y);
-    if (!current && playback && (v === 11 || v === 12)) return v;
+    if (!current && playback?.active) return v;
     if (!current) return tool && (active ? v === 4 || v === 5 || v === 6 : v === 3) ? v : 0;
     if (current?.hiring)
       return (v >= 60 && v < 64) || (v >= 70 && v < 74) || v === 80 || v === 160 || v === 161 ? v : 0;
@@ -89,6 +90,35 @@ export function tutorialInput(canvas, hud, send, playback = null) {
       pending = false;
     }
   }
+  function panel(id, event) {
+    held = null;
+    const r = event && canvas.getBoundingClientRect();
+    const command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : 0,
+                                    r ? (event.clientY - r.top) * canvas.height / r.height : 0);
+    playback.setPanel(hud.panelOpen());
+    if (!command) return;
+    if (command.action === 'back') {
+      playback.close();
+      host.back();
+      return;
+    }
+    pending = true;
+    playback.issue(command).then(reply => {
+      if (closed || !reply || reply.note) return;
+      if (command.action === 'extra') {
+        hud.extraAccepted();
+        playback.setPanel(hud.panelOpen());
+      }
+      if (command.action === 'save' && reply.save) {
+        if (host.save) return host.save(reply.save);
+        const link = canvas.ownerDocument.createElement('a');
+        link.href = URL.createObjectURL(new Blob([reply.save], {type:'application/json'}));
+        link.download = 'wild-guardians-day-' + reply.day + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      }
+    }).finally(() => { pending = false; });
+  }
   function onKey(e) {
     if (closed || e.repeat || e.altKey || e.ctrlKey || e.metaKey || pending) return;
     const target = e.target;
@@ -99,6 +129,15 @@ export function tutorialInput(canvas, hud, send, playback = null) {
         held = null;
         e.preventDefault();
         return;
+      }
+      if (playback?.active && hud.panelInput) {
+        const id = k === 'escape' ? 0 : hud.panelOpen() ? null :
+            ({b:13, c:14, m:21, h:15})[k];
+        if (id != null) {
+          panel(id);
+          e.preventDefault();
+          return;
+        }
       }
       if (canMove() && ['r', '+', '=', '-'].includes(k)) {
         held = null;
@@ -198,8 +237,9 @@ export function tutorialInput(canvas, hud, send, playback = null) {
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
     if (previous.kind === 11 || previous.kind === 12) return playback?.control(previous.kind);
-    if (Math.hypot(previous.x - e.clientX, previous.y - e.clientY) <= 10)
-      place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
+    if (Math.hypot(previous.x - e.clientX, previous.y - e.clientY) > 10) return;
+    if (playback?.active && hud.panelInput) return panel(previous.kind, e);
+    place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
   }
   function cancel(e) {
     if (!e || !held || e.pointerId === undefined || e.pointerId === held.pointer ||

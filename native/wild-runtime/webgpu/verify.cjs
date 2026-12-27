@@ -78,7 +78,7 @@ async function tutorial({snapshot, en}) {
   }
   if(!await window.unlocked) throw Error('Guide audio not enabled');
   const {tutorialInput}=await import('./tutorial-input.mjs');
-  let controls, playback;
+  let controls, playback, saved, returned = false;
   try {
   const {first,advance}=await tutorialSession(send,snapshot,en);
   if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
@@ -119,7 +119,8 @@ async function tutorial({snapshot, en}) {
     controls.publish(state);
     hud.publish(state,1280,720,en);
   }, error=>{clockError=error;}, hud.player);
-  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command),playback);
+  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command),playback,
+      {save: text => { saved=JSON.parse(text); }, back: () => { returned=true; }});
   playback.update(first);
   controls.publish(first);
   async function interact(expected, automatic=false, keys=null) {
@@ -171,7 +172,7 @@ async function tutorial({snapshot, en}) {
   const repaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   await repaint();
   if (window.captureGround) await window.captureGround('build-'+lang);
-  const {reply:goal}=await interact('tutorialGuide',false,en?{x:1200,y:360}:['b']);
+  const {reply:goal}=await interact('tutorialGuide',false,en?{x:1200,y:328}:['b']);
   if(en && goal.guide?.target!==null) throw Error('Manual dismissal should suppress the site');
   if(!en) {
     if(goal.guide?.target?.target!=='center-site') throw Error('Missing center site '+JSON.stringify(goal.guide));
@@ -191,6 +192,7 @@ async function tutorial({snapshot, en}) {
   const progress=hud.guideFlight();
   await repaint();
   if (en) {
+    if(hud.groundPick(1200,454,1280,720)) throw Error('Powers button leaked a ground pick');
     const pick=()=>hud.groundPick(810,425,1280,720);
     const original=pick();
     if (!original) throw Error('Missing ground before camera input');
@@ -216,7 +218,7 @@ async function tutorial({snapshot, en}) {
     await spoken();
     await interact(undefined,!en);
     await repaint();
-    const {reply:plant}=await interact('tutorialGuide',false,en?{x:1200,y:360}:['c']);
+    const {reply:plant}=await interact('tutorialGuide',false,en?{x:1200,y:391}:['c']);
     if(en ? plant.guide?.target!==null : plant.guide?.target?.target!=='plant-site')
       throw Error('Unexpected planting site '+JSON.stringify(plant.guide));
     const until=performance.now()+8000;
@@ -277,6 +279,43 @@ async function tutorial({snapshot, en}) {
       throw Error('Work did not start '+latest.elapsed+' '+latest.note);
     await window.tutorialKeys(['x']);
     if(playback.speed!==1) throw Error('Expected regular speed');
+    const click=async (x,y)=>{await window.tutorialKeys({x,y});await repaint();};
+    const expectPanel=(open,name)=>{
+      if(hud.panelOpen()!==open) throw Error('Wrong panel state: '+name);
+    };
+    for(const [y,id,label] of [[265,17,'back'],[328,13,'build'],[391,14,'grow'],[454,21,'powers']]) {
+      if(hud.guideHit(1200,y)!==id) throw Error('Missing '+label);
+      await click(1200,y);
+      expectPanel(true,label);
+      if(window.captureGround && !en && id===21) await window.captureGround('powers-'+lang);
+      await window.tutorialKeys(['Escape']);
+      await repaint();
+      expectPanel(false,label+' cancel');
+    }
+    if(returned) throw Error('Cancellation left the session');
+    if(hud.guideHit(525,61)!==23 || latest.energy!==0 || latest.defense.canBless)
+      throw Error('Expected the locked awakening meter');
+    await click(525,61);
+    expectPanel(false,'locked awakening');
+    await check(latest,390,844,en);
+    if(window.captureGround && !en) await window.captureGround('portrait-'+lang);
+    if(hud.guideHit(340,365)!==13 || hud.guideHit(340,475)!==14)
+      throw Error('Misplaced portrait actions');
+    await check(latest,1280,720,en);
+    await click(1248,30);
+    expectPanel(true,'menu');
+    await click(640,290);
+    expectPanel(true,'information');
+    await click(640,425);
+    expectPanel(false,'information closed');
+    await click(1248,30);
+    await click(640,342);
+    await waitFor(()=>!!saved,'menu save '+latest.note);
+    if(!saved.workerNativeAuthorityCheckpoint || saved.day!==latest.day) throw Error('Invalid menu save');
+    await waitFor(()=>!playback.busy,'saved');
+    await click(1200,265);
+    await click(720,413);
+    if(!returned || playback.active) throw Error('Exit confirmation missing');
   }
   playback.close();
   const draws=await window.presentation.finish();
@@ -692,7 +731,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

@@ -162,6 +162,19 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       module._wildPlayer(+enabled, +paused, speed);
       refresh();
     },
+    panelOpen: () => !closed && !!module._wildPanelOpen(),
+    panelInput(id, x = 0, y = 0) {
+      if (closed) return;
+      const ptr = module._wildPanelInput(id, x, y);
+      refresh();
+      return ptr ? JSON.parse(module.UTF8ToString(ptr)) : null;
+    },
+    extraAccepted() {
+      if (!closed) {
+        module._wildExtraAccepted();
+        refresh();
+      }
+    },
     guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
     guideFlight: () => module._wildGuideFlight(),

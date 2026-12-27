@@ -1,6 +1,7 @@
 #pragma once
 #include "guardian-summon.h"
 #include "world-controls.h"
+#include "hud-defense.h"
 #include "defense-view.h"
 #include "world-scene.h"
 #include "gameplay-music-inbox.h"
@@ -163,38 +164,7 @@ class LiveWorld {
         tutorialFlow.apply(reading, std::move(next));
     }
     void defense(LiveHud &h, const WorldFrame &frame, const Json &d) {
-        d.at("unlocked").get_to(h.unlocked);
-        d.at("enabled").get_to(h.enabled);
-        d.at("capacity").get_to(h.capacity);
-        d.at("cost").get_to(h.cost);
-        h.canCenter = d.at("canCenter");
-        h.canWall = d.at("canWall");
-        h.canBless = d.at("canBless");
-        h.cooldown = d.at("cooldown");
-        auto targets = [&](const char *name, std::vector<LiveTarget> &list) {
-            list.clear();
-            for (const auto &row : d.at(name)) {
-                LiveTarget t;
-                t.id = row.at(0);
-                t.x = row.at(1);
-                t.z = row.at(2);
-                t.y = frame.heightAt(t.x, t.z);
-                t.radius = row.at(3);
-                t.eligible = row.at(4);
-                if (std::isfinite(t.y))
-                    list.push_back(std::move(t));
-            }
-        };
-        targets("beasts", h.beasts);
-        targets("crops", h.crops);
-        targets("blessings", h.blessings);
-        // Older producers lack both fields; never retain a prior repair target.
-        h.canRepair = false;
-        h.repairs.clear();
-        if (d.contains("canRepair") && d.contains("repairs")) {
-            h.canRepair = d.at("canRepair");
-            targets("repairs", h.repairs);
-        }
+        wild::readHudDefense(h, d, [&](float x, float z) { return frame.heightAt(x, z); });
         if (!readDefenseEffects(d.at("effects"), [&](float x, float z) { return frame.heightAt(x, z); }, effects))
             throw std::runtime_error("Invalid campaign effects");
     }

@@ -176,6 +176,7 @@ struct Screen {
         case 1: wild::panCamera(cam, focus[0], focus[2], dx, dy); break;
         case 2: wild::orbitCamera(cam, dx, dy); break;
         case 3: wild::zoomCamera(cam, dx); break;
+        case 5: cam.x = dx; cam.z = dy; break;
         case 4: wild::pinchCamera(cam, focus[0], focus[2], oldX, oldY, dx, dy); break;
         default: return false;
         }
@@ -689,14 +690,24 @@ EMSCRIPTEN_KEEPALIVE const float *wildGroundPick(float x, float y, unsigned widt
 }
 EMSCRIPTEN_KEEPALIVE void wildPlayer(int enabled, int paused, int speed) {
     if (!screen) return;
+    if (!enabled) screen->actors.actions.reset();
     screen->player = enabled != 0;
     screen->paused = paused != 0;
     screen->speed = speed;
 }
+EMSCRIPTEN_KEEPALIVE int wildPanelOpen() {
+    return screen && screen->player && screen->actors.actions.modal();
+}
+EMSCRIPTEN_KEEPALIVE const char *wildPanelInput(int id, float x, float y) {
+    if (!screen || !screen->player || !std::isfinite(x) || !std::isfinite(y)) return nullptr;
+    return screen->actors.actions.input(*screen,id,x,y);
+}
+EMSCRIPTEN_KEEPALIVE void wildExtraAccepted() {
+    if (screen) screen->actors.actions.extraAccepted();
+}
 EMSCRIPTEN_KEEPALIVE int wildGuideHit(float x, float y) {
     if (screen && screen->player && screen->drawnWidth >= 320 && screen->drawnHeight >= 240) {
-        const int id = wild::playerHit(screen->drawnWidth, screen->drawnHeight, x, y);
-        if (id) return id;
+        return screen->actors.actions.hit(x,y);
     }
     return screen ? screen->actors.tutorial.hit(x, y) : 0;
 }
@@ -808,12 +819,11 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         return 0;
     auto &ui = screen->ui;
     ui.begin();
-    drawHudHeader(ui, width, height, day, time, money, english != 0);
-    if (screen->player && width >= 320 && height >= 240) {
-        for (int id : {11, 12}) {
-            const auto r = wild::playerRect(width, height, id);
-            wild::drawPlayerPart(ui, id, r.x, r.y, screen->paused, screen->speed);
-        }
+    auto &actions = screen->actors.actions;
+    if (!actions.draw(ui, width, height, day, time, money, english != 0, screen->player,
+                      screen->paused, screen->speed, screen->drawnCamera)) {
+        drawHudHeader(ui, width, height, day, time, money, english != 0);
+        actions.guided(ui, width, height, english != 0, screen->actors.tutorial.guidedTool());
     }
     screen->actors.played(voiceSeconds);
     screen->guideViewport = screen->actors.tutorial.draw(ui, width, height, money);
