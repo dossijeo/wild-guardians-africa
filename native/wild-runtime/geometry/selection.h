@@ -7,6 +7,13 @@ namespace wild::geometry {
 struct View {
     float planes[6][4], eyeScale[4];
     static View perspective(const float *matrix, float x, float y, float z, float focalPixels, float tolerance);
+    // Conservative host-side rejection of entire sets before staging instances.
+    bool intersects(const Sphere &s) const {
+        for (const auto &p : planes)
+            if (p[0]*s.x + p[1]*s.y + p[2]*s.z + p[3] < -s.radius)
+                return false;
+        return true;
+    }
 };
 
 // Instance stream layout in bytes: xyz translation and uniform scale, then

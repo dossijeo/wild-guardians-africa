@@ -40,3 +40,10 @@ Los grupos de trabajo escriben intervalos independientes, sin contador global, l
 ## Validación
 
 `wild-geometry-test` comprueba topología, orientación, error proyectado, cobertura de las esferas y presupuestos. `wild-world-geometry-pack-test` comprueba el empaquetado. `wild-geometry-gpu-test direct3d12 archivo.runtime.dxbc` y `wild-geometry-gpu-test vulkan archivo.spv` leen los comandos en una prueba aislada para verificar la selección, el descarte fuera de cámara, el orden estable y los lotes de tamaño irregular. La generación de MSL y WGSL no implica ejecución en Metal o WebGPU.
+
+## Pruebas de selección en otros backends
+
+Generar primero el objetivo `wild-shaders-geometry` de `../shaders`. Las pruebas leen los resultados únicamente en el ejecutable o navegador de validación. Comprueban cambios de distancia, frustum, nueve comandos indexados, lotes pequeños y el último grupo parcial de 259 instancias.
+
+- En macOS con SDL3 y Metal, configurar el módulo autónomo con `-DWILD_GEOMETRY_GPU=ON -DWILD_GEOMETRY_MSL=/ruta/geometry-selectCS.msl`, construir y ejecutar `ctest --test-dir build -R wild-geometry-metal-test --output-on-failure`. El ejecutable acepta también `metal /ruta/geometry-selectCS.msl`.
+- En WebGPU, ejecutar `node webgpu-test.cjs /ruta/geometry-selectCS.wgsl /ruta/playwright-core msedge`. La prueba compila y despacha el selector generado por Tint en el adaptador del navegador. Registra el adaptador y la disponibilidad de `indirect-first-instance`, necesaria para consumir directamente los argumentos con primer índice de instancia distinto de cero. Verifica los datos del selector, sin cubrir el renderizado de la escena.

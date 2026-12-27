@@ -21,6 +21,8 @@ void verify(SDL_GPUDevice *gpu, SDL_GPUShaderFormat format, const char *path) {
     std::ifstream file(path, std::ios::binary);
     std::vector<Uint8> code((std::istreambuf_iterator<char>(file)), {});
     Selection selector;
+    check(!code.empty(), "missing selector artifact");
+    if (format == SDL_GPU_SHADERFORMAT_MSL) code.push_back(0);
     check(selector.init(gpu, format, code.data(), code.size(), "selectCS"), "pipeline");
     constexpr float terminal = std::numeric_limits<float>::max();
     const Sphere bounds{0,0,.5f,.05f};
@@ -66,6 +68,11 @@ void verify(SDL_GPUDevice *gpu, SDL_GPUShaderFormat format, const char *path) {
     const float identity[] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     for (bool nearView : {true,false,true}) {
         auto view = View::perspective(identity,0,0,nearView ? 0.f : -50.f,100,1);
+        check(view.intersects({0,0,0,0}) && view.intersects({1.25f,0,.5f,.25f}) &&
+              view.intersects({0,0,-.25f,.25f}), "retain tangent bounds");
+        check(!view.intersects({0,0,-.26f,.25f}) && !view.intersects({0,0,1.26f,.25f}) &&
+              !view.intersects({-1.26f,0,0,.25f}) && !view.intersects({0,1.26f,0,.25f}),
+              "reject outside clip volume");
         std::vector<Batch> batches{{{0,3},{}}, {{0,2},{1,2}}, {{0,2},{1,259}}};
         cmd = SDL_AcquireGPUCommandBuffer(gpu);
         check(cmd, "selection command");
@@ -120,7 +127,9 @@ int main(int argc, char **argv) {
     int status = 1;
     try {
         check(SDL_Init(SDL_INIT_VIDEO), "SDL");
-        auto format = std::string(argv[1]) == "vulkan" ? SDL_GPU_SHADERFORMAT_SPIRV : SDL_GPU_SHADERFORMAT_DXBC;
+        const std::string driver = argv[1];
+        auto format = driver == "vulkan" ? SDL_GPU_SHADERFORMAT_SPIRV :
+                      driver == "metal" ? SDL_GPU_SHADERFORMAT_MSL : SDL_GPU_SHADERFORMAT_DXBC;
         gpu = SDL_CreateGPUDevice(format,false,argv[1]);
         check(gpu, "device");
         verify(gpu, format, argv[2]);
