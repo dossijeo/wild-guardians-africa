@@ -11,7 +11,7 @@ struct UiSpace {
     int width = 0, height = 0;
 
     void resize(int w, int h, bool touch) {
-        scale = touch ? std::max(1.f, std::min(h / 376.f, w / 568.f)) : 1.f;
+        scale = touch ? std::max(1.f, std::min(h / 408.f, w / 616.f)) : 1.f;
         width = int(std::round(w / scale));
         height = int(std::round(h / scale));
     }

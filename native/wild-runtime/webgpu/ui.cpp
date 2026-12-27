@@ -237,7 +237,11 @@ struct Screen {
         const float *vp;
         bool sky() { return s.sky.encode(pass, scene); }
         bool terrain() { return s.terrain.encode(pass, scene, vp); }
-        bool contacts() { return s.actors.contacts(pass, scene, vp); }
+        bool contacts() {
+            s.terrain.bindContacts(pass);
+            if (s.propsReady) s.objects.contacts(pass, scene);
+            return s.actors.contacts(pass, scene, vp);
+        }
         bool props() { return s.objects.encode(pass, scene, vp); }
         bool actors() { return s.actors.drawWorld(pass); }
         bool water() { return s.water.encode(pass, scene, vp); }
@@ -307,7 +311,7 @@ struct Screen {
             return false;
         if (!actors.initialized) {
             actors.initialized =
-                actors.pass.init(device, format, actorVertex, actorFragment, contactVertex, contactFragment,
+                actors.pass.init(device, format, actorVertex, actorFragment,
                                  sky.dayView(), sky.nightView(), sky.skySampler(), terrain.shadowView(),
                                  terrain.shadowSampler(), speakingVertex);
         }
@@ -371,6 +375,7 @@ struct Screen {
         if (!terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(), sky.nightView(),
                           sky.skySampler(), atlas, 1024, 1024, ground.vertices, ground.mesh, geometrySelector))
             return false;
+        if (!terrain.initContacts(format, contactVertex, contactFragment)) return false;
         const wild::webgpu::PropPass::MovingPage page{
             geometry, terrain.groundView(), terrain.groundSampler()};
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),

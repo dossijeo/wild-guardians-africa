@@ -634,6 +634,30 @@ static void beasts(const fs::path& path) {
             check(canonical(base+gap+.24),"Delayed link changed attack contact");
         }
     }
+    // On the flat fixture each hoof must clear the ground while the
+    // other supports the body. Probe the actual skinned support points.
+    draw.clear(); links->clear();
+    for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=0;a.gaitSample=-1;}
+    for(int tick=0;tick<=34;++tick){
+        out=show(18.9+.02*tick);
+        if(tick!=24 && tick!=34)continue;
+        size_t i=0;
+        while(i<actors.size() && actors[i].model!="warthog")++i;
+        check(i<actors.size() && actors[i].sampleId==45,"hoof fixture");
+        const auto pack=bank.share(actors[i].model);
+        double low[2]={100,100};
+        for(const auto &p:pack->support.feet){
+            const auto peak=std::max_element(p.weights.begin(),p.weights.end())-p.weights.begin();
+            const auto side=pack->asset.jointNames[p.joints[peak]]=="LeftFoot";
+            double y=0;
+            for(int k=0;k<4;++k){
+                const auto &m=out->data()[out->offset(i)+p.joints[k]].v;
+                y+=p.weights[k]*(m[1]*p.position[0]+m[5]*p.position[1]+m[9]*p.position[2]+m[13]+out->origin(i)[1]);
+            }
+            low[side]=std::min(low[side],y-1.);
+        }
+        check(low[tick==34]>.045 && low[tick!=34]>.009 && low[tick!=34]<.03,"warthog hoof slide");
+    }
     // A natural wrap while still following a waiting route needs no stop.
     draw.clear();links->clear();
     for(auto &a:actors){

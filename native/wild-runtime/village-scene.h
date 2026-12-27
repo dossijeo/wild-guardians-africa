@@ -10,9 +10,9 @@ class VillageScene {
     using Json = nlohmann::json;
     std::string observer, shownSpeaker, shownListener;
     double lastGesture = -1, nextGlance = 0;
-    double noticedAt = -10, shownExchange = -1;
+    double noticedAt = -10, shownExchange = -1, quietAt = -1;
     float noticeResponse = 1;
-    float handoverEnd = 0;
+    float handoverEnd = 0, shownAffinity = 0;
     wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
     float noticedX = 0, noticedZ = 0;
@@ -89,7 +89,10 @@ class VillageScene {
         // Select at most one listener while projecting the existing rows. A cast
         // never changes listeners if work or flight takes over mid-gesture.
         const Json none;
-        const auto &gesture = j.contains("gesture") ? j.at("gesture") : none;
+        // Both views append the summon after the villagers. Its validated
+        // lifetime can end before the last gesture leaves the publication.
+        const bool presentCast = !after.empty() && after.back().id == "summoned-guardian";
+        const auto &gesture = presentCast && j.contains("gesture") ? j.at("gesture") : none;
         workers(j, elapsed, h, window, !gesture.is_null(), before, after);
         const bool continuousActing = h.enabled && poseSpan(window, h.speed) > 0 && !h.hiring && !h.paused;
         const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && !gesture.is_null() &&
@@ -97,28 +100,30 @@ class VillageScene {
         const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
         const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
-        const auto *spirit = agricultural && !after.empty() && after.back().id == "summoned-guardian"
-                                 ? &after.back() : nullptr;
+        const auto *spirit = agricultural ? &after.back() : nullptr;
         // A neighbour can notice an arrival or a completed job, never the request.
         // Keep the point after the flecks expire so the head can settle naturally.
         auto neighbour = [](const WorldActor &a, float dx, float dz, float d) {
             return d > .64f && d < 25.f && dx*std::sin(a.yaw)+dz*std::cos(a.yaw) < 0;
         };
-        bool localLook = false;
+        const bool canNotice = elapsed >= nextGlance && elapsed >= noticedAt+3.5;
+        bool localLook = false, noticePublished = false;
         if (gesture.is_null() && !h.raid && !h.hiring && !h.paused && h.speed<5 &&
-            elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
+            (canNotice || (h.enabled && shownExchange >= 0)) && j.contains("village")) {
             for (const auto &row : j.at("village")) {
                 const auto &key = row.at(0).get_ref<const std::string &>();
                 if (key != "arrival" && key != "repair" && key != "bless") continue;
                 const double delay = row.at(3);
                 if (delay < 0 || delay >= .25) continue;
+                noticePublished = true;
+                if (!canNotice) break;
                 using namespace wild::acting;
                 const auto kind = key=="repair" ? Notice::repair :
                                   key=="bless" ? Notice::blessing : Notice::arrival;
                 const float x=row.at(1), z=row.at(2);
                 if (localLook && !preferNotice(kind,elapsed-delay,x,z,noticed,noticedAt,noticedX,noticedZ))
                     continue;
-                // Only a visible notice can interrupt an exchange or
+                // Only a visible notice can select an observer or
                 // reserve the cooldown. Skip candidates behind all workers.
                 if (std::none_of(after.begin(), after.end(), [&](const WorldActor &a) {
                         if (a.clip != "idle" || !worker(a)) return false;
@@ -146,21 +151,37 @@ class VillageScene {
         const auto rests = j.find("rests");
         // Yield an ongoing greeting once. An expired notice must not
         // restart the second half of an interrupted answer.
-        constexpr float settle = .22f;
-        const float noticeAge = float(elapsed - noticedAt);
-        const bool yielding = local && h.enabled && (localLook || noticeAge < settle || noticeAge < handoverEnd);
+        constexpr float settle = .22f, release = .16f;
+        const bool continuousPair = exchange == j.end() && shownExchange >= 0 && h.enabled &&
+                                    gesture.is_null() && !h.raid && !h.hiring && h.speed < 5 &&
+                                    window.previousShown && window.gap >= 0 && window.gap <= .25 &&
+                                    (!h.paused || window.gap == 0);
+        // A distant marker also cancels the exchange at its source. Settle
+        // the pair without reserving an observer or a village cooldown.
+        if (!continuousPair) quietAt = -1;
+        if (!local && noticePublished && continuousPair && quietAt < 0 && elapsed - shownExchange < 2.1)
+            quietAt = elapsed;
+        const bool quiet = quietAt >= 0 && !local;
+        const float noticeAge = float(elapsed - (quiet ? quietAt : noticedAt));
+        if (quiet) handoverEnd = release;
+        const bool yielding = quiet ? noticeAge < release :
+            local && h.enabled && (localLook || noticeAge < settle || noticeAge < handoverEnd);
         // A paused republication can retain an already projected pair, never start one.
         const bool eligible = exchange != j.end() && gesture.is_null() && !h.raid &&
                               !h.hiring && h.speed < 5 &&
                               (!h.paused || (shownExchange >= 0 && window.previousShown && window.gap == 0));
-        const double exchangeStart = eligible ? exchange->at("at").get<double>() : -1;
+        // Release only the displayed pair, inside the existing handover.
+        const bool interrupted = yielding && continuousPair &&
+            (quietAt >= 0 ? elapsed - quietAt < release :
+             shownExchange < noticedAt && noticedAt - shownExchange < 2.1);
+        const double exchangeStart = interrupted ? shownExchange : eligible ? exchange->at("at").get<double>() : -1;
         const bool candidate = eligible && (local ? yielding && exchangeStart < noticedAt : exchangeStart > noticedAt);
-        const auto *from = candidate ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
-        const auto *to = candidate ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
+        const auto *from = interrupted ? &shownSpeaker : candidate ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
+        const auto *to = interrupted ? &shownListener : candidate ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
         // A timestamp alone cannot identify a pair or the direction of a reply.
         // On a notice, only ease out a greeting the player has already seen.
-        const bool samePair = candidate && shownExchange >= 0 && exchangeStart == shownExchange &&
-                              shownSpeaker == *from && shownListener == *to;
+        const bool samePair = interrupted || (candidate && shownExchange >= 0 && exchangeStart == shownExchange &&
+                                              shownSpeaker == *from && shownListener == *to);
         const bool social = samePair || (candidate && !h.paused && !local);
         shownExchange = -1;
         const size_t absent = observerIndex;
@@ -216,11 +237,14 @@ class VillageScene {
             }
         }
         const bool acting = h.enabled && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
-        constexpr float release = .16f;
         if (localLook) {
             const bool third = yielding && samePair && speaker < after.size() && listener < after.size() &&
                                speaker != listener && speaker != observerIndex && listener != observerIndex;
-            handoverEnd = third ? noticeAge + release : 0.f;
+            // A visible notice may arrive halfway through a quiet release.
+            // Keep its original cutoff and never turn back to the speaker.
+            handoverEnd = interrupted && quietAt >= 0 ? float(quietAt + release - noticedAt) :
+                          third ? noticeAge + release : 0.f;
+            quietAt = -1;
         }
         if (localLook && observerIndex<after.size()) {
             const auto &p=after[observerIndex];
@@ -240,7 +264,7 @@ class VillageScene {
         }
         // A third neighbour takes over only once both speakers have relaxed.
         // Fit the response inside the original notice and keep two active faces at most.
-        const bool stagger = local && h.enabled && handoverEnd > 0;
+        const bool stagger = quiet || (local && h.enabled && handoverEnd > 0);
         const float responseAge = stagger ? (noticeAge-handoverEnd)*(1.1f/(1.1f-handoverEnd)) : noticeAge;
         if (observerIndex >= after.size()) observer.clear();
         else if (local && responseAge >= 0) {
@@ -258,7 +282,7 @@ class VillageScene {
                 shownListener = b.id;
             }
             shownExchange = exchangeStart;
-            const double cutoff = noticedAt + (stagger ? handoverEnd-release : 0.f);
+            const double cutoff = quiet ? quietAt : noticedAt + (stagger ? handoverEnd-release : 0.f);
             const float t = float((yielding ? cutoff : elapsed)-exchangeStart);
             // Keep the new target as the endpoint. Save only the channels
             // the greeting can write, never copy either actor or its bones.
@@ -273,7 +297,8 @@ class VillageScene {
                     endB[n]=b.*channels[n];
                 }
             }
-            const float familiarity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
+            if (!interrupted) shownAffinity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
+            const float familiarity = shownAffinity;
             lookAt(a, b.x, b.z, t, .055f);
             const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
             // Fit even a hesitant reply inside the reserved 2.1 seconds.

@@ -30,7 +30,7 @@ struct HudActions {
         int n = id == 17 ? 0 : id == 13 ? 1 : id == 14 ? 2 : id == 21 ? 3 : -1;
         if (n < 0)
             return {0, 0, 0, 0};
-        float aw = portrait ? std::clamp(W * .20f, 60.f, 82.f) : std::clamp(W * .15f, 96.f, 128.f);
+        float aw = portrait ? std::clamp(W * .20f, 60.f, 82.f) : std::clamp(W * .138f, 96.f, 128.f);
         float ah = portrait ? aw / .715f : aw / 2.17f;
         const float gap = 4;
         // Fit between the menu and the playback row when vertical space is tight.

@@ -508,10 +508,10 @@ struct WildMenu {
             out.push_back({id, label, sprite, x, y, ww, hh, kind, selected, enabled});
         };
         if (screen == "home" && compactHome) {
-            const float bh = std::min({72.f, w * .195f, h * .118f}), bw = bh * 4.05f;
+            const float bh = std::min({72.f, w * .195f, h * .109f}), bw = bh * 4.05f;
             add("new", tr("Juego nuevo", "New game"), cx - bw * .5f, h * .525f, bw, bh);
             add("continue", tr("Continuar", "Continue"), cx - bw * .5f, h * .525f + bh * 1.18f, bw, bh);
-            const float s = std::min({48.f, h * .12f, w * .16f});
+            const float s = std::min({48.f, h * .11f, w * .15f});
             add("language", tr("English", "Español"), w - s * 2.45f - 12.f, 12.f, s * 2.45f, s);
             add("audio", tr("Voz", "Voice"), 12.f, 12.f, s, s);
             return out;
@@ -545,7 +545,7 @@ struct WildMenu {
                 float x = (ndcx + 1.f) * w * .5f, y = (1.f - ndcy) * h * .5f;
                 // Preserve door alignment while keeping adjacent touch targets disjoint.
                 if (largeTouchTargets) y = h * (.29f + .124f * row++);
-                float sz = largeTouchTargets ? h * .118f : std::min(52.f, std::max(36.f, h * .069f));
+                float sz = largeTouchTargets ? h * .109f : std::min(52.f, std::max(36.f, h * .069f));
                 float bw = std::min(sz * 4.05f, w - x + sz * .5f - 10.f);
                 add(p.id,
                     english ? (std::string(p.id) == "continue"  ? "Continue"
@@ -566,7 +566,7 @@ struct WildMenu {
                     ph = panelHeight(h, margin), py = (h - ph) * .5f;
         const bool compact = screen == "exit" || screen == "continue" || screen == "help" ||
                              screen == "library" || screen == "options";
-        const float footH = std::min(52.f, compact ? std::max(40.f, ph * .115f) : ph * .115f),
+        const float footH = std::min(52.f, compact ? std::max(40.f, ph * .106f) : ph * .106f),
                     footY = py + ph * .93f - footH, gap = std::min(12.f, pw * .025f);
         auto footer = [&](bool next, const char *nextLabel) {
             float total = std::min(pw * .87f, footH * 9.f + gap);
@@ -746,7 +746,7 @@ struct WildMenu {
             const char *es[] = {"Cultivos", "Bastión", "Destrucción", "Cinemáticas"};
             const char *en[] = {"Crops", "Bastion", "Destruction", "Cinematics"};
             const float rw = pw * .88f, x = cx - rw * .5f, cw = (rw - gap) * .5f, y = py + ph * .19f;
-            const float fh = std::min(footH, ph * .096f), fy = py + ph * .93f - fh;
+            const float fh = std::min(footH, ph * .089f), fy = py + ph * .93f - fh;
             const float galleryY = fy - gap - fh;
             const float ch = (galleryY - y - 2 * gap) * .5f;
             for (int i = 0; i < 4; i++)

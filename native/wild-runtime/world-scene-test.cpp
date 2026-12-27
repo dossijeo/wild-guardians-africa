@@ -29,6 +29,45 @@ struct Recording {
     bool portrait() { calls += "P"; return true; }
     void endPortrait() { calls += "]"; }
 };
+void contactPages() {
+    using namespace wild::render;
+    wild::WorldScene scene{};
+    scene.viewForward[2] = 1;
+    std::vector<WorldInstance> rows;
+    for (float z : {0.f, 1.f, -5.f, 12.f, 225.5f, 226.f})
+        rows.push_back({0, 0, z, 1, 0, 0, 1, 0});
+    ContactRanges page;
+    page.fixed(rows);
+    auto compare = [&] {
+        std::vector<size_t> expected, actual;
+        visibleGroup(scene, "trees", rows, CropPulses({}), [&](size_t i, float) { expected.push_back(i); });
+        page.select(InstanceView(scene));
+        for (auto r : page.runs)
+            for (unsigned i = 0; i < r.count; ++i) actual.push_back(r.first + i);
+        check(actual == expected, "resident contacts match packed camera rows");
+    };
+    compare();
+    check(page.runs.size() == 2 && page.runs[1].first == 3 && page.runs[1].count == 2,
+          "coalesced resident rows, including radius zero");
+    scene.viewForward[2] = -1;
+    compare();
+    scene.eyeNight[0] = 300;
+    compare();
+    check(page.runs.empty(), "no remote contacts");
+    scene.eyeNight[0] = 0;
+    scene.viewForward[2] = 1;
+    compare();
+    page.fixed({});
+    page.select(InstanceView(scene));
+    check(page.runs.empty(), "new empty page invalidates the same view");
+    VisiblePage mutablePage;
+    mutablePage.ids = {2, 3, 5, 6, 7};
+    page.select(mutablePage);
+    check(page.runs.size() == 2 && page.runs[1].count == 3, "placement camera rows");
+    mutablePage.ids.resize(1);
+    page.select(mutablePage);
+    check(page.runs.size() == 1 && page.runs[0].count == 1, "shorter unchanged placement prefix");
+}
 void propPages() {
     const WorldProp first{1, 2, 3, 2, 0, .4f, 3}, last{7, 8, 9, 3, 0, .5f, 3};
     std::vector<WorldChunk> chunks(2);
@@ -329,6 +368,7 @@ void composition() {
 int main() {
     try {
         propPages();
+        contactPages();
         shadowPlan();
         composition();
         wild::WorldScene s{};

@@ -48,6 +48,7 @@ class PropPass {
         WGPURenderBundle bundle_ = nullptr;
         GeometrySelection selection_;
         render::VisiblePage visible;
+        render::ContactRanges contacts;
         Batch() = default;
         Batch(const Batch &) = delete;
         Batch &operator=(const Batch &) = delete;
@@ -345,7 +346,8 @@ class PropPass {
                 uint64_t storageBytes = std::max<uint64_t>(32, uint64_t(count) * 32);
                 batch.storageBytes_ = storageBytes;
                 batch.idBytes_ = std::max<uint64_t>(4, uint64_t(count) * 4);
-                batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage);
+                if (page) batch.contacts.fixed(compact_);
+                batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Vertex);
                 batch.ids_ = buffer(page ? batch.idBytes_ : 2 * batch.idBytes_, WGPUBufferUsage_Vertex);
 
                 if (!batch.instances_ || !batch.ids_)
@@ -492,7 +494,7 @@ class PropPass {
                 while (capacity < count)
                     capacity *= 2;
                 const uint64_t storageBytes = uint64_t(capacity) * 32, idBytes = uint64_t(capacity) * 4;
-                WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage);
+                WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Vertex);
                 WGPUBuffer id = resources::buffer(device_, 2 * idBytes, WGPUBufferUsage_Vertex);
                 WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr;
                 WGPUBindGroupEntry e{};
@@ -551,6 +553,7 @@ class PropPass {
         if (!grouped.select(scene, names, pulses, visible, [&](size_t first, const auto *rows, size_t count) {
                 wgpuQueueWriteBuffer(queue_, batch.instances_, first * sizeof(*rows), rows, count * sizeof(*rows));
             })) return false;
+        batch.contacts.select(visible);
         if (visible.changed)
             wgpuQueueWriteBuffer(queue_, batch.ids_, batch.idBytes_, visible.ids.data(),
                                  visible.ids.size() * sizeof(uint32_t));
@@ -610,6 +613,18 @@ class PropPass {
             if (page->bundle_ && !page->selection_.record(encoder, queue_, view))
                 return false;
         return !movingVisible_ || moving_->selection_.record(encoder, queue_, view);
+    }
+    // The contact pass precedes the meshes. Rebind the resident placement
+    // as vertex input. The moving cover has no contact rows.
+    void contacts(WGPURenderPassEncoder pass, const WorldScene &scene) {
+        const render::InstanceView view(scene);
+        for (auto &page : pages_) {
+            if (page->virtual_) page->contacts.select(view);
+            if (page->contacts.runs.empty()) continue;
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 0, page->instances_, 0, page->storageBytes_);
+            for (const auto &run : page->contacts.runs)
+                wgpuRenderPassEncoderDraw(pass, 6, run.count, 0, run.first);
+        }
     }
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp) {
         if (!device_ || !pass || !vp)

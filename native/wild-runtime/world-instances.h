@@ -70,20 +70,33 @@ class CropPulses {
     }
 };
 
+struct InstanceView {
+    sun::V3 eye, forward;
+    explicit InstanceView(const WorldScene &scene)
+        : eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]},
+          forward{scene.viewForward[0], scene.viewForward[1], scene.viewForward[2]} {}
+    template<class Row> bool visible(const Row &item) const {
+        const sun::V3 d{item.x - eye.x, item.y - eye.y, item.z - eye.z};
+        const float radius = std::max(.5f, item.radius);
+        return dot(d, forward) >= -radius && dot(d, d) <= (225 + radius) * (225 + radius);
+    }
+    bool same(const InstanceView &v) const {
+        return eye.x == v.eye.x && eye.y == v.eye.y && eye.z == v.eye.z &&
+               forward.x == v.forward.x && forward.y == v.forward.y && forward.z == v.forward.z;
+    }
+};
+
 // Both transient uploads and resident pages use this ordered walk. The
 // camera cut never removes a caster from the light's view.
 template <class Emit>
 void visibleGroup(const WorldScene &scene, const std::string &name,
                   const std::vector<WorldInstance> &rows, const CropPulses &pulses, Emit emit) {
-    const sun::V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
-    const sun::V3 forward{scene.viewForward[0], scene.viewForward[1], scene.viewForward[2]};
     if (rows.empty()) return;
+    const InstanceView view(scene);
     const bool crop = CropPulses::isCrop(name);
     for (size_t j = 0; j < rows.size(); ++j) {
         const auto &item = rows[j];
-        const sun::V3 d{item.x - eye.x, item.y - eye.y, item.z - eye.z};
-        const float radius = std::max(.5f, item.radius);
-        if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius)) continue;
+        if (!view.visible(item)) continue;
         emit(j, crop ? pulses.tag(item.x, item.z) : item.pad);
     }
 }
@@ -95,6 +108,42 @@ struct VisiblePage {
     std::vector<uint32_t> ids;
     std::vector<Range> ranges;
     bool changed = false;
+};
+
+// A resident page uses its original placement buffer for contact shadows.
+// Keep only culling bounds on fixed pages. Mutable pages already have the
+// ordered camera selection. The solar selection never enters this list.
+class ContactRanges {
+    struct Bounds { float x, y, z, radius; };
+    std::vector<Bounds> bounds;
+    InstanceView last{WorldScene{}};
+    bool valid = false;
+    void append(uint32_t row) {
+        if (!runs.empty() && runs.back().first + runs.back().count == row)
+            ++runs.back().count;
+        else
+            runs.push_back({row, 1});
+    }
+  public:
+    std::vector<VisiblePage::Range> runs;
+    void fixed(const std::vector<WorldInstance> &rows) {
+        valid = false;
+        bounds.clear();
+        bounds.reserve(rows.size());
+        for (const auto &row : rows) bounds.push_back({row.x, row.y, row.z, row.radius});
+    }
+    void select(const InstanceView &view) {
+        if (valid && view.same(last)) return;
+        last = view;
+        valid = true;
+        runs.clear();
+        for (uint32_t i = 0; i < bounds.size(); ++i)
+            if (view.visible(bounds[i])) append(i);
+    }
+    void select(const VisiblePage &page) {
+        runs.clear();
+        for (auto i : page.ids) append(i);
+    }
 };
 
 // One staging set per placement plan. prepareItems validates each row before

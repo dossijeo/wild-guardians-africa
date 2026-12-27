@@ -186,14 +186,23 @@ int main() {
         grow["gesture"]["at"] = 10.;
         sample(10.9);
         check(world.actors().size() == 4 && !world.actors()[1].lift, "Late publication replayed a glance");
-        grow["gesture"] = nullptr;
+        // A final published gesture can outlive its on-screen actor by
+        // one frame. Do not lose a one-shot arrival at that boundary.
+        grow["gesture"]["at"] = 11.8;
         grow["actors"][0][2] = "idle";
         grow["actors"][1][5] = -1.57;
+        grow["rests"] = {{"worker-1",{.09,-.04}}};
+        sample(13.99);
+        check(world.actors().size()==4 && !world.actors()[0].restTurn,"Rest preempted visible cast");
         grow["village"] = J::array({J::array({"arrival",2,4,0,.65})});
         sample(14);
+        const bool resumedAtExpiry=world.actors().size()==3 && world.actors()[0].restTurn==.09f;
+        grow["gesture"] = nullptr;
+        grow.erase("rests");
         grow.erase("village");
         sample(14.4);
         check(!world.actors()[0].lift && world.actors()[1].lift > 0, "Only a neighbour notices arrival");
+        check(resumedAtExpiry,"Expired cast blocked rest");
         grow["emotions"]={{"worker-2",{0,0,220,0}}};
         sample(14.42);
         check(world.actors()[1].smile<-.7f && world.actors()[1].lift>0,
@@ -956,6 +965,8 @@ int main() {
             const double start=1110.+20*lag;
             grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",start}};
             sample(start+.69);
+            // VillageContacts removes exchange as soon as the repair is published.
+            if (lag>0.) grow.erase("exchange");
             grow["village"]=J::array({J::array({"repair",6,4,lag,.65})});
             sample(start+.70);
             grow.erase("village");
@@ -990,6 +1001,26 @@ int main() {
                   "Paused exchange transferred to another pair");
             hud.paused=false;
         }
+
+        // A remote repair also removes the producer's exchange. Ease back
+        // without looking at it or blocking a visible notice that follows.
+        grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",1140.}};
+        sample(1140.68);
+        grow.erase("exchange");
+        grow["village"]=J::array({J::array({"repair",40,40,0.,.75})});
+        sample(1140.70);
+        check(world.actors()[0].glance>.5f && !world.actors()[2].lift,"Remote notice cut greeting");
+        sample(1140.78);
+        check(std::abs(world.actors()[0].glance-.28f)<.005f,"Distant marker restarted greeting");
+        pausePair(1140.78);
+        grow["village"]=J::array({J::array({"repair",6,4,0.,.75})});
+        sample(1140.82);
+        check(world.actors()[0].glance<.10f && !world.actors()[2].lift,"New notice restarted release");
+        grow.erase("village");
+        sample(1140.90);
+        check(!world.actors()[0].glance && !world.actors()[1].glance,"Remote release lingered");
+        sample(1141.22);
+        check(world.actors()[2].gazeY<-.24f,"Distant notice consumed cooldown");
 
         // Accessibility changes the amplitude, never who can see the summon.
         prefs.reduced=true;

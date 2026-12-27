@@ -832,8 +832,24 @@ async function night() {
       // cover. Static geometry is encoded in bundles, not in this pass.
       let ids = 0;
       const pass = GPURenderPassEncoder.prototype;
+      // Before any actors are loaded, a contact draw must reuse the placement
+      // storage. Validate offsets in instances, not vertex or byte indices.
+      let residentBytes = 0, contactRows = 0, contactDraws = 0;
+      const draw = pass.draw;
+      pass.draw = function(n, count = 1, first = 0, base = 0) {
+        if (n === 6 && residentBytes) {
+          if (first || !count || (base + count) * 32 > residentBytes)
+            throw Error('Contact range exceeds resident placement');
+          contactRows += count;
+          ++contactDraws;
+        }
+        return draw.apply(this, arguments);
+      };
+      restore.push(() => { pass.draw = draw; });
       const vertex = pass.setVertexBuffer, indirect = pass.drawIndexedIndirect;
       pass.setVertexBuffer = function(slot, buffer, offset = 0, size) {
+        if (slot === 0)
+          residentBytes = buffer && (buffer.usage & GPUBufferUsage.STORAGE) ? (size ?? buffer.size - offset) : 0;
         if (slot === 1 && buffer) {
           if (offset + (size ?? buffer.size - offset) > buffer.size) throw Error('Cover ID overflow');
           ids = buffer.size;
@@ -885,8 +901,11 @@ async function night() {
       GPUCommandEncoder.prototype.clearBuffer = oldClear;
       const terrain = {...selection};
       if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
+      residentBytes = contactRows = contactDraws = 0;
       landscape = await check(daytime, 1280, 720);
-      objectSelection = {indirect: selection.indirect - terrain.indirect,
+      if (objects && (!contactRows || contactRows > objects))
+        throw Error('Static prop contacts ' + JSON.stringify({contactRows, contactDraws, objects}));
+      objectSelection = {contactRows, contactDraws, indirect: selection.indirect - terrain.indirect,
                          coverBytes: selection.coverBytes,
                          moving: selection.moving - terrain.moving,
                          dispatches: selection.dispatches - terrain.dispatches,
@@ -895,7 +914,10 @@ async function night() {
         throw Error('Missing object selection ' + JSON.stringify(objectSelection));
       if (!objectSelection.moving) throw Error('Missing cover selection');
       const firstPass = {...selection};
+      residentBytes = contactRows = contactDraws = 0;
       await check(daytime, 1280, 720);
+      if (contactRows !== objectSelection.contactRows || contactDraws !== objectSelection.contactDraws)
+        throw Error('Unstable resident contacts');
       if (selection.moving - firstPass.moving !== objectSelection.moving ||
           selection.indirect !== firstPass.indirect ||
           selection.dispatches - firstPass.dispatches !== objectSelection.dispatches ||

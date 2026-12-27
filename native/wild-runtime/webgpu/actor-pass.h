@@ -94,8 +94,6 @@ class ActorPass {
     using Page = std::array<unsigned char, pageSize * stride>;
     Page staging_{};
     std::vector<WGPUBuffer> pages_;
-    WGPURenderPipeline contact_ = nullptr;
-    WGPUBindGroup empty_ = nullptr, contactCamera_ = nullptr;
     WGPUBuffer disks_ = nullptr;
     size_t diskCapacity_ = 0;
     WGPUDevice device_ = nullptr;
@@ -358,8 +356,8 @@ class ActorPass {
     ActorPass(ActorPass &&) = delete;
     ActorPass &operator=(ActorPass &&) = delete;
     ~ActorPass() { release(); }
-    bool init(WGPUDevice dev, WGPUTextureFormat fmt, const char *vs, const char *ps, const char *diskVS,
-              const char *diskPS, WGPUTextureView day, WGPUTextureView night, WGPUSampler sky,
+    bool init(WGPUDevice dev, WGPUTextureFormat fmt, const char *vs, const char *ps,
+              WGPUTextureView day, WGPUTextureView night, WGPUSampler sky,
               WGPUTextureView shadow, WGPUSampler shadowSampler, const char *speakingVS) {
         static_assert(sizeof(wild::actors::Pose) == 224 && sizeof(wild::actors::Material) == 48 &&
                           sizeof(wild::WorldScene) == 576,
@@ -408,23 +406,7 @@ class ActorPass {
         d.lodMaxClamp = 16;
         d.maxAnisotropy = 1;
         sampler_ = wgpuDeviceCreateSampler(dev, &d);
-        auto desc = wild::terrain::description(fmt == WGPUTextureFormat_BGRA8Unorm
-                                                   ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
-                                                   : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
-        wild::terrain::contacts(desc);
-        auto v = resources::shader(dev, diskVS), p = resources::shader(dev, diskPS);
-        if (v && p)
-            contact_ = createPipeline(dev, desc.info, v, "shadowVS", p, "shadowPS");
-        if (v)
-            wgpuShaderModuleRelease(v);
-        if (p)
-            wgpuShaderModuleRelease(p);
-        WGPUBindGroupEntry binding{};
-        binding.buffer = camera_;
-        binding.size = 64;
-        if (!camera_ || !scene_ || !sampler_ || !contact_ ||
-            !resources::group(dev, contact_, empty_, 0, nullptr, 0) ||
-            !resources::group(dev, contact_, contactCamera_, 1, &binding, 1)) {
+        if (!camera_ || !scene_ || !sampler_) {
             release();
             return false;
         }
@@ -647,9 +629,6 @@ class ActorPass {
                                      contacts.size() * sizeof(ActorContact));
         }
         if (!contacts.empty()) {
-            wgpuRenderPassEncoderSetPipeline(pass, contact_);
-            wgpuRenderPassEncoderSetBindGroup(pass, 0, empty_, 0, nullptr);
-            wgpuRenderPassEncoderSetBindGroup(pass, 1, contactCamera_, 0, nullptr);
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, disks_, 0, contacts.size() * sizeof(ActorContact));
             wgpuRenderPassEncoderDraw(pass, 6, contacts.size(), 0, 0);
         }
@@ -719,16 +698,8 @@ class ActorPass {
         pages_.clear();
         if (disks_)
             wgpuBufferRelease(disks_);
-        if (empty_)
-            wgpuBindGroupRelease(empty_);
-        if (contactCamera_)
-            wgpuBindGroupRelease(contactCamera_);
-        if (contact_)
-            wgpuRenderPipelineRelease(contact_);
         disks_ = nullptr;
         diskCapacity_ = 0;
-        contactCamera_ = empty_ = nullptr;
-        contact_ = nullptr;
         for (auto &m : models_)
             m.reset();
         if (sampler_)

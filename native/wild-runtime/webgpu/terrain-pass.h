@@ -19,6 +19,8 @@ class TerrainPass {
     WGPUDevice device_ = nullptr;
     WGPUQueue queue_ = nullptr;
     WGPUShaderModule vertex_ = nullptr, fragment_ = nullptr;
+    WGPURenderPipeline contact_ = nullptr;
+    WGPUBindGroup empty_ = nullptr, contactCamera_ = nullptr;
     WGPURenderPipeline pipeline_ = nullptr;
     WGPUTexture ground_ = nullptr, shadow_ = nullptr;
     WGPUTextureView groundView_ = nullptr, shadowView_ = nullptr;
@@ -232,6 +234,34 @@ class TerrainPass {
     bool select(WGPUCommandEncoder encoder, const geometry::View &view) {
         return selection_.record(encoder, queue_, view);
     }
+    // Ground contacts use the view already written by terrain, including
+    // frames in which no actor package has been installed yet.
+    bool initContacts(WGPUTextureFormat fmt, const char *diskVS, const char *diskPS) {
+        const auto dev = device_;
+        auto desc = wild::terrain::description(fmt == WGPUTextureFormat_BGRA8Unorm
+                                                   ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
+                                                   : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+        wild::terrain::contacts(desc);
+        auto v = resources::shader(dev, diskVS), p = resources::shader(dev, diskPS);
+        if (v && p)
+            contact_ = createPipeline(dev, desc.info, v, "shadowVS", p, "shadowPS");
+        if (v)
+            wgpuShaderModuleRelease(v);
+        if (p)
+            wgpuShaderModuleRelease(p);
+        WGPUBindGroupEntry binding{};
+        binding.buffer = camera_;
+        binding.size = 64;
+        if (!contact_ ||
+            !resources::group(dev, contact_, empty_, 0, nullptr, 0) ||
+            !resources::group(dev, contact_, contactCamera_, 1, &binding, 1)) return false;
+        return true;
+    }
+    void bindContacts(WGPURenderPassEncoder pass) const {
+        wgpuRenderPassEncoderSetPipeline(pass, contact_);
+        wgpuRenderPassEncoderSetBindGroup(pass, 0, empty_, 0, nullptr);
+        wgpuRenderPassEncoderSetBindGroup(pass, 1, contactCamera_, 0, nullptr);
+    }
     // Submit the enclosing encoder before the next encode: uniform buffers are reused.
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp) {
         if (!device_ || !pass || !vp)
@@ -251,6 +281,14 @@ class TerrainPass {
         return true;
     }
     void release() noexcept {
+        if (empty_)
+            wgpuBindGroupRelease(empty_);
+        if (contactCamera_)
+            wgpuBindGroupRelease(contactCamera_);
+        if (contact_)
+            wgpuRenderPipelineRelease(contact_);
+        contactCamera_ = empty_ = nullptr;
+        contact_ = nullptr;
         if (bundle_) wgpuRenderBundleRelease(bundle_);
         bundle_ = nullptr;
         selection_.release();

@@ -369,7 +369,7 @@ static void sharedButtons() {
             menu.resize(w, h);
             const auto start = control(menu, "new");
             const auto resume = control(menu, "continue");
-            check(std::abs(start.h / h - .118f) < .001f, "shared button proportion");
+            check(std::abs(start.h / h - .109f) < .001f, "shared button proportion");
             check(std::abs(resume.y - start.y) >= start.h, "home targets separate");
             touch(menu, "new", w, h);
             check(compact ? menu.action == "new" : menu.screen == "biome", "new game responds at physical center");
@@ -380,7 +380,61 @@ static void sharedButtons() {
     }
 }
 
+static void landscapeLibraryAndSaves() {
+    for (auto dimensions : {std::pair{960, 540}, {1280, 720}, {2424, 1080}}) {
+        const int w = dimensions.first, h = dimensions.second;
+        for (bool english : {false, true}) {
+            WildMenu menu;
+            menu.english = english;
+            menu.resize(w, h);
+            auto select = [&](const char *id) {
+                menu.action.clear();
+                touch(menu, id, w, h);
+            };
+            select("library");
+            check(menu.screen == "library" && menu.action == "retry", "refresh library on tap");
+            for (const char *id : {"crops", "walls", "destruction"}) {
+                select(id);
+                check(menu.action == id, "tap laboratory");
+            }
+            select("credits");
+            check(menu.screen == "credits", "tap credits");
+            for (const char *id : {"ga", "banga", "bangaAuthors"}) {
+                select(id);
+                check(menu.action == id, "tap license document");
+            }
+            select("back");
+            select("gallery-biomes");
+            check(menu.screen == "library-biome", "tap biome gallery");
+            select("back");
+            select("gallery-cultures");
+            check(menu.screen == "library-culture", "tap culture gallery");
+            select("back");
+            select("cinema");
+            select("act-1");
+            check(menu.action.empty(), "tap locked act");
+            menu.unlocked = 10;
+            select("page");
+            select("act-10");
+            check(menu.action == "act-10", "tap unlocked act on second page");
+            menu.show("home", "new");
+            select("continue");
+            check(menu.screen == "continue" && menu.action == "retry", "refresh slots on tap");
+            select("import");
+            check(menu.action == "import", "tap import with no saves");
+            menu.slots = {{"test", 51, 2, 1, 180}};
+            menu.show("continue", "load-test");
+            select("load-test");
+            check(menu.action == "load" && menu.slotId == "test", "tap saved campaign");
+            select("delete-test");
+            select("back");
+            check(menu.screen == "continue" && menu.action.empty(), "cancel deletion by touch");
+        }
+    }
+}
+
 int main() {
+    landscapeLibraryAndSaves();
     sharedButtons();
     originalInteractions();
     menuFlows();

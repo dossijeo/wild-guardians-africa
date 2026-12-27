@@ -30,6 +30,7 @@ class BeastLinks {
         float phase = 0;
         Inclination head{}, chest{};
         float settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
+        bool step = false;
     };
     struct Slot {
         uint64_t id = 0;
@@ -131,7 +132,8 @@ class BeastLinks {
         key.heading = s.last.heading + (1-w)*s.turn;
         s.from = key;
     }
-    bool observe(Slot &s, const WorldActor &actor, double now) noexcept {
+    template <class Frame>
+    bool observe(Slot &s, const WorldActor &actor, double now, const Frame &frame, double ground) noexcept {
         const Clip clip = identify(actor.clip);
         const auto kind = species(actor.model);
         if (!kind || clip == Clip::none) {
@@ -182,6 +184,21 @@ class BeastLinks {
             if (kind == 3) {
                 const double t = std::clamp((age - .25 - .013 * (s.id % 13)) / .58, 0., 1.);
                 key.settle = float(t);
+                // Choose one step for the whole stop. A half-lift on a
+                // slope drags the sole, so keep the old adjustment there.
+                if (t > 0 && t < 1) {
+                    if (s.last.settle > 0) {
+                        key.step = s.last.step;
+                    } else {
+                        try {
+                            const double x = frame.heightAt(actor.x + .25f, actor.z) - ground;
+                            const double z = frame.heightAt(actor.x, actor.z + .25f) - ground;
+                            key.step = x*x + z*z <= .00625*.00625;
+                        } catch (...) {
+                            // Optional samples can fall outside the visible tile.
+                        }
+                    }
+                }
             }
             const double lag = kind == 2 ? .09 : kind >= 4 ? .19 : .14;
             const auto glance = watch(actor.model, s.id, age - lag);
@@ -375,6 +392,7 @@ class BeastLinks {
             // The reference has raised arms. Borrow only the hip-to-hoof chains.
             constexpr std::string_view legs[]{"LeftUpLeg",  "LeftLeg",  "LeftFoot",
                                               "RightUpLeg", "RightLeg", "RightFoot"};
+            size_t leg[6];
             for (unsigned n = 0; n < 6; n++) {
                 auto it = std::find(asset.jointNames.begin(), asset.jointNames.end(), legs[n]);
                 if (it == asset.jointNames.end())
@@ -385,9 +403,38 @@ class BeastLinks {
                     k += nodes[j].bone;
                 if (!nodes[node].bone || k >= asset.rest.size())
                     return false;
-                float t = std::clamp((key.settle - (n >= 3 ? .39f : 0.f)) / .61f, 0.f, 1.f);
-                if (!mix(out[k], neutral[k], .84 * t * t * (3 - 2 * t)))
-                    return false;
+                leg[n] = k;
+            }
+            // The right hoof starts higher. Move it first, then transfer
+            // weight before advancing the left hoof. Preserve the final pose.
+            for (unsigned side : {3u, 0u}) {
+                const float t = std::clamp((key.settle - (side ? 0.f : .42f)) / .58f, 0.f, 1.f);
+                const float f = side ? std::min(1.f, 1.3f * t) : std::max(0.f, 1.f - 1.3f * (1.f - t));
+                const float base = std::clamp((key.settle - (side ? .39f : 0.f)) / .61f, 0.f, 1.f);
+                const float travel = key.step ? f : base;
+                for (unsigned j = side; j < side + 3; ++j) {
+                    const auto k = leg[j];
+                    if (!mix(out[k], neutral[k], .84 * travel * travel * (3 - 2 * travel)))
+                        return false;
+                }
+                if (!key.step || t <= 0 || t >= 1) continue;
+                // Lift the swinging hoof by bending at the knee. Cancel
+                // each local X rotation in the child to keep the sole level.
+                const double peak = 4. * t * (1. - t);
+                const double half = (side ? .286 * (1.3 - .6*t) : .075) * peak;
+                const double c = std::cos(half), s = std::sin(half);
+                auto bend = [c](motion::Transform &joint, double x, bool parent) {
+                    auto &v = joint.v;
+                    const double a = v[3], b = v[4], d = v[5], w = v[6];
+                    v[3] = a*c + w*x;
+                    v[4] = b*c + (parent ? -d : d)*x;
+                    v[5] = d*c + (parent ? b : -b)*x;
+                    v[6] = w*c - a*x;
+                };
+                bend(out[leg[side]], -s, false);
+                bend(out[leg[side+1]], s, true);
+                bend(out[leg[side+1]], s, false);
+                bend(out[leg[side+2]], -s, true);
             }
         }
         if (key.clip == Clip::walk && asset.species == "lion") {
@@ -661,7 +708,7 @@ class BeastLinks {
                 if (!s.id && !free)
                     free = &s;
             }
-            if (!free || !observe(*free, actor, now))
+            if (!free || !observe(*free, actor, now, frame, input->origin(i)[1]))
                 continue;
             source[i] = &actor;
             active[i] = free;
