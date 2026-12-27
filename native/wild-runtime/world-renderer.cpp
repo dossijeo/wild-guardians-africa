@@ -262,7 +262,7 @@ struct ActorGpu {
     SDL_GPUDevice *gpu;
     Uint64 lastSeen = 0;
     ActorPackage data;
-    wild::acting::CratePoses poses;
+    wild::acting::WorkerPoses poses;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
     std::vector<ActorGpuImage> images;
     int lashSkin = -1, lashLids = -1;
@@ -2301,6 +2301,13 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                 return false;
             }
         }
+    }
+    for (auto &worker : impl->worldActors) {
+        if (worker.clip != "plant" || !worker.load.field || worker.time >= wild::acting::SeedBed::end)
+            continue;
+        const auto model = impl->actorAssets.find(worker.model);
+        if (model != impl->actorAssets.end())
+            model->second->poses.project(worker, impl->worldItems);
     }
     impl->guide.bones.clear();
     if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {

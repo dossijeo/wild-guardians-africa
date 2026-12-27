@@ -1,4 +1,5 @@
 #pragma once
+#include "worker-hoe-phase.h"
 #include "acting-beat.h"
 #include "world-frame.h"
 #include <string_view>
@@ -175,13 +176,18 @@ inline bool fieldTask(const WorldActor &p) noexcept {
     return worker(p) && (p.clip == "plant" || p.clip == "water" || p.clip == "harvest" || p.clip == "Dig");
 }
 
+// Contact frames in the 30 Hz Dig palette. The final interval includes the loop seam.
+inline float hoePhase(float time) noexcept {
+    unsigned stroke;
+    return hoePhaseAtFrame(time * 30.f, stroke);
+}
 inline float workEffort(const WorldActor &p) noexcept {
     if (p.load.field) {
         const float t=p.time;
-        // The blade tops out near 1.0, hits at 1.57 and settles at 1.67.
-        if (p.clip=="Dig")
-            return std::max(.43f*beat(t,.16f,.74f,.85f,1.21f),
-                            beat(t,1.19f,1.51f,1.59f,2.06f));
+        if (p.clip=="Dig") {
+            const float u=hoePhase(t);
+            return 1.f-beat(u,.085f,.49f,.65f,.985f);
+        }
         if (p.clip=="harvest") {
             if (p.load.pickup) return beat(t,.65f,2.55f,3.04f,3.60f);
             return std::max(beat(t,.76f,1.46f,1.59f,1.92f),
@@ -218,9 +224,9 @@ inline void followWork(WorldActor &p, float effort) noexcept {
         p.gazeY=-focus*(.78f*tip+.65f*stream+.46f*level);
         p.smile=.15f*stream-.105f*tip-.08f*level;
     } else if (p.clip=="Dig") {
-        const float aim=beat(look,.34f,1.13f,1.65f,2.13f);
-        p.gazeY=-focus*aim;
-        p.gazeX=-.075f*aim;
+        const float release=beat(hoePhase(t),.1f,.42f,.52f,.86f);
+        p.gazeY=-focus*(.92f-.31f*release);
+        p.gazeX=.32f-.23f*release;
     } else if (p.clip=="harvest") {
         const float pull=p.load.pickup?effort:beat(look,.43f,1.15f,1.59f,2.36f);
         p.gazeY=-focus*pull;

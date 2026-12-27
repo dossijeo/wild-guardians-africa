@@ -69,6 +69,7 @@ class PlacementPlan {
     }
 
   public:
+    const std::vector<WorldItem> &items() const noexcept { return items_; }
     unsigned count = 0;
     float lamps[48]{};
     std::vector<PlacementPage> pages;

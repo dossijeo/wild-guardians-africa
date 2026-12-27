@@ -202,7 +202,7 @@ class ActorPass {
         const auto &p = d.pose;
         if (!std::isfinite(p.timing[2]) || !std::isfinite(p.timing[3]) || !std::isfinite(p.mouth))
             return false;
-        const uint64_t index = p.offsets[2] ? p.offsets[3] : m.maxJoint;
+        const uint64_t index = p.offsets[2] == 1u ? p.offsets[3] : m.maxJoint;
         auto fits = [&](uint32_t base) { return (uint64_t(base) + index * 4 + 4) * 4 <= floats; };
         if (!fits(p.offsets[0]) || !fits(p.offsets[1]) ||
             (p.timing[2] > 0 && (!fits(p.offsets2[0]) || !fits(p.offsets2[1]))))

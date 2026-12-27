@@ -457,12 +457,16 @@ int main() {
             partialStep(now+.1,.57,1);
             check(p[0].gazeX<-.15f && p[0].gazeY<-.18f && !p[0].mouth,"Lost pour");
             row[2]="Dig";
-            partialStep(now+.15,1.0,1);
+            partialStep(now+.15,1.40,1);
             const auto wind=p[0].mouth;
             partialStep(now+.20,1.57,1);
             check(p[0].mouth>wind+.06f && p[0].gazeY<-.2f,"Hoe contact");
-            partialStep(now+.25,2.2,1);
-            check(!p[0].mouth && !p[0].gazeY,"Hoe did not settle");
+            for (int strike : {6,20,34,47,61}) {
+                partialStep(now+.21+.001*strike,strike/30.,1);
+                check(p[0].mouth>wind+.06f && p[0].gazeX>.2f,"Missed pull");
+            }
+            partialStep(now+.28,2.07,1);
+            check(p[0].mouth>.04f && p[0].gazeY<0,"Lost final pull");
             row[2]="harvest";
             partialStep(now+.30,1.58,1);
             check(p[0].mouth>.1f && p[0].smile<-.12f,"Missing harvest pull");

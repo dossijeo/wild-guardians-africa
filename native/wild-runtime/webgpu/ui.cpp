@@ -470,7 +470,7 @@ struct Screen {
                                               actors.encode(
                                                   encoder, *scene, vp,
                                                   [&](float x, float z) { return heightAt(x, z); },
-                                                  guideViewport.w > 0, guideTime) &&
+                                                  current.items(), guideViewport.w > 0, guideTime) &&
                                               (!waterReady || water.encode(encoder, *scene, vp)) &&
                                               (!defense.count() || defense.encode(encoder, *scene, vp)) &&
                                               vortex.encode(encoder, vortexActor(), vp, float(w), float(h)) &&

@@ -18,7 +18,7 @@ namespace wild::webgpu {
 class ActorScene {
     struct Model {
         ActorPackage package;
-        wild::acting::CratePoses poses;
+        wild::acting::WorkerPoses poses;
         int lashSkin = -1, lashLids = -1;
     };
     static constexpr size_t capacity = std::size(actorNames);
@@ -108,7 +108,8 @@ class ActorScene {
         }
         return draws_.size() > worldCount_;
     }
-    template <class Height> bool buildDraws(Height heightAt) {
+    WorldActor planting_;
+    template <class Height> bool buildDraws(Height heightAt, const std::vector<WorldItem> &items) {
         draws_.clear();
         contacts_.clear();
         bones_.clear();
@@ -129,8 +130,14 @@ class ActorScene {
             // palette capacity). Never substitute an unsampled clip.
             if (!row)
                 continue;
-            const auto &actor = *row;
             const auto &m = *models_[id];
+            if (row->clip == "plant" && row->load.field && row->time < wild::acting::SeedBed::end) {
+                // Keep the published row for the next transition. Reuse this copy for each draw.
+                planting_ = *row;
+                m.poses.project(planting_, items);
+                row = &planting_;
+            }
+            const auto &actor = *row;
             wild::actors::Sample sample{};
             if (!wild::actors::sample(m.package, actor, sample, &m.poses)) {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
@@ -314,9 +321,9 @@ class ActorScene {
     }
     template <class Height>
     bool encode(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp,
-                Height heightAt, bool showGuide, float seconds) {
+                Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds) {
         if (dirty_) {
-            if (!buildDraws(heightAt))
+            if (!buildDraws(heightAt, items))
                 return false;
             worldCount_ = draws_.size();
             worldBones_ = bones_.size();

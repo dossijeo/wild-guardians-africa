@@ -1054,15 +1054,27 @@ async function night() {
     // Keep the worker, camera and lighting fixed. These poses only reach the renderer.
     const farmer = moved.actors.find(a => Array.isArray(a) && a[0].startsWith('worker-'));
     if (!farmer) throw Error('Missing hired worker row');
-    function preview(clip, time, label) {
+    function preview(clip, time, label, placed = moved.placed) {
       const row = farmer.slice();
       row[2] = clip;
       row[6] = time;
-      return subject({...moved, actors:[row]}, label);
+      return subject({...moved, placed, actors:[row]}, label);
     }
     const ready = await preview('idle', 0, 'tool-ready');
     const dig = await preview('Dig', 0, 'tool-dig');
     const swing = await preview('Dig', 1.15, 'tool-swing');
+    // The aligned sprout is local to this presentation probe. Ambiguous
+    // targets must retain the ordinary pose even while the bank is resident.
+    const sprout = {alive:true,species:'maiz',growth:0,
+      x:farmer[3]+.94*Math.sin(farmer[5]), z:farmer[4]+.94*Math.cos(farmer[5])};
+    const field = {...moved.placed, plants:[sprout]};
+    const strike = await preview('plant', .30, 'tool-strike', field);
+    const release = await preview('plant', .61, 'tool-release', field);
+    const uncertain = await preview('plant', .30, 'tool-ambiguous', {...field, plants:[sprout,sprout]});
+    if (strike.meshes !== ready.meshes+4 || release.meshes !== ready.meshes ||
+        uncertain.meshes !== ready.meshes || strike.with === release.with)
+      throw Error('Wrong hoe selection during planting '+JSON.stringify(
+        [ready.meshes,strike.meshes,release.meshes,uncertain.meshes]));
     const reach = await preview('plant', 3.8, 'tool-reach');
     const water = await preview('water', 0, 'tool-water');
     const pour = await preview('water', .96, 'tool-pour');
@@ -1116,7 +1128,7 @@ async function night() {
       placement,
       live: {before, dawn, cropsOff, hidden, full},
       impact,
-      actors: {beast, workerView, hoeDraws:dig.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
+      actors: {beast, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],
@@ -1158,7 +1170,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

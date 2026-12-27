@@ -23,7 +23,6 @@ struct CratePoses {
     unsigned passingOffset(bool leftFree) const noexcept {
         return rise + (riseSteps + 1) * loaded + (releaseSteps + 1 + unsigned(leftFree)) * skeleton;
     }
-    size_t canMesh = SIZE_MAX;
     bool canReady = false;
     unsigned canOffset(unsigned frame) const noexcept {
         return passingOffset(true) + (1 + frame - canStart) * skeleton;

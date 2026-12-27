@@ -151,6 +151,7 @@ static void profile(const fs::path &directory, const std::string &model) {
   // The hand's alternate joints are selected only for an actual watering
   // pose or the late field-Plant reach. Do not select them for all meshes.
   require(prepared.poses.canReady, model + ": watering preparation missing");
+  require(prepared.poses.hoeReady && prepared.poses.seed.start, model + ": hoe setup missing");
   const auto *water = actorClip(asset, model, "Water");
   const auto *plant = actorClip(asset, model, "Plant");
   require(water && plant && plant->times.size() > 101 &&
@@ -197,10 +198,36 @@ static void profile(const fs::path &directory, const std::string &model) {
   actor.step = {};
   actor.load = {};
   actor.recoveryExit = 0;
+  actor.clip = "plant";
+  actor.load.field = true;
+  actor.x = actor.z = actor.yaw = 0;
+  actor.y = .025f;
+  const std::vector<WorldItem> sprouts{{"crop:maiz:1",0,.012f,.94f}};
+  for (float time : {.0f,.30f,.59f,.60f,.80f,.99f,1.f}) {
+    auto row = actor;
+    row.time = time;
+    prepared.poses.project(row, sprouts);
+    const bool blade = time < .60f;
+    require(row.load.furrow == (time < 1.f) && (row.clip == "Dig") == blade &&
+            wild::actors::sample(asset,row,sample,&prepared.poses) &&
+            sample.shift == (time < 1.f ? 5u : 0u),model+": planting handoff");
+    size_t pieces=0, hands=0;
+    for(const auto &m:asset.meshes) {
+      Pose pose{}; Material material{};
+      if(!uniforms(asset,row,sample,m,pose,material,prepared.lashSkin,prepared.lashLids)) continue;
+      if(!m.rigged) ++pieces;
+      if(pose.lookJoints[3]==31u) {
+        ++hands;
+        require(m.rigged && pose.offsets[2]==sample.shift, model+": wrong hand indices");
+      } else require(pose.lookJoints[3]==1023u,model+": ordinary skeleton lost precision");
+    }
+    require(hands==1 && pieces==(blade?4u:0u),model+": wrong planting tool visibility");
+  }
+  actor.load = {};
   actor.clip = "Water";
   actor.time = 0;
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              sample.clip == water && sample.canGrip &&
+              sample.clip == water && sample.shift == 10 &&
               sample.lowerA == water->baseFloat4 &&
               sample.lowerB ==
                   water->baseFloat4 +
@@ -211,7 +238,7 @@ static void profile(const fs::path &directory, const std::string &model) {
   actor.clip = "Plant";
   actor.time = float((plant->times[100] + plant->times[101]) * .5);
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              !sample.canGrip &&
+              sample.shift == 0 &&
               sample.lowerA == prepared.poses.offset(*plant, 0, 100),
           model + ": ordinary planting changed");
   selectedHand(sample, false);
@@ -219,7 +246,7 @@ static void profile(const fs::path &directory, const std::string &model) {
           model + ": watering accessory during ordinary Plant");
   actor.load.field = true;
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              sample.canGrip &&
+              sample.shift == 10 &&
               sample.lowerA == prepared.poses.canOffset(100) &&
               sample.lowerB == prepared.poses.canOffset(101),
           model + ": field watering reach offsets");
@@ -228,12 +255,12 @@ static void profile(const fs::path &directory, const std::string &model) {
           model + ": watering accessory prematurely visible during Plant");
   actor.time = float(plant->duration);
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              sample.canGrip && sample.lowerB == prepared.poses.canOffset(114) &&
+              sample.shift == 10 && sample.lowerB == prepared.poses.canOffset(114) &&
               sample.fraction > .9999f,
           model + ": field planting wrapped before watering");
   actor.time = float((plant->times[94] + plant->times[95]) * .5);
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              !sample.canGrip &&
+              sample.shift == 0 &&
               sample.lowerA == prepared.poses.offset(*plant, 0, 94),
           model + ": early Plant reach started too soon");
   selectedHand(sample, false);
@@ -241,7 +268,7 @@ static void profile(const fs::path &directory, const std::string &model) {
   actor.time = 0;
   actor.load = {};
   require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
-              !sample.canGrip,
+              sample.shift == 0,
           model + ": watering grip survived idle");
   selectedHand(sample, false);
   require(accessoryCount(sample) == 0,

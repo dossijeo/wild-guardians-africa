@@ -9,7 +9,7 @@
 #include "worker-stride.h"
 #include "older-rest.h"
 #include "worker-step.h"
-#include "worker-tools.h"
+#include "worker-seed.h"
 #include "actor-sample.h"
 #include "older-lids.h"
 #include <chrono>
@@ -444,7 +444,7 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     std::vector<float> strideRows;
     check(stride::prepare(model, data, source, strideRows), "No stride allocation");
     const auto *prior = strideRows.data();
-    CratePoses shared;
+    WorkerPoses shared;
     check(shared.build(model, data, source, strideRows) && prior == strideRows.data() &&
               shared.rest == poses.rest && shared.stepReady, "Shared stride packing failed");
     WorldActor worker{};
@@ -544,9 +544,53 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
     auto vertices = source.vertices.slices;
     watering::Binding fingers;
     check(waterElbow(model,data,source,rightWater,fingers),"Missing water grip");
-    const auto &raw = vertices.at(fingers.index);
+    auto raw = vertices.at(fingers.index);
+    const auto &body = data.meshes[fingers.index];
+    const auto &profile=*std::find_if(std::begin(grip::fits),std::end(grip::fits),
+                                      [&](const auto &v){return v.model==model;});
+    std::vector<uint8_t> corrected(raw.data,raw.data+raw.length);
+    int cuffs=0;
+    for(size_t j=0;j<raw.length;j+=60){
+        auto v=corrected.data()+j;
+        watering::sleeveWeights(v,body,profile);
+        uint16_t ids[4];
+        float prev[4],now[4];
+        std::memcpy(ids,v+32,8);
+        std::memcpy(prev,raw.data+j+40,16);
+        std::memcpy(now,v+40,16);
+        float sum=0;
+        for(int lane=0;lane<4;lane++){
+            float change=now[lane]-prev[lane];
+            const unsigned id=ids[lane];
+            check(!change || (change<0 ? id==18 || id==23 : id==10 || id==15),
+                  "Cuff changed unrelated weight");
+            sum+=change;
+            if(change<0)++cuffs;
+            check(now[lane]>=0,"Negative weight");
+        }
+        check(std::abs(sum)<1.e-6f,"Cuff lost influence");
+        for(int side:{0,1}){
+            int fore=10+side*5;
+            float influence=0,leg=0;
+            for(int lane=0;lane<4;lane++){
+                if(ids[lane]==fore)influence+=prev[lane];
+                if(ids[lane]==fore+8)leg+=now[lane];
+            }
+            if(influence>0 && leg>0){
+                grip::V p;
+                std::memcpy(&p,v,12);
+                const auto &arm=side?profile.right:profile.left;
+                auto d=arm.wrist-arm.elbow;
+                auto q=grip::point(body.bind.data(),p)-arm.elbow;
+                q=q-d*std::clamp(grip::dot(q,d)/grip::dot(d,d),0.f,1.f);
+                check(grip::dot(q,q)>.055f*.055f,"Thigh still drives forearm");
+            }
+        }
+    }
+    check(cuffs>0,"No sleeve correction");
+    raw.data=corrected.data();
     check(raw.length == fingers.bytes.size(), "Hand mesh grew");
-    size_t curled = 0;
+    size_t curled = 0, leftCurled = 0;
     for (size_t j=0; j<raw.length; j+=60) {
         const auto *a = raw.data+j, *b = fingers.bytes.data()+j;
         check(!std::memcmp(a,b,32) && !std::memcmp(a+56,b+56,4), "Water modified geometry");
@@ -561,15 +605,146 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             unsigned normal=y&1023u, alt=y>>10;
             check(x<28 && normal<28 && alt<28 && v>=0, "Invalid joint");
             if (normal!=alt) {
-                check((normal==16 || normal==17) && (alt==16 || alt==17), "Changed unrelated joint");
+                check(((normal==16 || normal==17) && (alt==16 || alt==17)) ||
+                      ((normal==11 || normal==12) && (alt==11 || alt==12)), "Changed unrelated joint");
                 if (alt==17 && v>.5f) ++curled;
+                if (alt==12 && v>.5f) ++leftCurled;
             }
             diff[x]+=u;
             diff[normal]-=v;
         }
         for (float v : diff) check(std::abs(v)<1e-6f, "Grip leaked into ordinary clips");
     }
-    check(curled>20, "No fingers on handle");
+    check(curled>20 && leftCurled>20, "No fingers on handle");
+    std::vector<float> hoe;
+    const auto dig=std::find_if(data.clips.begin(),data.clips.end(),[](auto &c){return c.name=="Dig";});
+    const bool ready=repair::prepare(model,data,source,fingers,hoe);
+    check(ready==(dig!=data.clips.end()), "Unexpected hoe layout");
+    if (ready) {
+        constexpr size_t stride=32*16;
+        CratePoses planting;
+        SeedBed bed;
+        std::vector<float> work;
+        const auto before=source.matrices.slices;
+        check(planting.build(model,data,source,work) &&
+              bed.prepare(model,data,source,planting,work,hoe),"Plant handoff unavailable");
+        source.matrices.slices=before;
+        const auto offset=bed.start-(planting.rest-352*112);
+        check(bed.start>=planting.canOffset(114)+112 && (offset+13*112)*4==work.size(),"Plant overlap");
+        check(!std::memcmp(work.data()+offset*4,hoe.data()+12*stride,28*64),"Hoe release popped");
+        const auto *last=work.data()+work.size()-28*16;
+        for (size_t n=0;n<data.clips.size();n++) if(data.clips[n].name=="Plant") {
+            std::array<float,28*16> end;
+            std::memcpy(end.data(),before[n].data+30*28*64,sizeof end);
+            // Compare the actual skinned vertex at the switch back to Plant.
+            for(size_t j=0;j<raw.length;j+=60) {
+                auto p=fingers.bytes.data()+j;
+                grip::V v;
+                std::memcpy(&v,p,12);
+                v=grip::point(data.meshes[fingers.index].bind.data(),v);
+                grip::V plain{},hoeEnd{};
+                float totals[28]{};
+                for(int lane=0;lane<4;lane++){
+                    uint16_t code,org;
+                    float wt,old;
+                    std::memcpy(&code,p+32+lane*2,2);
+                    std::memcpy(&org,raw.data+j+32+lane*2,2);
+                    std::memcpy(&wt,p+40+lane*4,4);
+                    std::memcpy(&old,raw.data+j+40+lane*4,4);
+                    unsigned normal=code&31u,tool=(code>>5)&31u;
+                    check(tool<28 && normal<28 && (code>>10)<28,"Packed worker joint");
+                    if(normal>=20 && normal<=22)check(tool==20,"Left boot moved");
+                    if(normal>=25 && normal<=27)check(tool==25,"Right boot moved");
+                    totals[org]+=old;
+                    totals[normal]-=wt;
+                    plain=plain+grip::point(end.data()+16*org,v)*old;
+                    hoeEnd=hoeEnd+grip::point(last+16*tool,v)*wt;
+                }
+                for(float diff:totals)check(std::abs(diff)<1.e-6f,"Ordinary grip changed");
+                auto delta=plain-hoeEnd;
+                check(grip::dot(delta,delta)<1.e-9f,"Seed handoff popped");
+            }
+        }
+        auto inward=[&](const float *row) {
+            for(int side:{0,1}) {
+                const auto *basis=fingers.restBasis.data();
+                auto normal=watering::local(basis,grip::col(basis+16));
+                if(!side)normal.x=-normal.x;
+                auto palm=grip::axis(row+(side?16:11)*16,normal);
+                const float sign=side?1.f:-1.f;
+                check(sign*palm.x>.19f && sign*grip::dot(palm,grip::col(row+3*16))>.2f,
+                      "Outward hoe palm");
+            }
+        };
+        for(unsigned k=0;k<=SeedBed::steps;k++)inward(work.data()+(offset+k*112)*4);
+        for(float d:{.83f,1.03f}) for(int deg=0;deg<360;deg+=5){
+            const float yaw=deg*.0174532925f;
+            WorldActor a{"worker-1",model,"plant",24,.025f,-17,yaw,.30f};
+            a.load.field=true;
+            WorldItem sprout{"crop:maiz:1",a.x+d*std::sin(yaw),.012f,a.z+d*std::cos(yaw)};
+            check(!bed.place(a,{}) && !bed.place(a,{sprout,sprout}),"Guessed sowing target");
+            check(bed.place(a,{sprout}),"Missing sowing target");
+            const auto v=grip::point(hoe.data()+6*stride+30*16,{0,-.55975f,.15555f});
+            float x=a.x+v.x*std::cos(a.yaw)+v.z*std::sin(a.yaw);
+            float z=a.z-v.x*std::sin(a.yaw)+v.z*std::cos(a.yaw);
+            check(std::hypot(x-sprout.x,z-sprout.z)<.00001f && std::abs(a.y+.025f+v.y)<.00001f,
+                  "Blade missed sprout");
+        }
+        check(hoe.size()==70*stride && source.matrices.bytes==bytes,"Dig grew");
+        check(!std::memcmp(hoe.data(),hoe.data()+69*stride,stride*4),"Hoe loop seam");
+        const auto &fit=*std::find_if(std::begin(grip::fits),std::end(grip::fits),
+                                      [&](const auto &v){return v.model==model;});
+        const auto *rawDig=original[dig-data.clips.begin()].data;
+        for (unsigned k=0;k<70;k++) {
+            const auto *row=hoe.data()+stride*k;
+            inward(row);
+            // Reflect the full palm frame about the plane through the shaft.
+            auto basis=fingers.restBasis.data();
+            const float half=repair::sleeves[&fit-grip::fits].around*.5f;
+            const auto across=grip::col(row+28*16)*std::cos(half)-grip::col(row+28*16+8)*std::sin(half);
+            for(int axis:{0,4,8}) {
+                auto v=watering::local(basis,grip::col(basis+16+axis));
+                auto right=grip::axis(row+16*16,v);
+                v.x=-v.x;
+                auto left=grip::axis(row+11*16,v);
+                auto error=left-(right-across*(2.f*grip::dot(across,right)));
+                check(grip::dot(error,error)<.000001f,"Asymmetric hoe grip");
+            }
+            for (int foot : {20,25})
+                check(!std::memcmp(row+foot*16,rawDig+foot*64,64),"Hoe slid foot");
+            for (int i : {9,14}) {
+                const auto &arm=i==9?fit.left:fit.right;
+                const auto *m=row+16*i;
+                auto shoulder=grip::point(m,arm.shoulder);
+                auto seam=shoulder-grip::point(m-16,arm.shoulder);
+                auto elbow=grip::point(m,arm.elbow);
+                auto joint=elbow-grip::point(m+16,arm.elbow);
+                check(grip::dot(seam,seam)<1.e-9f && grip::dot(joint,joint)<1.e-9f &&
+                      elbow.y<shoulder.y,"Split or inverted hoe arm");
+                auto upper=arm.elbow-arm.shoulder;
+                check(std::abs(grip::dot(elbow-shoulder,elbow-shoulder)-grip::dot(upper,upper))<1.e-6f,
+                      "Stretched upper arm");
+                auto fore=arm.wrist-arm.elbow;
+                check(grip::dot(grip::axis(m+16,fore),grip::axis(m+32,fore))>.88f*grip::dot(fore,fore),
+                      "Bent hoe wrist");
+                auto delta=grip::point(m+16,arm.wrist)-grip::point(m+32,arm.wrist);
+                check(grip::dot(delta,delta)<1.e-8f,"Hoe wrist split");
+            }
+            for (int i : {28,29,30,31}) {
+                auto p=row+i*16;
+                float det=grip::dot(grip::col(p),grip::cross(grip::col(p+4),grip::col(p+8)));
+                check(std::abs(det-(i==28?1.15f:1.f))<1.e-4f,"Hoe part distorted");
+            }
+            const auto butt=grip::point(row+28*16,{0,.55f,0});
+            const auto shoulder=grip::point(row+14*16,fit.right.shoulder);
+            check(butt.y<shoulder.y-.08f,"Hoe above armpit");
+            const auto edge=grip::point(row+28*16,{0,-.6425f/1.15f,.151f});
+            if (k==6 || k==20 || k==34 || k==47 || k==61)
+                check(std::abs(edge.y+.025f)<.001f,"Missed ground");
+            if (k==0 || k==14 || k==28 || k==42 || k==55)
+                check(edge.y>.045f,"Hoe never lifted");
+        }
+    }
     source.vertices.slices = vertices;
     for(size_t i=0;i<data.clips.size();++i) {
         if(data.clips[i].name!="Water")continue;

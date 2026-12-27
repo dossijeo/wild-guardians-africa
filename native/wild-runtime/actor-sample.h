@@ -3,6 +3,7 @@
 #include "actor-uniform.h"
 #include "world-frame.h"
 #include "worker-step.h"
+#include "worker-seed.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -68,10 +69,12 @@ struct Sample {
     Uint32 lowerA = 0, lowerB = 0, upperA = 0, upperB = 0;
     float fraction = 0, layer = 0;
     bool person = false;
-    const ActorMesh *canGrip = nullptr;
+    const ActorMesh *hand = nullptr;
+    Uint32 shift = 0;
+    bool packedHoe = false;
 };
 inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out,
-                   const wild::acting::CratePoses *prepared = nullptr) {
+                   const wild::acting::WorkerPoses *prepared = nullptr) {
     if (asset.clips.empty() || !std::isfinite(entity.time) || entity.time < 0 ||
         !std::isfinite(entity.recoveryExit) || entity.recoveryExit < 0 || entity.recoveryExit > 1)
         return false;
@@ -108,11 +111,13 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         return false;
     // Resolve the matrix rows once per actor, before drawing any meshes.
     // The final walk layer aliases a single rest pose after packing the transitions.
-    using Poses = wild::acting::CratePoses;
+    using Poses = wild::acting::WorkerPoses;
     static constexpr Poses plain{};
     const auto &poses = prepared ? *prepared : plain;
     Poses::Sample rows{poses.offset(*clip, lo, Uint32(a)), poses.offset(*clip, lo, Uint32(b)),
                        float(std::clamp((time - clip->times[a]) / span, 0., 1.))};
+    const bool planting = fieldPlant && entity.load.furrow && poses.seed.start &&
+                          time >= poses.seed.release && time < poses.seed.end;
     const bool reachCan = fieldPlant && a >= Poses::canStart;
     if (poses.rest && person && !live && !entity.recoveryExit) {
         const auto &cue = entity.step;
@@ -122,15 +127,23 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
                         entity.load.planted, entity.load.release, entity.load.lastPhase})
             if (!std::isfinite(v)) return false;
         rows = poses.select(entity, rows);
-        if (reachCan)
+        if (planting)
+            rows = poses.seed.sample(float(time));
+        else if (reachCan)
             rows = {poses.canOffset(Uint32(a)), poses.canOffset(Uint32(b)), rows.mix};
         if (cue.from != WorldActor::Step::none)
             rows = wild::acting::stepSample(entity, asset, *clip, poses, rows);
     }
     out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
            poses.offset(*clip, hi, Uint32(b)), rows.mix, layer - float(lo), person};
-    if (poses.canMesh < asset.meshes.size() && (reachCan || (!live && clip->name == "Water")))
-        out.canGrip = &asset.meshes[poses.canMesh];
+    if (poses.handMesh < asset.meshes.size()) {
+        out.hand = &asset.meshes[poses.handMesh];
+        out.packedHoe = poses.hoeReady;
+        if (poses.hoeReady && (planting || (!live && clip->name == "Dig")))
+            out.shift = 5;
+        else if (reachCan || (!live && clip->name == "Water"))
+            out.shift = 10;
+    }
     return true;
 }
 // The sample borrows both inputs. Live palettes use the same material and bind transform.
@@ -170,7 +183,12 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     if (!live && !portrait && s.person && entity.clip == "idle" && mesh.rigged && (turn || tilt) &&
         asset.neckPivot[3]) {
         std::copy(asset.neckPivot.begin(), asset.neckPivot.end(), pose.neckPivot);
-        std::copy(asset.lookJoints.begin(), asset.lookJoints.end(), pose.lookJoints);
+        pose.lookJoints[0] = asset.lookJoints[0];
+        for (size_t j = 1; j < 4; ++j) {
+            const Uint32 id = asset.lookJoints[j];
+            if (id < 32)
+                pose.lookJoints[1] |= 1u << id;
+        }
         std::memcpy(&pose.offsets2[2], &turn, sizeof(float));
         std::memcpy(&pose.offsets2[3], &tilt, sizeof(float));
         pose.upperBody = asset.upperBody;
@@ -187,7 +205,9 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     pose.timing[2] = s.layer;
     pose.offsets[0] = s.lowerA;
     pose.offsets[1] = s.lowerB;
-    pose.offsets[2] = !mesh.rigged ? 1u : (&mesh == s.canGrip ? 10u : 0u);
+    // Only the modified body mesh carries three five-bit indices per lane.
+    pose.lookJoints[3] = s.packedHoe && &mesh == s.hand ? 31u : 1023u;
+    pose.offsets[2] = !mesh.rigged ? 1u : (&mesh == s.hand ? s.shift : 0u);
     pose.offsets[3] = attachment;
     const float spanY = asset.eyeY - asset.mouthY;
     if (s.person && mesh.rigged && entity.faceTraits && asset.mouthY > 0 && spanY > .09f && spanY < .3f) {

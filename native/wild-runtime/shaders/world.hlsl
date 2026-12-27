@@ -200,8 +200,8 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
  if(actorOffsets.z==1u){
   local=actorSample(actorOffsets.w);
  }else{
-  // Ordinary rig in bits 0..9, alternate finger weights in 10..15.
-  uint4 joints=(v.joints>>actorOffsets.z)&1023u;
+  // Worker body uses five bits each for normal, hoe and can. Other rigs retain ten bits.
+  uint4 joints=(v.joints>>actorOffsets.z)&lookJoints.w;
   float4x4 skin=(float4x4)0;
   [unroll] for(uint j=0;j<4;j++){
    skin+=actorSample(joints[j])*v.weights[j];
@@ -216,10 +216,10 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
  if(actorOffsets2.z!=0 || actorOffsets2.w!=0){
     float4 mask=0,body=0;
     [unroll] for(uint k=0;k<4;k++){
-        uint id=v.joints[k]&1023u;
+        uint id=v.joints[k]&31u;
         uint bit=1u<<(id&31u);
         body[k]=(upperBody&bit)!=0 ? 1 : ((lowerSpine&bit)!=0 ? .45 : 0);
-        mask[k]=id==lookJoints.x ? .45 : ((id==lookJoints.y || id==lookJoints.z || id==lookJoints.w) ? 1 : 0);
+        mask[k]=id==lookJoints.x ? .45 : ((bit&lookJoints.y)!=0 ? 1 : 0);
     }
     float weight=smoothstep(0,.95,dot(mask,v.weights));
     float3 pivot=mul(actorSample(lookJoints.x),neckPivot).xyz*actorPlacement.w;

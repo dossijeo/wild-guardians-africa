@@ -6,7 +6,7 @@
 #include "older-rest.h"
 #include "worker-load.h"
 #include "worker-stride.h"
-#include "worker-tools.h"
+#include "worker-seed.h"
 #include "older-lids.h"
 
 namespace wild::actors {
@@ -15,8 +15,8 @@ struct Preparation {
     std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette, stridePalette, freeHandPalette;
     // The source borrows the adjusted vertices and matrices until upload completes.
     wild::acting::watering::Binding fingers;
-    std::vector<float> toolPalette;
-    wild::acting::CratePoses poses;
+    std::vector<float> toolPalette, hoePalette;
+    wild::acting::WorkerPoses poses;
     wild::acting::LashChart lashes;
     std::vector<uint8_t> earUV, bootWeights;
     std::vector<bool> color, normal;
@@ -41,12 +41,16 @@ struct Preparation {
         if (model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale")
             wild::acting::closeWorkerIdle(data, source, idlePalette);
 
-        if (wild::acting::waterElbow(model, data, source, toolPalette, fingers))
-            poses.canMesh = fingers.index;
+        if (wild::acting::waterElbow(model, data, source, toolPalette, fingers)) {
+            poses.handMesh = fingers.index;
+            poses.hoeReady = wild::acting::repair::prepare(model, data, source, fingers, hoePalette);
+        }
         wild::acting::stride::prepare(model, data, source, stridePalette);
         wild::acting::grip::freeHands(model, data, source, freeHandPalette);
         if (wild::acting::grip::prepare(model, data, source, gripPalette))
             poses.build(model, data, source, stridePalette);
+        if (poses.hoeReady)
+            poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette);
         // The WGA uses scalar roughness and no metal map on these two surfaces.
         // Reuse that linear slot, with unit roughness restored in the pixel shader.
 
