@@ -87,6 +87,13 @@ add_dependencies(wild-viewers wild-geometry-packs)
 wild_scene_resources(world convert-sky sky-day.rgba sky-night.rgba
     environment-day.rgba environment-night.rgba water-slope.rgba)
 if(BUILD_TESTING)
+  add_executable(wild-workforce-test campaign/workforce-test.cpp)
+  target_compile_features(wild-workforce-test PRIVATE cxx_std_17)
+  if(MINGW)
+    target_link_options(wild-workforce-test PRIVATE -static)
+  endif()
+  add_test(NAME wild-workforce-test COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/campaign/workforce-test.mjs" "${WILD_ASSET_ROOT}" "$<TARGET_FILE:wild-workforce-test>")
   add_executable(wild-world-geometry-pack-test world-geometry-pack-test.cpp)
   target_link_libraries(wild-world-geometry-pack-test PRIVATE wild-geometry)
   if(MINGW)

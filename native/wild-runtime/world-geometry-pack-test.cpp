@@ -191,6 +191,13 @@ static void checkVisiblePlanContract() {
             used += r.count;
         }
         check(used == page.ids.size());
+        size_t cursor = 0;
+        check(page.ranges.size() == groups.size());
+        for (const auto &range : page.ranges) {
+            check(range.first == cursor);
+            cursor += range.count;
+        }
+        check(cursor == result.contactStart);
         return result;
     };
     auto batch = [&](size_t i, size_t mesh, uint32_t first, uint32_t count) {

@@ -316,6 +316,9 @@ int main() {
         check(!hiring.prepare(1280,720,false).reading, "hiring hides the tutorial portrait");
         ui.begin(); hiring.drawControls(ui,1280,720,0);
         check(!hiring.hire(70) && hiring.count(0)==1, "select crew with no balance");
+        check(!hiring.hire(80) && hiring.count(0)==1, "reject unaffordable standalone hiring");
+        ui.begin(); hiring.drawControls(ui,1280,720,40);
+        check(hiring.hire(80), "standalone hire uses last visible balance");
         check(!hiring.hire(84) && hiring.leaving() && !hiring.leaveAccepted(), "back opens leave confirmation");
         ui.begin(); hiring.drawControls(ui,1280,720,0);
         check(!hiring.hire(80) && hiring.leaving() && hiring.count(0)==1, "hidden hire cannot confirm leave");
@@ -557,7 +560,7 @@ int main() {
         press(70);
     check(c.testHireCost() > g.money, "over budget fixture");
     press(80);
-    check(c.action == "extra", "engine receives over-budget request");
+    check(c.action.empty(), "unaffordable request stays editable without dispatch");
     c.action.clear();
     c.live.busy = true;
     press(80);
@@ -568,6 +571,12 @@ int main() {
     press(60);
     check(c.crew[0] == prior - 1 && c.live.message == "Saldo insuficiente",
           "rejection retains editable selection");
+    while (c.testHireCost() > g.money && c.crew[0]) press(60);
+    check(c.testHireCost() <= g.money, "correct selection fits current balance");
+    g.time = 250;
+    press(80);
+    check(c.action.empty(), "expired shift cannot be confirmed");
+    g.time = 100;
     press(80);
     check(c.action == "extra", "retry sends corrected selection");
     c.action.clear();
@@ -592,7 +601,7 @@ int main() {
     press(72);
     check(c.crew[2] == 1, "hiring count");
     press(80);
-    check(c.action == "hire", "hire action even with zero balance");
+    check(c.action.empty() && c.crew[2] == 1, "no charge beyond available balance");
     c.action.clear();
     c.live.message = "Saldo insuficiente";
     c.back = false;

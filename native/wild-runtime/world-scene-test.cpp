@@ -41,7 +41,10 @@ void contactPages() {
     page.fixed(rows);
     auto compare = [&] {
         std::vector<uint32_t> expected;
-        visibleGroup(scene, "trees", rows, CropPulses({}), [&](size_t i, float) { expected.push_back(i); });
+        const std::array<std::vector<WorldInstance>, 1> groups{rows};
+        visibleGroups(scene, groups, CropPulses({}), [](size_t) { return "trees"; },
+            [&](const WorldInstance &, float, uint32_t, size_t i) { expected.push_back(i); },
+            [](size_t, uint32_t, uint32_t) {});
         page.select(InstanceView(scene), visible);
         check(visible.ids == expected, "resident contacts match packed camera rows");
     };

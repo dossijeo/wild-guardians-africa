@@ -348,8 +348,10 @@ class BeastLinks {
             if (prev != Clip::none &&
                 (stopping || departing || gait || repeat || (prev != clip && (attack(clip) || attack(prev))))) {
                 const auto window = duration(clip, kind);
-                // Never restart a late attack or move a contact frame.
-                if (!attack(clip) || actor.time < window * .55) {
+                // A missing first publication should reveal the same preparation
+                // as an uninterrupted attack. Backdate the blend below and
+                // keep its absolute deadline, even on a delayed first sample.
+                if (!attack(clip) || actor.time < window) {
                     hold(s, previous);
                     // Ease only locomotion turns. Keep attacks aimed at the actual target.
                     s.turn = (gait || stopping || departing) && !attack(clip)
@@ -586,9 +588,13 @@ class BeastLinks {
         } else if (!sample(asset, s.species - 1, s.last, local.data())) {
             return false;
         }
-        if (s.span && !sample(asset, s.species - 1, s.last, target.data())) return false;
         const double w = progress(s);
         const bool repeat = s.span && s.clothOnly;
+        // The first pose of a full link is entirely the source. Keep
+        // quaternion normalization, but skip sampling an unused target.
+        // Cloth-only repeats still need the destination body immediately.
+        const bool sourceOnly = s.span && !repeat && w == 0.;
+        if (s.span && !sourceOnly && !sample(asset, s.species - 1, s.last, target.data())) return false;
         std::array<bool, 96> cloth;
         if (repeat) {
             cloth.fill(false);
@@ -614,7 +620,7 @@ class BeastLinks {
                     for (int k = 0; k < 10; ++k) anchor[k] = float(local[i].v[k]);
                     continue;
                 }
-                if (!mix(local[i], target[i], w))
+                if (!mix(local[i], sourceOnly ? local[i] : target[i], w))
                     return false;
             }
         motion::AnimalState state{};

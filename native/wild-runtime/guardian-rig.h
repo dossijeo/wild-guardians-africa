@@ -48,6 +48,13 @@ struct GuardianRig {
         if (handoff && weight < 1.f && target[2] < 0.f)
             gap += band * (1.f-weight) * (-3.2f * target[2]);
         const size_t first = gap < 0 ? 0 : 3;
+        // The guide passes in front of distant markers. During the reach
+        // bring the wrist forward early, after choosing the side from the
+        // real marker. Leave the final pointing solve and eye target intact.
+        if (handoff && weight > .12f && weight < 1.f && target[2] < 0.f) {
+            const float u = std::min({(weight-.12f)/.60f, 1.f, (1.f-weight)/.01f});
+            target[2] *= 1.f - .48f*u*u*(3.f-2.f*u);
+        }
         reach(skin,target,first,weight);
         if (!handoff) return;
         // Distance to the bisector in shoulder spans. Keep the primary

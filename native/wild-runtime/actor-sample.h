@@ -171,7 +171,11 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         if (clip->name == "Fall") hold = ease(t / .18f);
         else if (clip->name == "Worker_GetUp") hold = ease(left / .24f);
         else if (clip->name == "Water") hold = ease(std::min(t, left) / .16f);
-        else if (clip->name == "Dig" || (fieldPlant && entity.load.furrow)) {
+        // Repair is already grounded by the scene root. Keep the extra
+        // lift for the projected furrow and unmodified clips. Do not key
+        // placement to field acting, which switches off during hiring.
+        else if ((clip->name == "Dig" && (!poses.hoeReady || entity.load.furrow)) ||
+                 (fieldPlant && entity.load.furrow)) {
             // SeedBed::project converts the first .60 s into .40 s of Dig.
             if (entity.load.furrow)
                 hold = wild::acting::SeedBed::alignment(clip->name == "Dig" ? 1.5f*t : t);

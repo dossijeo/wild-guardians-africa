@@ -117,6 +117,20 @@ static void profile(const fs::path &directory, const std::string &model) {
                   dig->baseFloat4 +
                       (dig->bones.size() + dig->attachments.size()) * 4,
           model + ": Dig sample offsets");
+  for (int strike : {6, 20, 34, 47, 61}) {
+    auto task = actor;
+    task.time = float(strike) / 30.f;
+    task.load.field = true;
+    Sample repair{}, preview{};
+    require(wild::actors::sample(asset, task, repair, &prepared.poses) &&
+                repair.stanceLift == 0.f,
+            model + ": repair blade above ground");
+    task.load.field = false;
+    require(wild::actors::sample(asset, task, preview, &prepared.poses) &&
+                preview.stanceLift == 0.f && repair.lowerA == preview.lowerA &&
+                repair.lowerB == preview.lowerB && repair.fraction == preview.fraction,
+            model + ": changed Dig height during hiring or changed contact timing");
+  }
   size_t expressionMeshes = 0;
   for (size_t i = 0; i < asset.meshes.size(); ++i) {
     const auto &mesh = asset.meshes[i];

@@ -1,5 +1,6 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
+#include "world-reveal.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -124,11 +125,47 @@ int main() {
             move.advance(fixed, .1f);
         }
         CHECK(move.moving() && fixed.x == 2 && fixed.z == 1);
+        fixed.x = 100;
+        move.advance(fixed, std::numeric_limits<float>::quiet_NaN());
+        CHECK(fixed.x == 2 && fixed.z == 1);
         move.cancel();
         CHECK(!move.moving());
         move.start(fixed, 7, 3, true);
         move.advance(fixed, 0);
         CHECK(!move.moving() && fixed.x == 7 && fixed.z == 3);
+        // Reveal and modal transitions must not reassert the camera after a drag.
+        WorldReveal reveal;
+        reveal.start(false);
+        session = {};
+        goal = Point{4, 0, 2, 20};
+        display.revealing = reveal.moving();
+        CHECK(!session.prepare(goal, display, .03f, false));
+        CHECK(!session.sequence && session.age == 0);
+        reveal.finish();
+        display.revealing = reveal.moving();
+        cue = session.prepare(goal, display, .04f, false);
+        CHECK(cue && cue->started);
+        fixed = cam;
+        move.start(fixed, cue->x, cue->z, false);
+        move.advance(fixed, .04f);
+        CHECK(fixed.x > 0 && fixed.x < 4);
+        move.cancel();
+        fixed.x = -3;
+        display.modal = true;
+        CHECK(!session.prepare(goal, display, .06f, false));
+        display.modal = false;
+        cue = session.prepare(goal, display, .04f, false);
+        CHECK(cue && !cue->started && !move.moving());
+        const auto finalView = worldRevealCamera(fixed, reveal.progress());
+        const auto manual = session.flight(cue, finalView, Origin{0, 0, 88, 88},
+                                           [](float, float) { return 0.f; });
+        CHECK(manual && finalView.x == -3 && manual->targetX == 4 && manual->time == session.seconds());
+        ++goal->sequence;
+        cue = session.prepare(goal, display, .04f, true);
+        CHECK(cue && cue->started && session.reduced);
+        move.start(fixed, cue->x, cue->z, session.reduced);
+        move.advance(fixed, 0);
+        CHECK(fixed.x == 4 && fixed.z == 2 && !move.moving());
         wild::GuideFlight flight{};
         std::vector<WorldEffect> marks;
         travel.marker(marks, flight, cam, size.first, size.second, 0);

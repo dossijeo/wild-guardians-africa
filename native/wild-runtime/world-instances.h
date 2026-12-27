@@ -86,19 +86,26 @@ struct InstanceView {
     }
 };
 
-// Both transient uploads and resident pages use this ordered walk. The
-// camera cut never removes a caster from the light's view.
-template <class Emit>
-void visibleGroup(const WorldScene &scene, const std::string &name,
-                  const std::vector<WorldInstance> &rows, const CropPulses &pulses, Emit emit) {
-    if (rows.empty()) return;
+// Both transient uploads and resident pages visit the same meshes in order.
+// Report empty ranges as well, so a hidden mesh cannot retain its old draw.
+// A camera cut never removes a caster from the light's view.
+template <class Groups, class Name, class Emit, class Range>
+uint32_t visibleGroups(const WorldScene &scene, Groups &groups, const CropPulses &pulses,
+                       Name meshName, Emit emit, Range range) {
     const InstanceView view(scene);
-    const bool crop = CropPulses::isCrop(name);
-    for (size_t j = 0; j < rows.size(); ++j) {
-        const auto &item = rows[j];
-        if (!view.visible(item)) continue;
-        emit(j, crop ? pulses.tag(item.x, item.z) : item.pad);
+    uint32_t cursor = 0;
+    for (size_t id = 0; id < groups.size(); ++id) {
+        auto &rows = groups[id];
+        const auto first = cursor;
+        const bool crop = !rows.empty() && CropPulses::isCrop(meshName(id));
+        for (size_t j = 0; j < rows.size(); ++j) {
+            auto &row = rows[j];
+            if (!view.visible(row)) continue;
+            emit(row, crop ? pulses.tag(row.x, row.z) : row.pad, cursor++, j);
+        }
+        range(id, first, cursor - first);
     }
+    return cursor;
 }
 
 // Visible identifiers refer to the unchanged, mesh-ordered placement.
@@ -206,23 +213,26 @@ class GroupedInstances {
         if (names.size() != slots_.size() || count_ > UINT32_MAX) return false;
         page.ranges.resize(slots_.size());
         page.changed = false;
-        uint32_t base = 0, cursor = 0;
-        for (size_t i = 0; i < slots_.size(); ++i) {
-            auto &rows = slots_[i];
-            const auto first = cursor;
-            size_t lo = rows.size(), hi = 0;
-            visibleGroup(scene, names[i], rows, pulses, [&](size_t j, float tag) {
-                page.record(cursor++, base + uint32_t(j));
-                if (rows[j].pad != tag) {
-                    rows[j].pad = tag;
+        uint32_t base = 0;
+        size_t lo = SIZE_MAX, hi = 0;
+        const auto cursor = visibleGroups(scene, slots_, pulses,
+            [&](size_t i) -> const std::string & { return names[i]; },
+            [&](WorldInstance &row, float tag, uint32_t index, size_t j) {
+                page.record(index, base + uint32_t(j));
+                if (row.pad != tag) {
+                    row.pad = tag;
                     lo = std::min(lo, j);
                     hi = j + 1;
                 }
+            },
+            [&](size_t i, uint32_t first, uint32_t count) {
+                auto &rows = slots_[i];
+                if (hi) upload(base + lo, rows.data() + lo, hi - lo);
+                page.ranges[i] = {first, count};
+                base += uint32_t(rows.size());
+                lo = SIZE_MAX;
+                hi = 0;
             });
-            if (hi) upload(base + lo, rows.data() + lo, hi - lo);
-            page.ranges[i] = {first, cursor - first};
-            base += uint32_t(rows.size());
-        }
         // A shorter identical prefix needs only the new draw counts.
         page.ids.resize(cursor);
         return true;

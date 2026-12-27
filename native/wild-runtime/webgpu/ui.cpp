@@ -993,13 +993,12 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             if (cue->started)
                 screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced);
             if (screen->manualSequence != travel.sequence) {
-                screen->guideFocus.advance(cam, std::isfinite(delta) ? delta : 0.f);
+                screen->guideFocus.advance(cam, delta);
                 if (!wild::liftCamera(cam, ground)) return 0;
             }
         }
+        cam = worldRevealCamera(cam, screen->reveal.progress());
         actors.flight = travel.flight(cue, cam, layout.origin, ground);
-        if (screen->reveal.moving())
-            cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],

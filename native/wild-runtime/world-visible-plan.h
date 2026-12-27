@@ -39,17 +39,15 @@ Boundaries prepare(WorldScene &scene, const geometry::View &view, const Meshes &
     visible.clear();
     visible.reserve(capacity);
     batches.clear();
-    for (size_t id = 0; id < groups.size(); ++id) {
-        const uint32_t first = uint32_t(visible.size());
-        const auto &rows = groups[id];
-        visibleGroup(scene, meshes[id].name, rows, pulses, [&](size_t j, float tag) {
-            visible.push_back(rows[j]);
+    const auto contactStart = visibleGroups(scene, groups, pulses,
+        [&](size_t id) -> const std::string & { return meshes[id].name; },
+        [&](const WorldInstance &row, float tag, uint32_t, size_t) {
+            visible.push_back(row);
             visible.back().pad = tag;
+        },
+        [&](size_t id, uint32_t first, uint32_t count) {
+            if (count) batches.push_back({id, first, count});
         });
-        const uint32_t count = uint32_t(visible.size()) - first;
-        if (count) batches.push_back({id, first, count});
-    }
-    const auto contactStart = visible.size();
     actorContacts(scene, actors, actorOrder, visible, contactStart, contact);
     const auto contacts = uint32_t(visible.size());
     gatherCover(scene, view, meadow, items, elapsed, visible, batches);

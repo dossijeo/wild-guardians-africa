@@ -44,7 +44,8 @@ struct CameraFocus {
         age = reduced ? focusDuration : 0.f;
     }
     void advance(WorldCamera &cam, float dt) {
-        age = std::min(focusDuration, age + std::clamp(dt, 0.f, .1f));
+        if (std::isfinite(dt))
+            age = std::min(focusDuration, age + std::clamp(dt, 0.f, .1f));
         if (age == focusDuration) {
             cam.x = destX;
             cam.z = destZ;

@@ -213,6 +213,21 @@ static void guardian(const fs::path &path) {
             check(std::abs(pose[i]-previousPose[i])<.15f,"pointing handoff discontinuity");
         previousPose=pose;
     }
+    // Approach a marker behind the portrait without winding the arm
+    // all the way back. The target and the settled pose are unchanged.
+    for(float side : {-1.f,1.f}) {
+        GuardianRig::Vec aim{side*1.3f,-.5f,-1.7f};
+        auto direct=rest, early=rest;
+        rig.point(direct.data(),aim,.76f);
+        rig.point(early.data(),aim,.76f,true);
+        const size_t lead=side<0 ? 0 : 48;
+        check(std::memcmp(early.data()+lead,direct.data()+lead,48*sizeof(float))!=0,"Missing flight anticipation");
+        check(!std::memcmp(early.data()+48-lead,rest.data()+48-lead,48*sizeof(float)),"Other arm joined flight");
+        direct=early=rest;
+        rig.point(direct.data(),aim,1.f);
+        rig.point(early.data(),aim,1.f,true);
+        check(direct==early,"Changed final point behind portrait");
+    }
     // Wide flight toward a marker behind the portrait. The leading arm
     // must not yield and reclaim the target as the shoulders cross it.
     for (int i=0;i<=12;++i) {
@@ -635,6 +650,39 @@ static void beasts(const fs::path& path) {
             check(retained(), "Repeated route stops lost the displayed pose");
         }
         check(calls==allocation_test::calls,"Allocation during route stop");
+    }
+    // Losing the first attack sample must not discard the remainder
+    // of the wind-up. Compare against seeing the transition from time zero.
+    for (auto clip : {"Right_Hand_Sword_Slash", "Charged_Upward_Slash", "Weapon_Combo", "Weapon_Combo_2"}) {
+        for (double gap : {.064, .08, .1}) {
+            for (bool missed : {false, true}) {
+                draw.clear();
+                links->clear();
+                for (auto &a : actors) {
+                    a.clip = "walk";
+                    a.time = .38f;
+                    a.stance = State::none;
+                    a.gaitSample = -1;
+                }
+                show(25.);
+                for (auto &a : actors) { a.clip = clip; a.time = 0; }
+                if (!missed) show(25.01);
+                for (auto &a : actors) a.time = float(gap);
+                const auto calls = allocation_test::calls;
+                const auto *shown = show(25.01 + gap);
+                check(shown->used() == original.size() && calls == allocation_test::calls,
+                      "delayed attack batch");
+                if (!missed)
+                    std::memcpy(original.data(), shown->data(), original.size() * 64);
+                else
+                    for (size_t j = 0; j < original.size(); ++j)
+                        for (int k = 0; k < 16; ++k)
+                            check(std::abs(shown->data()[j].v[k] - original[j].v[k]) < .0001f,
+                                  "missed attack preparation");
+                for (auto &a : actors) a.time = .22f;
+                check(canonical(25.23), "late preparation changed hit pose");
+            }
+        }
     }
     // Three 25 Hz intervals must behave identically at different clock origins.
     for (double base : {1.,60.,600.,7200.}) {
@@ -2290,7 +2338,15 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             };
             for(auto name:{"walk","run","idle","alert","carry","harvest"})
                 check(at(name,.25f)==x.y,"Extra standing clearance");
-            check(at("water",0)==x.y && at("water",.3f)==.05f && at("Dig",.2f)==.05f &&
+            check(at("Dig",.2f)==x.y && at("Dig",.2f,true)==.05f,
+                  "Repair or portrait height");
+            planting.hoeReady=false;
+            check(at("Dig",.2f)==.05f,"Lost unprepared Dig clearance");
+            planting.hoeReady=true;
+            x.load.furrow=true;
+            check(at("Dig",.2f)==.05f,"Lost planting contact");
+            x.load.furrow=false;
+            check(at("water",0)==x.y && at("water",.3f)==.05f &&
                   at("fall",0)==x.y && at("fall",.35f)==.05f && at("getup",0)==.05f,
                   "Changed work or downed contact");
             check(at("idle",.4f,true)==.05f,"Portrait moved");

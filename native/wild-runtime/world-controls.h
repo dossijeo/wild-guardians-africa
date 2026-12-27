@@ -4,6 +4,7 @@
 #include "wild-ui.h"
 #include "world-frame.h"
 #include "hud-player.h"
+#include "campaign/workforce.h"
 #include "world-camera-motion.h"
 #include "world-guide.h"
 #include "world-ground-pick.h"
@@ -56,6 +57,7 @@ class WorldControls {
     bool reducedMotion = false;
     wild::render::CameraFocus cameraFocus;
     int page = 0, tool = 0, liveArmed = -1, liveFocus = 0, hoverCard = -1;
+    int hiringBalance = 0;
     bool wallStarted = false, pointerAim = false, standaloneHiring = false;
     float cursorX = 0, cursorY = 0;
     float pressX = 0, pressY = 0;
@@ -186,6 +188,7 @@ class WorldControls {
     void drawHiringPanel(WildUI &ui, const Campaign &view, bool en, int w, int h,
                          const std::string &instruction) {
         standaloneHiring = true;
+        hiringBalance = view.money;
         live.hiring = true;
         game = &view;
         english = en;
@@ -890,20 +893,13 @@ class WorldControls {
         }
         if (id >= 70 && id < 74) {
             int i = id - 70;
-            const int end[] = {250, 300, 250, 300};
-            if ((live.hiring || game->time < end[i]) && crew[i] < 999)
+            if ((live.hiring || game->time < wild::campaign::workforce::ends[i]) && crew[i] < 999)
                 crew[i]++;
             return true;
         }
         if (id == 80) {
-            int count = 0;
-            bool ended = false;
-            const int end[] = {250, 300, 250, 300};
-            for (int i = 0; i < 4; i++) {
-                count += crew[i];
-                ended |= !live.hiring && crew[i] > 0 && game->time >= end[i];
-            }
-            if (count > 0 && !ended)
+            const auto bill = hireQuote();
+            if (bill.payable(standaloneHiring ? hiringBalance : game->money))
                 action = live.hiring ? "hire" : "extra";
             return true;
         }
@@ -1121,15 +1117,11 @@ class WorldControls {
             return;
         }
     }
-    int hireCost() const {
-        const double time = live.hiring ? 0 : std::max(0., game->time);
-        double sum = 0;
-        const int wage[] = {live.youngWage, live.youngWage, live.olderWage, live.olderWage},
-                  end[] = {250, 300, 250, 300};
-        for (int i = 0; i < 4; i++)
-            sum += crew[i] * wage[i] * std::max(0., 1 - time / end[i]);
-        return int(std::ceil(sum - 1e-10));
+    wild::campaign::workforce::Quote hireQuote() const {
+        return wild::campaign::workforce::quote(crew, live.youngWage, live.olderWage,
+                                                live.hiring ? 0 : std::max(0., game->time));
     }
+    int hireCost() const { return hireQuote().cost; }
     bool pickGround(float x, float y) { return groundAt(x, y, pointX, pointZ); }
     bool groundAt(float x, float y, float &hitX, float &hitZ) const {
         if (!world) return false;
@@ -1615,13 +1607,11 @@ class WorldControls {
             float footer = grid.footer();
             const bool compactNotice = compactHiring();
             const float available = grid.w - 2 * grid.pad;
-            text((english ? "Cost " : "Coste ") + std::to_string(hireCost()) + "  ·  " +
+            const auto bill = hireQuote();
+            text((english ? "Cost " : "Coste ") + std::to_string(bill.cost) + "  ·  " +
                      (english ? "Balance " : "Saldo ") + std::to_string(game->money),
                  W / 2, footer - 14, compactHiring() ? 13.f : 16.f, available,
-                 hireCost() > game->money ? 0x9c2012ff : 0x451e0fff);
-            int count = 0;
-            for (int n : crew)
-                count += n;
+                 bill.ended || bill.cost > game->money ? 0x9c2012ff : 0x451e0fff);
             for (const auto &i : items) {
                 if ((i.id >= 60 && i.id < 64) || (i.id >= 70 && i.id < 74)) {
                     auto r = i.r;
@@ -1629,7 +1619,7 @@ class WorldControls {
                     if (showFocus && liveFocus == i.id)
                         ui.sprite("focus", r.x, r.y, r.w, r.h);
                 } else if (i.id == 80)
-                    button(i, english ? "Confirm" : "Confirmar", true, count > 0);
+                    button(i, english ? "Confirm" : "Confirmar", true, bill.payable(game->money));
                 else if (i.id == 81)
                     button(i, english ? "Cancel" : "Cancelar");
                 else if (i.id == 84)
