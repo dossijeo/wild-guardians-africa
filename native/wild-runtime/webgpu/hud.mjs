@@ -11,7 +11,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   module.HEAPU8.set(bytes, ptr);
   if (!module._wildOpen(bgra)) throw Error('HUD initialization failed');
   let closed = false, pending = 0, submitted = 0, noticeTimer;
-  let day, time, money, width, height, english;
+  let day, time, money, width, height, english, cancelReveal;
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
   const placement = placementStream(module, refresh);
@@ -130,6 +130,37 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     loadPlacement(ground, view) {
       if (closed || !propsRequested) throw Error('Invalid placement session');
       return placement.load(ground, view);
+    },
+    // Only the prepared terrain is visible. The campaign clock and input are not installed yet.
+    reveal(state, canvas, reduced, fade) {
+      if (closed || width || cancelReveal) throw Error('Invalid world entry');
+      return new Promise((resolve, reject) => {
+        let frame, last;
+        cancelReveal = () => {
+          cancelAnimationFrame(frame);
+          reject(new DOMException('World closed', 'AbortError'));
+        };
+        function draw(now) {
+          try {
+            const start = last === undefined;
+            const opacity = module._wildReveal(start ? (reduced ? 2 : 1) : 0, start ? 0 : (now - last) / 1000);
+            last = now;
+            if (opacity === -1) {
+              cancelReveal = undefined;
+              resolve();
+              return;
+            }
+            if (!(opacity >= 0) || !module._wildDraw(canvas.width, canvas.height, state.day, state.time,
+                Math.trunc(state.money), 0, fx, fy, fz, -1)) throw Error('World reveal failed');
+            fade(opacity);
+            frame = requestAnimationFrame(draw);
+          } catch (error) {
+            cancelReveal = undefined;
+            reject(error);
+          }
+        }
+        frame = requestAnimationFrame(draw);
+      });
     },
     settlePlacement: placement.settle,
     startActors: actors.start,
@@ -258,6 +289,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      cancelReveal?.();
       clearTimeout(noticeTimer);
       guide.close();
       actors.close();

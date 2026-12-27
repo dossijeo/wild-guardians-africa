@@ -88,6 +88,7 @@ function context(options = {}) {
     back() {},
     onError: e => errors.push(e),
     tutorial: options.tutorial ?? false,
+    enterWorld: options.enterWorld,
     onState: options.onState
   });
   return {
@@ -112,6 +113,26 @@ test('no tutorial reopens and hires', async () => {
   await tick();
   assert.equal(c.pubs.at(-1)[0].hiring, false);
   c.session.close()
+});
+test('world prepares under the opening without publishing a reading or advancing the clock', async () => {
+  let enter, prepared = false;
+  const gate = new Promise(resolve => {enter = resolve;});
+  const c = context({tutorial: true, hud: {lightScene() {prepared = true;}}, enterWorld: () => gate});
+  const state = {...base, tutorial: {profileRecords: [], presentation: {id: 'intro'}}};
+  c.worker.reply(state,[7],ground);
+  await tick();
+  assert(prepared);
+  assert.equal(c.pubs.length, 0);
+  assert.equal(c.session.playback, undefined);
+  assert.equal(c.worker.sent.length, 1);
+  enter();
+  await tick();
+  assert.equal(c.worker.sent[1].command.action, 'tutorialPresent');
+  c.worker.reply(state,[8]);
+  await c.session.ready;
+  assert.equal(c.pubs.length,1);
+  assert.equal(c.pubs[0][4][0],8);
+  c.session.close();
 });
 test('close during start and channel failure', async () => {
   let c = context();

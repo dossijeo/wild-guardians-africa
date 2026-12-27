@@ -28,9 +28,13 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(t, 'index.json', JSON.stringify({records: [{path: 'voice.wav'}, {path: 'voice.wav'}]}));
   for (const n of ['voice.wav', 'guardian-tracks.json', 'gestures.json', 'other.wav']) put(t, n);
   let env = {WILD_ACTOR_DIR: a, WILD_TUTORIAL_DIR: t};
+  assert(graphicsNames.includes('opening.mjs'));
+  assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);
   assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'PLAY');
+  assert(fs.existsSync(path.join(out, 'opening.mjs')));
+  assert(fs.existsSync(path.join(out, 'intro.mp4')));
   for (const name
            of ['verify.cjs', 'raid-motion.json', 'actors/other.wga', 'engine/campaign.cjs',
                'tutorial/other.wav'])
@@ -43,6 +47,10 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
   assert.equal(fs.existsSync(bad), false);
   put(g, 'wild-webgpu.js');
+  fs.unlinkSync(path.join(g, 'intro.mp4'));
+  assert.throws(() => stage(g, e, bad, resources, env));
+  assert.equal(fs.existsSync(bad), false);
+  put(g, 'intro.mp4');
   fs.unlinkSync(path.join(g, 'hud.mjs'));
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);

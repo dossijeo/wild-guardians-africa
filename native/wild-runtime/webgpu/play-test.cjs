@@ -10,8 +10,29 @@ const types = {
   '.js': 'text/javascript',
   '.wasm': 'application/wasm',
   '.json': 'application/json',
-  '.wav': 'audio/wav'
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4'
 };
+// null means no Range header; false is malformed or unsatisfiable.
+function parseRange(header, size) {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (!m || (!m[1] && !m[2]) || size <= 0) return false;
+  let start, end;
+  if (!m[1]) {
+    const suffix = Number(m[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return false;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] ? Number(m[2]) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start)
+      return false;
+    end = Math.min(end, size - 1);
+  }
+  return {start, end};
+}
 const files = new Map();
 function inspect(dir) {
   for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
@@ -33,11 +54,21 @@ const server = http.createServer((req, res) => {
     res.writeHead(req.url === '/favicon.ico' ? 204 : 404).end();
     return;
   }
-  res.writeHead(200, {
+  const size = fs.statSync(file).size;
+  const range = parseRange(req.headers.range, size);
+  if (range === false) {
+    res.writeHead(416, {'Content-Range': `bytes */${size}`});
+    res.end();
+    return;
+  }
+  const headers = {
     'Content-Type': types[path.extname(file)] || 'application/octet-stream',
-    'Content-Length': fs.statSync(file).size
-  });
-  fs.createReadStream(file).pipe(res);
+    'Accept-Ranges': 'bytes',
+    'Content-Length': range ? range.end - range.start + 1 : size
+  };
+  if (range) headers['Content-Range'] = `bytes ${range.start}-${range.end}/${size}`;
+  res.writeHead(range ? 206 : 200, headers);
+  fs.createReadStream(file, range || undefined).pipe(res);
 });
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -53,6 +84,7 @@ async function run() {
 
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text());
+      if (m.text().includes('Opening unavailable')) console.warn(m.text());
     });
     page.on('pageerror', e => errors.push(String(e)));
     page.on('request', req => paths.push(new URL(req.url()).pathname));
@@ -88,7 +120,7 @@ async function run() {
       };
     });
     const view = async name => {
-      await page.waitForSelector('canvas[data-view="' + name + '"]', {timeout: 35000});
+      await page.waitForSelector('canvas[data-view="' + name + '"]', {timeout: 75000});
       await repaint();
     };
     const repaint = () => page.evaluate(
@@ -117,6 +149,7 @@ async function run() {
     await page.goto('http://127.0.0.1:' + server.address().port + '/index.html');
     await view('home');
     assert(!paths.some(p => /engine\/|hud.wgu|selector.wgu|sky-day|actors\//.test(p)));
+    assert(!paths.includes('/intro.mp4'), 'Opening requested on home');
     await capture('home');
     await click(1215, 35);
     await wait(() => document.documentElement.lang === 'en');
@@ -136,7 +169,42 @@ async function run() {
     await view('new');
     await key('Enter');
     await key('Enter');
+    await page.waitForSelector('canvas[data-view="movie"]', {timeout: 10000});
+    await page.waitForFunction(() => {
+      const v = document.querySelector('video');
+      return v && !v.paused && !v.muted && v.volume > 0 && v.readyState >= 2 && v.currentTime > .5;
+    }, null, {timeout: 35000});
+    await wait(() => lifecycle.started === 1);
+    assert(paths.includes('/intro.mp4'), 'Opening video not requested');
+    assert(
+        !paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.wav')),
+        'Tutorial voice requested before opening ended');
+    await capture('movie');
+    const full = process.env.WILD_FULL_MOVIE === '1';
+    await page.evaluate(() => {
+      const v = document.querySelector('video');
+      window.movie = {duration: v.duration, ended: false, seconds: v.currentTime};
+      v.addEventListener('ended', () => {
+        movie.ended = true;
+        movie.seconds = v.currentTime;
+      }, {capture: true});
+      v.addEventListener('timeupdate', () => {
+        movie.seconds = Math.max(v.currentTime, movie.seconds);
+      });
+    });
+    if (!full) await page.locator('button#skip').click();
+    await view('reveal');
+    await page.waitForTimeout(260);
+    await capture('reveal');
+    const playback = await page.evaluate(() => window.movie);
+    console.log('Opening', playback);
+    assert.equal(playback.ended, full);
+    assert(playback.duration > 41 && (full ? playback.seconds >= 41.7 : playback.seconds < 41));
+    assert(!paths.some(p => p.startsWith('/tutorial/') && p.endsWith('.wav')));
+    await page.waitForTimeout(460);
+    await capture('descent');
     await view('game');
+    assert.equal(await page.locator('video').count(), 0, 'Opening video was not released');
     await wait(() => state.reading === 'basic.introduction');
     await page
         .waitForResponse(r => r.url().endsWith('guardian.wga') || r.url().endsWith('.wav'), {timeout: 3000})
@@ -178,14 +246,20 @@ async function run() {
       await view('home');
     }
     await leave();
+    const openingRequests = paths.filter(p => p === '/intro.mp4').length;
     await click(640, 495);
     await view('continue');
     await capture('slots');
     await key('Enter');
     await view('game');
+    assert.equal(await page.locator('video').count(), 0, 'Opening video appeared on continue');
+    assert.equal(
+        paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
     await wait(() => lifecycle.started === 2 && state.time > 0 && state.workers === 4 && state.plants === 1);
     await capture('restored');
     await leave();
+    assert.equal(
+        paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
     const counts = await page.evaluate(() => lifecycle);
     assert.deepEqual(counts, {started: 2, closed: 2});
     assert.deepEqual(errors, []);

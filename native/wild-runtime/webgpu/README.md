@@ -2,7 +2,7 @@
 
 ## Portada jugable
 
-`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y voz del tutorial. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML informa de la carga y de los errores de arranque.
+`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura y del tutorial. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.
 
 Al abrir la portada solo se solicita su atlas, además del programa. La textura del selector se libera al salir de la selección. Al entrar en una partida se libera la portada y se prepara el HUD con el cielo. Volver tras la confirmación cierra el Worker, el audio y los recursos de la escena. El siguiente menú reutiliza el dispositivo WebGPU y la instancia WASM. El guardado en Continuar es explícito.
 
@@ -15,7 +15,15 @@ node webgpu/stage-play.cjs "$GPU_PLAY" "$WEB" "$PLAY"
 node webgpu/play-test.cjs "$PLAY" "$PLAYWRIGHT_CORE"
 ```
 
-El empaquetador coloca `play.html` como `index.html` del destino. Sirve solo esa carpeta por HTTPS o en un origen local de confianza. Usa los tipos MIME `application/wasm` para WASM y `text/javascript` para JS y MJS. El navegador necesita WebGPU y Web Crypto. El juego no necesita Node.js ni Three.js en ejecución. La campaña sigue usando JavaScript y WASM en un Worker. El servidor local del control de Edge y los scripts de compilación se ejecutan fuera del paquete.
+El empaquetador coloca `play.html` como `index.html` del destino. Sirve solo esa carpeta por HTTPS o en un origen local de confianza. Usa los tipos MIME `application/wasm` para WASM y `text/javascript` para JS y MJS. Sirve `intro.mp4` con `video/mp4` y admite solicitudes HTTP por rango para que el navegador pueda reproducirlo progresivamente. El navegador necesita WebGPU y Web Crypto. El juego no necesita Node.js ni Three.js en ejecución. La campaña sigue usando JavaScript y WASM en un Worker. El servidor local del control de Edge y los scripts de compilación se ejecutan fuera del paquete.
+
+## Apertura y descenso de cámara
+
+CMake copia el mismo MP4 de 42 s que usa Windows. Solo una nueva partida lo solicita, desde el gesto que confirma el emplazamiento. Si el navegador bloquea el inicio con sonido, aparece Reproducir. Se puede saltar con el botón, Escape, Espacio o Intro. Un error de decodificación se registra y permite continuar. El vídeo se libera al terminar, al saltarlo y al cerrar la vista.
+
+Durante el vídeo se prepara el terreno con el Worker y se carga el mundo en WebGPU. Si aún falta terreno al terminar, se muestra un aviso. El anfitrión usa `WorldReveal` y `worldRevealCamera` del motor para pasar del cielo al poblado en 1,4 s (0,12 s con movimiento reducido). La presentación del tutorial, su audio y los controles se inician después. El Worker no consulta el vídeo ni la GPU. Continuar abre la partida directamente.
+
+`play-test.cjs` prueba el salto, la siembra, la contratación y la reanudación. Con `WILD_FULL_MOVIE=1` espera al final natural en la misma ruta.
 
 ## Nueva partida
 

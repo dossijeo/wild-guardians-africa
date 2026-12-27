@@ -4,6 +4,7 @@
 #include "slot-menu.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
+#include "../world-reveal.h"
 #include "../world-camera-motion.h"
 #include "../world-ground-pick.h"
 #include "../ground-grid.h"
@@ -159,6 +160,7 @@ struct Screen {
     bool player = false, paused = false;
     int speed = 1;
     WorldCamera drawnCamera{};
+    WorldReveal reveal;
     std::optional<WorldCamera> manualCamera;
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
@@ -834,6 +836,16 @@ EMSCRIPTEN_KEEPALIVE int wildGuideFlight() {
     return screen && screen->actors.flying() ? int(1000 * screen->actors.flight->weight) : -1;
 }
 EMSCRIPTEN_KEEPALIVE int wildGuidePage() { return screen && screen->actors.tutorial.nextPage(); }
+// Only the presenter advances the native sky-to-world view. No campaign ticks.
+EMSCRIPTEN_KEEPALIVE float wildReveal(int start, float dt) {
+    if (!screen || !screen->terrainReady || !std::isfinite(dt))
+        return -2.f;
+    auto &reveal = screen->reveal;
+    if (start)
+        reveal.start(start == 2);
+    reveal.tick(std::clamp(dt, 0.f, .06f));
+    return reveal.moving() ? reveal.gardenOpacity() : -1.f;
+}
 EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, double time, int money,
                                   int english, float x, float y, float z, double voiceSeconds) {
     if (!screen || width < 128 || width > 8192 || height < 64 || height > 8192 || day < 1 ||
@@ -901,6 +913,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 screen->flightAge,screen->flightAge,false,
                 [](float gx,float gz){ return screen->heightAt(gx,gz); });
         }
+        if (screen->reveal.moving())
+            cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;
         if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
             return 0;
@@ -920,6 +934,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         std::copy_n(screen->bounds, 4, scene.bounds);
     } else if (!wild::setWorldView(scene, x, y, z, width, height))
         return 0;
+    if (screen->reveal.moving())
+        return screen->submit(width, height, nullptr, 0, &scene, vp);
     auto &ui = screen->ui;
     ui.begin();
     auto &actions = screen->actors.actions;

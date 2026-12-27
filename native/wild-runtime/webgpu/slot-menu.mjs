@@ -35,8 +35,19 @@ export function newCampaignMenu(options) {
 export function homeMenu(options) {
   return openMenu(options, false, true);
 }
-function openMenu({module, canvas, store, english = false, sound = true, resume = false, onPreferences,
-                   onError = console.error}, fresh, home = false) {
+function openMenu(
+    {
+      module,
+      canvas,
+      store,
+      english = false,
+      sound = true,
+      resume = false,
+      onPreferences,
+      onStart,
+      onError = console.error
+    },
+    fresh, home = false) {
   const request = new AbortController();
   let activeImage = '', loading = null, selectorOpened = false;
   const oldTouch = canvas.style.touchAction, oldTab = canvas.getAttribute('tabindex');
@@ -128,6 +139,7 @@ function openMenu({module, canvas, store, english = false, sound = true, resume 
         } else {
           if (command.action !== 'start' && command.action !== 'random')
             throw Error('Invalid campaign action');
+          onStart?.();
           const snapshot =
               await freshSite(command.biome, command.culture, command.action === 'start', request.signal);
           if (!closed) finish({snapshot, generateVillage: command.action === 'random'});

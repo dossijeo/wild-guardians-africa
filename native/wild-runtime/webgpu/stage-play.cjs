@@ -2,6 +2,8 @@
 const fs = require('node:fs'), path = require('node:path');
 const graphicsNames = [
   'play.mjs',
+  'opening.mjs',
+  'intro.mp4',
   'home.wgu',
   'hud.mjs',
   'campaign-playback.mjs',

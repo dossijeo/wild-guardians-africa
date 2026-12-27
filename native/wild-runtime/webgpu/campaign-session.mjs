@@ -22,6 +22,7 @@ export function campaignSession({
   onSaveError = console.error,
   back,
   onState,
+  enterWorld,
   onError = console.error
 }) {
   const restoring = slotId !== undefined;
@@ -121,10 +122,6 @@ export function campaignSession({
     if (first.note) throw Error(first.note);
     if (tutorial && !Array.isArray(first.tutorial?.profileRecords))
       throw Error('Missing tutorial projection');
-    if (first.tutorial?.presentation) {
-      first = await send({action: 'tutorialPresent', narrating: null});
-      if (first.note) throw Error(first.note);
-    }
     const ground = packet.ground;
     if (!ground) throw Error('Terrain unavailable');
     let loaded = await hud.loadTerrain(ground);
@@ -137,6 +134,15 @@ export function campaignSession({
     checkOpen();
     if (!loaded) throw Error('Placement unavailable');
     hud.lightScene();
+    if (!restoring && enterWorld) {
+      await enterWorld(first);
+      checkOpen();
+    }
+    if (first.tutorial?.presentation) {
+      first = await send({action: 'tutorialPresent', narrating: null});
+      checkOpen();
+      if (first.note) throw Error(first.note);
+    }
     hud.startActors();
     playback = campaignPlayback(module, send, publish, fail, hud.player);
     controls = tutorialInput(canvas, hud, guide, playback, {

@@ -40,6 +40,8 @@ add_custom_command(OUTPUT "${home}"
   DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
 configure_file(play.html play.html COPYONLY)
 configure_file(play.mjs play.mjs COPYONLY)
+configure_file(opening.mjs opening.mjs COPYONLY)
+configure_file("../opening/Wild_Guardians_Africa_Opening_v3.mp4" intro.mp4 COPYONLY)
 set(hud "${CMAKE_CURRENT_BINARY_DIR}/hud.wgu")
 add_custom_command(OUTPUT "${hud}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${hud}"

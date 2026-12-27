@@ -1,3 +1,4 @@
+import {opening} from './opening.mjs';
 import {createHud} from './hud.mjs';
 import {homeMenu, newCampaignMenu, slotMenu} from './slot-menu.mjs';
 import {campaignSession} from './campaign-session.mjs';
@@ -54,6 +55,18 @@ async function play() {
       active.resize(w, h);
     });
   };
+  let movie;
+  function loading() {
+    announce('loading', tr('Preparando el mundo…', 'Preparing the world…'));
+  }
+  function onStart() {
+    announce('movie');
+    movie = opening({english, sound, signal, waiting: loading});
+  }
+  function cancelMovie() {
+    movie?.close();
+    movie = null;
+  }
   function closeView() {
     active?.close();
     active = null;
@@ -67,6 +80,7 @@ async function play() {
     if (stopped) return;
     stopped = true;
     controller.abort();
+    cancelMovie();
     closeView();
     store.close();
     device.destroy();
@@ -110,14 +124,27 @@ async function play() {
       message = '';
       announce('loading', tr('Preparando…', 'Getting ready…'));
       const result = await select(
-          (resume ? slotMenu : newCampaignMenu)({...common, english, sound}), resume ? 'continue' : 'new');
+          (resume ? slotMenu : newCampaignMenu)({
+            ...common,
+            english,
+            sound,
+            onStart,
+            onError(error) {
+              if (movie) {
+                cancelMovie();
+                announce('new');
+              }
+              console.warn(error);
+            }
+          }),
+          resume ? 'continue' : 'new');
       if (stopped) return;
       if (result) return resume ? {slotId: result} : result;
     }
   }
 
   async function run(choice) {
-    announce('loading', tr('Preparando el mundo…', 'Preparing the world…'));
+    if (!movie) loading();
     hud = await createHud(module, bgra);
     if (stopped) {
       closeView();
@@ -126,7 +153,7 @@ async function play() {
     if (sound) void hud.enableGuide();
     if (!await hud.loadSky() || stopped) return;
     [canvas.width, canvas.height] = viewport();
-    canvas.focus({preventScroll: true});
+    if (!movie) canvas.focus({preventScroll: true});
     let back, failed;
     const exit = new Promise((resolve, reject) => {
       back = resolve;
@@ -134,7 +161,25 @@ async function play() {
     });
     signal.addEventListener('abort', back, {once: true});
     try {
-      active = campaignSession({module, canvas, hud, store, english, back, onError: failed, ...choice});
+      async function enterWorld(state) {
+        await movie.finished;
+        if (stopped) return;
+        announce('reveal');
+        await hud.reveal(state, canvas, matchMedia('(prefers-reduced-motion: reduce)').matches, movie.fade);
+        cancelMovie();
+        if (!stopped) canvas.focus({preventScroll: true});
+      }
+      active = campaignSession({
+        module,
+        canvas,
+        hud,
+        store,
+        english,
+        back,
+        onError: failed,
+        enterWorld: movie ? enterWorld : undefined,
+        ...choice
+      });
       const ready = active.ready.then(() => {
         if (!stopped) announce('game');
       });
@@ -160,6 +205,7 @@ async function play() {
           message = tr('No se pudo continuar la partida.', 'Could not open the campaign.');
         }
       } finally {
+        cancelMovie();
         closeView();
       }
     }
