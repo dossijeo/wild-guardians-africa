@@ -53,7 +53,7 @@ test('field groups share one decode, replacements stop independently and contact
   f.finish();
   await flush();
   assert.deepEqual(f.starts,[.5]);
-  assert.deepEqual(f.loads,['can.wav']);
+  assert.deepEqual(f.loads,['can.opus']);
   f.emit([2,1,.125]);
   await flush();
   f.step(251);

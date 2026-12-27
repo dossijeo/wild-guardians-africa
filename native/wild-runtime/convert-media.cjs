@@ -40,9 +40,10 @@ function output(relative) {
 function count(file) { written += fs.statSync(file).size; if (written > limit) throw Error('Media output exceeds 400 MiB'); }
 function sound(source, destination, music=false) {
   const target=output(destination);
-  const args=['-nostdin','-hide_banner','-loglevel','error','-y','-i',source,'-vn','-ac',music?'2':'1','-ar',music?'44100':'22050','-c:a','pcm_s16le',target];
-  const result=spawnSync(encoder,args,{stdio:'inherit',windowsHide:true});
-  if (result.error || result.status !== 0) throw Error('FFmpeg conversion failed ('+encoder+'): '+(result.error?.message ?? result.status));
+  // Match the existing click's integer mono downmix and bandwidth before
+  // encoding. A direct float stereo-to-mono conversion raised RMS by 3 dB.
+  const filter = music ? '' : 'aformat=sample_fmts=s16:sample_rates=22050:channel_layouts=mono';
+  require('./audio/encode.cjs').encode(source, target, music ? 2 : 1, music ? 128 : 96, 0, filter);
   count(target);
 }
 function normalize(text) {
@@ -54,8 +55,8 @@ async function main() {
   const probe=spawnSync(encoder,['-version'],{stdio:'ignore',windowsHide:true});
   if (probe.error || probe.status !== 0) throw Error('FFmpeg unavailable; set WG_FFMPEG to its executable');
   pieces.push(Buffer.from('WGM1')); u32(50);
-  sound(input(pub,menu.music),'menu.wav',true);
-  sound(input(pub,click.audio.url),'click.wav');
+  sound(input(pub,menu.music),'menu.opus',true);
+  sound(input(pub,click.audio.url),'click.opus');
   const ids=new Set();
   for(const act of manifest.acts){
     if(!Number.isInteger(act.number)||act.number<1||act.number>10||act.scenes.length!==5) throw Error('Invalid act');

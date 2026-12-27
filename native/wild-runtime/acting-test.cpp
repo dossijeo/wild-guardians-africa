@@ -724,6 +724,45 @@ static void beasts(const fs::path& path) {
     draw.clear();bank.shutdown();
 }
 static void stepTest(const ActorPackage &data, const CratePoses &poses) {
+    const auto name = [](Step step) {
+        return step == Step::walk ? "walk" : step == Step::run ? "run" :
+               step == Step::rest ? "idle" : "alert";
+    };
+    for (auto source : {Step::walk, Step::run, Step::rest, Step::watch})
+        for (auto stop : {Step::rest, Step::watch, Step::walk, Step::run})
+        for (auto dest : {Step::walk, Step::run, Step::rest, Step::watch}) {
+            if (travelling(source) == travelling(stop) || travelling(dest) == travelling(stop)) continue;
+            const auto &halt = data.clips.at(poses.stepIndex[unsigned(stop)-1]);
+            const auto &stride = data.clips.at(poses.stepIndex[unsigned(dest)-1]);
+            const CratePoses::Sample normal{777,778,.6f};
+            for (float age : {.008f,.033f,.075f,.10f,.115f,.135f,.16f,.19f}) {
+                if (age >= stepDuration(source,stop)) continue;
+                WorldActor p;
+                p.clip = name(stop);
+                p.time = .4f + age;
+                p.step = {source,.127f,.4f+stepDuration(source,stop)-.035f,age,0};
+                const auto before = stepSample(p,data,halt,poses,normal);
+                WorldActor next;
+                next.clip = name(dest);
+                next.time = .23f;
+                const auto count = allocation_test::calls;
+                projectStep(next,p,.05f);
+                interpolateStep(p,next,1.f);
+                auto after = stepSample(next,data,stride,poses,normal);
+                check(before.a == after.a && before.b == after.b && std::abs(before.mix-after.mix)<.00001f,
+                      "Interrupted step snapped to an unseen pose");
+                for (int j=1; j<=210; ++j) {
+                    next.step.age = j / 1000.f;
+                    after = stepSample(next,data,stride,poses,normal);
+                    check(after.mix >= 0 && after.mix <= 1, "Invalid restart fraction");
+                }
+                check(after.a==normal.a && after.b==normal.b, "Interrupted step overran destination");
+                check(allocation_test::calls == count, "Heap during interrupted braking");
+                next.step.age=.025f;
+                next.motionId=1;
+                check(stepSample(next,data,stride,poses,normal).a==normal.a, "Restart overrode physics");
+            }
+        }
     check(poses.stepReady,"Missing gait anchors");
     check(poses.returnReady && poses.returnOffset(3)+CratePoses::skeleton<=
           poses.rest+(88-SeedBed::steps-1)*CratePoses::skeleton,"Pour rows overlap seed");

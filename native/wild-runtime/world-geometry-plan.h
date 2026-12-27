@@ -36,8 +36,6 @@ struct Mesh {
     std::vector<Instance> previousCasters;
 };
 
-inline constexpr int shadowResolution = 2048;
-
 // The page provider owns transfers and
 // the resource lifetime. Only the number of published pages affects the plan.
 template<class Pages>
@@ -68,7 +66,7 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         float scale = m.fixedScale;
         for (size_t i = m.fixed; i < group.size(); ++i)
             scale = std::max(scale, group[i].stretch());
-        const float tolerance = .65f / std::max(.0001f, projection.density * scale);
+        const float tolerance = shadowTolerance(projection, scale);
         const auto count = stream.pages(id);
         const auto requested = geometry.required(tolerance);
         // A change of scale or availability can change the light's cut for
@@ -93,10 +91,7 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         if (m.cutPages != count || m.cutTolerance != tolerance) {
             records.clear();
             geometry.materialize(count, records, [](wild::geometry::Range){});
-            m.sunRanges.clear();
-            wild::geometry::shadowCut(records, tolerance, [&](wild::geometry::Range r) {
-                m.sunRanges.push_back(r);
-            });
+            shadowRanges(records, tolerance, m.sunRanges);
             m.cutPages = count;
             m.cutTolerance = tolerance;
         }

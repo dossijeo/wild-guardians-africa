@@ -3,12 +3,12 @@ const fs = require('node:fs'), path = require('node:path');
 const effects = fs.readFileSync(path.join(__dirname, '../event-cues.inc'), 'utf8').trim().split(/\r?\n/).map(line => {
   const cue = /^WILD_CUE\("([a-z_]+)", [123]\)$/.exec(line);
   if (!cue) throw Error('Invalid event cue ' + line);
-  return 'effects/' + cue[1] + '.wav';
+  return 'effects/' + cue[1] + '.opus';
 });
 const field = fs.readFileSync(path.join(__dirname, '../field-sounds.inc'), 'utf8').trim().split(/\r?\n/).map(line => {
   const cue = /^WILD_FIELD_SOUND\("([a-z_]+)",/.exec(line);
   if (!cue) throw Error('Invalid field sound ' + line);
-  return 'effects/' + cue[1] + '.wav';
+  return 'effects/' + cue[1] + '.opus';
 });
 const graphicsNames = [
   'score-audio.mjs',

@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-terrain-geometry.h"
+#include "../world-shadow-policy.h"
 #include "geometry-selection.h"
 #include "../terrain-pipeline.h"
 #include "pipeline.h"
@@ -128,7 +129,7 @@ class TerrainPass {
             ++levels;
         ground_ = texture(device_, WGPUTextureFormat_RGBA8Unorm, width, height,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
-        shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, 2048, 2048,
+        shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, render::shadowResolution, render::shadowResolution,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment);
         if (ground_)
             groundView_ = wgpuTextureCreateView(ground_, nullptr);

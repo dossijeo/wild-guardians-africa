@@ -1,3 +1,4 @@
+#include "audio/sdl-clip.h"
 #include "water-sound.h"
 #include "field-sounds.h"
 #include <algorithm>
@@ -15,20 +16,8 @@ struct Clip {
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
 };
-bool loadWav(const std::filesystem::path &path, SDL_AudioSpec &spec, std::vector<Uint8> &out) {
-    std::error_code ec;
-    auto n = std::filesystem::file_size(path, ec);
-    if (ec || n > maxClip + 65536)
-        return false;
-    Uint8 *bytes = nullptr;
-    Uint32 size = 0;
-    if (!SDL_LoadWAV(path.u8string().c_str(), &spec, &bytes, &size))
-        return false;
-    std::unique_ptr<Uint8, decltype(&SDL_free)> owner(bytes, &SDL_free);
-    if (!size || size > maxClip)
-        return false;
-    out.assign(bytes, bytes + size);
-    return true;
+bool loadClip(const std::filesystem::path &path, SDL_AudioSpec &spec, std::vector<Uint8> &out) {
+    return wild::audio::load(path, spec, out, 30, maxClip);
 }
 struct Voice {
     uint64_t gen = 0;
@@ -58,7 +47,7 @@ struct WaterSound::Impl {
     size_t discarded = 0, voiceCount = 0;
     std::array<size_t, sounds.size()> started{};
     std::array<float, sounds.size()> lastGain{{-1, -1, -1, -1, -1, -1, -1}};
-    explicit Impl(Loader l) : loader(l ? std::move(l) : loadWav) {}
+    explicit Impl(Loader l) : loader(l ? std::move(l) : loadClip) {}
     void readLoop() {
         for (;;) {
             int which = -1;

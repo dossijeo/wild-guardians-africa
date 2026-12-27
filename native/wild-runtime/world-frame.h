@@ -45,6 +45,9 @@ struct WorldActor {
     struct StepCue {
         Step from = Step::none;
         float phase = 0, target = 0, age = 0, planted = 0;
+        // A short stop may still be braking when the next stride arrives.
+        Step halt = Step::none;
+        float haltAge = 0, haltTarget = 0;
     } step{};
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }

@@ -1,6 +1,7 @@
 #include "media.h"
-#include "audio/prepare.h"
 #include "resources/layout.h"
+#include "audio/prepare.h"
+#include "audio/sdl-clip.h"
 #include "media-pointer.h"
 #include "wild-ui.h"
 #include "ui-renderer.h"
@@ -12,6 +13,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <chrono>
+#include <future>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -114,17 +117,7 @@ bool readPacked(const wild::resource::Location &location, std::vector<Uint8> &by
 }
 bool loadSound(const fs::path &file, Sound &sound) {
     SDL_AudioSpec spec{};
-    Uint8 *bytes = nullptr;
-    Uint32 length = 0;
-    const auto location = wild::resource::locate(file);
-    if (!location.key.empty()) {
-        std::vector<Uint8> wav;
-        if (!readPacked(location, wav)) return false;
-        auto *io = SDL_IOFromConstMem(wav.data(), wav.size());
-        if (!io || !SDL_LoadWAV_IO(io, true, &spec, &bytes, &length)) return false;
-    } else if (!SDL_LoadWAV(file.u8string().c_str(), &spec, &bytes, &length)) return false;
-    sound.data.assign(bytes, bytes + length);
-    SDL_free(bytes);
+    if (!wild::audio::load(file, spec, sound.data, 180, 40u << 20)) return false;
     sound.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     return sound.stream != nullptr;
 }
@@ -140,7 +133,8 @@ void play(Sound &sound, float gain, bool restart) {
     SDL_SetAudioStreamGain(sound.stream, std::clamp(gain, 0.f, 1.f));
     if (restart)
         SDL_ClearAudioStream(sound.stream);
-    SDL_PutAudioStreamData(sound.stream, sound.data.data(), int(sound.data.size()));
+    // Sound owns immutable PCM until destroySound has closed its stream.
+    SDL_PutAudioStreamDataNoCopy(sound.stream, sound.data.data(), int(sound.data.size()), nullptr, nullptr);
     SDL_ResumeAudioStreamDevice(sound.stream);
 }
 bool image(IWICImagingFactory *factory, const fs::path &filename, std::vector<Uint8> &pixels, Uint32 &w,
@@ -219,6 +213,7 @@ struct WildMedia::Impl {
     std::vector<Picture> pictures;
     std::unique_ptr<UiRenderer> black;
     Sound music, click, voice;
+    std::future<wild::audio::Clip> menu;
     bool audioInit = false, musicOn = true, suspended = false, english = false, reduced = false;
     float musicGain = 1, sfxGain = 1, elapsed = 0;
     int scene = -1, width = 0, height = 0, nextScene = -1;
@@ -294,10 +289,16 @@ bool WildMedia::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
     impl->audioInit = SDL_InitSubSystem(SDL_INIT_AUDIO);
     if (!impl->audioInit)
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Audio unavailable; continuing silently: %s", SDL_GetError());
-    if (impl->audioInit && !loadSound(impl->base / "menu.wav", impl->music))
-        SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Menu music unavailable; continuing silently: %s",
-                    SDL_GetError());
-    if (impl->audioInit && !loadSound(impl->base / "click.wav", impl->click))
+    if (impl->audioInit) {
+        try {
+            impl->menu = std::async(std::launch::async, [path = impl->base / "menu.opus"] {
+                return wild::audio::decode(path, 180);
+            });
+        } catch (const std::exception &e) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Menu music unavailable: %s", e.what());
+        }
+    }
+    if (impl->audioInit && !loadSound(impl->base / "click.opus", impl->click))
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Menu click unavailable; continuing silently: %s",
                     SDL_GetError());
     return true; // Apply saved volume before the first sample.
@@ -389,6 +390,17 @@ bool WildMedia::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, flo
     impl->width = w;
     impl->height = h;
     if (!active) {
+        if (impl->menu.valid() && impl->menu.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            try {
+                auto clip = impl->menu.get();
+                SDL_AudioSpec format{SDL_AUDIO_S16, clip.channels, wild::audio::rate};
+                impl->music.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format, nullptr, nullptr);
+                if (!impl->music.stream) throw std::runtime_error(SDL_GetError());
+                impl->music.data = std::move(clip.data);
+            } catch (const std::exception &e) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Menu music unavailable: %s", e.what());
+            }
+        }
         if (impl->musicOn && !impl->suspended && impl->music.stream &&
             SDL_GetAudioStreamQueued(impl->music.stream) == 0)
             play(impl->music, 0.55f * impl->musicGain, false);

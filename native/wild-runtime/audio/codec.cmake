@@ -19,11 +19,12 @@ function(wild_audio_libraries)
   set(OPUS_BUILD_TESTING OFF)
   set(INSTALL_DOCS OFF)
   FetchContent_MakeAvailable(ogg opus opusfile)
-  add_library(wild-opusfile STATIC
+  add_library(wild-opusfile STATIC audio/clip.cpp
     "${opusfile_SOURCE_DIR}/src/info.c" "${opusfile_SOURCE_DIR}/src/internal.c"
     "${opusfile_SOURCE_DIR}/src/opusfile.c" "${opusfile_SOURCE_DIR}/src/stream.c")
-  target_include_directories(wild-opusfile PUBLIC "${opusfile_SOURCE_DIR}/include" "${opus_SOURCE_DIR}/include")
-  target_link_libraries(wild-opusfile PUBLIC ogg opus)
+  target_compile_features(wild-opusfile PRIVATE cxx_std_17)
+  target_include_directories(wild-opusfile PRIVATE "${opusfile_SOURCE_DIR}/include" "${opus_SOURCE_DIR}/include")
+  target_link_libraries(wild-opusfile PRIVATE ogg opus)
   add_custom_target(wild-audio-licenses
     COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${opus_SOURCE_DIR}/COPYING" "${WILD_RUNTIME_DIR}/licenses/opus.txt"

@@ -115,8 +115,7 @@ struct Screen {
         const size_t slot = objects.batchCount();
         // Keep the last complete placement visible while other pages are in flight.
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
-                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures,
-                            nullptr, 0, 8))
+                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures))
             return false;
         resident.push_back({id, slot, {}});
         propsReady = true;
@@ -268,7 +267,7 @@ struct Screen {
                 r.tags[i] = tag;
                 any |= tag != 0;
             }
-            if (changed && !objects.update(r.batch, p->instances.data(), unsigned(count), 8, r.tags.data()))
+            if (changed && !objects.update(r.batch, p->instances.data(), unsigned(count), r.tags.data()))
                 return false;
             if (!any) r.tags.clear();
         }
@@ -333,7 +332,7 @@ struct Screen {
         defenseDirty = true;
         return true;
     }
-    std::vector<float> propRows;
+    wild::render::BiomeProps propRows;
     unsigned nextProp = 0;
     bool propsReady = false;
     wild::webgpu::WaterPass water;
@@ -704,34 +703,24 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     if (!wild::webgpu::propPage(pack, bytes - instanceBytes, screen->nextProp, meshes, textures, geometry))
         return 0;
     const auto slots = unsigned(meshes.size());
-    // The placement arrives once. Group rows by global mesh slot and retain
-    // their original order within each draw. Each page uses local slot IDs.
+    // Validate and group once. Page work visits only slots in this page.
     auto &rows = screen->propRows;
-    if (count) {
-        rows.resize(size_t(count) * 7);
-        std::memcpy(rows.data(), data.get(), instanceBytes);
-    }
+    if (count && !rows.assignRows(data.get(), count)) return 0;
     const auto end = screen->nextProp + slots;
-    std::vector<float> page;
-    page.reserve(rows.size());
-    for (size_t i = 0; i < rows.size(); i += 7) {
-        const float slot = rows[i+6];
-        if (!std::isfinite(slot) || slot < 0 || slot >= 20 || std::floor(slot) != slot) return 0;
-        if (slot < screen->nextProp || slot >= end) continue;
-        page.insert(page.end(), rows.data() + i, rows.data() + i + 7);
-        page.back() -= screen->nextProp;
-    }
+
     const auto &sky = screen->sky;
     const auto &terrain = screen->terrain;
-    if (!page.empty() && !screen->objects.append(screen->device, screen->format, propVertex, propFragment,
+    const wild::webgpu::PropPass::BiomePage page{
+        rows, screen->nextProp, geometry,
+        {screen->sun.x, wild::render::shadowResolution}, terrain.selector()};
+    if (!screen->objects.append(screen->device, screen->format, propVertex, propFragment,
                                                sky.dayView(), sky.nightView(), sky.skySampler(),
                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
-                                               textures, page.data(), unsigned(page.size()/7), 7,
-                                               terrain.selector(), &geometry))
+                                               textures, &page))
         return 0;
     screen->nextProp = end;
     if (end < 20) return 1;
-    std::vector<float>().swap(rows);
+    rows = {};
     screen->propsReady = true;
     return 2;
 }

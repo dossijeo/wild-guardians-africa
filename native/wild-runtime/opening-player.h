@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/sdl-clip.h"
 #include "profile.h"
 #include "opening-stream.h"
 #include "wild-ui.h"
@@ -13,22 +14,18 @@
 class OpeningPlayer {
     struct Audio {
         SDL_AudioStream *stream = nullptr;
-        Uint8 *samples = nullptr;
+        std::vector<Uint8> samples;
         ~Audio() {
             if (stream)
                 SDL_DestroyAudioStream(stream);
-            SDL_free(samples);
         }
         bool open(const std::filesystem::path &path, float gain) {
             SDL_AudioSpec format{};
-            Uint32 bytes = 0;
-            if (!SDL_LoadWAV(path.u8string().c_str(), &format, &samples, &bytes) || format.channels != 2 ||
-                format.freq != 48000 || format.format != SDL_AUDIO_S16LE || !bytes ||
-                bytes > 16u * 1024u * 1024u)
+            if (!wild::audio::load(path, format, samples, 80, 16u << 20) || format.channels != 2)
                 return false;
             stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format, nullptr, nullptr);
             return stream && SDL_SetAudioStreamGain(stream, std::clamp(gain, 0.f, 1.f)) &&
-                   SDL_PutAudioStreamDataNoCopy(stream, samples, int(bytes), nullptr, nullptr) &&
+                   SDL_PutAudioStreamDataNoCopy(stream, samples.data(), int(samples.size()), nullptr, nullptr) &&
                    SDL_FlushAudioStream(stream);
         }
     };
@@ -98,7 +95,7 @@ class OpeningPlayer {
         if (!video.init(device, format, nullptr, 1280, 720, false, true) || !stream.start(dir / "intro.mp4"))
             return false;
         if (p.sfx > 0 && SDL_WasInit(SDL_INIT_AUDIO)) {
-            pending = std::async(std::launch::async, [path = dir / "intro.wav", volume = p.sfx]() -> Sound {
+            pending = std::async(std::launch::async, [path = dir / "intro.opus", volume = p.sfx]() -> Sound {
                 auto loaded = std::make_unique<Audio>();
                 if (loaded->open(path, volume))
                     return loaded;

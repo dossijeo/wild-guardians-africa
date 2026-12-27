@@ -14,7 +14,7 @@ module.exports = function observeEffects() {
   const bytes = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function(...args) {
     const data = await bytes.apply(this, args);
-    const match = /\/effects\/([a-z_]+)\.wav$/.exec(this.url);
+    const match = /\/effects\/([a-z_]+)\.opus$/.exec(this.url);
     if (match) names.set(data, match[1]);
     const phrase = /\/music\/([AB]\/WG_\d\d_[a-z]+)\.wav$/.exec(this.url);
     if (phrase) names.set(data, phrase[1]);

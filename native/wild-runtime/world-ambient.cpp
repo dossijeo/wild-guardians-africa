@@ -1,3 +1,4 @@
+#include "audio/sdl-clip.h"
 #include "world-ambient.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -7,13 +8,13 @@
 namespace {
 enum Cue { Wind, Birds, Insects, Night, River, Coast };
 struct Layer {
-    std::unique_ptr<Uint8, decltype(&SDL_free)> bytes{nullptr, SDL_free};
+    std::vector<Uint8> bytes;
     size_t frames = 0, cursor = 0;
     std::atomic<float> gain{0};
 };
-constexpr const char *clips[] = {"ambient/amb_wind_soft.wav", "loading/amb_birds.wav",
-                                 "ambient/amb_insects.wav",   "loading/amb_night.wav",
-                                 "ambient/amb_river.wav",     "ambient/amb_coast_mangrove.wav"};
+constexpr const char *clips[] = {"ambient/amb_wind_soft.opus", "loading/amb_birds.opus",
+                                 "ambient/amb_insects.opus",   "loading/amb_night.opus",
+                                 "ambient/amb_river.opus",     "ambient/amb_coast_mangrove.opus"};
 } // namespace
 struct WorldAmbient::Impl {
     std::array<Layer, 6> layers;
@@ -32,7 +33,7 @@ struct WorldAmbient::Impl {
                     continue;
                 const float level = l.gain.load(std::memory_order_relaxed) / 32768.f;
                 if (level > 0) {
-                    const auto *pcm = reinterpret_cast<const Sint16 *>(l.bytes.get());
+                    const auto *pcm = reinterpret_cast<const Sint16 *>(l.bytes.data());
                     for (size_t i = 0; i < frames; ++i) {
                         out[2 * i] += pcm[2 * l.cursor] * level;
                         out[2 * i + 1] += pcm[2 * l.cursor + 1] * level;
@@ -67,25 +68,15 @@ void WorldAmbient::open(int biome, const std::filesystem::path &root) {
             continue;
         auto &l = p->layers[i];
         SDL_AudioSpec spec{};
-        Uint8 *bytes = nullptr;
-        Uint32 size = 0;
-        auto path = (root / clips[i]).u8string();
-        if (!SDL_LoadWAV(path.c_str(), &spec, &bytes, &size)) {
+        if (!wild::audio::load(root / clips[i], spec, l.bytes, 60, 12u << 20) || spec.channels != 2) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Ambient unavailable %s: %s", clips[i], SDL_GetError());
             continue;
         }
-        l.bytes.reset(bytes);
-        if (!bytes || !size || size % 4 || spec.channels != 2 || spec.freq != 44100 ||
-            spec.format != SDL_AUDIO_S16LE) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Invalid ambient PCM: %s", clips[i]);
-            l.bytes.reset();
-            continue;
-        }
-        l.frames = size / 4;
+        l.frames = l.bytes.size() / 4;
     }
     if (std::none_of(p->layers.begin(), p->layers.end(), [](auto &l) { return l.frames != 0; }))
         return;
-    SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 44100};
+    SDL_AudioSpec spec{SDL_AUDIO_F32, 2, wild::audio::rate};
     p->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, Impl::feed, p.get());
     if (!p->stream) {
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Ambient device unavailable: %s", SDL_GetError());

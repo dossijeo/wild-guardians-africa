@@ -1,5 +1,5 @@
 export async function decodeEffect(context, load, id, signal) {
-  const response = await load(new URL('./effects/' + id + '.wav', import.meta.url), {signal});
+  const response = await load(new URL('./effects/' + id + '.opus', import.meta.url), {signal});
   const limit = 4 * 1024 * 1024;
   if (!response.ok || +response.headers.get('Content-Length') > limit) throw Error('Invalid effect ' + id);
   const data = await response.arrayBuffer();

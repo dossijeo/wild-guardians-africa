@@ -38,6 +38,7 @@ if(BUILD_TESTING)
   add_test(NAME wild-gameplay-music-no-device-test COMMAND wild-gameplay-music-presentation-test --no-device)
   set_tests_properties(wild-gameplay-music-no-device-test PROPERTIES TIMEOUT 20
     ENVIRONMENT "SDL_AUDIO_DRIVER=wild_no_such_audio_driver;SDL_AUDIODRIVER=wild_no_such_audio_driver")
+  target_link_libraries(wild-session-sound-test PRIVATE wild-opusfile)
   target_sources(wild-session-sound-test PRIVATE defense-sound.cpp water-sound.cpp)
   target_link_libraries(wild-world-items-json-test PRIVATE wild-terrain)
   set_tests_properties(wild-tutorial-profile-effects-test PROPERTIES SKIP_RETURN_CODE 77)

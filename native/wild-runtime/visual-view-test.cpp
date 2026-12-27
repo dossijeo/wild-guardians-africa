@@ -447,7 +447,9 @@ int main() {
         partialStep(41.,1.,1);
         row[2]="walk";
         partialStep(41.05,2.85,0);
-        check(step().from==Step::rest && step().age==0,"Start missed last displayed rest");
+        // The last idle publication arrived only 50 ms into braking.
+        check(step().from==Step::walk && step().halt==Step::rest && step().age==0 &&
+              std::abs(step().haltAge-.05f)<1e-5f,"Restart missed partial braking");
         world.interpolatePublished(frame,.025f);
         check(std::abs(step().age-.025f)<1e-5f,"Start lost partial publication");
         partialStep(41.10,.05,1);
@@ -455,6 +457,11 @@ int main() {
         partialStep(41.10,.05,1);
         check(std::abs(step().age-.10f)<1e-5f,"Duplicate advanced step");
         partialStep(41.20,.20,1);
+        // Restarting a stride follows the 210 ms gait transition. Cross its
+        // end, then check retirement at the next publication.
+        partialStep(41.22,.23,1);
+        check(step().halt==Step::rest && std::abs(step().age-.22f)<1e-5f,
+              "Restart lost its final interval");
         partialStep(41.25,.275,1);
         check(step().from==Step::none,"Step did not finish");
         row[2]="alert";
@@ -464,6 +471,15 @@ int main() {
         row[2]="getup";
         partialStep(41.35,.1,1);
         check(step().from==Step::none,"Recovery inherited a transition");
+        row[2]="idle";partialStep(41.40,.1,1);
+        row[2]="walk";partialStep(41.45,.2,0);
+        check(step().from==Step::rest && step().halt==Step::none && step().age==0,
+              "Start missed last displayed rest");
+        world.interpolatePublished(frame,.05f);
+        row[2]="alert";partialStep(41.50,.01,0);
+        check(step().from==Step::walk && step().halt==Step::rest && step().age==0 &&
+              std::abs(step().haltAge-.05f)<1e-5f,"Cancel missed partial start");
+        world.interpolatePublished(frame,1);
         row[2]="carry";
         partialStep(41.60,.4,1);
         row[2]="idle";

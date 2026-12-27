@@ -125,7 +125,7 @@ El empaquetador conserva las 20 mallas y sus atlas sin la textura de suelo ya en
 
 Las mallas estáticas del bioma usan la misma jerarquía WVG y el mismo selector HLSL que SDL_GPU. El destino nativo `wild-geometry-packs` escribe también las posiciones de cada registro en `geometry-index/`, junto a `world/`. Ese índice solo se usa durante la compilación. Al configurar el navegador, `pack-ground.cjs` copia los registros originales al final de cada bloque. La palabra del byte 16 contiene la longitud total y la del byte 20 marca el inicio de WVG. El lector C++ comprueba la firma de la malla, los límites del directorio y los índices antes de admitir la página.
 
-Cada página conserva un lote de renderizado y reutiliza sus comandos indirectos. El selector de terreno y el de objetos comparten una sola canalización de cómputo. El shader escribe `firstInstance = 0` para los objetos y el lote enlaza el rango de identificadores compactados de cada comando. Así funciona también sin solicitar la extensión opcional correspondiente. El pase solar usa el corte completo de la misma jerarquía. Las estructuras y cultivos que cambian durante la partida todavía se dibujan directamente. Las páginas de bioma permanecen residentes y siguen pendientes la expulsión dinámica, las supresiones posteriores y la hierba densa.
+Cada página conserva un lote de renderizado y reutiliza sus comandos indirectos. El selector de terreno y el de objetos comparten una sola canalización de cómputo. El shader escribe `firstInstance = 0` para los objetos y el lote enlaza el rango de identificadores compactados de cada comando. Así funciona también sin solicitar la extensión opcional correspondiente. [BiomeProps](../world-prop-instances.h) valida y agrupa las instancias al recibirlas. Cada página usa solo sus grupos y conserva el orden de cada malla. El [pase solar](../world-shadow-policy.h) comparte con SDL el límite de error proyectado de 0,65 téxeles y elige el detalle según la mayor escala del grupo. Las estructuras y cultivos que cambian durante la partida todavía se dibujan directamente. Las páginas de bioma permanecen residentes y siguen pendientes la expulsión dinámica, las supresiones posteriores y la hierba densa.
 
 Para verificar las seis descargas reales y el rechazo de registros alterados, ejecutar `wild-prop-pack-test --pages <directorio-de-build-web>`. El control del navegador comprueba que la segunda vista reutiliza los lotes y compara el terreno antes y después de admitir los objetos. Con `WILD_HUD_PNG` se conservan las imágenes `.ground-day.png`, `.ground-objects.png` y `.ground-raid.png`.
 
@@ -232,11 +232,11 @@ El reloj se suspende mientras hay un panel abierto y conserva la pausa manual. L
 
 ### Sonidos de eventos
 
-El navegador comparte con Windows los 24 nombres y prioridades de `event-cues.inc`. Antes de configurar WebGPU, prepara junto al atlas nativo los WAV de `defense/` y `media/click.wav`. CMake genera el catálogo y copia únicamente los archivos seleccionados en `effects/`. El menú y la película no precargan esos WAV.
+El navegador comparte con Windows los 24 nombres y prioridades de `event-cues.inc`. Antes de configurar WebGPU, prepara junto al atlas nativo los archivos Ogg Opus de `defense/` y `media/click.opus`. CMake genera el catálogo y copia únicamente los archivos seleccionados en `effects/`. El menú y la película no precargan esos efectos.
 
 Cada respuesta confirmada del Worker entrega sus efectos una vez. Redibujar, redimensionar y recuperar una partida no disparan eventos anteriores. La voz y los efectos comparten el contexto Web Audio. Desactivar el sonido en portada evita abrirlo. La descarga y la decodificación son asíncronas. Se admiten cuatro voces de efectos simultáneas, con prioridad para las alertas, 180 ms entre repeticiones y 500 ms de vigencia por evento. La caché conserva hasta 16 MiB de muestras decodificadas, aparte de los sonidos en reproducción y las decodificaciones pendientes.
 
-Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. También reconocen los WAV de los motivos de partida.
+Las pruebas de Edge siguen cada efecto Opus desde la respuesta HTTP hasta el inicio de su fuente de audio. También reconocen los WAV de los motivos de partida.
 
 ### Motivos de partida
 

@@ -1,7 +1,7 @@
 # Presentation-only garden resources. Keep environment and audio independently rebuildable.
 find_package(Threads REQUIRED)
 target_sources(wild-native PRIVATE loading-renderer.cpp loading-sound.cpp)
-target_link_libraries(wild-native PRIVATE Threads::Threads)
+target_link_libraries(wild-native PRIVATE Threads::Threads wild-opusfile)
 function(wild_scene_resources folder converter)
   set(script "${CMAKE_CURRENT_SOURCE_DIR}/${converter}.cjs")
   execute_process(COMMAND "${NODE_EXECUTABLE}" "${script}" --inputs "${WILD_ASSET_ROOT}"
@@ -31,7 +31,7 @@ function(wild_scene_resources folder converter)
 endfunction()
 wild_scene_resources(loading convert-morph maize-morph.wgm)
 wild_scene_resources(loading convert-garden soil.rgba mesa.rgba)
-wild_scene_resources(loading convert-loading amb_birds.wav amb_night.wav farm_crop_interact.wav)
+wild_scene_resources(loading convert-loading amb_birds.opus amb_night.opus farm_crop_interact.opus)
 
 if(BUILD_TESTING)
   add_executable(wild-garden-test loading-garden-test.cpp)

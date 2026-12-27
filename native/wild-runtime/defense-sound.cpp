@@ -1,3 +1,4 @@
+#include "audio/sdl-clip.h"
 #include "defense-sound.h"
 #include <algorithm>
 #include <array>
@@ -37,18 +38,7 @@ struct Request {
     bool ready = false, cancelled = false;
 };
 bool defaultLoad(const std::filesystem::path &path, SDL_AudioSpec &spec, std::vector<Uint8> &data) {
-    std::error_code ec;
-    auto fileSize = std::filesystem::file_size(path, ec);
-    if (ec || fileSize > maxClip + 65536u)
-        return false;
-    Uint8 *bytes = nullptr;
-    Uint32 size = 0;
-    if (!SDL_LoadWAV(path.u8string().c_str(), &spec, &bytes, &size))
-        return false;
-    std::unique_ptr<Uint8, decltype(&SDL_free)> owned(bytes, &SDL_free);
-    if (size <= maxClip && size)
-        data.assign(bytes, bytes + size);
-    return !data.empty();
+    return wild::audio::load(path, spec, data, 30, maxClip);
 }
 } // namespace
 struct DefenseSound::Impl {
@@ -94,8 +84,8 @@ struct DefenseSound::Impl {
             auto clip = std::make_shared<Clip>();
             bool ok = false;
             try {
-                const auto file = r->cue == "ui_click" ? base / "media" / "click.wav"
-                                                       : base / "defense" / (r->cue + ".wav");
+                const auto file = r->cue == "ui_click" ? base / "media" / "click.opus"
+                                                       : base / "defense" / (r->cue + ".opus");
                 ok = loader(file, clip->spec, clip->data) && !clip->data.empty() &&
                      clip->data.size() <= maxClip;
             } catch (...) {

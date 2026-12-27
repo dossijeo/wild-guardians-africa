@@ -624,6 +624,7 @@ struct WorldPreparedAssets {
     std::vector<Texture> textures;
     std::unordered_map<std::string, size_t> byName;
     std::vector<uint8_t> vertexData, indexData;
+    wild::render::BiomeProps biomeProps;
     std::unique_ptr<PreparedGeometry> geometry;
     uint64_t geometryNanoseconds = 0, readNanoseconds = 0;
     size_t daySky = 0, nightSky = 0, dayEnvironment = 0, nightEnvironment = 0, slopeTexture = 0;
@@ -645,11 +646,9 @@ struct WorldPreparedAssets {
         const auto readStart = LoadTrace::Clock::now();
         const auto packs = dir / "world" / "geometry";
         std::unordered_map<std::string,float> casters;
-        for (const auto &chunk : frame.chunks)
-            for (const auto &prop : chunk.props) {
-                auto &scale = casters["prop:" + std::to_string(prop.slot)];
-                scale = std::max(scale, prop.scale);
-            }
+        if (!biomeProps.assignChunks(frame.chunks)) return SDL_SetError("Instancia de bioma inválida");
+        for (size_t slot = 0; slot < 20; ++slot)
+            if (!biomeProps.slot(slot).empty()) casters["prop:" + std::to_string(slot)] = biomeProps.maxScale(slot);
         for (const auto &item : frame.items) {
             auto &scale = casters[item.mesh];
             scale = std::max(scale, item.scale * std::max(1.f, item.scaleX));
@@ -910,7 +909,7 @@ bool WorldRenderer::Impl::createWorldStep(const WorldCreateStep &step) {
         info.type = SDL_GPU_TEXTURETYPE_2D;
         info.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
         info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        info.width = info.height = wild::render::geometry_plan::shadowResolution;
+        info.width = info.height = wild::render::shadowResolution;
         info.layer_count_or_depth = info.num_levels = 1;
         info.sample_count = SDL_GPU_SAMPLECOUNT_1;
         sunDepth = SDL_CreateGPUTexture(gpu, &info);
@@ -978,7 +977,9 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     if (!base)
         return false;
     const auto dir = std::filesystem::u8path(base);
-    if (!assets) {
+    // A changed prop set can require different caster pages as well as new instances.
+    if (!assets || !assets->biomeProps.matches(frame.chunks)) {
+        assets.reset();
         assets = std::make_shared<WorldPreparedAssets>();
         if (!assets->prepare(frame, dir, nullptr)) return false;
     }
@@ -1036,17 +1037,13 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     for (size_t k = 0; k < 3; ++k)
         meadow.reach[k] = meshes[meadow.meshes[k]].reach;
     groups.resize(meshes.size());
-    for (const auto &chunk : frame.chunks) {
-        for (const auto &prop : chunk.props) {
-            if (prop.slot < 0 || prop.slot >= 20 || !finite(prop.x) || !finite(prop.y) || !finite(prop.z) ||
-                !finite(prop.scale) || prop.scale <= 0 || !finite(prop.yaw) || !finite(prop.radius) ||
-                prop.radius < 0)
-                return SDL_SetError("Instancia de bioma inválida");
-            auto m = byName.find("prop:" + std::to_string(prop.slot));
-            if (m == byName.end())
-                return SDL_SetError("Falta malla del bioma");
-            groups[m->second].push_back({prop.x, prop.y, prop.z, prop.scale, prop.yaw, prop.radius, 1, 0});
-        }
+    for (size_t slot = 0; slot < 20; ++slot) {
+        const auto &instances = assets->biomeProps.slot(slot);
+        if (instances.empty()) continue;
+        auto m = byName.find("prop:" + std::to_string(slot));
+        if (m == byName.end()) return SDL_SetError("Falta malla del bioma");
+        auto &target = groups[m->second];
+        target.insert(target.end(), instances.begin(), instances.end());
     }
     fixedCount = 0;
     for (size_t i = 0; i < groups.size(); ++i) {
@@ -2624,7 +2621,7 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     }
     const SDL_Rect region{pendingSun.left, pendingSun.top, pendingSun.right - pendingSun.left,
                           pendingSun.bottom - pendingSun.top};
-    constexpr int extent = wild::render::geometry_plan::shadowResolution;
+    constexpr int extent = wild::render::shadowResolution;
     const bool full = region.w == extent && region.h == extent;
     std::vector<Instance> all;
     std::vector<Batch> draw;

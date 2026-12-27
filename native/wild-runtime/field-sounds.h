@@ -12,7 +12,7 @@ struct Sound {
     float gain;
 };
 inline constexpr std::array<Sound, 7> sounds = {{
-#define WILD_FIELD_SOUND(name, event, family, gain) {name ".wav", event, family, gain},
+#define WILD_FIELD_SOUND(name, event, family, gain) {name ".opus", event, family, gain},
 #include "field-sounds.inc"
 #undef WILD_FIELD_SOUND
 }};

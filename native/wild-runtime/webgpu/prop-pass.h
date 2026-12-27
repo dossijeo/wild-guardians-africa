@@ -1,5 +1,7 @@
 #pragma once
 #include "../world-scene.h"
+#include "../world-prop-instances.h"
+#include "../world-shadow-policy.h"
 #include "../world-terrain-geometry.h"
 #include "../geometry/page-reader.h"
 #include "geometry-selection.h"
@@ -128,17 +130,18 @@ class PropPass {
     }
 
     // Preserve mesh order in a single reusable staging span, including unused slots.
-    std::vector<std::array<float, 8>> compact_;
+    std::vector<render::WorldInstance> compact_;
     using Counts = std::array<unsigned, 256>;
-    bool compactInstances(const float *instances, unsigned count, unsigned stride, size_t slots,
+    bool compactInstances(const float *instances, unsigned count, size_t slots,
                           Counts &counts, const float *tags = nullptr) {
+        constexpr unsigned stride = 8;
         for (unsigned i = 0; i < count; ++i) {
             const auto *p = instances + size_t(i) * stride;
             for (unsigned j = 0; j < stride; ++j)
                 if (!std::isfinite(p[j]))
                     return false;
             if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= float(slots) || std::floor(p[6]) != p[6] ||
-                (stride == 8 && p[7] <= 0))
+                p[7] <= 0)
                 return false;
             ++counts[unsigned(p[6])];
         }
@@ -149,7 +152,7 @@ class PropPass {
         for (unsigned i = 0; i < count; ++i) {
             const auto *p = instances + size_t(i) * stride;
             compact_[cursor[unsigned(p[6])]++] = {
-                p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, tags ? tags[i] : 0.f};
+                p[0], p[1], p[2], p[3], p[4], p[5], p[7], tags ? tags[i] : 0.f};
         }
         return true;
     }
@@ -226,19 +229,24 @@ class PropPass {
     PropPass(PropPass &&) = delete;
     PropPass &operator=(PropPass &&) = delete;
     ~PropPass() { release(); }
+    struct BiomePage {
+        const render::BiomeProps &props;
+        unsigned first;
+        const std::vector<geometry::Payload> &geometry;
+        geometry::ShadowProjection sun;
+        WGPUComputePipeline selector;
+    };
     bool append(WGPUDevice dev, WGPUTextureFormat format, const char *vs, const char *ps, WGPUTextureView day,
                 WGPUTextureView night, WGPUSampler skySampler, WGPUTextureView shadow,
                 WGPUSampler shadowSampler, const std::vector<PropMesh> &meshes,
-                const std::vector<PropTexture> &textures, const float *instances, unsigned count,
-                unsigned stride = 7, WGPUComputePipeline selector = nullptr,
-                const std::vector<wild::geometry::Payload> *geometryData = nullptr) {
+                const std::vector<PropTexture> &textures, const BiomePage *page = nullptr) {
+        const auto *geometryData = page ? &page->geometry : nullptr;
+        const auto selector = page ? page->selector : nullptr;
         if ((device_ && (dev != device_ || format != format_)) || !dev || !vs || !*vs || !ps || !*ps ||
             !day || !night || !skySampler || !shadow || !shadowSampler ||
-            (meshes.empty() || meshes.size() > 256) || (stride != 7 && stride != 8) || textures.empty() ||
-            (!instances && count) || count > 200000 ||
+            (meshes.empty() || meshes.size() > 256) || textures.empty() ||
             (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_BGRA8Unorm) ||
-            (geometryData && (!selector || geometryData->size() != meshes.size())) ||
-            (!geometryData && selector))
+            (page && (!selector || geometryData->size() != meshes.size())))
             return false;
         static_assert(sizeof(wild::WorldScene) == 576, "Scene WGSL layout");
         for (const auto &t : textures)
@@ -260,8 +268,11 @@ class PropPass {
         }
         try {
             Counts counts{};
-            if (!compactInstances(instances, count, stride, meshes.size(), counts))
+            if (page && !page->props.page(page->first, unsigned(meshes.size()), compact_, counts))
                 return false;
+            const auto count = page ? unsigned(compact_.size()) : 0u;
+            if (page && !count)
+                return true;
             auto owned = std::make_unique<Batch>();
             Batch &batch = *owned;
             batch.meshes_.resize(meshes.size());
@@ -359,8 +370,8 @@ class PropPass {
                             return false;
                     }
                     // PageSource::load checked every materialized index against the vertex count.
-                    geometry::shadowCut(payload.records, 0.f,
-                                        [&](geometry::Range r) { d.shadow.push_back(r); });
+                    const auto scale = page->props.maxScale(page->first + i);
+                    render::shadowRanges(payload.records, render::shadowTolerance(page->sun, scale), d.shadow);
                     if (d.shadow.empty() || allRecords.size() + payload.records.size() > UINT32_MAX)
                         return false;
                     if (d.count) {
@@ -458,9 +469,9 @@ class PropPass {
     }
     size_t batchCount() const noexcept { return pages_.size(); }
     // Submit commands using this page before updating its buffers.
-    bool update(size_t batchIndex, const float *instances, unsigned count, unsigned stride = 8,
+    bool update(size_t batchIndex, const float *instances, unsigned count,
                 const float *tags = nullptr) {
-        if (!device_ || batchIndex >= pages_.size() || (stride != 7 && stride != 8) ||
+        if (!device_ || batchIndex >= pages_.size() ||
             (!instances && count) || count > 200000)
             return false;
         auto &batch = *pages_[batchIndex];
@@ -468,7 +479,7 @@ class PropPass {
             return false;
         try {
             Counts counts{};
-            if (!compactInstances(instances, count, stride, batch.meshes_.size(), counts, tags))
+            if (!compactInstances(instances, count, batch.meshes_.size(), counts, tags))
                 return false;
             if (uint64_t(count) * 32 > batch.storageBytes_) {
                 unsigned capacity = 1;

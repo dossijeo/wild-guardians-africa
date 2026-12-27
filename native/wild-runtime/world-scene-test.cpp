@@ -29,8 +29,51 @@ struct Recording {
     bool portrait() { calls += "P"; return true; }
     void endPortrait() { calls += "]"; }
 };
+void propPages() {
+    const WorldProp first{1, 2, 3, 2, 0, .4f, 3}, last{7, 8, 9, 3, 0, .5f, 3};
+    std::vector<WorldChunk> chunks(2);
+    chunks[0].props = {first, {4, 5, 6, 1, 1, 0, 0}};
+    chunks[1].props = {last, {11, 12, 13, 1, 1, 0, 19}};
+    wild::render::BiomeProps native, web;
+    check(native.assignChunks(chunks) && native.matches(chunks), "native prop groups");
+    float rows[] = {1, 2, 3, 2, 0, .4f, 3, 4,  5,  6,  1, 1, 0, 0,
+                    7, 8, 9, 3, 0, .5f, 3, 11, 12, 13, 1, 1, 0, 19};
+    unsigned char raw[sizeof(rows) + 1];
+    std::memcpy(raw + 1, rows, sizeof rows);
+    check(web.assignRows(raw + 1, 4) && web.matches(chunks), "unaligned web prop groups");
+    std::vector<wild::render::WorldInstance> page;
+    std::array<unsigned, 2> counts{};
+    for (auto *groups : {&native, &web}) {
+        check(groups->page(2, 2, page, counts) && !counts[0] && counts[1] == 2 && page.size() == 2 &&
+                  page[0].x == 1 && page[1].x == 7 && groups->maxScale(3) == 3,
+              "stable prop order and caster scale");
+        check(groups->page(19, 1, page, counts) && page.size() == 1 && page.front().x == 11, "last page");
+        check(!groups->page(19, 2, page, counts) && !groups->page(0, 0, page, counts), "invalid page");
+    }
+    for (float slot : {3.5f, 20.f, -1.f, std::numeric_limits<float>::quiet_NaN()}) {
+        rows[6] = slot;
+        check(!web.assignRows(rows, 4) && web.matches(chunks), "invalid slot keeps published groups");
+    }
+    chunks.front().props.front().scale = 0;
+    check(!native.matches(chunks) && !native.assignChunks(chunks), "invalid prop scale");
+}
 void shadowPlan() {
     using namespace wild::render::geometry_plan;
+    wild::sun::Matrix matrix{};
+    matrix.x[0] = matrix.x[5] = 2.f / wild::render::shadowResolution;
+    const wild::geometry::ShadowProjection projection(matrix.x, wild::render::shadowResolution);
+    std::vector<wild::geometry::Meshlet> levels(2);
+    levels[0].error = .5f;
+    levels[0].parentError = std::numeric_limits<float>::max();
+    levels[0].indexCount = 3;
+    levels[1].parentError = levels[0].error;
+    levels[1].firstIndex = 3;
+    levels[1].indexCount = 6;
+    std::vector<wild::geometry::Range> cut;
+    wild::render::shadowRanges(levels, wild::render::shadowTolerance(projection, 1.f), cut);
+    check(cut.size() == 1 && cut[0].first == 0 && cut[0].count == 3, "sun coarse cut");
+    wild::render::shadowRanges(levels, wild::render::shadowTolerance(projection, 2.f), cut);
+    check(cut.size() == 1 && cut[0].first == 3 && cut[0].count == 6, "sun enlarged instance");
     Mesh tree;
     tree.name = "prop:0";
     tree.shadowPages = 4;
@@ -112,6 +155,7 @@ void composition() {
 }
 int main() {
     try {
+        propPages();
         shadowPlan();
         composition();
         wild::WorldScene s{};

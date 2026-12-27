@@ -57,6 +57,7 @@ class LoadingScreen {
         elapsed = lastPlant = night = readyTime = transition = 0;
         presented = ready = false;
         garden.reset(settings.english, reduced);
+        sound.warm();
         loader.request(profile, kind, biome, settings.culture, slot, path);
         active = true;
         fromMovie = false;
@@ -143,6 +144,7 @@ class LoadingScreen {
             if (draft)
                 sound.start(night >= .5f, gain);
         }
+        sound.poll();
         garden.resize(width, height);
         elapsed += dt;
         const bool available = draft && presented && worldReady;

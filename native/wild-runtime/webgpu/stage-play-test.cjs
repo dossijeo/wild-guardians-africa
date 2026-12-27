@@ -21,7 +21,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(g, 'placed0.wgl');
   put(g, 'verify.cjs');
   put(g, 'raid-motion.json');
-  put(g, 'effects/unlisted.wav');
+  put(g, 'effects/unlisted.opus');
   for (const n of engineNames) put(e, n);
   for (const n of resources) put(e, 'motion-packs/' + n);
   put(e, 'campaign.cjs');
@@ -38,9 +38,9 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(count > 100);
   assert.match(fs.readFileSync(path.join(out, 'licenses/bcdec.txt'), 'utf8'), /Sergii Kudlai/);
   assert.equal(fs.readdirSync(path.join(out, 'effects')).length, 31);
-  assert(fs.existsSync(path.join(out, 'effects/farm_sow.wav')));
-  assert(fs.existsSync(path.join(out, 'effects/spirit_power_activate.wav')));
-  assert(!fs.existsSync(path.join(out, 'effects/unlisted.wav')));
+  assert(fs.existsSync(path.join(out, 'effects/farm_sow.opus')));
+  assert(fs.existsSync(path.join(out, 'effects/spirit_power_activate.opus')));
+  assert(!fs.existsSync(path.join(out, 'effects/unlisted.opus')));
   assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'PLAY');
   assert(fs.existsSync(path.join(out, 'opening.mjs')));
   assert(fs.existsSync(path.join(out, 'intro.mp4')));
@@ -61,10 +61,10 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
   assert.equal(fs.existsSync(bad), false);
   put(g, 'wild-webgpu.js');
-  fs.unlinkSync(path.join(g, 'effects/ui_click.wav'));
+  fs.unlinkSync(path.join(g, 'effects/ui_click.opus'));
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);
-  put(g, 'effects/ui_click.wav');
+  put(g, 'effects/ui_click.opus');
   fs.unlinkSync(path.join(g, 'intro.mp4'));
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);

@@ -180,6 +180,24 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
     const auto work = p.step.from;
+    if (travelling(from) && (to == Step::rest || to == Step::watch) &&
+        (work == Step::rest || work == Step::watch) && p.step.age >= 0 &&
+        p.step.age < stepDuration(work,from)) {
+        // A cancelled start is still partway between the stop and the first stride.
+        const float phase = p.step.age < stepDuration(work,from) - .035f ? p.step.phase : p.time;
+        a.step = {from, phase, a.time + stepDuration(from,to) - .035f - span,
+                  span, 0, work, p.step.age, p.step.target};
+        return;
+    }
+    if ((from == Step::rest || from == Step::watch) && travelling(to) && travelling(work) &&
+        p.step.age >= 0 && p.step.age < stepDuration(work,from)) {
+        // Keep the braking path until its last anchor. During the final
+        // clock correction only the time in the stopped clip is needed.
+        const float phase = p.step.age < stepDuration(work,from) - .035f ? p.step.phase : p.time;
+        a.step = {work, phase, a.time + rate * (stepDuration(work,to) - .035f - span),
+                  span, 0, from, p.step.age, p.step.target};
+        return;
+    }
     if (from == Step::rest && travelling(to) && (work == Step::water || work == Step::harvest) &&
         p.step.age < workRelease(work, Step::rest)) {
         const float age = span + resumedWork(work, to, p.step.age);

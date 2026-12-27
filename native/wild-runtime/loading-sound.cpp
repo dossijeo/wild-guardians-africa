@@ -1,7 +1,10 @@
+#include "audio/sdl-clip.h"
 #include "loading-sound.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
+#include <future>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -17,21 +20,18 @@ bool loadClip(const char *name, Clip &clip) {
     if (!base)
         return false;
     const auto file = std::filesystem::u8path(base) / "loading" / name;
-    Uint8 *bytes = nullptr;
-    Uint32 length = 0;
-    if (!SDL_LoadWAV(file.u8string().c_str(), &clip.spec, &bytes, &length))
-        return false;
-    if (length)
-        clip.data.assign(bytes, bytes + length);
-    SDL_free(bytes);
-    return !clip.data.empty();
+    return wild::audio::load(file, clip.spec, clip.data, 60, 12u << 20);
 }
 void warning(const char *cue) {
     SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Loading sound %s unavailable: %s", cue, SDL_GetError());
 }
 } // namespace
 struct LoadingSound::Impl {
-    Clip loopClip, plantClip;
+    using Bank = std::array<Clip, 3>;
+    std::future<Bank> pending;
+    Bank bank;
+    bool loaded = false;
+    const Clip *loopClip = nullptr;
     SDL_AudioStream *loop = nullptr;
     std::array<SDL_AudioStream *, 2> plants{};
     size_t cursor = 0;
@@ -39,13 +39,13 @@ struct LoadingSound::Impl {
     float gain = 1.f;
     static void SDLCALL feed(void *userdata, SDL_AudioStream *stream, int requested, int) {
         auto *self = static_cast<Impl *>(userdata);
-        if (!self || self->loopClip.data.empty() || requested <= 0)
+        if (!self || !self->loopClip || self->loopClip->data.empty() || requested <= 0)
             return;
         while (requested > 0) {
-            size_t count = std::min<size_t>(size_t(requested), self->loopClip.data.size() - self->cursor);
-            if (!SDL_PutAudioStreamData(stream, self->loopClip.data.data() + self->cursor, int(count)))
+            size_t count = std::min<size_t>(size_t(requested), self->loopClip->data.size() - self->cursor);
+            if (!SDL_PutAudioStreamData(stream, self->loopClip->data.data() + self->cursor, int(count)))
                 return;
-            self->cursor = (self->cursor + count) % self->loopClip.data.size();
+            self->cursor = (self->cursor + count) % self->loopClip->data.size();
             requested -= int(count);
         }
     }
@@ -54,7 +54,7 @@ struct LoadingSound::Impl {
             SDL_DestroyAudioStream(loop); // joins SDL callback before clip storage changes
         loop = nullptr;
         cursor = 0;
-        loopClip = Clip{};
+        loopClip = nullptr;
     }
     void closePlants() {
         for (auto *&s : plants) {
@@ -62,13 +62,37 @@ struct LoadingSound::Impl {
                 SDL_DestroyAudioStream(s);
             s = nullptr;
         }
-        plantClip = Clip{};
     }
 };
 LoadingSound::LoadingSound() : impl(std::make_unique<Impl>()) {
 }
 LoadingSound::~LoadingSound() {
     stop();
+}
+void LoadingSound::warm() {
+    if (!impl || impl->pending.valid() || impl->loaded) return;
+    try {
+        impl->pending = std::async(std::launch::async, [] {
+            Impl::Bank bank;
+            const char *names[] = {"amb_birds.opus", "amb_night.opus", "farm_crop_interact.opus"};
+            for (size_t i = 0; i < bank.size(); ++i)
+                if (!loadClip(names[i], bank[i])) warning(names[i]);
+            return bank;
+        });
+    } catch (const std::system_error &e) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Garden audio unavailable: %s", e.what());
+    }
+}
+void LoadingSound::poll() {
+    if (!impl || !impl->pending.valid() ||
+        impl->pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    try {
+        impl->bank = impl->pending.get();
+        impl->loaded = true;
+        if (impl->active) start(impl->night, impl->gain);
+    } catch (const std::exception &e) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Garden audio unavailable: %s", e.what());
+    }
 }
 void LoadingSound::start(bool night, float gain) {
     if (!impl)
@@ -85,15 +109,14 @@ void LoadingSound::start(bool night, float gain) {
     p.closeLoop();
     p.active = true;
     p.night = night;
-    const char *name = night ? "amb_night.wav" : "amb_birds.wav";
-    if (!loadClip(name, p.loopClip)) {
-        warning(name);
-        return;
-    }
-    p.loop = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &p.loopClip.spec, Impl::feed, &p);
+    const char *name = night ? "amb_night.opus" : "amb_birds.opus";
+    if (!p.loaded) { warm(); return; }
+    p.loopClip = &p.bank[night ? 1 : 0];
+    if (p.loopClip->data.empty()) return;
+    p.loop = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &p.loopClip->spec, Impl::feed, &p);
     if (!p.loop) {
         warning(name);
-        p.loopClip = Clip{};
+        p.loopClip = nullptr;
         return;
     }
     SDL_SetAudioStreamGain(p.loop, p.gain);
@@ -104,25 +127,23 @@ void LoadingSound::plant() {
     if (!impl || !impl->active || impl->paused)
         return;
     auto &p = *impl;
-    if (p.plantClip.data.empty() && !loadClip("farm_crop_interact.wav", p.plantClip)) {
-        warning("farm_crop_interact.wav");
-        return;
-    }
+    auto &plantClip = p.bank[2];
+    if (plantClip.data.empty()) return;
     for (auto *&stream : p.plants) {
         if (stream && SDL_GetAudioStreamQueued(stream) > 0)
             continue;
         if (!stream)
-            stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &p.plantClip.spec, nullptr,
+            stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &plantClip.spec, nullptr,
                                                nullptr);
         if (!stream) {
-            warning("farm_crop_interact.wav");
+            warning("farm_crop_interact.opus");
             return;
         }
         SDL_SetAudioStreamGain(stream, p.gain);
         if (!SDL_ClearAudioStream(stream) ||
-            !SDL_PutAudioStreamData(stream, p.plantClip.data.data(), int(p.plantClip.data.size())) ||
+            !SDL_PutAudioStreamData(stream, plantClip.data.data(), int(plantClip.data.size())) ||
             !SDL_ResumeAudioStreamDevice(stream))
-            warning("farm_crop_interact.wav");
+            warning("farm_crop_interact.opus");
         return;
     }
 }

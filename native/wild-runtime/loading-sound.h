@@ -9,6 +9,8 @@ class LoadingSound {
     ~LoadingSound();
     LoadingSound(const LoadingSound &) = delete;
     LoadingSound &operator=(const LoadingSound &) = delete;
+    void warm();
+    void poll();
     void start(bool night, float gain);
     void plant();
     void suspend(bool paused);

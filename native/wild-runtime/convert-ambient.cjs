@@ -1,7 +1,6 @@
 'use strict';
 // Reuse the bird and night loops from the garden.
 const fs = require('node:fs'), path = require('node:path');
-const {spawnSync} = require('node:child_process');
 const args = process.argv.slice(2), inputs = args[0] === '--inputs';
 if (args.length !== 2) throw Error('Expected --inputs root | root outputDir');
 const pub = path.resolve(args[inputs ? 1 : 0], 'public');
@@ -16,15 +15,11 @@ const clips = ids.map(id => {
   return {id, file};
 });
 if (inputs) {
-  console.log(JSON.stringify([__filename, manifest, ...clips.map(c => c.file)]));
+  console.log(JSON.stringify([__filename,require.resolve('./audio/encode.cjs'),require.resolve('./audio/opus.cjs'), manifest, ...clips.map(c => c.file)]));
   return;
 }
 const dir = path.resolve(args[1]);
 fs.mkdirSync(dir, {recursive: true});
-for (const {id, file} of clips) {
-  const r = spawnSync(process.env.WG_FFMPEG || 'ffmpeg',
-      ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-vn',
-       '-ac', '2', '-ar', '44100', '-c:a', 'pcm_s16le', path.join(dir, id + '.wav')],
-      {stdio: 'inherit', windowsHide: true});
-  if (r.error || r.status) throw r.error || Error('ffmpeg failed ' + id);
-}
+const {encode} = require('./audio/encode.cjs');
+for (const {id,file} of clips) encode(file, path.join(dir, id + '.opus'), 2, 160);
+console.log(JSON.stringify({output:dir, files:clips.map(c => c.id + '.opus')}));

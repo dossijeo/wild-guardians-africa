@@ -57,7 +57,21 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     auto at = [&](const ActorClip &c, float time, unsigned layer) {
         return poses.offset(c, layer, nearestFrame(index(c, time)));
     };
-    const auto first = index(*src, cue.phase);
+    auto stopping = [](Step step) { return step == Step::rest || step == Step::watch; };
+    // Finish on the live phase, including a wrap in the 35 ms tail.
+    auto finishPhase = [&](const ActorClip &c, unsigned anchor, float elapsed, float clock, Step step) {
+        const float t = float(c.times[anchor]), advance = elapsed * (step == Step::walk ? 1.5f : 1.f);
+        const float diff = std::remainder(clock - t, float(c.duration));
+        return index(c, t + advance + (diff - advance) * CratePoses::ease(elapsed / .035f));
+    };
+    const bool interrupted = travelling(from) && stopping(cue.halt) && (stopping(to) || travelling(to));
+    if (interrupted && (!std::isfinite(cue.haltTarget) || !std::isfinite(cue.haltAge) || cue.haltAge < 0))
+        return normal;
+    const bool cancelled = interrupted && stopping(to);
+    const float join = cancelled ? stepDuration(cue.halt,from) - .035f : 0.f;
+    const auto first = cancelled && cue.haltAge >= join
+        ? finishPhase(*src, nearestFrame(index(*src, cue.haltTarget)), cue.haltAge - join, cue.phase, from)
+        : index(*src, cue.phase);
     const unsigned start = poses.offset(*src, 0, nearestFrame(first));
     if (to == Step::water) {
         // Walk down the braking layers, then reverse the three unloaded
@@ -110,25 +124,111 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
         return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
     }
     if (cue.age >= settle) {
-        // Rejoin the true sample pair, including at the short last frame of Walk_Skip.
-        float t = float(clip.times[end]);
-        float diff = std::remainder(a.time - t, float(clip.duration));
-        const float u = std::clamp((cue.age - settle) / .035f, 0.f, 1.f);
-        // Keep the cadence through the last two samples. Ease only the
-        // small difference between the anchor and the live clock.
-        const float advance = (cue.age - settle) * (to == Step::walk ? 1.5f : 1.f);
-        auto s = index(clip, t + advance + (diff - advance) * CratePoses::ease(u));
+        auto s = finishPhase(clip, end, cue.age - settle, a.time, to);
         return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
     }
+    // Both the outward and the interrupted path use the very same anchors.
+    auto launch = [&](const ActorClip &stride, Step step, float target, unsigned origin,
+                      float begin, float span, float u, float last = 0.f) -> Sample {
+        for (unsigned l = 3; l > 0; --l) {
+            float k = begin + (1 - begin) * (l == 3 ? .16f : l == 2 ? .50f : .82f);
+            float time = target - (1 - k) * span * (step == Step::walk ? 1.5f : 1.f);
+            const auto next = at(stride, time, l);
+            if (u <= k) return {origin, next, (u - last) / (k - last)};
+            origin = next;
+            last = k;
+        }
+        return {origin, at(stride, target, 0), (u - last) / (1 - last)};
+    };
+    if (cancelled && cue.haltAge < join) {
+        const auto id = poses.stepIndex[unsigned(cue.halt)-1];
+        if (id >= asset.clips.size()) return normal;
+        const auto &halt = asset.clips[id];
+        const auto prior = index(halt, cue.phase);
+        const auto held = poses.offset(halt, 0, nearestFrame(prior));
+        const auto target = poses.offset(clip, 0, end);
+        if (cue.haltAge < .012f) {
+            const float age = cue.haltAge + cue.age;
+            if (age < .012f)
+                return {poses.offset(halt,0,prior.a), poses.offset(halt,0,prior.b),
+                        prior.mix + (float(prior.mix >= .5f) - prior.mix) * (age / .012f)};
+            return {held,target,(age-.012f)/(settle+cue.haltAge-.012f)};
+        }
+        const float span = join - .012f;
+        const float begin = cue.halt == Step::watch ? .49f : 0.f;
+        const float unloaded = begin + (1 - begin) * .16f;
+        const float u = (cue.haltAge - .012f) / span;
+        const float exit = u < .5f * unloaded ? 0.f : unloaded;
+        const float lead = std::min(.55f * settle, std::abs(u - exit) * span);
+        if (cue.age < lead)
+            return launch(*src, from, cue.haltTarget, held, begin, span,
+                          u + (exit-u) * (cue.age/lead));
+        const auto origin = exit == 0 ? held : at(*src, cue.haltTarget -
+            (1 - unloaded) * span * (from == Step::walk ? 1.5f : 1.f), 3);
+        return {origin,target,(cue.age-lead)/(settle-lead)};
+    }
+    auto brake = [&](Step stop, float age, unsigned anchor) -> Sample {
+        if (age < .012f)
+            return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b),
+                    first.mix + (float(first.mix >= .5f) - first.mix) * (age / .012f)};
+        const float u = (age - .012f) / (stepDuration(from, stop) - .035f - .012f);
+        const float width = stop == Step::watch ? .42f : .84f;
+        unsigned prior = start;
+        float lo = 0;
+        for (unsigned l=1; l<=3; ++l) {
+            const float hi = width * (l == 1 ? .20f : l == 2 ? .59f : 1.f);
+            const auto next = poses.offset(*src,l,nearestFrame(first));
+            if (u <= hi) return {prior,next,(u-lo)/(hi-lo)};
+            prior = next;
+            lo = hi;
+        }
+        return {prior,anchor,std::clamp((u-lo)/(1.f-lo),0.f,1.f)};
+    };
+    if (travelling(from) && stopping(to))
+        return brake(to, cue.age, poses.offset(clip, 0, end));
+    const bool restart = interrupted && travelling(to);
+    unsigned origin = start;
+    float lead = .012f;
+    if (restart) {
+        const auto id = poses.stepIndex[unsigned(cue.halt) - 1];
+        if (id >= asset.clips.size()) return normal;
+        const auto &halt = asset.clips[id];
+        const float oldEnd = stepDuration(from, cue.halt) - .035f;
+        const unsigned anchor = nearestFrame(index(halt, cue.haltTarget));
+        origin = poses.offset(halt, 0, anchor);
+        const float clear = .012f + (oldEnd - .012f) * (cue.halt == Step::watch ? .42f : .84f);
+        if (cue.haltAge < clear) {
+            // The stop was cancelled before it reached an idle or alert
+            // key. Complete just the unloaded stride, then push off again.
+            lead = std::min(.081f, clear - cue.haltAge);
+            if (cue.age < lead)
+                return brake(cue.halt, cue.haltAge + cue.age * ((clear - cue.haltAge) / lead), origin);
+            origin = poses.offset(*src, 3, nearestFrame(first));
+        } else if (cue.haltAge < oldEnd) {
+            // Release the partly raised hands from the actual pose.
+            const auto pose = brake(cue.halt, cue.haltAge, origin);
+            const bool finish = pose.mix > .5f;
+            lead = .105f * std::min(pose.mix, 1.f - pose.mix);
+            if (cue.age < lead)
+                return {pose.a,pose.b,pose.mix + (float(finish) - pose.mix) * (cue.age / lead)};
+            origin = finish ? pose.b : pose.a;
+        } else {
+            const auto pose = finishPhase(halt, anchor, cue.haltAge - oldEnd, cue.phase, cue.halt);
+            origin = poses.offset(halt, 0, nearestFrame(pose));
+            if (cue.age < lead)
+                return {poses.offset(halt,0,pose.a), poses.offset(halt,0,pose.b),
+                        pose.mix + (float(pose.mix >= .5f) - pose.mix) * (cue.age / lead)};
+        }
+    }
     const auto hold = poses.rise + CratePoses::riseSteps * CratePoses::loaded;
-    if (cue.age < .012f) {
+    if (!restart && cue.age < .012f) {
         if (from == Step::box && cue.planted > 0)
             return {start, hold, cue.planted};
         float mix = first.mix + (float(first.mix >= .5f) - first.mix) * (cue.age / .012f);
         return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), mix, from == Step::water};
     }
-    const float u = (cue.age - .012f) / (settle - .012f);
-    unsigned prev = start;
+    const float u = (cue.age - lead) / (settle - lead);
+    unsigned prev = origin;
     float last = 0;
     Sample result{};
     auto segment = [&](float k, unsigned next) {
@@ -140,7 +240,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
         last = k;
         return false;
     };
-    if (from == Step::run && to == Step::walk) {
+    if (!restart && from == Step::run && to == Step::walk) {
         // Keep the trailing foot in flight across the change of cadence.
         // On this 20-sample loop, rows 2 through 11 lead with the left foot.
         const unsigned row = nearestFrame(first);
@@ -181,21 +281,15 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             result.mix = CratePoses::ease(result.mix);
             return result;
         }
-    } else if (travelling(from)) {
-        const float width = travelling(to) ? .46f : to == Step::watch ? .42f : .84f;
+    } else if (!restart && travelling(from)) {
+        const float width = travelling(to) ? .46f : .84f;
         for (unsigned l = 1; l <= 3; l++)
             if (segment(width * (l == 1 ? .20f : l == 2 ? .59f : 1.f), poses.offset(*src, l, nearestFrame(first))))
                 return result;
     }
-    if (travelling(to)) {
-        float begin = from == Step::watch ? .49f : last;
-        for (unsigned l = 3; l > 0; l--) {
-            float k = begin + (1 - begin) * (l == 3 ? .16f : l == 2 ? .50f : .82f);
-            float time = cue.target - (1 - k) * (settle - .012f) * (to == Step::walk ? 1.5f : 1.f);
-            if (segment(k, at(clip, time, l)))
-                return result;
-        }
-    }
+    if (travelling(to))
+        return launch(clip, to, cue.target, prev, from == Step::watch ? .49f : last,
+                      settle - lead, u, last);
     if (!segment(1, poses.offset(clip, 0, end)))
         return normal;
     return result;

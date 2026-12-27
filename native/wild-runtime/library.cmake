@@ -60,7 +60,7 @@ endif()
 add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/media/timeline.wgm"
   COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/convert-media.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/media"
-  DEPENDS convert-media.cjs audio/opus.cjs "${PUBLIC_DIR}/content/menu.json" "${PUBLIC_DIR}/content/sfx.json"
+  DEPENDS convert-media.cjs audio/opus.cjs audio/encode.cjs "${PUBLIC_DIR}/content/menu.json" "${PUBLIC_DIR}/content/sfx.json"
     ${CINEMA} "${WILD_FFMPEG}" VERBATIM)
 add_custom_command(OUTPUT "${WILD_RUNTIME_DIR}/wild-labs.wgl"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-labs.cjs" "${WILD_ASSET_ROOT}" "${WILD_RUNTIME_DIR}/wild-labs.wgl"
