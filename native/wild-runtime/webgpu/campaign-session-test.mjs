@@ -1,0 +1,169 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {campaignSession} from './campaign-session.mjs';
+class Target {
+  events = new Map();
+  addEventListener(n, f) {
+    this.events.set(n, f)
+  }
+  removeEventListener(n) {
+    this.events.delete(n)
+  }
+  emit(n, e = {}) {
+    this.events.get(n)?.(e)
+  }
+}
+const document = new Target();
+document.hidden = true;
+globalThis.document = document;
+class FakeWorker {
+  static last;
+  constructor() {
+    FakeWorker.last = this;
+    this.sent = [];
+    this.stopped = 0
+  }
+  postMessage(m) {
+    this.sent.push(structuredClone(m))
+  }
+  terminate() {
+    this.stopped++
+  }
+  reply(state, bytes = [1], ground) {
+    let j = new TextEncoder().encode(JSON.stringify(state)),
+        buf = new ArrayBuffer(12 + j.length + bytes.length), v = new DataView(buf);
+    v.setUint32(0, 0x57475031, false);
+    v.setUint32(4, j.length, true);
+    v.setUint32(8, bytes.length, true);
+    new Uint8Array(buf, 12, j.length).set(j);
+    new Uint8Array(buf, 12 + j.length).set(bytes);
+    this.onmessage?.({data: {id: this.sent.length, frame: buf, ground}});
+    return buf
+  }
+}
+globalThis.Worker = FakeWorker;
+const ground = {
+  tiles: new Float32Array([1])
+},
+      base = {
+        pauses: [],
+        hiring: false,
+        result: null,
+        placed: {plants: []},
+        day: 2,
+        center: false
+      };
+function context(options = {}) {
+  let keyboard = new Target(), canvas = new Target();
+  canvas.width = 1280;
+  canvas.height = 720;
+  canvas.style = {};
+  canvas.ownerDocument = {defaultView: keyboard};
+  canvas.getBoundingClientRect = () => ({left: 0, top: 0, width: 1280, height: 720});
+  let pubs = [], hud = {
+    publish: (...a) => pubs.push(a),
+    loadTerrain: async () => true,
+    loadProps: async () => true,
+    loadPlacement: async () => true,
+    lightScene() {},
+    startActors() {},
+    player() {},
+    guideHit: () => 1,
+    interruptGuide() {},
+    nextGuidePage: () => false,
+    hireInput: () => [1, 0, 0, 0],
+    ...options.hud
+  };
+  let clock = {_wildClockOpen: () => 1, _wildClockFrame() {}, _wildClockResume() {}, _wildClockClose() {}};
+  let errors = [];
+  const session = campaignSession({
+    module: clock,
+    canvas,
+    hud,
+    snapshot: 'large-snapshot',
+    back() {},
+    onError: e => errors.push(e),
+    tutorial: options.tutorial ?? false,
+    onState: options.onState
+  });
+  return {
+    session, canvas, hud, pubs, worker: FakeWorker.last, errors
+  }
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+function click(c) {
+  c.canvas.emit('pointerdown', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}});
+  c.canvas.emit('pointerup', {clientX: 5, clientY: 5, pointerId: 1, button: 0, preventDefault() {}})
+}
+test('no tutorial reopens and hires', async () => {
+  let c = context({hud: {guideHit: () => 80}});
+  assert.equal(c.worker.sent[0].command.snapshot, 'large-snapshot');
+  assert.equal(c.worker.sent[0].command.tutorial, undefined);
+  c.worker.reply({...base, hiring: true}, [7], ground);
+  await c.session.ready;
+  click(c);
+  await tick();
+  assert.equal(c.worker.sent[1].command.action, 'hire');
+  c.worker.reply({...base, hiring: false}, [9]);
+  await tick();
+  assert.equal(c.pubs.at(-1)[0].hiring, false);
+  c.session.close()
+});
+test('close during start and channel failure', async () => {
+  let c = context();
+  let ready = c.session.ready;
+  c.session.close();
+  await assert.rejects(ready);
+  assert.equal(c.pubs.length, 0);
+  assert.equal(c.worker.stopped, 1);
+  c = context();
+  ready = c.session.ready;
+  c.worker.onerror({message: 'bad'});
+  await assert.rejects(ready, /bad/);
+  assert.equal(c.pubs.length, 0)
+});
+test('resize pairs published state with its bytes while a follow-up is pending', async () => {
+  let c = context({tutorial: true});
+  let s = {...base, tutorial: {value: true, profileRecords: [], presentation: null}};
+  c.worker.reply(s, [1], ground);
+  await c.session.ready;
+  const next = {...s, tutorial: {...s.tutorial, presentation: {id: 'hi', text: 'Hi'}}};
+  let promise = c.session.playback.issue({action: 'test'});
+  await tick();
+  c.worker.reply(next, [2]);
+  await promise;
+  click(c);
+  await tick();
+  assert.equal(c.worker.sent.at(-1).command.action, 'tutorialDismiss');
+  c.worker.reply(s, [3]);
+  await tick();
+  assert.equal(c.worker.sent.at(-1).command.action, 'tutorialUpdate');
+  c.session.resize(640, 360);
+  assert.equal(c.pubs.at(-1)[4][0], 2);
+  c.worker.reply(s, [4]);
+  await tick();
+  assert.equal(c.pubs.at(-1)[4][0], 4);
+  c.session.close()
+});
+test('close during async loading prevents publication', async () => {
+  let release;
+  let gate = new Promise(r => release = r);
+  let c = context({hud: {loadTerrain: () => gate}});
+  c.worker.reply(base, [1], ground);
+  await tick();
+  c.session.close();
+  release(true);
+  await assert.rejects(c.session.ready, e => e.name === 'AbortError');
+  assert.equal(c.pubs.length, 0)
+});
+test('save delivered once but omitted from resize publication', async () => {
+  let observed = [];
+  let c = context({onState: s => observed.push(s)});
+  c.worker.reply({...base, save: 'large-save'}, [8], ground);
+  await c.session.ready;
+  assert.equal(observed[0].save, 'large-save');
+  assert.equal(c.pubs[0][0].save, undefined);
+  c.session.resize(600, 400);
+  assert.equal(c.pubs.at(-1)[0].save, undefined);
+  c.session.close()
+});

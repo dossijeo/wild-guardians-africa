@@ -267,6 +267,62 @@ async function tutorial({snapshot, en}) {
       await repaint();
       expectPanel(false,label+' cancel');
     }
+    if(en) {
+      // Click a confirmed plant with the free camera used for sowing. No
+      // synthetic IDs are passed to the spell or construction commands.
+      const card=async id=>{
+        for(let y=150;y<590;y+=25) for(let x=240;x<1040;x+=25)
+          if(hud.guideHit(x,y)===id){await click(x,y);return;}
+        throw Error('Missing card '+id);
+      };
+      const target=latest.defense.crops[0];
+      if(!target?.[4] || !latest.defense.enabled[1])throw Error('Missing growth target');
+      const elapsed=latest.elapsed;
+      await click(1200,454);
+      await card(111);
+      expectPanel(false,'growth selected');
+      if(hud.guideHit(655,520)!==6)throw Error('Missing spell targeting');
+      const actions=session.count;
+      await click(330,330);
+      if(session.count!==actions)throw Error('Empty ground consumed a targeted spell');
+      await click(655,520);
+      await waitFor(()=>!playback.busy,'growth');
+      if(session.count!==actions+1 || latest.note || !latest.defense.effects.some(e=>
+          e[0]==='growth' && Math.hypot(e[1]-target[1],e[2]-target[2])<.001))
+        throw Error('Growth miss '+JSON.stringify({target,note:latest.note,count:session.count-actions}));
+      if(window.captureGround)await window.captureGround('growth-en');
+      await click(1200,391);
+      await card(40);
+      expectPanel(false,'plant selected');
+      const planted=session.count;
+      await click(520,510);
+      await waitFor(()=>!playback.busy,'new plant');
+      if(session.count!==planted+1 || latest.note || latest.placed.plants.length!==2)
+        throw Error('Plant miss '+JSON.stringify([latest.note,latest.placed.plants.length]));
+      const wallMode=async()=>{
+        await click(1200,328);
+        await card(101);
+        await card(120);
+        expectPanel(false,'wall selected');
+      };
+      const beforeWall=session.count, balance=latest.money;
+      await wallMode();
+      await click(350,525);
+      await window.tutorialKeys(['Escape']);
+      await repaint();
+      await wallMode();
+      await click(890,590);
+      if(session.count!==beforeWall)throw Error('Wall started without an endpoint');
+      await click(1080,575);
+      await waitFor(()=>!playback.busy,'wall');
+      const walls=latest.placed.structures.filter(s=>s.kind==='wall');
+      if(session.count!==beforeWall+1 || latest.note || !walls.length ||
+         balance-latest.money!==walls.length*latest.defense.cost[0])
+        throw Error('Wall miss '+JSON.stringify([latest.note,walls.length,balance,latest.money]));
+      await hud.settlePlacement();
+      if(window.captureGround)await window.captureGround('wall-en');
+      if(latest.elapsed!==elapsed || !playback.paused) throw Error('Action changed pause');
+    }
     if(returned) throw Error('Cancellation left the session');
     if(hud.guideHit(525,61)!==23 || latest.energy!==0 || latest.defense.canBless)
       throw Error('Expected the locked awakening meter');
@@ -294,10 +350,40 @@ async function tutorial({snapshot, en}) {
   }
   playback.close();
   const draws=await window.presentation.finish();
-  return {lang,draws,seq:session.count,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {copy:en?JSON.stringify(saved):null,lang,draws,seq:session.count,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
     session?.close();
   }
+}
+async function resumeSaved(snapshot) {
+  let latest, advances=0, failure;
+  const {hud}=window.presentation;
+  const session=window.openCampaign({
+    snapshot,tutorial:false,english:true,width:1280,height:720,
+    back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
+    onState(state,command){latest=state;if(command.action==='advance') ++advances;}
+  });
+  try {
+    const first=await session.ready;
+    if(first.hiring || first.workers!==4 || first.placed.plants.length!==2 ||
+        !first.placed.structures.some(s=>s.kind==='wall') ||
+        !first.defense.effects.some(e=>e[0]==='growth') || hud.guideVisible())
+      throw Error('Incomplete restoration '+JSON.stringify([first.hiring,first.workers,first.placed.plants.length,first.defense.effects]));
+    const until=performance.now()+8000;
+    while(advances<3){
+      if(failure) throw failure;
+      if(performance.now()>until)throw Error('Stalled after restore');
+      await new Promise(resolve=>setTimeout(resolve,16));
+    }
+    await window.tutorialKeys(['p']);
+    if(latest.elapsed<=first.elapsed || !session.playback.paused)throw Error('Restored clock');
+    session.resize(390,844);
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(hud.guideHit(340,365)!==13)throw Error('Restored portrait controls');
+    session.close();
+    const draws=await window.presentation.finish();
+    return {advances,elapsed:latest.elapsed,draws};
+  }finally{session.close();}
 }
 async function night() {
   const {hud, check} = window.presentation;
@@ -685,7 +771,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -735,11 +821,17 @@ async function run() {
           },{once:true});
         });
         await page.locator('#wild').click({position:{x:150,y:120}});
-        const sample=await page.evaluate(tutorial,{snapshot,en});
+        const {copy,...sample}=await page.evaluate(tutorial,{snapshot,en});
         console.log('tutorial',sample);
         if(sample.first===other) throw Error('Tutorial translation missing');
         other=sample.first;
         await page.reload();
+        if(copy){
+          const ready=await page.waitForSelector('output[data-status]');
+          if(await ready.getAttribute('data-status')!=='pass') throw Error(await ready.textContent());
+          console.log('resume',await page.evaluate(resumeSaved,copy));
+          await page.reload();
+        }
         const ready=await page.waitForSelector('output[data-status]');
         if(await ready.getAttribute('data-status')!=='pass') throw Error(await ready.textContent());
       }

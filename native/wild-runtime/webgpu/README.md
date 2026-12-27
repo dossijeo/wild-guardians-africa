@@ -6,6 +6,10 @@
 
 La sesión devuelve de inmediato un objeto con `ready`, `resize(w,h)` y `close()`. El cierre termina el Worker incluso durante la apertura. La promesa ready entrega el primer estado tras preparar el terreno y la entrada. El canal WGP1 admite un único comando pendiente y entrega las poses mediante una vista del mismo paquete. El reloj avanza con respuestas confirmadas sin esperar a la GPU. La página de prueba utiliza la misma sesión para ambos tutoriales y el canal directamente para conducir la incursión y su reanudación.
 
+Al redimensionar se usa el bloque binario de la última publicación completa. La sesión deja de conservar el texto inicial tras enviarlo al Worker y excluye el guardado de la copia que necesita para redibujar. Si se cierra durante la carga se interrumpe el arranque en cuanto vuelve la operación en curso.
+
+En la ruta inglesa de validación se elige Crecimiento con el puntero. Pulsar fuera del cultivo mantiene el contador de órdenes. Pulsar la planta activa el efecto en su posición. Después se siembra otra planta y se cancela un primer trazado antes de construir el muro. Se comprueba el importe de los módulos, el guardado desde el menú y la recuperación en otra página con el tutorial desactivado. La prueba incluye un cambio a orientación vertical.
+
 ## Alcance
 
 La aplicación SDL3 de Windows y la prueba web construyen el mismo descriptor público de SDL_GPU en `ui-pipeline.h`. Windows lo entrega a SDL con sus shaders de Direct3D. En el navegador, `pipeline.h` traduce el estado a la API C de WebGPU y enlaza los módulos generados desde `shaders/ui.hlsl`. La prueba usa cabeceras SDL3, sin un controlador WebGPU de SDL ni un motor de escenas adicional. La superficie procede del canvas de Emscripten.
@@ -14,7 +18,7 @@ El adaptador admite el subconjunto de estados implementado explícitamente. Rech
 
 La cabecera de partida usa la misma función C++ de Wild UI que en Windows para el reloj, el saldo y el día. El empaquetador extrae las tres placas, los marcos del tutorial, los retratos y tarjetas de contratación, la columna de acciones, los cultivos, las defensas, las magias, el medidor de Despertar, el reproductor y los glifos del atlas nativo. Conserva sus métricas y vuelve a colocar los recortes para evitar descargar los menús y las ilustraciones de las demás pantallas.
 
-`hud.mjs` recibe valores confirmados con `publish(estado, ancho, alto, inglés)`. Conserva únicamente el último día, hora, saldo y parámetros de pantalla hasta el siguiente cuadro del navegador. La campaña sigue en su worker, incluso si se omite un dibujo. `ui-pass.h` conserva la textura, el sampler y el pipeline, amplía el búfer de vértices cuando se agota y reemplaza la profundidad cuando cambia el tamaño. El HUD puede aparecer antes de las panorámicas. `loadSky()` solicita los archivos de día y noche en serie y al terminar solicita un nuevo cuadro aunque la simulación esté parada. Los dos mapas originales RGBA8 sRGB de 2048 × 1024 ocupan 16 MiB de datos. Se libera la reserva temporal de WASM después del envío, aunque el tamaño de la memoria lineal puede conservar su máximo. El menú, Volver, Magias y Despertares siguen pendientes en esta superficie web. Construir y Cultivar se muestran por separado según el paso del tutorial.
+`hud.mjs` recibe valores confirmados con `publish(estado, ancho, alto, inglés)`. Conserva únicamente el último día, hora, saldo y parámetros de pantalla hasta el siguiente cuadro del navegador. La campaña sigue en su worker, incluso si se omite un dibujo. `ui-pass.h` conserva la textura, el sampler y el pipeline, amplía el búfer de vértices cuando se agota y reemplaza la profundidad cuando cambia el tamaño. El HUD puede aparecer antes de las panorámicas. `loadSky()` solicita los archivos de día y noche en serie y al terminar solicita un nuevo cuadro aunque la simulación esté parada. Los dos mapas originales RGBA8 sRGB de 2048 × 1024 ocupan 16 MiB de datos. Se libera la reserva temporal de WASM después del envío, aunque el tamaño de la memoria lineal puede conservar su máximo. El menú de partida, Volver, Magias y el medidor de Despertar usan el panel común de acciones. Construir y Cultivar se habilitan según el paso del tutorial.
 
 ### Reloj y controles de partida
 
@@ -66,7 +70,7 @@ Los animales en caída, rodamiento o recuperación conservan las coordenadas hor
 
 El presentador utiliza el mismo muestreo C++ de las bestias que SDL3. Antes del primer WGA de cada especie pide los archivos de movimiento y apoyo al mismo origen que el worker. Comprueba el orden de los huesos al admitir el WGA. Los dos módulos WASM tienen memorias independientes y cada uno retiene sus datos decodificados. Los bancos WGA siguen completos. El límite de muestreo ordinario es de 128 animales por vista.
 
-El catálogo incluye cuatro perfiles de granjero y cinco especies. Faltan el guardián, la actuación completa, los niveles de textura y la expulsión de modelos. La preparación y la subida al terminar una descarga todavía son síncronas. La prueba compara el mismo encuadre con y sin personajes para comprobar visibilidad. No mide la fluidez.
+El catálogo incluye cuatro perfiles de granjero y cinco especies. Quedan pendientes la actuación completa, los niveles de textura y la expulsión de modelos. La preparación y la subida al terminar una descarga todavía son síncronas. La prueba compara el mismo encuadre con y sin personajes para comprobar visibilidad. No mide la fluidez.
 
 ### Efectos de defensa
 
@@ -76,7 +80,7 @@ El pase se prepara con el terreno y dibuja después del agua con mezcla alfa y p
 
 El control de imagen quita temporalmente una clase de efecto en la vista y vuelve a dibujar el mismo estado completo. Exige una variación de vértices y de píxeles bajo el HUD. El escudo tarda 0,35 s en empezar a aparecer y 0,90 s en alcanzar su opacidad estable. La prueba usa el reloj confirmado de una incursión independiente para no cambiar el guardado del ataque. La publicación `gesture` identifica una invocación por su instante, origen, contacto y clase de hechizo. El navegador pide `guardian.wga` cuando lo necesita. Si tarda en llegar, las demás vistas siguen avanzando. Una llegada posterior a los 2,2 s de la invocación deja el recurso disponible para la siguiente sin volver a mostrar el gesto caducado.
 
-El guardián comparte con Windows el lector C++, las poses WGA, los emisores en las manos, el trazado de haces y los parámetros del vórtice. Al acercarse o alejarse se recalcula el grosor de los haces que lo requieren. El vórtice se dibuja tras la defensa, con mezcla aditiva, profundidad sin escritura y vértices procedurales generados por `shaders/vortex.hlsl`. En ataque y escudo el control web conserva la cámara y compara la misma publicación sin invocación, con el guardián y sus haces, y con el vórtice activado. La invocación usa también el banco facial WGF. El guía del tutorial sigue pendiente en navegador.
+El guardián comparte con Windows el lector C++, las poses WGA, los emisores en las manos, el trazado de haces y los parámetros del vórtice. Al acercarse o alejarse se recalcula el grosor de los haces que lo requieren. El vórtice se dibuja tras la defensa, con mezcla aditiva, profundidad sin escritura y vértices procedurales generados por `shaders/vortex.hlsl`. En ataque y escudo el control web conserva la cámara y compara la misma publicación sin invocación, con el guardián y sus haces, y con el vórtice activado. La invocación usa también el banco facial WGF. El tutorial usa el retrato animado y la guía de colocación.
 
 ### Expresión del guardián
 

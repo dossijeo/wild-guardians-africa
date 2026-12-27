@@ -22,14 +22,14 @@ export function campaignSession({
   if (typeof snapshot !== 'string' || !snapshot || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
   const channel = campaignChannel();
-  let controls, playback, closed = false, latest, command, binary;
+  let controls, playback, closed = false, latest, command, binary, publishedBinary;
   function close() {
     if (closed) return;
     closed = true;
     channel.terminate();
     controls?.close();
     playback?.close();
-    latest = binary = command = undefined;
+    latest = binary = command = publishedBinary = snapshot = undefined;
   }
   function fail(error) {
     if (closed) return;
@@ -55,8 +55,10 @@ export function campaignSession({
         latest = {...state};
         delete latest.save;
       }
-      hud.publish(latest, width, height, english, binary);
+      publishedBinary = binary;
+      hud.publish(latest, width, height, english, publishedBinary);
       onState?.(state, command, binary);
+      command = binary = undefined;
     } catch (error) {
       fail(error);
     }
@@ -78,7 +80,11 @@ export function campaignSession({
   async function start() {
     const input = {action: 'start', snapshot};
     if (tutorial) input.tutorial = {enabled: true, seen, language: english ? 'en' : 'es'};
-    const packet = await channel.send(input);
+    const pending = channel.send(input);
+    // postMessage clones synchronously; do not retain a potentially large save.
+    snapshot = undefined;
+    delete input.snapshot;
+    const packet = await pending;
     checkOpen();
     let first = packet.state;
     command = {action: 'start'};
@@ -91,12 +97,16 @@ export function campaignSession({
       if (first.note) throw Error(first.note);
     }
     const ground = packet.ground;
-    if (!ground || !await hud.loadTerrain(ground)) throw Error('Terrain unavailable');
+    if (!ground) throw Error('Terrain unavailable');
+    let loaded = await hud.loadTerrain(ground);
     checkOpen();
-    if (!await hud.loadProps(ground)) throw Error('Props unavailable');
+    if (!loaded) throw Error('Terrain unavailable');
+    loaded = await hud.loadProps(ground);
     checkOpen();
-    if (!await hud.loadPlacement(ground, first.placed)) throw Error('Placement unavailable');
+    if (!loaded) throw Error('Props unavailable');
+    loaded = await hud.loadPlacement(ground, first.placed);
     checkOpen();
+    if (!loaded) throw Error('Placement unavailable');
     hud.lightScene();
     hud.startActors();
     playback = campaignPlayback(module, send, publish, fail, hud.player);
@@ -127,7 +137,7 @@ export function campaignSession({
       if (closed) return;
       width = w;
       height = h;
-      if (latest) hud.publish(latest, width, height, english, binary);
+      if (latest) hud.publish(latest, width, height, english, publishedBinary);
     },
     close
   };
