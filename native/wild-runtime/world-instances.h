@@ -108,41 +108,42 @@ struct VisiblePage {
     std::vector<uint32_t> ids;
     std::vector<Range> ranges;
     bool changed = false;
+    // A shorter identical prefix only changes the draw count.
+    void record(uint32_t cursor, uint32_t index) {
+        if (cursor == ids.size()) {
+            ids.push_back(index);
+            changed = true;
+        } else if (ids[cursor] != index) {
+            ids[cursor] = index;
+            changed = true;
+        }
+    }
 };
 
 // A resident page uses its original placement buffer for contact shadows.
 // Keep only culling bounds on fixed pages. Mutable pages already have the
 // ordered camera selection. The solar selection never enters this list.
-class ContactRanges {
+class ContactSelection {
     struct Bounds { float x, y, z, radius; };
     std::vector<Bounds> bounds;
     InstanceView last{WorldScene{}};
     bool valid = false;
-    void append(uint32_t row) {
-        if (!runs.empty() && runs.back().first + runs.back().count == row)
-            ++runs.back().count;
-        else
-            runs.push_back({row, 1});
-    }
   public:
-    std::vector<VisiblePage::Range> runs;
     void fixed(const std::vector<WorldInstance> &rows) {
         valid = false;
         bounds.clear();
         bounds.reserve(rows.size());
         for (const auto &row : rows) bounds.push_back({row.x, row.y, row.z, row.radius});
     }
-    void select(const InstanceView &view) {
+    void select(const InstanceView &view, VisiblePage &page) {
+        page.changed = false;
         if (valid && view.same(last)) return;
         last = view;
         valid = true;
-        runs.clear();
+        uint32_t cursor = 0;
         for (uint32_t i = 0; i < bounds.size(); ++i)
-            if (view.visible(bounds[i])) append(i);
-    }
-    void select(const VisiblePage &page) {
-        runs.clear();
-        for (auto i : page.ids) append(i);
+            if (view.visible(bounds[i])) page.record(cursor++, i);
+        page.ids.resize(cursor);
     }
 };
 
@@ -211,15 +212,7 @@ class GroupedInstances {
             const auto first = cursor;
             size_t lo = rows.size(), hi = 0;
             visibleGroup(scene, names[i], rows, pulses, [&](size_t j, float tag) {
-                const auto index = base + uint32_t(j);
-                if (cursor == page.ids.size()) {
-                    page.ids.push_back(index);
-                    page.changed = true;
-                } else if (page.ids[cursor] != index) {
-                    page.ids[cursor] = index;
-                    page.changed = true;
-                }
-                ++cursor;
+                page.record(cursor++, base + uint32_t(j));
                 if (rows[j].pad != tag) {
                     rows[j].pad = tag;
                     lo = std::min(lo, j);

@@ -469,9 +469,20 @@ int main() {
         check(world.actors()[0].gazeX>.2f && !world.actors()[0].load.planted,
               "Carrier lost bend during summon");
         grow["gesture"]=nullptr;
+        const auto loaded=world.actors()[0];
         row[5]=0;
         row[2]="idle";
-        partialStep(40.35,0,1);
+        partialStep(40.35,0,0);
+        const auto lowering=world.actors()[0];
+        check(loaded.gazeX>.2f && lowering.gazeX==loaded.gazeX && lowering.smile==loaded.smile,
+              "Dropped gaze or effort before lowering the crate");
+        world.interpolatePublished(frame,.008f);
+        const auto halfway=world.actors()[0];
+        world.interpolatePublished(frame,1);
+        const auto released=world.actors()[0];
+        check(std::abs(halfway.gazeX-.5f*(loaded.gazeX+released.gazeX))<.001f &&
+              std::abs(halfway.smile-.5f*(loaded.smile+released.smile))<.001f,
+              "Crate expression diverged from the hands");
         check(world.actors()[0].load.release>0,"Release missing");
         row[2]="getup";
         partialStep(40.40,.1,1);
@@ -500,12 +511,8 @@ int main() {
         row[2]="water";partialStep(40.81,1.3,1);
         row[2]="walk";partialStep(40.86,.27,1);
         check(step().from==Step::none,"Cancelled pour kept the tool pose");
-        row[2]="water";partialStep(40.89,3.39,1);
-        row[2]="idle";partialStep(40.92,.1,1);
-        check(step().from==Step::water,"Lost release at rest");
-        row[2]="walk";partialStep(40.95,.25,0);
-        check(step().from==Step::water && std::abs(step().age-.0237f)<1.e-5f,"Restarted pour on departure");
-        world.interpolatePublished(frame,1);
+        // A settled stride isolates ordinary braking from tool release.
+        partialStep(40.95,.405,1);
         row[2]="idle";
         partialStep(41.,1.,1);
         row[2]="walk";
@@ -588,6 +595,21 @@ int main() {
         grow["raid"]=false;
         prefs.reduced=false;
         controls.open(frame,game,prefs);
+        // Repeated route changes before opening the hand completely.
+        row[2]="water";partialStep(42.49,3.39,1);
+        row[2]="idle";partialStep(42.52,.1,1);
+        check(step().from==Step::water,"Lost release at rest");
+        row[2]="walk";partialStep(42.55,.25,0);
+        check(step().from==Step::water && std::abs(step().age-.0237f)<1.e-5f,"Restarted pour on departure");
+        world.interpolatePublished(frame,1);
+        row[2]="idle";partialStep(42.60,1.,0);
+        check(step().from==Step::water && std::abs(step().age-.076154f)<1e-5f,
+              "Braking skipped the release");
+        world.interpolatePublished(frame,1);
+        row[2]="walk";partialStep(42.65,2.85,0);
+        check(step().from==Step::water && std::abs(step().age-.0862f)<1e-5f,
+              "Restart lost the partial grip");
+        world.interpolatePublished(frame,1);
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
             row[1]=model;
             row[2]="plant";
@@ -608,6 +630,30 @@ int main() {
                 check(step().from!=Step::none,"Sowing lost the interpolated release");
                 partialStep(clock+.25,.26,1);
                 check(step().from==Step::none,"Sowing delayed the hoe");
+                // A skipped publication can hide the first Plant key.
+                // Keep the last stride at blend zero, then meet the task clock.
+                row[2]=running?"run":"walk";
+                partialStep(clock+.30,.42,1);
+                row[2]="plant";
+                partialStep(clock+.38,.06,0);
+                check(step().from==(running?Step::run:Step::walk) && step().age==0 &&
+                      p[0].time==0,"Skipped sowing entry lost stride");
+                world.interpolatePublished(frame,.04f);
+                check(std::abs(p[0].time-.03f)<.00001f && std::abs(step().age-.04f)<.00001f,
+                      "Late sowing clock did not follow hands");
+                world.interpolatePublished(frame,1);
+                check(std::abs(p[0].time-.06f)<.00001f,"Changed sowing phase");
+                row[2]=running?"run":"walk";
+                partialStep(clock+.42,.50,1);
+                row[2]="plant";
+                partialStep(clock+.44,.06,0);
+                check(step().from==Step::none,"Sowing exceeded available time");
+                row[2]=running?"run":"walk";
+                partialStep(clock+.45,.52,1);
+                row[2]="plant";
+                partialStep(clock+.46,.17,0);
+                check(step().from==Step::none && std::abs(p[0].time-.17f)<.00001f,
+                      "Late view restarted the tool");
             }
             for (auto from : {Step::run,Step::walk,Step::rest}) {
                 double clock=now-(from==Step::run?4.:from==Step::walk?3.5:3.);
@@ -645,6 +691,39 @@ int main() {
                 partialStep(clock+.30,.25*rate,1);
                 check(step().from==Step::none && p[0].load.pickup==pickup,"Harvest handoff persisted");
             }
+            // One publication can span the last reach and the start of
+            // pouring. The can must appear at the grip, not a frame early.
+            row[2]="plant";
+            const float pourRate=(row[1]=="youngFemale" || row[1]=="youngMale")?1.5f:1.f;
+            partialStep(now-.40,3.8-.06*pourRate,1);
+            const auto priorReach=p[0];
+            row[2]="water";
+            partialStep(now-.32,.02*pourRate,0);
+            check(p[0].clip=="plant" && p[0].time==priorReach.time && p[0].gazeX==priorReach.gazeX,
+                  "Can appeared before hands closed");
+            world.interpolatePublished(frame,.04f);
+            check(p[0].clip=="plant" && std::abs(p[0].time-(3.8f-.02f*pourRate))<.00001f,
+                  "Lost the final reach");
+            world.interpolatePublished(frame,.02f);
+            check(p[0].clip=="water" && p[0].time>=0 && p[0].time<.000001f,"One frame late at the grip");
+            world.interpolatePublished(frame,.01f);
+            check(p[0].clip=="water" && std::abs(p[0].time-.01f*pourRate)<.00001f,
+                  "Missed the first pour");
+            world.interpolatePublished(frame,1);
+            check(std::abs(p[0].time-.02f*pourRate)<.00001f,"Changed pour phase");
+            // The previous view may itself be halfway through the reach.
+            row[2]="plant";partialStep(now-.30,3.8-.06*pourRate,1);
+            row[2]="water";partialStep(now-.22,.02*pourRate,.04f);
+            const auto midway=p[0].time;
+            partialStep(now-.18,.06*pourRate,0);
+            check(p[0].clip=="plant" && p[0].time==midway,"New pour cut an unfinished reach");
+            world.interpolatePublished(frame,.02f);
+            check(p[0].clip=="water" && std::abs(p[0].time-.02f*pourRate)<.00001f,
+                  "New pour replayed the reach");
+            world.interpolatePublished(frame,1);
+            row[2]="plant";partialStep(now-.12,3.77,1);
+            row[2]="water";partialStep(now-.10,.10,0);
+            check(p[0].clip=="water" && p[0].time==.10f,"Replayed unrelated reach");
             row[2]="plant";
             partialStep(now,1.12,1);
             check(p[0].load.field && p[0].gazeY<-.2f && !p[0].mouth,"Seed focus");

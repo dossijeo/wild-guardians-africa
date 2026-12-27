@@ -6,6 +6,8 @@
 #include "../world-geometry-plan.h"
 #include "geometry-selection.h"
 #include "../prop-pipeline.h"
+#include "../terrain-pipeline.h"
+#include "shaders.h"
 #include "pipeline.h"
 #include "pass-resources.h"
 #include "prop-pack.h"
@@ -40,7 +42,7 @@ class PropPass {
         std::vector<Mesh> meshes_;
         std::vector<Texture> textures_;
         WGPUBuffer instances_ = nullptr, ids_ = nullptr;
-        WGPUBindGroup group0_ = nullptr, sunGroup0_ = nullptr;
+        WGPUBindGroup group0_ = nullptr, contactGroup0_ = nullptr, sunGroup0_ = nullptr;
         uint64_t storageBytes_ = 0, idBytes_ = 0, selectionBytes_ = 0;
         bool virtual_ = false;
         unsigned capacity = 0;
@@ -48,7 +50,7 @@ class PropPass {
         WGPURenderBundle bundle_ = nullptr;
         GeometrySelection selection_;
         render::VisiblePage visible;
-        render::ContactRanges contacts;
+        render::ContactSelection contacts;
         Batch() = default;
         Batch(const Batch &) = delete;
         Batch &operator=(const Batch &) = delete;
@@ -87,6 +89,7 @@ class PropPass {
                 m = {};
             }
             meshes_.clear();
+            if (contactGroup0_) wgpuBindGroupRelease(contactGroup0_);
             if (group0_)
                 wgpuBindGroupRelease(group0_);
             if (instances_)
@@ -125,7 +128,8 @@ class PropPass {
     WGPUDevice device_ = nullptr;
     WGPUQueue queue_ = nullptr;
     WGPUShaderModule vs_ = nullptr, ps_ = nullptr;
-    WGPURenderPipeline pipeline_ = nullptr;
+    WGPURenderPipeline pipeline_ = nullptr, contactPipeline_ = nullptr;
+    WGPUBindGroup contactGroup1_ = nullptr;
     WGPUBuffer camera_ = nullptr, scene_ = nullptr;
     WGPUSampler sampler_ = nullptr;
     WGPUBindGroup group1_ = nullptr, group3_ = nullptr;
@@ -299,7 +303,15 @@ class PropPass {
                                                          ? SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM
                                                          : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
                 pipeline_ = createPipeline(dev, desc.info, vs_, "virtualPropVS", ps_, "propPS");
-                if (!pipeline_) {
+                auto disks = wild::terrain::description(desc.info.target_info.color_target_descriptions[0].format);
+                wild::terrain::contacts(disks, true);
+                auto vertex = resources::shader(dev, residentContactVertex);
+                auto fragment = resources::shader(dev, contactFragment);
+                if (vertex && fragment)
+                    contactPipeline_ = createPipeline(dev, disks.info, vertex, "residentShadowVS", fragment, "shadowPS");
+                if (vertex) wgpuShaderModuleRelease(vertex);
+                if (fragment) wgpuShaderModuleRelease(fragment);
+                if (!pipeline_ || !contactPipeline_) {
                     release();
                     return false;
                 }
@@ -325,7 +337,8 @@ class PropPass {
                 e3.binding = 0;
                 e3.buffer = scene_;
                 e3.size = sizeof(wild::WorldScene);
-                if (!group(group1_, 1, &e1, 1) || !group(group3_, 3, &e3, 1)) {
+                if (!group(group1_, 1, &e1, 1) || !group(group3_, 3, &e3, 1) ||
+                    !resources::group(device_, contactPipeline_, contactGroup1_, 1, &e1, 1)) {
                     release();
                     return false;
                 }
@@ -346,9 +359,13 @@ class PropPass {
                 uint64_t storageBytes = std::max<uint64_t>(32, uint64_t(count) * 32);
                 batch.storageBytes_ = storageBytes;
                 batch.idBytes_ = std::max<uint64_t>(4, uint64_t(count) * 4);
-                if (page) batch.contacts.fixed(compact_);
-                batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Vertex);
-                batch.ids_ = buffer(page ? batch.idBytes_ : 2 * batch.idBytes_, WGPUBufferUsage_Vertex);
+                if (page) {
+                    batch.contacts.fixed(compact_);
+                    batch.visible.ids.reserve(count);
+                }
+                // Independent halves for light and camera in the same submission.
+                batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage);
+                batch.ids_ = buffer(2 * batch.idBytes_, WGPUBufferUsage_Vertex);
 
                 if (!batch.instances_ || !batch.ids_)
                     return false;
@@ -400,7 +417,8 @@ class PropPass {
             e0.buffer = batch.instances_;
             e0.size = batch.storageBytes_;
 
-            if (!moving && !group(batch.group0_, 0, &e0, 1))
+            if (!moving && (!group(batch.group0_, 0, &e0, 1) ||
+                            !resources::group(device_, contactPipeline_, batch.contactGroup0_, 0, &e0, 1)))
                 return false;
             for (auto &t : batch.textures_) {
                 WGPUBindGroupEntry e[8]{};
@@ -494,17 +512,19 @@ class PropPass {
                 while (capacity < count)
                     capacity *= 2;
                 const uint64_t storageBytes = uint64_t(capacity) * 32, idBytes = uint64_t(capacity) * 4;
-                WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage | WGPUBufferUsage_Vertex);
+                WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage);
                 WGPUBuffer id = resources::buffer(device_, 2 * idBytes, WGPUBufferUsage_Vertex);
-                WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr;
+                WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr, contacts = nullptr;
                 WGPUBindGroupEntry e{};
                 e.binding = 0;
                 e.buffer = data;
                 e.size = storageBytes;
-                bool ok = data && id && resources::group(device_, pipeline_, mainGroup, 0, &e, 1);
+                bool ok = data && id && resources::group(device_, pipeline_, mainGroup, 0, &e, 1) &&
+                          resources::group(device_, contactPipeline_, contacts, 0, &e, 1);
                 if (ok && sunPipeline_)
                     ok = resources::group(device_, sunPipeline_, sunGroup, 0, &e, 1);
                 if (!ok) {
+                    if (contacts) wgpuBindGroupRelease(contacts);
                     if (sunGroup)
                         wgpuBindGroupRelease(sunGroup);
                     if (mainGroup)
@@ -516,6 +536,8 @@ class PropPass {
                     return false;
                 }
                 wgpuQueueWriteBuffer(queue_, data, 0, compact_.data(), size_t(count) * 32);
+                if (batch.contactGroup0_) wgpuBindGroupRelease(batch.contactGroup0_);
+                batch.contactGroup0_ = contacts;
                 if (batch.sunGroup0_)
                     wgpuBindGroupRelease(batch.sunGroup0_);
                 if (batch.group0_)
@@ -553,7 +575,6 @@ class PropPass {
         if (!grouped.select(scene, names, pulses, visible, [&](size_t first, const auto *rows, size_t count) {
                 wgpuQueueWriteBuffer(queue_, batch.instances_, first * sizeof(*rows), rows, count * sizeof(*rows));
             })) return false;
-        batch.contacts.select(visible);
         if (visible.changed)
             wgpuQueueWriteBuffer(queue_, batch.ids_, batch.idBytes_, visible.ids.data(),
                                  visible.ids.size() * sizeof(uint32_t));
@@ -614,16 +635,25 @@ class PropPass {
                 return false;
         return !movingVisible_ || moving_->selection_.record(encoder, queue_, view);
     }
-    // The contact pass precedes the meshes. Rebind the resident placement
-    // as vertex input. The moving cover has no contact rows.
+    // Mutable pages already uploaded their camera IDs during placement.
     void contacts(WGPURenderPassEncoder pass, const WorldScene &scene) {
         const render::InstanceView view(scene);
+        bool bound = false;
         for (auto &page : pages_) {
-            if (page->virtual_) page->contacts.select(view);
-            if (page->contacts.runs.empty()) continue;
-            wgpuRenderPassEncoderSetVertexBuffer(pass, 0, page->instances_, 0, page->storageBytes_);
-            for (const auto &run : page->contacts.runs)
-                wgpuRenderPassEncoderDraw(pass, 6, run.count, 0, run.first);
+            auto &visible = page->visible;
+            if (page->virtual_) page->contacts.select(view, visible);
+            if (visible.ids.empty()) continue;
+            if (page->virtual_ && visible.changed)
+                wgpuQueueWriteBuffer(queue_, page->ids_, page->idBytes_, visible.ids.data(),
+                                     visible.ids.size() * sizeof(uint32_t));
+            if (!bound) {
+                wgpuRenderPassEncoderSetPipeline(pass, contactPipeline_);
+                wgpuRenderPassEncoderSetBindGroup(pass, 1, contactGroup1_, 0, nullptr);
+                bound = true;
+            }
+            wgpuRenderPassEncoderSetBindGroup(pass, 0, page->contactGroup0_, 0, nullptr);
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 0, page->ids_, page->idBytes_, page->idBytes_);
+            wgpuRenderPassEncoderDraw(pass, 6, uint32_t(visible.ids.size()), 0, 0);
         }
     }
     bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp) {
@@ -765,6 +795,10 @@ class PropPass {
         movingVisible_ = false;
         pages_.clear();
         selectionBytes_ = 0;
+        if (contactGroup1_) wgpuBindGroupRelease(contactGroup1_);
+        if (contactPipeline_) wgpuRenderPipelineRelease(contactPipeline_);
+        contactGroup1_ = nullptr;
+        contactPipeline_ = nullptr;
         if (group1_)
             wgpuBindGroupRelease(group1_);
         if (group3_)

@@ -115,10 +115,12 @@ inline float releaseWidth(Step from, Step to) noexcept {
 inline float workRelease(Step from, Step to) noexcept {
     return .012f + releaseWidth(from, to) * (stepDuration(from, to) - .035f - .012f);
 }
-inline float resumedWork(Step from, Step to, float age) noexcept {
+// Water and Harvest release through the same local keys for every
+// destination, but a runner reaches each key sooner than a stopped worker.
+inline float resumedWork(Step from, Step prior, Step to, float age) noexcept {
     constexpr float first = .012f;
     if (age <= first) return age;
-    const float fraction = (age - first) / (workRelease(from, Step::rest) - first);
+    const float fraction = (age - first) / (workRelease(from, prior) - first);
     return first + fraction * (workRelease(from, to) - first);
 }
 // Resume the same grip and hand descent after even a single idle publication.
@@ -137,9 +139,13 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         if (p.clip == a.clip && travelling(p.step.from) && a.time >= p.time) {
             a.step = p.step;
             a.step.age += span;
-        } else if (travelling(from) && a.time == 0 && span > 0 && span <= .125f &&
+        } else if (travelling(from) && span > 0 && span <= .125f && a.time <= .07501f &&
                    (p.step.from == Step::none || p.step.age >= activeStep(p.step, from))) {
-            a.step = {from, p.time, 0, span, 0};
+            // The first visible key may follow a skipped start. Admit only
+            // progress that fits inside this stride-to-task interval.
+            const float rate = a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
+            if (a.time <= rate*span+.00001f)
+                a.step = {from, p.time, 0, span, 0};
         }
         return;
     }
@@ -192,9 +198,18 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     }
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
-    if (((p.step.halt != Step::none && p.step.halt != Step::box) || p.step.redirect.to != Step::none) &&
-        (travelling(from) || from == Step::rest || from == Step::watch) &&
-        (travelling(to) || to == Step::rest || to == Step::watch) &&
+    // After the shared arm release the first stride is still blending.
+    // Redirect its displayed rows instead of starting from raw locomotion.
+    const auto work = p.step.from;
+    const bool leavingField = (work == Step::water || work == Step::harvest) && travelling(from) &&
+                              p.step.age >= workRelease(work,from);
+    // Stop/start reversals below retrace their own anchors. Other changes
+    // of gait or attention need the two rows still visible on screen.
+    const auto gait = [](Step s) { return travelling(s) || s == Step::rest || s == Step::watch; };
+    const bool reversal = travelling(work) != travelling(from) && travelling(from) != travelling(to);
+    if ((leavingField || (gait(work) && !reversal) ||
+         (p.step.halt != Step::none && p.step.halt != Step::box) ||
+         p.step.redirect.to != Step::none) && gait(from) && gait(to) &&
         p.step.age >= 0 && p.step.age < activeStep(p.step,from)) {
         auto prior = p.step;
         float start = 0;
@@ -210,7 +225,6 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         a.step = prior;
         return;
     }
-    const auto work = p.step.from;
     if (travelling(from) && (to == Step::rest || to == Step::watch) &&
         (work == Step::rest || work == Step::watch) && p.step.age >= 0 &&
         p.step.age < stepDuration(work,from)) {
@@ -229,9 +243,10 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
                   span, 0, from, p.step.age, p.step.target};
         return;
     }
-    if (from == Step::rest && travelling(to) && (work == Step::water || work == Step::harvest) &&
-        p.step.age < workRelease(work, Step::rest)) {
-        const float age = span + resumedWork(work, to, p.step.age);
+    if ((work == Step::water || work == Step::harvest) &&
+        (from == Step::rest || travelling(from)) && (to == Step::rest || travelling(to)) &&
+        p.step.age >= 0 && p.step.age < workRelease(work, from)) {
+        const float age = span + resumedWork(work, from, to, p.step.age);
         a.step = {work, p.step.phase, a.time + rate * (stepDuration(work,to) - .035f - age), age, 0};
         return;
     }
@@ -251,11 +266,15 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
     const bool returning = a.step.redirect.to != Step::none && p.step.redirect.to != Step::none &&
                            p.step.age < redirectHome;
     const float start = p.clip == a.clip || returning ? p.step.age :
-        (a.step.from==Step::water || a.step.from==Step::harvest) && p.clip=="idle" && p.step.from==a.step.from
-            ? resumedWork(a.step.from, workerStep(a.clip), p.step.age) :
+        (a.step.from==Step::water || a.step.from==Step::harvest) && p.step.from==a.step.from &&
+        a.step.redirect.to==Step::none
+            ? resumedWork(a.step.from, workerStep(p.clip), workerStep(a.clip), p.step.age) :
         a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
     a.step.age += (start - a.step.age)*tail;
     if (p.clip != a.clip) {
+        // Start on the displayed foot and keep the furrow offset at zero
+        // there. The confirmed target and all subsequent samples stay live.
+        if (a.clip=="plant" && travelling(a.step.from)) a.time *= 1.f-tail;
         a.blink += (p.blink-a.blink)*tail;
         a.gazeX += (p.gazeX-a.gazeX)*tail;
         a.gazeY += (p.gazeY-a.gazeY)*tail;
@@ -370,9 +389,31 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         }
     }
 }
-inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail) noexcept {
+inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float span=0) noexcept {
     if(a.model!=p.model||a.faceTraits!=p.faceTraits)return;
-    if(a.load.carry && p.clip=="harvest" && p.load.pickup) {
+    // Plant and Water share one initial task. Do not expose the can
+    // until the hands close. Require the exact rate of that task.
+    bool pouring=false;
+    if (a.load.field && p.load.field && a.clip=="water" && p.clip=="plant" &&
+        span>0 && span<=.125f && p.time<=3.8f && a.time>=0) {
+        const float rate = a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
+        const float advance = (3.8f-p.time)+a.time;
+        if (std::abs(advance-rate*span)<.0001f) {
+            pouring=true;
+            const float t=a.time-advance*tail;
+            // One rounded Plant key can fall just short of the boundary.
+            if (t<-.0000005f) {
+                a.clip="plant";
+                a.time=tail==1.f ? p.time : 3.8f+t;
+            } else a.time=std::max(0.f,t);
+        }
+    }
+    // These handovers cross clips without a normal step blend. Keep
+    // the eyes and effort with the hands. Never open an extra stream.
+    if(pouring || (a.load.carry && p.clip=="harvest" && p.load.pickup) ||
+       (a.clip=="idle" && a.load.release>0 && p.clip=="carry")) {
+        if (a.blink>0) a.blink+=(p.blink-a.blink)*tail;
+        a.gazeX+=(p.gazeX-a.gazeX)*tail;
         a.gazeY+=(p.gazeY-a.gazeY)*tail;
         a.smile+=(p.smile-a.smile)*tail;
         if (a.mouth>0) a.mouth+=(p.mouth-a.mouth)*tail;

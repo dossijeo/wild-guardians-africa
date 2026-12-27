@@ -354,7 +354,9 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     if (old.to == Step::none)
         return stepRoute(a,asset,clip,poses,normal,cue,to,a.time);
     auto gait = [](Step s) { return travelling(s) || s == Step::rest || s == Step::watch; };
-    if (!poses.stepReady || !gait(old.to) || !gait(to) || !gait(cue.from) ||
+    const bool released = (cue.from == Step::water || cue.from == Step::harvest) &&
+                          travelling(old.to) && old.age >= workRelease(cue.from,old.to);
+    if (!poses.stepReady || !gait(old.to) || !gait(to) || (!gait(cue.from) && !released) ||
         a.motionId || a.sampleId || !a.bones.empty() || a.recoveryExit ||
         !(cue.age >= 0 && cue.age < redirectEnd) || !std::isfinite(old.target) ||
         !std::isfinite(old.time) || !(old.age >= 0 && old.age < stepDuration(cue.from,old.to)))

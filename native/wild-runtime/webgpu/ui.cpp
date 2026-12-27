@@ -238,8 +238,8 @@ struct Screen {
         bool sky() { return s.sky.encode(pass, scene); }
         bool terrain() { return s.terrain.encode(pass, scene, vp); }
         bool contacts() {
-            s.terrain.bindContacts(pass);
             if (s.propsReady) s.objects.contacts(pass, scene);
+            s.terrain.bindContacts(pass);
             return s.actors.contacts(pass, scene, vp);
         }
         bool props() { return s.objects.encode(pass, scene, vp); }

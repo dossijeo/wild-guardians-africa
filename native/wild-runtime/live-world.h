@@ -481,7 +481,7 @@ class LiveWorld {
                     a.time = wild::acting::wrapWorkerTime(*prev, a, workerSpan, blend);
             }
             if (a.faceTraits) {
-                wild::acting::interpolateLoad(*prev,a,tail);
+                wild::acting::interpolateLoad(*prev,a,tail,workerSpan);
                 wild::acting::interpolateStep(*prev,a,tail);
                 if (continuousActing) wild::acting::interruptWork(*prev,a,tail);
             }

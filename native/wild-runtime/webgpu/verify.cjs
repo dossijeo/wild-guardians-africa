@@ -832,14 +832,16 @@ async function night() {
       // cover. Static geometry is encoded in bundles, not in this pass.
       let ids = 0;
       const pass = GPURenderPassEncoder.prototype;
-      // Before any actors are loaded, a contact draw must reuse the placement
-      // storage. Validate offsets in instances, not vertex or byte indices.
-      let residentBytes = 0, contactRows = 0, contactDraws = 0;
+      // Before actors arrive, each resident page draws its disks once.
+      // Slot zero uses only camera IDs, leaving the solar half untouched.
+      const pages = new Set();
+      let residentIds, contactRows = 0, contactDraws = 0;
       const draw = pass.draw;
       pass.draw = function(n, count = 1, first = 0, base = 0) {
-        if (n === 6 && residentBytes) {
-          if (first || !count || (base + count) * 32 > residentBytes)
-            throw Error('Contact range exceeds resident placement');
+        if (n === 6 && residentIds) {
+          if (first || base || !count || count * 4 > residentIds.size / 2 || pages.has(residentIds))
+            throw Error('Invalid or repeated resident contact draw');
+          pages.add(residentIds);
           contactRows += count;
           ++contactDraws;
         }
@@ -849,7 +851,8 @@ async function night() {
       const vertex = pass.setVertexBuffer, indirect = pass.drawIndexedIndirect;
       pass.setVertexBuffer = function(slot, buffer, offset = 0, size) {
         if (slot === 0)
-          residentBytes = buffer && (buffer.usage & GPUBufferUsage.STORAGE) ? (size ?? buffer.size - offset) : 0;
+          residentIds = buffer && (buffer.usage & GPUBufferUsage.VERTEX) && offset > 0 &&
+            offset === size && offset * 2 === buffer.size ? buffer : null;
         if (slot === 1 && buffer) {
           if (offset + (size ?? buffer.size - offset) > buffer.size) throw Error('Cover ID overflow');
           ids = buffer.size;
@@ -901,7 +904,9 @@ async function night() {
       GPUCommandEncoder.prototype.clearBuffer = oldClear;
       const terrain = {...selection};
       if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
-      residentBytes = contactRows = contactDraws = 0;
+      pages.clear();
+      residentIds = null;
+      contactRows = contactDraws = 0;
       landscape = await check(daytime, 1280, 720);
       if (objects && (!contactRows || contactRows > objects))
         throw Error('Static prop contacts ' + JSON.stringify({contactRows, contactDraws, objects}));
@@ -914,9 +919,19 @@ async function night() {
         throw Error('Missing object selection ' + JSON.stringify(objectSelection));
       if (!objectSelection.moving) throw Error('Missing cover selection');
       const firstPass = {...selection};
-      residentBytes = contactRows = contactDraws = 0;
+      const firstPages = new Set(pages);
+      const upload = GPUQueue.prototype.writeBuffer;
+      GPUQueue.prototype.writeBuffer = function(buffer) {
+        if (firstPages.has(buffer)) throw Error('Stationary camera rewrote contact IDs');
+        return upload.apply(this, arguments);
+      };
+      restore.push(() => { GPUQueue.prototype.writeBuffer = upload; });
+      pages.clear();
+      residentIds = null;
+      contactRows = contactDraws = 0;
       await check(daytime, 1280, 720);
-      if (contactRows !== objectSelection.contactRows || contactDraws !== objectSelection.contactDraws)
+      if (contactRows !== objectSelection.contactRows || contactDraws !== objectSelection.contactDraws ||
+          [...pages].some(buffer => !firstPages.has(buffer)))
         throw Error('Unstable resident contacts');
       if (selection.moving - firstPass.moving !== objectSelection.moving ||
           selection.indirect !== firstPass.indirect ||
@@ -955,12 +970,15 @@ async function night() {
       throw Error('New structures not admitted after first sun pass');
     // Mutable pages bind the visible identifiers after the complete shadow
     // span. Check actual API writes as well as the placement counters.
-    const writes = new Set(), views = new Set();
+    const writes = new Set(), views = new Set(), disks = new Set();
     const bind = GPURenderPassEncoder.prototype.setVertexBuffer, write = GPUQueue.prototype.writeBuffer;
     let again;
     try {
       GPURenderPassEncoder.prototype.setVertexBuffer = function(slot, buffer, offset, size) {
-        if (slot === 1 && offset && offset === size && buffer.size === 2 * size) views.add(buffer);
+        if (offset && offset === size && buffer.size === 2 * size) {
+          if (slot === 1) views.add(buffer);
+          if (slot === 0) disks.add(buffer);
+        }
         return bind.apply(this, arguments);
       };
       GPUQueue.prototype.writeBuffer = function(buffer) {
@@ -972,7 +990,7 @@ async function night() {
       GPURenderPassEncoder.prototype.setVertexBuffer = bind;
       GPUQueue.prototype.writeBuffer = write;
     }
-    if (!views.size || [...views].some(buffer => writes.has(buffer)) ||
+    if (!views.size || [...views].some(buffer => writes.has(buffer) || !disks.has(buffer)) ||
         again.uploads !== before.uploads || again.suns !== before.suns)
       throw Error('Missing or rewritten placement selection ' + views.size);
     let animated = 0;

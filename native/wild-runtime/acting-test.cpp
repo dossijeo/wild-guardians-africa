@@ -963,7 +963,8 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
     for (auto source : {Step::walk, Step::run, Step::rest, Step::watch})
         for (auto stop : {Step::rest, Step::watch, Step::walk, Step::run})
         for (auto dest : {Step::walk, Step::run, Step::rest, Step::watch}) {
-            if (travelling(source) == travelling(stop) || travelling(dest) == travelling(stop)) continue;
+            if (source == stop || stop == dest) continue;
+            const bool reversal = travelling(source) != travelling(stop) && travelling(stop) != travelling(dest);
             const auto &halt = data.clips.at(poses.stepIndex[unsigned(stop)-1]);
             const auto &stride = data.clips.at(poses.stepIndex[unsigned(dest)-1]);
             const CratePoses::Sample normal{777,778,.6f};
@@ -983,7 +984,8 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
                 auto after = stepSample(next,data,stride,poses,normal);
                 check(before.a == after.a && before.b == after.b && std::abs(before.mix-after.mix)<.00001f,
                       "Interrupted step snapped to an unseen pose");
-                for (int j=1; j<=210; ++j) {
+                check((next.step.redirect.to==stop) == !reversal,"Unexpected stride route");
+                for (int j=1; j<=(reversal ? 210 : 245); ++j) {
                     next.step.age = j / 1000.f;
                     after = stepSample(next,data,stride,poses,normal);
                     check(after.mix >= 0 && after.mix <= 1, "Invalid restart fraction");
@@ -1095,19 +1097,51 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
                     check(sample.a==normal.a && sample.b==normal.b && sample.mix==normal.mix,"Worker clock shifted");
             }
             check(calls==allocation_test::calls,"Heap during work transition");
-            if (target == Step::rest) {
-                for (auto nextStep : {Step::walk, Step::run}) {
+            // After releasing the tool, braking or changing speed still
+            // starts from the displayed first stride, including its tail.
+            if (travelling(target)) {
+                for (auto dest : {Step::rest, Step::walk, Step::run, Step::watch}) {
+                    if (target == dest) continue;
+                    const auto &nextClip = data.clips[poses.stepIndex[unsigned(dest)-1]];
+                    for (float left : {.075f,.045f,.021f,.005f}) {
+                        x.step.age = stepDuration(source,target)-left;
+                        if (x.step.age<=workRelease(source,target)) continue;
+                        const auto prior = stepSample(x,data,dst,poses,normal);
+                        WorldActor y;
+                        y.clip=name(dest);
+                        y.time=.18f;
+                        const auto n=allocation_test::calls;
+                        projectStep(y,x,.04f);
+                        interpolateStep(x,y,1.f);
+                        const auto now=stepSample(y,data,nextClip,poses,normal);
+                        check(y.step.redirect.to==target && y.step.age==0 &&
+                              prior.a==now.a && prior.b==now.b && prior.mix==now.mix && !now.canGrip,
+                              "Lost first stride after tool release");
+                        y.step.age=redirectEnd;
+                        check(stepSample(y,data,nextClip,poses,normal).a==normal.a,
+                              "Field departure delayed locomotion");
+                        check(n==allocation_test::calls,"Heap during departure");
+                    }
+                }
+            }
+            // Any change of destination within the common arm release
+            // must keep both sampled rows, grip and interpolation weight.
+            {
+                for (auto nextStep : {Step::rest, Step::walk, Step::run}) {
+                    if (target == nextStep) continue;
                     WorldActor y = x;
-                    y.clip = nextStep == Step::walk ? "walk" : "run";
+                    y.clip = nextStep == Step::walk ? "walk" : nextStep == Step::run ? "run" : "idle";
                     const auto &nextClip = data.clips[poses.stepIndex[unsigned(nextStep)-1]];
                     for (float age : {.006f,.03f,.05f,.075f,.083f,.12f,.18f,.22f}) {
-                        if (age >= workRelease(source, Step::rest)) continue;
+                        if (age >= workRelease(source, target)) continue;
                         x.step.age = age;
-                        y.step.age = resumedWork(source, nextStep, age);
+                        y.step = {};
+                        projectStep(y,x,.04f);
+                        interpolateStep(x,y,1.f);
                         const auto prev = stepSample(x,data,dst,poses,normal);
                         const auto next = stepSample(y,data,nextClip,poses,normal);
                         check(prev.a == next.a && prev.b == next.b && prev.canGrip == next.canGrip &&
-                              std::abs(prev.mix-next.mix) < .00001f, "Rest interrupted release");
+                              std::abs(prev.mix-next.mix) < .00001f, "Destination change interrupted release");
                     }
                 }
             }

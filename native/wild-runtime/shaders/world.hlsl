@@ -626,5 +626,11 @@ struct ShadowOut{float4 p:SV_Position;float2 uv:TEXCOORD0;};
 ShadowOut shadowVS(ShadowIn i,uint v:SV_VertexID){static const float2 a[6]={float2(-1,-1),float2(1,-1),float2(1,1),float2(-1,-1),float2(1,1),float2(-1,1)};
  float radius=clamp(i.details.y,.35,4);float2 q=a[v];float3 p=i.placement.xyz+float3(q.x*radius,.035,q.y*radius);
  ShadowOut o;o.p=mul(vp,float4(p,1));o.uv=q;return o;}
+ShadowOut residentShadowVS(uint id:TEXCOORD0, uint v:SV_VertexID) {
+    ShadowIn row;
+    row.placement=asfloat(vertexData.Load4(id*32));
+    row.details=asfloat(vertexData.Load4(id*32+16));
+    return shadowVS(row,v);
+}
 float4 shadowPS(ShadowOut i):SV_Target{float r=dot(i.uv,i.uv);return float4(.10,.075,.045,.28*exp(-r*2.7)*(1-smoothstep(.7,1,r)));}
 float4 screenPS(FullOut i):SV_Target{return map.Sample(smp,i.uv);}
