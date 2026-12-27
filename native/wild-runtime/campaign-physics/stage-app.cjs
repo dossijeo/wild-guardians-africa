@@ -4,11 +4,13 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const {runtimeAssets,selected,preflight}=require('./preflight-embedded.cjs');
 const args = process.argv.slice(2);
 const embedded = args[5] === '--embedded';
-const checkOnly = embedded && args.length === 7 && args[6] === '--preflight';
-if (embedded) args.splice(5, 1);
-const [app, assets, engine, runner, license, output] = args.map(p => path.resolve(p));
-if (!output || args.length !== 6)
-  throw Error('usage: stage-app.cjs <app> <runtime> <engine> <node> <node-license> <new-directory>');
+const checkOnly = embedded && args[6] === '--preflight';
+if (args.length !== 7 || (!embedded && args[5] !== '--node-comparison') ||
+    args.some(arg => !arg.trim()) || (!checkOnly && args[6].startsWith('--')))
+  throw Error('usage: stage-app.cjs <app> <runtime> <engine> <runner> <licenses> ' +
+              '(--embedded <new-directory|--preflight> | --node-comparison <new-directory>)');
+const [app, assets, engine, runner, license] = args.slice(0, 5).map(p => path.resolve(p));
+const output = checkOnly ? null : path.resolve(args[6]);
 if (!checkOnly && fs.existsSync(output)) throw Error('Campaign output already exists');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const manifest = JSON.parse(fs.readFileSync(path.join(engine, 'stage-manifest.json'), 'utf8'));

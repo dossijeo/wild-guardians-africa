@@ -2,7 +2,7 @@
 // Check only the assets selected for packaging. The build directory may
 // contain a side-by-side reference executable and unrelated developer tools.
 const fs = require('node:fs'), path = require('node:path');
-const {nodeRuntime, peImports} = require('./audit-embedded.cjs');
+const {nodeRuntime, peImports, checkHostImports} = require('./audit-embedded.cjs');
 const {verifyOrigin} = require('./verify-embedded.cjs');
 const runtimeAssets = [
   'ambient', 'defense', 'gameplay-music', 'loading', 'media', 'motion-packs', 'opening', 'tutorial', 'world',
@@ -15,9 +15,11 @@ function selected(root, file) {
 function checkBinary(file) {
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || !stat.size) throw Error('Invalid runtime binary: ' + file);
-  const {imports, delayImports} = peImports(fs.readFileSync(file));
+  const found = peImports(fs.readFileSync(file));
+  const {imports, delayImports} = found;
   for (const name of [...imports, ...delayImports])
     if (nodeRuntime.test(name)) throw Error('Unexpected Node import in ' + file + ': ' + name);
+  return found;
 }
 function checkAssets(assets) {
   let files = 0, bytes = 0;
@@ -43,7 +45,7 @@ function checkAssets(assets) {
   return {files, bytes};
 }
 function preflight(app, assets, engine, runner, pkg, hash) {
-  checkBinary(app);
+  checkHostImports(checkBinary(app));
   checkBinary(runner);
   const base = path.join(pkg, 'mini_racer-0.14.1.data/purelib/py_mini_racer');
   verifyOrigin(

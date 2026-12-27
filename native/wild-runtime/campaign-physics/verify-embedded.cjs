@@ -59,6 +59,8 @@ function verify(dir, pkg, receipt) {
   verifyOrigin(pkg, dll, icu, license);
   if (receipt.v8LibrarySha256 !== hash(dll) || receipt.exeSha256 !== hash(exe))
     throw Error('host identity mismatch');
+  const {peImports, checkHostImports} = require('./audit-embedded.cjs');
+  checkHostImports(peImports(exe));
   for (const forbidden
            of ['node.exe', 'wild-v8.exe', 'engine/wild-v8.exe', 'engine/node.exe', 'engine/campaign.cjs',
                'engine/wild-campaign-physics.mjs', 'licenses/node.txt', 'licenses/three.txt',

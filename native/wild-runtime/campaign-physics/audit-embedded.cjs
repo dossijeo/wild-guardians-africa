@@ -90,6 +90,14 @@ function regular(root, rel) {
 function sha(p) {
   return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 }
+// The comparison executable starts Node as a child. Its import table can be
+// free of Node dependencies too, so require evidence of the embedded host.
+function checkHostImports(found) {
+  const names = [...found.imports, ...found.delayImports];
+  if (names.some(name => nodeRuntime.test(name))) throw Error('unexpected Node dependency in host');
+  if (!names.some(name => name.toLowerCase() === 'mini_racer.dll'))
+    throw Error('missing MiniRacer import in campaign executable');
+}
 const nodeRuntime = /^(?:node(?:\.exe)?|(?:lib)?node\.dll)$/i;
 // Match preflight's executable policy over the entire final tree. Only the
 // embedded scripts and the three runtime binaries belong in this package.
@@ -191,6 +199,7 @@ function audit(
         }
         dependencies.push({name, source});
       }
+      if (e.path === 'wild-campaign-app.exe') checkHostImports(found);
       pe.push({path: e.path, imports: dependencies});
     } catch (err) {
       errors.push(`PE ${e.path}: ${err.message}`);
@@ -211,6 +220,7 @@ function audit(
   };
 }
 module.exports = {
+  checkHostImports,
   audit,
   peImports,
   nodeRuntime

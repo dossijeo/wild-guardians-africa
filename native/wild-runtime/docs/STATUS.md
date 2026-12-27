@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**198 · Selección del motor de campaña en Windows.** `wild-campaign-package` exige V8 integrado y CMake rechaza un destino de paquete sin esa configuración. La comparación con Node requiere un objetivo y un directorio propios. Se comprueba que el ejecutable importa MiniRacer antes de copiar recursos y al revisar el paquete. Esto detecta un ejecutable que depende de un proceso externo aunque su tabla de importaciones no mencione Node.
+
+Se verificaron los dos grafos Ninja, cinco pruebas de CTest y las entradas de la aplicación actual (479 archivos de recursos, 1 487 783 545 bytes). El paquete anterior SDL186a pasó la auditoría y la verificación de identidad, con controles negativos en una copia parcial temporal. Se volvió a guardar, importar y continuar una partida con sus recursos de campaña. Se probó el formato de comparación con datos sintéticos. No se generó una nueva distribución. Node sigue en las herramientas de compilación y en los controles de referencia.
+
 **197 · Cámara interactiva en WebGPU.** Se comparten con Windows el desplazamiento, la órbita, el zoom, la pinza y la corrección por altura del terreno en C++. La cámara web responde sin órdenes al motor de campaña. Los eventos de movimiento se agrupan antes de calcular la altura en el cuadro siguiente.
 
 En Edge con WebGPU se verificó el giro, el zoom, el regreso al punto inicial y el desplazamiento mediante el ratón y el teclado. Con el encuadre cambiado, dos clics libres construyeron el centro y sembraron en la partida inglesa. La partida española mantuvo el vuelo del guardián y la colocación guiada. Ambas contrataron a cuatro personas y avanzaron. Una partida separada llegó al día 9 tras reabrirse. Pasaron 32 pruebas web y seis pruebas de Windows. La pinza se probó con eventos simulados. Falta validarla en una pantalla táctil.

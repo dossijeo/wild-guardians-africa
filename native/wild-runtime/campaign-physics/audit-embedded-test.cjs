@@ -73,6 +73,11 @@ test('Audit embedded dependency inventory, imports and omitted files', t => {
   r = audit(app, pkg, system);
   assert(!r.ok && r.errors.some(x => x.includes('unresolved')));
   put(system, 'missing.dll', 'x');
+  // Resolving every DLL is insufficient if the executable is the comparison host.
+  r = audit(app, pkg, system);
+  assert(!r.ok && r.errors.some(x => x.includes('missing MiniRacer import')));
+  assert(!r.errors.some(x => x.includes('unresolved')));
+  put(app, 'wild-campaign-app.exe', pe('MINI_RACER.DLL'));
   assert(audit(app, pkg, system).ok);
   put(app, 'wild-campaign-app.exe', pe('node.dll'));
   put(system, 'node.dll', 'x');
@@ -126,7 +131,11 @@ test('Check only selected files before staging an embedded campaign', t => {
   put('SDL3.dll', pe('node.dll'));
   assert.throws(() => checkAssets(root), /Unexpected Node import/);
   put('application.exe', pe('mini_racer.dll'));
-  checkBinary(path.join(root, 'application.exe'));
+  const {preflight} = require('./preflight-embedded.cjs');
+  const app = path.join(root, 'application.exe');
+  checkBinary(app);
+  put('application.exe', pe('SDL3.dll'));
+  assert.throws(() => preflight(app), /missing MiniRacer import/);
   put('application.exe', pe('LIBNODE.DLL'));
   assert.throws(() => checkBinary(path.join(root, 'application.exe')), /Unexpected Node import/);
 });

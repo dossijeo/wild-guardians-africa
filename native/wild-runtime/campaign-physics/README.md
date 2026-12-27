@@ -2,7 +2,9 @@
 
 ## Prueba de campaña local sin Node en ejecución
 
-Con `WILD_CAMPAIGN_WASM_DIR`, `WILD_V8_ROOT`, `WILD_SHELL_TOOLS` y `WILD_SHELL_CAMPAIGN_DIR` configurados, la compilación predeterminada incluye `wild-campaign-app`. El paquete ejecutable se prepara aparte con `wild-campaign-package`. El objetivo explícito `wild-native` conserva la referencia anterior. `wild-legacy-control` compila además los controles que necesitan ese motor. CTest prepara estos controles cuando se selecciona una de sus pruebas. Las pruebas específicas de V8 pueden ejecutarse sin esa preparación. Sin V8 se conserva la selección anterior.
+Con `WILD_CAMPAIGN_WASM_DIR`, `WILD_V8_ROOT`, `WILD_SHELL_TOOLS` y `WILD_SHELL_CAMPAIGN_DIR` configurados, la compilación predeterminada incluye `wild-campaign-app`. El paquete ejecutable se prepara aparte con `wild-campaign-package`. El objetivo explícito `wild-native` conserva la referencia anterior. `wild-legacy-control` compila además los controles que necesitan ese motor. CTest prepara estos controles cuando se selecciona una de sus pruebas. Las pruebas específicas de V8 pueden ejecutarse sin esa preparación. El destino `WILD_CAMPAIGN_APP_DIR` requiere V8 incluso si hay un ejecutable de Node disponible. Si un árbol de comparación anterior conserva ese destino en la caché, quítalo con `-U WILD_CAMPAIGN_APP_DIR` y configura la comparación explícita descrita más abajo.
+
+El script `stage-app.cjs` exige seleccionar el anfitrión después de los cinco argumentos de entrada. Admite `--embedded <destino>`, `--embedded --preflight` y `--node-comparison <destino>`. La comprobación previa y la auditoría de la aplicación integrada verifican que el ejecutable importa `mini_racer.dll`. Una aplicación que lanza Node como proceso hijo también puede carecer de importaciones de Node. El análisis estático se complementa con la observación de procesos.
 
 La etapa privada de V8 conserva `campaign.inputs.json` junto a `wild-rules.js`. Es un registro de la compilación local con rutas de origen. Se excluye del paquete final y de la etapa web. Las etapas antiguas sin registro o sin lista de importaciones deben regenerarse en una carpeta nueva. CMake permite reutilizar la carpeta cuando los archivos generados coinciden y el registro sigue validando las reglas. Un cambio de contenido exige indicar otra carpeta para conservar la anterior.
 
@@ -202,14 +204,14 @@ Solo el hilo de sesión lee el transporte. Consume una vez la parte binaria de c
 
 La primera prueba SDL suspende el dibujo 300 ms cuando ambos cuerpos están activos. Exige avance del contador de recibos y del tiempo consumido. La segunda mide otra ejecución desde el mismo guardado hasta la contratación. La prueba de golpes sucesivos exige dos marcas de impacto distintas sobre la misma bestia, rechazo de un objetivo inválido y avance tras la recuperación.
 
-## Aplicación jugable aislada
+## Comparación explícita con Node
 
-El objetivo opcional `wild-campaign-package` monta el juego SDL3 completo con el anfitrión anterior en una carpeta nueva. Requiere el mismo árbol de compilación de Windows, recursos y WASM. El perfil de esta aplicación es privado. Para repetir el empaquetado elige otra ruta vacía aún sin crear. El ejecutable `wild-native` y su carpeta de campaña conservan la configuración de referencia.
+El objetivo opcional `wild-campaign-node-comparison` monta el juego SDL3 completo con el anfitrión anterior en una carpeta nueva. Usa un árbol de compilación de Windows independiente con los recursos y WASM de referencia, sin `WILD_V8_ROOT` ni `WILD_CAMPAIGN_APP_DIR`. El perfil de esta aplicación es privado. Para repetir el empaquetado elige otra ruta vacía aún sin crear. El ejecutable `wild-native` y su carpeta de campaña conservan la configuración de referencia.
 
 ```powershell
 $app = Join-Path (Split-Path $native) ("campaign-" + [guid]::NewGuid())
-cmake -S . -B "$native" "-DWILD_CAMPAIGN_WASM_DIR=$wasm" "-DWILD_CAMPAIGN_APP_DIR=$app"
-cmake --build "$native" --config Release --target wild-campaign-package
+cmake -S . -B "$native" "-DWILD_CAMPAIGN_WASM_DIR=$wasm" "-DWILD_NODE_COMPARISON_DIR=$app"
+cmake --build "$native" --config Release --target wild-campaign-node-comparison
 & "$app/wild-campaign-app.exe"
 ```
 

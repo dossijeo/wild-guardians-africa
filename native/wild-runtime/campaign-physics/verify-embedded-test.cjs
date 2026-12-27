@@ -37,6 +37,11 @@ try {
     assert.throws(() => verify(tmp, pkg), /mismatch/);
     fs.copyFileSync(path.join(stage, file), path.join(tmp, file));
   }
+  // Even a matching receipt must not admit a PE with no link to MiniRacer.
+  const exe = path.join(tmp, 'wild-campaign-app.exe');
+  fs.copyFileSync(path.join(stage, 'SDL3.dll'), exe);
+  save({...receipt, exeSha256: require('node:crypto').createHash('sha256').update(fs.readFileSync(exe)).digest('hex')});
+  assert.throws(() => verify(tmp, pkg), /missing MiniRacer import/);
   console.log('Verified embedded V8 host, receipt and negative controls');
 } finally {
   fs.rmSync(tmp, {recursive: true, force: true});

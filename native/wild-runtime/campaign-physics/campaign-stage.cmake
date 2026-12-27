@@ -1,4 +1,16 @@
 set(WILD_CAMPAIGN_WASM_DIR "" CACHE PATH "Directory containing campaign physics WASM")
+set(WILD_CAMPAIGN_APP_DIR "" CACHE PATH "Fresh private output directory for the embedded SDL campaign")
+set(WILD_NODE_COMPARISON_DIR "" CACHE PATH "Fresh private output for an explicit Node comparison only")
+set(WILD_V8_ROOT "" CACHE PATH "Private validation only: extracted MiniRacer 0.14.1 wheel for Windows x64")
+if(WILD_CAMPAIGN_APP_DIR AND NOT WILD_V8_ROOT)
+  message(FATAL_ERROR "WILD_CAMPAIGN_APP_DIR requires WILD_V8_ROOT. For a Node comparison use only WILD_NODE_COMPARISON_DIR.")
+endif()
+if(WILD_NODE_COMPARISON_DIR AND WILD_V8_ROOT)
+  message(FATAL_ERROR "WILD_NODE_COMPARISON_DIR requires a separate build without WILD_V8_ROOT.")
+endif()
+if((WILD_CAMPAIGN_APP_DIR OR WILD_NODE_COMPARISON_DIR OR WILD_V8_ROOT) AND NOT WILD_CAMPAIGN_WASM_DIR)
+  message(FATAL_ERROR "Campaign packaging and the V8 host require WILD_CAMPAIGN_WASM_DIR.")
+endif()
 if(WILD_CAMPAIGN_WASM_DIR)
   # This is a private build target. Rebuild the graph on request to pick
   # up changes to modules outside this source tree, without touching engine/.
@@ -44,7 +56,6 @@ if(WILD_CAMPAIGN_WASM_DIR)
   target_compile_options(wild-campaign-app PRIVATE "$<TARGET_PROPERTY:wild-native,COMPILE_OPTIONS>")
   target_link_options(wild-campaign-app PRIVATE "$<TARGET_PROPERTY:wild-native,LINK_OPTIONS>")
   target_link_libraries(wild-campaign-app PRIVATE "$<TARGET_PROPERTY:wild-native,LINK_LIBRARIES>")
-  set(WILD_V8_ROOT "" CACHE PATH "Private validation only: extracted MiniRacer 0.14.1 wheel for Windows x64")
   if(WILD_V8_ROOT)
     if(NOT MINGW OR NOT TARGET wild-shell-campaign)
       message(FATAL_ERROR "The V8 validation host needs LLVM MinGW and the shell staging paths")
@@ -102,16 +113,21 @@ if(WILD_CAMPAIGN_WASM_DIR)
     set(campaign_host "${WILD_SHELL_CAMPAIGN_DIR}" "${v8lib}/mini_racer.dll" "${WILD_V8_ROOT}" --embedded)
   else()
     add_dependencies(wild-campaign-app ${app_deps} wild-campaign-stage)
-    set(campaign_host "${CMAKE_BINARY_DIR}/campaign-stage" "${WILD_NODE_RUNTIME}" "${WILD_NODE_LICENSE}")
+    if(WILD_NODE_COMPARISON_DIR)
+      add_custom_target(wild-campaign-node-comparison
+        COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
+                "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" "${CMAKE_BINARY_DIR}/campaign-stage"
+                "${WILD_NODE_RUNTIME}" "${WILD_NODE_LICENSE}" --node-comparison "${WILD_NODE_COMPARISON_DIR}"
+        DEPENDS wild-campaign-app VERBATIM)
+    endif()
   endif()
-  set(WILD_CAMPAIGN_APP_DIR "" CACHE PATH "Fresh private output directory for the full SDL campaign")
   if(WILD_V8_ROOT)
     add_custom_target(wild-campaign-preflight
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
               "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} --preflight
       DEPENDS wild-campaign-app VERBATIM)
   endif()
-  if(WILD_CAMPAIGN_APP_DIR)
+  if(WILD_CAMPAIGN_APP_DIR AND WILD_V8_ROOT)
     add_custom_target(wild-campaign-package
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
               "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} "${WILD_CAMPAIGN_APP_DIR}"
@@ -184,6 +200,7 @@ if(BUILD_TESTING)
   add_test(NAME wild-world-scene-test COMMAND wild-world-scene-test)
   add_test(NAME wild-hud-header-test COMMAND wild-hud-header-test)
   add_test(NAME wild-audit-host-sources-test COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/../tools/audit-host-sources-test.cjs")
+  add_test(NAME wild-package-host-test COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/package-host-test.cjs" "${CMAKE_COMMAND}")
   add_test(NAME wild-audit-embedded-test COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_CURRENT_LIST_DIR}/audit-embedded-test.cjs")
   add_test(NAME wild-text-codec-test COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/text-codec-test.mjs")
   add_test(NAME wild-record-solver-test COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/record-test.mjs")
