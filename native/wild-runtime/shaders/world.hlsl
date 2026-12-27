@@ -472,17 +472,22 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   float rim=pow(1-nv,2.4)*saturate(dot(n,kicker));
   lit+=lerp(float3(.38,.29,.18),float3(.22,.34,.54),night)*rim*(.36+sqrt(albedo));
  }else{
-  // WebGL beast-lighting.js, default style. Only authored fur receives the dark lift.
-  float3 keyDir=normalize(view*.62+float3(0,.82,0)+sun*.16);
-  float key=smoothstep(-.18,.92,dot(n,keyDir)),shadow=lerp(.58,1,saturate(visibility));
-  float3 keyColor=lerp(float3(1.16,1.04,.88),float3(.70,.61,.49),night);
-  float3 fillColor=lerp(float3(.22,.23,.25),float3(.15,.17,.21),night);
-  lit=albedo*(fillColor+keyColor*(.22+.78*key)*shadow);
+  // Keep the muzzle and shoulders readable across yaw. The sky and
+  // ground fill the unlit side without flattening the underside of the jaw.
+  float3 side=float3(-view.z,0,view.x);
+  float3 keyDir=normalize(.48*sun+.65*side+.53*view);
+  float nl=dot(n,keyDir),key=saturate(.88*nl+.12),shadow=lerp(.58,1,visibility);
+  float3 keyColor=lerp(float3(1.24,1.08,.94),float3(.69,.67,.64),night);
+  float3 fill=lerp(float3(.28,.28,.31),float3(.16,.18,.25),night)*(.81+.37*n.y);
+  lit=albedo*(fill+keyColor*key*shadow);
   float fur=actorSurface.z<.5 ? saturate(1-i.color.a) : 0;
-  float dark=1-smoothstep(.015,.09,max(albedo.r,max(albedo.g,albedo.b)));
+  float dark=saturate(1.2-13*max(albedo.r,max(albedo.g,albedo.b)));
   lit+=float3(.04,.039,.037)*(.35+.65*key)*dark*shadow*fur;
-  float rim=pow(1-nv,2.8)*smoothstep(-.30,.55,n.y);
-  lit+=sqrt(albedo)*float3(.11,.15,.21)*rim*lerp(.45,.85,night);
+  // Broad satin highlight from the two cosines, with no extra texture.
+  float sheen=saturate((nv+nl)*1.48-1.76);
+  lit+=keyColor*(sheen*sheen*shadow*.022);
+  float rim=(1-nv)*(1-nv)*saturate(.65*n.y-dot(n,side)-.24*nv);
+  lit+=(.14+sqrt(albedo))*lerp(float3(.25,.21,.16),float3(.17,.24,.35),night)*rim;
  }
  // Aproximación de la reflexión del cielo a falta del cubo WebGPU.
   lit+=lerp(float3(.60,.66,.72),float3(.08,.10,.18),night)*(.5+.5*n.y)*(worker?.024:.012*(1-roughness*.6));
@@ -493,7 +498,7 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   float ink=max(max(1-smoothstep(.10,.36,nv),smoothstep(.26,.58,edge)),smoothstep(.30,.62,actorAlbedoEdge)*.35);
   grade=lerp(grade,lerp(float3(.28,.18,.07),float3(.08,.09,.13),night),ink*.08);
  }else{
-  grade=lerp(grade,saturate((grade-.40)*1.10+.40),smoothstep(.02,.14,grade));
+  grade=saturate((grade-.32)*1.075+.32);
   grade*=1-.10*smoothstep(.30,.68,edge);
  }
  lit=pow(max(0,grade),2.2);

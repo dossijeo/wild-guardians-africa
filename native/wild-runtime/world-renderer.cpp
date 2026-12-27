@@ -158,6 +158,19 @@ bool readBytes(const std::filesystem::path &path, std::vector<uint8_t> &out, siz
     out.resize(static_cast<size_t>(len));
     return readSection(f, out.data(), out.size(), cancelled);
 }
+// A single actor copy can be in flight. The loader owns this slot until
+// its future completes, and it can only be reused after the copy fence.
+struct UploadSlot {
+    SDL_GPUTransferBuffer *buffer = nullptr;
+    Uint32 capacity = 0;
+    static constexpr Uint32 limit = 64u << 20;
+    void release(SDL_GPUDevice *gpu) {
+        if (buffer)
+            SDL_ReleaseGPUTransferBuffer(gpu, buffer);
+        buffer = nullptr;
+        capacity = 0;
+    }
+};
 // Plan a single upload without duplicating all pixels and geometry on the heap.
 // D3D12 can copy RGBA8 rows directly from 512-byte offsets with 256-byte pitch.
 class UploadLayout {
@@ -193,7 +206,7 @@ class UploadLayout {
         size = offset + pitch * uint64_t(height);
         return Uint32(offset);
     }
-    SDL_GPUTransferBuffer *stage(SDL_GPUDevice *gpu) const {
+    SDL_GPUTransferBuffer *stage(SDL_GPUDevice *gpu, UploadSlot *slot = nullptr) const {
         if (!size || size > 512ull * 1024 * 1024) {
             SDL_SetError("Invalid GPU upload size");
             return nullptr;
@@ -201,12 +214,24 @@ class UploadLayout {
         SDL_GPUTransferBufferCreateInfo ti{};
         ti.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         ti.size = Uint32(size);
-        auto *transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+        if (slot && slot->capacity < size) {
+            slot->release(gpu);
+            constexpr Uint32 step = 8u << 20;
+            if (size <= UploadSlot::limit)
+                ti.size = (ti.size + step - 1) & ~(step - 1);
+        }
+        auto *transfer = slot && slot->buffer ? slot->buffer : SDL_CreateGPUTransferBuffer(gpu, &ti);
+        // A tight device budget may still accommodate the exact payload.
+        if (!transfer && ti.size > size) {
+            ti.size = Uint32(size);
+            transfer = SDL_CreateGPUTransferBuffer(gpu, &ti);
+        }
         if (!transfer)
             return nullptr;
         auto *mapped = static_cast<uint8_t *>(SDL_MapGPUTransferBuffer(gpu, transfer, false));
         if (!mapped) {
-            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+            if (!slot || !slot->buffer)
+                SDL_ReleaseGPUTransferBuffer(gpu, transfer);
             return nullptr;
         }
         for (const auto &s : spans) {
@@ -219,6 +244,8 @@ class UploadLayout {
                     std::memcpy(dst + y * s.pitch, src + y * s.bytes, s.bytes);
         }
         SDL_UnmapGPUTransferBuffer(gpu, transfer);
+        if (slot && !slot->buffer)
+            *slot = {transfer, ti.size};
         return transfer;
     }
 };
@@ -256,6 +283,10 @@ struct ActorGpu {
     ActorGpu &operator=(const ActorGpu &) = delete;
     ~ActorGpu();
     SDL_GPUDevice *gpu;
+    SDL_GPUFence *uploadFence = nullptr;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    SDL_GPUFence *firstFence = nullptr;
+#endif
     Uint64 lastSeen = 0;
     ActorPackage data;
     wild::acting::WorkerPoses poses;
@@ -264,6 +295,10 @@ struct ActorGpu {
     int lashSkin = -1, lashLids = -1;
 };
 ActorGpu::~ActorGpu() {
+    if (uploadFence) SDL_ReleaseGPUFence(gpu, uploadFence);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    if (firstFence) SDL_ReleaseGPUFence(gpu, firstFence);
+#endif
 #ifdef WILD_GUARDIAN_FACE_BANK
     if (deltas)
         SDL_ReleaseGPUBuffer(gpu, deltas);
@@ -789,13 +824,15 @@ struct WorldRenderer::Impl {
         bool split = false, firstReady = false;
         Uint64 begin = 0, pipelineEnd = 0, readBegin = 0, readEnd = 0;
         Uint64 extraBegin = 0, extraEnd = 0, submitBegin = 0, submitEnd = 0;
-        Uint64 waitBegin = 0, waitEnd = 0, workerEnd = 0;
+        Uint64 readyObserved = 0, workerEnd = 0;
         Uint64 firstBegin = 0, firstEnd = 0, firstObserved = 0;
     } actorTrace;
     bool actorSplitUsed = false;
 #endif
     std::atomic<bool> cancelled{false};
     std::unique_ptr<ActorGpu> staged;
+    UploadSlot actorUpload;
+    Uint64 uploadExpires = 0;
     std::string loadingModel, loadError;
     std::unordered_map<std::string, Uint64> retryAt;
     std::vector<wild::render::ThreatMarker> threatMarkers;
@@ -1380,6 +1417,7 @@ void WorldRenderer::Impl::clearScene() {
         loading = {};
     }
     staged.reset();
+    actorUpload.release(gpu);
     retryAt.clear();
     threatMarkers.clear();
     unavailable = false;
@@ -1440,6 +1478,9 @@ void WorldRenderer::trimGeometry() {
     impl->stream.trim();
     // Update before the next sun pass, which precedes frame page requests.
     impl->sunDirty = true;
+    impl->uploadExpires = 0;
+    if (!impl->loading.valid())
+        impl->actorUpload.release(impl->gpu);
 }
 void WorldRenderer::geometryBudget(uint64_t bytes) {
     if (impl) impl->geometryLimit = bytes;
@@ -1988,7 +2029,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         return false;
     for (const auto &img : source.images)
         imageOffsets.push_back(upload.rgba(img.pixels, img.size(), img.width, img.height));
-    auto *transfer = upload.stage(gpu);
+    auto *transfer = upload.stage(gpu, &actorUpload);
     if (!transfer)
         return fail();
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -1997,14 +2038,11 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         std::vector<uint8_t>().swap(asset->face->bytes);
 #endif
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu);
-    if (!cmd) {
-        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+    if (!cmd)
         return fail();
-    }
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy) {
         SDL_CancelGPUCommandBuffer(cmd);
-        SDL_ReleaseGPUTransferBuffer(gpu, transfer);
         return fail();
     }
     auto push = [&](SDL_GPUBuffer *buffer, Uint32 offset, Uint32 size) {
@@ -2020,29 +2058,19 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
         push(asset->deltas, fo, deltaBytes);
 #endif
 #ifdef WILD_VALIDATION_PROFILE_ONLY
-    struct FirstFence {
-        SDL_GPUDevice *device;
-        SDL_GPUFence *fence = nullptr;
-        ~FirstFence() { if (fence) SDL_ReleaseGPUFence(device, fence); }
-    } firstFence{gpu};
     if (actorTrace.split) {
         SDL_EndGPUCopyPass(copy);
         actorTrace.firstBegin = SDL_GetTicksNS();
-        firstFence.fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        asset->firstFence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
         actorTrace.firstEnd = SDL_GetTicksNS();
-        if (!firstFence.fence) {
-            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+        if (!asset->firstFence)
             return fail();
-        }
         cmd = SDL_AcquireGPUCommandBuffer(gpu);
-        if (!cmd) {
-            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+        if (!cmd)
             return fail();
-        }
         copy = SDL_BeginGPUCopyPass(cmd);
         if (!copy) {
             SDL_CancelGPUCommandBuffer(cmd);
-            SDL_ReleaseGPUTransferBuffer(gpu, transfer);
             return fail();
         }
     }
@@ -2076,34 +2104,15 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.submitBegin = SDL_GetTicksNS();
 #endif
-    auto *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    asset->uploadFence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     if (actorTrace.enabled) actorTrace.submitEnd = SDL_GetTicksNS();
 #endif
-    SDL_ReleaseGPUTransferBuffer(gpu, transfer);
-    if (!fence)
+    if (!asset->uploadFence)
         return fail();
     source.file.reset();
-#ifdef WILD_VALIDATION_PROFILE_ONLY
-    if (actorTrace.enabled) actorTrace.waitBegin = SDL_GetTicksNS();
-#endif
-    const bool ready = SDL_WaitForGPUFences(gpu, true, &fence, 1);
-#ifdef WILD_VALIDATION_PROFILE_ONLY
-    if (actorTrace.enabled) actorTrace.waitEnd = SDL_GetTicksNS();
-    if (firstFence.fence) {
-        actorTrace.firstReady = SDL_QueryGPUFence(gpu, firstFence.fence);
-        actorTrace.firstObserved = SDL_GetTicksNS();
-    }
-#endif
-    SDL_ReleaseGPUFence(gpu, fence);
-    if (!ready)
-        return fail();
-#ifdef WILD_VALIDATION_PROFILE_ONLY
-    if (firstFence.fence && !actorTrace.firstReady) {
-        message = "La subida inicial no se confirmó tras la parte final";
-        return false;
-    }
-#endif
+    // Blocking here can hold the device submission lock across GPU work.
+    // Keep ownership with the staged model until a later update observes it.
     staged = std::move(asset);
     return true;
 }
@@ -2112,13 +2121,35 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 // from this frame, so a burst never queues obsolete poses or extra file reads.
 void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     const auto now = SDL_GetTicks();
-    if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+    // Read staged only after the worker has finished. Keep the future valid
+    // while the copy is in flight so that a second upload cannot overtake it.
+    if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
+        (!staged || SDL_QueryGPUFence(gpu, staged->uploadFence))) {
         try {
             loading.get();
         } catch (const std::exception &e) {
             loadError = e.what();
             staged.reset();
         }
+        if (staged) {
+            SDL_ReleaseGPUFence(gpu, staged->uploadFence);
+            staged->uploadFence = nullptr;
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+            if (actorTrace.enabled) actorTrace.readyObserved = SDL_GetTicksNS();
+            if (staged->firstFence) {
+                actorTrace.firstReady = SDL_QueryGPUFence(gpu, staged->firstFence);
+                actorTrace.firstObserved = SDL_GetTicksNS();
+                SDL_ReleaseGPUFence(gpu, staged->firstFence);
+                staged->firstFence = nullptr;
+                if (!actorTrace.firstReady) {
+                    loadError = "La subida inicial no se confirmó tras la parte final";
+                    staged.reset();
+                }
+            }
+#endif
+        }
+        if (!staged || actorUpload.capacity > UploadSlot::limit)
+            actorUpload.release(gpu);
         const bool wanted =
             ((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
             std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; });
@@ -2143,17 +2174,18 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             std::fprintf(stderr,
                 "WG_ACTOR_TRACE model=%s begin_ns=%llu pipeline_end_ns=%llu read_begin_ns=%llu read_end_ns=%llu "
                 "extra_begin_ns=%llu extra_end_ns=%llu submit_begin_ns=%llu submit_end_ns=%llu "
-                "wait_begin_ns=%llu wait_end_ns=%llu worker_end_ns=%llu collected_ns=%llu wanted=%d published=%d "
-                "split=%d first_submit_begin_ns=%llu first_submit_end_ns=%llu first_observed_ns=%llu first_ready=%d\n",
+                "wait_begin_ns=0 wait_end_ns=0 worker_end_ns=%llu collected_ns=%llu wanted=%d published=%d "
+                "split=%d first_submit_begin_ns=%llu first_submit_end_ns=%llu first_observed_ns=%llu first_ready=%d "
+                "ready_observed_ns=%llu\n",
                 loadingModel.c_str(), static_cast<unsigned long long>(actorTrace.begin),
                 static_cast<unsigned long long>(actorTrace.pipelineEnd), static_cast<unsigned long long>(actorTrace.readBegin),
                 static_cast<unsigned long long>(actorTrace.readEnd), static_cast<unsigned long long>(actorTrace.extraBegin),
                 static_cast<unsigned long long>(actorTrace.extraEnd), static_cast<unsigned long long>(actorTrace.submitBegin),
-                static_cast<unsigned long long>(actorTrace.submitEnd), static_cast<unsigned long long>(actorTrace.waitBegin),
-                static_cast<unsigned long long>(actorTrace.waitEnd), static_cast<unsigned long long>(actorTrace.workerEnd),
+                static_cast<unsigned long long>(actorTrace.submitEnd), static_cast<unsigned long long>(actorTrace.workerEnd),
                 static_cast<unsigned long long>(collected), int(wanted), int(published), int(actorTrace.split),
                 static_cast<unsigned long long>(actorTrace.firstBegin), static_cast<unsigned long long>(actorTrace.firstEnd),
-                static_cast<unsigned long long>(actorTrace.firstObserved), int(actorTrace.firstReady));
+                static_cast<unsigned long long>(actorTrace.firstObserved), int(actorTrace.firstReady),
+                static_cast<unsigned long long>(actorTrace.readyObserved));
         }
 #endif
         staged.reset();
@@ -2196,7 +2228,10 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             break;
         }
     }
+    if (!loading.valid() && now >= uploadExpires)
+        actorUpload.release(gpu);
     if (!next.empty()) {
+        uploadExpires = now + 5000;
         loadingModel = next;
         loadError.clear();
         cancelled = false;

@@ -18,7 +18,8 @@ const root = path.resolve(args[inputsOnly ? 1 : 0]);
 const output = inputsOnly ? null : path.resolve(args[1]);
 const publicRoot = path.join(root, 'public');
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const inputs = new Set([__filename, require.resolve('./actors-clips.cjs')]);
+const {bakeCavity} = require('./beast-cavity.cjs');
+const inputs = new Set([__filename, require.resolve('./actors-clips.cjs'), require.resolve('./beast-cavity.cjs')]);
 function add(file) { inputs.add(path.resolve(file)); return file; }
 function local(base, name) {
   const file = path.resolve(base, name);
@@ -170,6 +171,9 @@ async function main() {
         }
       }
       for (let i=0;i<idx.count;i++) { const value=idx.getX(i); if (!Number.isInteger(value) || value<0 || value>=position.count) throw Error('Invalid index'); indices.writeUInt32LE(value,i*4); }
+      // Preserve the eyes, mouth, cloth and authored fur mask.
+      if (beast && channel && (object.name === 'Mesh_0' || object.name === 'Mesh_0_1') &&
+          descriptors.materials[material].alphaMode === 'OPAQUE') bakeCavity(vertices,indices);
       const vertexOffset=append(vertices), indexOffset=append(indices);
       let blinkOffset, mouthOffset;
       const dict = object.morphTargetDictionary;
