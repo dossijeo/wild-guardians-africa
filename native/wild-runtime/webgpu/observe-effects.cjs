@@ -7,7 +7,7 @@ module.exports = function observeEffects() {
   const request = window.fetch;
   window.fetch = async (...args) => {
     const response = await request(...args);
-    const match = /\/score\/([ab]\/s\d)\.mp3$/.exec(response.url);
+    const match = /\/score\/([ab])\.wrs$/.exec(response.url);
     if (match) ranges.push([match[1], response.status, response.headers.get('Content-Range')]);
     return response;
   };
@@ -16,7 +16,7 @@ module.exports = function observeEffects() {
     const data = await bytes.apply(this, args);
     const match = /\/effects\/([a-z_]+)\.opus$/.exec(this.url);
     if (match) names.set(data, match[1]);
-    const phrase = /\/music\/([AB]\/WG_\d\d_[a-z]+)\.wav$/.exec(this.url);
+    const phrase = /\/music\/([AB]\/WG_\d\d_[a-z]+)\.opus$/.exec(this.url);
     if (phrase) names.set(data, phrase[1]);
     return data;
   };

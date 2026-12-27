@@ -9,7 +9,7 @@ function encode(source, target, channels, kbps, expectedFrames = 0, filter = '')
     '-nostdin', '-hide_banner', '-v', 'error', '-i', source, '-map', '0:a:0',
     '-map_metadata', '-1', '-vn', ...(filter ? ['-af', filter] : []), '-ac', String(channels), '-ar', '48000',
     '-c:a', 'libopus', '-b:a', kbps + 'k', '-application', 'audio', '-vbr', 'on',
-    '-f', 'opus', 'pipe:1'
+    '-fflags', '+bitexact', '-f', 'opus', 'pipe:1'
   ], {windowsHide:true, maxBuffer:16*1024*1024});
   const meta = inspect(bytes);
   if (meta.channels !== channels || (expectedFrames && meta.frames !== expectedFrames))

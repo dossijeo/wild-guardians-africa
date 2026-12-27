@@ -4,7 +4,7 @@ import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {decodeWindow} from './score-window.mjs';
 
-const url = new URL('https://example.test/a.mp3');
+const url = new URL('https://example.test/a.wrs');
 const entry = {startByte: 10, endByte: 14, bytes: 30, firstSample: 0, decodedSamples: 480};
 const context = (rate = 48000, length = 480, channels = 2) => ({
   sampleRate: rate, async decodeAudioData(data) {

@@ -12,7 +12,8 @@ using wild::geometry::Meshlet;
 using wild::geometry::Range;
 using wild::geometry::Sphere;
 
-constexpr uint32_t version = 0x31475657; // WVG1, little endian
+constexpr uint32_t legacy = 0x31475657; // WVG1, uint32 indices
+constexpr uint32_t version = 0x32475657; // WVG2, width derived from vertex count
 struct Header {
     uint32_t magic, vertices, leafIndices, sourceId, clusters, elements, pages;
 };
@@ -22,8 +23,7 @@ struct PageRecord {
 };
 static_assert(sizeof(Header) == 28 && sizeof(PageRecord) == 20);
 
-// Keep WVG1 byte ranges stable on disk. The GPU can use a narrower element
-// type per binding because both direct and indirect offsets count indices.
+// Direct and indirect offsets remain in elements regardless of storage width.
 inline bool narrowIndices(size_t vertices) { return vertices <= size_t(UINT16_MAX) + 1; }
 
 inline uint32_t sourceId(const uint8_t *vertices, size_t count, const uint8_t *indices, size_t elements) {
@@ -54,7 +54,20 @@ inline void write(std::ostream &out, const Hierarchy &h, uint32_t vertices, uint
     }
     emit(h.refinement.data(), h.refinement.size()*4);
     emit(h.meshlets.data(), h.meshlets.size()*sizeof(Meshlet));
-    emit(h.indices.data(), h.indices.size()*4);
+    if (narrowIndices(vertices)) {
+        std::vector<uint16_t> compact;
+        compact.reserve(h.indices.size());
+        for (auto v : h.indices) {
+            if (v >= vertices) throw std::invalid_argument("Invalid compact WVG index");
+            compact.push_back(uint16_t(v));
+        }
+        if (compact.size() % 2) compact.push_back(0);
+        emit(compact.data(), compact.size()*2);
+    } else {
+        for (auto v : h.indices)
+            if (v >= vertices) throw std::invalid_argument("Invalid WVG index");
+        emit(h.indices.data(), h.indices.size()*4);
+    }
 }
 
 // Borrow a complete record range received from a stream. The reader and
@@ -85,7 +98,7 @@ class Reader {
     const uint64_t size;
     uint64_t cursor = 0;
     static void require(bool valid) {
-        if (!valid) throw std::runtime_error("Invalid or stale WVG1 package");
+        if (!valid) throw std::runtime_error("Invalid or stale WVG package");
     }
     void read(void *ptr, size_t bytes) {
         require(bytes <= size-cursor && bool(input.read(static_cast<char *>(ptr), std::streamsize(bytes))));
@@ -104,12 +117,16 @@ class Reader {
         input.seekg(std::streamoff(cursor));
         Header h{};
         read(&h, sizeof(h));
-        require(h.magic == version && h.vertices == vertices && h.leafIndices == leaves && h.sourceId == id &&
+        const uint32_t width = h.magic == version && narrowIndices(vertices) ? 2 : 4;
+        const auto payload = (uint64_t(h.elements)*width + 3) & ~uint64_t(3);
+        require((h.magic == version || h.magic == legacy) && vertices && h.vertices == vertices &&
+                h.leafIndices == leaves && h.sourceId == id &&
                 h.clusters && h.pages && h.pages <= h.clusters && h.elements >= leaves &&
                 uint64_t(h.pages)*sizeof(PageRecord) + uint64_t(h.clusters)*(4+sizeof(Meshlet)) +
-                    uint64_t(h.elements)*4 <= size-cursor);
+                    payload <= size-cursor);
         wild::geometry::PageSource source;
         source.vertices = vertices;
+        source.indexBytes = width;
         auto &d = source.directory;
         d.pages.reserve(h.pages);
         for (size_t i = 0; i < h.pages; ++i) {
@@ -130,7 +147,7 @@ class Reader {
         require(used == h.elements);
         d.validate(h.elements, narrowIndices(vertices) ? 2 : 4);
         source.firstByte = cursor;
-        cursor += uint64_t(h.elements)*4;
+        cursor += payload;
         return source;
     }
 };

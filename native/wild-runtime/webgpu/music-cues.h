@@ -81,7 +81,7 @@ class MusicCues {
     }
   private:
     static std::string path(char bank, gameplay_cues::Cue cue) {
-        return std::string(bank == 'b' ? "B/" : "A/") + gameplay_cues::ids[size_t(cue)] + ".wav";
+        return std::string(bank == 'b' ? "B/" : "A/") + gameplay_cues::ids[size_t(cue)] + ".opus";
     }
 };
 } // namespace wild::webgpu

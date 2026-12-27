@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         J bank;
         bank["tracks"] = J::array({J{{"windows", windows}}});
         bank["source"]["navigation"]["sections"] = J::array({J{{"start", 1.5}, {"end", 2}}});
-        const J index = {{"version", 1}, {"codec", "mp3"}, {"packs", {{"a", bank}, {"b", bank}}}};
+        const J index = {{"version", 1}, {"codec", "opus-wrs"}, {"packs", {{"a", bank}, {"b", bank}}}};
         std::ofstream(dir / "index.json") << index;
         if (argc == 2 && std::string(argv[1]) == "--no-device") {
             checkMissingDevice(dir);

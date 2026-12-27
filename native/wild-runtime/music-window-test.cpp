@@ -10,19 +10,6 @@
 #include <io.h>
 
 namespace {
-struct MediaRuntime {
-    MediaRuntime() {
-        music_window::check(CoInitializeEx(nullptr, COINIT_MULTITHREADED), "COM init");
-        const auto hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-        if (FAILED(hr))
-            CoUninitialize();
-        music_window::check(hr, "MF startup");
-    }
-    ~MediaRuntime() {
-        MFShutdown();
-        CoUninitialize();
-    }
-};
 
 void compareTrack(const char *pack, int i) {
     using namespace music_window;
@@ -32,11 +19,25 @@ void compareTrack(const char *pack, int i) {
     uint64_t next = 0;
     int peak = 0;
     const auto &windows = track.at("windows");
+    size_t number = 0;
     for (const auto &w : windows) {
         Range range{w.at("startByte"), w.at("endByte"), w.at("firstSample"), w.at("startSample"),
-                    w.at("endSample")};
+                    w.at("endSample"), size_t(i), number++, w.at("decodedSamples")};
         if (range.startSample != next)
             throw std::runtime_error("gap or overlap");
+        if (range.window == 0) {
+            auto reject = [&](Range bad) {
+                try { (void)decode(file, bad); }
+                catch (const std::runtime_error &) { return; }
+                throw std::runtime_error("mismatched WRS span accepted");
+            };
+            auto bad = range;
+            ++bad.startByte;
+            reject(bad);
+            bad = range;
+            bad.track = (bad.track + 1) % 10;
+            reject(bad);
+        }
         auto pcm = decode(file, range);
         if (pcm.size() != 2 * (range.endSample - next))
             throw std::runtime_error("decoded length");
@@ -117,7 +118,6 @@ int main(int argc, char **argv) {
         if ((argc != 3 && argc != 4) || _setmode(_fileno(stdin), _O_BINARY) == -1)
             throw std::runtime_error("expected pack, track and PCM stdin");
         if (argc == 3) {
-            MediaRuntime mf;
             compareTrack(argv[1], std::stoi(argv[2]));
         } else
             compareMix(argv[1], argv[2], std::stoul(argv[3]));

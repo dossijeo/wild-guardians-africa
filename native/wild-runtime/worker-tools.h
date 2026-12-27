@@ -190,7 +190,12 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
                  y * (c.y + c.yy * y + c.yz * z) + z * (c.z + c.zz * z);
     float proximity = (upper >= 0 ? w[upper] : 0) + (fore >= 0 ? w[fore] : 0);
     float fade = ramp((pos.y - c.top + .09f) / c.fade);
-    float amount = ((1 - fade) * ramp(.5f + edge * .25f) +
+    // Soften the transition from the sash to the left sleeve at the shared fold.
+    // Keep the sharp boundary at the open cuff, where the fabrics are separate.
+    float band = 4.f;
+    if (leftFold && upper >= 0)
+        band += 19.f * ramp((pos.y - .765f) / .025f) * ramp((.855f - pos.y) / .04f);
+    float amount = ((1 - fade) * ramp(.5f + edge / band) +
                     fade * ramp((edge + c.bias) / c.width) * ramp(proximity / .18f)) *
                    ramp((c.top + .085f - pos.y) / .085f);
     // The upper edge of the young farmer's left sleeve meets her sash.

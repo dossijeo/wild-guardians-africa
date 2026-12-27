@@ -13,6 +13,26 @@ struct WorldInstance {
     float stretch() const { return scale * std::max(1.f, scaleX); }
 };
 static_assert(sizeof(WorldInstance) == 32);
+// Both fixed and placed meshes upload consecutive slots in catalog order.
+template <class Slots, size_t N>
+bool instancePage(const Slots &slots, size_t first, size_t count,
+                  std::vector<WorldInstance> &out, std::array<unsigned, N> &counts) {
+    if (first >= slots.size() || !count || count > N || count > slots.size() - first)
+        return false;
+    size_t rows = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        counts[i] = unsigned(slots[first + i].size());
+        rows += counts[i];
+    }
+    out.clear();
+    out.reserve(rows);
+    for (unsigned i = 0; i < count; ++i) {
+        const auto &group = slots[first + i];
+        out.insert(out.end(), group.begin(), group.end());
+    }
+    return true;
+}
+
 class BiomeProps {
     std::array<std::vector<WorldInstance>, 20> slots_{};
     std::array<float, 20> maximum_{};
@@ -78,20 +98,7 @@ class BiomeProps {
     template <size_t N>
     bool page(unsigned first, unsigned count, std::vector<WorldInstance> &out,
               std::array<unsigned, N> &counts) const {
-        if (first >= slots_.size() || !count || count > N || count > slots_.size() - first)
-            return false;
-        size_t rows = 0;
-        for (unsigned i = 0; i < count; ++i) {
-            counts[i] = unsigned(slots_[first + i].size());
-            rows += counts[i];
-        }
-        out.clear();
-        out.reserve(rows);
-        for (unsigned i = 0; i < count; ++i) {
-            const auto &group = slots_[first + i];
-            out.insert(out.end(), group.begin(), group.end());
-        }
-        return true;
+        return instancePage(slots_, first, count, out, counts);
     }
 };
 } // namespace wild::render

@@ -44,7 +44,35 @@ int main() {
             return reader.done() && first.records.size() == 1 && first.indices.size() == 8;
         } catch (const std::exception &) { return false; }
     };
-    if (!valid(good)) return 1;
+    if (!valid(good) || good[3] != '2' || good.back() || good[good.size()-2]) return 1;
+    // A previous release stored the same payload as three uint32_t values.
+    auto old = good;
+    old[3] = '1';
+    old.resize(good.size()+4);
+    std::memcpy(old.data()+good.size()-8, h.indices.data(), 12);
+    if (!valid(old)) return 6;
+    auto record = [&](uint32_t count, uint32_t maximum) {
+        auto data = h;
+        data.indices = {maximum, 1, 0};
+        std::ostringstream stream;
+        world_pack::write(stream, data, count, 3, 42);
+        return stream.str();
+    };
+    try {
+        record(65536, 65536);
+        return 7;
+    } catch (const std::invalid_argument &) {}
+    const auto compact = record(65536, 65535), full = record(65537, 65536);
+    std::istringstream input(compact + full);
+    world_pack::Reader reader(input, compact.size() + full.size());
+    auto small = reader.directory(65536, 3, 42);
+    auto large = reader.directory(65537, 3, 42);
+    if (!reader.done() || compact.size() + 4 != full.size() ||
+        small.indexBytes != 2 || large.indexBytes != 4) return 8;
+    const uint16_t compactData[]{65535,1,0,0};
+    const uint32_t fullData[]{65536,1,0};
+    if (std::memcmp(large.load(1,input).indices.data(), fullData, 12) ||
+        std::memcmp(small.load(1,input).indices.data(), compactData, 8)) return 9;
     auto convert = [&](const uint32_t *values, uint32_t count) {
         wild::geometry::PageSource source;
         source.vertices = count;

@@ -1,5 +1,5 @@
 #pragma once
-#include "mf-window.h"
+#include "audio/score-window.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-// CPU worker only, with COM/MF initialized. Never called by SDL's audio callback.
+// CPU worker only. Never called by SDL's audio callback.
 inline int16_t gameplayMixQuantize(float v, size_t &clipped) {
     if (!std::isfinite(v))
         throw std::runtime_error("nonfinite mix");
@@ -31,7 +31,7 @@ inline nlohmann::json loadGameplayMusicIndex(const std::filesystem::path &direct
     std::ifstream input(indexPath);
     if (!input) throw std::runtime_error("index unavailable");
     auto index = nlohmann::json::parse(input);
-    if (index.at("version") != 1 || index.at("codec") != "mp3")
+    if (index.at("version") != 1 || index.at("codec") != "opus-wrs")
         throw std::runtime_error("invalid index");
     return index;
 }
@@ -40,7 +40,7 @@ inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &director
                                            const nlohmann::json &index) {
     if ((pack != "a" && pack != "b") || (scene != "day" && scene != "night" && scene != "attack"))
         throw std::invalid_argument("invalid music selection");
-    if (index.at("version") != 1 || index.at("codec") != "mp3")
+    if (index.at("version") != 1 || index.at("codec") != "opus-wrs")
         throw std::runtime_error("invalid index");
     const auto &bank = index.at("packs").at(pack);
     const auto &tracks = bank.at("tracks");
@@ -55,7 +55,7 @@ inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &director
     GameplayMixWindow out;
     for (size_t i = 0; i < 10; i++) {
         const auto &t = tracks.at(i);
-        const std::string id = "s" + std::to_string(i), expected = pack + "/" + id + ".mp3";
+        const std::string id = "s" + std::to_string(i), expected = pack + ".wrs";
         if (t.at("id") != id || t.at("file") != expected)
             throw std::runtime_error("invalid stem path");
         const double level = levels.at(i);
@@ -66,7 +66,7 @@ inline GameplayMixWindow mixGameplayWindow(const std::filesystem::path &director
             throw std::runtime_error("window unavailable");
         const auto &w = windows.at(window);
         music_window::Range range{w.at("startByte"), w.at("endByte"), w.at("firstSample"),
-                                  w.at("startSample"), w.at("endSample")};
+                                  w.at("startSample"), w.at("endSample"), i, window, w.at("decodedSamples")};
         if (i == 0) {
             out.startFrame = range.startSample;
             out.endFrame = range.endSample;

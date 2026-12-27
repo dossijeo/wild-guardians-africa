@@ -12,7 +12,7 @@ const types = {
   '.json': 'application/json',
   '.wav': 'audio/wav',
   '.opus': 'audio/ogg',
-  '.mp3': 'audio/mpeg',
+  '.wrs': 'application/octet-stream',
   '.mp4': 'video/mp4'
 };
 // null means no Range header; false is malformed or unsatisfiable.
@@ -247,7 +247,7 @@ async function run() {
       await wait(() => playedScore.length >= 8);
       const played = await page.evaluate(() => [playedScore.slice(0,8), scoreRanges]);
       assert.equal(new Set(played[0].map(row => row[0])).size, 1, 'Stems started out of sync');
-      assert(played[1].length >= 8 && played[1].every(([id,status,range])=>id.startsWith('a/') && status===206 && range));
+      assert(played[1].length >= 8 && played[1].every(([id,status,range])=>id === 'a' && status===206 && range));
       console.log('Score', played[0].length, 'synchronized stems', played[1].length, 'partial responses');
     }
     // Keep regular speed through the first action so the contact clock remains continuous.

@@ -14,7 +14,7 @@ async function test(root, dir) {
   await convert(root,dir);
   const read = file => JSON.parse(fs.readFileSync(file,'utf8'));
   const index = read(path.join(dir,'index.json'));
-  assert.equal(index.codec,'mp3');
+  assert.equal(index.codec,'opus-wrs');
   assert.equal(index.masterScale,.45);
   const web = await import(pathToFileURL(path.join(root,'src/audio/music-policy.js')).href);
   let byteCount = 0, windowCount = 0;
@@ -28,15 +28,25 @@ async function test(root, dir) {
     for (const event of ['success','failure'])
       assert.deepEqual(pack.eventLevels[event],web.musicEventLevels(id,event));
     assert.equal(pack.tracks.length,10);
+    const data = fs.readFileSync(path.join(dir,id+'.wrs'));
+    const digest = crypto.createHash('sha256').update(data).digest('hex');
+    byteCount += data.length;
     for (const [i,t] of pack.tracks.entries()) {
       const expected = manifest.tracks[i];
-      assert.equal(t.file,id + '/' + expected.id + '.mp3');
-      assert.deepEqual(t.windows,tracks[i].windows);
+      assert.equal(t.file,id + '.wrs');
+      assert.equal(t.sourceSha256,expected.sha256);
       assert.equal(t.frames,expected.frames24 * 2);
-      const data = fs.readFileSync(path.join(dir,t.file));
-      assert.equal(data.length,expected.bytes);
-      assert.equal(crypto.createHash('sha256').update(data).digest('hex'),expected.sha256);
-      byteCount += data.length;
+      assert.equal(data.length,t.bytes);
+      assert.equal(digest,t.sha256);
+      assert.equal(t.windows.length,tracks[i].windows.length);
+      for (const [j,w] of t.windows.entries()) {
+        const original = tracks[i].windows[j];
+        assert.equal(w.startSample, original.startSample);
+        assert.equal(w.endSample, original.endSample);
+        const info = require('./audio/opus.cjs').inspect(data.subarray(w.startByte,w.endByte));
+        assert.equal(info.frames,w.decodedSamples);
+        assert.equal(info.channels,2);
+      }
       windowCount += t.windows.length;
     }
   }

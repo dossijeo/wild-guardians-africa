@@ -12,7 +12,7 @@ namespace wild::webgpu {
 struct PlacementPage {
     unsigned id = 0;
     std::vector<std::string> names;
-    std::vector<float> instances;
+    render::GroupedInstances grouped;
 };
 class PlacementPlan {
     struct Entry {
@@ -50,7 +50,7 @@ class PlacementPlan {
         items_.clear();
         prepareCatalog();
         for (auto &p : pages)
-            p.instances.clear();
+            p.grouped.reset(p.names.size());
         if (!wild::placeWorld(items_, state, true, focusX, focusZ, heightAt))
             return false;
         if (!render::prepareItems(items_, lamps, [&](const std::string &mesh, const auto &item) {
@@ -65,10 +65,7 @@ class PlacementPlan {
             const auto slot = std::find(p->names.begin(), p->names.end(), mesh);
             if (slot == p->names.end())
                 return false;
-            p->instances.insert(p->instances.end(),
-                                {item.x, item.y, item.z, item.scale, item.yaw, item.radius,
-                                 float(slot - p->names.begin()), item.scaleX});
-            return true;
+            return p->grouped.add(size_t(slot - p->names.begin()), item);
         })) return false;
         count = static_cast<unsigned>(items_.size());
         return true;
@@ -77,7 +74,7 @@ class PlacementPlan {
         if (pages.size() != other.pages.size())
             return false;
         for (std::size_t i = 0; i < pages.size(); ++i)
-            if (pages[i].id != other.pages[i].id || pages[i].instances != other.pages[i].instances)
+            if (pages[i].id != other.pages[i].id || !pages[i].grouped.same(other.pages[i].grouped))
                 return false;
         return true;
     }

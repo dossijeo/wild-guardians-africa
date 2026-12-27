@@ -4,7 +4,7 @@ set(opening_dir "${WILD_RUNTIME_DIR}/opening")
 add_custom_command(OUTPUT "${opening_dir}/intro.mp4" "${opening_dir}/intro.opus"
   COMMAND ${CMAKE_COMMAND} -E make_directory "${opening_dir}"
   COMMAND "${WILD_FFMPEG}" -v error -nostdin -y -i "${opening_movie}" -map 0:a:0 -vn
-          -map_metadata -1 -c:a libopus -vbr on -b:a 96k -ac 2 -ar 48000 "${opening_dir}/intro.next.opus"
+          -map_metadata -1 -c:a libopus -vbr on -b:a 96k -fflags +bitexact -ac 2 -ar 48000 "${opening_dir}/intro.next.opus"
   COMMAND "${WILD_FFMPEG}" -v error -nostdin -y -i "${opening_movie}" -map 0:v:0 -an
           -c:v copy "${opening_dir}/intro.next.mp4"
   COMMAND ${CMAKE_COMMAND} -E rename "${opening_dir}/intro.next.opus" "${opening_dir}/intro.opus"

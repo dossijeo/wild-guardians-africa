@@ -1,8 +1,8 @@
 'use strict';
-// Preserve the authored stems and seek windows. Audio decoding belongs to playback.
+// Preserve authored sample positions while making each window independently decodable.
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const {writeBank} = require('./audio/music-bank.cjs');
 const {pathToFileURL} = require('node:url');
 
 function validateWindows(track, frames, stride) {
@@ -74,17 +74,15 @@ async function convert(directory, output) {
     for (const levels of [...Object.values(pack.policy.levels), ...Object.values(pack.eventLevels)])
       if (!Array.isArray(levels) || levels.length !== pack.tracks.length || !levels.every(Number.isFinite))
         throw Error('Invalid music levels ' + id);
-    fs.mkdirSync(path.join(output,id), {recursive:true});
-    for (const t of pack.tracks) {
-      const file = path.join(root,'public/assets',t.sha256 + '.mp3');
-      const bytes = fs.readFileSync(file);
-      if (bytes.length !== t.bytes || crypto.createHash('sha256').update(bytes).digest('hex') !== t.sha256)
-        throw Error('Source mismatch ' + t.file);
-      fs.writeFileSync(path.join(output,t.file),bytes);
-    }
+    fs.mkdirSync(output, {recursive:true});
+    writeBank(root, output, id, pack.tracks);
+    for (const track of pack.tracks)
+      validateWindows(track, track.frames, pack.timing.secondsPerWindow * pack.timing.sampleRate);
   }
-  const index = {version:1, codec:'mp3', masterScale:.45, packs};
-  fs.writeFileSync(path.join(output,'index.json'),JSON.stringify(index));
+  const index = {version:1, codec:'opus-wrs', masterScale:.45, packs};
+  const tmp = path.join(output,'index.'+process.pid+'.tmp');
+  fs.writeFileSync(tmp, JSON.stringify(index));
+  fs.renameSync(tmp, path.join(output,'index.json'));
   return index;
 }
 

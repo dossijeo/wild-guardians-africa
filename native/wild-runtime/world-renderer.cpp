@@ -811,7 +811,7 @@ struct WorldRenderer::Impl {
     bool createWorldStep(const WorldCreateStep &);
     bool startWorldUpload();
     bool recordWorldFinal(SDL_GPUCommandBuffer *, const std::vector<Batch> &);
-    std::vector<std::pair<size_t, Instance>> pendingObjects;
+    wild::render::GroupedInstances pendingObjects;
     bool prepareObjects(const std::vector<WorldItem> &, float *);
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
@@ -1052,7 +1052,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     }
     worldItems = frame.items;
     if (!prepareObjects(frame.items, lamps)) return false;
-    for (const auto &[id, instance] : pendingObjects) groups[id].push_back(instance);
+    pendingObjects.publish(groups, meshes);
     uint64_t totalInstances = 0;
     for (const auto &g : groups)
         totalInstances += g.size();
@@ -1816,8 +1816,7 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float camera
     return true;
 }
 bool WorldRenderer::Impl::prepareObjects(const std::vector<WorldItem> &items, float *lights) {
-    pendingObjects.clear();
-    pendingObjects.reserve(items.size());
+    pendingObjects.reset(meshes.size());
     const char *missing = nullptr;
     if (wild::render::prepareItems(items, lights, [&](const std::string &name, const Instance &instance) {
             auto found = byName.find(name);
@@ -1825,8 +1824,7 @@ bool WorldRenderer::Impl::prepareObjects(const std::vector<WorldItem> &items, fl
                 missing = name.c_str();
                 return false;
             }
-            pendingObjects.emplace_back(found->second, instance);
-            return true;
+            return pendingObjects.add(found->second, instance);
         })) return true;
     return missing ? SDL_SetError("Falta malla de mundo %s", missing) : SDL_SetError("Objeto de mundo inválido");
 }
@@ -1841,8 +1839,7 @@ bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
     if (!prepareObjects(items, nextLamps) || !ensureInstanceCapacity(Uint32(fixedCount + items.size())))
         return false;
     // Change only the mutable suffix after all validation has succeeded.
-    for (size_t i = 0; i < groups.size(); ++i) groups[i].resize(meshes[i].fixed);
-    for (const auto &[id, instance] : pendingObjects) groups[id].push_back(instance);
+    pendingObjects.publish(groups, meshes);
     worldItems = items;
     std::copy_n(nextLamps, 48, lamps);
     sunDirty |= structuresChanged;

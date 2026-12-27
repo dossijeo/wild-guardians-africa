@@ -25,6 +25,7 @@ const graphicsNames = [
   'intro.mp4',
   'home.wgu',
   'hud.mjs',
+  'prop-stream.mjs',
   'campaign-playback.mjs',
   'tutorial-input.mjs',
   'tutorial-voice.mjs',
@@ -70,13 +71,37 @@ function musicFiles(g) {
   const src = fs.readFileSync(path.join(__dirname, '../gameplay-music-selection.h'), 'utf8');
   const ids = new Set(src.match(/WG_\d\d_[a-z]+/g));
   if (ids.size !== 22) throw Error('Invalid cue count');
-  const files = ['A', 'B'].flatMap(bank => [...ids].map(id => 'music/' + bank + '/' + id + '.wav'));
+  const files = ['A', 'B'].flatMap(bank => [...ids].map(id => 'music/' + bank + '/' + id + '.opus'));
   if (/^export const scoreEnabled = true;$/m.test(fs.readFileSync(path.join(g, 'event-catalog.mjs'), 'utf8'))) {
     files.push('score/index.json');
     for (const bank of ['a','b'])
-      for (let i=0; i<10; ++i) files.push('score/'+bank+'/s'+i+'.mp3');
+      files.push('score/'+bank+'.wrs');
   }
   return files;
+}
+// Use the production allowlist in the browser harness too. Otherwise the
+// harness can silently serve modules that are missing from the release.
+function addRuntimeFiles(add, g, e, a, t, resources) {
+  for (const n of graphicsNames) add(n, g, n);
+  for (const n of musicFiles(g)) add(n, g, n);
+  const pages = fs.readdirSync(g).filter(n => /^placed\d+\.wgl$/.test(n)).sort();
+  if (!pages.length) throw Error('Missing placement packs');
+  for (const n of pages) add(n, g, n);
+  for (const n of models) add('actors/' + n + '.wga', a, n + '.wga');
+  add('actors/guardian.wgf', a, 'guardian.wgf');
+  for (const n of [...engineNames, ...resources.map(x => 'motion-packs/' + x)]) add('engine/' + n, e, n);
+  if (!t) return;
+  const indexFile = path.join(t, 'index.json');
+  if (fs.lstatSync(indexFile).isSymbolicLink()) throw Error('Linked tutorial index');
+  const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+  if (!Array.isArray(index.records)) throw Error('Invalid tutorial index');
+  const names = new Set(['index.json', 'guardian-tracks.json', 'gestures.json']);
+  for (const row of index.records) {
+    if (typeof row?.path !== 'string' || !/^[a-zA-Z0-9._-]+\.opus$/.test(row.path))
+      throw Error('Invalid tutorial asset');
+    names.add(row.path)
+  }
+  for (const n of names) add('tutorial/' + n, t, n);
 }
 function stage(graphics, engine, dest, resources, env = process.env) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
@@ -104,27 +129,9 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   }
   add('index.html', g, 'play.html');
   add('licenses/bcdec.txt', path.resolve(__dirname, '../third_party/bcdec'), 'LICENSE.txt');
-  for (const n of graphicsNames) add(n, g, n);
-  for (const n of musicFiles(g)) add(n, g, n);
+  addRuntimeFiles(add, g, e, a, t, resources);
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
-  const pages = fs.readdirSync(g).filter(n => /^placed\d+\.wgl$/.test(n)).sort();
-  if (!pages.length) throw Error('Missing placement packs');
-  for (const n of pages) add(n, g, n);
-  for (const n of models) add('actors/' + n + '.wga', a, n + '.wga');
-  add('actors/guardian.wgf', a, 'guardian.wgf');
-  for (const n of [...engineNames, ...resources.map(x => 'motion-packs/' + x)]) add('engine/' + n, e, n);
-  const indexFile = path.join(t, 'index.json');
-  if (fs.lstatSync(indexFile).isSymbolicLink()) throw Error('Linked tutorial index');
-  const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
-  if (!Array.isArray(index.records)) throw Error('Invalid tutorial index');
-  const names = new Set(['index.json', 'guardian-tracks.json', 'gestures.json']);
-  for (const row of index.records) {
-    if (typeof row?.path !== 'string' || !/^[a-zA-Z0-9._-]+\.opus$/.test(row.path))
-      throw Error('Invalid tutorial asset');
-    names.add(row.path)
-  }
-  for (const n of names) add('tutorial/' + n, t, n);
   fs.mkdirSync(out);
   for (const [name, source] of files) {
     const target = path.join(out, ...name.split('/'));
@@ -134,6 +141,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   return files.size;
 }
 module.exports = {
+  addRuntimeFiles,
   stage,
   graphicsNames,
   musicFiles,

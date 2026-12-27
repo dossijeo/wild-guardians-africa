@@ -22,7 +22,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
                                                 std::optional<uint64_t> count = {}) {
     if ((pack != "a" && pack != "b") || !decode)
         throw std::invalid_argument("invalid ramp selection");
-    if (index.at("version") != 1 || index.at("codec") != "mp3")
+    if (index.at("version") != 1 || index.at("codec") != "opus-wrs")
         throw std::runtime_error("invalid index");
     const auto &bank = index.at("packs").at(pack);
     const auto &tracks = bank.at("tracks");
@@ -36,7 +36,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
     uint64_t start = 0, end = 0;
     for (size_t i = 0; i < gameplay_scene::tracks; ++i) {
         const auto &t = tracks.at(i);
-        const std::string id = "s" + std::to_string(i), expected = pack + "/" + id + ".mp3";
+        const std::string id = "s" + std::to_string(i), expected = pack + ".wrs";
         if (t.at("id") != id || t.at("file") != expected)
             throw std::runtime_error("invalid stem path");
         const auto &windows = t.at("windows");
@@ -44,7 +44,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
             throw std::runtime_error("window unavailable");
         const auto &w = windows.at(window);
         ranges[i] = {w.at("startByte"), w.at("endByte"), w.at("firstSample"), w.at("startSample"),
-                     w.at("endSample")};
+                     w.at("endSample"), i, window, w.at("decodedSamples")};
         if (i == 0) {
             start = ranges[i].startSample;
             end = ranges[i].endSample;
@@ -53,7 +53,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
         } else if (ranges[i].startSample != start || ranges[i].endSample != end)
             throw std::runtime_error("misaligned stems");
     }
-    // Decode whole MP3 windows for preroll, but advance only the samples heard.
+    // Decode whole Opus windows for preroll, but advance only the samples heard.
     const auto decodedFrames = end - start;
     if (offset >= decodedFrames || (count && (!*count || *count > decodedFrames - offset)))
         throw std::invalid_argument("invalid ramp slice");
@@ -84,7 +84,7 @@ inline GameplayRampWindow mixGameplayRampWindow(const std::filesystem::path &dir
             ++out.mutedTracks;
             continue;
         }
-        auto pcm = decode(dir / std::filesystem::u8path(pack + "/s" + std::to_string(i) + ".mp3"), ranges[i]);
+        auto pcm = decode(dir / std::filesystem::u8path(pack + ".wrs"), ranges[i]);
         decoded.set(i);
         ++out.decodedTracks;
         if (pcm.size() != decodedFrames * 2)

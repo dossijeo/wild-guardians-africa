@@ -32,7 +32,7 @@ if(WILD_CLOCK_STAGE_DIR)
   target_compile_options(wild-sdl-clock-bin PRIVATE "$<TARGET_PROPERTY:wild-native,COMPILE_OPTIONS>")
   target_link_options(wild-sdl-clock-bin PRIVATE "$<TARGET_PROPERTY:wild-native,LINK_OPTIONS>")
   target_link_libraries(wild-sdl-clock-bin PRIVATE "$<TARGET_PROPERTY:wild-native,LINK_LIBRARIES>"
-    mfreadwrite mfplat mfuuid shlwapi ole32)
+    wild-opusfile)
   # Reuse the normal target's resource dependencies without building its executable.
   get_target_property(_validation_dependencies wild-native MANUALLY_ADDED_DEPENDENCIES)
   if(_validation_dependencies)
@@ -43,7 +43,7 @@ if(WILD_CLOCK_STAGE_DIR)
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/stage-clock-validation.cjs"
       "$<TARGET_FILE:wild-sdl-clock-bin>" "${WILD_RUNTIME_DIR}" "${validationHost}"
       "${WILD_CLOCK_STAGE_DIR}" "${WILD_LIVE_VALIDATION_SOURCE_ROOT}" "${_validation_revision}"
-      "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+      "${CMAKE_CURRENT_BINARY_DIR}/gameplay-opus"
     DEPENDS wild-sdl-clock-bin wild-live-validation wild-gameplay-music
     VERBATIM)
 endif()

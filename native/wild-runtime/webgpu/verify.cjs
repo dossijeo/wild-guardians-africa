@@ -7,36 +7,14 @@ if (!snapshot)
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
-for (const name of require('./stage-play.cjs').graphicsNames)
-  if (name.startsWith('score-') || name === 'music-audio.mjs' || name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
-const motifs = require('./stage-play.cjs').musicFiles(graphics);
-for (const name of motifs) files.set('/'+name,path.join(graphics,name));
+files.set('/index.html', path.join(graphics, 'index.html'));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
-files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
-for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
-  files.set('/actors/'+id+'.wga',path.join(actors,id+'.wga'));
-for (const name of fs.readdirSync(graphics))
-  if (/^(?:site-[01]-[0-5]-[0-4]\.json|full-(?:biome[0-5]|culture[0-4])\.rgba)$/.test(name) || /^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
-for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'prop-stream.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs','fresh-site.mjs','selector.wgu', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
-             'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
-             'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
-  files.set('/' + f, path.join(graphics, f));
-for (const f
-         of ['campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs',
-             'wild-campaign-physics.wasm', 'content/destruction.json', 'content/worker-center-templates.json',
-             ...require('../campaign-physics/web-resources.cjs').resources.map(n => 'motion-packs/' + n)])
-  files.set('/engine/' + f, path.join(simulation, f));
-if (process.env.WILD_TUTORIAL_SITES) {
-  const base = process.env.WILD_TUTORIAL_DIR || path.join(graphics,'tutorial');
-  const index = JSON.parse(fs.readFileSync(path.join(base,'index.json'),'utf8'));
-  const names = ['index.json','guardian-tracks.json','gestures.json'];
-  for (const row of index.records) {
-    if (!/^[a-zA-Z0-9._-]+\.opus$/.test(row.path)) throw Error('Invalid tutorial asset');
-    names.push(row.path);
-  }
-  for(const name of names) files.set('/tutorial/'+name,path.join(base,name));
-}
+const tutorialDir = process.env.WILD_TUTORIAL_SITES
+  ? process.env.WILD_TUTORIAL_DIR || path.join(graphics, 'tutorial') : null;
+require('./stage-play.cjs').addRuntimeFiles((name, root, rel) => {
+  if (files.has('/' + name)) throw Error('Duplicate browser asset ' + name);
+  files.set('/' + name, path.join(root, rel));
+}, graphics, simulation, actors, tutorialDir, require('../campaign-physics/web-resources.cjs').resources);
 for (const f of files.values()) fs.accessSync(f);
 const types = {
   '.wav': 'audio/wav',
@@ -54,12 +32,12 @@ const server = http.createServer((req, res) => {
     return;
   }
   const file = files.get(req.url);
-  if (req.url.endsWith('.mp3')) {
+  if (req.url.endsWith('.wrs')) {
     const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
     const size = fs.statSync(file).size;
     if (!m || +m[1] > +m[2] || +m[2] >= size) return res.writeHead(416).end();
     const start = +m[1], end = +m[2];
-    res.writeHead(206, {'Content-Type':'audio/mpeg', 'Content-Length':end-start+1,
+    res.writeHead(206, {'Content-Type':'application/octet-stream', 'Content-Length':end-start+1,
                         'Content-Range':'bytes '+start+'-'+end+'/'+size});
     fs.createReadStream(file, {start,end}).pipe(res);
     return;
@@ -745,7 +723,7 @@ async function nightControls(earned) {
         const times = new Map();
         for (const [at] of window.playedScore) times.set(at, (times.get(at)||0)+1);
         if (times.size < 2 || [...times.values()].some(n=>n!==8) ||
-            !window.scoreRanges.some(([id])=>id.startsWith('b/')) ||
+            !window.scoreRanges.some(([id])=>id === 'b') ||
             !window.scoreRanges.every(([,status,range])=>status===206 && range))
           throw Error('Score did not stream in sync '+JSON.stringify([...times]));
       }
@@ -767,7 +745,7 @@ async function nightControls(earned) {
       throw Error('Unexpected team '+JSON.stringify([hired.crew,hired.state.workers,hired.state.note,
         dawn.money,hired.state.money,dawn.wages]));
     await wait(()=>latest.elapsed>dawn.elapsed && latest.actors.length);
-    if (scoreEnabled) await wait(()=>window.scoreRanges.some(([id])=>id.startsWith('a/')));
+    if (scoreEnabled) await wait(()=>window.scoreRanges.some(([id])=>id === 'a'));
     await window.tutorialKeys(['p']);
     await wait(()=>session.playback.paused && !session.playback.busy);
     await hud.settleActors();
@@ -1339,7 +1317,7 @@ async function run() {
         console.log('restored blessing',await page.evaluate(resumeAwakening,copy));
         await reload();
       }
-      if (motifs.length) {
+      if ([...files.keys()].some(name => name.startsWith('/music/'))) {
         await page.evaluate(()=>document.querySelector('#wild').addEventListener('click',()=>{
           window.unlocked=window.presentation.hud.enableGuide();
         },{once:true}));

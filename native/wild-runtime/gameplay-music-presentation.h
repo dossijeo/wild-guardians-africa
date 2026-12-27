@@ -33,7 +33,7 @@ class GameplayMusicPresentation {
         if (!in)
             throw std::runtime_error("music index unavailable");
         auto j = nlohmann::json::parse(in);
-        if (j.at("version") != 1 || j.at("codec") != "mp3")
+        if (j.at("version") != 1 || j.at("codec") != "opus-wrs")
             throw std::runtime_error("invalid music index");
         std::array<Bank, 2> ready;
         for (int n = 0; n < 2; ++n) {
@@ -122,6 +122,14 @@ class GameplayMusicPresentation {
             const auto &i = change->intent;
             const std::string scene = sceneName(i.scene);
             if (!open_ || i.pack != pack_) {
+                // A dawn handoff resets the cursor before the night probe exits.
+                // Keep the outgoing deck's counters in opt-in traces only.
+                if (open_ && SDL_getenv("WG_FRAME_TRACE")) {
+                    const auto previous = player_.stats();
+                    SDL_Log("WG_MUSIC_HANDOFF bank=%c scene=%s frames=%llu windows=%zu", pack_,
+                            previous.scene.c_str(), static_cast<unsigned long long>(previous.cursor),
+                            previous.submittedWindows);
+                }
                 player_.close();
                 open_ = false;
                 if (session_ == std::numeric_limits<uint64_t>::max()) {

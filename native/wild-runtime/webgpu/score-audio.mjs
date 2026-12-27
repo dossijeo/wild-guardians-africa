@@ -77,7 +77,7 @@ export function scoreAudio(module, context, {load = fetch, warn = console.warn} 
     async function worker() {
       while (jobs.length && !signal.aborted) {
         const {buffers, row} = jobs.pop();
-        const url = new URL('./score/' + dir + '/s' + row.id + '.mp3', import.meta.url);
+        const url = new URL('./score/' + dir + '.wrs', import.meta.url);
         buffers[row.id] = await decodeWindow(context, url, row, signal, load);
       }
     }

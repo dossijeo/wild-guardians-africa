@@ -14,6 +14,11 @@ En Windows se puede definir `WILD_STAGE_WRS=1` al invocar `campaign-physics/stag
 | world/biomeN.wrs | WGL y WVG del bioma |
 | world/villageN.wrs | WGL y WVG de la cultura |
 | media/actNN.wrs | Capas PNG, guías y locuciones de las cinco escenas del acto |
+| tutorial/audio.wrs | Voces de tutorial de los dos idiomas |
+| media/audio.wrs | Música y clic del menú |
+| ambient/audio.wrs, defense/audio.wrs, loading/audio.wrs | Ambientes, efectos y jardín de carga, por separado |
+| gameplay-music/audio/A.wrs y B.wrs | 22 intervenciones por banco |
+| gameplay-music/a.wrs y b.wrs | Ventanas independientes de diez pistas musicales por banco |
 
 El primer acto contiene los identificadores de escena 01 a 05 y el décimo, 46 a 50. El guion general, los datos de recuperación compartidos y los recursos de laboratorio quedan independientes. Los archivos con consumidores que necesitan una ruta física, como el vídeo de apertura, siguen sueltos. Si existe el paquete, un fallo al abrirlo o al localizar un miembro se comunica al lector. Los recursos sueltos se usan si el paquete está ausente.
 

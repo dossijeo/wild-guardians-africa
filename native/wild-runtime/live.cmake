@@ -327,23 +327,47 @@ if(BUILD_TESTING)
 endif()
 
 # Use the same music package for the normal executable and the isolated clock tests.
-set(music_dir "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music")
+set(music_dir "${CMAKE_CURRENT_BINARY_DIR}/gameplay-opus")
 set(cue_dir "${CMAKE_CURRENT_SOURCE_DIR}/art/gameplay-events")
 file(GLOB cue_files CONFIGURE_DEPENDS "${cue_dir}/audio/A/*.wav" "${cue_dir}/audio/B/*.wav")
 list(LENGTH cue_files cue_count)
 if(NOT cue_count EQUAL 44)
   message(FATAL_ERROR "Expected 22 gameplay cues in each bank")
 endif()
+execute_process(COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-gameplay-music.cjs"
+  --inputs "${WILD_ASSET_ROOT}" OUTPUT_VARIABLE score_sources COMMAND_ERROR_IS_FATAL ANY)
+string(JSON score_count LENGTH "${score_sources}")
+math(EXPR score_last "${score_count}-1")
+set(score_inputs)
+foreach(i RANGE 0 ${score_last})
+  string(JSON name GET "${score_sources}" ${i})
+  list(APPEND score_inputs "${name}")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  convert-gameplay-music.cjs "${WILD_ASSET_ROOT}/public/content/music-a.json"
+  "${WILD_ASSET_ROOT}/public/content/music-b.json")
+set(score_files "${music_dir}/a.wrs" "${music_dir}/b.wrs" "${music_dir}/index.json")
+add_custom_command(OUTPUT ${score_files}
+  COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/convert-gameplay-music.cjs" "${WILD_ASSET_ROOT}" "${music_dir}"
+  DEPENDS ${score_inputs} audio/music-bank.cjs resources/pack.cjs audio/opus.cjs "${WILD_FFMPEG}" VERBATIM)
+set(converted_cues "${music_dir}/cortes.json")
+foreach(cue IN LISTS cue_files)
+  file(RELATIVE_PATH rel "${cue_dir}" "${cue}")
+  string(REPLACE ".wav" ".opus" rel "${rel}")
+  list(APPEND converted_cues "${music_dir}/${rel}")
+endforeach()
+add_custom_command(OUTPUT ${converted_cues}
+  COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/audio/convert-cues.cjs" "${cue_dir}" "${music_dir}"
+  DEPENDS ${cue_files} "${cue_dir}/cortes.json" audio/convert-cues.cjs audio/encode.cjs audio/opus.cjs
+          "${WILD_FFMPEG}" VERBATIM)
 add_custom_target(wild-gameplay-music
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-gameplay-music.cjs"
-          "${WILD_ASSET_ROOT}" "${music_dir}"
-  COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${cue_dir}/cortes.json" "${music_dir}"
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${cue_dir}/audio" "${music_dir}/audio"
   COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${music_dir}" "${WILD_RUNTIME_DIR}/gameplay-music"
-  DEPENDS ${cue_files} "${cue_dir}/cortes.json" VERBATIM)
+  DEPENDS ${score_files} ${converted_cues} VERBATIM)
 function(enable_gameplay_music target)
   target_compile_definitions(${target} PRIVATE WILD_GAMEPLAY_MUSIC=1)
-  target_link_libraries(${target} PRIVATE Threads::Threads mfreadwrite mfplat mfuuid shlwapi ole32)
+  target_link_libraries(${target} PRIVATE Threads::Threads wild-opusfile)
   add_dependencies(${target} wild-gameplay-music)
 endfunction()
 enable_gameplay_music(wild-native)
@@ -371,10 +395,11 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING AND WIN32)
+  set_tests_properties(wild-gameplay-music-package-test PROPERTIES ENVIRONMENT "WG_FFMPEG=${WILD_FFMPEG}" TIMEOUT 240)
   add_executable(wild-music-window-test EXCLUDE_FROM_ALL music-window-test.cpp)
   target_compile_features(wild-music-window-test PRIVATE cxx_std_17)
   target_include_directories(wild-music-window-test PRIVATE "${WILD_JSON_DIR}")
-  target_link_libraries(wild-music-window-test PRIVATE Threads::Threads mfreadwrite mfplat mfuuid shlwapi ole32)
+  target_link_libraries(wild-music-window-test PRIVATE Threads::Threads wild-opusfile)
   set_target_properties(wild-music-window-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/music-test/$<CONFIG>")
   if(MINGW)
     target_link_options(wild-music-window-test PRIVATE -static-libgcc -static-libstdc++)
@@ -383,16 +408,17 @@ if(BUILD_TESTING AND WIN32)
   target_compile_features(wild-wrap-blend-test PRIVATE cxx_std_17)
   target_include_directories(wild-wrap-blend-test PRIVATE "${WILD_JSON_DIR}")
   target_link_libraries(wild-wrap-blend-test PRIVATE Threads::Threads SDL3::SDL3-shared
-    mfreadwrite mfplat mfuuid shlwapi ole32)
+    wild-opusfile)
   set_target_properties(wild-wrap-blend-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
   add_dependencies(wild-wrap-blend-test wild-sdl)
   if(MINGW)
     target_link_options(wild-wrap-blend-test PRIVATE -static-libgcc -static-libstdc++)
   endif()
   add_custom_target(wild-music-window-validation
-    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/music-window-test.cjs"
-      "$<TARGET_FILE:wild-music-window-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
-    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-gameplay-music-player-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
-    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-wrap-blend-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-music"
+    COMMAND ${CMAKE_COMMAND} -E env "WG_FFMPEG=${WILD_FFMPEG}" "${NODE_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/music-window-test.cjs"
+      "$<TARGET_FILE:wild-music-window-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-opus"
+    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-gameplay-music-player-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-opus"
+    COMMAND ${CMAKE_COMMAND} -E env SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:wild-wrap-blend-test>" "${CMAKE_CURRENT_BINARY_DIR}/gameplay-opus"
     DEPENDS wild-gameplay-music wild-music-window-test wild-gameplay-music-player-test wild-wrap-blend-test VERBATIM)
 endif()

@@ -152,6 +152,37 @@ void composition() {
     check(pulses.affects(items[1].mesh) && !pulses.affects(items[0].mesh) &&
           near(pulses.tag(0,0), -1) && near(pulses.tag(4,0), -3) && pulses.tag(7,0) == 0,
           "crop pulse tags");
+
+    // A changed page must not erase the phase of a pulse on an unchanged page.
+    GroupedInstances next;
+    next.reset(3);
+    WorldInstance crop{0, 0, 0, 1, 0, 1, 2, 0}, second = crop;
+    second.x = 4;
+    check(next.add(2, crop) && next.add(0, disk) && next.add(2, second) && !next.add(3, disk),
+          "group slots");
+    auto untagged = next;
+    bool tagged = false;
+    const std::vector<std::string> names{"house:0", "gate", "crop:maiz:1"};
+    check(next.refreshTags(names, pulses, tagged) && tagged && next.same(untagged) &&
+          !next.refreshTags(names, pulses, tagged), "groups retain pulse state");
+    std::array<unsigned, 3> sizes{};
+    std::vector<WorldInstance> flat;
+    check(!next.page(2, flat, sizes) && next.page(3, flat, sizes) &&
+          sizes == std::array<unsigned, 3>{1,0,2} && flat.size() == 3 && flat[0].pad == 0 &&
+          near(flat[1].pad,-1) && near(flat[2].pad,-3) && flat[1].scaleX == 2,
+          "stable slot order and typed pulse tags");
+    check(next.refreshTags(names, CropPulses({}), tagged) && !tagged, "expired crop wave");
+    struct Mesh { size_t fixed; };
+    std::vector<Mesh> meshes{{1}, {0}, {0}};
+    std::vector<std::vector<WorldInstance>> groups{{disk}, {disk}, {}};
+    next.publish(groups, meshes);
+    check(next.size() == 0 && groups[0].size() == 2 && groups[1].empty() && groups[2].size() == 2 &&
+          groups[2][1].x == 4 && groups[2][1].pad == 0, "fixed prefix and grouped suffix");
+    next.publish(groups, meshes);
+    check(groups[0].size() == 1 && groups[2].empty(), "clear only mutable rows");
+    items[1].scaleX = 0;
+    check(!prepareItems(items, lamps, [](const auto &, const auto &) { return true; }),
+          "reject invalid stretch before publishing");
 }
 int main() {
     try {

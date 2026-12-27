@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <fstream>
+#include <json.hpp>
 
 int main(int argc, char **argv) {
     if (argc != 2) return 1;
@@ -21,8 +23,12 @@ int main(int argc, char **argv) {
         bytes += clip.data.size();
         std::cout << asset.filename().u8string() << ',' << clip.frames() << ',' << elapsed << '\n';
     };
-    for (const auto &entry : std::filesystem::directory_iterator(root / "tutorial"))
-        if (entry.path().extension() == ".opus") check(entry.path());
+    const auto index = nlohmann::json::parse(std::ifstream(root / "tutorial" / "index.json"));
+    for (const auto &entry : index.at("records")) {
+        const auto name = std::filesystem::u8path(entry.at("path").get<std::string>());
+        if (name != name.filename() || name.extension() != ".opus") return 2;
+        check(root / "tutorial" / name);
+    }
     if (files != 40) return 2;
     for (unsigned i = 1; i <= 50; ++i)
         for (auto language : {"-es.opus", "-en.opus"}) {

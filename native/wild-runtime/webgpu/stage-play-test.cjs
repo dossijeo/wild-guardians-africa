@@ -15,7 +15,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
       t = path.join(root, 'tutorial'), out = path.join(root, 'out');
   for (const n of graphicsNames) put(g, n);
   put(g, 'event-catalog.mjs', 'export const musicEnabled = false;');
-  put(g, 'music/A/WG_01_fundacion.wav');
+  put(g, 'music/A/WG_01_fundacion.opus');
   put(g, 'play.html', 'PLAY');
   put(g, 'index.html', 'TEST');
   put(g, 'placed0.wgl');
@@ -32,6 +32,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   for (const n of ['voice.opus', 'guardian-tracks.json', 'gestures.json', 'other.opus']) put(t, n);
   let env = {WILD_ACTOR_DIR: a, WILD_TUTORIAL_DIR: t};
   assert(graphicsNames.includes('opening.mjs'));
+  assert(graphicsNames.includes('prop-stream.mjs'));
   assert(graphicsNames.includes('licenses/meshoptimizer.txt'));
   assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
@@ -56,6 +57,18 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(g, 'event-catalog.mjs', 'export const musicEnabled = true;');
   assert.throws(() => stage(g, e, bad, resources, env), /ENOENT/);
   assert(!fs.existsSync(bad));
+  put(g, 'event-catalog.mjs', 'export const musicEnabled = true;\nexport const scoreEnabled = true;');
+  const music = require('./stage-play.cjs').musicFiles(g);
+  assert.equal(music.filter(n => n.endsWith('.opus')).length, 44);
+  assert.deepEqual(music.filter(n => n.startsWith('score/')), ['score/index.json','score/a.wrs','score/b.wrs']);
+  for (const n of music) put(g, n);
+  put(g, 'score/a/s0.mp3');
+  put(g, 'music/A/WG_01_fundacion.wav');
+  const withMusic = path.join(root, 'with-music');
+  assert.equal(stage(g, e, withMusic, resources, env), count + 47);
+  for (const n of music) assert(fs.existsSync(path.join(withMusic, n)));
+  assert(!fs.existsSync(path.join(withMusic, 'score/a/s0.mp3')));
+  assert(!fs.existsSync(path.join(withMusic, 'music/A/WG_01_fundacion.wav')));
   put(g, 'event-catalog.mjs', 'export const musicEnabled = false;');
   put(g, 'wild-webgpu.js', '_wildProbe');
   assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
@@ -73,6 +86,10 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert.throws(() => stage(g, e, bad, resources, env));
   assert.equal(fs.existsSync(bad), false);
   put(g, 'hud.mjs');
+  fs.unlinkSync(path.join(g, 'prop-stream.mjs'));
+  assert.throws(() => stage(g, e, bad, resources, env), /prop-stream/);
+  assert(!fs.existsSync(bad));
+  put(g, 'prop-stream.mjs');
   put(t, 'index.json', JSON.stringify({records: [{path: '../bad.opus'}]}));
   assert.throws(() => stage(g, e, bad, resources, env), /Invalid tutorial/);
   assert.equal(fs.existsSync(bad), false)

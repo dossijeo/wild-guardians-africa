@@ -8,14 +8,14 @@
 namespace wild {
 // Follow the hand briefly, then return to the viewer. Both endpoints
 // (including reduced motion) keep the original speech and pointing poses.
-inline void guideLook(float *pose, const ActorClip &clip, GuardianRig::Vec aim, float weight) {
-    if (!(weight > 0 && weight < 1)) return;
+inline float guideLook(float *pose, const ActorClip &clip, GuardianRig::Vec aim, float weight) {
+    if (!(weight > 0 && weight < 1)) return 0.f;
     constexpr const char *chain[] = {"Head", "EyeL", "EyeR", "Feather00", "Feather00Tip",
                                      "Feather01", "Feather01Tip", "Feather02", "Feather02Tip",
                                      "Feather03", "Feather03Tip"};
-    if (clip.bones.size() != 37) return;
+    if (clip.bones.size() != 37) return 0.f;
     for (int j = 2; j <= 12; ++j)
-        if (clip.bones[j] != chain[j-2]) return;
+        if (clip.bones[j] != chain[j-2]) return 0.f;
     using R = GuardianRig;
     using acting::casting::Rotation;
     auto joint = [pose](int j) { return pose + j * 16; };
@@ -33,12 +33,14 @@ inline void guideLook(float *pose, const ActorClip &clip, GuardianRig::Vec aim, 
     const Rotation turn(neck, axis, head);
     for (int j = 2; j <= 12; ++j)
         turn.apply(joint(j));
+    return head + eyes;
 }
 // Both backends sample the spoken gesture before imposing the target.
 // An empty palette lets the portrait use the ordinary GPU idle loop.
 inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const GuardianRig *pointing,
                          GuardianVoicePose *voice, const GuardianGestureSample *cue,
-                         float seconds, const GuideFlight *flight) {
+                         float seconds, const GuideFlight *flight, float *glance = nullptr) {
+    if (glance) *glance = 0.f;
     bones.clear();
     const float clock = flight ? flight->time : seconds;
     if ((flight && (!std::isfinite(flight->weight) || !std::isfinite(flight->tilt))) || !std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
@@ -70,7 +72,8 @@ inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const
         pointing->sample(bones, clip.bones.size(), float(phase) < clip.frames ? float(phase) : 0.f,
                          aim, weight, true);
     }
-    guideLook(bones.data(), clip, aim, weight);
+    const float angle = guideLook(bones.data(), clip, aim, weight);
+    if (glance) *glance = angle;
     // Face the viewer on takeoff, then stand upright before pointing.
     // Rotate the root of the existing column-major palette, including translation.
     if (flight->tilt != 0 && weight == 0) {

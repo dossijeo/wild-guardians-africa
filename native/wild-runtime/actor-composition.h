@@ -17,7 +17,7 @@ inline bool actorContact(const WorldActor &a, float ground, WorldInstance &disk)
 inline bool prepareGuide(WorldActor &guide, const ActorPackage &asset, GuardianVoicePose *voice,
                          const GuardianGestureSample *cue, float seconds, const GuideFlight *flight) {
     const auto *clip = actors::actorClip(asset, "guardian", "Tutorial_Idle");
-    if (!clip || !guidePalette(guide.bones, *clip, asset.pointing.get(), voice, cue, seconds, flight))
+    if (!clip || !guidePalette(guide.bones, *clip, asset.pointing.get(), voice, cue, seconds, flight, &guide.glance))
         return false;
     guide.x = flight ? flight->x : 0;
     guide.y = flight ? flight->y : 0;
@@ -55,6 +55,8 @@ void actorMeshes(const ActorPackage &asset, const WorldActor &actor, const actor
                       actor.model == "guardian" && actor.id == "summoned-guardian"
                           ? acting::castExpression(actor.clip, actor.time) : acting::CastExpression{};
     const auto *speech = surface.portrait || actor.id == "tutorial-guide" ? surface.speech : nullptr;
+    const double lidScale = speech && !surface.portrait && actor.id == "tutorial-guide"
+                                ? guideLidScale(actor.glance) : 1.;
     for (size_t j = 0; j < asset.meshes.size(); ++j) {
         const auto &mesh = asset.meshes[j];
         const bool blended = asset.materials[mesh.material].alpha == 2;
@@ -67,7 +69,7 @@ void actorMeshes(const ActorPackage &asset, const WorldActor &actor, const actor
                               surface.lashLids, surface.srgb, surface.portrait, surface.offset))
             continue;
         if (surface.face && (cast || speech)) {
-            const auto pose = guardianFacialPose(*surface.face, mesh.name, cast, speech);
+            const auto pose = guardianFacialPose(*surface.face, mesh.name, cast, speech, lidScale);
             draw.face = &pose;
             emit(draw);
         } else {

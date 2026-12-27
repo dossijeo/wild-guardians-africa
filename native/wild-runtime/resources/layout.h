@@ -26,6 +26,15 @@ inline Location locate(const std::filesystem::path &asset) {
     } else if ((ext == ".wgl" && dir.filename() == "world") ||
                (ext == ".wvg" && dir.filename() == "geometry" && stem != "wild-labs")) {
         parent = ext == ".wgl" ? dir : dir.parent_path();
+    } else if (ext == ".opus" && (dir.filename() == "tutorial" || dir.filename() == "defense" ||
+               dir.filename() == "ambient" || dir.filename() == "loading" || dir.filename() == "media")) {
+        parent = dir;
+        stem = "audio";
+    } else if (ext == ".opus" && (dir.filename() == "A" || dir.filename() == "B") &&
+               dir.parent_path().filename() == "audio" &&
+               dir.parent_path().parent_path().filename() == "gameplay-music") {
+        parent = dir.parent_path();
+        stem = dir.filename().u8string();
     } else if (dir.parent_path().filename() == "media" &&
                (dir.filename() == "guides" || dir.filename() == "images" || dir.filename() == "audio")) {
         parent = dir.parent_path();

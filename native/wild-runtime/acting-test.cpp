@@ -764,6 +764,54 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
             }
         }
     check(poses.stepReady,"Missing gait anchors");
+    // Resume before the previous interruption has finished. The last
+    // displayed pair must survive another reversal at each stage.
+    for (auto dest : {Step::rest,Step::watch}) {
+        WorldActor current;
+        current.clip = name(dest);
+        current.time = .73f;
+        current.step = {Step::run,.54f,.85f,.05f,0,Step::rest,.033f,.21f};
+        const CratePoses::Sample normal{777,778,.6f};
+        for (auto age : {.024f,.05f,.09f,.116f,.105f}) {
+            auto from = workerStep(current.clip);
+            const auto &prior = data.clips.at(poses.stepIndex[unsigned(from)-1]);
+            auto before = stepSample(current,data,prior,poses,normal);
+            WorldActor next;
+            next.clip = travelling(from) ? name(dest) : "walk";
+            next.time = .76f;
+            const auto &clip = data.clips.at(poses.stepIndex[unsigned(workerStep(next.clip))-1]);
+            const auto count = allocation_test::calls;
+            projectStep(next,current,age);
+            auto first = next;
+            interpolateStep(current,first,1);
+            auto after = stepSample(first,data,clip,poses,normal);
+            auto equal = [](auto a,auto b) {
+                if (a.mix == 0) a.b = a.a;
+                if (b.mix == 0) b.b = b.a;
+                if (a.mix == 1) { a.a=a.b; a.mix=0; }
+                if (b.mix == 1) { b.a=b.b; b.mix=0; }
+                return a.a==b.a && a.b==b.b && std::abs(a.mix-b.mix)<.00001f;
+            };
+            check(equal(before,after),"Repeated interruption lost the visible stride");
+            first.motionId=1;
+            check(stepSample(first,data,clip,poses,normal).a==normal.a,"Repeated stride overrode ownership");
+            check(allocation_test::calls==count,"Allocation during repeated interruption");
+            current=next;
+        }
+    }
+    // A wide alert turn must include an intermediate orientation, even
+    // when the first running stride never completed.
+    const auto &watch = data.clips.at(poses.stepIndex[unsigned(Step::watch)-1]);
+    for (unsigned row : {24u, 90u}) {
+        WorldActor a;
+        a.clip = "alert";
+        a.step = {Step::run,.68f,float(watch.times[row]),.11f,0,Step::rest,.033f,.21f};
+        const auto key = stepSample(a,data,watch,poses,{});
+        const auto base = poses.offset(watch,0,0);
+        const auto tail = poses.offset(watch,0,watch.frames-1);
+        auto middle = [&](unsigned t) { return t > base && t < tail && t != poses.offset(watch,0,row); };
+        check(middle(key.a) || middle(key.b), "Alert turn skipped the intermediate pose");
+    }
     check(poses.returnReady && poses.returnOffset(3)+CratePoses::skeleton<=
           poses.rest+(88-SeedBed::steps-1)*CratePoses::skeleton,"Pour rows overlap seed");
     for (auto from : {Step::walk,Step::run}) for (bool pickup : {false,true}) {

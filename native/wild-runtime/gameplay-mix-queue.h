@@ -135,8 +135,7 @@ class GameplayMixQueue {
             invalidate();
         }
     }
-    // Final join can wait for an in-flight decode. Call outside presentation/audio and before MF/COM
-    // teardown.
+    // Final join can wait for an in-flight decode. Call outside presentation/audio.
     void shutdown() {
         {
             std::lock_guard<std::mutex> l(mu_);
@@ -164,14 +163,6 @@ class GameplayMixQueue {
         result_.reset();
     }
     void run() {
-        HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED),
-                mf = FAILED(co) ? co : MFStartup(MF_VERSION, MFSTARTUP_FULL);
-        std::string initError;
-        if (FAILED(co) || FAILED(mf)) {
-            std::ostringstream s;
-            s << "COM/MF startup 0x" << std::hex << uint32_t(FAILED(co) ? co : mf);
-            initError = s.str();
-        }
         for (;;) {
             Request r;
             {
@@ -184,8 +175,6 @@ class GameplayMixQueue {
             }
             Result value{r.ticket, r.key, std::nullopt, {}};
             try {
-                if (!initError.empty())
-                    throw std::runtime_error(initError);
                 GameplayMixWindow mixed;
                 if (r.key.ramp) {
                     auto ramped = rampMixer_(r.key);
@@ -220,10 +209,6 @@ class GameplayMixQueue {
                 } catch (...) {
                 }
         }
-        if (SUCCEEDED(mf))
-            MFShutdown();
-        if (SUCCEEDED(co))
-            CoUninitialize();
     }
     Mixer mixer_;
     Wake wake_;

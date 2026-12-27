@@ -33,6 +33,17 @@ int main(int argc, char **argv) {
         check(p && a && p->visemes == a->visemes && a->expression == "surprise", "pause/expression");
         auto z = bank.voices.sample("EN_01", "en", 0, 0, false, false, false, false);
         check(z && z->visemes[8] == 1, "silence");
+        // A short breath near an idle blink must still give one continuous
+        // close and release. A paused voice must hold the same pose.
+        const auto probe = GuardianFaceUnit::fromJson(nlohmann::json::parse(R"({
+            "version":1,"records":[{"id":"probe","language":"es","duration":5,
+            "mouthCues":[],"gestures":[],"pauses":[{"start":2.76,"end":2.84},
+            {"start":3.35,"end":3.56}]}]})"));
+        auto lid = [&](double t, double clock, bool freeze = false, bool reduced = false) {
+            return probe.sample("probe","es",t,clock,true,false,freeze,reduced).value().blink;
+        };
+        check(lid(2.8,0)==1 && lid(2.8,7,true)==1 && !lid(2.8,0,false,true), "blink hold");
+        check(lid(2.74,0)>0 && !lid(3.1,3.1) && !lid(3.455,0), "blink cluster");
         GuardianFaceFrame f;
         f.blink = .5;
         bool eyelids = false;

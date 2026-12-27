@@ -93,6 +93,19 @@ inline float stepDuration(Step from, Step to) noexcept {
     if (travelling(from) && travelling(to)) return .21f;
     return to == Step::run ? .14f : .17f;
 }
+inline constexpr float redirectHome = .085f, redirectEnd = .245f;
+inline float activeStep(const WorldActor::StepCue &cue, Step to) noexcept {
+    return cue.redirect.to != Step::none ? redirectEnd : stepDuration(cue.from,to);
+}
+// The path beyond home is an ordinary departure from the first idle key.
+// Convert its clock back to that path when another interruption arrives.
+inline WorldActor::StepCue afterHome(const WorldActor::StepCue &cue, Step to) noexcept {
+    const float span = stepDuration(Step::rest,to);
+    const float join = redirectEnd - .035f;
+    const float age = cue.age < join ? (cue.age - redirectHome) * ((span-.035f)/(join-redirectHome))
+                                     : (span-.035f) + (cue.age-join);
+    return {Step::rest,0,cue.target,age,0};
+}
 // Keep the same point on the release curve across a short idle publication.
 inline float releaseWidth(Step from, Step to) noexcept {
     // Start the first running stride before the root travels far.
@@ -125,7 +138,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
             a.step = p.step;
             a.step.age += span;
         } else if (travelling(from) && a.time == 0 && span > 0 && span <= .125f &&
-                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+                   (p.step.from == Step::none || p.step.age >= activeStep(p.step, from))) {
             a.step = {from, p.time, 0, span, 0};
         }
         return;
@@ -139,7 +152,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
             a.step.age += span;
         } else if ((travelling(from) || from == Step::rest) && span > 0 && span <= .125f &&
                    a.time >= 0 && a.time <= .10f && !p.load.release &&
-                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+                   (p.step.from == Step::none || p.step.age >= activeStep(p.step, from))) {
             // Lock one Water key for the handoff so the reach never chases
             // a new nearest frame. The final segment uses the real clock.
             const float rate = a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
@@ -156,7 +169,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
             a.step = p.step;
             a.step.age += span;
         } else if (travelling(from) && span > 0 && span <= .125f && a.time >= 0 && a.time <= .28f &&
-                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+                   (p.step.from == Step::none || p.step.age >= activeStep(p.step, from))) {
             a.step = {from, p.time, .1f, span, 0};
         }
         return;
@@ -172,13 +185,31 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         (from == Step::box && !travelling(to)))
         return;
     if (from == to) {
-        if (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from,to)) return;
+        if (p.step.from == Step::none || p.step.age >= activeStep(p.step,to)) return;
         a.step = p.step;
         a.step.age += span;
         return;
     }
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
+    if ((p.step.halt != Step::none || p.step.redirect.to != Step::none) &&
+        (travelling(from) || from == Step::rest || from == Step::watch) &&
+        (travelling(to) || to == Step::rest || to == Step::watch) &&
+        p.step.age >= 0 && p.step.age < activeStep(p.step,from)) {
+        auto prior = p.step;
+        float start = 0;
+        if (prior.redirect.to != Step::none && prior.age < redirectHome) {
+            // The common return has not finished. Only its destination changes.
+            start = prior.age;
+        } else {
+            if (prior.redirect.to != Step::none) prior = afterHome(prior,from);
+            prior.redirect = {from,prior.age,prior.target,p.time};
+        }
+        prior.age = start + span;
+        prior.target = a.time + rate*(redirectEnd - .035f - prior.age);
+        a.step = prior;
+        return;
+    }
     const auto work = p.step.from;
     if (travelling(from) && (to == Step::rest || to == Step::watch) &&
         (work == Step::rest || work == Step::watch) && p.step.age >= 0 &&
@@ -212,7 +243,9 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
 }
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (a.step.from == Step::none) return;
-    const float start = p.clip == a.clip ? p.step.age :
+    const bool returning = a.step.redirect.to != Step::none && p.step.redirect.to != Step::none &&
+                           p.step.age < redirectHome;
+    const float start = p.clip == a.clip || returning ? p.step.age :
         (a.step.from==Step::water || a.step.from==Step::harvest) && p.clip=="idle" && p.step.from==a.step.from
             ? resumedWork(a.step.from, workerStep(a.clip), p.step.age) :
         a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;

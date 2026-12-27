@@ -51,6 +51,15 @@ int main(int argc, char **argv) {
         bool foundSpeech = false, foundCast = false;
         for (const auto &m : bank.meshes) {
             auto pose = guardianFacialPose(bank, m.name, {}, &speech);
+            const float scale = float(guideLidScale(.22f));
+            auto aimed = guardianFacialPose(bank, m.name, {}, &speech, scale);
+            auto expected = reference(bank, m.name, {}, &speech);
+            for (unsigned j = 0; j < expected.count; ++j)
+                for (const auto &t : m.targets)
+                    if (expected.targets[j].offset == t.offset && t.name.compare(0,6,"blink_") == 0)
+                        expected.targets[j].weight *= scale;
+            check(!std::memcmp(&aimed, &expected, sizeof aimed), "guide lid targets");
+            check(scale > .17f && scale < .19f && guideLidScale(0) == 1, "guide lids");
             foundSpeech |= pose.count > 0;
             compare(bank, m.name, {}, &speech);
             compare(bank, m.name, {}, nullptr);

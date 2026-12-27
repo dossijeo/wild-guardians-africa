@@ -69,7 +69,7 @@ class Score {
     const char *slice(const uint8_t *data, size_t size, unsigned pack, uint64_t cursor) {
         if (size) {
             auto index = Json::parse(data, data + size);
-            if (index.at("codec") != "mp3" || index.at("version") != 1) return nullptr;
+            if (index.at("codec") != "opus-wrs" || index.at("version") != 1) return nullptr;
             const auto &packs = index.at("packs");
             banks = {read(packs.at("a"), index.at("masterScale")), read(packs.at("b"), index.at("masterScale"))};
         }

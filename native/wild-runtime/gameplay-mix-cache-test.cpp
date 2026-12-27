@@ -17,18 +17,18 @@ int main() {
         J windows = J::array();
         for (int i = 0; i < 4; i++)
             windows.push_back({{"startByte", 0},
-                               {"endByte", 1},
+                               {"endByte", 1}, {"decodedSamples", 24000},
                                {"firstSample", i * 24000},
                                {"startSample", i * 24000},
                                {"endSample", (i + 1) * 24000}});
-        J index = {{"version", 1}, {"codec", "mp3"}, {"masterScale", 1}};
+        J index = {{"version", 1}, {"codec", "opus-wrs"}, {"masterScale", 1}};
         for (auto id : {"a", "b"}) {
             J bank;
             bank["tracks"] = J::array();
             for (int i = 0; i < 10; i++) {
                 auto stem = "s" + std::to_string(i);
                 bank["tracks"].push_back(
-                    {{"id", stem}, {"file", std::string(id) + "/" + stem + ".mp3"}, {"windows", windows}});
+                    {{"id", stem}, {"file", std::string(id) + ".wrs"}, {"windows", windows}});
             }
             bank["source"]["safetyGain"] = 1;
             bank["source"]["navigation"]["sections"] = J::array({J{{"start", 1.5}, {"end", 2}}});

@@ -3,18 +3,37 @@
 #include "worker-load.h"
 
 namespace wild::acting {
+inline CratePoses::Sample watchTurn(const ActorPackage &asset, const CratePoses &poses,
+                                    unsigned a, unsigned b, float mix) noexcept {
+    // A straight matrix blend into the extreme Alert turns narrows the
+    // head. Pass through the corresponding three-quarter pose in this clip.
+    const auto watchId = poses.stepIndex[unsigned(Step::watch)-1];
+    const auto *watch = watchId < asset.clips.size() ? &asset.clips[watchId] : nullptr;
+    auto watching = [&](unsigned key) {
+        return watch && watch->frames == 123 && key >= watch->baseFloat4 &&
+               key - watch->baseFloat4 < 123 * CratePoses::skeleton;
+    };
+    using Sample = CratePoses::Sample;
+    const bool leaving = watching(a);
+    if (leaving == watching(b)) return {a,b,mix};
+    const unsigned row = ((leaving ? a : b) - watch->baseFloat4) / CratePoses::skeleton;
+    const unsigned mid = row >= 8 && row <= 64 ? 6 : row >= 78 && row <= 106 ? 76 : 0;
+    if (!mid) return {a,b,mix};
+    const auto via = poses.offset(*watch, 0, mid);
+    const float split = leaving ? .40f : .60f;
+    return mix < split ? Sample{a,via,mix/split} : Sample{via,b,(mix-split)/(1-split)};
+}
 // A transition walks a path through existing rows, never interpolating
 // a pair of rows on each of two layers. The shader still reads two rows.
-inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &asset, const ActorClip &clip,
-                                     const CratePoses &poses, CratePoses::Sample normal) noexcept {
+inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &asset, const ActorClip &clip,
+                                    const CratePoses &poses, CratePoses::Sample normal,
+                                    const WorldActor::StepCue &cue, Step to, float clock) noexcept {
     using Sample = CratePoses::Sample;
-    const auto &cue = a.step;
-    auto from = cue.from, to = a.clip == "harvest" ? Step::harvest :
-                               a.clip == "water" ? Step::water : workerStep(a.clip);
+    const auto from = cue.from;
     if (to == Step::water && (!poses.returnReady || !a.load.field ||
         (!travelling(from) && from != Step::rest) || cue.phase < 0 || cue.age < 0))
         return normal;
-    if (to == Step::harvest && (!travelling(from) || !poses.rest || !(a.time >= 0) ||
+    if (to == Step::harvest && (!travelling(from) || !poses.rest || !(clock >= 0) ||
                                 clip.times.size() != clip.frames || clip.times.front() != 0 || !(clip.duration > 0))) return normal;
     const float duration = stepDuration(from, to);
     if (from == Step::none || to == Step::none || to == Step::box || cue.age >= duration || a.recoveryExit ||
@@ -59,9 +78,9 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     };
     auto stopping = [](Step step) { return step == Step::rest || step == Step::watch; };
     // Finish on the live phase, including a wrap in the 35 ms tail.
-    auto finishPhase = [&](const ActorClip &c, unsigned anchor, float elapsed, float clock, Step step) {
+    auto finishPhase = [&](const ActorClip &c, unsigned anchor, float elapsed, float liveTime, Step step) {
         const float t = float(c.times[anchor]), advance = elapsed * (step == Step::walk ? 1.5f : 1.f);
-        const float diff = std::remainder(clock - t, float(c.duration));
+        const float diff = std::remainder(liveTime - t, float(c.duration));
         return index(c, t + advance + (diff - advance) * CratePoses::ease(elapsed / .035f));
     };
     const bool interrupted = travelling(from) && stopping(cue.halt) && (stopping(to) || travelling(to));
@@ -101,7 +120,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
         if (age >= join) {
             const float u = (age - join) / (duration - join);
             const float anchor = float(clip.times[key]);
-            auto s = index(clip, anchor + (a.time - anchor) * u * (2 - u));
+            auto s = index(clip, anchor + (clock - anchor) * u * (2 - u));
             return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix, true, true};
         }
         const float u = (age - brake) / (join - brake);
@@ -118,15 +137,19 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     if (to == Step::harvest && cue.age >= settle) {
         const float u = (cue.age - settle) / (duration - settle);
         const float t = float(clip.times[end]);
-        const float visual = t + (a.time - t) * (1 - (1-u)*(1-u)*(1-u));
+        const float visual = t + (clock - t) * (1 - (1-u)*(1-u)*(1-u));
         if (a.load.pickup && visual > .4f) return poses.pickupSample(visual);
         auto s = index(clip, visual);
         return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
     }
     if (cue.age >= settle) {
-        auto s = finishPhase(clip, end, cue.age - settle, a.time, to);
+        auto s = finishPhase(clip, end, cue.age - settle, clock, to);
         return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
     }
+    auto turn = [&](unsigned a, unsigned b, float mix) -> Sample {
+        if (from != Step::watch && to != Step::watch && cue.halt != Step::watch) return {a,b,mix};
+        return watchTurn(asset,poses,a,b,mix);
+    };
     // Both the outward and the interrupted path use the very same anchors.
     auto launch = [&](const ActorClip &stride, Step step, float target, unsigned origin,
                       float begin, float span, float u, float last = 0.f) -> Sample {
@@ -134,7 +157,10 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             float k = begin + (1 - begin) * (l == 3 ? .16f : l == 2 ? .50f : .82f);
             float time = target - (1 - k) * span * (step == Step::walk ? 1.5f : 1.f);
             const auto next = at(stride, time, l);
-            if (u <= k) return {origin, next, (u - last) / (k - last)};
+            if (u <= k) {
+                const float mix = (u-last)/(k-last);
+                return l == 3 && begin > 0 ? turn(origin,next,mix) : Sample{origin,next,mix};
+            }
             origin = next;
             last = k;
         }
@@ -152,7 +178,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             if (age < .012f)
                 return {poses.offset(halt,0,prior.a), poses.offset(halt,0,prior.b),
                         prior.mix + (float(prior.mix >= .5f) - prior.mix) * (age / .012f)};
-            return {held,target,(age-.012f)/(settle+cue.haltAge-.012f)};
+            return turn(held,target,(age-.012f)/(settle+cue.haltAge-.012f));
         }
         const float span = join - .012f;
         const float begin = cue.halt == Step::watch ? .49f : 0.f;
@@ -165,7 +191,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
                           u + (exit-u) * (cue.age/lead));
         const auto origin = exit == 0 ? held : at(*src, cue.haltTarget -
             (1 - unloaded) * span * (from == Step::walk ? 1.5f : 1.f), 3);
-        return {origin,target,(cue.age-lead)/(settle-lead)};
+        return turn(origin,target,(cue.age-lead)/(settle-lead));
     }
     auto brake = [&](Step stop, float age, unsigned anchor) -> Sample {
         if (age < .012f)
@@ -182,7 +208,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             prior = next;
             lo = hi;
         }
-        return {prior,anchor,std::clamp((u-lo)/(1.f-lo),0.f,1.f)};
+        return turn(prior,anchor,std::clamp((u-lo)/(1.f-lo),0.f,1.f));
     };
     if (travelling(from) && stopping(to))
         return brake(to, cue.age, poses.offset(clip, 0, end));
@@ -208,7 +234,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             // Release the partly raised hands from the actual pose.
             const auto pose = brake(cue.halt, cue.haltAge, origin);
             const bool finish = pose.mix > .5f;
-            lead = .105f * std::min(pose.mix, 1.f - pose.mix);
+            lead = (cue.halt == Step::watch ? .066f : .105f) * std::min(pose.mix, 1.f - pose.mix);
             if (cue.age < lead)
                 return {pose.a,pose.b,pose.mix + (float(finish) - pose.mix) * (cue.age / lead)};
             origin = finish ? pose.b : pose.a;
@@ -287,11 +313,55 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             if (segment(width * (l == 1 ? .20f : l == 2 ? .59f : 1.f), poses.offset(*src, l, nearestFrame(first))))
                 return result;
     }
-    if (travelling(to))
-        return launch(clip, to, cue.target, prev, from == Step::watch ? .49f : last,
-                      settle - lead, u, last);
+    if (travelling(to)) {
+        float begin = from == Step::watch ? .49f : last;
+        if (restart && cue.halt == Step::watch) {
+            const auto &watch = asset.clips[poses.stepIndex[unsigned(Step::watch)-1]];
+            // A restart from the intermediate key has already released
+            // half the turn. Leave more of the stride for the feet.
+            const auto row = (prev - watch.baseFloat4) / CratePoses::skeleton;
+            if (row < watch.frames) begin = row == 6 || row == 76 ? .26f : .39f;
+        }
+        return launch(clip, to, cue.target, prev, begin, settle - lead, u, last);
+    }
+    if ((from == Step::rest && to == Step::watch) || (from == Step::watch && to == Step::rest))
+        return turn(prev,poses.offset(clip,0,end),u);
     if (!segment(1, poses.offset(clip, 0, end)))
         return normal;
     return result;
+}
+inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &asset, const ActorClip &clip,
+                                     const CratePoses &poses, CratePoses::Sample normal) noexcept {
+    const auto to = a.clip == "harvest" ? Step::harvest : a.clip == "water" ? Step::water : workerStep(a.clip);
+    const auto &cue = a.step;
+    const auto &old = cue.redirect;
+    if (old.to == Step::none)
+        return stepRoute(a,asset,clip,poses,normal,cue,to,a.time);
+    auto gait = [](Step s) { return travelling(s) || s == Step::rest || s == Step::watch; };
+    if (!poses.stepReady || !gait(old.to) || !gait(to) || !gait(cue.from) ||
+        a.motionId || a.sampleId || !a.bones.empty() || a.recoveryExit ||
+        !(cue.age >= 0 && cue.age < redirectEnd) || !std::isfinite(old.target) ||
+        !std::isfinite(old.time) || !(old.age >= 0 && old.age < stepDuration(cue.from,old.to)))
+        return normal;
+    const auto dest = poses.stepIndex[unsigned(to)-1];
+    if (dest >= asset.clips.size() || &clip != &asset.clips[dest]) return normal;
+    if (cue.age >= redirectHome)
+        return stepRoute(a,asset,clip,poses,normal,afterHome(cue,to),to,a.time);
+    const auto id = poses.stepIndex[unsigned(old.to)-1];
+    const auto idle = poses.stepIndex[unsigned(Step::rest)-1];
+    if (id >= asset.clips.size() || idle >= asset.clips.size()) return normal;
+    auto prior = cue;
+    prior.age = old.age;
+    prior.target = old.target;
+    prior.redirect = {};
+    auto pose = stepRoute(a,asset,asset.clips[id],poses,normal,prior,old.to,old.time);
+    const bool second = pose.mix >= .5f;
+    const float lead = .078f * std::min(pose.mix,1-pose.mix);
+    if (cue.age < lead) {
+        pose.mix += (float(second)-pose.mix) * (cue.age/lead);
+        return pose;
+    }
+    const auto home = poses.offset(asset.clips[idle],0,0);
+    return watchTurn(asset,poses,second ? pose.b : pose.a,home,(cue.age-lead)/(redirectHome-lead));
 }
 } // namespace wild::acting

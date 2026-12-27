@@ -1,6 +1,6 @@
 #pragma once
 #include "../world-scene.h"
-#include "../world-prop-instances.h"
+#include "../world-instances.h"
 #include "../world-shadow-policy.h"
 #include "../world-terrain-geometry.h"
 #include "../geometry/page-reader.h"
@@ -132,30 +132,6 @@ class PropPass {
     // Preserve mesh order in a single reusable staging span, including unused slots.
     std::vector<render::WorldInstance> compact_;
     using Counts = std::array<unsigned, 256>;
-    bool compactInstances(const float *instances, unsigned count, size_t slots,
-                          Counts &counts, const float *tags = nullptr) {
-        constexpr unsigned stride = 8;
-        for (unsigned i = 0; i < count; ++i) {
-            const auto *p = instances + size_t(i) * stride;
-            for (unsigned j = 0; j < stride; ++j)
-                if (!std::isfinite(p[j]))
-                    return false;
-            if (p[3] <= 0 || p[5] < 0 || p[6] < 0 || p[6] >= float(slots) || std::floor(p[6]) != p[6] ||
-                p[7] <= 0)
-                return false;
-            ++counts[unsigned(p[6])];
-        }
-        Counts cursor{};
-        for (size_t i = 1; i < slots; ++i)
-            cursor[i] = cursor[i - 1] + counts[i - 1];
-        compact_.resize(count);
-        for (unsigned i = 0; i < count; ++i) {
-            const auto *p = instances + size_t(i) * stride;
-            compact_[cursor[unsigned(p[6])]++] = {
-                p[0], p[1], p[2], p[3], p[4], p[5], p[7], tags ? tags[i] : 0.f};
-        }
-        return true;
-    }
     static void setRanges(Batch &batch, const Counts &counts) {
         unsigned first = 0;
         for (size_t i = 0; i < batch.meshes_.size(); ++i) {
@@ -469,18 +445,17 @@ class PropPass {
     }
     size_t batchCount() const noexcept { return pages_.size(); }
     // Submit commands using this page before updating its buffers.
-    bool update(size_t batchIndex, const float *instances, unsigned count,
-                const float *tags = nullptr) {
+    bool update(size_t batchIndex, const render::GroupedInstances &grouped) {
+        const auto count = grouped.size();
         if (!device_ || batchIndex >= pages_.size() ||
-            (!instances && count) || count > 200000)
+            count > 200000)
             return false;
         auto &batch = *pages_[batchIndex];
         if (batch.virtual_)
             return false;
         try {
             Counts counts{};
-            if (!compactInstances(instances, count, batch.meshes_.size(), counts, tags))
-                return false;
+            if (!grouped.page(batch.meshes_.size(), compact_, counts)) return false;
             if (uint64_t(count) * 32 > batch.storageBytes_) {
                 unsigned capacity = 1;
                 while (capacity < count)

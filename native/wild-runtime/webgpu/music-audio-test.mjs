@@ -6,8 +6,8 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const packet = (sequence, facts = []) => ({
   music: {sequence, starting: sequence === 1, facts}, day: 1, nights: 0, time: 285, raid: false, result: null
 });
-const raid = {cue: 4, path: 'A/WG_03_incursores.wav', gain: .56, urgent: true, replace: 'game_attack_alert'};
-const dawn = {cue: 9, path: 'A/WG_08_tranquilo.wav', gain: .708};
+const raid = {cue: 4, path: 'A/WG_03_incursores.opus', gain: .56, urgent: true, replace: 'game_attack_alert'};
+const dawn = {cue: 9, path: 'A/WG_08_tranquilo.opus', gain: .708};
 function harness(overrides = {}) {
   const commands = [], requests = [], starts = [], stops = [], inputs = [];
   let response;

@@ -6,6 +6,10 @@ const {pack} = require('./pack.cjs');
 // The common timeline, recovery data and laboratory remain shared.
 function group(relative) {
   const name = path.posix.basename(relative);
+  const sounds = /^(tutorial|defense|ambient|loading|media)\/[^/]+\.opus$/.exec(relative);
+  if (sounds) return sounds[1] + '/audio.wrs';
+  const cue = /^gameplay-music\/audio\/([AB])\/[^/]+\.opus$/.exec(relative);
+  if (cue) return 'gameplay-music/audio/' + cue[1] + '.wrs';
   const stem = name.split('.')[0];
   if (/^world\/actors\/\w+\.wg[af]$/.test(relative) ||
       /^motion-packs\/\w+\.(wgm2|wgs1|wgc1|recovery\.wgs1)$/.test(relative))
@@ -64,6 +68,7 @@ function planner(root, output) {
   function include(file) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     const dest = group(relative);
+    if (/^gameplay-music\/[ab]\.wrs$/.test(relative) && fs.lstatSync(file).isFile()) return true;
     if (relative.endsWith('.wrs')) throw Error('Expected loose staging inputs');
     if (!dest) return true;
     if (!fs.lstatSync(file).isFile()) throw Error('Expected a regular asset');

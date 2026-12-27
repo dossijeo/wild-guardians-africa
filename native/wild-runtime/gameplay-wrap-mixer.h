@@ -9,7 +9,7 @@ inline gameplay_wrap::Plan gameplayWrapLayout(const std::string &pack, size_t la
                                               std::vector<gameplay_wrap::Range> &ranges) {
     if (pack != "a" && pack != "b")
         throw std::invalid_argument("invalid wrap pack");
-    if (index.at("version") != 1 || index.at("codec") != "mp3")
+    if (index.at("version") != 1 || index.at("codec") != "opus-wrs")
         throw std::runtime_error("invalid index");
     const auto &bank = index.at("packs").at(pack);
     const auto &windows = bank.at("tracks").at(0).at("windows");

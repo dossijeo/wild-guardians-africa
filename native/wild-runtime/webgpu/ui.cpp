@@ -58,7 +58,7 @@ struct Screen {
     struct Resident {
         unsigned id;
         size_t batch;
-        std::vector<float> tags;
+        bool tagged = false;
     };
     Plan current, incoming;
     std::vector<Resident> resident;
@@ -69,7 +69,7 @@ struct Screen {
     wild::webgpu::Score score;
     unsigned uploads = 0, shadowPasses = 0;
     bool staged = false;
-    static const Page *page(const Plan &plan, unsigned id) {
+    static Page *page(Plan &plan, unsigned id) {
         const auto i =
             std::find_if(plan.pages.begin(), plan.pages.end(), [&](const auto &p) { return p.id == id; });
         return i == plan.pages.end() ? nullptr : &*i;
@@ -97,7 +97,7 @@ struct Screen {
     int missing() const {
         if (staged)
             for (const auto &p : incoming.pages) {
-                if (!p.instances.empty() && std::none_of(resident.begin(), resident.end(),
+                if (p.grouped.size() && std::none_of(resident.begin(), resident.end(),
                                                          [&](const auto &r) { return p.id == r.id; }))
                     return int(p.id);
             }
@@ -117,7 +117,7 @@ struct Screen {
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures))
             return false;
-        resident.push_back({id, slot, {}});
+        resident.push_back({id, slot, false});
         propsReady = true;
         return true;
     }
@@ -131,14 +131,16 @@ struct Screen {
             return true;
         const bool relight = shadowsReady && !incoming.sameStructures(current);
         for (auto &r : resident) {
-            const auto *from = page(current, r.id);
-            const auto *to = page(incoming, r.id);
-            if ((!from && !to) || (from && to && from->instances == to->instances))
+            auto *from = page(current, r.id);
+            auto *to = page(incoming, r.id);
+            if (!to) return false;
+            if (from && from->grouped.same(to->grouped)) {
+                // Preserve visible pulse tags when another page changes.
+                std::swap(from->grouped, to->grouped);
                 continue;
-            if (!objects.update(r.batch, to ? to->instances.data() : nullptr,
-                                to ? unsigned(to->instances.size() / 8) : 0))
-                return false;
-            r.tags.clear();
+            }
+            if (!objects.update(r.batch, to->grouped)) return false;
+            r.tagged = false;
             uploads++;
         }
         pulseDirty = true;
@@ -252,24 +254,11 @@ struct Screen {
     bool refreshTags() {
         const wild::render::CropPulses pulses(actors.effects());
         for (auto &r : resident) {
-            if (!pulses.active() && r.tags.empty()) continue;
-            const auto *p = page(current, r.id);
-            if (!p || p->instances.empty()) continue;
-            const size_t count = p->instances.size() / 8;
-            bool changed = false, any = false;
-            for (size_t i = 0; i < count; ++i) {
-                const auto *row = p->instances.data() + i * 8;
-                const auto &name = p->names[size_t(row[6])];
-                const float tag = pulses.affects(name) ? pulses.tag(row[0], row[2]) : 0.f;
-                if (r.tags.empty() && tag == 0) continue;
-                if (r.tags.empty()) r.tags.resize(count);
-                changed |= r.tags[i] != tag;
-                r.tags[i] = tag;
-                any |= tag != 0;
-            }
-            if (changed && !objects.update(r.batch, p->instances.data(), unsigned(count), r.tags.data()))
+            if (!pulses.active() && !r.tagged) continue;
+            auto *p = page(current, r.id);
+            if (p && p->grouped.refreshTags(p->names, pulses, r.tagged) &&
+                !objects.update(r.batch, p->grouped))
                 return false;
-            if (!any) r.tags.clear();
         }
         pulseDirty = false;
         return true;

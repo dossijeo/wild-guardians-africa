@@ -1,6 +1,7 @@
 #pragma once
 #include "gameplay-music-selection.h"
 #include <SDL3/SDL.h>
+#include "audio/clip.h"
 #include <json.hpp>
 #include <condition_variable>
 #include <filesystem>
@@ -12,9 +13,9 @@
 
 namespace gameplay_cues {
 struct Clip {
-    std::unique_ptr<Uint8, decltype(&SDL_free)> bytes{nullptr, &SDL_free};
+    std::vector<uint8_t> bytes;
     size_t frames = 0;
-    const int16_t *samples() const noexcept { return reinterpret_cast<const int16_t *>(bytes.get()); }
+    const int16_t *samples() const noexcept { return reinterpret_cast<const int16_t *>(bytes.data()); }
 };
 using Sound = std::shared_ptr<const Clip>;
 
@@ -36,19 +37,11 @@ class Library {
     char pack_ = 0;
 
     static Sound load(const File &file) {
-        const auto size = std::filesystem::file_size(file.path);
-        if (size < file.frames * 4 || size > file.frames * 4 + 65536)
-            throw std::runtime_error("invalid WAV length");
-        SDL_AudioSpec spec{};
-        Uint8 *data = nullptr;
-        Uint32 bytes = 0;
+        auto pcm = wild::audio::decode(file.path, 36);
+        if (pcm.channels != 2 || pcm.frames() != file.frames)
+            throw std::runtime_error("Mismatched Opus cue");
         auto out = std::make_shared<Clip>();
-        if (!SDL_LoadWAV(file.path.u8string().c_str(), &spec, &data, &bytes))
-            throw std::runtime_error(SDL_GetError());
-        out->bytes.reset(data);
-        if (spec.freq != 48000 || spec.channels != 2 || spec.format != SDL_AUDIO_S16LE ||
-            !data || bytes != file.frames * 4)
-            throw std::runtime_error("expected 48 kHz stereo PCM16 with indexed frame count");
+        out->bytes = std::move(pcm.data);
         out->frames = file.frames;
         return out;
     }
@@ -77,8 +70,13 @@ class Library {
                     loaded_[i] = true;
                 }
             };
-            for (auto c : {Cue::raid, Cue::wave, Cue::threat, Cue::destroyed, Cue::retreat, Cue::victory})
+            for (auto c : {Cue::raid, Cue::wave, Cue::threat, Cue::destroyed, Cue::retreat})
                 one(c);
+            // Continue can replace the result music on the next frame.
+            // Publish its clip before victory, even if the player skips the film.
+            one(Cue::defeat);
+            one(Cue::postgame);
+            one(Cue::victory);
             for (size_t i = 1; i < count; ++i) one(Cue(i));
         }
     }
@@ -91,7 +89,7 @@ class Library {
         std::ifstream input(path);
         const auto root = nlohmann::json::parse(input);
         if (root.at("version") != 1 || root.at("canales") != 2 || root.at("sample_rate") != 48000 ||
-            root.at("formato") != "WAV PCM16" || root.at("bpm").at("A") != bpm('a') ||
+            root.at("formato") != "Ogg Opus" || root.at("bpm").at("A") != bpm('a') ||
             root.at("bpm").at("B") != bpm('b') || !root.at("cortes").is_array())
             throw std::runtime_error("invalid cue manifest");
         for (const auto &item : root.at("cortes")) {
@@ -105,7 +103,7 @@ class Library {
                 const auto &entry = item.at("bancos").at(bank);
                 const std::string name = entry.at("archivo");
                 const auto &frames = entry.at("frames");
-                if (index_[b][n].frames || name != "audio/" + bank + "/" + id + ".wav" ||
+                if (index_[b][n].frames || name != "audio/" + bank + "/" + id + ".opus" ||
                     !frames.is_number_unsigned() || !frames.get<uint64_t>() ||
                     frames.get<uint64_t>() > uint64_t(Cue(n) == Cue::victory ? 36 : 9) * 48000)
                     throw std::runtime_error("invalid gameplay clip: " + id);

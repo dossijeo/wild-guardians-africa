@@ -29,6 +29,8 @@ Clip decodeBytes(const uint8_t *data, size_t size, unsigned seconds, bool mono) 
     if ((channels != 1 && channels != 2) || total <= 0 || total > int64_t(seconds) * rate ||
         total > 64 * 1024 * 1024 / (channels * 2))
         throw std::runtime_error("Unsupported Opus channels or duration");
+    // Avoid adding independent dither at every score window boundary.
+    op_set_dither_enabled(stream.get(), 0);
     Clip clip;
     clip.channels = mono ? 1 : channels;
     clip.data.resize(size_t(total) * clip.channels * 2);

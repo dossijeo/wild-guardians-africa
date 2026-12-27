@@ -136,7 +136,7 @@ void evaluate(const Capture &c, Cue expected) {
     }
     check(std::abs(b[during].attenuation() - gameplay_cues::duck(expected)) < .002,
           "wrong measured gain during intervention");
-    check(b[crossing].longestZeros < 4800, "100 ms dropout at MP3 window boundary");
+    check(b[crossing].longestZeros < 4800, "100 ms dropout at Opus window boundary");
 }
 
 // Start each scene independently. A real progressive day->attack transition
@@ -165,7 +165,7 @@ void run(const std::filesystem::path &directory, uint64_t boundary, int day, boo
         check(s.error.empty() && s.scene == scene && s.queuedWindows <= 2, "wrong base scene or queue");
         check(s.cursor >= cursor, "base cursor regressed");
         cursor = s.cursor;
-        check(SDL_GetTicks() < deadline, "real MP3 timeout");
+        check(SDL_GetTicks() < deadline, "real Opus timeout");
         SDL_Delay(3);
     };
     auto until = [&](uint64_t frame) {
@@ -202,7 +202,7 @@ void run(const std::filesystem::path &directory, uint64_t boundary, int day, boo
     until(cursor + 21600);
     capture.phase = after;
     until(cursor + 9600);
-    check(cursor + 4800 < boundary, "observation missed first MP3 boundary");
+    check(cursor + 4800 < boundary, "observation missed first Opus boundary");
     until(boundary - 4800);
     capture.phase = crossing;
     until(boundary + 12000);
@@ -234,7 +234,7 @@ int main(int argc, char **argv) {
                                        .at("tracks").at(0).at("windows");
             const auto end = windows.at(0).at("endSample").get<uint64_t>();
             check(windows.size() >= 2 && end == windows.at(1).at("startSample").get<uint64_t>(),
-                  "missing contiguous MP3 windows");
+                  "missing contiguous Opus windows");
             for (bool ramps : {false, true})
                 for (bool raid : {false, true}) run(directory, end, day, raid, ramps);
         }

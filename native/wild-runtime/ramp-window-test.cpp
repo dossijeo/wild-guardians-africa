@@ -13,14 +13,15 @@ void checkRampSeam(J idx) {
         auto w = track["windows"][0];
         track["windows"] = J::array();
         for (int i = 0; i < 3; i++) {
-            w["startSample"] = i * 8000;
+            w["firstSample"] = w["startSample"] = i * 8000;
+            w["decodedSamples"] = 8000;
             w["endSample"] = (i + 1) * 8000;
             track["windows"].push_back(w);
         }
     }
     // Both 12,000-frame decks straddle source boundaries at different instants.
     auto decode = [](const auto &path, const music_window::Range &r) {
-        check(path.stem() == "s0", "unexpected audible stem");
+        check(path.stem() == "a" && r.track == 0, "unexpected audible stem");
         std::vector<int16_t> pcm(16000);
         for (int i = 0; i < 8000; ++i)
             pcm[i * 2] = pcm[i * 2 + 1] = int16_t(i + r.startSample);
@@ -53,23 +54,9 @@ void checkRampSeam(J idx) {
     }
     check(rejected, "seam clock overflow");
 }
-struct MediaRuntime {
-    MediaRuntime() {
-        music_window::check(CoInitializeEx(nullptr, COINIT_MULTITHREADED), "COM init");
-        const auto hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-        if (FAILED(hr))
-            CoUninitialize();
-        music_window::check(hr, "MF startup");
-    }
-    ~MediaRuntime() {
-        MFShutdown();
-        CoUninitialize();
-    }
-};
 int main(int argc, char **argv) {
     try {
         if (argc == 2) {
-            MediaRuntime mf;
             auto dir = std::filesystem::u8path(argv[1]);
             auto index = loadGameplayMusicIndex(dir);
             for (const std::string pack : {"a", "b"}) {
@@ -82,7 +69,7 @@ int main(int argc, char **argv) {
                           << std::endl;
             }
         }
-        J idx = {{"version", 1}, {"codec", "mp3"}, {"masterScale", 1}};
+        J idx = {{"version", 1}, {"codec", "opus-wrs"}, {"masterScale", 1}};
         J bank;
         bank["tracks"] = J::array();
         bank["source"]["safetyGain"] = 1;
@@ -91,18 +78,18 @@ int main(int argc, char **argv) {
             J ws = J::array();
             for (int n = 0; n < 3; n++)
                 ws.push_back({{"startByte", 0},
-                              {"endByte", 1},
+                              {"endByte", 1}, {"decodedSamples", 480},
                               {"firstSample", n * 480},
                               {"startSample", n * 480},
                               {"endSample", (n + 1) * 480}});
-            bank["tracks"].push_back({{"id", id}, {"file", "a/" + id + ".mp3"}, {"windows", ws}});
+            bank["tracks"].push_back({{"id", id}, {"file", "a.wrs"}, {"windows", ws}});
         }
         idx["packs"]["a"] = bank;
         checkRampSeam(idx);
         std::array<int, 10> count{};
         auto decode = [&](const std::filesystem::path &path, const music_window::Range &range) {
-            auto s = path.stem().string();
-            int id = std::stoi(s.substr(1));
+            check(path.filename() == "a.wrs", "wrong bank");
+            const int id = int(range.track);
             ++count.at(id);
             std::vector<int16_t> pcm((range.endSample - range.startSample) * 2);
             for (size_t n = 0; n < pcm.size(); n += 2) {

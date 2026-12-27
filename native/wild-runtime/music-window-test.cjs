@@ -1,5 +1,5 @@
 'use strict';
-// Supply continuous FFmpeg output via stdin. The native test decodes bounded
+// Assemble a reference from independent FFmpeg decodes. The native test reads
 // windows independently. Keep the reference outside the music package.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,11 +19,17 @@ try {
       const {startSample,endSample} = windows[w];
       return {scene,w,startSample,accum:new Float64Array(2*(endSample-startSample))};
     });
+    const bank = fs.readFileSync(path.join(dir,id+'.wrs'));
     for (const [i,t] of pack.tracks.entries()) {
-      execFileSync(process.env.WG_FFMPEG || 'ffmpeg', [
-        '-nostdin','-hide_banner','-loglevel','error','-y','-i',t.file,
-        '-ac','2','-ar','48000','-c:a','pcm_s16le','-f','s16le',pcm
-      ], {cwd:dir,stdio:'inherit',windowsHide:true});
+      fs.writeFileSync(pcm, '');
+      for (const w of t.windows) {
+        const samples = execFileSync(process.env.WG_FFMPEG || 'ffmpeg', [
+          '-nostdin','-v','error','-c:a','libopus','-i','pipe:0',
+          '-ac','2','-ar','48000','-c:a','pcm_s16le','-f','s16le','pipe:1'
+        ], {input:bank.subarray(w.startByte,w.endByte),maxBuffer:4<<20,windowsHide:true});
+        if (samples.length !== w.decodedSamples * 4) throw Error('reference duration mismatch');
+        fs.appendFileSync(pcm,samples.subarray((w.startSample-w.firstSample)*4, (w.endSample-w.firstSample)*4));
+      }
       const fd = fs.openSync(pcm,'r');
       try {
         execFileSync(exe,[id,String(i)],{cwd:dir,stdio:[fd,'inherit','inherit'],windowsHide:true});
