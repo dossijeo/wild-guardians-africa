@@ -10,7 +10,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   if (!ptr) throw Error('Invalid HUD atlas size or duplicate session');
   module.HEAPU8.set(bytes, ptr);
   if (!module._wildOpen(bgra)) throw Error('HUD initialization failed');
-  let closed = false, pending = 0, submitted = 0;
+  let closed = false, pending = 0, submitted = 0, noticeTimer;
   let day, time, money, width, height, english;
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
@@ -157,6 +157,17 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       const view = new Float32Array(module.HEAPU8.buffer, ptr, 2);
       return {x: view[0], z: view[1]};
     },
+    saveNotice(success) {
+      if (closed) return;
+      clearTimeout(noticeTimer);
+      module._wildSaveNotice(success ? 1 : -1);
+      refresh();
+      noticeTimer = setTimeout(() => {
+        if (closed) return;
+        module._wildSaveNotice(0);
+        refresh();
+      }, 3500);
+    },
     player(enabled, paused, speed) {
       if (closed) return;
       module._wildPlayer(+enabled, +paused, speed);
@@ -247,6 +258,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     close() {
       if (closed) return;
       closed = true;
+      clearTimeout(noticeTimer);
       guide.close();
       actors.close();
       placement.close();

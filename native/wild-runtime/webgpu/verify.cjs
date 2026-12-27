@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -58,11 +58,13 @@ const server = http.createServer((req, res) => {
 async function tutorial({snapshot, en}) {
   const {hud, check} = window.presentation;
   if(!await window.unlocked) throw Error('Guide audio not enabled');
+  const {campaignStore}=await import('./campaign-store.mjs');
+  const store=campaignStore();
   let session, playback, saved, returned=false, latest, clockError, advances=0, onCommand;
   try {
   session=window.openCampaign({
     snapshot, english:en, width:1280, height:720,
-    save: text=>{saved=JSON.parse(text);}, back:()=>{returned=true;},
+    store,onSaved: row=>{saved=row;},onSaveError:error=>{clockError=error;}, back:()=>{returned=true;},
     onError:error=>{clockError=error;},
     onState(state,command,binary){
       if(binary?.length) throw Error('Unexpected physical poses in tutorial');
@@ -342,7 +344,18 @@ async function tutorial({snapshot, en}) {
     await click(1248,30);
     await click(640,342);
     await waitFor(()=>!!saved,'menu save '+latest.note);
-    if(!saved.workerNativeAuthorityCheckpoint || saved.day!==latest.day) throw Error('Invalid menu save');
+    if(!latest.save || !JSON.parse(latest.save).workerNativeAuthorityCheckpoint || saved.day!==latest.day)
+      throw Error('Invalid menu save');
+    const slots=await store.list();
+    if(slots.length!==1 || slots[0].id!==saved.id || slots[0].nights!==latest.nights ||
+        await store.load(saved.id)!==latest.save)throw Error('Slot bytes or summary changed');
+    // A competing insert must leave the first checkpoint intact in both stores.
+    let collision;
+    try{await store.save(latest.save+' ');}catch(error){collision=error.name;}
+    if(collision!=='ConstraintError'||await store.load(saved.id)!==latest.save||(await store.list()).length!==1)
+      throw Error('Expected immutable checkpoint '+collision);
+    if(window.captureGround)await window.captureGround('saved-'+lang);
+    if(!en)await store.erase(saved.id);
     await waitFor(()=>!playback.busy,'saved');
     await click(1200,265);
     await click(720,413);
@@ -350,16 +363,21 @@ async function tutorial({snapshot, en}) {
   }
   playback.close();
   const draws=await window.presentation.finish();
-  return {copy:en?JSON.stringify(saved):null,lang,draws,seq:session.count,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {copy:en?saved.id:null,lang,draws,seq:session.count,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
     session?.close();
+    store.close();
   }
 }
-async function resumeSaved(snapshot) {
+async function resumeSaved(slotId) {
+  const {campaignStore}=await import('./campaign-store.mjs');
+  const store=campaignStore();
+  const slots=await store.list();
+  if(slots.length!==1 || slots[0].id!==slotId)throw Error('Missing slot after reload');
   let latest, advances=0, failure;
   const {hud}=window.presentation;
   const session=window.openCampaign({
-    snapshot,tutorial:false,english:true,width:1280,height:720,
+    store,slotId,english:true,width:1280,height:720,
     back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
     onState(state,command){latest=state;if(command.action==='advance') ++advances;}
   });
@@ -382,8 +400,13 @@ async function resumeSaved(snapshot) {
     if(hud.guideHit(340,365)!==13)throw Error('Restored portrait controls');
     session.close();
     const draws=await window.presentation.finish();
+    await store.erase(slotId);
+    if((await store.list()).length)throw Error('Erased summary still visible');
+    let missing=false;
+    try{await store.load(slotId);}catch(e){missing=e.message==='Campaign slot not found';}
+    if(!missing)throw Error('Erased snapshot still visible');
     return {advances,elapsed:latest.elapsed,draws};
-  }finally{session.close();}
+  }finally{session.close();store.close();}
 }
 async function night() {
   const {hud, check} = window.presentation;
@@ -771,7 +794,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

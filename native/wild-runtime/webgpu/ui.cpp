@@ -695,6 +695,9 @@ EMSCRIPTEN_KEEPALIVE void wildPlayer(int enabled, int paused, int speed) {
     screen->paused = paused != 0;
     screen->speed = speed;
 }
+EMSCRIPTEN_KEEPALIVE void wildSaveNotice(int status) {
+    if (screen) screen->actors.actions.saveNotice(status);
+}
 EMSCRIPTEN_KEEPALIVE int wildPanelOpen() {
     return screen && screen->player && screen->actors.actions.modal();
 }

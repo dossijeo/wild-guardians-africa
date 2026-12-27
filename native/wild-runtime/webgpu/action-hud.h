@@ -10,6 +10,7 @@ class ActionHud {
     Campaign view;
     std::string command;
     bool available = false, drawn = false;
+    int storageNotice = 0;
 
   public:
     template <class Height> bool apply(const nlohmann::json &state, Height height) {
@@ -41,7 +42,9 @@ class ActionHud {
             return false;
         }
     }
+    void saveNotice(int status) { storageNotice = status; }
     void reset() {
+        storageNotice = 0;
         controls = WorldControls{};
         drawn = false;
     }
@@ -58,7 +61,17 @@ class ActionHud {
         view.money = money;
         controls.live.paused = paused;
         controls.live.speed = speed;
+        const bool notice = storageNotice && controls.live.message.empty();
+        if (notice) {
+            controls.live.saveConfirmation = storageNotice > 0;
+            controls.live.message = storageNotice > 0 ? (en ? "Copy saved" : "Copia guardada")
+                                                     : (en ? "Could not save" : "No se pudo guardar");
+        }
         controls.drawSessionHud(ui, view, en, w, h, cam);
+        if (notice) {
+            controls.live.message.clear();
+            controls.live.saveConfirmation = false;
+        }
         return true;
     }
     void guided(WildUI &ui, int w, int h, bool en, int tool) const {
@@ -77,6 +90,7 @@ class ActionHud {
     template <class Host> const char *input(Host &host, int id, float x, float y) {
         if (!drawn)
             return nullptr;
+        storageNotice = 0;
         if (id == 22) {
             if (const auto *b = controls.threat()) host.moveCamera(5, b->x, b->z, 0, 0);
             return nullptr;

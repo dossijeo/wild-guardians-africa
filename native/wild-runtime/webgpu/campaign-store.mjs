@@ -1,0 +1,161 @@
+// Each slot is immutable, as in Profile::saveCopy. No runtime Node dependency.
+const databaseName = 'wild-runtime-campaigns';
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function idKey(id) {
+  if (typeof id !== 'string' || !uuid.test(id)) throw new TypeError('Invalid slot UUID');
+  return id.toLowerCase();
+}
+function inspect(text) {
+  if (typeof text !== 'string' || !text) throw new TypeError('Invalid campaign text');
+  const j = JSON.parse(text);
+  if (!j || typeof j !== 'object' || Array.isArray(j) || j.saveVersion !== 1 ||
+      !j.workerNativeAuthorityCheckpoint || typeof j.workerNativeAuthorityCheckpoint !== 'object' ||
+      Array.isArray(j.workerNativeAuthorityCheckpoint) || !Number.isInteger(j.day) || j.day < 1 ||
+      j.day > 2147483647 || !Number.isInteger(j.completedNights) || j.completedNights < 0 ||
+      j.completedNights > j.day || typeof j.biome !== 'string' || !j.biome || typeof j.culture !== 'string' ||
+      !j.culture)
+    throw new TypeError('Invalid campaign summary');
+  return {
+    key: idKey(j.slotId),
+    row: {
+      id: j.slotId,
+      updated: Date.now(),
+      day: j.day,
+      nights: j.completedNights,
+      biome: j.biome,
+      culture: j.culture
+    }
+  };
+}
+export function campaignStore() {
+  let closed = false, db, opening;
+  const active = new Set();
+  function open() {
+    if (closed) return Promise.reject(Error('Campaign store closed'));
+    if (opening) return opening;
+    opening = new Promise((resolve, reject) => {
+      let settled = false, req;
+      try {
+        req = indexedDB.open(databaseName, 1);
+      } catch (e) {
+        reject(e);
+        return
+      }
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        d.createObjectStore('rows', {keyPath: 'key'});
+        d.createObjectStore('saves', {keyPath: 'key'});
+      };
+      req.onerror = () => {
+        if (!settled) {
+          settled = true;
+          reject(req.error || Error('Cannot open campaign store'))
+        }
+      };
+      req.onblocked = () => {
+        if (!settled) {
+          settled = true;
+          reject(Error('Campaign database upgrade blocked'))
+        }
+      };
+      req.onsuccess = () => {
+        const d = req.result;
+        if (settled || closed) {
+          d.close();
+          if (!settled) {
+            settled = true;
+            reject(Error('Campaign store closed'))
+          }
+          return
+        }
+        db = d;
+        db.onversionchange = () => close();
+        settled = true;
+        resolve(db)
+      };
+    });
+    return opening;
+  }
+  async function transact(mode, build) {
+    const d = await open();
+    if (closed) throw Error('Campaign store closed');
+    return new Promise((resolve, reject) => {
+      let tx, result, problem;
+      try {
+        tx = d.transaction(['rows', 'saves'], mode);
+        active.add(tx);
+        tx.oncomplete = () => {
+          active.delete(tx);
+          if (closed)
+            reject(Error('Campaign store closed'));
+          else
+            resolve(result)
+        };
+        tx.onabort = () => {
+          active.delete(tx);
+          reject(problem || tx.error || Error('Campaign transaction aborted'))
+        };
+        tx.onerror = () => {};
+        build(tx, value => {result = value}, error => {
+          problem = error;
+          try {
+            tx.abort()
+          } catch {
+          }
+        });
+      } catch (e) {
+        if (tx) {
+          active.delete(tx);
+          try {
+            tx.abort()
+          } catch {
+          }
+        }
+        reject(e)
+      }
+    });
+  }
+  function close() {
+    if (closed) return;
+    closed = true;
+    for (const tx of active) try {
+        tx.abort()
+      } catch {
+      }
+    active.clear();
+    db?.close();
+    db = undefined;
+  }
+  return {
+    async save(text) {
+      const {key, row} = inspect(text);
+      return transact('readwrite', (tx, done) => {
+        tx.objectStore('rows').add({key, row});
+        tx.objectStore('saves').add({key, text});
+        done(row)
+      });
+    },
+    list() {
+      return transact('readonly', (tx, done) => {
+        const r = tx.objectStore('rows').getAll();
+        r.onsuccess = () =>
+            done(r.result.map(x => x.row).sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id)));
+      });
+    },
+    async load(id) {
+      const key = idKey(id);
+      return transact('readonly', (tx, done, fail) => {
+        const r = tx.objectStore('saves').get(key);
+        r.onsuccess = () => r.result ? done(r.result.text) : fail(Error('Campaign slot not found'));
+      });
+    },
+    async erase(id) {
+      const key = idKey(id);
+      return transact('readwrite', (tx) => {
+        tx.objectStore('rows').delete(key);
+        tx.objectStore('saves').delete(key);
+      });
+    },
+    close
+  };
+}

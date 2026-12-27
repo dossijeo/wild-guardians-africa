@@ -2,13 +2,21 @@
 
 ## Sesión de campaña
 
-`campaignSession({module, canvas, hud, snapshot, back, save, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El indicador tutorial está activo por defecto. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.
+`campaignSession({module, canvas, hud, snapshot, back, store, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El tutorial está activo por defecto para un comienzo nuevo. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.
 
 La sesión devuelve de inmediato un objeto con `ready`, `resize(w,h)` y `close()`. El cierre termina el Worker incluso durante la apertura. La promesa ready entrega el primer estado tras preparar el terreno y la entrada. El canal WGP1 admite un único comando pendiente y entrega las poses mediante una vista del mismo paquete. El reloj avanza con respuestas confirmadas sin esperar a la GPU. La página de prueba utiliza la misma sesión para ambos tutoriales y el canal directamente para conducir la incursión y su reanudación.
 
 Al redimensionar se usa el bloque binario de la última publicación completa. La sesión deja de conservar el texto inicial tras enviarlo al Worker y excluye el guardado de la copia que necesita para redibujar. Si se cierra durante la carga se interrumpe el arranque en cuanto vuelve la operación en curso.
 
 En la ruta inglesa de validación se elige Crecimiento con el puntero. Pulsar fuera del cultivo mantiene el contador de órdenes. Pulsar la planta activa el efecto en su posición. Después se siembra otra planta y se cancela un primer trazado antes de construir el muro. Se comprueba el importe de los módulos, el guardado desde el menú y la recuperación en otra página con el tutorial desactivado. La prueba incluye un cambio a orientación vertical.
+
+## Guardado local de campañas
+
+El anfitrión crea un `store` con `campaignStore()` de `campaign-store.mjs` y lo comparte entre el menú y la sesión. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga por identificador desactiva el tutorial por defecto. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
+
+`store.list()` lee solo los resúmenes, ordenados por fecha de guardado local. Cada resumen incluye id, updated, day, nights, biome y culture. `store.load(id)` devuelve el texto original. `store.save(text)` añade una nueva copia con el UUID del motor. El texto y el resumen se añaden o se borran juntos en IndexedDB mediante una transacción. Las colisiones se rechazan. El anfitrión debe confirmar con el jugador antes de llamar a `store.erase(id)`.
+
+El HUD muestra el aviso de guardado después de que se complete la transacción. Los callbacks opcionales `onSaved` y `onSaveError` reciben el resumen o el error. Un error de escritura deja la sesión abierta. Los guardados pertenecen al origen y al perfil del navegador. La configuración de privacidad, las políticas de almacenamiento o el borrado de datos locales pueden impedir su conservación.
 
 ## Alcance
 
@@ -143,6 +151,6 @@ En contratación, los botones de las cuatro tarjetas permiten sumar y restar con
 
 El navegador utiliza WorldControls para el menú, las tarjetas, los objetivos y la confirmación de salida. HudActions sitúa la columna y el medidor en las dos plataformas. El tutorial atenúa los controles bloqueados y reserva la pulsación para la herramienta indicada. La contratación inicial conserva su propio panel. Durante la partida libre se usan los permisos, la energía y los objetivos de la última publicación del Worker. La autoridad vuelve a validar cada orden.
 
-Conecta tutorialInput(canvas, hud, send, playback, {back, save}) al iniciar la sesión. El anfitrión debe proporcionar back para cerrar la partida y volver a su menú tras la confirmación. La función opcional save recibe el JSON del punto de control. Si se omite, el navegador solicita una descarga. El banco de prueba comprueba ambas devoluciones de llamada en memoria. Escape cancela la herramienta o el panel actual, y abre Menú si no hay ninguno. B, C, M y H abren construcción, cultivo, magias y contratación adicional cuando estén disponibles.
+Conecta tutorialInput(canvas, hud, send, playback, {back, save}) al iniciar la sesión. El anfitrión debe proporcionar back para cerrar la partida y volver a su menú tras la confirmación. La función opcional save recibe el JSON del punto de control y tiene prioridad sobre store. Si se omiten ambos, el navegador solicita una descarga. El banco de prueba usa IndexedDB y pasa únicamente el identificador de la ranura a la siguiente página. Escape cancela la herramienta o el panel actual, y abre Menú si no hay ninguno. B, C, M y H abren construcción, cultivo, magias y contratación adicional cuando estén disponibles.
 
 El reloj se suspende mientras hay un panel abierto y conserva la pausa manual. Las órdenes que llegan durante un avance esperan a su confirmación. Si entre tanto se bloquea la partida, se descarta la orden pendiente. La presentación nunca decide si se ha gastado energía o dinero.

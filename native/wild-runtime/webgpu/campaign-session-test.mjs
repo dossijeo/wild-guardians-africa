@@ -80,7 +80,11 @@ function context(options = {}) {
     module: clock,
     canvas,
     hud,
-    snapshot: 'large-snapshot',
+    snapshot: options.slotId ? undefined : 'large-snapshot',
+    slotId: options.slotId,
+    store: options.store,
+    onSaveError: options.onSaveError,
+    onSaved: options.onSaved,
     back() {},
     onError: e => errors.push(e),
     tutorial: options.tutorial ?? false,
@@ -166,4 +170,55 @@ test('save delivered once but omitted from resize publication', async () => {
   c.session.resize(600, 400);
   assert.equal(c.pubs.at(-1)[0].save, undefined);
   c.session.close()
+});
+
+test('storage failure keeps the campaign open and permits retry after the transaction', async () => {
+  const events = [];
+  let resolveSave;
+  const c = context({
+    store: {
+      async save(text) {
+        assert.equal(text, 'checkpoint');
+        if (!events.length) throw Error('Storage unavailable');
+        return new Promise(resolve => { resolveSave = resolve; });
+      }
+    },
+    onSaved: row => events.push(row.id),
+    onSaveError: error => events.push(error.message),
+    hud: {
+      panelInput: () => ({action: 'save'}),
+      panelOpen: () => false,
+      saveNotice: ok => events.push(ok)
+    }
+  });
+  c.worker.reply(base, [], ground);
+  await c.session.ready;
+  click(c);
+  c.worker.reply({...base, save: 'checkpoint'});
+  await tick();
+  assert.deepEqual(events, [false, 'Storage unavailable']);
+  assert(c.session.playback.active);
+  click(c);
+  c.worker.reply({...base, save: 'checkpoint'});
+  await tick();
+  click(c);
+  assert.equal(c.worker.sent.length, 3);
+  assert.equal(events.length, 2);
+  resolveSave({id: 'slot'});
+  await tick();
+  assert.deepEqual(events, [false, 'Storage unavailable', true, 'slot']);
+  assert.deepEqual(c.errors, []);
+  c.session.close();
+});
+
+test('closing during a slot read does not send a late start', async () => {
+  let load;
+  const c = context({slotId: 'pending', store: {
+    load: () => new Promise(resolve => { load = resolve; })
+  }});
+  c.session.close();
+  load('unused');
+  await assert.rejects(c.session.ready, error => error.name === 'AbortError');
+  assert.equal(c.worker.sent.length, 0);
+  assert.equal(c.worker.stopped, 1);
 });

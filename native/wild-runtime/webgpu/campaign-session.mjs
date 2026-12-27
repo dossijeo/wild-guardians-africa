@@ -10,16 +10,22 @@ export function campaignSession({
   hud,
   snapshot,
   english = false,
-  tutorial = true,
+  store,
+  slotId,
+  tutorial = slotId === undefined,
   seen = [],
   width = canvas.width,
   height = canvas.height,
   save,
+  onSaved,
+  onSaveError = console.error,
   back,
   onState,
   onError = console.error
 }) {
-  if (typeof snapshot !== 'string' || !snapshot || typeof back !== 'function')
+  const restoring = slotId !== undefined;
+  if (restoring && (!store || snapshot !== undefined)) throw TypeError('Expected store and slot only');
+  if ((!restoring && (typeof snapshot !== 'string' || !snapshot)) || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
   const channel = campaignChannel();
   let controls, playback, closed = false, latest, command, binary, publishedBinary;
@@ -77,7 +83,28 @@ export function campaignSession({
       fail(error);
     }
   }
+  async function saveCopy(text) {
+    let row;
+    try {
+      row = await (save ? save(text) : store.save(text));
+    } catch (error) {
+      // A refused storage transaction must leave the campaign playable.
+      if (!closed) {
+        hud.saveNotice?.(false);
+        onSaveError(error);
+      }
+      return;
+    }
+    if (!closed) {
+      hud.saveNotice?.(true);
+      onSaved?.(row);
+    }
+  }
   async function start() {
+    if (restoring) {
+      snapshot = await store.load(slotId);
+      checkOpen();
+    }
     const input = {action: 'start', snapshot};
     if (tutorial) input.tutorial = {enabled: true, seen, language: english ? 'en' : 'es'};
     const pending = channel.send(input);
@@ -111,7 +138,7 @@ export function campaignSession({
     hud.startActors();
     playback = campaignPlayback(module, send, publish, fail, hud.player);
     controls = tutorialInput(canvas, hud, guide, playback, {
-      save,
+      save: save || store ? saveCopy : undefined,
       back() {
         close();
         back();
