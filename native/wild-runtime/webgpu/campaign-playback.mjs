@@ -2,7 +2,7 @@ import {guidedTool} from './tutorial-input.mjs';
 
 // One session owns the clock and the transport. The presenter receives confirmed
 // replies but never decides how much time the campaign has consumed.
-export function campaignPlayback(module, send, publish, onError, player) {
+export function campaignPlayback(module, send, publish, onError, player, pauseField) {
   let clock = module._wildClockOpen();
   if (!clock) throw Error('Campaign clock unavailable');
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
@@ -22,6 +22,7 @@ export function campaignPlayback(module, send, publish, onError, player) {
   }
   function changed() {
     if (!clock) return;
+    pauseField?.(blocked || paused || panel || document.hidden);
     frame();
     clearTimeout(timer);
     timer = null;

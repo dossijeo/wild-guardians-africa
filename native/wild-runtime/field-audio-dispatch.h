@@ -1,5 +1,5 @@
 #pragma once
-#include "water-sound.h"
+#include "field-sounds.h"
 #include <json.hpp>
 #include <cmath>
 #include <string>
@@ -20,7 +20,7 @@ void dispatchFieldAudioItem(const nlohmann::json &e, double listenerX, double li
         const double x = e.at("x").get<double>(), z = e.at("z").get<double>();
         if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(listenerX) || !std::isfinite(listenerZ))
             return;
-        factor = WaterSound::attenuation(x, z, listenerX, listenerZ);
+        factor = wild::field::attenuation(x, z, listenerX, listenerZ);
     }
     emit(kind, e.at("workerId").get_ref<const std::string &>(), e.at("taskId").get_ref<const std::string &>(),
          e.at("targetId").get_ref<const std::string &>(), factor);

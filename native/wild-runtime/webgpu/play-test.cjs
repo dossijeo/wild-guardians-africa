@@ -92,6 +92,7 @@ async function run() {
     // Observe real Worker publications without issuing commands or altering replies.
     await page.addInitScript(() => {
       window.state = {};
+      window.contacts = [];
       const events = window.lifecycle = {started: 0, closed: 0};
       window.Worker = class extends Worker {
         constructor(...args) {
@@ -102,6 +103,8 @@ async function run() {
             if (!data.frame) return;
             const size = new DataView(data.frame).getUint32(4, true);
             const s = JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame, 12, size)));
+            for (const list of [s.waterAudio, s.sowAudio, s.harvestAudio])
+              for (const event of list ?? []) window.contacts.push(event);
             window.state = {
               day: s.day,
               time: s.elapsed,
@@ -234,6 +237,18 @@ async function run() {
     await dismiss('basic.work');
     await wait(() => state.workers === 4 && state.time > 0);
     await capture('working');
+    // Keep regular speed through the first action so the contact clock remains continuous.
+    await page.waitForFunction(() => contacts.some(e => e.kind === 'soil'), null, {timeout: 45000});
+    const rows = await page.evaluate(() => contacts);
+    console.log('Work markers', rows.map(e => e.kind));
+    for (const [start, marker] of [['plant-start','farm_sow'], ['plant-start','farm_seeds_drop'], ['can-start','soil']]) {
+      const index = rows.findIndex(e => e.kind === marker);
+      assert(index > 0 && rows.slice(0, index).some(e => e.kind === start &&
+             e.workerId === rows[index].workerId && e.taskId === rows[index].taskId &&
+             e.targetId === rows[index].targetId), 'Missing active task for ' + marker);
+    }
+    await wait(() => ['farm_sow','farm_seeds_drop','farm_watering_can','farm_water_soil']
+        .every(id => playedEffects.includes(id)));
     await click(1248, 30);
     await click(640, 342);
     await wait(async () => {
@@ -267,8 +282,48 @@ async function run() {
     await leave();
     assert.equal(
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
+    const fixtures = process.env.WILD_HARVEST_FIXTURES;
+    if (fixtures) {
+      for (const late of [false, true]) {
+        const name = late ? 'sabana714-mid-harvest' : 'sabana714-d3-before-paid-harvest';
+        const snapshot = JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(fixtures,name+'.json.gz'))));
+        await page.evaluate(async state => {
+          const {campaignStore} = await import('./campaign-store.mjs');
+          const store = campaignStore();
+          try {
+            state.slotId = crypto.randomUUID();
+            await store.save(JSON.stringify(state));
+          } finally {
+            store.close();
+          }
+          window.contacts.length = 0;
+          window.playedEffects.length = 0;
+        }, snapshot);
+        await click(640, 495);
+        await view('continue');
+        await key('Enter');
+        await view('game');
+        await wait(() => state.day === 3);
+        if (!late) {
+          await wait(() => state.hiring);
+          await key('1');
+          await key('Enter');
+          await wait(() => !state.hiring && state.workers === 1);
+        }
+        await page.waitForFunction(() => contacts.some(e => e.kind === 'contact-stop'), null, {timeout: 60000});
+        const result = await page.evaluate(() => ({markers:contacts.map(e=>e.kind), sounds:playedEffects}));
+        console.log('Harvest', name, result);
+        assert(result.markers.includes('contact-start'));
+        for (const list of [result.markers, result.sounds]) {
+          assert.equal(list.filter(id => id === 'farm_harvest_pick').length, late ? 0 : 1);
+          assert(!list.includes('farm_plant_pull') && !list.includes('eco_item_pickup'));
+        }
+        await leave();
+      }
+    }
     const counts = await page.evaluate(() => lifecycle);
-    assert.deepEqual(counts, {started: 2, closed: 2});
+    const sessions = fixtures ? 4 : 2;
+    assert.deepEqual(counts, {started: sessions, closed: sessions});
     assert.deepEqual(errors, []);
     const bytes = Array.from(files.values()).reduce((sum, p) => sum + fs.statSync(p).size, 0);
     console.log('Play', browser.version(), files.size, 'files', bytes, 'bytes', counts);
@@ -280,7 +335,8 @@ async function run() {
                         .evaluate(
                             () =>
                                 [document.querySelector('canvas').dataset.view,
-                                 document.querySelector('output').textContent, state, lifecycle])
+                                 document.querySelector('output').textContent, state, lifecycle,
+                                 contacts?.map(e=>e.kind),playedEffects])
                         .catch(() => null));
     }
     throw e;

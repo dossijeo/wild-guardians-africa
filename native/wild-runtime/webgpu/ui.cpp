@@ -15,6 +15,7 @@
 #include "../world-sun.h"
 #include "placement-plan.h"
 #include "actor-scene.h"
+#include "field-voices.h"
 #include "defense-pass.h"
 #include "vortex-pass.h"
 #include <array>
@@ -58,6 +59,7 @@ struct Screen {
     std::vector<Resident> resident;
     nlohmann::json villages;
     std::vector<uint8_t> staging;
+    wild::webgpu::FieldVoices fieldVoices;
     unsigned uploads = 0, shadowPasses = 0;
     bool staged = false;
     static const Page *page(const Plan &plan, unsigned id) {
@@ -678,6 +680,19 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
     if (screen->staging.size() < size)
         screen->staging.resize(size);
     return screen->staging.data();
+}
+EMSCRIPTEN_KEEPALIVE const uint32_t *wildFieldAudio(unsigned action, unsigned size) {
+    if (!screen || size > screen->staging.size())
+        return nullptr;
+    const auto &camera = screen->drawnCamera;
+    const double x = screen->drawnWidth ? camera.x : screen->focus[0];
+    const double z = screen->drawnWidth ? camera.z : screen->focus[2];
+    try {
+        return screen->fieldVoices.update(action, screen->staging.data(), size, x, z);
+    } catch (const nlohmann::json::exception &) {
+        screen->fieldVoices.update(3, nullptr, 0, x, z);
+        return nullptr;
+    }
 }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildActorBytes(unsigned size) {
     return screen && screen->terrainReady ? screen->actors.reserveBinary(size) : nullptr;

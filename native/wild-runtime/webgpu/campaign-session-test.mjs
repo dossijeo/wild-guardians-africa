@@ -164,7 +164,11 @@ test('close during start and channel failure', async () => {
   assert.equal(c.pubs.length, 0)
 });
 test('resize pairs published state with its bytes while a follow-up is pending', async () => {
-  let c = context({tutorial: true});
+  const events = [], pauses = [];
+  let c = context({tutorial: true, hud: {
+    acceptField: state => events.push(...(state.waterAudio ?? [])),
+    pauseField: value => pauses.push(value)
+  }});
   let s = {...base, tutorial: {value: true, profileRecords: [], presentation: null}};
   c.worker.reply(s, [1], ground);
   await c.session.ready;
@@ -176,15 +180,27 @@ test('resize pairs published state with its bytes while a follow-up is pending',
   click(c);
   await tick();
   assert.equal(c.worker.sent.at(-1).command.action, 'tutorialDismiss');
-  c.worker.reply(s, [3]);
+  c.worker.reply({...s, waterAudio: ['can-start']}, [3]);
   await tick();
   assert.equal(c.worker.sent.at(-1).command.action, 'tutorialUpdate');
   c.session.resize(640, 360);
   assert.equal(c.pubs.at(-1)[4][0], 2);
-  c.worker.reply(s, [4]);
+  c.worker.reply({...s, waterAudio: ['can-stop']}, [4]);
   await tick();
   assert.equal(c.pubs.at(-1)[4][0], 4);
-  c.session.close()
+  assert.deepEqual(events, ['can-start', 'can-stop']);
+  assert.deepEqual(pauses, [true, true, true, true]); // hidden throughout the handoff
+  try {
+    document.hidden = false;
+    document.emit('visibilitychange');
+    c.session.playback.setPanel(true);
+    c.session.playback.setPanel(false);
+    c.session.playback.control(11);
+    assert.deepEqual(pauses.slice(-4), [false, true, false, true]);
+  } finally {
+    document.hidden = true;
+    c.session.close();
+  }
 });
 test('close during async loading prevents publication', async () => {
   let release;

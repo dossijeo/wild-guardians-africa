@@ -1,0 +1,7 @@
+WILD_FIELD_SOUND("farm_watering_can", "", 'w', .35f)
+WILD_FIELD_SOUND("farm_water_soil", "soil", 'w', .16f)
+WILD_FIELD_SOUND("farm_sow", "farm_sow", 'p', .35f)
+WILD_FIELD_SOUND("farm_seeds_drop", "farm_seeds_drop", 'p', .12f)
+WILD_FIELD_SOUND("farm_harvest_pick", "farm_harvest_pick", 'c', .35f)
+WILD_FIELD_SOUND("farm_plant_pull", "farm_plant_pull", 'c', .35f)
+WILD_FIELD_SOUND("eco_item_pickup", "eco_item_pickup", 'c', .25f)

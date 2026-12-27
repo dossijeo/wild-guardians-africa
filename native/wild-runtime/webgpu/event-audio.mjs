@@ -1,3 +1,13 @@
+export async function decodeEffect(context, load, id, signal) {
+  const response = await load(new URL('./effects/' + id + '.wav', import.meta.url), {signal});
+  const limit = 4 * 1024 * 1024;
+  if (!response.ok || +response.headers.get('Content-Length') > limit) throw Error('Invalid effect ' + id);
+  const data = await response.arrayBuffer();
+  if (signal.aborted) return;
+  if (!data.byteLength || data.byteLength > limit) throw Error('Invalid effect ' + id);
+  return context.decodeAudioData(data);
+}
+
 // Browser sink for confirmed one-shots. The guide owns the shared AudioContext.
 // No audio promise is returned to the clock or to the command channel.
 export function eventAudio(context, catalog, {load = fetch, now = () => performance.now(), warn = console.warn} = {}) {
@@ -59,14 +69,8 @@ export function eventAudio(context, catalog, {load = fetch, now = () => performa
     const valid = () => !closed && pending.get(id) === request;
     const timer = setTimeout(() => request.controller.abort(), deadline);
     try {
-      const response = await load(new URL('./effects/' + id + '.wav', import.meta.url), {signal});
-      const limit = 4 * 1024 * 1024;
-      if (!response.ok || +response.headers.get('Content-Length') > limit) throw Error('Invalid effect ' + id);
-      const data = await response.arrayBuffer();
-      if (!valid() || signal.aborted) return;
-      if (!data.byteLength || data.byteLength > limit) throw Error('Invalid effect ' + id);
-      const clip = await context.decodeAudioData(data);
-      if (!valid()) return;
+      const clip = await decodeEffect(context, load, id, signal);
+      if (!clip || !valid()) return;
       cache(id, clip);
       if (audible() && now() - request.time < deadline) start(id, clip);
     } catch (error) {

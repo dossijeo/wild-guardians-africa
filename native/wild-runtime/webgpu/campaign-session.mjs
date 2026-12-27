@@ -54,6 +54,7 @@ export function campaignSession({
     // Each accepted reply is consumed once, even when two replies feed one view.
     // Never replay effects on restore, resize or a redraw of the same snapshot.
     if (packet.state.cues?.length) hud.acceptEffects?.(packet.state.cues);
+    hud.acceptField?.(packet.state);
     command = input;
     binary = packet.binary.length ? packet.binary : undefined;
     return packet.state;
@@ -142,13 +143,16 @@ export function campaignSession({
       await enterWorld(first);
       checkOpen();
     }
+    // A resumed task may start a new voice, never replay historical one-shots.
+    hud.pauseField?.(true);
+    hud.acceptField?.(first);
     if (first.tutorial?.presentation) {
       first = await send({action: 'tutorialPresent', narrating: null});
       checkOpen();
       if (first.note) throw Error(first.note);
     }
     hud.startActors();
-    playback = campaignPlayback(module, send, publish, fail, hud.player);
+    playback = campaignPlayback(module, send, publish, fail, hud.player, hud.pauseField);
     controls = tutorialInput(canvas, hud, guide, playback, {
       save: save || store ? saveCopy : undefined,
       back() {

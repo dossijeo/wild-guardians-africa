@@ -8,7 +8,7 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const name of require('./stage-play.cjs').graphicsNames)
-  if (name.startsWith('event-') || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
+  if (name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
 files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
 for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])

@@ -1,4 +1,5 @@
 #include "water-sound.h"
+#include "field-sounds.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -8,19 +9,8 @@
 #include <thread>
 
 namespace {
-constexpr size_t maxClip = 4u * 1024 * 1024, maxCache = 8u * 1024 * 1024, maxWorkers = 32;
-struct Sound {
-    const char *file, *event;
-    char family;
-    float gain;
-};
-constexpr std::array<Sound, 7> sounds = {{{"farm_watering_can.wav", "", 'w', .35f},
-                                          {"farm_water_soil.wav", "soil", 'w', .16f},
-                                          {"farm_sow.wav", "farm_sow", 'p', .35f},
-                                          {"farm_seeds_drop.wav", "farm_seeds_drop", 'p', .12f},
-                                          {"farm_harvest_pick.wav", "farm_harvest_pick", 'c', .35f},
-                                          {"farm_plant_pull.wav", "farm_plant_pull", 'c', .35f},
-                                          {"eco_item_pickup.wav", "eco_item_pickup", 'c', .25f}}};
+constexpr size_t maxClip = 4u * 1024 * 1024, maxCache = 8u * 1024 * 1024;
+using wild::field::sounds;
 struct Clip {
     SDL_AudioSpec spec{};
     std::vector<Uint8> data;
@@ -40,19 +30,6 @@ bool loadWav(const std::filesystem::path &path, SDL_AudioSpec &spec, std::vector
     out.assign(bytes, bytes + size);
     return true;
 }
-struct Marker {
-    bool pending = false, sent = false;
-    Uint64 deadline = 0;
-    float attenuation = 1;
-};
-struct Entry {
-    std::string task, target;
-    uint64_t gen;
-    char family = 'w';
-    bool canRequested = false;
-    float canAttenuation = 1;
-    std::array<Marker, sounds.size()> markers{};
-};
 struct Voice {
     uint64_t gen = 0;
     std::array<SDL_AudioStream *, sounds.size()> streams{};
@@ -71,7 +48,7 @@ struct WaterSound::Impl {
     std::filesystem::path base;
     mutable std::mutex mu;
     std::condition_variable cv;
-    std::map<std::string, Entry> desired;
+    wild::field::Tasks desired;
     std::array<std::shared_ptr<Clip>, sounds.size()> clips{};
     std::array<bool, sounds.size()> wanted{}, loading{}, failed{};
     std::thread reader, audio;
@@ -303,83 +280,24 @@ void WaterSound::open(float gain) {
 bool WaterSound::play(const std::string &kind, const std::string &worker, const std::string &task,
                       const std::string &target, float attenuation) {
     auto &p = *impl;
-    if (!std::isfinite(attenuation) || attenuation < 0.f || attenuation > 1.f)
-        return false;
-    if (worker.empty() || task.empty() || target.empty() || worker.size() > 128 || task.size() > 128 ||
-        target.size() > 128)
-        return false;
     std::lock_guard<std::mutex> l(p.mu);
     if (!p.active)
         return false;
-    char family = 0;
-    bool start = false, finish = false;
-    int sound = -1;
-    if (kind == "can-start") {
-        family = 'w';
-        start = true;
-    } else if (kind == "can-stop") {
-        family = 'w';
-        finish = true;
-    } else if (kind == "plant-start") {
-        family = 'p';
-        start = true;
-    } else if (kind == "plant-stop") {
-        family = 'p';
-        finish = true;
-    } else if (kind == "contact-start") {
-        family = 'c';
-        start = true;
-    } else if (kind == "contact-stop") {
-        family = 'c';
-        finish = true;
-    } else
-        for (size_t i = 1; i < sounds.size(); ++i)
-            if (kind == sounds[i].event) {
-                family = sounds[i].family;
-                sound = int(i);
-                break;
-            }
-    if (!family)
+    const auto change = wild::field::accept(p.desired, p.generation, p.paused, kind, worker, task, target, attenuation);
+    if (!change)
         return false;
-    const std::string key = std::string(1, family) + worker;
-    auto it = p.desired.find(key);
-    if (finish) {
-        if (it == p.desired.end() || it->second.task != task || it->second.target != target)
-            return false;
-        p.desired.erase(it);
-        ++p.revision;
-        p.cv.notify_all();
-        return true;
-    }
-    if (start) {
-        if (it != p.desired.end() && it->second.task == task && it->second.target == target)
-            return false;
-        if (it == p.desired.end() && p.desired.size() >= maxWorkers)
-            return false;
-        p.desired[key] = Entry{task, target, ++p.generation};
-        p.desired[key].family = family;
-        p.desired[key].canAttenuation = attenuation;
-        if (family == 'w')
-            p.wanted[0] = !p.paused;
-        ++p.revision;
-        p.cv.notify_all();
-        return true;
-    }
-    if (sound > 0 && !p.paused && it != p.desired.end() && it->second.task == task &&
-        it->second.target == target) {
-        auto &m = it->second.markers[sound];
-        if (!m.sent) {
-            m.sent = true;
-            m.pending = true;
-            m.deadline = SDL_GetTicks() + 250;
-            m.attenuation = attenuation;
-            p.wanted[sound] = true;
-            ++p.revision;
-            p.cv.notify_all();
-            return true;
+    if (change.sound >= 0) {
+        if (change.sound > 0) {
+            auto &marker = change.entry->markers[change.sound];
+            marker.pending = true;
+            marker.deadline = SDL_GetTicks() + 250;
+            marker.attenuation = attenuation;
         }
+        p.wanted[change.sound] = true;
     }
-    return false;
+    ++p.revision;
+    p.cv.notify_all();
+    return true;
 }
 void WaterSound::suspend(bool paused) {
     auto &p = *impl;
@@ -391,15 +309,7 @@ void WaterSound::suspend(bool paused) {
     if (paused) {
         ++p.epoch;
         p.wanted = {};
-        for (auto &item : p.desired) {
-            auto &e = item.second;
-            e.gen = ++p.generation;
-            e.canRequested = false;
-            for (auto &marker : e.markers)
-                marker.pending = false;
-            if (e.family == 'w')
-                e.markers[1].sent = true;
-        }
+        wild::field::suspend(p.desired, p.generation);
     } else {
         p.wanted[0] = false;
         for (const auto &item : p.desired)

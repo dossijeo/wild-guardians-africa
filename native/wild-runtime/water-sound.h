@@ -1,7 +1,7 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <filesystem>
-#include <cmath>
+#include "field-sounds.h"
 #include <functional>
 #include <memory>
 #include <string>
@@ -24,10 +24,7 @@ class WaterSound {
     WaterSound &operator=(const WaterSound &) = delete;
     // Same XZ listener model as Web: controls.target, not camera eye.
     static float attenuation(double x, double z, double listenerX, double listenerZ) {
-        if (!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(listenerX) || !std::isfinite(listenerZ))
-            return 0.f;
-        const double d = std::hypot(x - listenerX, z - listenerZ) / 24.;
-        return float(1. / (1. + d * d));
+        return wild::field::attenuation(x, z, listenerX, listenerZ);
     }
     void open(float gain);
     bool play(const std::string &kind, const std::string &workerId, const std::string &taskId,

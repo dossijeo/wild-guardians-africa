@@ -218,7 +218,15 @@ El navegador comparte con Windows los 24 nombres y prioridades de `event-cues.in
 
 Cada respuesta confirmada del Worker entrega sus efectos una vez. Redibujar, redimensionar y recuperar una partida no disparan eventos anteriores. La voz y los efectos comparten el contexto Web Audio. Desactivar el sonido en portada evita abrirlo. La descarga y la decodificación son asíncronas. Se admiten cuatro voces de efectos simultáneas, con prioridad para las alertas, 180 ms entre repeticiones y 500 ms de vigencia por evento. La caché conserva hasta 16 MiB de muestras decodificadas, aparte de los sonidos en reproducción y las decodificaciones pendientes.
 
-Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. Los marcadores de trabajo en el campo y los motivos musicales tienen una ruta distinta en Windows y quedan pendientes en el navegador.
+Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de su fuente de audio. Los motivos musicales siguen pendientes en el navegador.
+
+### Audio de campo
+
+Windows y WASM comparten el catálogo de siete muestras, la atenuación desde el objetivo de la cámara y el control de tareas de `field-sounds.h`. La respuesta del Worker distingue siembra, riego y cosecha. Se procesa cada grupo de marcadores una vez, antes de que otra respuesta actualice la vista. El mezclador recibe identificadores de voz, índices de muestra y ganancia. No interviene en la simulación.
+
+El navegador comparte el contexto de la narración y descarga las muestras bajo demanda. La caché de campo tiene un límite propio de 8 MiB decodificados. Una tarea nueva retira las voces de la anterior, incluso si su decodificación aún está en curso. Los sonidos breves caducan a los 250 ms. Al abrir un panel o pausar se interrumpe el audio de campo. Al volver, la regadera puede arrancar de nuevo si sigue activa. Los contactos ya emitidos quedan consumidos.
+
+Para incluir la cosecha desde dos guardados reales en `play-test.cjs`, define `WILD_HARVEST_FIXTURES` con el directorio de las pruebas que contiene `sabana714-d3-before-paid-harvest.json.gz` y `sabana714-mid-harvest.json.gz`. El control usa copias en el perfil temporal del navegador. Los guardados quedan fuera de la distribución.
 
 ### Despertar en una partida avanzada
 

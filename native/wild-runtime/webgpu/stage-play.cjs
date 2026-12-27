@@ -5,7 +5,14 @@ const effects = fs.readFileSync(path.join(__dirname, '../event-cues.inc'), 'utf8
   if (!cue) throw Error('Invalid event cue ' + line);
   return 'effects/' + cue[1] + '.wav';
 });
+const field = fs.readFileSync(path.join(__dirname, '../field-sounds.inc'), 'utf8').trim().split(/\r?\n/).map(line => {
+  const cue = /^WILD_FIELD_SOUND\("([a-z_]+)",/.exec(line);
+  if (!cue) throw Error('Invalid field sound ' + line);
+  return 'effects/' + cue[1] + '.wav';
+});
 const graphicsNames = [
+  'field-audio.mjs',
+  ...field,
   'event-audio.mjs',
   'event-catalog.mjs',
   ...effects,

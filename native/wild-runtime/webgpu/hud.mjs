@@ -167,6 +167,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     enableGuide: guide.enable,
     acceptEffects: guide.acceptEffects,
     clearEffects: guide.clearEffects,
+    acceptField: guide.acceptField,
+    pauseField: guide.pauseField,
     onGuideEnd: guide.onEnd,
     guideVoice: guide.observe,
     guideSpeaking: () => !!module._wildGuideSpeaking(),
