@@ -9,8 +9,13 @@ inline bool planting(const WorldActor &a) {
     return a.clip == "plant" && a.load.field && a.time < acting::SeedBed::end;
 }
 inline bool livePose(const WorldActor &a) { return a.motionId || !a.bones.empty(); }
-inline bool actorContact(const WorldActor &a, float ground, WorldInstance &disk) {
-    if (a.model == "guardian" || !std::isfinite(ground)) return false;
+// Solver and sampled pose origins can leave the surface. Moving the root
+// vertically must not lift the contact shadow or sink it below the terrain.
+template<class Height>
+bool actorContact(const WorldActor &a, Height heightAt, WorldInstance &disk) {
+    if (a.model == "guardian") return false;
+    const float ground = livePose(a) ? heightAt(a.x, a.z) + .025f : a.y;
+    if (!std::isfinite(ground)) return false;
     disk = {a.x, ground, a.z, 1, a.yaw, actors::contactRadius(a.model) * a.scale, 1, 0};
     return true;
 }

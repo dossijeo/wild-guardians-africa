@@ -1,11 +1,40 @@
 #pragma once
 #include "world-scene.h"
+#include "actor-catalog.h"
 #include "world-prop-instances.h"
 #include "guardian-vortex.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace wild::render {
+// A guide can be appended after publication and reallocate the array.
+// Record a slot, never a pointer into mutable pose storage.
+struct CastSource {
+    size_t index = SIZE_MAX;
+    void observe(const WorldActor &a, size_t i) {
+        if (index == SIZE_MAX && a.model == "guardian" && a.id != "tutorial-guide") index = i;
+    }
+    const WorldActor *get(const std::vector<WorldActor> &rows) const {
+        return index < rows.size() ? &rows[index] : nullptr;
+    }
+};
+
+// A brief spell takes priority over a restored raid, then workers. Keep
+// publication order for requests of equal priority.
+struct ActorRequest {
+    int id = -1;
+    bool consider(int candidate) {
+        if (candidate < 0 || size_t(candidate) >= std::size(actors::actorNames)) return false;
+        auto priority = [](int model) {
+            return model == actors::guardianId ? 3 : actors::isAnimal(model) ? 2 : 1;
+        };
+        if (id >= 0 && priority(id) >= priority(candidate)) return false;
+        id = candidate;
+        return true;
+    }
+};
+
 // Inputs are borrowed for one frame. A missing sun map projects outside the
 // atlas while the sky is already drawable during progressive loading.
 struct Environment {
@@ -74,6 +103,31 @@ void visibleActors(const WorldScene &scene, const Rows &actors, std::vector<size
         const auto x = distance(a), y = distance(b);
         return x == y ? a < b : x > y;
     });
+}
+
+// Preserve publication order for ground contacts and footprint uniforms.
+// The mesh order above is independently sorted for transparency. SDL appends
+// to the prop stream. WebGPU can keep an unchanged prefix on the device.
+template<class Rows, class Project>
+bool actorContacts(WorldScene &scene, const Rows &actors, std::vector<size_t> &order,
+                   std::vector<WorldInstance> &instances, size_t first, Project project) {
+    size_t cursor = first;
+    bool changed = false;
+    visibleActors(scene, actors, order, [&](const auto &row) {
+        WorldInstance disk;
+        if (!project(row, disk)) return;
+        if (cursor == instances.size()) {
+            instances.push_back(disk);
+            changed = true;
+        } else if (std::memcmp(&instances[cursor], &disk, sizeof disk)) {
+            instances[cursor] = disk;
+            changed = true;
+        }
+        ++cursor;
+    });
+    instances.resize(cursor);
+    if (cursor > first) footprints(scene, &instances[first], cursor - first);
+    return changed;
 }
 
 // Readiness describes resources, never simulation state. A backend implements

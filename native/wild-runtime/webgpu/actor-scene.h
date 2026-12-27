@@ -27,6 +27,7 @@ class ActorScene {
     GuardianFaceBank bank_;
     std::vector<uint8_t> pendingFace_;
     ActorView view_;
+    wild::render::CastSource castSource_;
     ActorMotion motion_;
 #ifdef WILD_WEB_PROBE
     bool showFace_ = true;
@@ -160,11 +161,8 @@ class ActorScene {
             if (live)
                 (actor.motionId ? sampled_ : physical_) += unsigned(draws_.size() - start);
 #endif
-            // The solver origin can move above or below the ground. Keep
-            // the contact disc on the surface, independent of the pose.
-            const float contactY = live ? heightAt(actor.x, actor.z) + .025f : actor.y;
             ActorContact disk{};
-            wild::render::actorContact(actor, contactY, disk);
+            wild::render::actorContact(actor, heightAt, disk);
             if (draws_.size() > start)
                 ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk});
         }
@@ -211,24 +209,24 @@ class ActorScene {
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
     bool summoned() const {
-        return !view_.actors.empty() && view_.actors.back().model == actorNames[guardianId];
+        return castSource_.get(view_.actors) != nullptr;
     }
     const WorldActor *guardian() const {
-        return summoned() && models_[guardianId] ? &view_.actors.back() : nullptr;
+        return models_[guardianId] ? castSource_.get(view_.actors) : nullptr;
     }
     const auto &markers() const { return markers_; }
     const ActorPackage *guardianAsset() const {
         return models_[guardianId] ? &models_[guardianId]->package : nullptr;
     }
     int missing() const {
+        wild::render::ActorRequest request;
         if ((summoned() || tutorial.visible() || tutorial.goal) && !models_[guardianId])
-            return guardianId;
+            request.consider(guardianId);
         for (const auto &actor : view_.actors) {
-            int id = actorIndex(actor.model);
-            if (id >= 0 && size_t(id) < capacity && !models_[id])
-                return id;
+            const int id = actorIndex(actor.model);
+            if (id >= 0 && size_t(id) < capacity && !models_[id]) request.consider(id);
         }
-        return -1;
+        return request.id;
     }
     uint8_t *reserveMotion(unsigned a, unsigned b) { return motion_.reserve(a, b); }
     bool installMotion(unsigned id) { return name(id) && isAnimal(id) && motion_.install(name(id)); }
@@ -244,8 +242,12 @@ class ActorScene {
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
         const bool ok = state.is_object() && view_.build(state, binary_, height, !dirty_, speed, paused);
         binary_.clear();
-        if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
+        if (!ok) return false;
+        castSource_ = {};
+        if (!motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
+        // ActorView rejects guardians in ordinary rows and appends the summon last.
+        if (!view_.actors.empty()) castSource_.observe(view_.actors.back(), view_.actors.size()-1);
         reduced_ = state.value("reducedMotion", false);
         dirty_ = true;
         return true;
@@ -320,24 +322,15 @@ class ActorScene {
         if (flying())
             ranges_.push_back({guide_.x, guide_.y, guide_.z, guide_.scale, view_.actors.size(),
                                worldCount_, draws_.size(), {}});
-        size_t disks = 0;
-        wild::render::visibleActors(scene, ranges_, visible_, [&](const Range &range) {
-            if (range.disk.radius <= 0) return;
-            if (disks == contacts_.size()) {
-                contacts_.push_back(range.disk);
-                contactsChanged_ = true;
-            } else if (std::memcmp(&contacts_[disks], &range.disk, sizeof(ActorContact))) {
-                contacts_[disks] = range.disk;
-                contactsChanged_ = true;
-            }
-            ++disks;
-        });
-        contacts_.resize(disks);
+        contactsChanged_ |= wild::render::actorContacts(scene, ranges_, visible_, contacts_, 0,
+            [](const Range &range, ActorContact &disk) {
+                disk = range.disk;
+                return disk.radius > 0;
+            });
         slots_.clear();
         for (auto i : visible_)
             for (auto j = ranges_[i].first; j < ranges_[i].end; ++j)
                 slots_.push_back(j);
-        wild::render::footprints(scene, contacts_.data(), contacts_.size());
         return true;
     }
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {

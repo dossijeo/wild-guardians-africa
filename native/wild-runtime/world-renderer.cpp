@@ -710,6 +710,7 @@ struct WorldRenderer::Impl {
     wild::geometry::ShadowRegion pendingSun{};
     std::vector<WorldItem> worldItems;
     std::vector<WorldActor> worldActors;
+    wild::render::CastSource castSource;
     SDL_GPUBuffer *liveBones = nullptr;
     SDL_GPUTransferBuffer *liveBonesTransfer = nullptr;
     Uint32 liveBonesCapacity = 0;
@@ -1350,6 +1351,7 @@ void WorldRenderer::Impl::clearScene() {
     worldItems.clear();
     meadow = Meadow{};
     worldActors.clear();
+    castSource = {};
     if (liveBones)
         SDL_ReleaseGPUBuffer(gpu, liveBones);
     if (liveBonesTransfer)
@@ -1694,10 +1696,7 @@ bool WorldRenderer::Impl::defenseInit() {
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float cameraDistance) {
     auto &verts = effectVertices;
-    const auto it = std::find_if(worldActors.begin(), worldActors.end(), [](const WorldActor &a) {
-        return a.model == "guardian" && a.id != "tutorial-guide";
-    });
-    const auto *guardian = it == worldActors.end() ? nullptr : &*it;
+    const auto *guardian = castSource.get(worldActors);
     wild::render::worldEffects(defenseEffects, defenseTerrain, threatMarkers, guardian,
         guardian ? &actorAssets.at(guardian->model)->data : nullptr, cameraDistance, verts);
     defenseCount = Uint32(verts.size());
@@ -2188,8 +2187,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         loadingModel.clear();
     }
 
-    std::string next;
-    int best = 0;
+    wild::render::ActorRequest request;
     pending = 0;
     unavailable = false;
     threatMarkers.clear();
@@ -2201,20 +2199,15 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             continue;
         }
         ++pending;
-        const bool animal = wild::actors::isAnimal(wild::actors::actorIndex(a.model));
-        if (animal)
+        const int id = wild::actors::actorIndex(a.model);
+        if (wild::actors::isAnimal(id))
             threatMarkers.push_back({a.x, a.y, a.z});
         auto retry = retryAt.find(a.model);
         if (retry != retryAt.end() && now < retry->second) {
             unavailable = true;
             continue;
         }
-        // A spell gesture is brief. Attackers precede workers on a restored raid.
-        const int priority = a.model == "guardian" ? 3 : animal ? 2 : 1;
-        if (!loading.valid() && priority > best) {
-            best = priority;
-            next = a.model;
-        }
+        if (!loading.valid()) request.consider(id);
     }
     // Returning actors can share their assets. Retire at most one unused model
     // per frame, after a grace period for brief gaps between publications.
@@ -2226,9 +2219,9 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     }
     if (!loading.valid() && now >= uploadExpires)
         actorUpload.release(gpu);
-    if (!next.empty()) {
+    if (request.id >= 0) {
         uploadExpires = now + 5000;
-        loadingModel = next;
+        loadingModel = wild::actors::actorNames[request.id];
         loadError.clear();
         cancelled = false;
 #ifdef WILD_VALIDATION_PROFILE_ONLY
@@ -2253,8 +2246,8 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
                     staged.reset();
             });
         } catch (const std::exception &e) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor task %s: %s", next.c_str(), e.what());
-            retryAt[next] = now + 5000;
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor task %s: %s", loadingModel.c_str(), e.what());
+            retryAt[loadingModel] = now + 5000;
             unavailable = true;
         }
     }
@@ -2378,6 +2371,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = SDL_GetError();
         return false;
     }
+    impl->castSource = {};
     if (!impl->worldActors.empty() && impl->worldActors.back().id == "tutorial-guide")
         impl->worldActors.back().bones.swap(impl->pointingPalette);
     if (!impl->pending) {
@@ -2401,7 +2395,9 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             }
         }
     }
-    for (auto &worker : impl->worldActors) {
+    for (size_t i = 0; i < impl->worldActors.size(); ++i) {
+        auto &worker = impl->worldActors[i];
+        impl->castSource.observe(worker, i);
         if (!wild::render::planting(worker))
             continue;
         const auto model = impl->actorAssets.find(worker.model);
@@ -2717,8 +2713,11 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     const auto &vp = projection.vp;
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
         p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,
-        [](const WorldActor &actor, Instance &disk) { return wild::render::actorContact(actor, actor.y, disk); });
-    const auto contactStart = limits.contactStart;
+        [&](const WorldActor &actor, Instance &disk) {
+            return wild::render::actorContact(actor, [&](float x, float z) {
+                return p.defenseTerrain.height(x, z, std::numeric_limits<float>::quiet_NaN());
+            }, disk);
+        });
     const auto contacts = limits.contacts;
     p.visibleCount = Uint32(visible.size());
     if (p.visibleCount > p.instanceCapacity && !p.ensureInstanceCapacity((p.visibleCount + 4095u) & ~4095u)) {
@@ -2771,8 +2770,6 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    if (contacts > contactStart)
-        wild::render::footprints(scene, &visible[contactStart], contacts - contactStart);
     struct Commands {
         Impl &p;
         SDL_GPUCommandBuffer *cmd;

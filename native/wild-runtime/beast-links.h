@@ -1,5 +1,7 @@
 #pragma once
 #include "motion/animal-draw.h"
+#include <memory>
+#include <optional>
 
 namespace wild::acting {
 // Render-only. The canonical batch stays untouched for hits and physical owners.
@@ -42,6 +44,28 @@ class BeastLinks {
         bool clothOnly = false;
     };
     std::array<Slot, 128> slots{};
+    // Joint indices and inverse-bind pivot are immutable for this resident
+    // asset. A weak owner cannot keep a motion pack loaded after eviction.
+    using Resident = std::shared_ptr<const motion::AnimalMotion>;
+    struct RigCache {
+        std::weak_ptr<const motion::AnimalMotion> owner;
+        std::optional<HeadChain> chain;
+        std::array<size_t, 2> offsets{};
+        const HeadChain &get(const Resident &resident) noexcept {
+            if (!chain || owner.lock() != resident) {
+                owner = resident;
+                chain.emplace(resident->asset);
+                offsets = {};
+            }
+            return *chain;
+        }
+    };
+    std::array<RigCache, 5> rigs{};
+    // Two locomotion seams across 257 bones in the current five rigs.
+    // Store only local differences. Keep world poses and support per actor.
+    using Delta = std::array<double, 10>;
+    std::array<Delta, 544> seams{};
+    size_t used = 0;
     // A frozen local source per slot, independent of world position and terrain.
     // Keep it outside Slot so that retiring an id only invalidates its count.
     using Packed = std::array<float, 10>;
@@ -202,20 +226,27 @@ class BeastLinks {
                                 s.last.phase + (now - s.at) + .001 <
                                     animation::actionDuration(actor.model, "Walking")));
         const bool departing = paused && s.still < 0;
-        // A routed wait shares Walking with travel. Release just the
-        // displayed glance. A stationary departure already has a body link.
-        if (clip == Clip::walk && prev == clip && actor.stance == State::none &&
-            (previousStance == State::pause || travelling) && !departing && !s.span &&
-            (s.last.head.pitch || s.last.head.yaw || s.last.head.roll)) {
-            const double age = now - s.since;
-            const double window = kind >= 4 ? .22 : .18;
-            if (age < window) {
+        // A routed wait shares Walking with travel. Fade just the outgoing
+        // glance or bend. A stationary stop/departure has its own body link.
+        if (clip == Clip::walk && prev == clip && !stopping && !departing && !s.span) {
+            auto release = [&](double window) {
+                const double age = now - s.since;
+                if (age >= window) return 0.f;
                 auto remaining = [window](double t) {
                     const double u = std::clamp(1. - t / window, 0., 1.);
                     return u*u*(3. - 2.*u);
                 };
-                const float f = float(remaining(age) / remaining(s.at - s.since));
+                return float(remaining(age) / remaining(s.at - s.since));
+            };
+            if (actor.stance == State::none && (previousStance == State::pause || travelling) &&
+                (s.last.head.pitch || s.last.head.yaw || s.last.head.roll)) {
+                const float f = release(kind >= 4 ? .22 : .18);
                 key.head = {s.last.head.pitch*f, s.last.head.yaw*f, s.last.head.roll*f};
+            } else if (actor.stance == State::pause && s.still < 0 && (s.last.lead || s.last.drag) &&
+                       std::abs(std::remainder(key.heading - s.last.heading, 6.2831853f)) < .48f) {
+                const float f = release(kind >= 4 ? .16 : .12);
+                key.lead = s.last.lead*f;
+                key.drag = s.last.drag*f;
             }
         }
         const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
@@ -273,7 +304,27 @@ class BeastLinks {
             a[j] *= scale;
         return true;
     }
-    bool sample(const animation::MotionAsset &asset, Key key, motion::Transform *out) noexcept {
+    static bool prepareSeam(const animation::MotionAsset &asset, const animation::Clip &clip,
+                            Delta *seam) noexcept {
+        std::array<motion::Transform, 96> first, last;
+        if (asset.rest.size() > first.size() ||
+            !clip.sample(0., asset.rest.data(), first.data(), asset.rest.size()) ||
+            !clip.sample(clip.duration(), asset.rest.data(), last.data(), asset.rest.size()))
+            return false;
+        for (size_t j = 0; j < asset.rest.size(); ++j) {
+            const auto &a = first[j].v, &b = last[j].v;
+            auto &d = seam[j];
+            for (int k : {0, 1, 2, 7, 8, 9})
+                d[k] = a[k] - b[k];
+            d[3] = a[3] * b[6] - a[6] * b[3] - a[4] * b[5] + a[5] * b[4];
+            d[4] = a[4] * b[6] - a[6] * b[4] - a[5] * b[3] + a[3] * b[5];
+            d[5] = a[5] * b[6] - a[6] * b[5] - a[3] * b[4] + a[4] * b[3];
+            d[6] = a[6] * b[6] + a[3] * b[3] + a[4] * b[4] + a[5] * b[5];
+        }
+        return true;
+    }
+    bool sample(const animation::MotionAsset &asset, unsigned speciesIndex, Key key,
+                motion::Transform *out) noexcept {
         const auto &list = asset.clipNames;
         size_t i = std::find(list.begin(), list.end(), names[unsigned(key.clip)]) - list.begin();
         if (i >= asset.clips.size())
@@ -285,22 +336,27 @@ class BeastLinks {
         // The last locomotion keys do not meet frame zero. Close the local
         // rotations before solving the lion spine and the actual ground lift.
         if (key.close > 0) {
-            std::array<motion::Transform, 96> first, last;
-            if (!clip.sample(0., asset.rest.data(), first.data(), asset.rest.size()) ||
-                !clip.sample(clip.duration(), asset.rest.data(), last.data(), asset.rest.size()))
-                return false;
+            // One-based offsets allow a cold cache to be zero-initialized.
+            // If replacement packs outgrow the pool, recycle the offsets.
+            auto &offset = rigs[speciesIndex].offsets[key.clip == Clip::run];
+            if (!offset) {
+                if (asset.rest.size() > seams.size() - used) {
+                    for (auto &rig : rigs) rig.offsets = {};
+                    used = 0;
+                }
+                if (!prepareSeam(asset, clip, seams.data() + used)) return false;
+                offset = used + 1;
+                used += asset.rest.size();
+            }
+            const auto *seam = seams.data() + (offset - 1);
             for (size_t j = 0; j < asset.rest.size(); ++j) {
-                // Add only the local discrepancy, preserving the underlying stride.
-                const auto &a = first[j].v, &b = last[j].v;
+                const auto &d = seam[j];
                 auto &v = out[j].v;
                 motion::Transform goal = out[j];
                 auto &g = goal.v;
                 for (int k : {0, 1, 2, 7, 8, 9})
-                    g[k] += a[k] - b[k];
-                const double x = a[3] * b[6] - a[6] * b[3] - a[4] * b[5] + a[5] * b[4];
-                const double y = a[4] * b[6] - a[6] * b[4] - a[5] * b[3] + a[3] * b[5];
-                const double z = a[5] * b[6] - a[6] * b[5] - a[3] * b[4] + a[4] * b[3];
-                const double w = a[6] * b[6] + a[3] * b[3] + a[4] * b[4] + a[5] * b[5];
+                    g[k] += d[k];
+                const double x = d[3], y = d[4], z = d[5], w = d[6];
                 g[3] = w * v[3] + x * v[6] + y * v[5] - z * v[4];
                 g[4] = w * v[4] + y * v[6] + z * v[3] - x * v[5];
                 g[5] = w * v[5] + z * v[6] + x * v[4] - y * v[3];
@@ -353,19 +409,22 @@ class BeastLinks {
         return true;
     }
     template <class Frame>
-    bool draw(const motion::AnimalMotion &motionData, const WorldActor &actor, Slot &s,
+    bool draw(const Resident &resident, const WorldActor &actor, Slot &s,
               const std::array<double, 3> &origin, size_t count, const Frame &frame,
               const Joint *existing) noexcept {
+        const auto &motionData = *resident;
         const auto &asset = motionData.asset;
+        if (!s.species || s.species > rigs.size()) return false;
+        const auto &chain = rigs[s.species - 1].get(resident);
         if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
             return false;
         if (!s.span && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
             std::copy_n(existing, count, joints.data());
             const auto &h = s.last.head;
             if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&
-                !HeadChain(asset).apply(joints.data(), count, actor.yaw, h))
+                !chain.apply(joints.data(), count, actor.yaw, h))
                 return false;
-            return follow(asset, s, count, actor.yaw, 1.);
+            return follow(asset, chain, s, count, actor.yaw, 1.);
         }
         if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
             asset.rest.size() != asset.rig.boneCount())
@@ -380,13 +439,13 @@ class BeastLinks {
                     for (int k = 0; k < 10; ++k)
                         local[j].v[k] = anchor[j][k];
                 if (s.pending > 0) {
-                    if (!sample(asset, s.from, target.data()))
+                    if (!sample(asset, s.species - 1, s.from, target.data()))
                         return false;
                     for (size_t j = 0; j < n; ++j)
                         if (!mix(local[j], target[j], s.pending))
                             return false;
                 }
-            } else if (!sample(asset, s.from, local.data())) {
+            } else if (!sample(asset, s.species - 1, s.from, local.data())) {
                 return false;
             }
             if (!s.cached || s.pending > 0) {
@@ -396,10 +455,10 @@ class BeastLinks {
                 s.cached = unsigned(n);
                 s.pending = 0;
             }
-        } else if (!sample(asset, s.last, local.data())) {
+        } else if (!sample(asset, s.species - 1, s.last, local.data())) {
             return false;
         }
-        if (s.span && !sample(asset,s.last,target.data())) return false;
+        if (s.span && !sample(asset, s.species - 1, s.last, target.data())) return false;
         const double w = progress(s);
         const bool repeat = s.span && s.clothOnly;
         std::array<bool, 96> cloth;
@@ -466,16 +525,15 @@ class BeastLinks {
         Inclination head{a.pitch + float(w) * (b.pitch - a.pitch), a.yaw + float(w) * (b.yaw - a.yaw),
                          a.roll + float(w) * (b.roll - a.roll)};
         if (head.pitch || head.yaw || head.roll) {
-            HeadChain chain(asset);
             if (!chain.apply(joints.data(), count, float(state.heading), head))
                 return false;
         }
-        return follow(asset, s, count, state.heading, w);
+        return follow(asset, chain, s, count, state.heading, w);
     }
-    bool follow(const animation::MotionAsset &asset, const Slot &s, size_t count, double heading,
+    bool follow(const animation::MotionAsset &asset, const HeadChain &chain, const Slot &s, size_t count, double heading,
                 double w) noexcept {
         const float lead = s.span ? s.from.lead + float(w) * (s.last.lead - s.from.lead) : s.last.lead;
-        if (lead && !HeadChain(asset).apply(joints.data(), count, float(heading), {0, lead, -.18f * lead}))
+        if (lead && !chain.apply(joints.data(), count, float(heading), {0, lead, -.18f * lead}))
             return false;
         auto turn = [&](bool horns, float pitch, float yaw, float roll) {
             const auto &names = asset.jointNames;
@@ -546,7 +604,7 @@ class BeastLinks {
         };
         const float drag = s.span ? s.from.drag + float(w)*(s.last.drag-s.from.drag) : s.last.drag;
         if (drag) {
-            if (!lead && !HeadChain(asset).ready()) return false;
+            if (!lead && !chain.ready()) return false;
             if (!turn(true,0,std::clamp(.74f*drag,-.055f,.055f),0)) return false;
         }
         const auto &c = s.span ? s.from.chest : s.last.chest, &d = s.last.chest;
@@ -558,6 +616,8 @@ class BeastLinks {
 
   public:
     void clear() noexcept {
+        rigs = {};
+        used = 0;
         for (auto &s : slots)
             s.id = 0;
     }
@@ -618,7 +678,7 @@ class BeastLinks {
             if (source[i]) {
                 auto resident = bank.share(source[i]->model);
                 if (resident &&
-                    draw(*resident, *source[i], *active[i], input->origin(i), input->count(i), frame, data))
+                    draw(resident, *source[i], *active[i], input->origin(i), input->count(i), frame, data))
                     data = joints.data();
                 else
                     active[i]->span = 0;

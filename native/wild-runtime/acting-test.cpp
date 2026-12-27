@@ -14,7 +14,7 @@
 #include "older-rest.h"
 #include "worker-step.h"
 #include "worker-seed.h"
-#include "actor-sample.h"
+#include "actor-composition.h"
 #include "older-lids.h"
 #include <chrono>
 #include <cstring>
@@ -719,6 +719,28 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.04,false),"stride while disabled");
         clock+=1;
     }
+    // A missed interval drops the actor link but retains the motion pack.
+    // Switching the gait must select its own seam, including a return to walk.
+    draw.clear(); links->clear();
+    double seamTime=28.;
+    for(const char *clip:{"walk","run","walk"}){
+        for(auto &a:actors){
+            a.clip=clip; a.time=0; a.gaitSample=-1;
+        }
+        check(canonical(seamTime),"seam reference");
+        std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+        for(auto &a:actors)a.time=float(animation::actionDuration(a.model,motion::actionName(clip)));
+        const auto seamCalls=allocation_test::calls;
+        for(int k=1;k<=2;++k){
+            out=show(seamTime+.02*k);
+            check(out!=draw.batch(),"missing gait seam");
+            for(size_t j=0;j<original.size();++j)for(int n=0;n<16;++n)
+                check(std::abs(original[j].v[n]-out->data()[j].v[n])<.0002f,"wrong cached gait");
+        }
+        check(allocation_test::calls==seamCalls,"heap on gait switch");
+        seamTime+=.25;
+    }
+    draw.clear(); links->clear();
     for (const char *clip : {"walk", "run"}) {
         for (auto &a : actors) {
             a.clip = clip;
@@ -767,6 +789,41 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // Temporary bank residency must not be extended by a cached neck.
+    {
+        struct Temporary {
+            std::shared_ptr<const motion::AnimalMotion> item;
+            auto share(std::string_view) const { return item; }
+        } temp{std::make_shared<motion::AnimalMotion>(path,actors.front().model)};
+        std::weak_ptr<const motion::AnimalMotion> token=temp.item;
+        std::vector<WorldActor> one{actors.front()};
+        auto &a=one.front();
+        a.clip="walk";a.stance=State::none;a.time=.23f;a.yaw=0;a.gaitSample=-1;
+        draw.clear();links->clear();
+        for(int k=0;k<2;++k){
+            const double at=30.5+.04*k;
+            a.yaw=.08f*k;
+            check(draw.prepare(bank,terrain,one,{},at),"temporary source");
+            out=links->present(temp,terrain,one,draw.batch(),{},nullptr,0,at,true);
+        }
+        check(out && out!=draw.batch(),"temporary bend");
+        temp.item.reset();
+        check(token.expired(),"bend retained motion pack");
+    }
+    // Waiting can begin on a bend before the route has cleared.
+    draw.clear(); links->clear();
+    for(auto &a:actors){a.clip="walk";a.stance=State::none;a.time=.23f;a.gaitSample=-1;}
+    for(int k=0;k<=10;++k){
+        for(auto &a:actors)a.yaw=.08f*k;
+        out=show(31.+.04*k);
+    }
+    std::memcpy(original.data(),out->data(),original.size()*64);
+    for(auto &a:actors)a.stance=State::pause;
+    const auto bendCalls=allocation_test::calls;
+    out=show(31.44);
+    check(!std::memcmp(original.data(),out->data(),original.size()*64),"turn snapped at routed wait");
+    for(int k=1;k<=5;++k)out=show(31.44+.04*k);
+    check(out==draw.batch() && bendCalls==allocation_test::calls,"routed wait kept turn");
     // A waiting animal with a path still walks. Ending its glance must
     // release the neck without restarting the underlying stride.
     draw.clear(); links->clear();
@@ -2676,6 +2733,21 @@ static void lashes(const fs::path &path) {
 }
 int main(int argc,char **argv) {
     try {
+        {
+            WorldActor a;
+            a.model="hyena";a.scale=1;a.x=3;a.z=4;a.y=8;
+            wild::render::WorldInstance disk{};
+            int reads=0;
+            auto floor=[&](float x,float z){++reads;return x+z;};
+            check(wild::render::actorContact(a,floor,disk) && disk.y==8 && !reads,"authored origin");
+            a.motionId=1;
+            check(wild::render::actorContact(a,floor,disk) && disk.y==7.025f && reads==1,"sampled contact");
+            a.motionId=0;a.bones.resize(16);a.y=-1;
+            check(wild::render::actorContact(a,floor,disk) && disk.y==7.025f && reads==2,"physical contact");
+            check(!wild::render::actorContact(a,[](float,float){return NAN;},disk),"unavailable terrain");
+            a.model="guardian";
+            check(!wild::render::actorContact(a,floor,disk) && reads==2,"guardian contact");
+        }
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardianSockets(fs::u8path(argv[3]).parent_path() / "guardian.wga");
         followPalmTest();guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);

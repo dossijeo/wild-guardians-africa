@@ -218,6 +218,46 @@ void composition() {
     size_t contacts = 0;
     visibleActors(scene, actors, order, [&](const auto &) { ++contacts; });
     check(contacts == 3 && order == std::vector<size_t>({3,0,2}), "culling and stable back-to-front order");
+    {
+        ActorRequest request;
+        check(!request.consider(-1) && request.consider(0) && !request.consider(1) &&
+              request.consider(5) && !request.consider(4) && request.consider(wild::actors::guardianId) &&
+              !request.consider(8) && request.id == wild::actors::guardianId, "missing model priority");
+        CastSource cast;
+        std::vector<WorldActor> rows(15);
+        rows[0].model = rows[4].model = rows[6].model = "guardian";
+        rows[0].id = "tutorial-guide";
+        rows[4].id = "spell";
+        rows[6].id = "next";
+        for (size_t i = 0; i < rows.size(); ++i) {
+            rows[i].x = float(i);
+            rows[i].z = -float(i);
+            cast.observe(rows[i], i);
+        }
+        rows.reserve(40);
+        check(cast.get(rows) == &rows[4], "first caster survives guide and reallocation");
+        cast = {};
+        cast.observe(rows[0], 0);
+        check(!cast.get(rows), "guide cannot replace a missing caster");
+
+        std::vector<WorldInstance> disks;
+        auto project = [](const WorldActor &a, WorldInstance &disk) {
+            if (a.model == "guardian") return false;
+            disk = {a.x, 0, a.z, 1, 0, .7f, 1, 0};
+            return true;
+        };
+        rows[6].model = "lion";
+        check(actorContacts(scene, rows, order, disks, 0, project) && order.front() == 14 &&
+              disks.size() == 13 && disks.back().x == 14 && scene.footprints[0][0] == 1 &&
+              scene.footprints[11][0] == 13, "footprints follow publication, not transparent order");
+        check(!actorContacts(scene, rows, order, disks, 0, project), "unchanged contact upload");
+        rows[14].z = 12;
+        check(!actorContacts(scene, rows, order, disks, 0, project) && disks.size() == 12,
+              "shrinking contact prefix needs no rewrite");
+        rows[2].x += 1;
+        check(actorContacts(scene, rows, order, disks, 0, project) && disks[1].x == 3,
+              "changed contact upload");
+    }
     std::vector<WorldItem> items{{"house:0"}, {"crop:maiz:1"}};
     size_t placed = 0;
     check(prepareItems(items, lamps, [&](const auto &, const auto &) { ++placed; return true; }) &&

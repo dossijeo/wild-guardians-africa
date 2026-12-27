@@ -32,7 +32,7 @@ inline void gatherCover(const WorldScene &scene, const geometry::View &view, Mea
 // The caller owns all scratch storage and is responsible for a valid world
 // and view. This is the former SDL traversal, including its cull and order.
 template <class Meshes, class Groups, class Items, class Actors, class Contact>
-Boundaries prepare(const WorldScene &scene, const geometry::View &view, const Meshes &meshes,
+Boundaries prepare(WorldScene &scene, const geometry::View &view, const Meshes &meshes,
                    const Groups &groups, const Items &items, const Actors &actors, const CropPulses &pulses,
                    Meadow &meadow, float elapsed, size_t capacity, std::vector<WorldInstance> &visible,
                    std::vector<InstanceBatch> &batches, std::vector<size_t> &actorOrder, Contact contact) {
@@ -50,10 +50,7 @@ Boundaries prepare(const WorldScene &scene, const geometry::View &view, const Me
         if (count) batches.push_back({id, first, count});
     }
     const auto contactStart = visible.size();
-    visibleActors(scene, actors, actorOrder, [&](const auto &actor) {
-        WorldInstance disk;
-        if (contact(actor, disk)) visible.push_back(disk);
-    });
+    actorContacts(scene, actors, actorOrder, visible, contactStart, contact);
     const auto contacts = uint32_t(visible.size());
     gatherCover(scene, view, meadow, items, elapsed, visible, batches);
     return {contactStart, contacts};

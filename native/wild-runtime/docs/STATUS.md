@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**258 · Contacto de los actores con el terreno.** SDL_GPU y WebGPU comparten en C++ la selección de los actores visibles, los discos de sombra y las huellas. Las poses que controla el motor de movimiento consultan el suelo bajo el actor para que su sombra no suba o se hunda con el cuerpo. El orden de dibujo de las mallas se calcula por separado. Ambos adaptadores usan la misma prioridad para cargar los modelos pendientes y distinguen al guardián que lanza un hechizo del que guía el tutorial.
+
+La hiena y el búfalo suavizan la entrada en espera al girar. Se reutilizan los pivotes de cuello y las diferencias entre extremos de ciclo. Se revisaron 24 capturas D3D12 con dos ángulos y raíz fija. La hierba oculta parte de los pies y la prueba no mide desplazamiento en pendiente.
+
+Windows superó 21 pruebas y 431 comprobaciones del paquete WRS. Las 36 vistas D3D12 y las 37 de WebGPU coincidieron con las de la entrega anterior en cada plataforma. Las 36 de D3D12 también coincidieron al abrir el paquete. En la órbita sin presentación el p99 fue de 1,23 ms. La noche 8 a 5× en 1280 × 720 dio un p99 de 39,79 ms y un máximo de 47,65 ms, con 0 de 599 intervalos por encima de 50 ms. Hubo actividad de limpieza en el disco durante la validación. Esta pasada no permite atribuir una diferencia de rendimiento al cambio.
+
+Web superó 82 pruebas de JavaScript. Edge llegó al día 9 y reabrió la partida con texturas BC7 y con el respaldo RGBA. El paquete de producción completó dos sesiones con salto de la apertura, siembra, riego y continuación. Se verificaron ocho pistas sincronizadas y ocho respuestas parciales.
+
 **257 · Proyección y sombras compartidas.** SDL_GPU y WebGPU preparan la cámara, la iluminación y el volumen de selección a partir de la misma proyección C++ y del tamaño físico del destino. La decisión de limpiar todo el mapa de sombras o redibujar una región procede de una sola copia de la zona modificada. La carga de profundidad, el recorte y la selección de objetos que proyectan sombra consumen esa decisión. Cada API conserva su envío de comandos y la confirmación de la actualización.
 
 Se suavizaron los giros del búfalo y el rinoceronte y el paso de la espera a la marcha. Las tareas agrícolas conservan la mirada durante las invocaciones y los ojos siguen el desnivel del cultivo. Los cuatro hechizos retiran al guardián y su efecto juntos al alcanzar 2,2 s en el reloj visual. La prueba dirigida recuperó la imagen sin hechizo en ese límite. Se tomaron 167 vistas D3D12 con raíces fijas en los giros y alturas de consulta simuladas en la prueba de mirada. Algunas tomas oblicuas recortan la parte superior del rinoceronte.
