@@ -53,7 +53,8 @@ class CropPulses {
             }
     }
     bool active() const { return count != 0; }
-    bool affects(const std::string &mesh) const { return active() && mesh.rfind("crop:", 0) == 0; }
+    static bool isCrop(const std::string &mesh) { return mesh.rfind("crop:", 0) == 0; }
+    bool affects(const std::string &mesh) const { return active() && isCrop(mesh); }
     float tag(float x, float z) const {
         for (size_t i = 0; i < count; ++i) {
             const auto *pulse = pulses[i];
@@ -67,6 +68,33 @@ class CropPulses {
         }
         return 0;
     }
+};
+
+// Both transient uploads and resident pages use this ordered walk. The
+// camera cut never removes a caster from the light's view.
+template <class Emit>
+void visibleGroup(const WorldScene &scene, const std::string &name,
+                  const std::vector<WorldInstance> &rows, const CropPulses &pulses, Emit emit) {
+    const sun::V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
+    const sun::V3 forward{scene.viewForward[0], scene.viewForward[1], scene.viewForward[2]};
+    if (rows.empty()) return;
+    const bool crop = CropPulses::isCrop(name);
+    for (size_t j = 0; j < rows.size(); ++j) {
+        const auto &item = rows[j];
+        const sun::V3 d{item.x - eye.x, item.y - eye.y, item.z - eye.z};
+        const float radius = std::max(.5f, item.radius);
+        if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius)) continue;
+        emit(j, crop ? pulses.tag(item.x, item.z) : item.pad);
+    }
+}
+
+// Visible identifiers refer to the unchanged, mesh-ordered placement.
+// Camera changes can update these without publishing the transforms again.
+struct VisiblePage {
+    struct Range { uint32_t first, count; };
+    std::vector<uint32_t> ids;
+    std::vector<Range> ranges;
+    bool changed = false;
 };
 
 // One staging set per placement plan. prepareItems validates each row before
@@ -120,20 +148,42 @@ class GroupedInstances {
         }
         reset(slots_.size());
     }
-    bool refreshTags(const std::vector<std::string> &names, const CropPulses &pulses, bool &tagged) {
-        bool changed = false;
-        tagged = false;
+    // Only touched spans need a new upload. Hidden rows acquire the current
+    // pulse (including its expiration) when they next enter the view.
+    template <class Upload>
+    bool select(const WorldScene &scene, const std::vector<std::string> &names,
+                const CropPulses &pulses, VisiblePage &page, Upload upload) {
+        if (names.size() != slots_.size() || count_ > UINT32_MAX) return false;
+        page.ranges.resize(slots_.size());
+        page.changed = false;
+        uint32_t base = 0, cursor = 0;
         for (size_t i = 0; i < slots_.size(); ++i) {
-            if (slots_[i].empty()) continue;
-            const bool affected = pulses.affects(names[i]);
-            for (auto &row : slots_[i]) {
-                const float tag = affected ? pulses.tag(row.x, row.z) : 0.f;
-                changed |= row.pad != tag;
-                row.pad = tag;
-                tagged |= tag != 0;
-            }
+            auto &rows = slots_[i];
+            const auto first = cursor;
+            size_t lo = rows.size(), hi = 0;
+            visibleGroup(scene, names[i], rows, pulses, [&](size_t j, float tag) {
+                const auto index = base + uint32_t(j);
+                if (cursor == page.ids.size()) {
+                    page.ids.push_back(index);
+                    page.changed = true;
+                } else if (page.ids[cursor] != index) {
+                    page.ids[cursor] = index;
+                    page.changed = true;
+                }
+                ++cursor;
+                if (rows[j].pad != tag) {
+                    rows[j].pad = tag;
+                    lo = std::min(lo, j);
+                    hi = j + 1;
+                }
+            });
+            if (hi) upload(base + lo, rows.data() + lo, hi - lo);
+            page.ranges[i] = {first, cursor - first};
+            base += uint32_t(rows.size());
         }
-        return changed;
+        // A shorter identical prefix needs only the new draw counts.
+        page.ids.resize(cursor);
+        return true;
     }
 };
 } // namespace wild::render

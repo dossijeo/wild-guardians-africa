@@ -39,6 +39,7 @@ class BeastLinks {
         float turn = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
+        bool clothOnly = false;
     };
     std::array<Slot, 128> slots{};
     // A frozen local source per slot, independent of world position and terrain.
@@ -195,12 +196,17 @@ class BeastLinks {
         const bool departing = paused && s.still < 0;
         const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
         const bool change = stopping || departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
-        // Repeating the same attack already joins its matching endpoints.
         if (change) {
+            // Both rhino combos end with the rear cloth still swinging.
+            // Bridge a confirmed wrap only, never scrub or extend a single hit.
+            const bool repeat = kind == 5 && prev == clip && (clip == Clip::combo || clip == Clip::second) &&
+                                now > s.at && s.last.phase + .125 >=
+                                    animation::actionDuration(actor.model, names[unsigned(clip)]);
+            s.clothOnly = repeat;
             const float previous = float(progress(s));
             s.span = 0;
             if (prev != Clip::none &&
-                (stopping || departing || gait || (prev != clip && (attack(clip) || attack(prev))))) {
+                (stopping || departing || gait || repeat || (prev != clip && (attack(clip) || attack(prev))))) {
                 const auto window = duration(clip, kind);
                 // Never restart a late attack or move a contact frame.
                 if (!attack(clip) || actor.time < window * .55) {
@@ -366,8 +372,32 @@ class BeastLinks {
         }
         if (s.span && !sample(asset,s.last,target.data())) return false;
         const double w = progress(s);
+        const bool repeat = s.span && s.clothOnly;
+        std::array<bool, 96> cloth;
+        if (repeat) {
+            cloth.fill(false);
+            // Reuse the canonical support and all body channels. Only the rear
+            // cloth chains have a discontinuity across the two combo endpoints.
+            const auto &nodes = asset.rig.nodes();
+            for (size_t j = 0; j < count; ++j) {
+                if (asset.jointNames[j].compare(0, 10, "ClothRear_") != 0) continue;
+                const auto node = asset.rig.joints()[j].node;
+                if (node >= nodes.size() || !nodes[node].bone) return false;
+                size_t k = 0;
+                for (size_t n = 0; n < node; ++n) k += nodes[n].bone;
+                if (k >= asset.rest.size()) return false;
+                cloth[k] = true;
+            }
+        }
         if (s.span)
             for (size_t i = 0; i < asset.rest.size(); i++) {
+                if (repeat && !cloth[i]) {
+                    local[i] = target[i];
+                    // If interrupted, the next link must inherit the displayed body.
+                    auto &anchor = anchors[&s - slots.data()][i];
+                    for (int k = 0; k < 10; ++k) anchor[k] = float(local[i].v[k]);
+                    continue;
+                }
                 if (!mix(local[i], target[i], w))
                     return false;
             }
@@ -380,6 +410,19 @@ class BeastLinks {
             !asset.rig.evaluate({root, {}, local.data(), asset.rest.size()}, world.data(), world.size(),
                                 joints.data(), count))
             return false;
+        if (repeat) {
+            const auto hip = std::find(asset.jointNames.begin(), asset.jointNames.end(), "Hips");
+            if (hip == asset.jointNames.end()) return false;
+            const size_t h = hip - asset.jointNames.begin();
+            const float lift = existing[h].v[13] - joints[h].v[13];
+            for (size_t j = 0; j < count; ++j) {
+                if (asset.jointNames[j].compare(0, 10, "ClothRear_") == 0)
+                    joints[j].v[13] += lift;
+                else
+                    joints[j] = existing[j];
+            }
+            return true;
+        }
         auto surface = [](void *ctx, double x, double z) -> double {
             return (*static_cast<const Frame **>(ctx))->heightAt(float(x), float(z));
         };

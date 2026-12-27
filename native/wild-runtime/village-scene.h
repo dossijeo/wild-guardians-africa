@@ -47,7 +47,9 @@ class VillageScene {
         bool previousShown;
     };
     static float poseSpan(const Interval &window, int speed) {
-        return window.previousShown && window.gap > 0 && window.gap <= .25 && speed < 5
+        // A duplicate publication may finish an in-flight pose (e.g. pause).
+        // Once it is fully displayed, remaining is zero and nothing advances.
+        return window.previousShown && window.gap >= 0 && window.gap <= .25 && speed < 5
             ? std::min(.25f, float(window.gap) + window.remaining) : 0.f;
     }
     static void workers(const Json &j, double elapsed, Options h, Interval window, bool casting,
@@ -60,7 +62,7 @@ class VillageScene {
         for (auto &row : after) {
             if (!worker(row)) continue;
             row.blink = blinkAt(row.faceTraits, elapsed);
-            if (bridge) projectWorkerTransition(row, before, span, !casting && (!h.paused || span==0));
+            if (bridge) projectWorkerTransition(row, before, span, !casting && (!h.paused || window.gap==0));
             row.load.field = active && !h.raid && !casting && fieldTask(row);
             expressWork(row, h.raid, active ? elapsed : -1.);
             if (emotions == j.end()) continue;

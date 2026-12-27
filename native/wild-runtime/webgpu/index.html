@@ -13,6 +13,19 @@ async function render() {
   const useBlocks = adapter.features.has('texture-compression-bc') && location.hash !== '#rgba';
   const device = await adapter.requestDevice({requiredFeatures: useBlocks ? ['texture-compression-bc'] : []});
   const module = await createWildGpu({preinitializedWebGPUDevice: device});
+  // The first browser advance after hiring once exceeded three 20 ms steps by one ULP.
+  const clock = module._wildClockOpen();
+  if (!clock) throw Error('Clock allocation failed');
+  try {
+    module._wildClockFrame(clock, 0.060000000000000005, 0, 1);
+    if (module._wildClockTake(clock) !== .06) throw Error('Spurious partial advance');
+    module._wildClockConfirm(clock, .06);
+    module._wildClockFrame(clock, .05, 0, 1);
+    if (module._wildClockTake(clock) !== .05 + (0.060000000000000005 - .06))
+      throw Error('Lost clock remainder or blocked advance');
+  } finally {
+    module._wildClockClose(clock);
+  }
   device.pushErrorScope('validation');
   const bgra = navigator.gpu.getPreferredCanvasFormat() === 'bgra8unorm';
   const submitted = module._wildProbe(bgra);

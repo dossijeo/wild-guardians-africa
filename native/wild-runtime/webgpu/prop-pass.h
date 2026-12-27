@@ -46,6 +46,7 @@ class PropPass {
         WGPUBuffer clusters_ = nullptr;
         WGPURenderBundle bundle_ = nullptr;
         GeometrySelection selection_;
+        render::VisiblePage visible;
         Batch() = default;
         Batch(const Batch &) = delete;
         Batch &operator=(const Batch &) = delete;
@@ -93,9 +94,15 @@ class PropPass {
         }
         void draw(WGPURenderPassEncoder pass, bool sun) const {
             wgpuRenderPassEncoderSetBindGroup(pass, 0, sun ? sunGroup0_ : group0_, 0, nullptr);
-            wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, 0, idBytes_);
-            for (const auto &m : meshes_)
-                if (m.count && (!sun || m.castsSun)) {
+            // The first half stays in catalogue order for the sun. Only
+            // mutable pages need the camera's compact identifiers after it.
+            if (!sun && visible.ids.empty()) return;
+            wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, sun ? 0 : idBytes_, idBytes_);
+            for (size_t i = 0; i < meshes_.size(); ++i) {
+                const auto &m = meshes_[i];
+                const auto count = sun ? m.count : visible.ranges[i].count;
+                const auto first = sun ? m.first : visible.ranges[i].first;
+                if (count && (!sun || m.castsSun)) {
                     wgpuRenderPassEncoderSetBindGroup(
                         pass, 2, sun ? textures_[m.texture].sunGroup : textures_[m.texture].group, 0,
                         nullptr);
@@ -106,8 +113,9 @@ class PropPass {
                             wgpuRenderPassEncoderDrawIndexed(pass, range.count, m.count, range.first, 0,
                                                              m.first);
                     } else
-                        wgpuRenderPassEncoderDrawIndexed(pass, m.indexCount, m.count, 0, 0, m.first);
+                        wgpuRenderPassEncoderDrawIndexed(pass, m.indexCount, count, 0, 0, first);
                 }
+            }
         }
     };
     std::vector<std::unique_ptr<Batch>> pages_;
@@ -344,7 +352,7 @@ class PropPass {
                 batch.storageBytes_ = storageBytes;
                 batch.idBytes_ = std::max<uint64_t>(4, uint64_t(count) * 4);
                 batch.instances_ = buffer(storageBytes, WGPUBufferUsage_Storage);
-                batch.ids_ = buffer(batch.idBytes_, WGPUBufferUsage_Vertex);
+                batch.ids_ = buffer(page ? batch.idBytes_ : 2 * batch.idBytes_, WGPUBufferUsage_Vertex);
 
                 if (!batch.instances_ || !batch.ids_)
                     return false;
@@ -487,7 +495,7 @@ class PropPass {
                 for (unsigned i = 0; i < capacity; ++i)
                     ids[i] = i;
                 WGPUBuffer data = resources::buffer(device_, storageBytes, WGPUBufferUsage_Storage);
-                WGPUBuffer id = resources::buffer(device_, idBytes, WGPUBufferUsage_Vertex);
+                WGPUBuffer id = resources::buffer(device_, 2 * idBytes, WGPUBufferUsage_Vertex);
                 WGPUBindGroup mainGroup = nullptr, sunGroup = nullptr;
                 WGPUBindGroupEntry e{};
                 e.binding = 0;
@@ -519,6 +527,7 @@ class PropPass {
                     wgpuBufferRelease(batch.ids_);
                 batch.instances_ = data;
                 batch.ids_ = id;
+                batch.visible.ids.clear();
                 batch.group0_ = mainGroup;
                 batch.sunGroup0_ = sunGroup;
                 batch.storageBytes_ = storageBytes;
@@ -531,6 +540,21 @@ class PropPass {
         } catch (...) {
             return false;
         }
+    }
+    bool selectPlacement(size_t slot, const WorldScene &scene, const render::CropPulses &pulses,
+                         render::GroupedInstances &grouped, const std::vector<std::string> &names) {
+        if (slot >= pages_.size()) return false;
+        auto &batch = *pages_[slot];
+        if (batch.virtual_ || batch.meshes_.size() != names.size() ||
+            grouped.size() * sizeof(render::WorldInstance) > batch.storageBytes_) return false;
+        auto &visible = batch.visible;
+        if (!grouped.select(scene, names, pulses, visible, [&](size_t first, const auto *rows, size_t count) {
+                wgpuQueueWriteBuffer(queue_, batch.instances_, first * sizeof(*rows), rows, count * sizeof(*rows));
+            })) return false;
+        if (visible.changed)
+            wgpuQueueWriteBuffer(queue_, batch.ids_, batch.idBytes_, visible.ids.data(),
+                                 visible.ids.size() * sizeof(uint32_t));
+        return true;
     }
     // Reuse storage between frames. Each mesh may use any subrange of
     // the same compact upload, including an empty one after a camera cut.

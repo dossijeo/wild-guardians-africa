@@ -208,6 +208,40 @@ struct WorkerPoses : CratePoses {
     size_t handMesh = SIZE_MAX;
     bool hoeReady = false;
     SeedBed seed;
+    // The six remaining duplicate Run rows store three arcs from the
+    // normal crouch to pickup row seven. Validate all rows before use.
+    void preparePickup(const ActorPackage &asset, const ActorUpload &upload,
+                       const grip::Fit &fit, float *rows) {
+        constexpr unsigned width = skeleton * 4;
+        if (harvestIndex >= asset.clips.size() || harvestIndex >= upload.matrices.slices.size()) return;
+        const auto &h = asset.clips[harvestIndex];
+        const auto &src = upload.matrices.slices[harvestIndex];
+        const auto wi = stepIndex[unsigned(WorldActor::Step::walk)-1];
+        if (wi >= upload.matrices.slices.size()) return;
+        const auto &walk = upload.matrices.slices[wi];
+        if (h.times.size() != 109 || !src.data || !walk.data ||
+            src.length != 109 * width * 4 || walk.length != 440 * width * 4) return;
+        for (unsigned j = 0; j < 109; ++j)
+            if (!(std::abs(h.times[j]-j/30.) < .00001)) return;
+        std::array<float, width> from, to;
+        std::memcpy(to.data(), walk.data + (353+7)*sizeof(to), sizeof(to));
+        for (unsigned j = 0; j < 6; ++j) {
+            std::memcpy(from.data(), src.data + (j < 2 ? 23 : j < 4 ? 42 : 67) * sizeof(from), sizeof(from));
+            auto *dst = rows + j * width;
+            const float w = (j%2+1)/3.f;
+            for (unsigned k = 0; k < width; ++k) dst[k] = from[k] + w * (to[k]-from[k]);
+            for (unsigned arm : {9u,14u}) {
+                const auto off = arm * 16;
+                if (!joinArm(dst+off, from.data()+off, to.data()+off, arm==9?fit.left:fit.right,w)) return;
+            }
+            if (fit.model == "youngFemale" && j == 2) {
+                auto *arm = dst + 9 * 16;
+                stride::passOutside(arm, grip::point(arm, fit.left.shoulder), .012f);
+            }
+        }
+        harvestBase = h.baseFloat4;
+        catchUp = hoeReach + (SeedBed::steps + 2) * skeleton;
+    }
     // Run's last layer contains 21 identical rows. Keep frame zero intact
     // and publish the replacement only after every joint has validated.
     bool prepareReach(std::string_view model, const ActorPackage &asset, ActorUpload &upload,
@@ -220,7 +254,7 @@ struct WorkerPoses : CratePoses {
         const auto &run = asset.clips[index];
         auto &slice = upload.matrices.slices[index];
         constexpr unsigned stride = skeleton * 4;
-        static_assert(SeedBed::steps + 2 <= 20);
+        static_assert(SeedBed::steps + 2 + 6 <= 20);
         if (!slice.data || run.frames != 21 || run.layers != 5 || run.name != "Run" ||
             slice.length != 105 * stride * sizeof(float)) return false;
         const auto fit = std::find_if(std::begin(fits), std::end(fits),
@@ -241,6 +275,7 @@ struct WorkerPoses : CratePoses {
         if (!SeedBed::handPath(fit, model, dig.data() + 4 * 32 * 16, standing, scratch.data() + 85 * stride, true))
             return false;
         hoeReach = run.baseFloat4 + 85 * skeleton;
+        preparePickup(asset, upload, *fit, scratch.data() + (87 + SeedBed::steps) * stride);
         slice.data = reinterpret_cast<const uint8_t *>(scratch.data());
         return true;
     }

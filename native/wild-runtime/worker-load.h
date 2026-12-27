@@ -18,7 +18,7 @@ struct CratePoses {
                   capacity);
     unsigned rest = 0, reach = 0, rise = 0, carryBase = 0;
     // Resolve locomotion, load and optional work clips once at upload.
-    unsigned hoeReach = 0;
+    unsigned hoeReach = 0, catchUp = 0, harvestBase = 0;
     bool stepReady = false;
     std::array<unsigned, 5> stepIndex{};
     unsigned harvestIndex = UINT32_MAX, waterIndex = UINT32_MAX;
@@ -194,6 +194,28 @@ struct CratePoses {
         unsigned first = reach + part * skeleton;
         return {first, first + skeleton, t - part};
     }
+    // A resumed task can first become visible past the common bend.
+    // Finish the next authored frame, then catch the ongoing lift in two rows.
+    Sample latePickup(float time, float start, Sample normal) const noexcept {
+        if (!(start > .4f && start <= 2.4f)) return pickupSample(time);
+        if (!catchUp) return normal;
+        const unsigned frame = unsigned(std::ceil(start * 30.f));
+        const float at = frame / 30.f;
+        if (time <= at) return normal;
+        const unsigned row = frame < 20 ? frame - 12 : 7;
+        const float end = at + std::min(.53f, (3.6f - at) * .30f);
+        if (time < end) {
+            const unsigned from = harvestBase + frame * skeleton, to = reach + row * skeleton;
+            const float u = ease((time-at)/(end-at));
+            if (frame < 20) return {from, to, u};
+            const unsigned mid = catchUp + (frame < 26 ? 0 : frame < 60 ? 2 : 4) * skeleton;
+            const unsigned path[]{from, mid, mid+skeleton, to};
+            const auto part = std::min(2u, unsigned(u * 3));
+            return {path[part], path[part+1], u * 3 - part};
+        }
+        const float t = row + (reachSteps-row) * std::clamp((time-end)/(3.6f-end),0.f,1.f);
+        return pickupSample(.4f + t * (3.2f/reachSteps));
+    }
     Sample select(const WorldActor &a, Sample normal) const noexcept {
         if (!rest)
             return normal;
@@ -202,7 +224,7 @@ struct CratePoses {
             return Sample{first + part * step, first + (part + 1) * step, t - part};
         };
         if (a.clip == "harvest" && a.load.pickup && a.time > .4f)
-            return pickupSample(a.time);
+            return latePickup(a.time, a.load.lastPhase, normal);
         const auto standing = rise + riseSteps * loaded;
         if (a.clip == "carry" && a.load.planted > 0) {
             float step = riseSteps * ease(a.load.rise);

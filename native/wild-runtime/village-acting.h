@@ -298,7 +298,9 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         const float delta=a.time-p.time;
         const float rate=a.model=="youngMale"||a.model=="youngFemale"?5.4f:3.6f;
         a.load.pickup=delta>=0 && (p.load.pickup ||
-            (p.time<=.4f && span>.001f && std::abs(delta-rate*span)<.025f*span+.0001f));
+            (p.time<=2.4f && span>.001f && std::abs(delta-rate*span)<.025f*span+.0001f));
+        // Last visible Harvest phase before the pickup cadence became known.
+        if (a.load.pickup) a.load.lastPhase=p.load.pickup ? p.load.lastPhase : p.time;
     }else if(a.clip=="carry"){
         const bool pickup=p.clip=="harvest"&&p.load.pickup&&p.time>2.2f;
         if(!pickup&&p.clip!="carry")return;

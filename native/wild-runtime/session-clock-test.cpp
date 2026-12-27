@@ -21,6 +21,32 @@ static double drain(SessionClock& c, int& packets) {
     return sent;
 }
 int main() {
+    // The browser can accumulate a value one representable step above
+    // an exact simulation budget. Keep it as debt, including at pause.
+    for (unsigned ticks = 2; ticks <= 7; ++ticks) {
+        const double boundary = ticks / 50.;
+        for (const double input : {std::nextafter(boundary, 1.), std::nextafter(std::nextafter(boundary, 1.), 1.)}) {
+            SessionClock clock;
+            clock.frame(input);
+            auto packet = clock.take();
+            assert(packet.kind == K::Advance && packet.seconds == boundary);
+            clock.completeAdvance(boundary);
+            assert(!clock.boundaryBlocked() && clock.backlog() == input - boundary);
+            clock.setPaused(true);
+            clock.frame(1);
+            assert(clock.take().kind == K::None && clock.backlog() == input - boundary);
+            clock.setPaused(false);
+            clock.frame(.035);
+            assert(clock.take().seconds == .035 + (input - boundary));
+        }
+        for (const double input : {std::nextafter(boundary, 0.), boundary + 2e-11, boundary + 2e-9}) {
+            SessionClock clock;
+            clock.frame(input);
+            assert(clock.take().seconds == input);
+            clock.completeAdvance(std::nextafter(input, 0.));
+            assert(clock.boundaryBlocked() && clock.backlog() > 0);
+        }
+    }
     {
         SessionClock r;
         assert(!r.restorePausedBoundary(.05));

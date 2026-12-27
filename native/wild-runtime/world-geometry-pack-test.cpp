@@ -5,7 +5,117 @@
 
 #include "world-sector-plan.h"
 
+#include "world-visible-plan.h"
+
+static void checkVisiblePlanContract() {
+    using namespace wild;
+    using namespace wild::render;
+    auto check = [](bool ok) {
+        if (!ok)
+            throw std::runtime_error("visible plan contract");
+    };
+    struct Mesh {
+        std::string name;
+    };
+    struct Actor {
+        float x = 0, y = 0, z = 0, scale = 1;
+    };
+    std::vector<Mesh> meshes{{"tree"}, {"crop:maiz"}, {"house"}};
+    using I = WorldInstance;
+    std::vector<std::vector<I>> groups{{{0, 0, -.5f, 1, 0, 0, 1, .25f},
+                                        {0, 0, -.501f, 1, 0, 0, 1, .25f},
+                                        {0, 0, 225.5f, 1, 0, 0, 1, .25f},
+                                        {0, 0, 225.6f, 1, 0, 0, 1, .25f},
+                                        {1, 0, 1, 1, 0, 0, 1, .25f}},
+                                       {{0, 0, 0, 1, 0, 0, 1, 0}, {20, 0, 0, 1, 0, 0, 1, 0}},
+                                       {{-2, 0, 1, 1, 0, 0, 1, 0}}};
+    std::vector<WorldItem> items;
+    std::vector<Actor> actors{{0, 0, 4, 1}, {0, 0, 2, 1}, {0, 0, -10, 1}};
+    Meadow meadow;
+    WorldScene scene{};
+    scene.viewForward[2] = 1;
+    geometry::View view{};
+    std::vector<I> visible;
+    std::vector<InstanceBatch> batches;
+    std::vector<size_t> actorOrder;
+    auto contact = [](const Actor &a, I &disk) {
+        disk = {a.x, a.y, a.z, 1, 0, .7f, 1, 0};
+        return true;
+    };
+    GroupedInstances placed;
+    VisiblePage page;
+    const std::vector<std::string> names{"tree", "crop:maiz", "house"};
+    placed.reset(groups.size());
+    for (size_t i = 0; i < groups.size(); ++i)
+        for (const auto &row : groups[i])
+            check(placed.add(i, row));
+    auto run = [&](const std::vector<Actor> &people, const std::vector<WorldEffect> &fx) {
+        CropPulses pulses(fx);
+        auto result = visible_plan::prepare(scene, view, meshes, groups, items, people, pulses, meadow, 0.f,
+                                            0, visible, batches, actorOrder, contact);
+        check(placed.select(scene, names, pulses, page, [](size_t, const auto *, size_t) {}));
+        std::array<unsigned, 3> counts{};
+        std::vector<I> rows;
+        check(placed.page(groups.size(), rows, counts) && page.ids.size() == result.contactStart);
+        for (size_t i = 0; i < page.ids.size(); ++i) {
+            check(page.ids[i] < rows.size());
+            const auto &row = rows[page.ids[i]];
+            check(row.x == visible[i].x && row.z == visible[i].z && row.pad == visible[i].pad);
+        }
+        size_t used = 0;
+        for (const auto &b : batches) {
+            const auto r = page.ranges.at(b.mesh);
+            check(r.first == b.first && r.count == b.count);
+            used += r.count;
+        }
+        check(used == page.ids.size());
+        return result;
+    };
+    auto batch = [&](size_t i, size_t mesh, uint32_t first, uint32_t count) {
+        check(i < batches.size() && batches[i].mesh == mesh && batches[i].first == first &&
+              batches[i].count == count);
+    };
+    const std::vector<WorldEffect> growth{{"growth", 0, 0, 0, 10, .755f, 2}};
+    const std::vector<WorldEffect> multiply{{"multiply", 0, 0, 0, 10, .755f, 2}};
+    auto bounds = run(actors, growth);
+    check(bounds.contactStart == 6 && bounds.contacts == 8 && visible.size() == 8 && batches.size() == 3);
+    batch(0, 0, 0, 3);
+    batch(1, 1, 3, 2);
+    batch(2, 2, 5, 1);
+    check(visible[0].z == -.5f && visible[1].z == 225.5f && visible[2].x == 1);
+    check(visible[0].pad == .25f && std::abs(visible[3].pad + 1.f) < .00001f && visible[4].pad == 0);
+    check(visible[5].x == -2 && visible[6].z == 4 && visible[7].z == 2);
+    check(actorOrder == std::vector<size_t>({0, 1}));
+    run({}, multiply);
+    check(visible.size() == 6 && std::abs(visible[3].pad + 3.f) < .00001f);
+    run({}, {});
+    check(visible.size() == 6 && visible[3].pad == 0 && visible[0].pad == .25f);
+    scene.viewForward[2] = 0;
+    scene.viewForward[0] = 1;
+    bounds = run({}, {});
+    check(bounds.contactStart == 6 && bounds.contacts == 6 && batches.size() == 2);
+    batch(0, 0, 0, 4);
+    batch(1, 1, 4, 2);
+    check(visible[0].z == -.5f && visible[1].z == -.501f && visible[2].z == 225.5f && visible[3].x == 1);
+    scene.eyeNight[0] = 10;
+    bounds = run({}, growth);
+    check(bounds.contactStart == 1 && bounds.contacts == 1 && visible.size() == 1 && batches.size() == 1);
+    batch(0, 1, 0, 1);
+    check(visible[0].x == 20 && visible[0].pad == 0);
+    scene.eyeNight[0] = 0;
+    scene.viewForward[0] = 0;
+    scene.viewForward[2] = 1;
+    placed.reset(groups.size());
+    groups[0].clear();
+    groups[1].clear();
+    groups[2].clear();
+    bounds = run({}, {});
+    check(bounds.contactStart == 0 && bounds.contacts == 0 && visible.empty() && batches.empty() &&
+          actorOrder.empty());
+}
+
 int main() {
+    checkVisiblePlanContract();
     const auto check = [](bool ok) { if (!ok) throw std::runtime_error("Invalid terrain packing"); };
     {
         constexpr size_t grid = wild::render::TerrainTopology::grid;

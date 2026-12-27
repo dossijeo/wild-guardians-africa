@@ -406,6 +406,16 @@ int main() {
         }
         check(!world.actors()[0].load.planted,"Walk failed to resume");
         check(world.actors()[0].gazeX>.2f,"Carrier did not look into bend");
+        row[3]=2.54;
+        row[5]=.44;
+        partialStep(40.325,1.7125,.0125f);
+        hud.paused=true;
+        partialStep(40.325,1.7125,0);
+        const auto gaze=world.actors()[0].gazeX;
+        check(gaze>.2f,"Pause cancelled path gaze");
+        partialStep(40.325,1.7125,0);
+        check(gaze==world.actors()[0].gazeX,"Pause moved path gaze");
+        hud.paused=false;
         row[5]=0;
         row[2]="idle";
         partialStep(40.35,0,1);
@@ -610,6 +620,38 @@ int main() {
             row[2]="harvest";
             partialStep(now+.30,1.58,1);
             check(p[0].mouth>.1f && p[0].smile<-.12f,"Missing harvest pull");
+            // Pausing republishes the last destination with a zero gap.
+            // Only part of that destination may have reached the screen.
+            const double rate=(row[1]=="youngFemale" || row[1]=="youngMale")?5.4:3.6;
+            row[2]="harvest";
+            const double stamp=now+.65;
+            partialStep(stamp,0,1);
+            for (int k=1; k<=4; ++k)
+                partialStep(stamp+.10*k,rate*.10*k,1);
+            check(p[0].load.pickup,"Pickup setup");
+            partialStep(stamp+.43,rate*.43,.015f);
+            check(p[0].load.pickup && p[0].time<rate*.43-.01,"Partial pickup setup");
+            hud.paused=true;
+            for (int repeat=0;repeat<2;++repeat) {
+                partialStep(stamp+.43,rate*.43,0);
+                check(p[0].load.pickup && std::abs(p[0].time-rate*.43)<.00001,"Pause released pickup");
+            }
+            hud.paused=false;
+            const double last=3.55/rate;
+            for (double t=.48; t<last; t+=.05) partialStep(stamp+t,rate*t,1);
+            partialStep(stamp+last,3.55,1);
+            check(p[0].load.pickup,"Resume dropped pickup");
+            row[2]="carry";
+            partialStep(stamp+last+.05,0,.025f);
+            check(p[0].load.carry && p[0].load.rise<.15f,"Partial lift setup");
+            hud.paused=true;
+            for (int repeat=0;repeat<2;++repeat) {
+                partialStep(stamp+last+.05,0,0);
+                check(p[0].load.carry && std::abs(p[0].load.rise-.05f/.18f)<.00001f,"Paused lift moved");
+            }
+            hud.paused=false;
+            partialStep(stamp+last+.10,0,1);
+            check(std::abs(p[0].load.rise-.10f/.18f)<.00001f,"Lift resumed at wrong phase");
         }
         // Interrupt effort without delaying the raid, the feet or the pose owner.
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {

@@ -476,6 +476,41 @@ static void beasts(const fs::path& path) {
         const auto *shown=show(now,enabled);
         return shown==draw.batch();
     };
+    for (auto clip : {"Weapon_Combo", "Weapon_Combo_2"}) {
+        draw.clear();
+        links->clear();
+        for (auto &a : actors) {
+            a.clip = clip;
+            a.time = float(animation::actionDuration(a.model, clip)) - .016f;
+        }
+        check(canonical(18.), "unexpected hold on single strike");
+        std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+        for (auto &a : actors) a.time = 0;
+        auto calls = allocation_test::calls;
+        const auto *shown = show(18.016);
+        check(shown != draw.batch() && calls == allocation_test::calls, "missing cloth link or allocation");
+        bool changed = false;
+        for (size_t i = 0; i < actors.size(); ++i) {
+            const auto &asset = bank.request(actors[i].model)->asset();
+            for (size_t j = 0; j < shown->count(i); ++j) {
+                size_t at = shown->offset(i) + j;
+                if (actors[i].model == "rhino" && !asset.jointNames[j].compare(0, 10, "ClothRear_")) {
+                    for (int k = 0; k < 16; ++k)
+                        check(std::abs(shown->data()[at].v[k] - original[at].v[k]) < .04f, "cloth snap");
+                    changed |= std::memcmp(shown->data()+at, draw.batch()->data()+at, 64) != 0;
+                } else
+                    check(!std::memcmp(shown->data()+at, draw.batch()->data()+at, 64), "strike or support changed");
+            }
+        }
+        check(changed, "missing rhino cloth");
+        for (auto &a : actors) a.time = .11f;
+        check(!canonical(18.126), "early cloth release");
+        for (auto &a : actors) a.time = .22f;
+        check(canonical(18.236), "late cloth release");
+    }
+    links->clear();
+    draw.clear();
+    for(auto &a:actors){a.clip="walk";a.time=.36f;}
     check(canonical(19.),"unexpected blend on first sight");
     std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
     for(auto &a:actors){a.clip="Weapon_Combo";a.time=0;}
@@ -1553,6 +1588,36 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             unsigned off = planting.offset(run,l,k)-run.baseFloat4;
             check(!std::memcmp(originalRun.data+(l*21+k)*28*64,slot.data+off*16,28*64),
                   "Hoe reach changed running or recovery");
+        }
+        check(planting.catchUp==run.baseFloat4+99*28*4, "Missing pickup arcs");
+        for (float first : {.44f, .73f, 1.24f, 2.12f, 2.4f, 2.8f}) {
+            WorldActor worker{};
+            worker.id="worker-1";
+            worker.model=model;
+            worker.faceTraits=1;
+            worker.clip="harvest";
+            worker.time=first;
+            std::vector<WorldActor> before{worker};
+            const float rate=model=="youngMale" || model=="youngFemale" ? 1.5f : 1.f;
+            worker.time+=rate*.05f;
+            projectWorkerTransition(worker,before,.05f);
+            check(!worker.load.pickup, "Ordinary crop turned into crate");
+            worker.time=first+3.6f*rate*.05f;
+            const auto prior=allocation_test::calls;
+            projectWorkerTransition(worker,before,.05f);
+            check(worker.load.pickup==(first<=2.4f), "Missed pickup rate or started too late");
+            if (!worker.load.pickup) continue;
+            const CratePoses::Sample normal{12,13,.4f};
+            worker.time=first;
+            auto sample=planting.select(worker,normal);
+            check(sample.a==normal.a && sample.b==normal.b && sample.mix==normal.mix, "Pickup seek");
+            worker.time+=.21f;
+            sample=planting.select(worker,normal);
+            check(sample.a!=normal.a && sample.mix>=0 && sample.mix<=1, "Late pickup blend");
+            worker.time=3.6f;
+            sample=planting.select(worker,normal);
+            check(sample.b==planting.reach+24*28*4 && sample.mix>.999f, "Late grip drift");
+            check(prior==allocation_test::calls, "Pickup allocation");
         }
         workingArms(slot.data+85*28*64, SeedBed::steps+1, 28);
         {

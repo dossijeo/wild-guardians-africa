@@ -60,7 +60,6 @@ struct Screen {
     struct Resident {
         unsigned id;
         size_t batch;
-        bool tagged = false;
     };
     Plan current, incoming;
     std::vector<Resident> resident;
@@ -119,7 +118,7 @@ struct Screen {
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures))
             return false;
-        resident.push_back({id, slot, false});
+        resident.push_back({id, slot});
         propsReady = true;
         return true;
     }
@@ -142,10 +141,8 @@ struct Screen {
                 continue;
             }
             if (!objects.update(r.batch, to->grouped)) return false;
-            r.tagged = false;
             uploads++;
         }
-        pulseDirty = true;
         std::swap(current, incoming);
         placementReady = true;
         return !relight || prepareSun();
@@ -252,22 +249,7 @@ struct Screen {
     std::vector<DefenseVertex> vertices;
     bool defenseDirty = false;
     std::vector<WorldEffect> guideEffects;
-    bool pulseDirty = false;
-    bool refreshTags() {
-        const wild::render::CropPulses pulses(actors.effects());
-        for (auto &r : resident) {
-            if (!pulses.active() && !r.tagged) continue;
-            auto *p = page(current, r.id);
-            if (p && p->grouped.refreshTags(p->names, pulses, r.tagged) &&
-                !objects.update(r.batch, p->grouped))
-                return false;
-        }
-        pulseDirty = false;
-        return true;
-    }
     bool prepareDefense() {
-        if ((pulseDirty || defenseDirty) && !refreshTags()) return false;
-
         const bool site = actors.flight.has_value();
         const bool targeting = player && actors.actions.targeting();
         if (!defenseDirty && !site && !targeting && guideEffects.empty())
@@ -442,6 +424,12 @@ struct Screen {
                              const auto *eye = scene->eyeNight;
                              const auto view = wild::render::selectionView(vp, eye[0], eye[1], eye[2], h);
                              if (propsReady) {
+                                 const wild::render::CropPulses pulses(actors.effects());
+                                 for (const auto &r : resident) {
+                                     auto *p = this->page(current, r.id);
+                                     if (p && !objects.selectPlacement(r.batch, *scene, pulses,
+                                                                        p->grouped, p->names)) return false;
+                                 }
                                  cover.clear();
                                  coverBatches.clear();
                                  wild::render::visible_plan::gatherCover(*scene, view, meadow, current.items(),

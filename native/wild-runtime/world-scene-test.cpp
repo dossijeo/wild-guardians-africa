@@ -203,17 +203,39 @@ void composition() {
     check(next.add(2, crop) && next.add(0, disk) && next.add(2, second) && !next.add(3, disk),
           "group slots");
     auto untagged = next;
-    bool tagged = false;
+    VisiblePage page;
     const std::vector<std::string> names{"house:0", "gate", "crop:maiz:1"};
-    check(next.refreshTags(names, pulses, tagged) && tagged && next.same(untagged) &&
-          !next.refreshTags(names, pulses, tagged), "groups retain pulse state");
+    size_t writes = 0, offset = 0, changed = 0;
+    auto selectRows = [&](const CropPulses &wave) {
+        writes = 0;
+        return next.select(scene, names, wave, page, [&](size_t first, const auto *rows, size_t count) {
+            ++writes;
+            offset = first;
+            changed = count;
+            check(rows && count, "empty instance upload");
+        });
+    };
+    scene.viewForward[2] = 1;
+    check(selectRows(pulses) && page.changed && page.ids == std::vector<uint32_t>({0,1,2}) &&
+          page.ranges.size() == 3 && !page.ranges[1].count && page.ranges[2].first == 1 &&
+          page.ranges[2].count == 2 && writes == 1 && offset == 1 && changed == 2 &&
+          next.same(untagged) && selectRows(pulses) && !page.changed && !writes, "groups retain pulse state");
     std::array<unsigned, 3> sizes{};
     std::vector<WorldInstance> flat;
     check(!next.page(2, flat, sizes) && next.page(3, flat, sizes) &&
           sizes == std::array<unsigned, 3>{1,0,2} && flat.size() == 3 && flat[0].pad == 0 &&
           near(flat[1].pad,-1) && near(flat[2].pad,-3) && flat[1].scaleX == 2,
           "stable slot order and typed pulse tags");
-    check(next.refreshTags(names, CropPulses({}), tagged) && !tagged, "expired crop wave");
+    scene.viewForward[2] = -1;
+    check(selectRows(pulses) && page.changed && !writes && page.ids == std::vector<uint32_t>({1,2}) &&
+          !page.ranges[0].count && page.ranges[2].first == 0, "camera filters without moving shadow rows");
+    scene.eyeNight[0] = 300;
+    check(selectRows(CropPulses({})) && page.ids.empty() && !writes, "no uploads outside the view");
+    scene.eyeNight[0] = 0;
+    check(selectRows(CropPulses({})) && page.changed && writes == 1 && offset == 1 && changed == 2 &&
+          !page.ranges[0].count && page.ids == std::vector<uint32_t>({1,2}) &&
+          next.page(3, flat, sizes) && flat[0].z == 2 && !flat[1].pad && !flat[2].pad,
+          "expired crop wave on return with stable shadow order");
     struct Mesh { size_t fixed; };
     std::vector<Mesh> meshes{{1}, {0}, {0}};
     std::vector<std::vector<WorldInstance>> groups{{disk}, {disk}, {}};

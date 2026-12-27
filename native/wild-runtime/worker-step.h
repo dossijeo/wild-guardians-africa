@@ -138,9 +138,10 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         const float u = (cue.age - settle) / (duration - settle);
         const float t = float(clip.times[end]);
         const float visual = t + (clock - t) * (1 - (1-u)*(1-u)*(1-u));
-        if (a.load.pickup && visual > .4f) return poses.pickupSample(visual);
+        if (a.load.pickup && visual > .4f && a.load.lastPhase <= .4f) return poses.pickupSample(visual);
         auto s = index(clip, visual);
-        return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
+        const Sample raw{poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
+        return a.load.pickup && visual > .4f ? poses.latePickup(visual, a.load.lastPhase, raw) : raw;
     }
     if (cue.age >= settle) {
         auto s = finishPhase(clip, end, cue.age - settle, clock, to);

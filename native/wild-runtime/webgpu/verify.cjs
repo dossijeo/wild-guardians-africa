@@ -880,9 +880,28 @@ async function night() {
     if (defer && (before.pages <= placement.pages || before.count <= placement.count ||
                   before.suns !== 2 || before.lower === shadows.lower))
       throw Error('New structures not admitted after first sun pass');
-    const again = await show(daytime);
-    if (again.uploads !== before.uploads || again.suns !== before.suns)
-      throw Error('Repeated placement writes');
+    // Mutable pages bind the visible identifiers after the complete shadow
+    // span. Check actual API writes as well as the placement counters.
+    const writes = new Set(), views = new Set();
+    const bind = GPURenderPassEncoder.prototype.setVertexBuffer, write = GPUQueue.prototype.writeBuffer;
+    let again;
+    try {
+      GPURenderPassEncoder.prototype.setVertexBuffer = function(slot, buffer, offset, size) {
+        if (slot === 1 && offset && offset === size && buffer.size === 2 * size) views.add(buffer);
+        return bind.apply(this, arguments);
+      };
+      GPUQueue.prototype.writeBuffer = function(buffer) {
+        writes.add(buffer);
+        return write.apply(this, arguments);
+      };
+      again = await show(daytime);
+    } finally {
+      GPURenderPassEncoder.prototype.setVertexBuffer = bind;
+      GPUQueue.prototype.writeBuffer = write;
+    }
+    if (!views.size || [...views].some(buffer => writes.has(buffer)) ||
+        again.uploads !== before.uploads || again.suns !== before.suns)
+      throw Error('Missing or rewritten placement selection ' + views.size);
     let animated = 0;
     if (nearWater) {
       const {x, z, distance} = nearWater;
