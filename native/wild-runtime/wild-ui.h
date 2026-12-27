@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui-vertex.h"
+#include "atlas-decode.h"
 #include <cstring>
 #include <cstdint>
 #ifndef __EMSCRIPTEN__
@@ -46,12 +47,11 @@ struct WildUI {
                                   "culture2",     "culture3",  "culture4"};
         const auto* rgba = parseAtlas(data.data(), data.size(), required, SDL_SetError);
         if (!rgba) return false;
-        pixels.assign(rgba, rgba + size_t(width) * height * 4);
+        if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
         return true;
     }
 #endif
-    // The returned texels borrow the caller's storage until upload. Parsing
-    // validates the table and glyph metrics without duplicating the image.
+    // Raw texels borrow the file. Packed texels decode into pixels until upload.
     template <size_t N, class Report>
     const uint8_t* parseAtlas(const uint8_t* data, size_t size, const char* const (&required)[N], Report report) {
         auto fail = [&](const char* format, auto... args) -> const uint8_t* {
@@ -69,14 +69,15 @@ struct WildUI {
             std::memcpy(&value, &bits, 4);
             return value;
         };
-        if (std::memcmp(data, "WGUI", 4) || u32(4) != 1)
+        const bool packed = u32(4) == 2;
+        if (std::memcmp(data, "WGUI", 4) || (!packed && u32(4) != 1))
             return fail("Versión de atlas incompatible");
         width = u32(8);
         height = u32(12);
         const uint32_t count = u32(16);
         const uint64_t pixelBytes = uint64_t(width) * height * 4, offset = 20ull + uint64_t(count) * 64;
         if (!width || !height || width > 4096 || height > 4096 || count > 10000 ||
-            offset + pixelBytes != size)
+            offset >= size || (!packed && offset + pixelBytes != size))
             return fail("Cabecera de atlas inválida");
         entries.clear();
         for (uint32_t i = 0; i < count; ++i) {
@@ -109,6 +110,11 @@ struct WildUI {
                 if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
             for (uint32_t cp : extra)
                 if (!validGlyph(cp)) return fail("Atlas sin glifo válido %c%u", prefix, cp);
+        }
+        if (packed) {
+            if (!decodeAtlas(pixels, size_t(width) * height, data + offset, size - size_t(offset)))
+                return fail("Datos de atlas inválidos");
+            return pixels.data();
         }
         return data + static_cast<size_t>(offset);
     }

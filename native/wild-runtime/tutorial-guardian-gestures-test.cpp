@@ -38,6 +38,20 @@ int main(int argc, char **argv) {
               role(12.54)==Phrase::Listen && role(15.16)==Phrase::Detail, "phrase hierarchy");
         check(next->phrase==Phrase::Celebrate && tail->phrase!=Phrase::Main &&
               gap->phrase==Phrase::Original, "overlap or silent phrase");
+        // A clipped phrase can turn around before reaching full strength.
+        for (bool spanish : {true, false}) {
+            const double start = spanish ? 5.99 : 3.76, end = spanish ? 6.57 : 3.86;
+            const double turn = start + (end - start) * .35 / .80;
+            auto at = [&](double t) {
+                auto cue = bank.sample(spanish ? "ES_17" : "EN_11", spanish ? "es" : "en", t, t, true, false);
+                check(cue && cue->clip == "Explain" && cue->gestureTime > 0 &&
+                      std::abs(cue->idleWeight + cue->gestureWeight - 1) < 1e-6, "short phrase timing");
+                return cue->gestureWeight;
+            };
+            check(at(turn) > .7 * (end-start) / .80 &&
+                  std::abs(at(turn-.001) + at(turn+.001) - 2*at(turn)) < .00025,
+                  "Short phrase reversed abruptly");
+        }
         auto silent = bank.sample("ES_01", "es", 1, .175, false, false);
         check(silent && silent->clip == "Idle" && silent->idleWeight == 1, "silent idle");
         auto reduced = bank.sample("ES_01", "es", 1, .175, true, true);

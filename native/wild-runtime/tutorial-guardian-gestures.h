@@ -134,8 +134,18 @@ class GuardianGestureBank {
                     s.clip = event.clip;
                     s.phrase = event.phrase;
                     if (s.clip=="Explain") s.explanation=explanations;
-                    s.gestureWeight = float(
-                        std::min({1.0, (voiceTime - onset) / .35, (event.end - voiceTime) / .45}));
+                    constexpr double rise = .35, fall = .45, full = rise + fall;
+                    const double span = event.end - onset;
+                    double strength = std::min({1.0, (voiceTime - onset) / rise, (event.end - voiceTime) / fall});
+                    if (span < full) {
+                        // A truncated cue reverses mid-fade. Average the two
+                        // slopes around the crossing, leaving both ends intact.
+                        const double radius = std::min(.15 * span, full - span);
+                        const double inside = radius - std::abs((voiceTime - onset) - span * rise / full);
+                        if (inside > 0)
+                            strength -= (1 / rise + 1 / fall) * inside * inside / (4 * radius);
+                    }
+                    s.gestureWeight = float(strength);
                     s.idleWeight = 1 - s.gestureWeight;
                     s.gestureTime = std::min(clips_.at(event.clip), (voiceTime - event.start) /
                                                                         (event.end - event.start) *

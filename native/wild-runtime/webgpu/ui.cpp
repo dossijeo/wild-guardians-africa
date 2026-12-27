@@ -571,6 +571,7 @@ static int openUi(int bgra, bool front) {
                              : ui.parseAtlas(data.get(), bytes, names, report);
     if (!rgba || !s->open(bgra, rgba, ui.width, ui.height))
         return 0;
+    std::vector<uint8_t>().swap(ui.pixels);
     screen = std::move(s);
     return 1;
 }
@@ -610,6 +611,7 @@ EMSCRIPTEN_KEEPALIVE int wildSelector(unsigned size, int english) {
     auto rgba = ui->parseAtlas(screen->staging.data(), size, names, [](const char *, auto...) {});
     if (!rgba || ui->width < 724 || !screen->pass.openPage(ui->width, ui->height, 544, rgba))
         return 0;
+    std::vector<uint8_t>().swap(ui->pixels);
     ui->height += 544;
     screen->selector = std::move(ui);
     screen->slots.start(english);

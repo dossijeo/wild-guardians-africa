@@ -92,7 +92,7 @@ async function main() {
   if (!arg) throw Error("Expected repository root and output file, or --inputs <repository-root>");
   const isInputs = arg === "--inputs", root = path.resolve(isInputs ? outArg ?? "." : arg), src = sources(root);
   const dependencyFiles = [__filename, path.join(__dirname, "package.json"), path.join(__dirname, "package-lock.json"), path.join(root, "package.json")];
-  const inputs = [require.resolve('./hud-art.cjs'),...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
+  const inputs = [require.resolve('./atlas-codec.cjs'),require.resolve('./hud-art.cjs'),...dependencyFiles, ...src.manifest, ...src.fonts, src.logo, src.loadingGarden, ...Object.values(src.loadingFrames), ...src.library.map(item => item.file), ...src.acts, ...src.biomes, ...src.cultures];
   const nativeHud = path.join(root, "src/ui/native-hud.js");
   const thumbnails = path.join(root,"public/content/crop-thumbnails.json");
   const rules = path.join(root,"content/balance/balance_confirmado.json");
@@ -263,7 +263,7 @@ async function main() {
   for (const item of items) for (let rowIndex = 0; rowIndex < item.h; rowIndex++) item.data.copy(pixels, ((item.y + rowIndex) * width + item.x) * 4, rowIndex * item.w * 4, (rowIndex + 1) * item.w * 4);
   const header = Buffer.alloc(20 + items.length * 64);
   header.write("WGUI", 0, "ascii");
-  header.writeUInt32LE(1, 4);
+  header.writeUInt32LE(2, 4);
   header.writeUInt32LE(width, 8);
   header.writeUInt32LE(height, 12);
   header.writeUInt32LE(items.length, 16);
@@ -278,7 +278,8 @@ async function main() {
     });
   });
   fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true });
-  fs.writeFileSync(outArg, Buffer.concat([header, pixels]));
+  const codec = await require('./atlas-codec.cjs').codec(root);
+  fs.writeFileSync(outArg, Buffer.concat([header, codec.encode(pixels)]));
   if (selftest) {
     const byName = new Map(items.map((item) => [item.name, item]));
     const pixel = (name, x2, y2) => {
@@ -301,7 +302,8 @@ async function main() {
       const plain2 = byName.get(prefix + "97");
       if (!(capital.bearingY < 0 && accent2.bearingY < plain2.bearingY)) throw Error("Font baseline or accent " + prefix);
     }
-    const atlas = fs.readFileSync(outArg);
+    const atlas = codec.unpack(fs.readFileSync(outArg));
+    if (!atlas.subarray(header.length).equals(pixels)) throw Error('UI pixels changed');
     if (atlas.toString("ascii", 0, 4) !== "WGUI" || atlas.length !== 20 + items.length * 64 + width * height * 4) throw Error("Invalid atlas output");
     for (let i = 0; i < items.length; i++) {
       const item = items[i], at = 20 + i * 64, name = atlas.subarray(at, at + 36).toString("ascii").split("\0")[0];
@@ -324,7 +326,7 @@ async function main() {
     }
     console.log("SELFTEST_OK", JSON.stringify({ baseline: { A: A.bearingY, gBottom: g.bearingY + g.h, accent: accent.bearingY, plain: plain.bearingY }, fallback }));
   }
-  console.log(JSON.stringify({ version: 1, width, height, count: items.length, bangaWeight: 700, fallback, output: path.resolve(outArg) }));
+  console.log(JSON.stringify({ version: 2, width, height, count: items.length, bangaWeight: 700, fallback, output: path.resolve(outArg) }));
 }
 main().catch((e) => {
   console.error(e.stack || e);

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <future>
 #include <algorithm>
 
 #include "menu-renderer.h"
@@ -524,13 +525,22 @@ bool initialize(App &app) {
     }
 #endif
 
+    // Decode the independent HUD while the main thread loads the menu and
+    // creates its GPU resources. The future joins on every early return.
+    auto atlas = std::async(std::launch::async | std::launch::deferred, [&ui = app.ui]() -> std::string {
+        if (ui.load()) return {};
+        const char *why = SDL_GetError();
+        return why && *why ? why : "Invalid UI atlas";
+    });
     WildAssets assets;
     if (!assets.load())
         return false;
     if (!app.menu.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window), assets))
         return fail("carga de recursos o creación del renderer");
-    if (!app.ui.load())
+    if (const auto message = atlas.get(); !message.empty()) {
+        SDL_SetError("%s", message.c_str());
         return fail("carga del atlas de interfaz");
+    }
     if (!app.uiRenderer.init(app.gpu, SDL_GetGPUSwapchainTextureFormat(app.gpu, app.window),
                              app.ui.pixels.data(), app.ui.width, app.ui.height))
         return fail("creación del renderer de interfaz");

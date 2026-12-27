@@ -5,7 +5,9 @@ const fs = require('node:fs'), path = require('node:path');
 const [src, dst, mode] = process.argv.slice(2);
 const selector = mode === '--selector', home = mode === '--home';
 const pictures = [...Array.from({length:6},(_,i)=>'biome'+i),...Array.from({length:5},(_,i)=>'culture'+i)];
-const atlas = fs.readFileSync(src);
+async function main() {
+const codec = await require('../atlas-codec.cjs').codec(path.dirname(src));
+const atlas = codec.unpack(fs.readFileSync(src));
 const w = atlas.readUInt32LE(8), h = atlas.readUInt32LE(12), n = atlas.readUInt32LE(16);
 const first = 20 + 64 * n;
 if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !w || !h || w > 4096 ||
@@ -88,5 +90,9 @@ items.forEach((v, i) => {
     atlas.copy(result, base + 4 * ((j + v.top) * width + v.left), from, from + 4 * v.width);
   }
 });
-fs.writeFileSync(dst, result);
-console.log(home?'Wild UI home':selector?'Wild UI selector':'Wild UI HUD', width, height, items.length, result.length);
+result.writeUInt32LE(2, 4);
+const packed = Buffer.concat([result.subarray(0, base), codec.encode(result.subarray(base))]);
+fs.writeFileSync(dst, packed);
+console.log(home?'Wild UI home':selector?'Wild UI selector':'Wild UI HUD', width, height, items.length, packed.length);
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

@@ -20,6 +20,7 @@ const graphicsNames = [
   'event-catalog.mjs',
   ...effects,
   'play.mjs',
+  'licenses/meshoptimizer.txt',
   'opening.mjs',
   'intro.mp4',
   'home.wgu',

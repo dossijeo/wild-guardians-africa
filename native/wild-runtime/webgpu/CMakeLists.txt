@@ -39,7 +39,7 @@ endforeach()
 set(home "${CMAKE_CURRENT_BINARY_DIR}/home.wgu")
 add_custom_command(OUTPUT "${home}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${home}" --home
-  DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
+  DEPENDS pack-hud.cjs ../atlas-codec.cjs "${WILD_UI_ATLAS}" VERBATIM)
 configure_file(play.html play.html COPYONLY)
 configure_file(play.mjs play.mjs COPYONLY)
 configure_file(opening.mjs opening.mjs COPYONLY)
@@ -47,7 +47,7 @@ configure_file("../opening/Wild_Guardians_Africa_Opening_v3.mp4" intro.mp4 COPYO
 set(hud "${CMAKE_CURRENT_BINARY_DIR}/hud.wgu")
 add_custom_command(OUTPUT "${hud}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${hud}"
-  DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
+  DEPENDS pack-hud.cjs ../atlas-codec.cjs "${WILD_UI_ATLAS}" VERBATIM)
 set(selector "${CMAKE_CURRENT_BINARY_DIR}/selector.wgu")
 foreach(kind biome culture)
   set(last 4)
@@ -60,7 +60,7 @@ foreach(kind biome culture)
 endforeach()
 add_custom_command(OUTPUT "${selector}" ${previews}
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${selector}" --selector
-  DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
+  DEPENDS pack-hud.cjs ../atlas-codec.cjs "${WILD_UI_ATLAS}" VERBATIM)
 foreach(biome RANGE 0 5)
   set(pack "${art}/world/biome${biome}.wgl")
   set(props "${CMAKE_CURRENT_BINARY_DIR}/props${biome}.wgl")
@@ -209,7 +209,8 @@ target_compile_options(wild-animation PRIVATE -fexceptions)
 target_compile_options(wild-physics PRIVATE -fexceptions)
 add_subdirectory(../geometry geometry EXCLUDE_FROM_ALL)
 target_compile_options(wild-geometry PRIVATE -fexceptions)
-target_link_libraries(wild-webgpu PRIVATE wild-animation wild-physics wild-geometry)
+target_sources(wild-webgpu PRIVATE ../atlas-decode.cpp)
+target_link_libraries(wild-webgpu PRIVATE wild-animation wild-physics wild-geometry meshoptimizer)
 configure_file("${meshoptimizer_SOURCE_DIR}/LICENSE.md" licenses/meshoptimizer.txt COPYONLY)
 target_include_directories(wild-webgpu PRIVATE ../animation ../physics)
 option(WILD_WEB_PROBE "Include WebGPU validation entry points" ON)

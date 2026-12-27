@@ -472,6 +472,19 @@ int main() {
         partialStep(41.70,.03,0);
         check(step().from==Step::box && step().age>.012f,"Short gate lost hand release");
         world.interpolatePublished(frame,1);
+        // A confirmed task can end directly in an urgent run or after one idle tick.
+        for (auto work : {Step::water, Step::harvest}) {
+            const double at = work == Step::water ? 41.705 : 41.725;
+            row[2] = work == Step::water ? "water" : "harvest";
+            partialStep(at, work == Step::water ? 3.39 : 3.59, 1);
+            row[2] = "idle";
+            partialStep(at+.005, .04, 1);
+            row[2] = "run";
+            partialStep(at+.010, .015, 0);
+            check(step().from == work && std::abs(step().age-.005f)<.00001f,
+                  "Short rest lost work release before run");
+            world.interpolatePublished(frame,1);
+        }
         prefs.reduced=true;
         controls.open(frame,game,prefs);
         row[2]="idle";
@@ -501,12 +514,12 @@ int main() {
             row[2]="plant";
             const auto &p=world.actors();
             const auto now=43.+double(seq);
-            for (bool walking : {true,false}) {
-                double clock=now-(walking?2.5:1.75);
-                row[2]=walking?"walk":"idle";
-                partialStep(clock,.92,1);
+            for (auto from : {Step::run,Step::walk,Step::rest}) {
+                double clock=now-(from==Step::run?4.:from==Step::walk?3.5:3.);
+                row[2]=from==Step::run?"run":from==Step::walk?"walk":"idle";
+                partialStep(clock,.42,1);
                 row[2]="water";partialStep(clock+.05,0,0);
-                check(step().from==(walking?Step::walk:Step::rest) && step().age==0 &&
+                check(step().from==from && step().age==0 &&
                       p[0].load.field,"Lost starting pour");
                 world.interpolatePublished(frame,.025f);
                 partialStep(clock+.10,.05,1);
@@ -521,12 +534,12 @@ int main() {
                 row[2]="water";partialStep(clock+.45,0,1);
                 check(step().from==Step::none,"Plant repeated can reach");
             }
-            for (bool pickup : {false,true}) {
-                double clock=now-(pickup?.5:1.);
+            for (bool running : {true,false}) for (bool pickup : {false,true}) {
+                double clock=now-(pickup?.5:1.)-(running?1.:0.);
                 double rate=(row[1]=="youngFemale" || row[1]=="youngMale"?1.5:1.)*(pickup?3.6:1.);
-                row[2]="walk";partialStep(clock,2.85,1);
+                row[2]=running?"run":"walk";partialStep(clock,running?.65:2.85,1);
                 row[2]="harvest";partialStep(clock+.05,0,0);
-                check(step().from==Step::walk && step().age==0,"Lost last stride");
+                check(step().from==(running?Step::run:Step::walk) && step().age==0,"Lost last stride");
                 world.interpolatePublished(frame,1);
                 partialStep(clock+.10,.05*rate,1);
                 check(std::abs(step().age-.10f)<1e-5f && p[0].load.pickup==pickup,"Wrong crop rate");

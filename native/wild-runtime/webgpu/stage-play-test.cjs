@@ -32,6 +32,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   for (const n of ['voice.wav', 'guardian-tracks.json', 'gestures.json', 'other.wav']) put(t, n);
   let env = {WILD_ACTOR_DIR: a, WILD_TUTORIAL_DIR: t};
   assert(graphicsNames.includes('opening.mjs'));
+  assert(graphicsNames.includes('licenses/meshoptimizer.txt'));
   assert(graphicsNames.includes('intro.mp4'));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);

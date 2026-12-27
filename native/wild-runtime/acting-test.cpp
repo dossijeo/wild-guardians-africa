@@ -338,6 +338,29 @@ static void workers() {
         first.blink=0; first.recoveryExit=.5f;
         contact(people,"splash",1,0,.17f);
         check(!first.blink,"recovery interrupted");
+        // The closer neighbour faces a different crop. Keep the reaction
+        // on the worker who actually faces this plant in either draw order.
+        for (auto kind : {"splash", "seed", "soil"}) {
+            first = second = a;
+            first.clip = second.clip = std::string_view(kind) == "splash" ? "water" : "plant";
+            second.id = "worker-2";
+            first.z = -.83f;
+            second.z = .76f;
+            for (int pass = 0; pass < 2; ++pass) {
+                ContactOwners owners{};
+                contact(people, kind, 1, 0, .14f, 20., &owners);
+                auto &owner = people[pass];
+                auto &other = people[1 - pass];
+                check(owner.gazeY < 0 && !other.gazeY, "Neighbour facing another crop stole the reaction");
+                owner.gazeY = 0;
+                owner.yaw = 3.14159f;
+                other.yaw = 3.14159f;
+                contact(people, kind, 1, 0, .17f, 20., &owners);
+                check(owner.gazeY < 0 && !other.gazeY, "Crop contact changed owner during gesture");
+                owner.gazeY = owner.yaw = other.yaw = 0;
+                std::swap(first, second);
+            }
+        }
     }
 }
 static void beasts(const fs::path& path) {
@@ -507,6 +530,60 @@ static void beasts(const fs::path& path) {
         for (auto &a:actors) a.time=.24f;
         check(canonical(19.59),"interrupted blend reached contact");
     }
+    // A contested route can stop Walking without a clip change. It may
+    // also reopen before the stop has finished, at the preserved phase.
+    for (auto stance : {State::none, State::pause}) {
+        draw.clear();
+        links->clear();
+        for (auto &a:actors) {
+            a.clip="walk"; a.time=.38f; a.stance=stance; a.gaitSample=-1;
+        }
+        out=show(19.62);
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        const auto calls=allocation_test::calls;
+        for (auto &a:actors) {a.stance=State::pause; a.time=0;}
+        out=show(19.64);
+        auto retained=[&]() {
+            for (size_t j=0;j<original.size();++j)
+                for(int k=0;k<16;k++)
+                    if(std::abs(original[j].v[k]-out->data()[j].v[k])>=.0001f)return false;
+            return true;
+        };
+        check(retained(),"Walking snapped when the route closed");
+        out=show(19.71);
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        for (auto &a:actors) {a.stance=stance; a.time=.41f;}
+        out=show(19.73);
+        check(retained(),"Short wait snapped when the route reopened");
+        double time = 19.73;
+        for (int n = 0; n < 8; ++n) {
+            out = show(time += .055);
+            std::memcpy(original.data(), out->data(), original.size() * 64);
+            for (auto &a : actors) {
+                a.stance = n % 2 ? stance : State::pause;
+                a.time = n % 2 ? .41f : 0.f;
+            }
+            out = show(time += .015);
+            check(retained(), "Repeated route stops lost the displayed pose");
+        }
+        check(calls==allocation_test::calls,"Allocation during route stop");
+    }
+    // A natural wrap while still following a waiting route needs no stop.
+    draw.clear();links->clear();
+    for(auto &a:actors){
+        a.clip="walk";a.stance=State::pause;
+        a.time=float(animation::actionDuration(a.model,"Walking"))-.02f;
+    }
+    show(19.80);
+    for(auto &a:actors)a.time=0;
+    check(canonical(19.82),"Waiting stride wrap started a stop");
+    for(auto &a:actors)a.time=.02f;
+    check(canonical(19.84),"Waiting stride wrap started a departure");
+    for(auto &a:actors){a.stance=State::none;a.time=.25f;}
+    show(19.86);
+    for(auto &a:actors){a.stance=State::pause;a.time=0;}
+    check(canonical(19.88,false),"Reduced motion retained a stop");
+    check(canonical(19.90),"Disabled stop survived reactivation");
     draw.clear();links->clear();
     for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=0;a.yaw=3.11f;}
     check(canonical(20.),"settled too early");
@@ -650,12 +727,12 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
     check(poses.stepReady,"Missing gait anchors");
     check(poses.returnReady && poses.returnOffset(3)+CratePoses::skeleton<=
           poses.rest+(88-SeedBed::steps-1)*CratePoses::skeleton,"Pour rows overlap seed");
-    for (bool pickup : {false,true}) {
-        const auto &walk=data.clips.at(poses.stepIndex[unsigned(Step::walk)-1]);
+    for (auto from : {Step::walk,Step::run}) for (bool pickup : {false,true}) {
+        const auto &walk=data.clips.at(poses.stepIndex[unsigned(from)-1]);
         const auto &crop=data.clips.at(poses.harvestIndex);
         WorldActor x;
         x.clip="harvest";
-        x.step={Step::walk,.05f,.1f,0,0};
+        x.step={from,.05f,.1f,0,0};
         x.load.pickup=pickup;
         const CratePoses::Sample normal{777,778,.6f};
         auto first=stepSample(x,data,crop,poses,normal);
@@ -677,9 +754,9 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
     }
     for(auto source:{Step::harvest,Step::water}){
         const auto &work=data.clips.at(source==Step::water?poses.waterIndex:poses.harvestIndex);
-        for(auto target:{Step::rest,Step::walk}){
+        for(auto target:{Step::rest,Step::walk,Step::run}){
             const auto &dst=data.clips[poses.stepIndex[unsigned(target)-1]];
-            WorldActor x;x.clip=target==Step::walk?"walk":"idle";
+            WorldActor x;x.clip=target==Step::walk?"walk":target==Step::run?"run":"idle";
             x.time=.14f;
             x.step={source,float((work.times[work.frames-4]+work.times[work.frames-3])*.5),.12f,0,0};
             const CratePoses::Sample normal{poses.offset(dst,0,4),poses.offset(dst,0,5),.2f};
@@ -690,21 +767,29 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
                 x.step.age=.001f*j;
                 auto sample=stepSample(x,data,dst,poses,normal);
                 check(sample.mix>=0 && sample.mix<=1,"Invalid work transition");
-                if(j<140)check(sample.canGrip==(source==Step::water),"Wrong hand during release");
+                if (target == Step::run)
+                    check(sample.canGrip == (source == Step::water && x.step.age < .079f),
+                          "Wrong running hand during release");
+                else if(j<140)check(sample.canGrip==(source==Step::water),"Wrong hand during release");
                 if(j>=240)check(!sample.canGrip,"Water grip survived the release");
                 if(x.step.age>=stepDuration(source,target))
                     check(sample.a==normal.a && sample.b==normal.b && sample.mix==normal.mix,"Worker clock shifted");
             }
             check(calls==allocation_test::calls,"Heap during work transition");
-            if(source==Step::water && target==Step::rest){
-                WorldActor y=x;y.clip="walk";
-                const auto &walk=data.clips[poses.stepIndex[unsigned(Step::walk)-1]];
-                for(float age:{.006f,.03f,.083f,.12f,.18f,.22f}){
-                    x.step.age=age;y.step.age=resumedPour(age);
-                    const auto prev=stepSample(x,data,dst,poses,normal);
-                    const auto next=stepSample(y,data,walk,poses,normal);
-                    check(prev.a==next.a && prev.b==next.b && std::abs(prev.mix-next.mix)<.00001f,
-                          "Rest interrupted release");
+            if (target == Step::rest) {
+                for (auto nextStep : {Step::walk, Step::run}) {
+                    WorldActor y = x;
+                    y.clip = nextStep == Step::walk ? "walk" : "run";
+                    const auto &nextClip = data.clips[poses.stepIndex[unsigned(nextStep)-1]];
+                    for (float age : {.006f,.03f,.05f,.075f,.083f,.12f,.18f,.22f}) {
+                        if (age >= workRelease(source, Step::rest)) continue;
+                        x.step.age = age;
+                        y.step.age = resumedWork(source, nextStep, age);
+                        const auto prev = stepSample(x,data,dst,poses,normal);
+                        const auto next = stepSample(y,data,nextClip,poses,normal);
+                        check(prev.a == next.a && prev.b == next.b && prev.canGrip == next.canGrip &&
+                              std::abs(prev.mix-next.mix) < .00001f, "Rest interrupted release");
+                    }
                 }
             }
             x.step.age=0;x.motionId=4;
@@ -1144,7 +1229,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         actor.step.age = .30f;
         check(wild::actors::sample(data, actor, release, &planting) && release.shift == 0,
               "Water grip persisted into normal stride");
-        for (auto from : {Step::walk, Step::rest}) {
+        for (auto from : {Step::walk, Step::run, Step::rest}) {
             WorldActor x=actor;
             x.clip="water";
             x.load.field=true;
@@ -1174,7 +1259,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             for (float initial : {.016f,.05f,.083f,.125f}) {
                 WorldActor prev=actor;
                 prev.step={};
-                prev.clip=from==Step::walk ? "walk" : "idle";
+                prev.clip=from==Step::walk ? "walk" : from==Step::run ? "run" : "idle";
                 WorldActor arriving=x;
                 arriving.step={};
                 arriving.time=.012f;

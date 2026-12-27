@@ -77,7 +77,35 @@ int main(int argc, char **argv) {
                     cue->explanation, cue->phrase, .5f);
         p.pointing->point(expected.data(), wild::guideAim<GuardianRig::Vec>(launch), .5f, true);
         check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch) &&
-                  composed == expected, "partial aim lost speech");
+                  composed.size() == expected.size(), "partial aim lost speech");
+        for (size_t j = 0; j < composed.size(); ++j)
+            if (j / 16 < 2 || j / 16 > 12)
+                check(composed[j] == expected[j], "glance changed pointing or body");
+        using Rig = GuardianRig;
+        auto at = [](const std::vector<float> &pose, int j, Rig::Vec origin) {
+            return Rig::transform(pose.data() + 16 * j, origin, 1);
+        };
+        auto neck = Rig::Vec{0, .13f, 0};
+        auto drift = Rig::sub(at(composed, 2, neck), at(expected, 2, neck));
+        check(Rig::dot(drift,drift) < 1e-12f, "glance displaced the neck");
+        for (int j : {2,3,4}) {
+            auto forward = [](const std::vector<float> &pose, int joint) {
+                return Rig::transform(pose.data() + 16 * joint, {0,0,1}, 0);
+            };
+            auto look = forward(composed,j), prior = forward(expected,j);
+            check(look[0] > prior[0] && look[1] < prior[1], "guide ignored the indicated crop");
+        }
+        auto mirror = launch;
+        mirror.targetX = -launch.targetX;
+        check(wild::guidePalette(pointing, *idle, p.pointing.get(), &memory, &*cue, 0, &mirror) &&
+              pointing[2*16+8] < expected[2*16+8], "guide looked away on the left");
+        auto wrongRig = *idle;
+        wrongRig.bones[4] = "unknown";
+        pointing = expected;
+        wild::guideLook(pointing.data(), wrongRig, wild::guideAim<Rig::Vec>(launch), .5f);
+        check(pointing == expected, "glance accepted an unknown eye chain");
+        wild::guideLook(expected.data(), *idle, wild::guideAim<Rig::Vec>(launch), .5f);
+        check(composed == expected, "partial aim lost speech or gaze");
         for (float x : {-2.f, -.01f, 0.f, .01f, 2.f}) {
             wild::GuideFlight flight{0, 1, 0, 0, 2.4f, 6.42f, 1, x, 0, 3};
             check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &flight),

@@ -1,4 +1,5 @@
 #pragma once
+#include "atlas-decode.h"
 
 #include <SDL3/SDL.h>
 #include <array>
@@ -37,21 +38,25 @@ struct WildAssets {
             return uint32_t(header[p]) | (uint32_t(header[p + 1]) << 8) | (uint32_t(header[p + 2]) << 16) |
                    (uint32_t(header[p + 3]) << 24);
         };
-        if (std::memcmp(header.data(), "WGN2", 4) || u32(4) != 1 || u32(16) != 32 || u32(20) != 6)
+        const bool packed = u32(4) == 2;
+        if (std::memcmp(header.data(), "WGN2", 4) || (!packed && u32(4) != 1) || u32(16) != 32 || u32(20) != 6)
             return error("formato de paquete incompatible");
         vertexCount = u32(8);
         indexCount = u32(12);
         if (!vertexCount || vertexCount > 2000000 || !indexCount || indexCount > 6000000 || indexCount % 3)
             return error("cantidades de geometría inválidas");
         uint64_t expected = 96ull + uint64_t(vertexCount) * 32 + uint64_t(indexCount) * 4;
+        uint64_t expanded = expected;
         for (size_t i = 0; i < textures.size(); ++i) {
             auto& t = textures[i];
             t.width = u32(24 + i * 12);
             t.height = u32(28 + i * 12);
             uint64_t bytes = uint64_t(t.width) * t.height * 4;
-            if (!t.width || !t.height || t.width > 8192 || t.height > 8192 || bytes != u32(32 + i * 12))
+            const auto stored = u32(32 + i * 12);
+            if (!t.width || !t.height || t.width > 8192 || t.height > 8192 || !stored ||
+                (!packed && bytes != stored) || (expanded += bytes) > 512ull * 1024 * 1024)
                 return error("dimensiones de textura inválidas");
-            expected += bytes;
+            expected += stored;
         }
         if (expected != static_cast<uint64_t>(size)) return error("paquete truncado o con bytes sobrantes");
         auto read = [&](std::vector<uint8_t>& out, size_t count) {
@@ -60,8 +65,13 @@ struct WildAssets {
         };
         if (!read(vertices, size_t(vertexCount) * 32) || !read(indices, size_t(indexCount) * 4))
             return error("geometría truncada");
-        for (auto& t : textures)
-            if (!read(t.pixels, size_t(t.width) * t.height * 4)) return error("textura truncada");
+        std::vector<uint8_t> encoded;
+        for (size_t i = 0; i < textures.size(); ++i) {
+            auto& t = textures[i];
+            if (!read(packed ? encoded : t.pixels, u32(32 + i * 12))) return error("textura truncada");
+            if (packed && !decodeAtlas(t.pixels, size_t(t.width) * t.height, encoded.data(), encoded.size()))
+                return error("textura comprimida inválida");
+        }
         // Reject corrupt indices before they reach the GPU.
         for (size_t i = 0; i < indices.size(); i += 4) {
             uint32_t index = uint32_t(indices[i]) | (uint32_t(indices[i + 1]) << 8) |

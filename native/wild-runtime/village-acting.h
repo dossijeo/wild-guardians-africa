@@ -84,21 +84,29 @@ inline Step workerStep(std::string_view clip) noexcept {
 }
 inline bool travelling(Step k) noexcept { return k == Step::walk || k == Step::run; }
 inline float stepDuration(Step from, Step to) noexcept {
-    if (to == Step::water) return from == Step::walk ? .28f : .18f;
+    if (to == Step::water) return travelling(from) ? .28f : .18f;
     if (to == Step::harvest) return .24f;
-    if (from == Step::water) return .32f;
+    if (from == Step::water) return to == Step::run ? .25f : .32f;
     if (from == Step::harvest) return .19f;
     if (from == Step::box) return .30f;
     if (from == Step::watch || to == Step::watch) return .21f;
     if (travelling(from) && travelling(to)) return .21f;
     return to == Step::run ? .14f : .17f;
 }
-// Resume the same roll even if the worker rested for one publication.
-inline float resumedPour(float age) noexcept {
-    constexpr float first=.012f, span=.32f-.035f-first;
-    if (age<=first) return age;
-    const float u=std::min(.80f,(age-first)/span);
-    return first+span*u*(.52f/.80f);
+// Keep the same point on the release curve across a short idle publication.
+inline float releaseWidth(Step from, Step to) noexcept {
+    // Start the first running stride before the root travels far.
+    if (from == Step::water) return to == Step::run ? .33f : to == Step::walk ? .52f : .80f;
+    return to == Step::run ? .20f : to == Step::walk ? .28f : .54f;
+}
+inline float workRelease(Step from, Step to) noexcept {
+    return .012f + releaseWidth(from, to) * (stepDuration(from, to) - .035f - .012f);
+}
+inline float resumedWork(Step from, Step to, float age) noexcept {
+    constexpr float first = .012f;
+    if (age <= first) return age;
+    const float fraction = (age - first) / (workRelease(from, Step::rest) - first);
+    return first + fraction * (workRelease(from, to) - first);
 }
 // Resume the same grip and hand descent after even a single idle publication.
 inline float releaseAge(float t) noexcept {
@@ -112,13 +120,13 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     const auto to = workerStep(a.clip);
     auto from = workerStep(p.clip);
     // A standalone watering task starts with the same closed grip as
-    // Plant ends on. Only bridge a fresh start from a stable walk or idle.
+    // Plant ends on. Only bridge a fresh start from a stable stride or idle.
     if (a.clip == "water") {
-        if (p.clip == a.clip && (p.step.from == Step::walk || p.step.from == Step::rest) &&
+        if (p.clip == a.clip && (travelling(p.step.from) || p.step.from == Step::rest) &&
             a.time >= p.time && p.step.age < stepDuration(p.step.from, Step::water)) {
             a.step = p.step;
             a.step.age += span;
-        } else if ((from == Step::walk || from == Step::rest) && span > 0 && span <= .125f &&
+        } else if ((travelling(from) || from == Step::rest) && span > 0 && span <= .125f &&
                    a.time >= 0 && a.time <= .10f && !p.load.release &&
                    (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
             // Lock one Water key for the handoff so the reach never chases
@@ -130,13 +138,13 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         return;
     }
     // Ordinary crop work and accelerated pickup share the same first pose.
-    // Accept only a fresh start after an established walk.
+    // Accept only a fresh start after an established stride.
     if (a.clip == "harvest") {
-        if (p.clip == a.clip && p.step.from == Step::walk && a.time >= p.time &&
-            p.step.age < stepDuration(Step::walk, Step::harvest)) {
+        if (p.clip == a.clip && travelling(p.step.from) && a.time >= p.time &&
+            p.step.age < stepDuration(p.step.from, Step::harvest)) {
             a.step = p.step;
             a.step.age += span;
-        } else if (from == Step::walk && span > 0 && span <= .125f && a.time >= 0 && a.time <= .28f &&
+        } else if (travelling(from) && span > 0 && span <= .125f && a.time >= 0 && a.time <= .28f &&
                    (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
             a.step = {from, p.time, .1f, span, 0};
         }
@@ -144,7 +152,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     }
     // The publication has no completion flag. Stay within one update of the
     // final pose and skip accelerated crate pickups. Work still owns contacts.
-    if ((to == Step::walk || to == Step::rest) && !p.load.pickup && span>0 && span<=.125f) {
+    if ((travelling(to) || to == Step::rest) && !p.load.pickup && span>0 && span<=.125f) {
         const float window = 1.5f * span + .04f;
         if (p.clip=="water" && p.time>=3.4f-window && p.time<=3.4f) from=Step::water;
         if (p.clip=="harvest" && p.time>=3.6f-window && p.time<=3.6f) from=Step::harvest;
@@ -160,10 +168,11 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     }
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
-    if (from==Step::rest && to==Step::walk && p.step.from==Step::water &&
-        p.step.age < .012f+.80f*(.32f-.035f-.012f)) {
-        const float age=span+resumedPour(p.step.age);
-        a.step={Step::water,p.step.phase,a.time+rate*(stepDuration(Step::water,to)-.035f-age),age,0};
+    const auto work = p.step.from;
+    if (from == Step::rest && travelling(to) && (work == Step::water || work == Step::harvest) &&
+        p.step.age < workRelease(work, Step::rest)) {
+        const float age = span + resumedWork(work, to, p.step.age);
+        a.step = {work, p.step.phase, a.time + rate * (stepDuration(work,to) - .035f - age), age, 0};
         return;
     }
     const bool dropping = from==Step::rest && travelling(to) && p.load.release>0 && p.load.release<.86f;
@@ -175,7 +184,8 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (a.step.from == Step::none) return;
     const float start = p.clip == a.clip ? p.step.age :
-        a.step.from==Step::water && p.clip=="idle" && p.step.from==Step::water ? resumedPour(p.step.age) :
+        (a.step.from==Step::water || a.step.from==Step::harvest) && p.clip=="idle" && p.step.from==a.step.from
+            ? resumedWork(a.step.from, workerStep(a.clip), p.step.age) :
         a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
     a.step.age += (start - a.step.age)*tail;
     if (p.clip != a.clip) {
@@ -471,6 +481,22 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
                             (p.clip=="Dig" || p.clip=="plant");
         if (!matching || (entry && entry->face && (p.faceTraits!=entry->face || p.id!=entry->id))) continue;
         float d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);
+        if (!(d < 2.1f*2.1f)) continue;
+        // Initial planting and watering face the confirmed target. Resolve
+        // competing workers only on first contact. Harvest has no such heading.
+        if (nearest && (wet || sow || kind=="soil")) {
+            auto aimed = [x,z](const WorldActor &a, float distance2) {
+                if (distance2 < .01f) return true; // marker at the worker
+                if (distance2 > 1.2f*1.2f || a.clip=="Dig") return false;
+                const float along = (x-a.x)*std::sin(a.yaw) + (z-a.z)*std::cos(a.yaw);
+                return along > 0 && along*along >= .99f*distance2;
+            };
+            const bool candidate = aimed(p,d), current = aimed(*nearest,best);
+            if (candidate != current) {
+                if (candidate) { nearest=&p; best=d; }
+                continue;
+            }
+        }
         if (d<best || (nearest && d==best && p.id<nearest->id)) {
             nearest=&p;
             best=d;

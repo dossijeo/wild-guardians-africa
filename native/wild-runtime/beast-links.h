@@ -34,19 +34,17 @@ class BeastLinks {
         unsigned species = 0;
         State stance = State::none;
         Key last{}, from{};
-        // Only the local pose needs resampling. Head and chest are already
-        // evaluated separately and can be collapsed into the outgoing key.
-        struct Residue {
-            Clip clip{};
-            float phase = 0, settle = 0, close = 0, mix = 0;
-        };
-        std::array<Residue, 2> residue{};
-        unsigned depth = 0;
+        unsigned cached = 0;
+        float pending = 0;
         float turn = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
     };
     std::array<Slot, 128> slots{};
+    // A frozen local source per slot, independent of world position and terrain.
+    // Keep it outside Slot so that retiring an id only invalidates its count.
+    using Packed = std::array<float, 10>;
+    std::array<std::array<Packed, 96>, 128> anchors{};
     unsigned generation = 0;
     Batch staging{128, 128 * 80, 0};
     std::array<motion::Transform, 96> local{}, target{};
@@ -90,20 +88,13 @@ class BeastLinks {
     static void hold(Slot &s, float w) noexcept {
         if (w >= 1.f) {
             s.from = s.last;
-            s.depth = 0;
+            s.cached = 0;
+            s.pending = 0;
             return;
         }
-        // Recreate the displayed source through two consecutive interruptions.
-        // On further churn discard the weaker side of the oldest blend.
-        if (w > 0) {
-            if (s.depth == s.residue.size()) {
-                auto &a = s.residue[0];
-                if (a.mix >= .5f) a = s.residue[1];
-                else a.mix = s.residue[1].mix;
-                --s.depth;
-            }
-            s.residue[s.depth++] = {s.from.clip,s.from.phase,s.from.settle,s.from.close,w};
-        }
+        // Fold the previous target into the frozen source once, even if a
+        // new interruption arrives every other frame.
+        s.pending = w;
         auto blend = [w](Inclination a, Inclination b) {
             return Inclination{a.pitch+w*(b.pitch-a.pitch), a.yaw+w*(b.yaw-a.yaw), a.roll+w*(b.roll-a.roll)};
         };
@@ -127,7 +118,9 @@ class BeastLinks {
             s.species = kind;
             s.since = now;
         }
-        const bool paused = s.still >= 0 && s.at - s.still >= .19;
+        const bool wasStill = s.still >= 0;
+        const bool paused = wasStill && (s.at - s.still >= .19 || (s.start > 0 && s.start == s.still));
+        const auto previousStance = s.stance;
         const bool arriving = s.stance == State::enter && actor.stance == State::pause;
         const bool travelling = s.stance == State::none && actor.stance == State::none;
         Key key{clip, actor.time, inclination(s, actor, now)};
@@ -179,21 +172,30 @@ class BeastLinks {
                     key.lead = 0;
             }
         }
+        // Waiting without a route freezes Walking at key zero. A waiting
+        // animal can also lose its path without changing stance. Leave
+        // natural loop closures and the native entry stop alone.
+        const bool stopping = !wasStill && s.still >= 0 && prev == Clip::walk &&
+                              now >= s.arrivalUntil && s.last.phase > 0 &&
+                              (previousStance == State::none ||
+                               (previousStance == State::pause &&
+                                s.last.phase + (now - s.at) + .001 <
+                                    animation::actionDuration(actor.model, "Walking")));
         const bool departing = paused && s.still < 0;
         const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
-        const bool change = departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
+        const bool change = stopping || departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
         // Repeating the same attack already joins its matching endpoints.
         if (change) {
             const float previous = float(progress(s));
             s.span = 0;
             if (prev != Clip::none &&
-                (departing || gait || (prev != clip && (attack(clip) || attack(prev))))) {
+                (stopping || departing || gait || (prev != clip && (attack(clip) || attack(prev))))) {
                 const auto window = duration(clip, kind);
                 // Never restart a late attack or move a contact frame.
                 if (!attack(clip) || actor.time < window * .55) {
                     hold(s, previous);
                     // Ease only locomotion turns. Keep attacks aimed at the actual target.
-                    s.turn = (gait || departing) && !attack(clip)
+                    s.turn = (gait || stopping || departing) && !attack(clip)
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
                                  : 0;
@@ -309,7 +311,7 @@ class BeastLinks {
         return true;
     }
     template <class Frame>
-    bool draw(const motion::AnimalMotion &motionData, const WorldActor &actor, const Slot &s,
+    bool draw(const motion::AnimalMotion &motionData, const WorldActor &actor, Slot &s,
               const std::array<double, 3> &origin, size_t count, const Frame &frame,
               const Joint *existing) noexcept {
         const auto &asset = motionData.asset;
@@ -322,17 +324,34 @@ class BeastLinks {
         if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
             asset.rest.size() != asset.rig.boneCount())
             return false;
-        const unsigned depth = s.span ? s.depth : 0;
-        for (unsigned k=0; k<=depth; ++k) {
-            Key src = s.span ? s.from : s.last;
-            if (k<depth) {
-                const auto &r = s.residue[k];
-                src.clip=r.clip; src.phase=r.phase; src.settle=r.settle; src.close=r.close;
+        if (s.span) {
+            auto &anchor = anchors[&s - slots.data()];
+            const size_t n = asset.rest.size();
+            if (s.cached) {
+                if (s.cached != n)
+                    return false;
+                for (size_t j = 0; j < n; ++j)
+                    for (int k = 0; k < 10; ++k)
+                        local[j].v[k] = anchor[j][k];
+                if (s.pending > 0) {
+                    if (!sample(asset, s.from, target.data()))
+                        return false;
+                    for (size_t j = 0; j < n; ++j)
+                        if (!mix(local[j], target[j], s.pending))
+                            return false;
+                }
+            } else if (!sample(asset, s.from, local.data())) {
+                return false;
             }
-            if (!sample(asset,src,k ? target.data() : local.data())) return false;
-            if (k)
-                for (size_t j=0; j<asset.rest.size(); ++j)
-                    if (!mix(local[j],target[j],s.residue[k-1].mix)) return false;
+            if (!s.cached || s.pending > 0) {
+                for (size_t j = 0; j < n; ++j)
+                    for (int k = 0; k < 10; ++k)
+                        anchor[j][k] = float(local[j].v[k]);
+                s.cached = unsigned(n);
+                s.pending = 0;
+            }
+        } else if (!sample(asset, s.last, local.data())) {
+            return false;
         }
         if (s.span && !sample(asset,s.last,target.data())) return false;
         const double w = progress(s);

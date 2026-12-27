@@ -9,3 +9,9 @@ El conversor identifica el mapa por el SHA-256 de la imagen fuente y su función
 SDL comprueba el soporte de muestreo de cada formato en el dispositivo. Para los bloques usa una textura de solo muestreo y sube los niveles en el mismo envío que la geometría. Las huellas de D3D12 se alinean a bloques enteros incluso para los últimos niveles. Véase [SDL 15348](https://github.com/libsdl-org/SDL/issues/15348). WebGPU solicita texture-compression-bc cuando el adaptador lo ofrece. La página de diagnóstico con #rgba permite ensayar la alternativa y verify.cjs la activa con WILD_TEST_RGBA=1.
 
 En dispositivos sin soporte se reconstruye el nivel base con [bcdec](https://github.com/iOrange/bcdec/tree/80859ed3b7afb1c527a2a99d70c61457bea72d0c), bajo MIT. La copia local solo normaliza espacios al final de línea. La licencia se distribuye en licenses/bcdec.txt. Los ajustes de los rostros que necesitan muestras en CPU leen únicamente el bloque de cada coordenada.
+
+## Menú e interfaz
+
+WGUI y WGN2 de versión 2 guardan las mismas tablas y codifican cada superficie RGBA como registros de cuatro bytes con el códec de vértices de meshoptimizer. Esto conserva cada canal y las métricas de los glifos. El conversor comprueba la recuperación byte por byte. Los lectores también aceptan la versión 1 sin compresión. El juego decodifica el atlas en paralelo con la preparación del menú y entrega los mismos píxeles RGBA a la GPU. El ahorro de este bloque es de almacenamiento y transferencia de archivos.
+
+El empaquetador de HUD necesita el módulo meshoptimizer del proyecto web accesible desde la ruta del atlas. La compilación WebGPU comparte la dependencia nativa fijada en meshoptimizer.cmake y acepta FETCHCONTENT_SOURCE_DIR_MESHOPTIMIZER para compilar sin red. La distribución web incluye meshoptimizer.txt.

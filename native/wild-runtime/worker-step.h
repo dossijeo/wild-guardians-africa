@@ -12,9 +12,9 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     auto from = cue.from, to = a.clip == "harvest" ? Step::harvest :
                                a.clip == "water" ? Step::water : workerStep(a.clip);
     if (to == Step::water && (!poses.returnReady || !a.load.field ||
-        (from != Step::walk && from != Step::rest) || cue.phase < 0 || cue.age < 0))
+        (!travelling(from) && from != Step::rest) || cue.phase < 0 || cue.age < 0))
         return normal;
-    if (to == Step::harvest && (from != Step::walk || !poses.rest || !(a.time >= 0) ||
+    if (to == Step::harvest && (!travelling(from) || !poses.rest || !(a.time >= 0) ||
                                 clip.times.size() != clip.frames || clip.times.front() != 0 || !(clip.duration > 0))) return normal;
     const float duration = stepDuration(from, to);
     if (from == Step::none || to == Step::none || to == Step::box || cue.age >= duration || a.recoveryExit ||
@@ -23,7 +23,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     if (!poses.stepReady || unsigned(from) > unsigned(Step::water) || (from == Step::box && !travelling(to)))
         return normal;
     const bool finished = from == Step::water || from == Step::harvest;
-    if (finished && to != Step::walk && to != Step::rest)
+    if (finished && !travelling(to) && to != Step::rest)
         return normal;
     const unsigned source = from == Step::water ? poses.waterIndex :
                             from == Step::harvest ? poses.harvestIndex : poses.stepIndex[unsigned(from) - 1];
@@ -62,7 +62,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     if (to == Step::water) {
         // Walk down the braking layers, then reverse the three unloaded
         // release poses. The can must never read a skeleton-only palette.
-        const float brake = from == Step::walk ? .162f : .028f;
+        const float brake = travelling(from) ? .162f : .028f;
         const float age = cue.age;
         if (age < .012f) {
             float mix = first.mix + (float(first.mix >= .5f) - first.mix) * (age / .012f);
@@ -91,7 +91,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix, true, true};
         }
         const float u = (age - brake) / (join - brake);
-        const float split = quick ? (from == Step::walk ? .56f : .73f) : .74f;
+        const float split = quick ? (travelling(from) ? .56f : .73f) : .74f;
         if (u >= split)
             return {poses.returnOffset(3), poses.offset(clip, 0, key), (u - split) / (1 - split), true, true};
         const float t = u * 3 / split;
@@ -169,15 +169,15 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     } else if (finished) {
         // Use the ordinary shoulder line before resuming the first swing.
         // Only the skeleton survives. No attachment is drawn in the new clip.
+        const float width = releaseWidth(from, to);
         if (from == Step::water) {
-            const float width = to == Step::walk ? .52f : .80f;
             if (segment(width * .29f, poses.returnOffset(3)) ||
                 segment(width * .50f, poses.returnOffset(2)) ||
                 segment(width * .71f, poses.returnOffset(1)) || segment(width, poses.rest)) {
                 result.canGrip = true;
                 return result;
             }
-        } else if (segment(to == Step::walk ? .28f : .54f, poses.rest)) {
+        } else if (segment(width, poses.rest)) {
             result.mix = CratePoses::ease(result.mix);
             return result;
         }

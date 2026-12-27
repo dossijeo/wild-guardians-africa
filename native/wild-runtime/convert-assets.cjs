@@ -1,4 +1,4 @@
-// Offline conversion of the exact, uncompressed menu GLB into WGN2 v1.
+// Offline conversion of the exact, uncompressed menu GLB into WGN2 v2.
 // Usage: node convert-assets.cjs <repository-root> <output-file>
 'use strict';
 const fs = require('node:fs');
@@ -55,14 +55,15 @@ async function main() {
   }
   const sources = [image(material.pbrMetallicRoughness.baseColorTexture.index), image(material.normalTexture.index), image(material.pbrMetallicRoughness.metallicRoughnessTexture.index), ...['sanctuary-ground-v1.webp','sanctuary-valley-v1.png','sanctuary-foreground-v1.png'].map(x=>path.join(root,'public/menu/art',x))];
   const textures = [];
+  const codec = await require('./atlas-codec.cjs').codec(root);
   for (const source of sources) {
     const {data, info} = await sharp(source).ensureAlpha().raw().toBuffer({resolveWithObject:true});
     if (info.channels !== 4 || !info.width || !info.height || info.width > 8192 || info.height > 8192 || data.length !== info.width*info.height*4) throw Error('Unsupported texture');
-    textures.push({data,width:info.width,height:info.height});
+    textures.push({data:codec.encode(data),width:info.width,height:info.height});
   }
   // LE: magic/version/counts/stride/texture-count, then six width,height,bytes triples.
   const header = Buffer.alloc(24 + textures.length*12);
-  header.write('WGN2',0,'ascii'); header.writeUInt32LE(1,4); header.writeUInt32LE(p.a.count,8); header.writeUInt32LE(ix.a.count,12); header.writeUInt32LE(32,16); header.writeUInt32LE(textures.length,20);
+  header.write('WGN2',0,'ascii'); header.writeUInt32LE(2,4); header.writeUInt32LE(p.a.count,8); header.writeUInt32LE(ix.a.count,12); header.writeUInt32LE(32,16); header.writeUInt32LE(textures.length,20);
   textures.forEach((t,i)=>{header.writeUInt32LE(t.width,24+i*12);header.writeUInt32LE(t.height,28+i*12);header.writeUInt32LE(t.data.length,32+i*12);});
   fs.mkdirSync(path.dirname(path.resolve(output)),{recursive:true});
   fs.writeFileSync(output, Buffer.concat([header,vertices,indices,...textures.map(t=>t.data)]));

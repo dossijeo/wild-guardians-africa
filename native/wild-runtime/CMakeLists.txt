@@ -50,7 +50,7 @@ add_custom_command(OUTPUT "${WILD_UI_PACKAGE}"
   DEPENDS "${WILD_UI_CONVERTER}" "${WILD_UI_LOCK}" ${WILD_UI_INPUTS} VERBATIM)
 add_custom_command(OUTPUT "${WILD_PACKAGE}"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-assets.cjs" "${WILD_ASSET_ROOT}" "${WILD_PACKAGE}"
-  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/convert-assets.cjs"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/convert-assets.cjs" atlas-codec.cjs
     "${WILD_ASSET_ROOT}/public/content/menu.json" "${WILD_ASSET_ROOT}/public${WILD_TOTEM}"
     "${WILD_ASSET_ROOT}/public/menu/art/sanctuary-ground-v1.webp"
     "${WILD_ASSET_ROOT}/public/menu/art/sanctuary-valley-v1.png"
@@ -473,6 +473,16 @@ if(BUILD_TESTING)
 endif()
 
 # Derive the isolated campaign app after all runtime features are configured.
+add_library(wild-atlas STATIC atlas-decode.cpp)
+target_link_libraries(wild-atlas PRIVATE meshoptimizer)
+target_link_libraries(wild-viewers PUBLIC wild-atlas)
+if(BUILD_TESTING)
+  foreach(reader IN ITEMS atmosphere garden magic-label world-controls hiring-instruction)
+    if(TARGET wild-${reader}-test)
+      target_link_libraries(wild-${reader}-test PRIVATE wild-atlas)
+    endif()
+  endforeach()
+endif()
 include(campaign-physics/campaign-stage.cmake)
 
 # With the embedded host, the older executable is an explicit comparison
