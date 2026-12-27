@@ -237,18 +237,22 @@ struct Screen {
     std::vector<WorldEffect> guideEffects;
     bool prepareDefense() {
         const bool site = actors.flight.has_value();
-        if (!defenseDirty && !site && guideEffects.empty())
+        const bool targeting = player && actors.actions.targeting();
+        if (!defenseDirty && !site && !targeting && guideEffects.empty())
             return true;
 #ifdef WILD_WEB_PROBE
         beamVertices = 0;
 #endif
         guideEffects.clear();
-        if (site) {
+        if (site || targeting)
             guideEffects.assign(actors.effects().begin(), actors.effects().end());
+        if (targeting)
+            actors.actions.preview(guideEffects, [this](float x, float z) { return heightAt(x, z); });
+        if (site) {
             const auto &f = *actors.flight;
             guideEffects.push_back({"tutorial", f.targetX, f.targetY, f.targetZ, .36f, f.time});
         }
-        const auto &effects = site ? guideEffects : actors.effects();
+        const auto &effects = site || targeting ? guideEffects : actors.effects();
         if (!effects.empty() || defense.count()) {
             struct Surface {
                 const Screen &screen;
@@ -784,7 +788,8 @@ EMSCRIPTEN_KEEPALIVE void wildPlacementControls(int tool, int active, int sugges
 }
 EMSCRIPTEN_KEEPALIVE const float *wildGroundPick(float x, float y, unsigned width, unsigned height) {
     if (!screen || !screen->terrainReady || width != screen->drawnWidth || height != screen->drawnHeight ||
-        x < 0 || y < 0 || x >= width || y >= height || screen->actors.tutorial.hit(x,y) != 6)
+        x < 0 || y < 0 || x >= width || y >= height ||
+        (screen->player ? screen->actors.actions.hit(x,y) : screen->actors.tutorial.hit(x,y)) != 6)
         return nullptr;
     auto &s = *screen;
     return wild::pickWorldGround(s.drawnCamera, width, height, x, y, s.pick[0], s.pick[1],
@@ -802,6 +807,13 @@ EMSCRIPTEN_KEEPALIVE void wildSaveNotice(int status) {
 }
 EMSCRIPTEN_KEEPALIVE int wildPanelOpen() {
     return screen && screen->player && screen->actors.actions.modal();
+}
+EMSCRIPTEN_KEEPALIVE int wildPanelTargeting() {
+    return screen && screen->player && screen->actors.actions.targeting();
+}
+EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
+    return screen && screen->player && std::isfinite(x) && std::isfinite(y) &&
+           screen->actors.actions.aim(x, y);
 }
 EMSCRIPTEN_KEEPALIVE const char *wildPanelInput(int id, float x, float y) {
     if (!screen || !screen->player || !std::isfinite(x) || !std::isfinite(y)) return nullptr;

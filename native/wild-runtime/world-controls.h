@@ -162,28 +162,42 @@ class WorldControls {
             return std::nullopt;
         return GuideScreenPoint{px, py};
     }
-    std::vector<WorldEffect> preview() const {
-        if (!world || !tool || modal())
-            return {};
+    // Both presenters use the current camera and the same eligible targets for aiming and picking.
+    template <class Height> void appendPreview(std::vector<WorldEffect> &out, Height heightAt) const {
+        if (!tool || modal())
+            return;
         const float u = pointerAim ? cursorX : width * .5f, v = pointerAim ? cursorY : height * .5f;
-        if (pointerAim && itemAt(u, v) >= 0)
-            return {};
+        if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
+            return;
         if (tool >= 5) {
             const auto &list = tool == 9 ? live.repairs : tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
-            const auto *selected = targetAt(u, v, list);
-            if (!selected)
-                return {};
-            return {{"aim", selected->x, selected->y, selected->z, std::max(.65f, selected->radius)}};
+            if (const auto *selected = targetAt(u, v, list))
+                out.push_back({"aim", selected->x, selected->y, selected->z, std::max(.65f, selected->radius)});
+            return;
         }
         float x, z;
-        if (!groundAt(u, v, x, z))
-            return {};
-        std::vector<WorldEffect> out{{"aim", x, world->heightAt(x, z), z, tool == 4 ? 1.95f : .65f}};
+        if (!wild::pickWorldGround(camera, width, height, u, v, x, z, heightAt))
+            return;
+        const float endY = heightAt(x, z);
+        out.push_back({"aim", x, endY, z, tool == 4 ? 1.95f : .65f});
         if (tool == 3 && wallStarted)
-            out.push_back({"wall", startX, world->heightAt(startX, startZ), startZ, 1, 0, 1, x,
-                           world->heightAt(x, z), z});
+            out.push_back({"wall", startX, heightAt(startX, startZ), startZ, 1, 0, 1, x, endY, z});
+    }
+    std::vector<WorldEffect> preview() const {
+        std::vector<WorldEffect> out;
+        if (world)
+            appendPreview(out, [this](float x, float z) { return world->heightAt(x, z); });
         return out;
     }
+    bool sessionAim(float x, float y) {
+        if (!tool || modal() || (pointerAim && cursorX == x && cursorY == y))
+            return false;
+        pointerAim = true;
+        cursorX = x;
+        cursorY = y;
+        return true;
+    }
+    bool targeting() const { return tool && !modal(); }
     float playbackLeft() const {
         const float side=std::min(100.f,(width-178.f)*.5f);
         const int extras=int(live.extra)+int(width-56-header().energyX()<180);

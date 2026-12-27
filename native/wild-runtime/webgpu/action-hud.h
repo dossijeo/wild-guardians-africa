@@ -48,6 +48,12 @@ class ActionHud {
         controls = WorldControls{};
         drawn = false;
     }
+    bool targeting() const { return drawn && controls.targeting(); }
+    bool aim(float x, float y) { return drawn && controls.sessionAim(x, y); }
+    template <class Height> void preview(std::vector<WorldEffect> &out, Height heightAt) const {
+        if (targeting())
+            controls.appendPreview(out, heightAt);
+    }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void extraAccepted() { controls.extraAccepted(); }
@@ -100,6 +106,9 @@ class ActionHud {
                                    [&](float px, float pz) { return host.heightAt(px, pz); });
         });
         auto &c = controls;
+        // A new aim replaces the previous cast's rejection, even while the clock is paused.
+        if (c.targeting() && c.action.empty())
+            c.live.message.clear();
         if (c.back)
             return "{\"action\":\"back\"}";
         if (c.action.empty())
@@ -118,7 +127,8 @@ class ActionHud {
             out["startZ"] = c.startZ;
             out["material"] = c.material;
         }
-        if (!c.targetId.empty())
+        if (c.action == "attack" || c.action == "growth" || c.action == "multiply" ||
+            c.action == "bless" || c.action == "repair")
             out["targetId"] = c.targetId;
         command = out.dump();
         return command.c_str();

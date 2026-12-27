@@ -526,6 +526,106 @@ async function eraseSaved(id) {
     await window.presentation.finish();
   }finally{menu.close();store.close();}
 }
+// Restore an actual night under a new storage key. Only clicks may select spells or targets.
+async function nightControls() {
+  const {campaignStore}=await import('./campaign-store.mjs');
+  const store=campaignStore(), {hud}=window.presentation;
+  const snapshot=await (await fetch('/raid-motion.json')).json();
+  snapshot.slotId=crypto.randomUUID();
+  const slot=await store.save(JSON.stringify(snapshot));
+  let failure, latest, last, session;
+  const repaint=async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(failure)throw failure;
+  };
+  const wait=async condition=>{
+    const limit=performance.now()+8000;
+    do{
+      await repaint();
+      if(condition())return;
+    }while(performance.now()<limit);
+    throw Error('Night input timeout '+JSON.stringify([last,latest?.note]));
+  };
+  const click=async(x,y)=>{await window.tutorialKeys({x,y});await repaint();};
+  const item=async id=>{
+    for(let y=15;y<710;y+=16)for(let x=15;x<1270;x+=16){
+      if(hud.guideHit(x,y)===id){await click(x,y);return;}
+    }
+    throw Error('Missing night control '+id+' '+JSON.stringify([latest.energy,latest.defense.enabled,latest.note]));
+  };
+  const aim=async(x,y)=>{
+    await window.aimAt({x,y});
+    await repaint();
+  };
+  try {
+    session=window.openCampaign({
+      store,slotId:slot.id,width:1280,height:720,
+      back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
+      onState(s,command){latest=s;last=command;}
+    });
+    const first=await session.ready;
+    if(!first.raid || !first.defense.enabled[3] || !first.defense.enabled[0])
+      throw Error('Expected attack and shield during a raid');
+    await window.tutorialKeys(['p']);
+    await wait(()=>session.playback.paused && !session.playback.busy);
+    await hud.settleActors();
+    await repaint();
+    const before=session.count, elapsed=latest.elapsed;
+    await item(22);
+    const focus=latest.defense.beasts.find(row=>row[4]);
+    if(!focus)throw Error('No eligible threat');
+    const canBless=latest.defense.canBless;
+    await item(23);
+    if(hud.targeting()!==!!(canBless && latest.defense.blessings.length))
+      throw Error('Unexpected blessing availability');
+    if(hud.targeting())await item(19);
+    await item(21);
+    await item(113);
+    await aim(115,100);
+    const base=hud.defenseVertices();
+    await aim(640,345);
+    const ring=hud.defenseVertices()-base;
+    if(ring<=0 || session.count!==before)throw Error('Attack preview '+JSON.stringify([ring,base,focus]));
+    if(window.captureGround)await window.captureGround('aim-attack');
+    await click(640,345);
+    await wait(()=>!session.playback.busy);
+    if(session.count!==before+1 || last?.action!=='attack' || last.targetId!==focus[0] || latest.note)
+      throw Error('Attack miss '+JSON.stringify([last,latest.note,focus]));
+    await item(21);
+    await item(110);
+    await aim(640,360);
+    const picked=hud.groundPick(640,360,1280,720);
+    if(!picked || Math.hypot(picked.x-focus[1],picked.z-focus[2])>.25)
+      throw Error('Threat focus '+JSON.stringify([picked,focus]));
+    // The focused animal occupies this spot. A refused cast must leave the shield available.
+    await click(640,360);
+    await wait(()=>!session.playback.busy);
+    if(session.count!==before+2 || last?.action!=='shield' || 'targetId' in last || !latest.note ||
+       latest.defense.effects.some(e=>e[0]==='shield') || !latest.defense.enabled[0])
+      throw Error('Overlapping shield '+JSON.stringify([last,latest.note]));
+    await item(21);
+    await item(110);
+    await aim(680,317);
+    const crop=hud.groundPick(680,317,1280,720);
+    if(!crop || !latest.defense.crops.some(p=>Math.hypot(p[1]-crop.x,p[2]-crop.z)<.65))
+      throw Error('Expected crop under cursor '+JSON.stringify(crop));
+    if(window.captureGround)await window.captureGround('aim-shield');
+    await click(680,317);
+    await wait(()=>!session.playback.busy);
+    if(session.count!==before+3 || last?.action!=='shield' || 'targetId' in last || latest.note ||
+       !latest.defense.effects.some(e=>e[0]==='shield'&&Math.hypot(e[1]-crop.x,e[2]-crop.z)<.01))
+      throw Error('Shield miss '+JSON.stringify([last,latest.note,latest.defense.effects]));
+    if(!session.playback.paused || latest.elapsed!==elapsed || hud.targeting())
+      throw Error('Night command changed pause or kept the tool');
+    session.close();
+    const draws=await window.presentation.finish();
+    return {day:first.day,target:focus[0],ring,canBless,draws};
+  }finally{
+    session?.close();
+    await store.erase(slot.id);
+    store.close();
+  }
+}
 async function night() {
   const {hud, check} = window.presentation;
   const snapshot = await (await fetch('/raid-motion.json')).text();
@@ -912,7 +1012,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -957,6 +1057,7 @@ async function run() {
         ]);
         await picker.setFiles({name:'campaign.json',mimeType:'application/json',buffer:Buffer.from(text)});
       });
+      await page.exposeFunction('aimAt', async point=>page.locator('#wild').hover({position:point}));
       await page.exposeFunction('tutorialKeys', async keys=>{
         if (!Array.isArray(keys)) return page.locator('#wild').click({position:keys});
         for(const key of keys) await page.keyboard.press(key);
@@ -965,6 +1066,10 @@ async function run() {
         await page.waitForFunction(asset=>performance.getEntriesByType('resource').some(
           r=>r.name.endsWith('/'+asset+'.rgba')&&r.responseEnd>0),name,{timeout:5000});
       });
+      console.log('nightControls',await page.evaluate(nightControls));
+      await page.reload();
+      const afterNight=await page.waitForSelector('output[data-status]');
+      if(await afterNight.getAttribute('data-status')!=='pass') throw Error(await afterNight.textContent());
       const random=await page.evaluate(selectSite,{en:true,random:true});
       await page.evaluate(startRandom,random);
       console.log('Random desert campaign started');

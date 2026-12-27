@@ -200,6 +200,10 @@ En contratación, los botones de las cuatro tarjetas permiten sumar y restar con
 
 ## Panel de partida
 
+El puntero y el primer contacto táctil actualizan la mira con la cámara y la superficie que usa Windows. La vista previa se dibuja en el pase de efectos de WebGPU. Apuntar no envía órdenes. Al escoger una herramienta nueva se retira el rechazo anterior para poder leer la instrucción vigente. Las órdenes por coordenadas, incluido Escudo, no arrastran el identificador de un objetivo anterior.
+
+El recorrido nocturno de `verify.cjs` guarda una copia de la incursión en IndexedDB con un UUID nuevo. Comprueba en pausa el foco de amenaza, el aro de Ataque y la elección de la bestia. Un Escudo que solapa al animal debe rechazarse sin agotar el hechizo. El segundo intento protege un cultivo cercano. El guardado del día 8 solo comprueba Despertar bloqueado porque su progreso es cero.
+
 El navegador utiliza WorldControls para el menú, las tarjetas, los objetivos y la confirmación de salida. HudActions sitúa la columna y el medidor en las dos plataformas. El tutorial atenúa los controles bloqueados y reserva la pulsación para la herramienta indicada. La contratación inicial conserva su propio panel. Durante la partida libre se usan los permisos, la energía y los objetivos de la última publicación del Worker. La autoridad vuelve a validar cada orden.
 
 Conecta tutorialInput(canvas, hud, send, playback, {back, save}) al iniciar la sesión. El anfitrión debe proporcionar back para cerrar la partida y volver a su menú tras la confirmación. La función opcional save recibe el JSON del punto de control y tiene prioridad sobre store. Si se omiten ambos, el navegador solicita una descarga. El banco de prueba usa IndexedDB y pasa únicamente el identificador de la ranura a la siguiente página. Escape cancela la herramienta o el panel actual, y abre Menú si no hay ninguno. B, C, M y H abren construcción, cultivo, magias y contratación adicional cuando estén disponibles.

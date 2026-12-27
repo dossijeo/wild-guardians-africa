@@ -185,6 +185,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (closed || pending || (e.button !== 0 && e.button !== 2)) return;
     const kind = hit(e);
     const terrain = canMove() && (kind === 6 || !kind);
+    if (kind === 6 && !held) aim(e);
     if (held) {
       if (!terrain || !held.terrain || !held.touch || e.pointerType !== 'touch' ||
           held.second || e.pointerId === held.pointer) return;
@@ -202,7 +203,17 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     }
     e.preventDefault();
   }
+  function aim(e) {
+    if (closed || pending || !playback?.active || !hud.targeting?.()) return;
+    const r = canvas.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0)
+      hud.aim((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
+  }
+  function leave() {
+    if (!closed && hud.targeting?.()) hud.aim(-1, -1);
+  }
   function move(e) {
+    if (!held && e.pointerType !== 'touch') aim(e);
     if (!held?.terrain || !canMove()) return;
     const primary = held.pointer === e.pointerId;
     if (!primary && held.second?.pointer !== e.pointerId) return;
@@ -257,6 +268,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerleave', leave);
   canvas.addEventListener('wheel', wheel, {passive: false});
   canvas.addEventListener('contextmenu', context);
   canvas.addEventListener('pointercancel', cancel);
@@ -292,6 +304,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerleave', leave);
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('contextmenu', context);
       if (canvas.style && hud.camera) canvas.style.touchAction = previousTouch;

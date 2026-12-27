@@ -204,6 +204,10 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       module._wildPlayer(+enabled, +paused, speed);
       refresh();
     },
+    targeting: () => !closed && !!module._wildPanelTargeting(),
+    aim(x, y) {
+      if (!closed && module._wildPanelAim(x, y)) refresh();
+    },
     panelOpen: () => !closed && !!module._wildPanelOpen(),
     panelInput(id, x = 0, y = 0) {
       if (closed) return;
