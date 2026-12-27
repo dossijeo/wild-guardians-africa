@@ -4,14 +4,15 @@
 #include "worker-lashes.h"
 #include "worker-ears.h"
 #include "older-rest.h"
-#include "worker-grip.h"
+#include "worker-load.h"
 #include "worker-stride.h"
 #include "older-lids.h"
 
 namespace wild::actors {
 // Scratch owns the corrected slices until the upload has consumed them.
 struct Preparation {
-    std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette, stridePalette;
+    std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette, stridePalette, freeHandPalette;
+    wild::acting::CratePoses poses;
     wild::acting::LashChart lashes;
     std::vector<uint8_t> earUV, bootWeights;
     std::vector<bool> color, normal;
@@ -37,7 +38,9 @@ struct Preparation {
             wild::acting::closeWorkerIdle(data, source, idlePalette);
 
         wild::acting::stride::prepare(model, data, source, stridePalette);
-        wild::acting::grip::prepare(model, data, source, gripPalette);
+        wild::acting::grip::freeHands(model, data, source, freeHandPalette);
+        if (wild::acting::grip::prepare(model, data, source, gripPalette))
+            poses.build(model, data, source, stridePalette);
         // The WGA uses scalar roughness and no metal map on these two surfaces.
         // Reuse that linear slot, with unit roughness restored in the pixel shader.
 

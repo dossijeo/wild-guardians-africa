@@ -2,6 +2,7 @@
 #include "actor-catalog.h"
 #include "../guardian-summon.h"
 #include "../world-frame.h"
+#include "../village-acting.h"
 #include "../defense-view.h"
 #include "../motion/live-hit.h"
 #include "../motion/live-animal.h"
@@ -33,7 +34,8 @@ struct ActorView {
     // Validated exits from this publication only; never carried into the next frame.
     std::vector<wild::campaign::ExitView> exits;
     template <class Height>
-    bool build(const nlohmann::json &state, const std::vector<uint8_t> &binary, Height heightAt) {
+    bool build(const nlohmann::json &state, const std::vector<uint8_t> &binary, Height heightAt,
+               bool previousDrawn = false) {
         try {
             if (!state.is_object() || !state.contains("actors") || !state.contains("elapsed") ||
                 !state.at("elapsed").is_number())
@@ -180,6 +182,16 @@ struct ActorView {
                     next.push_back(std::move(actor));
                     nextEffects.push_back(std::move(cast));
                 }
+            }
+            // The browser coalesces updates before rendering. Bridge two displayed
+            // publications only, never two worker messages waiting for a frame.
+            const double span = elapsed - this->elapsed;
+            const auto hud = state.find("hud");
+            if (previousDrawn && span >= 0 && span <= .25 && sessionId == session &&
+                !state.value("hiring", false) && !state.value("reducedMotion", false) &&
+                hud != state.end() && hud->is_object() && !hud->value("raid", true)) {
+                for (auto &row : next)
+                    acting::projectWorkerTransition(row, actors, float(span));
             }
             effects.swap(nextEffects);
             actors.swap(next);

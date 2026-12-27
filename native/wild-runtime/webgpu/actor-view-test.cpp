@@ -35,6 +35,32 @@ int main(int argc, char **argv) {
     try {
         wild::webgpu::ActorView v;
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
+        {
+            wild::webgpu::ActorView frames;
+            J frame = {{"elapsed", 1.}, {"hud", {{"raid", false}}},
+                       {"actors", J::array({J::array({"worker-1", "youngMale", "idle", 1, 2, 0, 0})})}};
+            auto update = [&](const char *clip, double time, bool drawn = true) -> const WorldActor & {
+                frame["actors"][0][2] = clip;
+                frame["actors"][0][6] = time;
+                frame["elapsed"] = frame["elapsed"].get<double>() + .05;
+                check(frames.build(frame, {}, height, drawn), "worker publication");
+                return frames.actors.at(0);
+            };
+            using Step = WorldActor::Step;
+            check(update("idle", 0).step.from == Step::none, "invented worker history");
+            check(update("walk", .075).step.from == Step::rest, "missing walk start");
+            check(update("run", .05, false).step.from == Step::none, "unseen walk used");
+            frame["reducedMotion"] = true;
+            check(update("walk", .15).step.from == Step::none, "reduced motion ignored");
+            frame["reducedMotion"] = false;
+            frame["hud"]["raid"] = true;
+            check(update("idle", 0).step.from == Step::none, "raid transition");
+            frame["hud"]["raid"] = false;
+            update("harvest", .1);
+            check(update("harvest", .37).load.pickup, "missed crate cadence");
+            frame["hiring"] = true;
+            check(!update("harvest", .64).load.pickup, "hiring kept pickup");
+        }
         J state = {
             {"elapsed", 10.},
             {"actors", J::array({J::array({"worker-1", "youngMale", "idle", 1, 2, 0, 0}),

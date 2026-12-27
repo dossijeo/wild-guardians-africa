@@ -2,6 +2,7 @@
 // simulation never waits for a fetch or for this presenter's WASM instance.
 export function actorStream(
     module, refresh, request = fetch, motionBase = new URL('./engine/motion-packs/', import.meta.url)) {
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const cancel = new AbortController(), encoder = new TextEncoder();
   const maxBytes = 96 * 1024 * 1024;
   let latest, active, failure, closed = false, started = false, bytes = 0, models = 0, motionBytes = 0, faceBytes = 0;
@@ -193,6 +194,7 @@ export function actorStream(
       }
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
       const state = {actors, elapsed, impactOwners, effects: defense?.effects, gesture};
+      if (reduced?.matches) state.reducedMotion = true;
       if (typeof center === 'boolean' && Number.isInteger(energy) && defense) {
         const {effects, ...permissions} = defense;
         state.hud = {center, energy, extra, raid, workers, wages, note,

@@ -262,6 +262,7 @@ struct ActorGpu {
     SDL_GPUDevice *gpu;
     Uint64 lastSeen = 0;
     ActorPackage data;
+    wild::acting::CratePoses poses;
     SDL_GPUBuffer *vertices = nullptr, *indices = nullptr, *matrices = nullptr;
     std::vector<ActorGpuImage> images;
     int lashSkin = -1, lashLids = -1;
@@ -1836,6 +1837,7 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 #endif
     wild::actors::Preparation prepared;
     prepared.prepare(model, data, source);
+    asset->poses = prepared.poses;
     asset->lashSkin = prepared.lashSkin;
     asset->lashLids = prepared.lashLids;
     const auto &color = prepared.color, &normal = prepared.normal;
@@ -2488,7 +2490,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
             auto &asset = *actorAssets.at(entity.model);
             const bool live = entity.motionId || !entity.bones.empty();
             wild::actors::Sample sample;
-            if (!wild::actors::sample(asset.data, entity, sample))
+            if (!wild::actors::sample(asset.data, entity, sample, portrait ? nullptr : &asset.poses))
                 continue;
             SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK

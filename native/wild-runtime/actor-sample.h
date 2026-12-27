@@ -2,6 +2,7 @@
 #include "actor-assets.h"
 #include "actor-uniform.h"
 #include "world-frame.h"
+#include "worker-step.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -66,11 +67,12 @@ struct Sample {
     const ActorPackage *asset = nullptr;
     const WorldActor *actor = nullptr;
     const ActorClip *clip = nullptr;
-    Uint32 a = 0, b = 0, lo = 0, hi = 0, stride = 0;
+    Uint32 lowerA = 0, lowerB = 0, upperA = 0, upperB = 0;
     float fraction = 0, layer = 0;
     bool person = false;
 };
-inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out) {
+inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out,
+                   const wild::acting::CratePoses *prepared = nullptr) {
     if (asset.clips.empty() || !std::isfinite(entity.time) || entity.time < 0 ||
         !std::isfinite(entity.recoveryExit) || entity.recoveryExit < 0 || entity.recoveryExit > 1)
         return false;
@@ -101,17 +103,26 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (stride > UINT32_MAX ||
         std::uint64_t(clip->baseFloat4) + (std::uint64_t(hi) * clip->frames + b) * stride > UINT32_MAX)
         return false;
-    out = {&asset,
-           &entity,
-           clip,
-           Uint32(a),
-           Uint32(b),
-           lo,
-           hi,
-           Uint32(stride),
-           float(std::clamp((time - clip->times[a]) / span, 0., 1.)),
-           layer - float(lo),
-           person};
+    // Resolve the matrix rows once per actor, before drawing any meshes.
+    // The final walk layer aliases a single rest pose after packing the transitions.
+    using Poses = wild::acting::CratePoses;
+    static constexpr Poses plain{};
+    const auto &poses = prepared ? *prepared : plain;
+    Poses::Sample rows{poses.offset(*clip, lo, Uint32(a)), poses.offset(*clip, lo, Uint32(b)),
+                       float(std::clamp((time - clip->times[a]) / span, 0., 1.))};
+    if (poses.rest && person && !live && !entity.recoveryExit) {
+        const auto &cue = entity.step;
+        if (unsigned(cue.from) > unsigned(WorldActor::Step::box))
+            return false;
+        for (float v : {cue.age, cue.phase, cue.target, cue.planted, entity.load.rise,
+                        entity.load.planted, entity.load.release, entity.load.lastPhase})
+            if (!std::isfinite(v)) return false;
+        rows = poses.select(entity, rows);
+        if (cue.from != WorldActor::Step::none)
+            rows = wild::acting::stepSample(entity, asset, *clip, poses, rows);
+    }
+    out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
+           poses.offset(*clip, hi, Uint32(b)), rows.mix, layer - float(lo), person};
     return true;
 }
 // The sample borrows both inputs. Live palettes use the same material and bind transform.
@@ -166,8 +177,8 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     pose.timing[0] = entity.yaw;
     pose.timing[1] = s.fraction;
     pose.timing[2] = s.layer;
-    pose.offsets[0] = clip.baseFloat4 + (s.lo * clip.frames + s.a) * s.stride;
-    pose.offsets[1] = clip.baseFloat4 + (s.lo * clip.frames + s.b) * s.stride;
+    pose.offsets[0] = s.lowerA;
+    pose.offsets[1] = s.lowerB;
     pose.offsets[2] = mesh.rigged ? 0 : 1;
     pose.offsets[3] = attachment;
     const float spanY = asset.eyeY - asset.mouthY;
@@ -193,8 +204,8 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
         pose.offsets[3] = mesh.blinkOffset;
         pose.timing[3] = -std::min(1.f, entity.blink);
     }
-    pose.offsets2[0] = clip.baseFloat4 + (s.hi * clip.frames + s.a) * s.stride;
-    pose.offsets2[1] = clip.baseFloat4 + (s.hi * clip.frames + s.b) * s.stride;
+    pose.offsets2[0] = s.upperA;
+    pose.offsets2[1] = s.upperB;
     const auto &mat = asset.materials[mesh.material];
     Material material{};
     std::copy(mat.color.begin(), mat.color.end(), material.color);

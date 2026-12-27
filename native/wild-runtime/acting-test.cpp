@@ -8,7 +8,8 @@
 #include "worker-ears.h"
 #include "worker-stride.h"
 #include "older-rest.h"
-#include "worker-grip.h"
+#include "worker-step.h"
+#include "actor-sample.h"
 #include "older-lids.h"
 #include <chrono>
 #include <cstring>
@@ -280,6 +281,170 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},18.16) && close(),"watch survived disabled acting");
     draw.clear();bank.shutdown();
 }
+static void stepTest(const ActorPackage &data, const CratePoses &poses) {
+    check(poses.stepReady,"Missing gait anchors");
+    WorldActor a;
+    const char *names[] = {"idle","walk","run","alert","carry"};
+    for (unsigned from = 0; from < 5; ++from) {
+        const auto &src = data.clips[poses.stepIndex[from]];
+        for (unsigned to = 0; to < 4; ++to) {
+            if (from==to || (from==4 && (to==0 || to==3))) continue;
+            const auto &dst = data.clips[poses.stepIndex[to]];
+            a.clip = names[to];
+            a.time = 0;
+            a.step = {workerStep(names[from]),0,0,0,0};
+            const CratePoses::Sample normal{poses.offset(dst,0,0),poses.offset(dst,0,1),0};
+            auto at = [&](float t) {
+                a.step.age = t;
+                return stepSample(a,data,dst,poses,normal);
+            };
+            auto start = at(0);
+            check(start.a==src.baseFloat4 && start.mix==0,"Start changed last pose");
+            const auto end = stepDuration(a.step.from,workerStep(a.clip));
+            for (float t=.001f; t<end; t+=.003f) {
+                const auto s=at(t);
+                check(s.mix>=0 && s.mix<=1,"Invalid step blend");
+                for (auto off : {s.a,s.b}) {
+                    bool inside=false;
+                    for (auto index : poses.stepIndex) {
+                        auto &c=data.clips[index];
+                        const auto stride=unsigned(c.bones.size()+c.attachments.size())*4;
+                        if (off>=c.baseFloat4 && off+112<=c.baseFloat4+c.frames*c.layers*stride)
+                            inside=true;
+                    }
+                    check(inside,"Step escaped skeletal palette");
+                }
+            }
+            if (from==2 && to==1) {
+                for (unsigned frame : {0u, 6u, 16u}) {
+                    a.step.phase = float(src.times[frame]);
+                    const auto mid = at(.012f + .5f*(end-.035f-.012f));
+                    const auto expected = poses.passingOffset(frame!=6);
+                    check((mid.a==expected && mid.mix<.0001f) ||
+                          (mid.b==expected && mid.mix>.9999f), "Missed free foot during braking");
+                }
+            }
+            const auto finalPose=at(end);
+            check(finalPose.a==normal.a && finalPose.b==normal.b && finalPose.mix==normal.mix,
+                  "Step missed the live sample");
+            a.recoveryExit=.5f;
+            check(at(0).a==normal.a,"Step overwrote recovery");
+            a.recoveryExit=0;
+        }
+    }
+}
+static void loadTest(const ActorPackage &data, ActorUpload &source, const std::string &model) {
+    auto original = source.matrices.slices;
+    auto bytes = source.matrices.bytes;
+    CratePoses poses;
+    std::vector<float> rows;
+    check(poses.build(model, data, source, rows), "Worker load poses missing");
+    stepTest(data, poses);
+    check(bytes == source.matrices.bytes, "Load palette grew");
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        auto &clip = data.clips[i];
+        if (clip.name != "Walk_Skip") {
+            check(original[i].data == source.matrices.slices[i].data, "Load changed another clip");
+            continue;
+        }
+        check(rows.size() * 4 == original[i].length, "Load stream changed size");
+        for (unsigned layer = 0; layer < 5; ++layer)
+            for (unsigned frame = 0; frame < 88; ++frame) {
+                auto offset = poses.offset(clip, layer, frame) - clip.baseFloat4;
+                check(!std::memcmp(rows.data() + offset * 4,
+                                   original[i].data + (layer * 88 + frame) * 28 * 64, 28 * 64),
+                      "Load changed walk or recovery");
+            }
+        for (bool left : {false,true}) {
+            auto offset = poses.passingOffset(left) - clip.baseFloat4;
+            const auto *mid = rows.data() + 4*offset;
+            const auto *walk = rows.data() + (2*88 + (left ? 24 : 4))*28*16;
+            check(!std::memcmp(mid+18*16,walk+18*16,10*64), "Changed passing leg geometry");
+            for (const auto &fit : grip::fits) {
+                if (fit.model != model) continue;
+                for (unsigned arm : {9u,14u}) {
+                    auto p = arm==9 ? fit.left.shoulder : fit.right.shoulder;
+                    auto gap = grip::point(mid+arm*16,p) - grip::point(walk+arm*16,p);
+                    check(grip::dot(gap,gap)<1e-10f, "Arm detached during braking");
+                }
+            }
+        }
+        auto first = rows.data() + 353 * 28 * 16;
+        auto carry = first + 25 * 28 * 16;
+        for (const auto &fit : grip::fits) if (fit.model == model) {
+            for (int side : {0, 1}) {
+                const auto &arm = side ? fit.right : fit.left;
+                auto gap = [&](const float *row) {
+                    const auto *p = row + (side ? 14 : 9) * 16;
+                    auto delta = grip::point(p + 16, arm.wrist) - grip::point(p + 32, arm.wrist);
+                    return grip::dot(delta, delta);
+                };
+                for (unsigned k = 0; k <= CratePoses::reachSteps; k++) {
+                    const auto *row = first + k * 28 * 16;
+                    check(gap(row) < (k < 18 ? .015f * .015f : 1e-10f), "Wrist detached on pickup");
+                }
+                const auto *drop = carry + (CratePoses::riseSteps + 1) * 37 * 16;
+                for (unsigned k = 0; k <= CratePoses::releaseSteps; k++)
+                    check(gap(drop + k * 28 * 16) < .005f * .005f, "Wrist detached on release");
+            }
+        }
+        check(!std::memcmp(first + 24 * 28 * 16, carry, 28 * 64), "Pickup handoff mismatch");
+        check(!std::memcmp(carry + 8 * 37 * 16, carry + 9 * 37 * 16, 28 * 64), "Release handoff mismatch");
+        for (unsigned k = 0; k < 9; ++k) {
+            const auto pose = carry + k * 37 * 16;
+            for (int j = 29; j < 37; ++j)
+                check(!std::memcmp(pose + 28 * 16, pose + j * 16, 64), "Split crate");
+            for (auto &fit : grip::fits)
+                if (fit.model == model)
+                    for (int side : {0, 1}) {
+                        const auto &arm = side ? fit.right : fit.left;
+                        auto p = pose + (side ? 14 : 9) * 16;
+                        auto wrist = grip::point(p + 16, arm.wrist);
+                        auto delta = wrist - grip::point(pose + 28 * 16, arm.target);
+                        auto x = grip::point(p, arm.elbow) - grip::point(p, arm.shoulder);
+                        auto y = wrist - grip::point(p + 16, arm.elbow);
+                        check(grip::dot(delta, delta) < 1e-10f && x.y < -.09f && y.z > .075f &&
+                                  x.z * y.y - x.y * y.z > .01f,
+                              "Lost support or inverted elbow");
+                    }
+        }
+        for (float v : rows)
+            check(std::isfinite(v), "Invalid load palette");
+    }
+    // The live path reuses the stride allocation. Both renderers must sample
+    // the preserved rest row even when the upper layer is only partially mixed.
+    source.matrices.slices = original;
+    std::vector<float> strideRows;
+    check(stride::prepare(model, data, source, strideRows), "No stride allocation");
+    const auto *prior = strideRows.data();
+    CratePoses shared;
+    check(shared.build(model, data, source, strideRows) && prior == strideRows.data() &&
+              shared.rest == poses.rest && shared.stepReady, "Shared stride packing failed");
+    WorldActor worker{};
+    worker.model = model;
+    worker.clip = "walk";
+    worker.time = 1.7f;
+    wild::actors::Sample sample{};
+    for (float recovery : {.87f, 1.f}) {
+        worker.recoveryExit = recovery;
+        check(wild::actors::sample(data, worker, sample, &shared) &&
+                  sample.upperA == shared.rest && sample.upperB == shared.rest &&
+                  (recovery < 1.f || (sample.lowerA == shared.rest && sample.lowerB == shared.rest)),
+              "Packed transition leaked into recovery");
+    }
+    worker.recoveryExit = 0;
+    worker.clip = "carry";
+    worker.load.planted = 1;
+    worker.load.rise = 0;
+    check(wild::actors::sample(data, worker, sample, &shared) &&
+              sample.lowerA == shared.rise && sample.fraction == 0, "Pickup row not selected");
+    // A future asset with real recovery motion must keep the original palette.
+    CratePoses changed;
+    std::vector<float> scratch;
+    check(!changed.build(model, data, source, scratch) && !changed.rest && scratch.empty(),
+          "Reused nonconstant recovery data");
+    source.matrices.slices = original;
+}
 static void gripTest(const ActorPackage &data, ActorUpload &source, const std::string &model) {
     const auto original = source.matrices.slices;
     const auto bytes = source.matrices.bytes;
@@ -345,6 +510,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 }
         }
     }
+    loadTest(data, source, model);
     std::vector<float> retry;
     check(!grip::prepare(model, data, source, retry), "Grip applied twice");
     source.matrices.slices = original;
@@ -458,6 +624,39 @@ static void idleLoop(const fs::path &path) {
         check(wild::acting::olderRest(data, source, rest, false, path.stem() == "olderFemale"),
               "Older worker relaxed arms");
     strideTest(data, source, path.stem().string());
+    {
+        ActorUpload trial;
+        trial.matrices = source.matrices;
+        std::vector<float> hands;
+        grip::freeHands(path.stem().string(), data, trial, hands);
+        check(hands.size() == (123 + 108 + 97) * 28 * 16 &&
+              trial.matrices.bytes == source.matrices.bytes, "Unexpected free-hand layout");
+        for (size_t i = 0; i < data.clips.size(); ++i) {
+            const auto &clip = data.clips[i];
+            const auto *old = source.matrices.slices[i].data;
+            const auto *now = trial.matrices.slices[i].data;
+            if (clip.name != "Alert" && clip.name != "Fall" && clip.name != "Worker_GetUp") {
+                check(now == old, "Free hand changed another action");
+                continue;
+            }
+            for (unsigned k = 0; k < clip.frames; ++k) {
+                for (int j = 0; j < 28; ++j) {
+                    const auto *p = now + (k * 28 + j) * 64;
+                    const auto *q = old + (k * 28 + j) * 64;
+                    if (j == 12 || j == 17) {
+                        check(!std::memcmp(p, q, 48) && !std::memcmp(p + 48, p - 16, 12) &&
+                              !std::memcmp(p + 60, q + 60, 4), "Detached free finger or changed rotation");
+                    } else {
+                        check(!std::memcmp(p, q, 64), "Free hand moved a parent");
+                    }
+                }
+            }
+        }
+        trial.matrices = source.matrices;
+        hands.clear();
+        grip::freeHands("guardian", data, trial, hands);
+        check(hands.empty(), "Free hand touched guardian");
+    }
     const auto original = source.matrices.slices;
     const auto bytes = source.matrices.bytes;
     check(wild::acting::closeWorkerIdle(data, source, closed), "Missing idle loop correction");

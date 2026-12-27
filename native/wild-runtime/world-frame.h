@@ -34,6 +34,18 @@ struct WorldActor {
     enum class Stance : uint8_t { none, enter, pause, leave };
     Stance stance = Stance::none; // Render cue from a confirmed, non-physical animal row.
     bool castActing = false; // Confirmed summoned Guardian, independent of the speaking guide.
+    // Presentation only. Never feed into work clocks, movement or ownership.
+    struct LoadCue {
+        bool pickup = false, carry = false;
+        float planted = 0, rise = 1;
+        float release = 0, lastPhase = 0;
+    } load{};
+    // Keep visual phase selection independent of the authoritative clocks.
+    enum class Step : uint8_t { none, rest, walk, run, watch, box };
+    struct StepCue {
+        Step from = Step::none;
+        float phase = 0, target = 0, age = 0, planted = 0;
+    } step{};
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }
     float energy() const { return ((temperament >> 16) & 255) / 255.f; }

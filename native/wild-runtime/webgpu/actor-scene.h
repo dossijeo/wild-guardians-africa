@@ -18,6 +18,7 @@ namespace wild::webgpu {
 class ActorScene {
     struct Model {
         ActorPackage package;
+        wild::acting::CratePoses poses;
         int lashSkin = -1, lashLids = -1;
     };
     static constexpr size_t capacity = std::size(actorNames);
@@ -131,7 +132,7 @@ class ActorScene {
             const auto &actor = *row;
             const auto &m = *models_[id];
             wild::actors::Sample sample{};
-            if (!wild::actors::sample(m.package, actor, sample)) {
+            if (!wild::actors::sample(m.package, actor, sample, &m.poses)) {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
                 return false;
             }
@@ -247,11 +248,11 @@ class ActorScene {
         binary_.resize(n);
         return binary_.data();
     }
-    template <class Height> bool publish(const uint8_t *src, size_t size, unsigned bytes, Height height) {
+    template <class Height> bool publish(const uint8_t *src, size_t size, unsigned bytes, Height height, int speed) {
         if (bytes != binary_.size())
             return false;
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
-        const bool ok = state.is_object() && view_.build(state, binary_, height);
+        const bool ok = state.is_object() && view_.build(state, binary_, height, !dirty_ && speed < 5);
         binary_.clear();
         if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
@@ -287,6 +288,7 @@ class ActorScene {
             return false;
         wild::actors::Preparation prepared;
         prepared.prepare(key, model->package, upload);
+        model->poses = prepared.poses;
         model->lashSkin = prepared.lashSkin;
         model->lashLids = prepared.lashLids;
         if (id == guardianId) {

@@ -1,6 +1,7 @@
 #pragma once
 #include "acting-beat.h"
 #include "world-frame.h"
+#include <string_view>
 
 namespace wild::acting {
 inline bool worker(const WorldActor &p) noexcept {
@@ -25,6 +26,114 @@ inline float wrapWorkerTime(const WorldActor &prev, const WorldActor &next,
         return next.time;
     const float t = prev.time + blend*step;
     return t < duration ? t : t-duration;
+}
+
+using Step = WorldActor::Step;
+inline Step workerStep(std::string_view clip) noexcept {
+    if (clip == "walk") return Step::walk;
+    if (clip == "run") return Step::run;
+    if (clip == "idle") return Step::rest;
+    if (clip == "alert") return Step::watch;
+    if (clip == "carry") return Step::box;
+    return Step::none;
+}
+inline bool travelling(Step k) noexcept { return k == Step::walk || k == Step::run; }
+inline float stepDuration(Step from, Step to) noexcept {
+    if (from == Step::box) return .30f;
+    if (from == Step::watch || to == Step::watch) return .21f;
+    if (travelling(from) && travelling(to)) return .21f;
+    return to == Step::run ? .14f : .17f;
+}
+// Resume the same grip and hand descent after even a single idle publication.
+inline float releaseAge(float t) noexcept {
+    const float r=t/.34f;
+    const float u=t<.34f ?  .30f*r*r*(3-2*r) : .30f+.33f*((t-.34f)/.52f);
+    return .012f + (.30f-.035f-.012f)*u;
+}
+// Use the last displayed actor, including an unfinished publication.
+// The target clock is only an anchor. The last segment rejoins live phase.
+inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept {
+    const auto to = workerStep(a.clip), from = workerStep(p.clip);
+    if (to == Step::none || to == Step::box || from == Step::none ||
+        (from == Step::box && !travelling(to)))
+        return;
+    if (from == to) {
+        if (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from,to)) return;
+        a.step = p.step;
+        a.step.age += span;
+        return;
+    }
+    if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
+    const float rate = to == Step::walk ? 1.5f : 1.f;
+    const bool dropping = from==Step::rest && travelling(to) && p.load.release>0 && p.load.release<.86f;
+    const auto source = dropping ? Step::box : from;
+    const float age = span + (dropping ? releaseAge(p.load.release) : 0.f);
+    a.step = {source, dropping ? p.load.lastPhase : p.time,
+              a.time + rate*(stepDuration(source,to) - .035f - age), age, p.load.planted};
+}
+inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
+    if (a.step.from == Step::none) return;
+    const float start = p.clip == a.clip ? p.step.age :
+        a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
+    a.step.age += (start - a.step.age)*tail;
+    if (p.clip != a.clip) {
+        a.blink += (p.blink-a.blink)*tail;
+        a.gazeX += (p.gazeX-a.gazeX)*tail;
+        a.gazeY += (p.gazeY-a.gazeY)*tail;
+        a.smile += (p.smile-a.smile)*tail;
+        a.mouth += (p.mouth-a.mouth)*tail;
+    }
+}
+
+// Harvest and pickup share a clip name. Only the latter advances all 3.6 s
+// in one work second. Require continuous early samples at the published rate.
+// A late join or ambiguous interval leaves the normal Harvest untouched.
+inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span) noexcept {
+    if(!worker(a) || (a.clip!="harvest" && workerStep(a.clip)==Step::none))return;
+    auto it=std::find_if(before.begin(),before.end(),[&](const auto& p){return p.id==a.id;});
+    if(it==before.end()||!worker(*it)||it->model!=a.model||it->faceTraits!=a.faceTraits)return;
+    const auto &p=*it;
+    float dx=p.x-a.x,dz=p.z-a.z;
+    if(dx*dx+dz*dz>1.f)return;
+    projectStep(a,p,span);
+    if(span==0){
+        if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0)a.load=p.load;
+        return;
+    }
+    if(a.clip=="harvest" && p.clip=="harvest"){
+        const float delta=a.time-p.time;
+        const float rate=a.model=="youngMale"||a.model=="youngFemale"?5.4f:3.6f;
+        a.load.pickup=delta>=0 && (p.load.pickup ||
+            (p.time<=.4f && span>.001f && std::abs(delta-rate*span)<.025f*span+.0001f));
+    }else if(a.clip=="carry"){
+        const bool pickup=p.clip=="harvest"&&p.load.pickup&&p.time>2.2f;
+        if(!pickup&&p.clip!="carry")return;
+        const bool still=dx*dx+dz*dz<1e-8f && (pickup||p.time==a.time);
+        a.load.carry=true;
+        float start=pickup?1.f:p.load.planted;
+        a.load.planted=std::clamp(start+(still?span/.20f:-span/.17f),0.f,1.f);
+        a.load.rise=std::min(1.f,(pickup?0.f:p.load.rise)+span/.18f);
+    }else if(a.clip=="idle"){
+        if(p.clip=="carry"){
+            a.load.release=std::min(1.f,span/.35f);
+            a.load.lastPhase=p.time;
+            a.load.planted=p.load.planted;
+        }else if(p.clip=="idle" && p.load.release>0 && p.load.release<1){
+            a.load=p.load;
+            a.load.release=std::min(1.f,p.load.release+span/.35f);
+        }
+    }
+}
+inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail) noexcept {
+    if(a.model!=p.model||a.faceTraits!=p.faceTraits)return;
+    if(a.load.carry&&(a.load.planted>0||p.load.planted>0||a.load.rise<1)){
+        const bool picking=p.clip=="harvest"&&p.load.pickup;
+        a.load.planted+=((picking?1.f:p.load.planted)-a.load.planted)*tail;
+        a.load.rise+=((picking?0.f:p.load.rise)-a.load.rise)*tail;
+    }else if(a.clip=="idle"&&a.load.release>0){
+        const float start=p.clip=="idle"?p.load.release:0.f;
+        a.load.release=std::max(.000001f,a.load.release+(start-a.load.release)*tail);
+    }
 }
 
 enum class Notice { arrival, repair, blessing };

@@ -111,13 +111,52 @@ inline constexpr Fit fits[] = {
      .25f,
      .65f},
 };
-// These walking rows translate Middle4 independently while the two
+// Some unladen rows translate Middle4 independently while the two
 // rotations match. Do not remove actual finger flexion on a different rig.
 inline void followPalm(float *palm) noexcept {
     for (unsigned j = 0; j < 12; ++j)
         if (std::abs(palm[j] - palm[j + 16]) >= .00001f)
             return;
     std::memcpy(palm + 28, palm + 12, 3 * sizeof(float));
+}
+// These three visual clips also have independent translations on Middle4.
+// Only replace the upload view. The authored data and any dynamic pose
+// stay intact, and no new rows are sent to the renderer.
+inline void freeHands(std::string_view model, const ActorPackage &data, ActorUpload &source,
+                      std::vector<float> &scratch) {
+    if (model != "olderMale" && model != "olderFemale" && model != "youngMale" && model != "youngFemale")
+        return;
+    if (data.clips.size() > source.matrices.slices.size() || !scratch.empty())
+        return;
+    constexpr size_t stride = 28 * 16;
+    size_t slots[3]{}, count = 0, floats = 0;
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        const auto &c = data.clips[i];
+        const auto &slice = source.matrices.slices[i];
+        const unsigned expected = c.name == "Alert" ? 123 : c.name == "Fall" ? 108 :
+                                  c.name == "Worker_GetUp" ? 97 : 0;
+        if (!expected || c.frames != expected || c.layers != 1 || !c.attachments.empty() ||
+            c.bones.size() != 28 || c.bones[11] != "mixamorigLeftHand" ||
+            c.bones[12] != "mixamorigLeftHandMiddle4" || c.bones[16] != "mixamorigRightHand" ||
+            c.bones[17] != "mixamorigRightHandMiddle4" || !slice.data ||
+            slice.length != c.frames * stride * sizeof(float))
+            continue;
+        if (count == 3)
+            return;
+        slots[count++] = i;
+        floats += c.frames * stride;
+    }
+    scratch.resize(floats);
+    float *out = scratch.data();
+    for (size_t i = 0; i < count; ++i) {
+        auto &slice = source.matrices.slices[slots[i]];
+        std::memcpy(out, slice.data, slice.length);
+        slice.data = reinterpret_cast<const uint8_t *>(out);
+        for (unsigned k = 0; k < data.clips[slots[i]].frames; ++k, out += stride) {
+            followPalm(out + 11 * 16);
+            followPalm(out + 16 * 16);
+        }
+    }
 }
 // Distribute the twist between the sleeve and cuff without moving either joint.
 inline void twist(float *arm, V origin, V segment, float angle) {

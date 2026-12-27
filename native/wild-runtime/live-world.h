@@ -543,6 +543,8 @@ class LiveWorld {
                     }
                     if (actor.id == observer) observerIndex = after.size();
                 }
+                if (controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gap>=0 && gap<=.25f)
+                    wild::acting::projectWorkerTransition(actor,before,workerSpan);
                 after.push_back(std::move(actor));
             }
         }
@@ -665,6 +667,10 @@ class LiveWorld {
                     a.time += (prev->time - a.time) * tail;
                 else if (a.faceTraits)
                     a.time = wild::acting::wrapWorkerTime(*prev, a, workerSpan, blend);
+            }
+            if (a.faceTraits) {
+                wild::acting::interpolateLoad(*prev,a,tail);
+                wild::acting::interpolateStep(*prev,a,tail);
             }
             if (a.clip == "idle" && prev->clip == a.clip) {
                 a.restTurn += (prev->restTurn - a.restTurn) * tail;

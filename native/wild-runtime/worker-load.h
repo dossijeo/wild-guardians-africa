@@ -1,0 +1,279 @@
+#pragma once
+#include "worker-grip.h"
+#include <array>
+#include <algorithm>
+#include "world-frame.h"
+
+namespace wild::acting {
+struct CratePoses {
+    // All offsets use float4s, like ActorClip. The last Walk_Skip layer
+    // contains 88 identical poses. Keep the first as its sole sample and
+    // use the remaining rows for a planted pickup and a standing hold.
+    static constexpr unsigned skeleton = 28 * 4, loaded = 37 * 4, reachSteps = 24, riseSteps = 8,
+                              releaseSteps = 12;
+    static constexpr unsigned capacity = 87 * skeleton;
+    static_assert((reachSteps + 1) * skeleton + (riseSteps + 1) * loaded + (releaseSteps + 3) * skeleton <=
+                  capacity);
+    unsigned rest = 0, reach = 0, rise = 0, carryBase = 0;
+    // Validate the five compatible clips once, before the upload.
+    bool stepReady = false;
+    std::array<unsigned, 5> stepIndex{};
+    unsigned passingOffset(bool leftFree) const noexcept {
+        return rise + (riseSteps + 1) * loaded + (releaseSteps + 1 + unsigned(leftFree)) * skeleton;
+    }
+    static float ease(float x) {
+        x = std::clamp(x, 0.f, 1.f);
+        return x * x * (3 - 2 * x);
+    }
+    // Rotate about the skin seam rather than the origin. Correct the
+    // interpolated frame to keep the arm volume during the reach.
+    static bool join(float *dst, const float *a, const float *b, grip::V bind, float t) {
+        using namespace grip;
+        auto mix = [&](V u, V v) { return u * (1 - t) + v * t; };
+        V x = mix(col(a), col(b)), y = mix(col(a + 4), col(b + 4)), z = cross(x, y);
+        if (!(dot(x, x) > .02f && dot(z, z) > .02f))
+            return false;
+        x = x * (1.f / std::sqrt(dot(x, x)));
+        z = z * (1.f / std::sqrt(dot(z, z)));
+        y = cross(z, x);
+        V p = mix(point(a, bind), point(b, bind)) - x * bind.x - y * bind.y - z * bind.z;
+        const float row[]{x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, p.x, p.y, p.z, 1};
+        std::memcpy(dst, row, sizeof row);
+        return true;
+    }
+    // Keep each joint on the arc of its parent. Interpolating all three
+    // pivots independently takes the hand on a chord through the sleeve.
+    // Save the two chords before writing dst, which can alias a.
+    static bool joinArm(float *dst, const float *a, const float *b, const grip::Arm &arm, float t) {
+        using namespace grip;
+        const V elbow = point(a, arm.elbow) * (1 - t) + point(b, arm.elbow) * t;
+        const V wrist = point(a + 16, arm.wrist) * (1 - t) + point(b + 16, arm.wrist) * t;
+        if (!join(dst, a, b, arm.shoulder, t) ||
+            !join(dst + 16, a + 16, b + 16, arm.elbow, t))
+            return false;
+        transform(dst + 16, elbow, point(dst, arm.elbow), [](V v) { return v; });
+        const V target = point(dst + 16, arm.wrist);
+        for (int j : {32, 48}) {
+            if (!join(dst + j, a + j, b + j, arm.wrist, t))
+                return false;
+            transform(dst + j, wrist, target, [](V v) { return v; });
+        }
+        return true;
+    }
+    struct Sample {
+        unsigned a, b;
+        float mix;
+    };
+    Sample select(const WorldActor &a, Sample normal) const noexcept {
+        if (!rest)
+            return normal;
+        auto pair = [](unsigned first, unsigned step, unsigned count, float t) {
+            const auto part = std::min(count - 1, unsigned(t));
+            return Sample{first + part * step, first + (part + 1) * step, t - part};
+        };
+        if (a.clip == "harvest" && a.load.pickup && a.time > .4f)
+            return pair(reach, skeleton, reachSteps,
+                        reachSteps * std::clamp((a.time - .4f) / 3.2f, 0.f, 1.f));
+        const auto standing = rise + riseSteps * loaded;
+        if (a.clip == "carry" && a.load.planted > 0) {
+            float step = riseSteps * ease(a.load.rise);
+            if (a.load.planted == 1)
+                return pair(rise, loaded, riseSteps, step);
+            const auto frame = normal.mix < .5f ? normal.a : normal.b;
+            return {frame, rise + unsigned(step + .5f) * loaded, ease(a.load.planted)};
+        }
+        if (a.clip == "idle" && a.load.release > 0 && a.load.release < 1) {
+            float t = a.load.release;
+            if (t < .34f) {
+                unsigned k = unsigned(std::clamp(a.load.lastPhase * 30.f + .5f, 0.f, 87.f));
+                return {carryBase + k * loaded, standing,
+                        a.load.planted + (1 - a.load.planted) * ease(t / .34f)};
+            }
+            auto drop = standing + loaded;
+            if (t < .86f)
+                return pair(drop, skeleton, releaseSteps, releaseSteps * (t - .34f) / .52f);
+            return {drop + releaseSteps * skeleton, normal.mix < .5f ? normal.a : normal.b,
+                    ease((t - .86f) / .14f)};
+        }
+        return normal;
+    }
+    unsigned offset(const ActorClip &clip, unsigned layer, unsigned frame) const noexcept {
+        if (rest && layer == 4 && clip.name == "Walk_Skip")
+            return rest;
+        return clip.baseFloat4 +
+               (layer * clip.frames + frame) * unsigned(clip.bones.size() + clip.attachments.size()) * 4;
+    }
+    bool build(std::string_view model, const ActorPackage &asset, ActorUpload &source,
+               std::vector<float> &storage) {
+        using namespace grip;
+        const Fit *fit = nullptr;
+        for (auto &f : fits)
+            if (f.model == model)
+                fit = &f;
+        const size_t count = asset.clips.size();
+        if (!fit || source.matrices.slices.size() < count)
+            return false;
+        size_t walk = count, harvest = count, carry = count, idle = count;
+        for (size_t i = 0; i < count; i++) {
+            const auto &c = asset.clips[i];
+            if (c.name == "Walk_Skip")
+                walk = i;
+            if (c.name == "Idle")
+                idle = i;
+            if (c.name == "Harvest")
+                harvest = i;
+            if (c.name == "Carry_Crate")
+                carry = i;
+        }
+        if (walk == count || harvest == count || carry == count || idle == count)
+            return false;
+        const auto &wc = asset.clips[walk];
+        auto valid = [&](size_t i, unsigned frames, unsigned layers, unsigned size) {
+            const auto &c = asset.clips[i];
+            const auto &s = source.matrices.slices[i];
+            return c.bones == wc.bones && c.frames == frames && c.layers == layers &&
+                   c.bones.size() + c.attachments.size() == size / 4 && s.data &&
+                   s.length == size * 16 * frames * layers;
+        };
+        if (wc.bones.size() != 28 || !valid(walk, 88, 5, skeleton) || !valid(harvest, 109, 1, skeleton) ||
+            !valid(carry, 88, 1, loaded) || !valid(idle, 115, 1, skeleton))
+            return false;
+        auto &dst = source.matrices.slices[walk];
+        auto last = dst.data + 352 * skeleton * 16;
+        for (unsigned k = 1; k < 88; ++k)
+            if (std::memcmp(last, last + k * skeleton * 16, skeleton * 16))
+                return false;
+        // The stride pass usually owns this slice already. Reuse its allocation
+        // and restore the duplicate rows if a joint cannot be interpolated.
+        const bool reuse = dst.data == reinterpret_cast<const uint8_t *>(storage.data());
+        if (reuse && storage.size() * sizeof(float) != dst.length)
+            return false;
+        if (!reuse) {
+            storage.resize(dst.length / sizeof(float));
+            std::memcpy(storage.data(), dst.data, 353 * skeleton * 16);
+        }
+        struct Rollback {
+            float *rest;
+            ~Rollback() {
+                if (rest)
+                    for (unsigned i = 1; i < 88; ++i)
+                        std::memcpy(rest + i * skeleton * 4, rest, skeleton * 16);
+            }
+        } rollback{reuse ? storage.data() + 352 * skeleton * 4 : nullptr};
+        auto rows = storage.data() + 353 * skeleton * 4;
+        auto stands = rows + (reachSteps + 1) * skeleton * 4;
+        std::array<float, loaded * 4> ref{}, v{};
+        std::memcpy(ref.data(), source.matrices.slices[carry].data + 18 * loaded * 16, sizeof ref);
+        auto shoulders = [&](const float *m) {
+            return (point(m + 9 * 16, fit->left.shoulder) + point(m + 14 * 16, fit->right.shoulder)) * .5f;
+        };
+        const V origin = shoulders(ref.data());
+        const float pitch = model == "youngMale" ? .31f : model == "olderMale" ? .04f : .22f;
+        const float c = std::cos(pitch), s = std::sin(pitch);
+        auto harvestFrame = [&](float *row, unsigned frame) {
+            std::memcpy(row, source.matrices.slices[harvest].data + frame * skeleton * 16, skeleton * 16);
+        };
+        auto support = [&](float *row, const float *pose) {
+            V target = shoulders(pose);
+            for (unsigned k = 0; k < 37; k++) {
+                bool follows = (k >= 9 && k <= 12) || (k >= 14 && k <= 17) || k >= 28;
+                auto joint = row + k * 16;
+                std::memcpy(joint, (follows ? ref.data() : pose) + k * 16, 64);
+                if (follows)
+                    transform(joint, origin, target,
+                              [&](V a) { return V{a.x, c * a.y + s * a.z, c * a.z - s * a.y}; });
+            }
+        };
+        // Ease into the existing bend, take the weight, then start to
+        // rise. The crate is drawn only once the real carry clip owns it.
+        for (unsigned k = 0; k <= reachSteps; k++) {
+            float *row = rows + k * skeleton * 4;
+            float h = k <= 12 ? 12.f + k : 24 - 8 * ease((k - 12.f) / 12);
+            harvestFrame(row, unsigned(h));
+            if (h > unsigned(h)) {
+                harvestFrame(v.data(), unsigned(h) + 1);
+                for (unsigned j = 0; j < skeleton * 4; ++j)
+                    row[j] += (v[j] - row[j]) * (h - unsigned(h));
+            }
+            support(v.data(), row);
+            float amount = ease(k / 18.f);
+            for (int side : {0, 1}) {
+                const auto &arm = side ? fit->right : fit->left;
+                auto off = (side ? 14 : 9) * 16;
+                if (amount == 1)
+                    std::memcpy(row + off, v.data() + off, 4 * 64);
+                else if (amount > 0 && !joinArm(row + off, row + off, v.data() + off, arm, amount))
+                    return false;
+            }
+        }
+        for (unsigned k = 0; k <= riseSteps; k++) {
+            harvestFrame(v.data(), 16 - k);
+            support(stands + k * loaded * 4, v.data());
+        }
+        // Return the empty hands to Idle after releasing the box. Only
+        // skeletal matrices are sampled once the carry clip is gone.
+        float *putting = stands + (riseSteps + 1) * loaded * 4;
+        std::array<float, skeleton * 4> home{};
+        std::memcpy(home.data(), source.matrices.slices[idle].data, sizeof home);
+        const auto *hold = stands + riseSteps * loaded * 4;
+        for (unsigned k = 0; k <= releaseSteps; ++k) {
+            float *row = putting + k * skeleton * 4;
+            if (k == 0 || k == releaseSteps) {
+                std::memcpy(row, k ? home.data() : hold, sizeof home);
+                continue;
+            }
+            float t = ease(float(k) / releaseSteps);
+            for (unsigned j = 0; j < skeleton * 4; ++j)
+                row[j] = hold[j] + (home[j] - hold[j]) * t;
+            for (int side : {0, 1}) {
+                const auto &arm = side ? fit->right : fit->left;
+                auto off = (side ? 14 : 9) * 16;
+                if (!joinArm(row + off, hold + off, home.data() + off, arm, t))
+                    return false;
+            }
+        }
+        // Mid-stride clearance without a second arm swing. Keep the hips,
+        // shoulders and feet from the passing pose, then place each relaxed
+        // arm as a rigid chain at its own live shoulder.
+        auto passing = putting + (releaseSteps + 1) * skeleton * 4;
+        for (unsigned side = 0; side < 2; ++side) {
+            const unsigned frame = side ? 24 : 4;
+            const float *step = storage.data() + (2 * wc.frames + frame) * skeleton * 4;
+            float *row = passing + side * skeleton * 4;
+            std::memcpy(row, step, skeleton * 16);
+            for (unsigned first : {9u, 14u}) {
+                const auto pivot = first == 9 ? fit->left.shoulder : fit->right.shoulder;
+                const auto delta = point(step + first * 16, pivot) - point(home.data() + first * 16, pivot);
+                for (unsigned j = first; j < first + 4; ++j) {
+                    auto m = row + j * 16;
+                    std::memcpy(m, home.data() + j * 16, 64);
+                    m[12] += delta.x;
+                    m[13] += delta.y;
+                    m[14] += delta.z;
+                }
+            }
+        }
+        rollback.rest = nullptr;
+        carryBase = asset.clips[carry].baseFloat4;
+        rest = wc.baseFloat4 + 352 * skeleton;
+        reach = rest + skeleton;
+        rise = reach + (reachSteps + 1) * skeleton;
+        dst.data = reinterpret_cast<const uint8_t *>(storage.data());
+        size_t run = count, alert = count;
+        for (size_t i = 0; i < count; ++i) {
+            if (asset.clips[i].name == "Run")
+                run = i;
+            if (asset.clips[i].name == "Alert")
+                alert = i;
+        }
+        if (run < count && alert < count && valid(run, 21, 5, skeleton) && valid(alert, 123, 1, skeleton)) {
+            stepIndex = {unsigned(idle), unsigned(walk), unsigned(run), unsigned(alert), unsigned(carry)};
+            stepReady = std::all_of(stepIndex.begin(), stepIndex.end(), [&](unsigned i) {
+                const auto &c = asset.clips[i];
+                return c.loop && c.times.size() == c.frames && c.times.front() == 0;
+            });
+        }
+        return true;
+    }
+};
+} // namespace wild::acting
