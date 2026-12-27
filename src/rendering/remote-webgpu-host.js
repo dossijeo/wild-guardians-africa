@@ -1599,10 +1599,20 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function validatePreparedWorldBoundary(packet){
     const boundary=copyNativeWorldBoundary(packet.metadata?.nativeWorldBoundary??null),status=routeControl?.status(),clock=packet.metadata?.clock;
-    if(!worldBoundaryRequired||!status?.clock||!clock||!boundary||boundary.authorityEpoch!==status.authorityEpoch||
-      boundary.nativeSession!==status.clock.nativeSession||boundary.effectiveTime>status.clock.committedThrough||
-      nativeWorldBoundary&&boundary.ticket<=nativeWorldBoundary.ticket||clock.safeUntil<boundary.effectiveTime||clock.elapsed>boundary.effectiveTime)
-      throw Error('Prepared frame requires a new native world proposal boundary and covering resources');
+    // Keep the rejection fatal. Report the first failed prerequisite from this
+    // snapshot, before a replacement Draw can advance its control clock.
+    let reason;
+    if(!worldBoundaryRequired)reason='boundary protocol inactive';
+    else if(!status?.clock)reason='missing control clock';
+    else if(!clock)reason='missing frame clock';
+    else if(!boundary)reason='missing proposal';
+    else if(boundary.authorityEpoch!==status.authorityEpoch)reason='authority epoch mismatch';
+    else if(boundary.nativeSession!==status.clock.nativeSession)reason='native session mismatch';
+    else if(boundary.effectiveTime>status.clock.committedThrough)reason=`proposal ${boundary.effectiveTime} after committed time ${status.clock.committedThrough}`;
+    else if(nativeWorldBoundary&&boundary.ticket<=nativeWorldBoundary.ticket)reason=`ticket ${boundary.ticket} not newer than ${nativeWorldBoundary.ticket}`;
+    else if(clock.safeUntil<boundary.effectiveTime)reason=`frame coverage ends at ${clock.safeUntil} before proposal ${boundary.effectiveTime}`;
+    else if(clock.elapsed>boundary.effectiveTime)reason=`frame time ${clock.elapsed} after proposal ${boundary.effectiveTime}`;
+    if(reason)throw Error('Prepared frame requires a new native world proposal boundary and covering resources ('+reason+')');
     if(packet.metadata.preparedShieldCropStop){
       const stop=copyNativeShieldCropStop(packet.metadata.preparedShieldCropStop);
       if(packet.metadata.preparedCenterRuin||Object.keys(packet.metadata).some(key=>key.endsWith('Template'))||

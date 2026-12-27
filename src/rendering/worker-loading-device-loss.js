@@ -67,13 +67,25 @@ export function createGardenSmokeTrace(device){
 }
 
 // Sample layer state only on device loss.
-export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue,deviceCalls}){
+export function gardenLossProgress({started,returned,ground,sky,backdrop,mist,sparkles,roster,plants,resizes,firstSize,soilPhase,queue,deviceCalls,renderer,lighting,admission}){
  const read=fn=>{try{return fn()??'?';}catch{return '?';}};
  const flag=value=>value===true?1:value===false?0:'?';
  const ready=layer=>flag(read(()=>layer?.status().ready));
  const calls=deviceCalls?` [jsDestroy=${deviceCalls.destroy} uncaptured=${deviceCalls.uncaptured}]`:'';
  const trace=queue?calls+` [resizes=${resizes} first=${firstSize} soil=${soilPhase} queue=${queue.join(',')||'-'}]`:'';
- return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`+trace;
+ // CPU counters at the loss callback, not proof of GPU completion. Keep the
+ // expensive admission snapshot out of the render loop and omit object names.
+ let pipeline='';
+ if(admission){
+  const counts=read(()=>{
+   const s=admission.status();
+   return `waiters=${s.shadowWaiters} compiling=${s.inflightCompiles} uploads=${s.uploads} queued=${s.queued} active=${flag(s.active)} closed=${flag(s.closed)}`;
+  });
+  const render=read(()=>renderer.info.render);
+  const shadow=read(()=>!!lighting.sun.shadow.map);
+  pipeline=` [draws=${read(()=>render.drawCalls)} triangles=${read(()=>render.triangles)} shadow=${flag(shadow)} ${counts==='?'?'admission=?':counts}]`;
+ }
+ return ` [renderCalls=${started} returned=${returned} ground=${flag(read(()=>ground?.visible))} sky=${ready(sky)} backdrop=${ready(backdrop)} mist=${ready(mist)} sparkles=${ready(sparkles)} plants=${read(()=>roster?.status().plants)}/${plants}]`+trace+pipeline;
 }
 
 // A lost device cannot produce the visible-ready frame awaited by the loader.

@@ -3,6 +3,32 @@ import assert from 'node:assert/strict';
 import {createGardenSmokeTrace,observeLoadingDeviceLoss} from '../src/rendering/worker-loading-device-loss.js';
 
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
+test('garden smoke distinguishes shadow waiters from outstanding compilation only at loss',async()=>{
+ for(const disposed of [false,true]){
+  const lost=deferred(),errors=[];
+  let reads=0;
+  const progress={
+   started:1,returned:1,plants:4,lighting:{sun:{shadow:{map:null}}},
+   renderer:{info:{render:{drawCalls:3,triangles:20}}},
+   admission:{status(){
+    reads++;
+    if(disposed)throw Error('disposed');
+    return {closed:false,active:true,queued:2,shadowWaiters:1,inflightCompiles:0,uploads:4,
+     get queueHead(){throw Error('do not inspect meshes');}};
+   }}
+  };
+  observeLoadingDeviceLoss({lost:lost.promise},{diagnostics:()=>({size:'1028:720',visibleReady:false,progress}),onError:e=>errors.push(e.message)});
+  assert.equal(reads,0);
+  if(disposed)progress.lighting.sun.shadow.map={};
+  lost.resolve({reason:'destroyed',message:'Device was destroyed.'});
+  await Promise.resolve();
+  assert.equal(reads,1);
+  assert.equal(errors.length,1);
+  assert.match(errors[0],/^WebGPU loading device lost: Device was destroyed\./);
+  assert.match(errors[0],disposed?/draws=3 triangles=20 shadow=1 admission=\?\]/:/draws=3 triangles=20 shadow=0 waiters=1 compiling=0 uploads=4 queued=2 active=1 closed=0\]/);
+  assert.ok(errors[0].length<600);
+ }
+});
 test('loss of the loading WebGPU device reports failure and intentional disposal does not',async()=>{
  const first=deferred(),errors=[];observeLoadingDeviceLoss({lost:first.promise},{onError:error=>errors.push(error.message)});first.resolve({reason:'unknown',message:'adapter removed'});await Promise.resolve();assert.deepEqual(errors,['WebGPU loading device lost: adapter removed']);
  const second=deferred(),stop=observeLoadingDeviceLoss({lost:second.promise},{onError:error=>errors.push(error.message)});stop();second.resolve({reason:'destroyed'});await Promise.resolve();assert.equal(errors.length,1);

@@ -340,6 +340,20 @@ test('a draw owner without suspension support cannot silently accept the new clo
  const f=await fixture();try{assert.throws(()=>f.client.registerClockBinding(f.buffer,{byteOffset:0,semantic:'relative',epoch:10,nativeSuspended:{}}),/does not support/);assert.equal(f.client.inspect().clockBindings,0);}finally{f.client.dispose();await f.host.dispose();}
 });
 
+for(const [change,reason] of [
+ [{nativeSession:2},'native session mismatch'],
+ [{authorityEpoch:'previous',nativeSession:2},'authority epoch mismatch'],
+ [{effectiveTime:11},'proposal 11 after committed time 10'],
+ [{effectiveTime:9},'frame time 10 after proposal 9']
+])test('a stale prepared world fails before submission: '+reason,async()=>{
+ const f=await nativePreparationFixture();try{
+  const boundary={version:1,authorityEpoch:f.source.status().authorityEpoch,nativeSession:1,ticket:1,effectiveTime:10,...change};
+  await assert.rejects(preparedWorldDraw(f,boundary),error=>error.message.includes('proposal boundary and covering resources ('+reason+')'));
+  assert.equal(f.gpu.submitted.length,0);
+  assert.equal(f.host.inspect().activeSequence,null);
+ }finally{f.close();}
+});
+
 test('a cancelled ready world packet retains the displayed generation and cannot activate on a later different commit',async()=>{
  const f=await nativePreparationFixture();try{
   const shown=f.frame(1,{clock:f.clock});await flush();await f.host.idle();f.host.present();await shown;
