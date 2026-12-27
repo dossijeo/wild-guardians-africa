@@ -56,13 +56,13 @@ inline constexpr Fit fits[] = {
      {{0.14600f, 0.89090f, -0.02880f},
       {0.28660f, 0.73410f, -0.03110f},
       {0.36090f, 0.59490f, -0.00920f},
-      {0.28730f, -0.04000f, -0.07700f},
+      {0.2980923f, -0.0162303f, -0.0497980f},
       0.45000f,
       -0.56000f},
      {{-0.14690f, 0.89410f, -0.03290f},
       {-0.28360f, 0.73950f, -0.03950f},
       {-0.35600f, 0.61120f, -0.02090f},
-      {-0.30130f, -0.03200f, -0.08760f},
+      {-0.3042136f, -0.0165150f, -0.0718149f},
       -0.65000f,
       0.48000f}},
     {"olderFemale",
@@ -70,13 +70,13 @@ inline constexpr Fit fits[] = {
      {{0.14170f, 0.96710f, 0.01330f},
       {0.29890f, 0.81190f, -0.00120f},
       {0.35030f, 0.65040f, 0.02300f},
-      {0.30090f, -0.03200f, -0.06770f},
+      {0.2959025f, -0.0096651f, -0.0579038f},
       0.45000f,
       -0.56000f},
      {{-0.13680f, 0.96410f, 0.01520f},
       {-0.28260f, 0.82440f, -0.00770f},
       {-0.35290f, 0.66650f, 0.01930f},
-      {-0.31490f, -0.04800f, -0.07950f},
+      {-0.3026587f, -0.0436713f, -0.0727596f},
       -0.35000f,
       0.56000f}},
     {"youngFemale",
@@ -84,13 +84,13 @@ inline constexpr Fit fits[] = {
      {{0.07740f, 0.99700f, 0.04920f},
       {0.24000f, 0.82050f, 0.05260f},
       {0.27450f, 0.66470f, 0.07890f},
-      {0.31350f, -0.05200f, -0.07090f},
+      {0.3161352f, -0.0178596f, -0.0513154f},
       0.35000f,
       -0.72000f},
      {{-0.10440f, 0.97580f, 0.04610f},
       {-0.22580f, 0.83050f, 0.05670f},
       {-0.27950f, 0.66180f, 0.07640f},
-      {-0.31060f, -0.01600f, -0.06740f},
+      {-0.3111120f, 0.0078061f, -0.0587425f},
       -0.55000f,
       0.56000f}},
     {"youngMale",
@@ -98,19 +98,27 @@ inline constexpr Fit fits[] = {
      {{0.13410f, 1.07650f, -0.02310f},
       {0.24180f, 0.84230f, -0.04910f},
       {0.28900f, 0.68880f, -0.01780f},
-      {0.26830f, 0.00800f, -0.08900f},
+      {0.2701917f, 0.0089006f, -0.0731870f},
       0.35000f,
       -0.16000f},
      {{-0.14330f, 1.07250f, -0.03120f},
       {-0.24260f, 0.83630f, -0.04890f},
       {-0.29320f, 0.69030f, -0.02670f},
-      {-0.28450f, 0.01200f, -0.08900f},
+      {-0.2801778f, 0.0124009f, -0.0857590f},
       -0.55000f,
       0.16000f},
      .69f,
      .25f,
      .65f},
 };
+// These walking rows translate Middle4 independently while the two
+// rotations match. Do not remove actual finger flexion on a different rig.
+inline void followPalm(float *palm) noexcept {
+    for (unsigned j = 0; j < 12; ++j)
+        if (std::abs(palm[j] - palm[j + 16]) >= .00001f)
+            return;
+    std::memcpy(palm + 28, palm + 12, 3 * sizeof(float));
+}
 // Distribute the twist between the sleeve and cuff without moving either joint.
 inline void twist(float *arm, V origin, V segment, float angle) {
     V axis = segment * (1.f / std::sqrt(dot(segment, segment)));
@@ -123,7 +131,7 @@ inline void twist(float *arm, V origin, V segment, float angle) {
 // wrist changes from the top of the crate to the underside.
 inline bool reach(float *arm, const Arm &fit, const float *box, const Fit &profile) {
     V s = point(arm, fit.shoulder), e = point(arm, fit.elbow), f = point(arm + 16, fit.elbow);
-    V x = e - s, y = point(arm + 16, fit.wrist) - f, d = point(box, fit.target) - f + x;
+    V x = e - s, y = point(arm + 16, fit.wrist) - f, d = point(box, fit.target) - s;
     float length = std::sqrt(dot(d, d));
     if (!(length > .001f))
         return false;
@@ -138,10 +146,10 @@ inline bool reach(float *arm, const Arm &fit, const float *box, const Fit &profi
     V forearm = d - u;
     if (!(u.y < -.10f && forearm.z > .075f && u.z * forearm.y - u.y * forearm.z > .01f))
         return false;
-    if (!swing(arm, s, s, x, u) || !swing(arm + 16, f, f + u - x, y, forearm))
+    if (!swing(arm, s, s, x, u) || !swing(arm + 16, f, s + u, y, forearm))
         return false;
     twist(arm, s, u, -profile.upperTwist * side);
-    twist(arm + 16, f + u - x, forearm, -profile.foreTwist * side);
+    twist(arm + 16, s + u, forearm, -profile.foreTwist * side);
     return true;
 }
 // Cache the hand and finger in the rigid crate frame. Both follow the
@@ -162,7 +170,8 @@ inline bool prepare(std::string_view model, const ActorPackage &data, ActorUploa
         constexpr size_t stride = 37 * 16;
         if (clip.frames != 88 || clip.layers != 1 || clip.bones.size() != 28 ||
             clip.attachments.size() != 9 || clip.attachments[0] != "Prop_FruitCrate_geometry_10" ||
-            clip.bones[11] != "mixamorigLeftHand" || clip.bones[16] != "mixamorigRightHand" || !slice.data ||
+            clip.bones[11] != "mixamorigLeftHand" || clip.bones[12] != "mixamorigLeftHandMiddle4" ||
+            clip.bones[16] != "mixamorigRightHand" || clip.bones[17] != "mixamorigRightHandMiddle4" || !slice.data ||
             slice.length != 88 * stride * sizeof(float))
             return false;
         float signature;
@@ -175,11 +184,14 @@ inline bool prepare(std::string_view model, const ActorPackage &data, ActorUploa
             auto &a = side ? fit->right : fit->left;
             float *first = scratch.data() + (side ? 14 : 9) * 16;
             const float *ref = scratch.data() + 28 * 16;
-            V wrist = point(first + 16, a.wrist);
+            // The target is the actual palm pivot in box space. The original
+            // forearm has a translation offset which must not enter this frame.
+            V wrist = point(first + 32, a.wrist);
             float c = std::cos(a.yaw), s = std::sin(a.yaw), p = std::cos(a.roll), q = std::sin(a.roll);
             float cp = std::cos(fit->pitch), sp = std::sin(fit->pitch);
             float local[32];
             std::memcpy(local, first + 32, sizeof local);
+            followPalm(local);
             for (int j : {0, 16})
                 transform(local + j, wrist, a.target, [&](V v) {
                     float x = dot(v, col(ref)), y = dot(v, col(ref + 4)), z = dot(v, col(ref + 8));

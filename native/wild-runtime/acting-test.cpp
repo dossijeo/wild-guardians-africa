@@ -6,6 +6,7 @@
 #include "worker-lashes.h"
 #include "worker-boots.h"
 #include "worker-ears.h"
+#include "worker-stride.h"
 #include "older-rest.h"
 #include "worker-grip.h"
 #include "older-lids.h"
@@ -18,6 +19,37 @@ using namespace wild;
 using namespace wild::acting;
 namespace fs=std::filesystem;
 static void check(bool ok,const char* why) { if (!ok) throw std::runtime_error(why); }
+// followPalm corrects translation only for matching rotations; real flexion
+// must remain distinct. The same rigid frame acts on both matrices.
+static void checkFinger(const float *before, const float *after) {
+    bool same = true;
+    float oldRotation = 0, newRotation = 0, oldTranslation = 0, newTranslation = 0;
+    for (int j = 0; j < 12; ++j) {
+        const float a = before[j] - before[16+j], b = after[j] - after[16+j];
+        same &= std::abs(a) < .00001f;
+        oldRotation += a*a; newRotation += b*b;
+    }
+    for (int j = 12; j < 15; ++j) {
+        const float a = before[j] - before[16+j], b = after[j] - after[16+j];
+        oldTranslation += a*a; newTranslation += b*b;
+    }
+    check(std::abs(oldRotation-newRotation)<.0001f, "Finger flexion changed");
+    if (same) check(newTranslation<1e-10f, "Finger detached from palm");
+    else check(std::abs(oldTranslation-newTranslation)<.0001f, "Finger relative translation changed");
+}
+static void followPalmTest() {
+    float palms[32]{};
+    for (int j : {0,5,10,15}) palms[j]=palms[16+j]=1;
+    palms[12]=2; palms[28]=5;
+    grip::followPalm(palms);
+    check(palms[28]==2, "Matching finger did not follow palm");
+    // A real rotation of the second joint must retain its authored translation.
+    palms[16]=palms[21]=0;
+    palms[17]=1; palms[20]=-1; palms[28]=5;
+    float before[32]; std::memcpy(before,palms,sizeof before);
+    grip::followPalm(palms);
+    check(!std::memcmp(before,palms,sizeof before), "Distinct finger flexion was lost");
+}
 float WorldFrame::heightAt(float,float) const {return 1.f;} // Test-only flat surface.
 
 static void guardian(const fs::path &path) {
@@ -271,6 +303,11 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 check(!std::memcmp(p + 16 * b, original[i].data + 4 * (base + 16 * b), 64),
                       "Grip moved body or crate");
             }
+            for (int hand : {11, 16}) {
+                float authored[32];
+                std::memcpy(authored, original[i].data + hand * 64, sizeof authored);
+                checkFinger(authored, p + 16 * hand);
+            }
             for (int bone : {11, 12, 16, 17}) {
                 for (int j : {0, 4, 8, 12}) {
                     auto local = [&](const float *start) {
@@ -289,7 +326,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 if (fit.model == model) {
                     for (int side : {0, 1}) {
                         auto &arm = side ? fit.right : fit.left;
-                        auto wrist = grip::point(p + (side ? 15 : 10) * 16, arm.wrist);
+                        auto wrist = grip::point(p + (side ? 16 : 11) * 16, arm.wrist);
                         auto upper = p + (side ? 14 : 9) * 16;
                         auto x = grip::point(upper, arm.elbow) - grip::point(upper, arm.shoulder);
                         auto y = wrist - grip::point(upper + 16, arm.elbow);
@@ -298,6 +335,10 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                         for (int j : {0, 4, 8})
                             trace += grip::dot(grip::col(upper + 16 + j), grip::col(upper + 32 + j));
                         check(trace > 1.f, "Wrist rotation over 90 degrees");
+                        auto seam = wrist - grip::point(upper + 16, arm.wrist);
+                        auto elbow = grip::point(upper, arm.elbow) - grip::point(upper + 16, arm.elbow);
+                        check(grip::dot(seam, seam) < 1e-10f && grip::dot(elbow, elbow) < 1e-10f,
+                              "Split carrying arm");
                         auto d = wrist - grip::point(p + 28 * 16, arm.target);
                         check(grip::dot(d, d) < 1e-10f && std::abs(arm.target.x) > .237f, "Wrist off rail");
                     }
@@ -354,6 +395,58 @@ static void earTest(const ActorPackage &data, ActorUpload &source) {
           "Ear seam count or duplicate repair");
     source.vertices.slices = original;
 }
+static void strideTest(const ActorPackage &data, const ActorUpload &original, const std::string &name) {
+    ActorUpload trial;
+    trial.matrices = original.matrices;
+    std::vector<float> scratch;
+    check(stride::prepare(name, data, trial, scratch), "Missing skip arm correction");
+    check(trial.matrices.bytes == original.matrices.bytes, "Stride palette grew");
+    constexpr size_t rowFloats = 28 * 16;
+    bool found = false;
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        const auto &before = original.matrices.slices[i], &after = trial.matrices.slices[i];
+        if (data.clips[i].name != "Walk_Skip") {
+            check(before.data == after.data, "Stride touched another action");
+            continue;
+        }
+        found = true;
+        check(before.length == after.length && scratch.size() == 88*5*rowFloats, "Stride layout changed");
+        for (size_t k = 0; k < 88*5; ++k) {
+            const auto *old = before.data + k*rowFloats*sizeof(float);
+            const auto *row = scratch.data() + k*rowFloats;
+            for (int j = 0; j < 28; ++j) {
+                if (k < 88*4 && ((j >= 9 && j <= 12) || (j >= 14 && j <= 17))) continue;
+                check(!std::memcmp(row+16*j, old+64*j, 64), "Stride changed support or recovery layer");
+            }
+            if (k < 88*4) {
+                for (int hand : {11, 16}) {
+                    float authored[32]; std::memcpy(authored, old+64*hand, sizeof authored);
+                    checkFinger(authored, row+16*hand);
+                }
+                for (const auto &fit : grip::fits) if (fit.model == name) {
+                    for (int hand : {11,16}) {
+                        const auto &a = hand==11 ? fit.left : fit.right;
+                        auto gap = point(row+16*hand,a.wrist)-point(row+16*(hand-1),a.wrist);
+                        check(dot(gap,gap)<1.e-10f, "Walking wrist detached");
+                    }
+                }
+            }
+            if (k >= 88) continue;
+            for (const auto &fit : grip::fits) if (fit.model == name) {
+                for (int arm : {9,14}) {
+                    const auto &a = arm==9 ? fit.left : fit.right;
+                    float m[16]; std::memcpy(m, old+64*arm, 64);
+                    auto shoulder = point(m,a.shoulder), delta = point(row+16*arm,a.shoulder)-shoulder;
+                    check(dot(delta,delta)<1.e-10f, "Stride moved shoulder");
+                    check(point(row+16*(arm+1),a.wrist).y<shoulder.y-.085f, "High wrist");
+                }
+            }
+        }
+        for (size_t j=0; j<rowFloats; ++j)
+            check(std::abs(scratch[j]-scratch[87*rowFloats+j])<.0001f, "Stride repeat jump");
+    }
+    check(found, "Missing Walk_Skip");
+}
 static void idleLoop(const fs::path &path) {
     ActorPackage data;
     ActorUpload source;
@@ -364,6 +457,7 @@ static void idleLoop(const fs::path &path) {
     if (path.stem() == "olderMale" || path.stem() == "olderFemale")
         check(wild::acting::olderRest(data, source, rest, false, path.stem() == "olderFemale"),
               "Older worker relaxed arms");
+    strideTest(data, source, path.stem().string());
     const auto original = source.matrices.slices;
     const auto bytes = source.matrices.bytes;
     check(wild::acting::closeWorkerIdle(data, source, closed), "Missing idle loop correction");
@@ -534,7 +628,7 @@ static void lashes(const fs::path &path) {
 int main(int argc,char **argv) {
     try {
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
-        guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
+        followPalmTest();guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderFemale.wga");
         for (const char *id : {"olderMale", "olderFemale", "youngMale", "youngFemale"})
