@@ -7,6 +7,7 @@
 #include <thread>
 #include <json.hpp>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -244,6 +245,20 @@ template <class F> void mustReject(F f, const char *why) {
     }
     throw std::runtime_error(why);
 }
+// Four contracts share the village entrance. Only workers admitted by
+// the spatial registry belong in the scene, including on cold restore.
+static void checkFarmEntry(const Json &state) {
+    const auto &actors = state.at("actors");
+    check(state.at("workers") == 4 && !actors.empty() && actors.size() <= 4, "invalid arrival roster");
+    for (size_t i = 0; i < actors.size(); ++i)
+        for (size_t j = 0; j < i; ++j) {
+            const auto &a = actors.at(i), &b = actors.at(j);
+            const double dx = a.at(3).get<double>() - b.at(3).get<double>();
+            const double dz = a.at(4).get<double>() - b.at(4).get<double>();
+            // Twice WORKER_SPATIAL_PROFILE.radius in this scene.
+            check(a.at(0) != b.at(0) && std::hypot(dx, dz) >= .56 - 1e-6, "overlapping farm arrivals");
+        }
+}
 static void profileTrip(const fs::path &root) {
     using Source = CampaignLoader::Source;
     PrivateProfiles temp;
@@ -264,10 +279,13 @@ static void profileTrip(const fs::path &root) {
         auto planting = runner.send(plant);
         check(planting.at("hiring").get<bool>(), "initial hiring");
         auto team = runner.send({{"action", "hire"}, {"crew", {1, 1, 1, 1}}});
-        check(team.at("workers") == 4, "hire rejected");
+        checkFarmEntry(team);
+        check(team.at("actors").size() == 1, "queued workers shown at the entrance");
         state = runner.send({{"action", "tutorialDismiss"}, {"messageId", "basic.work"}});
-        for (int i = 0; i < 36; i++)
+        for (int i = 0; i < 36; i++) {
             state = runner.advance(state, .25);
+            checkFarmEntry(state);
+        }
         saved = runner.send({{"action", "save"}});
         check(saved.contains("save") && saved.at("elapsed") == state.at("elapsed"), "checkpoint missing");
         runner.close();
@@ -302,6 +320,7 @@ static void profileTrip(const fs::path &root) {
         check(restored.snapshot == slot.snapshot, "slot modified");
         Runner runner(root);
         auto resumed = startProfile(runner, restored, false);
+        checkFarmEntry(resumed);
         check(first != runner.identity, "session identity reused");
         first = runner.identity;
         for (const char *key :

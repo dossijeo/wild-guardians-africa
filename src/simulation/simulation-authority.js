@@ -4706,6 +4706,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     return pair&&pair.every((row,i)=>row.actorId===route.members[i].actorId)?{executions:pair,flightHome:pair[0].binding}:null;
   }
   const authority={
+    // Pending route resources alone do not mean a worker is still indoors.
+    // The physical registry owns first admission through the village entrance.
+    awaitingFarmEntry(worker){
+      return !!nativeBodies && worker.nativeRouteAdmission==='pending-farm-arrival-resources' &&
+        nativeBodies.id(worker.id)===undefined;
+    },
     prepareNativeStructureCommand,beginNativeStructureCommand,finishNativeStructureCommand,
 
     confirmColdWaveTerrainPublication(through){

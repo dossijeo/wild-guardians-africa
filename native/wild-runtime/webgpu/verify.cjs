@@ -284,6 +284,9 @@ async function tutorial({snapshot, en}) {
     const {reply:team}=await interact('hire',false,['Enter']);
     if(team.hiring || team.workers!==4 || team.tutorial.presentation?.id!=='basic.work')
       throw Error('Missing team or work lesson');
+    // The hiring panel counts the entire crew. Only the first worker
+    // has a body at the gate when the hiring command returns.
+    if(team.actors.length!==1)throw Error('Incorrect arrival roster '+team.actors.length);
     hired=team.workers;
     await hud.settleActors();
     if(window.captureGround) await window.captureGround('work-'+lang);
@@ -485,6 +488,9 @@ async function resumeSaved(slotId) {
   });
   try {
     const first=await session.ready;
+    if(!first.actors.length || first.actors.some((a,i)=>first.actors.slice(0,i).some(b=>
+        a[0]===b[0] || Math.hypot(a[3]-b[3],a[4]-b[4])<.56-1e-6)))
+      throw Error('Missing or overlapping farm arrivals on restore');
     if(first.hiring || first.workers!==4 || first.placed.plants.length!==2 ||
         !first.placed.structures.some(s=>s.kind==='wall') ||
         !first.defense.effects.some(e=>e[0]==='growth') || hud.guideVisible())

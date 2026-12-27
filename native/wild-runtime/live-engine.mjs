@@ -48,7 +48,7 @@ let resumedAt=-1;
 function referenceActors(s){
  const result=[],tasks=new Map(s.tasks.map(t=>[t.id,t]));
  for(const w of s.workers){
-  if(w.status==='home'||w.status==='gone')continue;
+  if(w.status==='home'||w.status==='gone'||authority.awaitingFarmEntry(w))continue;
   const pose=workerPose(w,tasks.get(w.taskId),s.elapsed,workforce[w.profile]);
   result.push([w.id,w.profile,clips[pose.name]||pose.name,w.x,w.z,
    w.downHeading!=null&&(w.fallRemaining>0||w.recovery)?w.downHeading:w.heading||0,pose.time,

@@ -39,7 +39,12 @@ export function createPoseResolver({workers, animals, recoveries, speeds, exitSe
             logicalDuration;
         }
       }
-      if (worker.gateWaiting && !worker.incapacitated && !worker.fallRemaining && !worker.recovery) {
+      // A body can be outside while its first path is still reserved by a
+      // colleague. A held path has no advancing walk phase either.
+      const waitingForPath = worker.status === 'arriving' &&
+        (worker.nativeRouteAdmission === 'pending-farm-arrival-resources' ||
+         worker.nativeRouteAdmission === 'native-farm-arrival-held');
+      if ((worker.gateWaiting || waitingForPath) && !worker.incapacitated && !worker.fallRemaining && !worker.recovery) {
         name = worker.status === 'carrying' ? 'Carry_Crate' : 'Idle';
         time = worker.status === 'carrying' ? (worker.carryPhase ?? 0) : elapsed;
       }

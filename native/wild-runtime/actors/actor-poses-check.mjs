@@ -33,6 +33,12 @@ export function checkPoses(config, reference) {
     assert.deepStrictEqual(resolver.worker(w, task, elapsed), actual, `${label}: repeat`);
   }
   for (const profile of profiles) {
+    for (const nativeRouteAdmission of ['pending-farm-arrival-resources', 'native-farm-arrival-held']) {
+      const queued = {profile, status: 'arriving', nativeRouteAdmission, walkPhase: 0.3};
+      assert.equal(resolver.worker(queued, null, 2).name, 'Idle');
+      assert.equal(resolver.worker({...queued, fallRemaining: 0.2}, null, 2).name, 'Fall');
+      assert.equal(resolver.worker({...queued, nativeRouteAdmission: 'native-farm-arrival'}, null, 2).name, 'Walk_Skip');
+    }
     const base = {profile, status: 'idle', actionRemaining: 0};
     const speed = config.speeds[profile] ?? 1;
     assert.ok(Number.isFinite(speed) && speed > 0);
