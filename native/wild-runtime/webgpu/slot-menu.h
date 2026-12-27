@@ -81,12 +81,14 @@ struct SlotMenu {
         }
         if (menu.screen != "preview")
             preview.clear();
-        if (menu.screen == "home")
+        if (menu.screen == "home" && !menu.compactHome)
             menu.action = "back";
         if (menu.action.empty())
             return nullptr;
         result = nlohmann::json({{"action", menu.action},
                                  {"id", menu.slotId},
+                                 {"english", menu.english},
+                                 {"sound", menu.musicOn},
                                  {"biome", menu.biome},
                                  {"culture", menu.culture}})
                      .dump();

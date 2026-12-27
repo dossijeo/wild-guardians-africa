@@ -1,0 +1,114 @@
+'use strict';
+const fs = require('node:fs'), path = require('node:path');
+const graphicsNames = [
+  'play.mjs',
+  'home.wgu',
+  'hud.mjs',
+  'campaign-playback.mjs',
+  'tutorial-input.mjs',
+  'tutorial-voice.mjs',
+  'guide-audio.mjs',
+  'campaign-channel.mjs',
+  'campaign-session.mjs',
+  'campaign-store.mjs',
+  'menu-input.mjs',
+  'slot-menu.mjs',
+  'site-ids.mjs',
+  'fresh-site.mjs',
+  'selector.wgu',
+  'actor-stream.mjs',
+  'placement-stream.mjs',
+  'hud.wgu',
+  'sky-day.rgba',
+  'sky-night.rgba',
+  'water-slope.rgba',
+  'environment-day.rgba',
+  'environment-night.rgba',
+  'wild-webgpu.js',
+  'wild-webgpu.wasm',
+  ...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'),
+  ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'),
+  ...Array.from({length: 6}, (_, i) => 'full-biome' + i + '.rgba'),
+  ...Array.from({length: 5}, (_, i) => 'full-culture' + i + '.rgba')
+];
+for (let v = 0; v < 2; v++)
+  for (let b = 0; b < 6; b++)
+    for (let c = 0; c < 5; c++) graphicsNames.push(`site-${v}-${b}-${c}.json`);
+const models = [
+  'youngMale', 'youngFemale', 'olderMale', 'olderFemale', 'buffalo', 'hyena', 'lion', 'rhino', 'warthog',
+  'guardian'
+];
+const engineNames = [
+  'campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
+  'content/destruction.json', 'content/worker-center-templates.json'
+];
+function stage(graphics, engine, dest, resources, env = process.env) {
+  if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
+  const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
+        a = fs.realpathSync(env.WILD_ACTOR_DIR || path.join(g, 'actors')),
+        t = fs.realpathSync(env.WILD_TUTORIAL_DIR || path.join(g, 'tutorial'));
+  const out = path.join(fs.realpathSync(path.dirname(dest)), path.basename(dest));
+  if (fs.existsSync(out)) throw Error('Destination already exists');
+  for (const source of [g, e, a, t]) {
+    const rel = path.relative(source, out);
+    if (!rel || (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)))
+      throw Error('Destination overlaps source')
+  }
+  const files = new Map();
+  function add(name, root, rel) {
+    if (files.has(name)) throw Error('Duplicate output ' + name);
+    let p = root;
+    for (const part of rel.split('/')) {
+      if (!part || part === '.' || part === '..') throw Error('Invalid input path');
+      p = path.join(p, part);
+      if (fs.lstatSync(p).isSymbolicLink()) throw Error('Linked input ' + p)
+    }
+    if (!fs.statSync(p).isFile()) throw Error('Not a file ' + p);
+    files.set(name, p)
+  }
+  add('index.html', g, 'play.html');
+  for (const n of graphicsNames) add(n, g, n);
+  if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
+    throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
+  const pages = fs.readdirSync(g).filter(n => /^placed\d+\.wgl$/.test(n)).sort();
+  if (!pages.length) throw Error('Missing placement packs');
+  for (const n of pages) add(n, g, n);
+  for (const n of models) add('actors/' + n + '.wga', a, n + '.wga');
+  add('actors/guardian.wgf', a, 'guardian.wgf');
+  for (const n of [...engineNames, ...resources.map(x => 'motion-packs/' + x)]) add('engine/' + n, e, n);
+  const indexFile = path.join(t, 'index.json');
+  if (fs.lstatSync(indexFile).isSymbolicLink()) throw Error('Linked tutorial index');
+  const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+  if (!Array.isArray(index.records)) throw Error('Invalid tutorial index');
+  const names = new Set(['index.json', 'guardian-tracks.json', 'gestures.json']);
+  for (const row of index.records) {
+    if (typeof row?.path !== 'string' || !/^[a-zA-Z0-9._-]+\.wav$/.test(row.path))
+      throw Error('Invalid tutorial asset');
+    names.add(row.path)
+  }
+  for (const n of names) add('tutorial/' + n, t, n);
+  fs.mkdirSync(out);
+  for (const [name, source] of files) {
+    const target = path.join(out, ...name.split('/'));
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL)
+  }
+  return files.size;
+}
+module.exports = {
+  stage,
+  graphicsNames,
+  engineNames,
+  models
+};
+if (require.main === module) {
+  try {
+    if (process.argv.length !== 5)
+      throw Error('usage: stage-play.cjs <graphics> <engine> <new-absolute-directory>');
+    const resources = require('../campaign-physics/web-resources.cjs').resources;
+    console.log('Staged', stage(...process.argv.slice(2), resources), 'files')
+  } catch (e) {
+    console.error(e.message);
+    process.exitCode = 1
+  }
+}

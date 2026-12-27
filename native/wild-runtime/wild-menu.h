@@ -19,7 +19,7 @@ struct WildMenu {
     friend struct MenuInspection;
     bool quit = false, fireflies = true, reduced = false;
     float sun = 1.f, glow = 1.f;
-    bool english = false, musicOn = true;
+    bool english = false, musicOn = true, compactHome = false;
     float music = .55f, sfx = 1.f, firePower = 1.15f;
     int quality = 2, resolution = 0, menuQuality = 1, biome = 0, culture = 0;
     std::string screen = "home", focus = "new", action, slotId, message;
@@ -150,8 +150,15 @@ struct WildMenu {
         const auto controls = layout();
         const float w = float(width), h = float(height), cx = w * .5f;
         if (screen == "home") {
-            const float lw = std::max(1.f, std::min(w * (w < h ? .68f : .50f), h * .55f));
-            ui.sprite("logo", cx - lw * .5f, std::max(8.f, h * .016f), lw, lw * .335f);
+            if (compactHome) {
+                const float cover = std::max(w / 4.f, h / 3.f);
+                ui.sprite("full-biome0", cx - 2 * cover, (h - 3 * cover) * .5f, 4 * cover, 3 * cover);
+                ui.sprite("white", 0, 0, w, h, 0x200f074a);
+            }
+            const float lw = compactHome ? std::min(w * .85f, h * .80f)
+                                         : std::max(1.f, std::min(w * (w < h ? .68f : .50f), h * .55f));
+            ui.sprite("logo", cx - lw * .5f, compactHome ? h * .30f - lw / 6 : std::max(8.f, h * .016f),
+                      lw, lw * .335f);
             for (const auto &c : controls) {
                 if (c.id == "help") {
                     ui.sprite("help", c.x, c.y, c.w, c.h);
@@ -163,7 +170,7 @@ struct WildMenu {
                     highlight(ui, c);
                     continue;
                 }
-                button(ui, c, "door-" + c.id);
+                button(ui, c, c.id == "language" ? "button" : "door-" + c.id);
             }
             return;
         }
@@ -480,6 +487,15 @@ struct WildMenu {
                        std::string sprite = "", bool selected = false, bool enabled = true) {
             out.push_back({id, label, sprite, x, y, ww, hh, kind, selected, enabled});
         };
+        if (screen == "home" && compactHome) {
+            const float bh = std::min({72.f, w * .195f, h * .137f}), bw = bh * 4.05f;
+            add("new", tr("Juego nuevo", "New game"), cx - bw * .5f, h * .525f, bw, bh);
+            add("continue", tr("Continuar", "Continue"), cx - bw * .5f, h * .525f + bh * 1.18f, bw, bh);
+            const float s = std::min({48.f, h * .12f, w * .16f});
+            add("language", tr("English", "Español"), w - s * 2.45f - 12.f, 12.f, s * 2.45f, s);
+            add("audio", tr("Voz", "Voice"), 12.f, 12.f, s, s);
+            return out;
+        }
         if (screen == "home") {
             struct P {
                 const char *id;
@@ -768,7 +784,9 @@ struct WildMenu {
         cancelPointer();
     }
     void back() {
-        if (screen == "home")
+        if (screen == "home" && compactHome)
+            focus = "new";
+        else if (screen == "home")
             go("exit", "back");
         else if (screen == "error") {
             const std::string previous = errorScreen, previousFocus = errorFocus;
@@ -833,6 +851,18 @@ struct WildMenu {
         }
         if (screen == "summary" && id == "home") {
             go("home", "new");
+            return;
+        }
+        if (screen == "home" && compactHome) {
+            if (id == "new" || id == "continue")
+                action = id;
+            else if (id == "audio" || id == "language") {
+                if (id == "audio")
+                    musicOn = !musicOn;
+                else
+                    english = !english;
+                action = "preferences";
+            }
             return;
         }
         if (screen == "home") {

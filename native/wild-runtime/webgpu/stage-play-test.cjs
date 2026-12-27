@@ -1,0 +1,53 @@
+'use strict';
+const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'),
+      path = require('node:path');
+const {stage, graphicsNames, engineNames, models} = require('./stage-play.cjs');
+const root =
+    fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-stage-test-'));
+const resources = require('../campaign-physics/web-resources.cjs').resources;
+function put(root, name, data = '') {
+  let p = path.join(root, ...name.split('/'));
+  fs.mkdirSync(path.dirname(p), {recursive: true});
+  fs.writeFileSync(p, data)
+}
+test('closed whitelist, isolated assets, preflight and no overwrite', () => {
+  let g = path.join(root, 'graphics'), e = path.join(root, 'engine'), a = path.join(root, 'actors'),
+      t = path.join(root, 'tutorial'), out = path.join(root, 'out');
+  for (const n of graphicsNames) put(g, n);
+  put(g, 'play.html', 'PLAY');
+  put(g, 'index.html', 'TEST');
+  put(g, 'placed0.wgl');
+  put(g, 'verify.cjs');
+  put(g, 'raid-motion.json');
+  for (const n of engineNames) put(e, n);
+  for (const n of resources) put(e, 'motion-packs/' + n);
+  put(e, 'campaign.cjs');
+  for (const n of models) put(a, n + '.wga');
+  put(a, 'guardian.wgf');
+  put(a, 'other.wga');
+  put(t, 'index.json', JSON.stringify({records: [{path: 'voice.wav'}, {path: 'voice.wav'}]}));
+  for (const n of ['voice.wav', 'guardian-tracks.json', 'gestures.json', 'other.wav']) put(t, n);
+  let env = {WILD_ACTOR_DIR: a, WILD_TUTORIAL_DIR: t};
+  let count = stage(g, e, out, resources, env);
+  assert(count > 100);
+  assert.equal(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'PLAY');
+  for (const name
+           of ['verify.cjs', 'raid-motion.json', 'actors/other.wga', 'engine/campaign.cjs',
+               'tutorial/other.wav'])
+    assert.equal(fs.existsSync(path.join(out, name)), false);
+  assert(fs.existsSync(path.join(out, 'tutorial/voice.wav')));
+  assert.throws(() => stage(g, e, out, resources, env), /already exists/);
+  assert.throws(() => stage(g, e, 'relative', resources, env), /absolute/);
+  let bad = path.join(root, 'bad');
+  put(g, 'wild-webgpu.js', '_wildProbe');
+  assert.throws(() => stage(g, e, bad, resources, env), /WILD_WEB_PROBE=OFF/);
+  assert.equal(fs.existsSync(bad), false);
+  put(g, 'wild-webgpu.js');
+  fs.unlinkSync(path.join(g, 'hud.mjs'));
+  assert.throws(() => stage(g, e, bad, resources, env));
+  assert.equal(fs.existsSync(bad), false);
+  put(g, 'hud.mjs');
+  put(t, 'index.json', JSON.stringify({records: [{path: '../bad.wav'}]}));
+  assert.throws(() => stage(g, e, bad, resources, env), /Invalid tutorial/);
+  assert.equal(fs.existsSync(bad), false)
+});

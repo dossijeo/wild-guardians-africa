@@ -32,7 +32,11 @@ export function slotMenu(options) {
 export function newCampaignMenu(options) {
   return openMenu(options, true);
 }
-function openMenu({module, canvas, store, english = false, onError = console.error}, fresh) {
+export function homeMenu(options) {
+  return openMenu(options, false, true);
+}
+function openMenu({module, canvas, store, english = false, sound = true, resume = false, onPreferences,
+                   onError = console.error}, fresh, home = false) {
   const request = new AbortController();
   let activeImage = '', loading = null, selectorOpened = false;
   const oldTouch = canvas.style.touchAction, oldTab = canvas.getAttribute('tabindex');
@@ -109,6 +113,11 @@ function openMenu({module, canvas, store, english = false, onError = console.err
   async function update(command) {
     busy = true;
     try {
+      if (home) {
+        if (!module._wildHome(+english, +sound, +resume)) throw Error('Cannot open home menu');
+        paint();
+        return;
+      }
       if (fresh) {
         if (!command) {
           const atlas = await resource('./selector.wgu', request.signal);
@@ -180,6 +189,13 @@ function openMenu({module, canvas, store, english = false, onError = console.err
       const ptr = module._wildSlotInput(events.indexOf(kind), x, y);
       if (ptr) {
         const command = JSON.parse(module.UTF8ToString(ptr));
+        if (home) {
+          if (command.action === 'preferences') {
+            onPreferences?.(command.english, command.sound);
+            return refresh();
+          }
+          return finish(command.action);
+        }
         if (command.action === 'zoom') return void preview(command.image).catch(e => finish(null, e));
         if (command.action === 'load') return finish(command.id);
         if (command.action === 'back') return finish();

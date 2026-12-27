@@ -1,5 +1,22 @@
 # Wild Renderer en WebGPU
 
+## Portada jugable
+
+`play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y voz del tutorial. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML informa de la carga y de los errores de arranque.
+
+Al abrir la portada solo se solicita su atlas, además del programa. La textura del selector se libera al salir de la selección. Al entrar en una partida se libera la portada y se prepara el HUD con el cielo. Volver tras la confirmación cierra el Worker, el audio y los recursos de la escena. El siguiente menú reutiliza el dispositivo WebGPU y la instancia WASM. El guardado en Continuar es explícito.
+
+La página de validación `index.html` se conserva en la carpeta de desarrollo. Para preparar una distribución estática, usa un directorio gráfico aparte con las mismas opciones del apartado de compilación y añade `-DWILD_WEB_PROBE=OFF`. Una vez compilado el Worker web en `$WEB`, ejecuta desde Wild Runtime lo siguiente. El destino `$PLAY` debe ser una ruta absoluta nueva con directorio padre existente.
+
+```sh
+cmake --build "$GPU_PLAY"
+cmake --build "$GPU_PLAY" --target wild-webgpu-actors wild-webgpu-tutorial
+node webgpu/stage-play.cjs "$GPU_PLAY" "$WEB" "$PLAY"
+node webgpu/play-test.cjs "$PLAY" "$PLAYWRIGHT_CORE"
+```
+
+El empaquetador coloca `play.html` como `index.html` del destino. Sirve solo esa carpeta por HTTPS o en un origen local de confianza. Usa los tipos MIME `application/wasm` para WASM y `text/javascript` para JS y MJS. El navegador necesita WebGPU y Web Crypto. El juego no necesita Node.js ni Three.js en ejecución. La campaña sigue usando JavaScript y WASM en un Worker. El servidor local del control de Edge y los scripts de compilación se ejecutan fuera del paquete.
+
 ## Nueva partida
 
 El módulo `slot-menu.mjs` ofrece dos entradas para el mismo WildMenu C++ de Windows. Usa una a la vez con el cielo y el HUD preparados, antes de abrir el terreno. El selector usa las ilustraciones originales de los seis biomas y las cinco culturas. Tanto el puntero como las teclas se envían al mismo código de navegación. V amplía y Escape vuelve.
@@ -28,7 +45,7 @@ CMake requiere `world-sites.h` y `campaign-templates.h` en `WILD_RULES_DIR`. Al 
 
 ## Sesión de campaña
 
-`campaignSession({module, canvas, hud, snapshot, back, store, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El tutorial está activo por defecto para un comienzo nuevo. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.
+`campaignSession({module, canvas, hud, snapshot, generateVillage, back, store, english, tutorial, seen})` recibe un HUD inicializado y el JSON de la partida como texto. El anfitrión prepara el cielo, habilita el audio tras un gesto y gestiona la persistencia, la salida y el cierre del HUD. El tutorial está activo por defecto para un comienzo nuevo. El anfitrión puede desactivarlo al cargar y proporcionar los registros vistos de cada perfil.
 
 La sesión devuelve de inmediato un objeto con `ready`, `resize(w,h)` y `close()`. El cierre termina el Worker incluso durante la apertura. La promesa ready entrega el primer estado tras preparar el terreno y la entrada. El canal WGP1 admite un único comando pendiente y entrega las poses mediante una vista del mismo paquete. El reloj avanza con respuestas confirmadas sin esperar a la GPU. La página de prueba utiliza la misma sesión para ambos tutoriales y el canal directamente para conducir la incursión y su reanudación.
 

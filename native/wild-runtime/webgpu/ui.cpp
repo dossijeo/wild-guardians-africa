@@ -148,6 +148,7 @@ struct Screen {
         return shadowsReady;
     }
     WildUI ui;
+    bool front = false;
     std::unique_ptr<WildUI> selector;
     wild::webgpu::SlotMenu slots;
     wild::webgpu::UiPass pass;
@@ -511,23 +512,39 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
         bytes = n;
     return upload.get();
 }
-EMSCRIPTEN_KEEPALIVE int wildOpen(int bgra) {
+static int openUi(int bgra, bool front) {
     if (screen || !upload)
         return 0;
     auto data = std::move(upload);
     auto s = std::make_unique<Screen>();
     auto &ui = s->ui;
+    s->front = front;
     const char *names[] = {"white", "hud-clock", "hud-money", "hud-days"};
+    const char *title[] = {"white", "logo", "full-biome0", "door-new", "door-continue"};
     auto report = [](const char *format, auto... args) {
         if constexpr (sizeof...(args) == 0)
             std::fputs(format, stderr);
         else
             std::fprintf(stderr, format, args...);
     };
-    const auto *rgba = ui.parseAtlas(data.get(), bytes, names, report);
+    const auto *rgba = front ? ui.parseAtlas(data.get(), bytes, title, report)
+                             : ui.parseAtlas(data.get(), bytes, names, report);
     if (!rgba || !s->open(bgra, rgba, ui.width, ui.height))
         return 0;
     screen = std::move(s);
+    return 1;
+}
+EMSCRIPTEN_KEEPALIVE int wildOpen(int bgra) { return openUi(bgra, false); }
+EMSCRIPTEN_KEEPALIVE int wildFront(int bgra) { return openUi(bgra, true); }
+EMSCRIPTEN_KEEPALIVE int wildHome(int english, int sound, int resume) {
+    if (!screen || !screen->front || screen->selector)
+        return 0;
+    auto &menu = screen->slots.menu;
+    menu = WildMenu{};
+    menu.compactHome = true;
+    menu.english = english;
+    menu.musicOn = sound;
+    menu.show("home", resume ? "continue" : "new");
     return 1;
 }
 EMSCRIPTEN_KEEPALIVE int wildSky() {
@@ -595,8 +612,8 @@ EMSCRIPTEN_KEEPALIVE void wildSlotError() {
     }
 }
 EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {
-    if (!screen || !screen->skyReady || screen->terrainReady || width < 128 || width > 8192 || height < 64 ||
-        height > 8192)
+    if (!screen || (!screen->front && !screen->skyReady) || screen->terrainReady || width < 128 ||
+        width > 8192 || height < 64 || height > 8192)
         return 0;
     wild::WorldScene scene{};
     if (!wild::setWorldView(scene, -.47f, .20f, -.86f, width, height))
@@ -605,6 +622,10 @@ EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {
     auto &ui = screen->selector ? *screen->selector : screen->ui;
     menu.resize(width, height);
     ui.begin();
+    if (screen->front && !screen->selector && menu.screen != "home") {
+        const float cover = std::max(width / 4.f, height / 3.f);
+        ui.sprite("full-biome0", width * .5f - 2 * cover, (height - 3 * cover) * .5f, 4 * cover, 3 * cover);
+    }
     menu.draw(ui, 0);
     return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, nullptr,
                           bool(screen->selector));

@@ -3,7 +3,7 @@
 // source metrics and a transparent gutter. Never rerasterize or rescale.
 const fs = require('node:fs'), path = require('node:path');
 const [src, dst, mode] = process.argv.slice(2);
-const selector = mode === '--selector';
+const selector = mode === '--selector', home = mode === '--home';
 const pictures = [...Array.from({length:6},(_,i)=>'biome'+i),...Array.from({length:5},(_,i)=>'culture'+i)];
 const atlas = fs.readFileSync(src);
 const w = atlas.readUInt32LE(8), h = atlas.readUInt32LE(12), n = atlas.readUInt32LE(16);
@@ -11,7 +11,8 @@ const first = 20 + 64 * n;
 if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !w || !h || w > 4096 ||
     h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
   throw Error('Invalid Wild UI atlas');
-const names = new Set(selector ? ['white','panel','focus','button','primary','zoom',...pictures] : ['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon',
+const names = new Set(home ? ['logo','full-biome0','white','panel','focus','button','primary',
+  'door-new','door-continue','sound-on','sound-off'] : selector ? ['white','panel','focus','button','primary','zoom',...pictures] : ['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon',
   'player', 'pause-icon', 'play-icon', 'hud-menu', 'hud-home-portrait', 'hud-home-landscape',
   'hud-magic-portrait', 'hud-magic-landscape', 'energy-ready', 'energy-base', 'hud-energy',
   'energy-fill', 'focus', 'notice', 'hud-raid', 'hud-center', 'hud-coin', 'sheet-card', 'sheet-chosen',
@@ -88,4 +89,4 @@ items.forEach((v, i) => {
   }
 });
 fs.writeFileSync(dst, result);
-console.log(selector?'Wild UI selector':'Wild UI HUD', width, height, items.length, result.length);
+console.log(home?'Wild UI home':selector?'Wild UI selector':'Wild UI HUD', width, height, items.length, result.length);
