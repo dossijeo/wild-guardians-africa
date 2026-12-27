@@ -23,6 +23,8 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const read=path=>readFileSync(resolve(root,path));
 const json=path=>JSON.parse(read(path).toString('utf8'));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+// Git may check out text as CRLF. Audio payloads always use the exact bytes.
+const textHash=bytes=>sha(bytes.toString('utf8').replaceAll('\r\n','\n'));
 const bank=json('public/content/sfx.json'),declared=json('public/content/sfx-routing.json');
 const plan=json('docs/plan/sfx_mapeo_implementacion.json'),original=json('docs/plan/sfx_catalogo_extraido.json');
 const points=new Map(),sourceFiles=new Set(['tools/audit_sfx_catalog.mjs','src/app/main.js','src/rendering/scene.js','src/simulation/raids.js']);
@@ -95,12 +97,19 @@ function chain(point,id){
  if(point.file==='src/microevents/definitions.js')return [reference('src/microevents/controller.js','this.sound(a.def.sound)'),reference(app,'sound:id=>audio.sound(id,')];
  if(module==='ui-audio')return [reference(app,'uiAudio.'+uiMethods[id]+'('),reference(app,'new UiAudio((id,options)=>audio.sound(id,options))')];
  if(module==='destruction-audio')return [reference('src/rendering/building-effects.js','pipeline.onDestructionCue?.('),reference(app,'world.destructionPass.onDestructionCue='),reference(audioFile,'destructionSounds(counts)')];
- if(adapters[module]){const [caller,bridge]=adapters[module];return [reference(app,'audio.'+caller+'('),reference(audioFile,bridge)];}
+ const audioUpdate='src/app/game-audio-update.js';
+ if(adapters[module]){
+  const [caller,bridge]=adapters[module],call='audio.'+caller+'(';
+  const path=caller==='guardianPhase'?[reference(app,call)]:
+   [reference(audioUpdate,call),reference(app,'updateGameAudio(')];
+  return [...path,reference(audioFile,bridge)];
+ }
  const event=module==='structure-audio'?(point.trigger.startsWith('WallChainBuilt')?'WallChainBuilt':'StructureHit'):point.trigger.split(' ')[0];
  const producers=eventProducers.get(event)??[];for(const producer of producers)sourceFiles.add(producer.file);
  assert.ok(producers.length,'No logical event producer: '+event);
  const consumer=point.selector.includes('eventExtraSound')?'const extra=eventExtraSound[event.type]':point.selector.includes('eventAlertSound')||point.selector.includes('STRUCTURE_ALERT_SOUNDS')?'const alert=event.type===':point.selector.includes('eventRefundSound')?'const refund=eventRefundSound[event.type]':point.selector.includes('eventSpendSound')?'const spend=eventSpendSound[event.type]':point.selector.includes('STRUCTURE_DETAIL_SOUNDS')?'const detail=event.type===':'const id=event.type===';
- return [...producers,reference(app,'audio.process(state.events,'),reference(audioFile,consumer)];
+ return [...producers,reference(audioUpdate,'audio.process(direct?emptyEvents:actorState.events,'),
+  reference(app,'updateGameAudio('),reference(app,'audio.process(events,'),reference(audioFile,consumer)];
 }
 const contextExceptions=new Set(['amb_wind_strong','step_wood','farm_hoe_dig','build_tool_hit']);
 const contextEvidence={
@@ -141,10 +150,10 @@ const groups={};for(const row of rows){const key=row.planClass+' / '+row.runtime
 const classificationCounts=Object.fromEntries([...new Set(rows.map(row=>row.classification))].map(key=>[key,rows.filter(row=>row.classification===key).length]));
 const sources=['public/content/sfx.json','public/content/sfx-routing.json','docs/plan/sfx_mapeo_implementacion.json','docs/plan/sfx_catalogo_extraido.json',...sourceFiles].sort();
 const report={scope:'Complete 126-row catalogue/code/byte audit. No claim of playback, listening or completed pending bindings.',
- sourceHashes:Object.fromEntries(sources.map(path=>[path,sha(read(path))])),classificationCounts,byteDuplicateGroups:[...byteGroups.values()].filter(ids=>ids.length>1),total:126,assigned:points.size,unassigned:126-points.size,groups,rows};
+ sourceHashes:Object.fromEntries(sources.map(path=>[path,textHash(read(path))])),classificationCounts,byteDuplicateGroups:[...byteGroups.values()].filter(ids=>ids.length>1),total:126,assigned:points.size,unassigned:126-points.size,groups,rows};
 const output=JSON.stringify(report,null,2)+'\n',folder=resolve(root,'docs/qa/sfx-catalog-post-jam');mkdirSync(folder,{recursive:true});
 const target=resolve(folder,'inventory.json');
-if(process.argv.includes('--check'))assert.equal(sha(readFileSync(target)),sha(Buffer.from(output)),'Catalogue audit is stale; regenerate and review it.');
+if(process.argv.includes('--check'))assert.equal(textHash(readFileSync(target)),sha(output),'Catalogue audit is stale; regenerate and review it.');
 else{
  writeFileSync(target,output);
  const escape=s=>String(s??'').replaceAll('|','\\|').replaceAll('\n',' ');

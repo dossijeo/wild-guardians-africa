@@ -31,7 +31,43 @@ test('a failure before the game installs its error handler is reported on the ne
 test('readiness requires the worker visible-ready acknowledgement and cancellation rejects pending work',async()=>{const f=fixture();let resolved=false;f.diorama.visibleReady.then(()=>{resolved=true;});f.worker.onmessage({data:{kind:'ready'}});await Promise.resolve();assert.equal(resolved,false);f.worker.onmessage({data:{kind:'visible-ready'}});await f.diorama.visibleReady;assert.equal(resolved,true);f.diorama.dispose();const other=fixture();const pending=other.diorama.visibleReady;other.diorama.dispose();await assert.rejects(pending,{name:'AbortError'});});
 test('a device-loss message rejects pending visibility and reaches the loading error handler only once',async()=>{const f=fixture(),errors=[];f.world.onError=error=>errors.push(error.message);const pending=f.diorama.visibleReady;f.worker.onmessage({data:{kind:'error',message:'WebGPU loading device lost: adapter removed'}});await assert.rejects(pending,/adapter removed/);f.worker.onmessage({data:{kind:'error',message:'secondary failure'}});assert.deepEqual(errors,['WebGPU loading device lost: adapter removed']);assert.throws(()=>f.diorama.render(.1,.5),/adapter removed/);f.diorama.dispose();});
 
-test('fallback garden coalesces behind two outstanding frames and keeps the latest input',async()=>{
+test('fallback garden waits for each incomplete frame while the client keeps the latest input',async()=>{
+ const f=fixture(),queue=[];
+ const release=gardenFrameRelease({adapterInfo:{isFallbackAdapter:true},queue:{
+  onSubmittedWorkDone(){return new Promise(resolve=>queue.push(resolve));}
+ }},()=>f.worker.onmessage({data:{kind:'frame'}}));
+ try{
+  f.diorama.show({biome:'sabana',day:1,time:0});
+  f.worker.onmessage({data:{kind:'ready'}});
+  f.diorama.render(.1,.1);release(false);
+  for(let i=0;i<5;i++)f.diorama.render(.1,.2+i*.1);
+  assert.equal(f.messages.length,2);
+  queue[0]();await Promise.resolve();
+  assert.equal(f.messages.length,3);
+  assert.ok(f.messages[2].elapsed>f.messages[1].elapsed+.3);
+  release(false);
+  f.diorama.render(.1,.8);
+  assert.equal(f.messages.length,3);
+  queue[1]();await Promise.resolve();
+  assert.equal(f.messages.length,4);
+  release(true);
+  f.diorama.render(.1,.9);
+  assert.equal(f.messages.length,5);
+  queue[2]();await Promise.resolve();
+  assert.equal(f.messages.length,5);
+ }finally{f.diorama.dispose();}
+});
+test('a rejected bootstrap submission cannot strand the frame gate',async()=>{
+ let count=0;
+ const release=gardenFrameRelease({adapterInfo:{isFallbackAdapter:true},queue:{
+  onSubmittedWorkDone(){return Promise.reject(Error('device lost'));}
+ }},()=>count++);
+ release(false);
+ assert.equal(count,0);
+ await Promise.resolve();
+ assert.equal(count,1);
+});
+test('a visible fallback garden coalesces behind two outstanding frames and keeps the latest input',async()=>{
  const f=fixture(),queue=[],observed=[];
  const device={adapterInfo:{isFallbackAdapter:true},queue:{onSubmittedWorkDone(){
   let resolve;const promise=new Promise(done=>{resolve=done;});
