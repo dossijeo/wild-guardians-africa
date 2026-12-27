@@ -22,7 +22,7 @@ export function createGuardianPlayer({model, face, tracks, gestures}) {
     sample(params) {
       const state = controller.update(params);
       if (state.gesture) skeleton.sample(state.gesture, palette);
-      else samplePalette(model, state.pose, palette);
+      else samplePalette(model, state.pose, palette, true);
       if (state.flight?.aim) pointGuardian(clip, state.flight, palette);
 
       const v = params.voice;

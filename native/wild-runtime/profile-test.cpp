@@ -116,7 +116,14 @@ int main() {
     edit.replace(edit.find("\"result\":null"), 13, "\"result\":\"victory\"");
     std::ofstream(file) << edit;
     check(p.load(id).unlocked == 10);
+    // Optional sidecars must not affect list, load, or the immutable snapshot.
+    const auto png = p.previewPath(id);
+    rejects([&] { p.previewPath("../settings"); });
+    std::ofstream(png, std::ios::binary) << "damaged preview";
+    check(p.load(id).snapshot == edit);
+    check(p.list(damaged).size() == 30 && !damaged);
     p.erase(id);
+    check(!fs::exists(png));
     rejects([&] { p.load(id); });
     rejects([&] { p.erase("../settings"); });
     check(p.list(damaged).size() == 29 && !damaged);
@@ -124,5 +131,16 @@ int main() {
     check(p.list(damaged).size() == 29 && damaged);
     rejects([&] { copy.importCopy(file); });
     check(copy.load(id).snapshot == imported.snapshot);
+    Profile photos{temp / "photos"};
+    auto snapshot = imported.snapshot;
+    snapshot.insert(snapshot.rfind('}'), R"(,"workerNativeAuthorityCheckpoint":{})");
+    int callbacks = 0;
+    photos.onCopy = [&](const fs::path &published) {
+        if (published == photos.previewPath(id) && photos.load(id).snapshot == snapshot) ++callbacks;
+        throw std::runtime_error("image writer unavailable");
+    };
+    check(photos.saveCopy(snapshot).snapshot == snapshot);
+    rejects([&] { photos.saveCopy(snapshot); });
+    check(callbacks == 1 && photos.load(id).snapshot == snapshot);
     std::puts("profile=ok");
 }

@@ -12,6 +12,7 @@ namespace wild::motion { class PaletteBatch; class SampleRows; }
 
 // CPU-only draft. A BackgroundJob owns it until the window accepts or discards it.
 struct WorldPreparedAssets;
+class SlotPhoto;
 class GuardianGestureBank;
 struct GuardianGestureSample;
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -64,6 +65,7 @@ class WorldRenderer {
     void effects(const std::vector<WorldEffect> &);
     bool prepare(SDL_GPUCommandBuffer *, const WorldCamera &, int w, int h, float elapsed,
                  const wild::motion::PaletteBatch* poses = nullptr);
+    bool photograph(SlotPhoto &) const;
     void draw(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, int w, int h);
     void close();
     void release();

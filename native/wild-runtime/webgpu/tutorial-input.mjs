@@ -114,6 +114,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       host.back();
       return;
     }
+    let photo;
+    if (command.action === 'save' && host.save) {
+      try { photo = hud.capture?.(canvas); } catch { /* Optional artwork. */ }
+    }
     pending = true;
     playback.issue(command).then(reply => {
       if (closed || !reply || reply.note) return;
@@ -122,7 +126,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
         playback.setPanel(hud.panelOpen());
       }
       if (command.action === 'save' && reply.save) {
-        if (host.save) return host.save(reply.save);
+        if (host.save) return host.save(reply.save, photo);
         const link = canvas.ownerDocument.createElement('a');
         link.href = URL.createObjectURL(new Blob([reply.save], {type:'application/json'}));
         link.download = 'wild-guardians-day-' + reply.day + '.json';

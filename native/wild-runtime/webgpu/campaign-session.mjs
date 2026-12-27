@@ -96,10 +96,10 @@ export function campaignSession({
       fail(error);
     }
   }
-  async function saveCopy(text) {
+  async function saveCopy(text, photo) {
     let row;
     try {
-      row = await (save ? save(text) : store.save(text));
+      row = await (save ? save(text, photo) : store.save(text, photo));
     } catch (error) {
       // A refused storage transaction must leave the campaign playable.
       if (!closed) {

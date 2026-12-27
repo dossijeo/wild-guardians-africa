@@ -134,12 +134,27 @@ export function campaignStore() {
     db = undefined;
   }
   return {
-    async save(text) {
+    async save(text, photo) {
       const {key, row} = inspect(text);
-      return transact('readwrite', (tx, done) => {
-        tx.objectStore('rows').add({key, row});
+      const save = preview => transact('readwrite', (tx, done) => {
+        tx.objectStore('rows').add({key, row, preview});
         tx.objectStore('saves').add({key, text});
         done(row)
+      });
+      const preview = await Promise.resolve(photo).catch(() => null);
+      if (preview instanceof Blob && preview.type === 'image/png' && preview.size <= 256 * 144 * 5) {
+        try { return await save(preview); } catch (e) {
+          if (e.name === 'ConstraintError' || closed) throw e;
+          // Retry the atomic save without optional artwork on storage pressure.
+        }
+      }
+      return save();
+    },
+    photo(id) {
+      const key = idKey(id);
+      return transact('readonly', (tx, done) => {
+        const r = tx.objectStore('rows').get(key);
+        r.onsuccess = () => done(r.result?.preview);
       });
     },
     list() {

@@ -90,6 +90,12 @@ class UiRenderer {
     }
 
     // Must be called before beginning the render pass for this command buffer.
+    bool uploadPhoto(SDL_GPUCommandBuffer *cmd, const uint8_t *rgba, Uint32 x, Uint32 y, Uint32 w, Uint32 h) {
+        if (!cmd || !rgba || x > atlasWidth_ || y > atlasHeight_ ||
+            !w || !h || w > atlasWidth_ - x || h > atlasHeight_ - y) return false;
+        return uploadAtlas(rgba, w, h, cmd, x, y);
+    }
+
     bool prepare(SDL_GPUCommandBuffer *cmd, const std::vector<UiVertex> &input) {
         count_ = 0;
         if (input.size() > capacity_ || input.size() % 3) {
@@ -165,7 +171,8 @@ class UiRenderer {
     Uint32 atlasWidth_ = 0, atlasHeight_ = 0;
     bool pencil_ = false;
 
-    bool uploadAtlas(const uint8_t *pixels, Uint32 width, Uint32 height) {
+    bool uploadAtlas(const uint8_t *pixels, Uint32 width, Uint32 height,
+                     SDL_GPUCommandBuffer *frame = nullptr, Uint32 x = 0, Uint32 y = 0) {
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         info.size = width * height * 4;
@@ -179,14 +186,14 @@ class UiRenderer {
         }
         std::memcpy(mapped, pixels, info.size);
         SDL_UnmapGPUTransferBuffer(gpu_, transfer);
-        SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(gpu_);
+        SDL_GPUCommandBuffer *cmd = frame ? frame : SDL_AcquireGPUCommandBuffer(gpu_);
         if (!cmd) {
             SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
             return false;
         }
         SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         if (!copy) {
-            SDL_CancelGPUCommandBuffer(cmd);
+            if (!frame) SDL_CancelGPUCommandBuffer(cmd);
             SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
             return false;
         }
@@ -196,12 +203,14 @@ class UiRenderer {
         source.rows_per_layer = height;
         SDL_GPUTextureRegion dest{};
         dest.texture = atlas_;
+        dest.x = x;
+        dest.y = y;
         dest.w = width;
         dest.h = height;
         dest.d = 1;
         SDL_UploadToGPUTexture(copy, &source, &dest, false);
         SDL_EndGPUCopyPass(copy);
-        const bool ok = SDL_SubmitGPUCommandBuffer(cmd);
+        const bool ok = frame || SDL_SubmitGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(gpu_, transfer);
         return ok;
     }

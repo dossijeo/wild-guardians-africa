@@ -93,7 +93,7 @@ export function createActorView(config) {
           clip = model.clips.get(pose.name);
           if (!clip) throw Error('Missing actor clip: ' + pose.name);
           palette = buffer(actor.id, (clip.bones.length + clip.attachments.length) * 16);
-          samplePalette(model, pose, palette);
+          samplePalette(model, pose, palette, true);
         }
         draws.push({id: actor.id, model, clip, palette, x, z, y, yaw, tool, parts: tool ? hoe : null});
       };

@@ -1,6 +1,6 @@
 // WGA1 payload sampler. Matrices and attachments stay in column-major order.
 // A missing clip, including Dig, is an error: no substitute is chosen here.
-export function samplePalette(model, pose, out) {
+export function samplePalette(model, pose, out, display = false) {
   if (
     !model ||
     !(model.clips instanceof Map) ||
@@ -52,10 +52,22 @@ export function samplePalette(model, pose, out) {
   )
     throw new RangeError('WGA1 palette outside payload or output');
 
-  // drawActors freezes the animal's idle alias; resolved clip names supplied by
-  // the caller remain authoritative. Idle recovery also slows the phase.
-  let time = pose.loop ? pose.time % duration : Math.min(pose.time, sampleTimes[frames - 1]);
-  if (clip.name === 'Idle' && pose.recoveryExit > 0) {
+  // Keep the archive checks independent. Only the two display clients
+  // follow the native recovery and guide-loop row choices.
+  const loop = display && pose.loop && clip.playback !== 'once' && sampleTimes[0] === 0;
+  const landing =
+    loop &&
+    model.kind === 'worker' &&
+    clip.name === 'Idle' &&
+    layers === 1 &&
+    frames === 115 &&
+    bones.length === 28 &&
+    pose.recoveryExit > 0;
+  const guide = loop && model.id === 'guardian' && clip.name === 'Tutorial_Idle';
+  const clock = landing || guide ? Math.fround(pose.time) : pose.time;
+  if (!Number.isFinite(clock)) throw new RangeError('Display time outside float range');
+  let time = pose.loop ? clock % duration : Math.min(clock, sampleTimes[frames - 1]);
+  if (!landing && clip.name === 'Idle' && pose.recoveryExit > 0) {
     const x = pose.recoveryExit;
     time *= 1 - x * x * (3 - 2 * x);
   }
@@ -67,11 +79,26 @@ export function samplePalette(model, pose, out) {
     if (sampleTimes[m] <= time) lo = m + 1;
     else hi = m;
   }
-  const a = lo === 0 ? 0 : Math.min(lo - 1, frames - 2),
-    b = a + 1;
-  const fraction = Math.fround(
-    Math.max(0, Math.min(1, (time - sampleTimes[a]) / (sampleTimes[b] - sampleTimes[a]))),
-  );
+  const wrap = guide && lo === frames && duration > sampleTimes[frames - 1];
+  let a = wrap ? frames - 1 : lo === 0 ? 0 : Math.min(lo - 1, frames - 2),
+    b = wrap ? 0 : a + 1;
+  const end = wrap ? duration : sampleTimes[b];
+  let fraction = Math.fround(Math.max(0, Math.min(1, (time - sampleTimes[a]) / (end - sampleTimes[a]))));
+  if (landing) {
+    // Match actor-sample.h. Return from the GetUp endpoint directly to
+    // the closest key, then restore the last fraction of the live phase.
+    const exit = Math.fround(pose.recoveryExit);
+    const u = Math.fround(Math.fround(1 - exit) / Math.fround(0.9));
+    const right = fraction >= 0.5;
+    if (u < 1) {
+      b = right ? b : a;
+      a = 0;
+      fraction = Math.fround(Math.fround(u * u) * Math.fround(3 - 2 * u));
+    } else {
+      const remaining = Math.min(1, Math.fround(exit * 10));
+      fraction = Math.fround(fraction + Math.fround(Math.fround(Number(right) - fraction) * remaining));
+    }
+  }
   const layer = Math.fround(pose.recoveryExit * (layers - 1));
   const layerA = Math.floor(layer),
     layerB = Math.min(layerA + 1, layers - 1);

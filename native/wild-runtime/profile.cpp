@@ -213,6 +213,9 @@ std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, b
     pending->stage(slot(root, pending->preview().id));
     return pending;
 }
+fs::path Profile::previewPath(const std::string &id) const {
+    return slot(root, id).replace_extension(".png");
+}
 Campaign Profile::saveCopy(const std::string &snapshot) const {
     // The engine assigns a fresh UUID. Its bootstrap compares serialized
     // spatial state, so even sorting the keys breaks a valid checkpoint.
@@ -222,7 +225,15 @@ Campaign Profile::saveCopy(const std::string &snapshot) const {
     const auto dest=slot(root,pending.preview().id);
     require(!fs::exists(dest));
     pending.stage(dest);
-    return pending.finish();
+    auto copy = pending.finish();
+    if (onCopy) {
+        try {
+            onCopy(previewPath(copy.id));
+        } catch (...) {
+            // The immutable save has already been published.
+        }
+    }
+    return copy;
 }
 Campaign Profile::load(const std::string &id) const {
     const auto file = slot(root, id);
@@ -249,6 +260,8 @@ std::unique_ptr<PendingCampaign> Profile::prepareImport(const fs::path &path) co
 void Profile::erase(const std::string &id) const {
     const auto file = slot(root, id);
     require(load(id).id == id && fs::remove(file));
+    std::error_code ignored;
+    fs::remove(previewPath(id), ignored);
 }
 std::vector<Campaign> Profile::list(bool &damaged) const {
     require(!root.empty());

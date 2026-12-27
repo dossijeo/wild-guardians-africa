@@ -659,6 +659,37 @@ static void beasts(const fs::path& path) {
         }
         check(low[tick==34]>.045 && low[tick!=34]>.009 && low[tick!=34]<.03,"warthog hoof slide");
     }
+    // Two consecutive arrivals must not begin the same step on one
+    // 25 Hz frame. Test the actual hoof palette across the delay wrap.
+    {
+        const auto pack=bank.share("warthog");
+        const auto &names=pack->asset.jointNames;
+        const auto foot=std::find(names.begin(),names.end(),"RightFoot");
+        check(foot!=names.end(),"Missing right hoof");
+        const auto j=size_t(foot-names.begin());
+        std::vector<WorldActor> herd(14);
+        for(size_t i=0;i<herd.size();++i){
+            auto &a=herd[i];
+            a.model="warthog";a.sampleId=2600+i;a.clip="walk";a.stance=State::pause;
+        }
+        draw.clear();links->clear();
+        std::array<int,14> onset{};
+        std::array<motion::JointMatrix,14> rest{};
+        for(int tick=0;tick<=13;++tick){
+            const double t=19.+.04*tick;
+            check(draw.prepare(bank,terrain,herd,{},t),"Herd fixture");
+            const auto count=allocation_test::calls;
+            out=links->present(bank,terrain,herd,draw.batch(),{},nullptr,0,t,true);
+            check(out && out->size()==herd.size() && count==allocation_test::calls,"Herd palette");
+            for(size_t i=0;i<herd.size();++i){
+                const auto &m=out->data()[out->offset(i)+j];
+                if(!tick)rest[i]=m;
+                if(!onset[i] && std::memcmp(&rest[i],&m,sizeof m))onset[i]=tick;
+            }
+        }
+        for(size_t i=1;i<herd.size();++i)
+            check(onset[i] && onset[i-1] && onset[i]!=onset[i-1],"Synchronized adjacent hooves");
+    }
     // Hold a lateral bank through the step. Only a higher first
     // landing can use the flat-ground swing. Compare local rotation
     // columns, leaving the height correction to the terrain solver.

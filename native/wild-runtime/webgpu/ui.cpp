@@ -38,7 +38,15 @@ constexpr unsigned slopeBytes = 256 * 256 * 4, envBytes = 256 * 128 * 4,
                    waterMaps = slopeBytes + 2 * envBytes;
 using wild::webgpu::GroundPublication;
 using wild::webgpu::WetTile;
+EM_JS(void, captureImage, (unsigned x, unsigned y, unsigned w, unsigned h, unsigned tw, unsigned th), {
+    Module["wildPhoto"](x, y, w, h, tw, th);
+});
+static void takePhoto(unsigned w, unsigned h) {
+    const auto r = wild::preview::crop(w, h);
+    captureImage(r.x, r.y, r.w, r.h, wild::preview::width, wild::preview::height);
+}
 struct Screen {
+    bool capture = false;
     std::vector<WetTile> tiles;
     wild::render::Meadow meadow;
     std::vector<wild::render::WorldInstance> cover;
@@ -454,7 +462,7 @@ struct Screen {
                                  guideViewport.w, guideViewport.h};
                              return wild::render::compose(commands, layers, vp);
                          },
-                         page);
+                         page, vp && capture ? takePhoto : nullptr);
         if (target)
             wgpuTextureViewRelease(target);
         wgpuTextureRelease(next.texture);
@@ -513,6 +521,7 @@ static int openUi(int bgra, bool front) {
     };
     const auto *rgba = front ? ui.parseAtlas(data.get(), bytes, title, report)
                              : ui.parseAtlas(data.get(), bytes, names, report);
+    if (front) rgba = ui.reservePhotos(rgba);
     if (!rgba || !s->open(bgra, rgba, ui.width, ui.height))
         return 0;
     std::vector<uint8_t>().swap(ui.pixels);
@@ -577,6 +586,23 @@ EMSCRIPTEN_KEEPALIVE int wildPreview(unsigned size) {
         return 0;
     ui.entries[name] = {2, ui.height - 542, 720, 540, 0, 0, 0};
     return 1;
+}
+EMSCRIPTEN_KEEPALIVE void wildCapture(int enable) {
+    if (screen) screen->capture = enable != 0;
+}
+EMSCRIPTEN_KEEPALIVE const char *wildVisibleSlot(unsigned i) {
+    if (!screen || !screen->ui.photoY || i >= WildUI::photoCount) return nullptr;
+    return screen->slots.menu.visibleSlot(i).c_str();
+}
+EMSCRIPTEN_KEEPALIVE int wildBindPhoto(unsigned i, unsigned size) {
+    if (!screen || i >= WildUI::photoCount || size > screen->staging.size()) return 0;
+    auto &ui = screen->ui;
+    const auto &id = screen->slots.menu.visibleSlot(i);
+    const auto w = ui.photoWidth, h = ui.photoHeight;
+    bool ready = ui.photoY && !id.empty() && size == w * h * 4 &&
+                 screen->pass.writePage(i * w, ui.photoY, w, h, screen->staging.data(), true);
+    ui.bindPhoto(i, id, ready);
+    return ready;
 }
 EMSCRIPTEN_KEEPALIVE int wildSlots(unsigned size, int english, int failed) {
     return screen && !screen->terrainReady && size && size <= screen->staging.size() &&

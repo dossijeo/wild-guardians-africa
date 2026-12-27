@@ -157,6 +157,11 @@ struct WildMenu {
             return;
         }
     }
+    const std::string &visibleSlot(size_t row) const {
+        static const std::string none;
+        const auto i = size_t(slotPage) * 4 + row;
+        return screen == "continue" && row < 4 && i < slots.size() ? slots[i].id : none;
+    }
     void draw(WildUI &ui, float time) {
         const size_t start = ui.vertices.size();
         drawMenu(ui, time);
@@ -489,10 +494,26 @@ struct WildMenu {
         highlight(u, c);
         if (c.id.rfind("load-", 0) == 0) {
             const auto split = c.label.find('\n');
-            const float size = std::min(20.f, c.h * .34f);
-            u.text(c.label.substr(0, split), c.x + c.w * .5f, c.y + c.h * .32f, size, c.w * .9f,
-                   0xfff4d2ff, false);
-            line(u, c.label.substr(split + 1), c.x + c.w * .5f, c.y + c.h * .71f, size * .85f, c.w * .9f);
+            const std::string key = "save-" + c.id.substr(5);
+            const float inset = std::clamp(c.h * .09f, 3.f, 7.f);
+            const float artH = c.h - 2 * inset;
+            const float artW = std::min(c.w * .34f, artH * 16.f / 9.f);
+            const bool photo = artW >= 42.f && u.entries.count(key);
+            if (photo) {
+                u.cover(key, c.x + inset, c.y + inset, artW, artH,
+                        pressed == c.id ? 0xb9ac94ff : 0xffffffff);
+                u.sprite("focus", c.x + inset - 1, c.y + inset - 1, artW + 2, artH + 2, 0xd4a35ca0);
+            }
+            const float left = photo ? artW + inset * 2 : 0.f;
+            const float x = c.x + .5f * (c.w + left), span = c.w - left - 12.f;
+            const float size = std::min(19.f, c.h * .34f);
+            u.text(c.label.substr(0, split), x, c.y + c.h * .32f, size, span, 0xfff4d2ff, false);
+            line(u, c.label.substr(split + 1), x, c.y + c.h * .71f, size * .85f, span);
+            return;
+        }
+        if (c.id.rfind("delete-", 0) == 0) {
+            u.text(c.label, c.x + c.w * .5f, c.y + c.h * .5f, std::min(16.f, c.h * .35f),
+                   c.w * .85f, 0xffdec4ff, false);
             return;
         }
         const bool door =
@@ -692,8 +713,8 @@ struct WildMenu {
                 add("load-" + slot.id,
                     cultureName(slot.culture) + " · " + biomeName(slot.biome) + "\n" + tr("Día ", "Day ") +
                         std::to_string(slot.day) + (slot.hasBalance ? " · " + std::to_string(slot.money) : ""),
-                    x, row, rw * .72f, rh);
-                add("delete-" + slot.id, tr("Eliminar", "Delete"), x + rw * .74f, row, rw * .26f, rh);
+                    x, row, rw * .76f, rh);
+                add("delete-" + slot.id, tr("Eliminar", "Delete"), x + rw * .78f, row, rw * .22f, rh);
             }
             if (pages > 1) {
                 add("page-prev", "<", cx - pw * .46f, footY, 50, footH);

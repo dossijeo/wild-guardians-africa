@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <string>
@@ -61,6 +62,9 @@ class PendingCampaign {
 // Operations either publish a complete file or throw. Loads never rewrite a save.
 struct Profile {
     std::filesystem::path root;
+    // Optional presentation hook, notified only after a new copy is durable.
+    std::function<void(const std::filesystem::path &)> onCopy{};
+    std::filesystem::path previewPath(const std::string &id) const;
     Preferences read() const;
     void write(const Preferences &) const;
     std::vector<Campaign> list(bool &damaged) const;

@@ -7,6 +7,7 @@
 #include "world-reveal.h"
 #include "world-ambient.h"
 #include "world-renderer.h"
+#include "slot-photo.h"
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
@@ -46,6 +47,17 @@ class WorldView {
     bool impactPacks = false;
 #endif
     LiveWorld live;
+    std::shared_ptr<SlotPhotos> photos, retiredPhotos;
+    void photograph(bool initial) {
+        auto shot = std::make_unique<SlotPhoto>();
+        if (!initial) photos->requested.reset();
+        if (renderer.photograph(*shot)) {
+            if (initial) photos->confirm(std::move(shot), photos->firstSite);
+            else photos->requested = std::move(shot);
+        }
+        // The reveal can end before a first frame was submitted.
+        if (initial && (!shot || ++photos->attempts >= 3)) photos->firstSite.clear();
+    }
 #ifdef WILD_NATIVE_ANIMALS
     std::filesystem::path nativeMotion;
     wild::motion::AnimalBank animalBank;
@@ -242,7 +254,16 @@ class WorldView {
         card.open(std::move(snapshot), settings, fresh);
         card.active = false;
         controls.open(*frame, card.game, settings);
-        live.open(card.game, *frame, profile, settings.english, settings.sfx, controls.live, fresh);
+        retiredPhotos = std::move(photos);
+        photos = std::make_shared<SlotPhotos>();
+        Profile storage = profile;
+        if (fresh && !profile.root.empty()) photos->firstSite = profile.previewPath(card.game.id);
+        // Delivery and save acknowledgements run on the presentation thread.
+        // A retired session cannot claim a later session's photo.
+        storage.onCopy = [weak = std::weak_ptr<SlotPhotos>(photos)](const std::filesystem::path &path) {
+            if (auto owner = weak.lock()) owner->confirm(std::move(owner->requested), path);
+        };
+        live.open(card.game, *frame, std::move(storage), settings.english, settings.sfx, controls.live, fresh);
 #ifdef WILD_NATIVE_ANIMALS
 #ifdef WILD_CAMPAIGN_FRAMES
         if (nativeMotion.empty())
@@ -324,10 +345,21 @@ class WorldView {
             voice->suspend(paused);
     }
     // The menu keeps collecting late save replies without touching the next HUD.
-    void collectRetired() { live.collectRetired(); }
+    bool collectRetired() {
+        const bool closed = live.collectRetired();
+        bool updated = photos && photos->poll();
+        if (retiredPhotos) {
+            updated |= retiredPhotos->poll();
+            if (closed && !retiredPhotos->writing()) retiredPhotos.reset();
+        }
+        return updated;
+    }
     void shutdown() {
         close();
         live.shutdown();
+        if (photos) photos->poll();
+        photos.reset();
+        retiredPhotos.reset();
 #ifdef WILD_GAMEPLAY_MUSIC
         music.reset();
         musicQueue.reset();
@@ -423,7 +455,9 @@ class WorldView {
         if (controls.action == "hire" && narrator && live.reading.view() &&
             live.reading.view()->id == "basic.hiring")
             narrator->manualAdvance(live.reading);
+        const bool saving = controls.action == "save" && !controls.live.busy;
         live.command(controls, card.game);
+        if (saving && controls.live.busy && photos) photograph(false);
         if (std::exchange(controls.info, false)) {
             controls.cancelPointer();
             card.active = true;
@@ -432,6 +466,7 @@ class WorldView {
             close();
     }
     void advance(float dt) {
+        if (photos && !photos->firstSite.empty() && !reveal.moving()) photograph(true);
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
 #if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))

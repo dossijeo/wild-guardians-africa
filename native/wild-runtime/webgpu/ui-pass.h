@@ -200,12 +200,13 @@ class UiPass {
         page_ = nullptr;
         pageWidth_ = pageHeight_ = 0;
     }
-    bool writePage(unsigned x, unsigned y, unsigned w, unsigned h, const uint8_t *pixels) {
-        if (!page_ || !pixels || !w || !h || w > pageWidth_ || h > pageHeight_ || x > pageWidth_ - w ||
-            y > pageHeight_ - h)
+    bool writePage(unsigned x, unsigned y, unsigned w, unsigned h, const uint8_t *pixels, bool atlas = false) {
+        const auto texture = atlas ? atlas_ : page_;
+        const auto tw = atlas ? atlasWidth_ : pageWidth_, th = atlas ? atlasHeight_ : pageHeight_;
+        if (!texture || !pixels || !w || !h || w > tw || h > th || x > tw - w || y > th - h)
             return false;
         WGPUImageCopyTexture dest{};
-        dest.texture = page_;
+        dest.texture = texture;
         dest.origin = {x, y, 0};
         dest.aspect = WGPUTextureAspect_All;
         WGPUTextureDataLayout layout{};
@@ -244,7 +245,8 @@ class UiPass {
     // Record world and UI in order into a single render pass and submission.
     template <class Prepare, class Background>
     bool draw(WGPUTextureView target, unsigned width, unsigned height, const UiVertex *vertices,
-              std::size_t count, Prepare &&prepare, Background &&background, bool page = false) {
+              std::size_t count, Prepare &&prepare, Background &&background, bool page = false,
+              void (*capture)(unsigned, unsigned) = nullptr) {
         if (!device_ || !target || !width || !height || width > 8192 || height > 8192 ||
             (count && !vertices) || count > std::numeric_limits<std::uint32_t>::max() ||
             count > maxVertexBytes / sizeof(UiVertex))
@@ -259,7 +261,7 @@ class UiPass {
         wgpuQueueWriteBuffer(queue_, uniform_, 0, params, sizeof(params));
         if (bytes)
             wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices, static_cast<std::size_t>(bytes));
-        const auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
+        auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
         if (!encoder)
             return error("command encoder creation failed");
         if (!prepare(encoder)) {
@@ -281,7 +283,7 @@ class UiPass {
         d.colorAttachments = &color;
         d.colorAttachmentCount = 1;
         d.depthStencilAttachment = &z;
-        const auto pass = wgpuCommandEncoderBeginRenderPass(encoder, &d);
+        auto pass = wgpuCommandEncoderBeginRenderPass(encoder, &d);
         if (!pass) {
             wgpuCommandEncoderRelease(encoder);
             return error("render pass creation failed");
@@ -292,6 +294,30 @@ class UiPass {
             wgpuCommandEncoderRelease(encoder);
             return error("background encoding failed");
         }
+        auto submit = [&]() {
+            wgpuRenderPassEncoderEnd(pass);
+            wgpuRenderPassEncoderRelease(pass);
+            const auto commands = wgpuCommandEncoderFinish(encoder, nullptr);
+            wgpuCommandEncoderRelease(encoder);
+            if (!commands)
+                return error("command buffer creation failed");
+            wgpuQueueSubmit(queue_, 1, &commands);
+            wgpuCommandBufferRelease(commands);
+            return true;
+        };
+        // Split only the save frame. Copy the world before drawing the HUD.
+        if (capture) {
+            if (!submit()) return false;
+            capture(width, height);
+            color.loadOp = WGPULoadOp_Load;
+            encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
+            if (!encoder) return false;
+            pass = wgpuCommandEncoderBeginRenderPass(encoder, &d);
+            if (!pass) {
+                wgpuCommandEncoderRelease(encoder);
+                return false;
+            }
+        }
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
         for (unsigned i = 0; i < 4; i++)
             wgpuRenderPassEncoderSetBindGroup(pass, i, (page && i == 2) ? pageGroup_ : groups_[i], 0,
@@ -300,15 +326,7 @@ class UiPass {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, vertices_, 0, bytes);
             wgpuRenderPassEncoderDraw(pass, static_cast<std::uint32_t>(count), 1, 0, 0);
         }
-        wgpuRenderPassEncoderEnd(pass);
-        wgpuRenderPassEncoderRelease(pass);
-        const auto commands = wgpuCommandEncoderFinish(encoder, nullptr);
-        wgpuCommandEncoderRelease(encoder);
-        if (!commands)
-            return error("command buffer creation failed");
-        wgpuQueueSubmit(queue_, 1, &commands);
-        wgpuCommandBufferRelease(commands);
-        return true;
+        return submit();
     }
     void release() noexcept {
         closePage();

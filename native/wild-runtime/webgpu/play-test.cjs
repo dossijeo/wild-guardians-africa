@@ -264,14 +264,33 @@ async function run() {
         .every(id => playedEffects.includes(id)));
     await click(1218, 61);
     await click(640, 326);
-    await wait(async () => {
+    const preview = await page.evaluate(async () => {
       const store = (await import('./campaign-store.mjs')).campaignStore();
       try {
-        return (await store.list()).length === 1;
+        // Wait for the IndexedDB commit itself. The input and PNG encoder
+        // can both finish after the first paint following the click.
+        const deadline = performance.now() + 10000;
+        let rows = await store.list();
+        while (!rows.length && performance.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 40));
+          rows = await store.list();
+        }
+        if (rows.length !== 1) throw Error('Expected one committed save, found ' + rows.length);
+        const png = await store.photo(rows[0].id);
+        if (!png || png.type !== 'image/png') throw Error('Missing PNG on committed save');
+        const bitmap = await createImageBitmap(png);
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const colors = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+        return [canvas.width, canvas.height, new Set(colors).size];
       } finally {
         store.close();
       }
     });
+    assert.deepEqual(preview.slice(0, 2), [256, 144]);
+    assert(preview[2] > 128, 'Save preview is blank');
     async function leave() {
       await click(1165, 216);
       await click(809, 462);
@@ -279,8 +298,23 @@ async function run() {
     }
     await leave();
     const openingRequests = paths.filter(p => p === '/intro.mp4').length;
+    // Confirm that the real selector uploads the saved picture to its atlas.
+    await page.evaluate(() => {
+      const upload = GPUQueue.prototype.writeTexture;
+      window.slotUploaded = false;
+      GPUQueue.prototype.writeTexture = function(dest, data, layout, extent) {
+        const result = upload.apply(this, arguments);
+        if ((extent.width ?? extent[0]) === 256 && (extent.height ?? extent[1]) === 144 &&
+            dest.texture.width >= 1024 && (dest.origin?.y ?? dest.origin?.[1]) === dest.texture.height - 144) {
+          window.slotUploaded = true;
+          GPUQueue.prototype.writeTexture = upload;
+        }
+        return result;
+      };
+    });
     await click(640, 495);
     await view('continue');
+    await wait(() => window.slotUploaded);
     await capture('slots');
     await key('Enter');
     await view('game');

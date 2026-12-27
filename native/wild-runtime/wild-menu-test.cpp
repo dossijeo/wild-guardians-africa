@@ -424,11 +424,37 @@ static void landscapeLibraryAndSaves() {
             check(menu.action == "import", "tap import with no saves");
             menu.slots = {{"test", 51, 2, 1, 180}};
             menu.show("continue", "load-test");
+            WildUI ui;
+            ui.width = 1024;
+            ui.height = 1;
+            ui.pixels.resize(4096);
+            ui.reservePhotos(ui.pixels.data());
+            check(menu.visibleSlot(0) == "test" && menu.visibleSlot(1).empty(), "visible slot IDs");
+            ui.bindPhoto(0, "test", true);
+            menu.draw(ui, 0);
+            check(ui.vertices.size() == 6, "one photo drawn without any other artwork");
+            ui.bindPhoto(1, "late", false);
+            ui.refreshMissingPhotos();
+            check(ui.photoIds[0] == "test" && ui.photoIds[1].empty(), "retry only missing previews");
+            ui.bindPhoto(1, "test", true);
+            ui.bindPhoto(0, "replacement", false);
+            check(ui.entries.at("save-test").x == ui.photoWidth, "moved photo survives row reuse");
+            ui.bindPhoto(1, "", false);
+            ui.begin();
+            menu.draw(ui, 0);
+            check(ui.vertices.empty(), "missing photo never shows a previous slot");
             select("load-test");
             check(menu.action == "load" && menu.slotId == "test", "tap saved campaign");
             select("delete-test");
             select("back");
             check(menu.screen == "continue" && menu.action.empty(), "cancel deletion by touch");
+            for (const char *id : {"second", "third", "fourth", "fifth"})
+                menu.slots.push_back({id, 51, 2, 1, 180});
+            menu.show("continue", "load-test");
+            select("page-next");
+            check(menu.visibleSlot(0) == "fifth" && menu.visibleSlot(1).empty(), "last page preview");
+            select("page-prev");
+            check(menu.visibleSlot(0) == "test" && menu.visibleSlot(3) == "fourth", "first page previews");
         }
     }
 }

@@ -48,7 +48,50 @@ class BeastLinks {
     // Joint indices and inverse-bind pivot are immutable for this resident
     // asset. A weak owner cannot keep a motion pack loaded after eviction.
     using Resident = std::shared_ptr<const motion::AnimalMotion>;
+    // Only the bind-space pivot and membership survive across frames.
+    // The world-space pivot still comes from the displayed joint below.
+    struct Turn {
+        std::array<uint8_t, 80> indices{};
+        size_t index = 0, size = 0;
+        double px = 0, py = 0, pz = 0;
+        bool prepare(const animation::MotionAsset &asset, bool horns) noexcept {
+            const auto &names = asset.jointNames;
+            const auto it = std::find(names.begin(), names.end(), horns ? "Head" : "Spine1");
+            if (it == names.end() || names.size() > indices.size() || names.size() != asset.rig.jointCount())
+                return false;
+            const auto &rig = asset.rig;
+            const int pivot = int(rig.joints()[it - names.begin()].node);
+            index = size_t(it - names.begin());
+            const auto &b = rig.joints()[index].inverseBind.v;
+            auto det = [](double a, double b, double c, double d, double e, double f, double g, double h,
+                          double i) {
+                return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+            };
+            const auto denom = det(b[0], b[1], b[2], b[4], b[5], b[6], b[8], b[9], b[10]);
+            if (!(std::abs(denom) > 1.e-14))
+                return false;
+            px = -det(b[12], b[13], b[14], b[4], b[5], b[6], b[8], b[9], b[10]) / denom;
+            py = -det(b[0], b[1], b[2], b[12], b[13], b[14], b[8], b[9], b[10]) / denom;
+            pz = -det(b[0], b[1], b[2], b[4], b[5], b[6], b[12], b[13], b[14]) / denom;
+            if (horns) {
+                const auto top = std::find(names.begin(), names.end(), "Head_top");
+                if (top == names.end()) return false;
+                indices[0] = uint8_t(index);
+                indices[1] = uint8_t(top - names.begin());
+                size = 2;
+            } else {
+                for (size_t j = 0; j < names.size(); ++j) {
+                    int n = int(rig.joints()[j].node);
+                    while (n >= 0 && n != pivot)
+                        n = rig.nodes()[n].parent;
+                    if (n >= 0) indices[size++] = uint8_t(j);
+                }
+            }
+            return size != 0;
+        }
+    };
     struct RigCache {
+        std::array<Turn, 2> turns{};
         std::weak_ptr<const motion::AnimalMotion> owner;
         std::optional<HeadChain> chain;
         bool legsReady = false;
@@ -57,6 +100,7 @@ class BeastLinks {
             if (!chain || owner.lock() != resident) {
                 owner = resident;
                 chain.emplace(resident->asset);
+                turns[0].size = turns[1].size = 0;
                 legsReady = false;
                 offsets = {};
             }
@@ -184,7 +228,10 @@ class BeastLinks {
             const double age = now - s.still;
             // Keep the arrival stop intact. Stagger the two leg adjustments by identity.
             if (kind == 3) {
-                const double t = std::clamp((age - .25 - .013 * (s.id % 13)) / .58, 0., 1.);
+                // Adjacent arrivals otherwise move only 13 ms apart. Permute
+                // the same 13 delays so neighbours separate by at least 65 ms.
+                const auto beat = (5 * (s.id % 13) + 2) % 13;
+                const double t = std::clamp((age - .25 - .013 * beat) / .58, 0., 1.);
                 key.settle = float(t);
                 // Choose once per stop. On a mild bank the first landing
                 // must be uphill to support the second step.
@@ -601,26 +648,10 @@ class BeastLinks {
         if (lead && !chain.apply(joints.data(), count, float(heading), {0, lead, -.18f * lead}))
             return false;
         auto turn = [&](bool horns, float pitch, float yaw, float roll) {
-            const auto &names = asset.jointNames;
-            const auto it = std::find(names.begin(), names.end(), horns ? "Head" : "Spine1");
-            if (it == names.end() || names.size() != count)
-                return false;
-            const auto &rig = asset.rig;
-            const int pivot = int(rig.joints()[it - names.begin()].node);
-            // Derive the rotation centre from the displayed palette. This also works
-            // when only the upper body moves and no clip has to be sampled again.
-            const auto idx = size_t(it - names.begin());
-            const auto &b = rig.joints()[idx].inverseBind.v;
-            auto det = [](double a, double b, double c, double d, double e, double f, double g, double h,
-                          double i) {
-                return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
-            };
-            const auto denom = det(b[0], b[1], b[2], b[4], b[5], b[6], b[8], b[9], b[10]);
-            if (!(std::abs(denom) > 1.e-14))
-                return false;
-            const auto px = -det(b[12], b[13], b[14], b[4], b[5], b[6], b[8], b[9], b[10]) / denom;
-            const auto py = -det(b[0], b[1], b[2], b[12], b[13], b[14], b[8], b[9], b[10]) / denom;
-            const auto pz = -det(b[0], b[1], b[2], b[4], b[5], b[6], b[12], b[13], b[14]) / denom;
+            auto &part = rigs[s.species - 1].turns[horns ? 1 : 0];
+            if (!part.size && !part.prepare(asset, horns)) return false;
+            const auto idx = part.index;
+            const auto px = part.px, py = part.py, pz = part.pz;
             const auto &v0 = joints[idx].v;
             double base[3]{};
             for (int i = 0; i < 3; i++)
@@ -628,10 +659,8 @@ class BeastLinks {
             if (horns) {
                 // HeadChain has validated the single child. Keep both
                 // matrices rigid about the skull, without touching the feet.
-                const auto top = std::find(names.begin(), names.end(), "Head_top");
-                if (top == names.end()) return false;
                 const double c = std::cos(yaw), s = std::sin(yaw);
-                for (auto j : {idx, size_t(top-names.begin())}) {
+                for (auto j : {part.indices[0], part.indices[1]}) {
                     auto &m = joints[j].v;
                     for (int k=0; k<16; k+=4) {
                         const double x = k==12 ? base[0] : 0, z = k==12 ? base[2] : 0;
@@ -646,12 +675,8 @@ class BeastLinks {
             const double h = heading, ca = std::cos(h), sa = std::sin(h);
             const double cy = std::cos(h + yaw), sy = std::sin(h + yaw);
             const double cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
-            for (size_t j = 0; j < count; ++j) {
-                int n = int(rig.joints()[j].node);
-                while (n >= 0 && n != pivot)
-                    n = rig.nodes()[n].parent;
-                if (n < 0)
-                    continue;
+            for (size_t i = 0; i < part.size; ++i) {
+                const auto j = part.indices[i];
                 auto &m = joints[j].v;
                 for (int k = 0; k < 16; k += 4) {
                     double x = k == 12 ? base[0] : 0, y = k == 12 ? base[1] : 0, z = k == 12 ? base[2] : 0;

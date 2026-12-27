@@ -58,7 +58,45 @@ function openMenu(
     resolve = yes;
     reject = no;
   });
+  const photos = [];
+  async function loadPhoto(index, id) {
+    try {
+      const png = await store.photo(id);
+      if (closed || photos[index] !== id || !png || png.type !== 'image/png' || png.size > 256 * 144 * 5)
+        return;
+      const header = new DataView(await png.slice(0, 24).arrayBuffer());
+      if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
+          header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452 ||
+          header.getUint32(16) !== 256 || header.getUint32(20) !== 144) return;
+      const picture = await createImageBitmap(png);
+      try {
+        if (closed || photos[index] !== id || picture.width !== 256 || picture.height !== 144 ||
+            module.UTF8ToString(module._wildVisibleSlot(index)) !== id) return;
+        const image = canvas.ownerDocument.createElement('canvas');
+        image.width = 256;
+        image.height = 144;
+        const ctx = image.getContext('2d');
+        ctx.drawImage(picture, 0, 0);
+        if (module._wildBindPhoto(index, stage(ctx.getImageData(0, 0, 256, 144).data))) refresh();
+      } finally {
+        picture.close();
+      }
+    } catch {
+      // Retry a failed read on the next menu interaction, never in a loop.
+      if (!closed && photos[index] === id) photos[index] = undefined;
+    }
+  }
   function paint() {
+    if (!fresh && !home && store?.photo && module._wildVisibleSlot) {
+      for (let i = 0; i < 4; ++i) {
+        const ptr = module._wildVisibleSlot(i);
+        const id = ptr ? module.UTF8ToString(ptr) : '';
+        if (id === photos[i]) continue;
+        photos[i] = id;
+        module._wildBindPhoto(i, 0);
+        if (id) loadPhoto(i, id);
+      }
+    }
     if (!module._wildSlotDraw(canvas.width, canvas.height)) throw Error('Slot menu draw failed');
   }
   function refresh() {

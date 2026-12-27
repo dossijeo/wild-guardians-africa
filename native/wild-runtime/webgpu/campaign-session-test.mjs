@@ -251,9 +251,11 @@ test('save delivered once but omitted from resize publication', async () => {
 test('storage failure keeps the campaign open and permits retry after the transaction', async () => {
   const events = [];
   let resolveSave;
+  const photo = Promise.resolve(new Blob(['picture'], {type: 'image/png'}));
   const c = context({
     store: {
-      async save(text) {
+      async save(text, image) {
+        assert.equal(image, photo);
         assert.equal(text, 'checkpoint');
         if (!events.length) throw Error('Storage unavailable');
         return new Promise(resolve => { resolveSave = resolve; });
@@ -262,6 +264,7 @@ test('storage failure keeps the campaign open and permits retry after the transa
     onSaved: row => events.push(row.id),
     onSaveError: error => events.push(error.message),
     hud: {
+      capture: () => photo,
       panelInput: () => ({action: 'save'}),
       panelOpen: () => false,
       saveNotice: ok => events.push(ok)
@@ -283,6 +286,36 @@ test('storage failure keeps the campaign open and permits retry after the transa
   resolveSave({id: 'slot'});
   await tick();
   assert.deepEqual(events, [false, 'Storage unavailable', true, 'slot']);
+  assert.deepEqual(c.errors, []);
+  c.session.close();
+});
+
+test('a failed preview still saves the exact checkpoint and never publishes on rejection', async () => {
+  const saved = [];
+  let captures = 0;
+  const c = context({
+    store: {async save(text, photo) { saved.push([text, photo]); }},
+    hud: {
+      capture() {
+        ++captures;
+        throw Error('canvas unavailable');
+      },
+      panelInput: () => ({action: 'save'}),
+      panelOpen: () => false
+    }
+  });
+  c.worker.reply(base, [], ground);
+  await c.session.ready;
+  click(c);
+  assert.equal(captures, 1);
+  c.worker.reply({...base, note: 'refused'});
+  await tick();
+  assert.equal(saved.length, 0);
+  click(c);
+  assert.equal(captures, 2);
+  c.worker.reply({...base, save: 'raw checkpoint'});
+  await tick();
+  assert.deepEqual(saved, [['raw checkpoint', undefined]]);
   assert.deepEqual(c.errors, []);
   c.session.close();
 });

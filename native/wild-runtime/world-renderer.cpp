@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "slot-photo.h"
 #include "resources/layout.h"
 #include "sky-pipeline.h"
 #include "world-camera.h"
@@ -2892,6 +2893,14 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     error.clear();
     return true;
 }
+bool WorldRenderer::photograph(SlotPhoto &photo) const {
+    if (!impl || !impl->prepared) return false;
+    const auto &p = *impl;
+    const bool srgb = p.format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
+                      p.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+    return photo.record(p.gpu, p.color, p.width, p.height, srgb);
+}
+
 void WorldRenderer::draw(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, int, int) {
     if (!impl || !impl->prepared || !cmd || !pass)
         return;

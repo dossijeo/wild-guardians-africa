@@ -32,6 +32,30 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (module._wildGuideVisible()) refresh();
   }
   return {
+    // Freeze the world in this input turn before issuing the save command.
+    // The WebGPU pass calls back between the scene and HUD submissions.
+    capture(canvas) {
+      if (closed || !width || !height || !module._wildCapture) return;
+      let photo;
+      module.wildPhoto = (x, y, w, h, tw, th) => {
+        photo = new Promise(resolve => {
+          const image = canvas.ownerDocument.createElement('canvas');
+          image.width = tw;
+          image.height = th;
+          image.getContext('2d', {alpha: false}).drawImage(canvas, x, y, w, h, 0, 0, tw, th);
+          image.toBlob(resolve, 'image/png');
+        }).catch(() => null);
+      };
+      module._wildCapture(1);
+      try {
+        if (pending) cancelAnimationFrame(pending);
+        paint();
+        return photo;
+      } finally {
+        module._wildCapture(0);
+        delete module.wildPhoto;
+      }
+    },
     // The test may start or rotate the view before the panoramas arrive.
     // Upload once and request a repaint without requesting a campaign tick.
     async loadSky() {

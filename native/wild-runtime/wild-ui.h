@@ -1,4 +1,5 @@
 #pragma once
+#include "slot-preview.h"
 
 #include "ui-vertex.h"
 #include "atlas-decode.h"
@@ -28,8 +29,35 @@ struct WildUI {
     std::vector<UiVertex> vertices;
     std::unordered_map<std::string, Entry> entries;
 
+    // One row of four images is reused as the user pages through Continue.
+    static constexpr uint32_t photoWidth = wild::preview::width, photoHeight = wild::preview::height,
+                              photoCount = wild::preview::count;
+    uint32_t photoY = 0;
+    std::array<std::string, photoCount> photoIds{};
+    const uint8_t *reservePhotos(const uint8_t *rgba) {
+        if (!rgba || width < photoCount * photoWidth || photoY) return rgba;
+        if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
+        photoY = height;
+        height += photoHeight;
+        pixels.resize(size_t(width) * height * 4);
+        return pixels.data();
+    }
+    // A PNG writer may finish after Continue first requested the row.
+    void refreshMissingPhotos() {
+        for (auto &id : photoIds)
+            if (!id.empty() && !entries.count("save-" + id)) id.clear();
+    }
+    void bindPhoto(unsigned index, const std::string &id, bool ready) {
+        if (!photoY || index >= photoCount) return;
+        const auto old = entries.find("save-" + photoIds[index]);
+        if (old != entries.end() && old->second.x == index * photoWidth) entries.erase(old);
+        photoIds[index] = id;
+        if (ready && !id.empty())
+            entries["save-" + id] = {index * photoWidth, photoY, photoWidth, photoHeight, 0, 0, 0};
+    }
+
 #ifndef __EMSCRIPTEN__
-    bool load() {
+    bool load(bool photos = false) {
         const char* base = SDL_GetBasePath();
         if (!base) return false;
         std::ifstream file(std::filesystem::u8path(base) / "wild-ui.wgu", std::ios::binary | std::ios::ate);
@@ -47,6 +75,7 @@ struct WildUI {
                                   "culture2",     "culture3",  "culture4"};
         const auto* rgba = parseAtlas(data.data(), data.size(), required, SDL_SetError);
         if (!rgba) return false;
+        if (photos) rgba = reservePhotos(rgba);
         if (rgba != pixels.data()) pixels.assign(rgba, rgba + size_t(width) * height * 4);
         return true;
     }

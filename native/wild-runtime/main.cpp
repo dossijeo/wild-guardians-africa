@@ -18,6 +18,7 @@
 #include "menu-renderer.h"
 #include "wild-ui.h"
 #include "wild-menu.h"
+#include "slot-strip.h"
 #include "journey.h"
 #include "media.h"
 #include "labs.h"
@@ -528,7 +529,7 @@ bool initialize(App &app) {
     // Decode the independent HUD while the main thread loads the menu and
     // creates its GPU resources. The future joins on every early return.
     auto atlas = std::async(std::launch::async | std::launch::deferred, [&ui = app.ui]() -> std::string {
-        if (ui.load()) return {};
+        if (ui.load(true)) return {};
         const char *why = SDL_GetError();
         return why && *why ? why : "Invalid UI atlas";
     });
@@ -947,7 +948,7 @@ int main(int argc, char **argv) {
         }
         // Poll and send campaign commands even if this turn yields no swapchain image.
         const Uint64 sessionStart = trace.now();
-        app.world.collectRetired();
+        if (app.world.collectRetired()) app.ui.refreshMissingPhotos();
         if (app.world.active) {
             if (app.campaignFilm && !app.media.active) {
                 app.campaignFilm = false;
@@ -1060,6 +1061,7 @@ int main(int argc, char **argv) {
             if (!trip.moving || !trip.departing)
                 app.displayedMenu = app.wildMenu;
             app.displayedMenu.resize(int(width), int(height));
+            wild::ui::prepareSlots(cmd, app.uiRenderer, app.ui, app.displayedMenu, app.profile);
             app.displayedMenu.draw(app.ui, time);
             app.ui.fade(trip.opacity);
             if ((smoke || smokeInput) && app.ui.vertices.empty()) {

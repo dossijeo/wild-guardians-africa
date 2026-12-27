@@ -101,6 +101,32 @@ export function checkBanks(dir) {
     assert.equal(model.id, id);
     assert.ok(model.clips.size > 0);
     assert.ok(model.meshes.length > 0);
+    // Compare the two display-only bridges directly with the stored keys.
+    // The full archive tests below retain their original sampling policy.
+    const guide = id === 'guardian';
+    const idle = model.clips.get(guide ? 'Tutorial_Idle' : 'Idle');
+    const landing =
+      model.kind === 'worker' &&
+      idle?.frames === 115 &&
+      idle.bones.length === 28 &&
+      idle.layers === 1 &&
+      idle.playback !== 'once' &&
+      idle.sampleTimes[0] === 0;
+    if (landing || (guide && idle && idle.playback !== 'once' && idle.sampleTimes.at(-1) < idle.duration)) {
+      const row = guide ? idle.frames - 1 : 70;
+      const t = idle.sampleTimes[row];
+      const time = guide ? Math.fround((t + idle.duration) / 2) : t;
+      const pose = {name: idle.name, loop: true, time, recoveryExit: guide ? 0 : 0.55};
+      const out = new Float32Array((idle.bones.length + idle.attachments.length) * 16);
+      samplePalette(model, pose, out, true);
+      const mix = guide ? (time - t) / (idle.duration - t) : 0.5;
+      for (let i = 0; i < out.length; i++) {
+        const p = idle.matricesOffset + i * 4;
+        const zero = model.view.getFloat32(p, true);
+        const key = model.view.getFloat32(p + row * out.byteLength, true);
+        close(out[i], key + (zero - key) * mix, id + ' idle bridge');
+      }
+    }
     assert.throws(
       () =>
         samplePalette(
