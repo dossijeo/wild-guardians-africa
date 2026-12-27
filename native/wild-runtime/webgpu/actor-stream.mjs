@@ -178,7 +178,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, elapsed, impactOwners, defense, gesture, tutorial, hiring, guide, wages, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
+    publish({actors, emotions, elapsed, impactOwners, defense, gesture, tutorial, hiring, guide, wages, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -193,7 +193,7 @@ export function actorStream(
         submit();
       }
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
-      const state = {actors, elapsed, impactOwners, effects: defense?.effects, gesture};
+      const state = {actors, emotions, elapsed, impactOwners, effects: defense?.effects, gesture};
       if (reduced?.matches) state.reducedMotion = true;
       if (typeof center === 'boolean' && Number.isInteger(energy) && defense) {
         const {effects, ...permissions} = defense;

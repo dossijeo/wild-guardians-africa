@@ -75,6 +75,9 @@ class LiveWorld {
     std::string observer;
     double lastGesture = -1, nextGlance = 0;
     double noticedAt = -10;
+    float noticeResponse = 1;
+    bool continuousActing = false;
+    wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
     float noticedX = 0, noticedZ = 0;
     Profile profile;
@@ -167,25 +170,6 @@ class LiveWorld {
         wild::readHudDefense(h, d, [&](float x, float z) { return frame.heightAt(x, z); });
         if (!readDefenseEffects(d.at("effects"), [&](float x, float z) { return frame.heightAt(x, z); }, effects))
             throw std::runtime_error("Invalid campaign effects");
-    }
-    static uint32_t faceTraits(const std::string &person) {
-        // Mix the persistent person ID, not the daily contract or drawing order.
-        uint32_t h = 2166136261u;
-        for (unsigned char c : person) h = (h ^ c) * 16777619u;
-        h = (h ^ (h >> 16)) * 0x7feb352du;
-        h = (h ^ (h >> 15)) * 0x846ca68bu;
-        return std::max(1u,h ^ (h >> 16));
-    }
-    static double blinkPhase(uint32_t seed, double clock, bool centred) {
-        // Stagger neighbours with stable offsets, without consuming simulation RNG.
-        const double period = 3.2 + 2.1 * (seed & 255) / 255.;
-        const double t = std::fmod(clock + period * (seed >> 8) / 16777216., period);
-        return centred && t > period*.5 ? t-period : t;
-    }
-    static float blinkAt(uint32_t seed, double clock) {
-        const double t = blinkPhase(seed,clock,false);
-        const float u = float(std::clamp(std::min(t/.085, (.235-t)/.12),0.,1.));
-        return u*u*(3-2*u);
     }
     static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
@@ -372,6 +356,7 @@ class LiveWorld {
         const float gap = float(at - elapsed);
         workerSpan = gap > 0 && gap <= .25f && h.speed < 5
             ? std::min(.25f, gap + (1-blend)*workerSpan) : 0.f;
+        continuousActing = controls.allowsActing() && workerSpan>0 && !h.hiring && !h.paused;
         period = std::clamp(gap / h.speed, .016f, .25f);
         elapsed = at;
         h.active = true;
@@ -382,6 +367,7 @@ class LiveWorld {
                           : j.contains("nativeAnimals"))
             throw std::runtime_error("Invalid native animal marker");
 #endif
+        if (gap<0) contactOwners={};
         before = visible;
         after.clear();
         // Select at most one listener while projecting the existing rows. A cast
@@ -396,20 +382,26 @@ class LiveWorld {
         // A neighbour can notice an arrival or a completed job, never the request.
         // Keep the point after the flecks expire so the head can settle naturally.
         bool localLook = false;
-        if (gesture.is_null() && !h.raid && elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
+        if (gesture.is_null() && !h.raid && !h.hiring && !h.paused && h.speed<5 &&
+            elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
             for (const auto &row : j.at("village")) {
                 if (row.at(0) != "arrival" && row.at(0) != "repair" && row.at(0) != "bless") continue;
                 const double delay = row.at(3);
                 if (delay < 0 || delay >= .25) continue;
-                noticed = row.at(0) == "repair" ? wild::acting::Notice::repair :
-                          row.at(0) == "bless" ? wild::acting::Notice::blessing : wild::acting::Notice::arrival;
-                noticedAt = elapsed-delay;
-                noticedX = row.at(1); noticedZ = row.at(2);
-                localLook = true;
-                break;
+                using namespace wild::acting;
+                const auto kind = row.at(0)=="repair" ? Notice::repair :
+                                  row.at(0)=="bless" ? Notice::blessing : Notice::arrival;
+                const float x=row.at(1), z=row.at(2);
+                if (localLook && !preferNotice(kind,elapsed-delay,x,z,noticed,noticedAt,noticedX,noticedZ))
+                    continue;
+                noticed=kind;
+                noticedAt=elapsed-delay;
+                noticedX=x;
+                noticedZ=z;
+                localLook=true;
             }
         }
-        const bool local = gesture.is_null() && !h.raid && elapsed >= noticedAt && elapsed < noticedAt+1.1;
+        const bool local = gesture.is_null() && !h.raid && h.speed<5 && !h.hiring && elapsed >= noticedAt && elapsed < noticedAt+1.1;
         if (localLook || (!local && (!agricultural || age >= 1.65)) || started != lastGesture) observer.clear();
         const bool choose = castLook || localLook;
         lastGesture = started;
@@ -457,7 +449,7 @@ class LiveWorld {
                 if (a.size() > 7)
                     actor.recoveryExit = a.at(7);
                 if (actor.id.rfind("worker-",0) == 0) {
-                    actor.faceTraits = faceTraits(a.size() > 8 && a.at(8).is_string() ?
+                    actor.faceTraits = wild::acting::faceTraits(a.size() > 8 && a.at(8).is_string() ?
                         a.at(8).get_ref<const std::string &>() : actor.id);
                     if (a.size() > 9) actor.temperament = a.at(9).get<uint32_t>();
                 }
@@ -499,21 +491,13 @@ class LiveWorld {
             if (std::isfinite(actor.y)) {
                 if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
                     actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
-                    actor.blink = blinkAt(actor.faceTraits,elapsed);
+                    actor.blink = wild::acting::blinkAt(actor.faceTraits,elapsed);
                 if (controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gap>=0 && gap<=.25f)
                     wild::acting::projectWorkerTransition(actor,before,workerSpan);
                 if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
                     actor.load.field = controls.allowsActing() && !h.raid && !h.hiring && gesture.is_null() &&
                         wild::acting::fieldTask(actor);
-                    const float effort = wild::acting::workEffort(actor);
-                    wild::acting::followWork(actor,effort);
-                    if (h.raid && actor.clip == "run") {
-                        actor.mouth = .36f+.20f*effort;
-                        actor.smile = -.55f;
-                    } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
-                        actor.mouth = (.24f-.12f*actor.energy())*effort;
-                        actor.smile = wild::acting::effortSmile(actor,effort);
-                    }
+                    wild::acting::expressWork(actor, h.raid);
                 }
                 if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null() &&
                     actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
@@ -526,9 +510,11 @@ class LiveWorld {
                 if (emotions != j.end() && actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0 &&
                     actor.bones.empty() && actor.clip != "fall" && actor.clip != "getup") {
                     const auto mood = emotions->find(actor.id);
-                    if (mood != emotions->end())
-                        actor.expressMood(mood->at(0).get<float>()/255.f,mood->at(1).get<float>()/255.f,
-                                          mood->at(2).get<float>()/255.f,mood->at(3).get<float>()/255.f,h.raid);
+                    if (mood != emotions->end()) {
+                        wild::acting::applyMood(actor, mood->at(0).get<float>()/255.f,
+                            mood->at(1).get<float>()/255.f, mood->at(2).get<float>()/255.f,
+                            mood->at(3).get<float>()/255.f, h.raid, elapsed, controls.allowsActing() && !h.hiring);
+                    }
                 }
                 if (social && actor.clip == "idle" && actor.recoveryExit == 0 && actor.bones.empty()) {
                     if (actor.id == exchange->at("from")) speaker = after.size();
@@ -541,7 +527,8 @@ class LiveWorld {
                         const bool neighbour = d > .64f && dx*std::sin(actor.yaw)+dz*std::cos(actor.yaw) < 0;
                         const float interest = localLook ? actor.sociability() : actor.curiosity();
                         const float score = d/(1.f+.55f*interest);
-                        if (d < rangeSq && score < best && (!localLook || neighbour)) {
+                        if (d < rangeSq && (!localLook || neighbour) &&
+                            (score < best || (score==best && actor.id<observer))) {
                             best = score;
                             observer = actor.id;
                         }
@@ -556,10 +543,26 @@ class LiveWorld {
             impactPlayback->accept(j, animalHits_, frame);
 #endif
         const bool acting = controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
+        if (localLook && observerIndex<after.size()) {
+            const auto &p=after[observerIndex];
+            noticeResponse=1.f;
+            if (noticed==wild::acting::Notice::blessing) {
+                // Capture intensity once. Repeating the same snapshot keeps the same reaction.
+                const auto beat=uint32_t(std::fmod(std::max(0.,noticedAt)*10.,65536.));
+                const auto variation=(beat*2654435761u ^ p.faceTraits)>>24;
+                noticeResponse=.76f+.24f*float(variation)/255.f;
+            } else if (noticed==wild::acting::Notice::arrival && continuousActing) {
+                for (const auto &prev:before) {
+                    if (prev.id!=p.id || prev.faceTraits!=p.faceTraits || prev.model!=p.model) continue;
+                    if (prev.load.field || prev.clip=="carry") noticeResponse=.72f+.18f*p.energy();
+                    break;
+                }
+            }
+        }
         if (observerIndex >= after.size()) observer.clear();
         else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
         if (local && acting && observerIndex < after.size())
-            wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt));
+            wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt),noticeResponse);
         if (speaker < after.size() && listener < after.size() && speaker != listener) {
             auto &a = after[speaker], &b = after[listener];
             const double exchangeStart = exchange->at("at").get<double>();
@@ -589,7 +592,7 @@ class LiveWorld {
                 float room = 1.f;
                 if (familiarity>.35f && t-delay>.49f && t-delay<.72f) {
                     const double centre = exchangeStart + delay + .575;
-                    const float gap = float(blinkPhase(a.faceTraits,centre-.100,true));
+                    const float gap = float(wild::acting::blinkPhase(a.faceTraits,centre-.100,true));
                     room -= wild::acting::beat(gap,-.72f,-.48f,.48f,.72f);
                 }
                 wild::acting::reply(a,b,t,delay,familiarity,room);
@@ -609,7 +612,7 @@ class LiveWorld {
                 e.age = row.at(3); e.duration = row.at(4);
                 e.y = frame.heightAt(e.x, e.z);
                 if (acting && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
-                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,elapsed-e.age);
+                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,elapsed-e.age,&contactOwners);
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));
             }
@@ -662,8 +665,13 @@ class LiveWorld {
                 a.smile += (prev->smile-a.smile)*tail;
                 a.mouth += (prev->mouth-a.mouth)*tail;
             }
-            a.x += (prev->x - a.x) * tail;
-            a.z += (prev->z - a.z) * tail;
+            // GetUp already travelled in the skin. The new origin is the
+            // accepted destination, which can be shortened by an obstacle.
+            // Replaying the old origin would rewind the planted feet.
+            if (!wild::acting::landedWorker(*prev,a,workerSpan)) {
+                a.x += (prev->x - a.x) * tail;
+                a.z += (prev->z - a.z) * tail;
+            }
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;
             if (a.clip == prev->clip) {
                 if (a.time >= prev->time)
@@ -674,6 +682,7 @@ class LiveWorld {
             if (a.faceTraits) {
                 wild::acting::interpolateLoad(*prev,a,tail);
                 wild::acting::interpolateStep(*prev,a,tail);
+                if (continuousActing) wild::acting::interruptWork(*prev,a,tail);
             }
             if (a.clip == "idle" && prev->clip == a.clip) {
                 a.restTurn += (prev->restTurn - a.restTurn) * tail;
@@ -846,7 +855,7 @@ class LiveWorld {
         const auto json = Json::parse(view->latest->payload);
         if (session != projectedSession) {
             // Actor ids restart with each campaign. Never interpolate from an old world.
-            observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10;
+            observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10; contactOwners={};
             visible.clear();
 #ifdef WILD_NATIVE_ANIMALS
             animalHits_.clear();
@@ -914,7 +923,7 @@ class LiveWorld {
             SDL_Delay(1);
         starter.shutdown();
         sound.close();
-        observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10;
+        observer.clear(); lastGesture = -1; nextGlance = 0; noticedAt = -10; contactOwners={};
         sounds.shutdown();
         water.reset();
     }

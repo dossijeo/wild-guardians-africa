@@ -120,15 +120,8 @@ struct ActorView {
                             return false;
                     }
                     if (a.id.rfind("worker-", 0) == 0) {
-                        std::string person = a.id;
-                        if (row.size() > 8 && row[8].is_string())
-                            person = row[8].get<std::string>();
-                        uint32_t h = 2166136261u;
-                        for (unsigned char c : person)
-                            h = (h ^ c) * 16777619u;
-                        h = (h ^ (h >> 16)) * 0x7feb352du;
-                        h = (h ^ (h >> 15)) * 0x846ca68bu;
-                        a.faceTraits = std::max(1u, h ^ (h >> 16));
+                        a.faceTraits = acting::faceTraits(row.size() > 8 && row[8].is_string()
+                            ? row[8].get_ref<const std::string &>() : a.id);
                         if (row.size() > 9) {
                             if (!row[9].is_number_unsigned())
                                 return false;
@@ -187,16 +180,37 @@ struct ActorView {
             // publications only, never two worker messages waiting for a frame.
             const double span = elapsed - this->elapsed;
             const auto hud = state.find("hud");
-            if (!state.value("hiring", false) && !state.value("reducedMotion", false) &&
-                hud != state.end() && hud->is_object() && !hud->value("raid", true)) {
-                const bool bridge = previousDrawn && span >= 0 && span <= .25 && sessionId == session;
+            const auto emotions = state.find("emotions");
+            if (emotions != state.end() && !emotions->is_object())
+                return false;
+            if (hud != state.end() && hud->is_object()) {
+                const bool raid = hud->value("raid", true);
+                const bool active = !state.value("hiring", false) && !state.value("reducedMotion", false);
+                const bool bridge = active && !raid && previousDrawn && span >= 0 && span <= .25 && sessionId == session;
+                const bool field = active && !raid && (gesture == state.end() || gesture->is_null());
                 for (auto &row : next) {
+                    if (!acting::worker(row))
+                        continue;
                     if (bridge)
                         acting::projectWorkerTransition(row, actors, float(span));
-                    if ((gesture == state.end() || gesture->is_null()) && acting::fieldTask(row)) {
-                        row.load.field = true;
-                        acting::followWork(row, acting::workEffort(row));
+                    row.blink = acting::blinkAt(row.faceTraits, elapsed);
+                    row.load.field = field && acting::fieldTask(row);
+                    acting::expressWork(row, raid);
+                    if (emotions == state.end())
+                        continue;
+                    const auto mood = emotions->find(row.id);
+                    if (mood == emotions->end())
+                        continue;
+                    if (!mood->is_array() || mood->size() != 4)
+                        return false;
+                    float value[4];
+                    for (int i = 0; i < 4; ++i) {
+                        const auto &unit = mood->at(i);
+                        if (!unit.is_number_integer() || unit < 0 || unit > 255)
+                            return false;
+                        value[i] = unit.get<float>() / 255.f;
                     }
+                    acting::applyMood(row, value[0], value[1], value[2], value[3], raid, elapsed, active);
                 }
             }
             effects.swap(nextEffects);

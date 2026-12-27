@@ -508,6 +508,185 @@ int main() {
             partialStep(now+.30,1.58,1);
             check(p[0].mouth>.1f && p[0].smile<-.12f,"Missing harvest pull");
         }
+        // Interrupt effort without delaying the raid, the feet or the pose owner.
+        for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            const double now=300.+double(seq);
+            row[1]=model;
+            row[2]="harvest";
+            grow["raid"]=false;
+            partialStep(now,1.58,1);
+            const auto exertion=world.actors()[0];
+            row[2]="run";
+            grow["raid"]=true;
+            partialStep(now+.05,.03,0);
+            const auto &a=world.actors()[0];
+            check(a.clip=="run" && a.time==.03f && !a.load.field &&
+                  std::abs(a.mouth-exertion.mouth)<.00001f && std::abs(a.smile-exertion.smile)<.00001f,
+                  "Raid lost exertion or held work pose");
+            world.interpolatePublished(frame,.025f);
+            const auto mid=world.actors()[0].mouth;
+            world.interpolatePublished(frame,1);
+            check(mid>exertion.mouth && mid<world.actors()[0].mouth,"Raid breath skipped");
+            grow["raid"]=false;
+            row[2]="water";
+            partialStep(now+.10,.57,1);
+            row[2]="alert";
+            partialStep(now+.15,.04,0);
+            check(world.actors()[0].gazeY<-.18f,"Alert skipped eye withdrawal");
+            world.interpolatePublished(frame,1);
+            check(!world.actors()[0].gazeY,"Alert kept task gaze");
+            row[2]="water";
+            partialStep(now+.2,.57,1);
+            row[2]="alert";
+            partialStep(now+.6,.04,0);
+            check(!world.actors()[0].gazeY,"Late alarm replayed previous work");
+        }
+        // Three simultaneous village cues and two tied observers.
+        grow["actors"]=J::array({J::array({"worker-2","youngFemale","idle",2,3,0,.2,0}),
+                                 J::array({"worker-1","olderMale","idle",2,3,0,.2,0})});
+        const auto cues=J::array({J::array({"bless",2,5,0,.65}),J::array({"arrival",2,5,0,.65}),
+                                  J::array({"repair",2,5,0,.65})});
+        for (int i=0;i<2;++i) {
+            double at=800.+4*i;
+            grow["village"]=cues;
+            if (i) {
+                std::reverse(grow["village"].begin(),grow["village"].end());
+                std::reverse(grow["actors"].begin(),grow["actors"].end());
+            }
+            sample(at);
+            grow.erase("village");
+            sample(at+.39);
+            check(world.actors()[1-i].gazeY<-.3f && !world.actors()[i].lift,"Unstable observer or priority");
+            sample(at+.63);
+            check(!world.actors()[1-i].smile,"Smiled during inspection");
+            sample(at+.83);
+            check(world.actors()[1-i].smile>.25f,"Repair approval missing");
+        }
+        auto blessing=[&](double at){
+            grow["village"]=J::array({cues[0]});
+            sample(at);
+            grow.erase("village");
+            sample(at+.4);
+            auto first=world.actors()[0].gazeY;
+            sample(at+.4);
+            check(first>0 && first==world.actors()[0].gazeY,"Duplicate changed blessing");
+            return first;
+        };
+        auto early=blessing(808.);
+        check(early!=blessing(812.),"Repeated identical surprise");
+        hud.speed=5;
+        grow["village"]=cues;
+        sample(816.);
+        grow.erase("village");
+        sample(816.4);
+        check(!world.actors()[0].lift && !world.actors()[1].lift,"Fast notice");
+        hud.speed=1;
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","harvest",2.01,4,0,1.58,0}),
+                                 J::array({"worker-2","youngFemale","harvest",2.05,4,0,1.58,0})});
+        auto leaf=[&](double age){
+            grow["village"]=J::array({J::array({"leaf",2,4,age,.55})});
+            sample(821.+age);
+        };
+        leaf(.21);
+        grow["actors"][0][3]=2.08;
+        std::reverse(grow["actors"].begin(),grow["actors"].end());
+        leaf(.31);
+        check(world.actors()[0].smile<0 && world.actors()[1].smile>0,"Pick changed owner");
+        grow["actors"][1][2]="idle";
+        leaf(.35);
+        check(world.actors()[0].smile<0,"Abandoned marker transferred");
+        sample(822.);
+        check(world.actors()[0].smile>0,"New pick kept the old face");
+        grow.erase("village");
+        grow["emotions"]={{"worker-1",{0,255,0,0}}};
+        grow["actors"]=J::array({J::array({"worker-1","olderMale","idle",2,3,0,.2,0})});
+        {
+            wild::acting::ContactOwners owners;
+            WorldActor first, second;
+            first.id = "worker-first";
+            second.id = "worker-second";
+            first.model = second.model = "olderMale";
+            first.clip = second.clip = "harvest";
+            first.faceTraits = second.faceTraits = 1234567u;
+            first.x = 0.f;
+            second.x = 1.f;
+            std::vector<WorldActor> people{first, second};
+            wild::acting::contact(people, "leaf", 0.f, 0.f, .14f, 50., &owners);
+            check(people[0].gazeY < 0.f && people[1].gazeY == 0.f, "First contact owner missing");
+            people[0].clip = "idle";
+            people[0].gazeY = people[1].gazeY = 0.f;
+            wild::acting::contact(people, "leaf", 0.f, 0.f, .20f, 50., &owners);
+            check(people[1].gazeY == 0.f, "Hash collision transferred contact to another worker");
+        }
+        double breathTime=890.;
+        for(auto model:{"olderMale","olderFemale","youngMale","youngFemale"}){
+            breathTime+=10.;
+            grow["actors"][0][1]=model;
+            grow["actors"][0][2]="idle";
+            sample(breathTime);
+            const float m=world.actors()[0].mouth;
+            grow["actors"][0][2]="walk";
+            grow["actors"][0][6]=.93;
+            sample(breathTime);
+            check(m==world.actors()[0].mouth,"Task reset breathing");
+            bool eased=false;
+            const auto seed=world.actors()[0].faceTraits;
+            const double period=3.2+2.1*(seed&255)/255.;
+            const double start=breathTime+period-std::fmod(breathTime+period*(seed>>8)/16777216.,period);
+            for(int i=1;i<=13;++i){
+                const double t=start+i*.02;
+                grow["emotions"]["worker-1"][1]=0;
+                sample(t);
+                const float open=world.actors()[0].blink;
+                grow["emotions"]["worker-1"][1]=255;
+                sample(t);
+                const float tired=world.actors()[0].blink;
+                check((open>0)==(tired>0) && tired>=open && tired<=1,"Fatigue changed blink window");
+                eased|=tired>open+.05f;
+            }
+            check(eased,"Missing tired reopening");
+        }
+        grow.erase("emotions");
+        double clock=1000.;
+        for(auto model:{"olderMale","olderFemale","youngMale","youngFemale"}){
+            for(auto dest:{"walk","run","idle"}){
+                for(float travel:{0.f,.44f,1.f}){
+                    clock+=1;
+                    grow["actors"]=J::array({J::array({"worker-1",model,"getup",2,3,3.12,3.18,0})});
+                    sample(clock);
+                    auto &afterRow=grow["actors"][0];
+                    afterRow[2]=dest;
+                    afterRow[3]=2+.27*travel;afterRow[4]=3+.34*travel;
+                    afterRow[5]=-3.12;
+                    afterRow[7]=1;
+                    partialStep(clock+.05,.18,0);
+                    const auto &shown=world.actors()[0];
+                    float diff=std::hypot(shown.x-float(2+.27*travel),shown.z-float(3+.34*travel));
+                    check(diff<.00001f && shown.recoveryExit==1 && shown.clip==dest,
+                          "GetUp replayed origin or changed the exit");
+                    check(std::abs(std::remainder(shown.yaw-3.12f,6.2831853f))<.00001f,
+                          "GetUp crossed the long arc");
+                    world.interpolatePublished(frame,.025f);
+                    check(std::hypot(world.actors()[0].x-float(2+.27*travel),world.actors()[0].z-float(3+.34*travel))<.00001f,
+                          "GetUp slid back at midpoint");
+                    world.interpolatePublished(frame,1.f);
+                    check(std::abs(world.actors()[0].yaw+3.12f)<.00001f,"GetUp lost heading");
+                }
+            }
+        }
+        grow["actors"]=J::array({J::array({"worker-1","youngMale","walk",2,3,0,2.83,.8})});
+        sample(1100.);
+        grow["actors"][0][7]=.6;
+        check(std::abs(partialStep(1100.05,.03,.025f)-2.8675f)<.00001f &&
+              world.actors()[0].recoveryExit==.6f,"Exit lost walking phase");
+        auto lastPose=world.actors()[0];
+        lastPose.clip="getup";lastPose.recoveryExit=0;lastPose.time=3.18f;
+        const auto landed=world.actors()[0];
+        check(!wild::acting::landedWorker(lastPose,landed,0),"Replayed old exit");
+        lastPose.motionId=7;
+        check(!wild::acting::landedWorker(lastPose,landed,.05f),"Overrode physical owner");
+        lastPose.motionId=0;lastPose.faceTraits^=1;
+        check(!wild::acting::landedWorker(lastPose,landed,.05f),"Transferred exit between people");
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

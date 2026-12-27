@@ -343,3 +343,17 @@ test('tutorial projects only the selected reading, never the persistent profile'
   assert.equal('tutorial' in calls[2].state,false);
   s.close();
 });
+
+test('only the current published mood reaches the worker sampler', () => {
+  const {s, calls} = fixture();
+  const actors = [['worker-1', 'olderMale', 'walk', 1, 0, 0, .8]];
+  const emotions = {'worker-1': [0, 190, 0, 0]};
+  s.publish({actors, elapsed: 2, emotions, profileRecords: ['private']});
+  s.present();
+  s.publish({actors, elapsed: 2.05});
+  s.present();
+  assert.deepEqual(calls[0].state.emotions, emotions);
+  assert.equal(calls[0].state.profileRecords, undefined);
+  assert.equal(calls[1].state.emotions, undefined);
+  s.close();
+});

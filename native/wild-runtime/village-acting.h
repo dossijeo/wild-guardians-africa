@@ -3,17 +3,61 @@
 #include "acting-beat.h"
 #include "world-frame.h"
 #include <string_view>
+#include <array>
 
 namespace wild::acting {
 inline bool worker(const WorldActor &p) noexcept {
     return p.faceTraits && p.recoveryExit==0 && p.bones.empty() && !p.motionId && !p.sampleId &&
            p.clip!="fall" && p.clip!="getup";
 }
+inline uint32_t faceTraits(const std::string &person) {
+    // Mix the persistent person ID, not the daily contract or drawing order.
+    uint32_t h = 2166136261u;
+    for (unsigned char c : person) h = (h ^ c) * 16777619u;
+    h = (h ^ (h >> 16)) * 0x7feb352du;
+    h = (h ^ (h >> 15)) * 0x846ca68bu;
+    return std::max(1u,h ^ (h >> 16));
+}
+inline double blinkPhase(uint32_t seed, double clock, bool centred) {
+    // Stagger neighbours with stable offsets, without consuming simulation RNG.
+    const double period = 3.2 + 2.1 * (seed & 255) / 255.;
+    const double t = std::fmod(clock + period * (seed >> 8) / 16777216., period);
+    return centred && t > period*.5 ? t-period : t;
+}
+inline float blinkAt(uint32_t seed, double clock) {
+    const double t = blinkPhase(seed,clock,false);
+    const float u = float(std::clamp(std::min(t/.085, (.235-t)/.12),0.,1.));
+    return u*u*(3-2*u);
+}
+inline void applyMood(WorldActor &actor, float joy, float fatigue, float concern, float relief,
+                      bool raid, double elapsed, bool act) noexcept {
+    if (act && !raid && actor.blink>0 && fatigue>0 && blinkPhase(actor.faceTraits,elapsed,false)>.115) {
+        // Slow the reopening only, keeping both ends of the spontaneous blink.
+        const float b=actor.blink;
+        actor.blink+=.72f*fatigue*(1.f-.4f*actor.energy())*b*(1.f-b);
+    }
+    actor.expressMood(joy,fatigue,concern,relief,raid,act ? elapsed : -1.);
+}
+
+inline bool landedWorker(const WorldActor &p,const WorldActor &a,float span) noexcept {
+    if (p.clip!="getup" || !(a.recoveryExit>0 && a.recoveryExit<=1) || p.recoveryExit ||
+        !(span>0 && span<=.25f) || !(p.time+span>=3.199f && p.time<=3.201f) ||
+        (a.clip!="idle" && a.clip!="walk" && a.clip!="run")) return false;
+    return p.faceTraits && p.faceTraits==a.faceTraits && p.model==a.model && p.id==a.id &&
+           p.bones.empty() && a.bones.empty() && !p.motionId && !a.motionId && !p.sampleId && !a.sampleId;
+}
 // Only locomotion and passive loops have continuous phase across a wrap.
 // Never bridge work events, clip changes, or a new pose owner.
 inline float wrapWorkerTime(const WorldActor &prev, const WorldActor &next,
                             float span, float blend) noexcept {
-    if (!(span > 0 && span <= .25f) || !worker(next) || !worker(prev) ||
+    // An already released worker may cross the gait seam during the
+    // 240 ms exit. Interpolate the phase only, never the pose owner.
+    const bool exiting = prev.recoveryExit>0 && prev.recoveryExit<=1 &&
+        next.recoveryExit>=0 && next.recoveryExit<=prev.recoveryExit &&
+        (next.clip=="walk" || next.clip=="run") && prev.faceTraits &&
+        prev.bones.empty() && next.bones.empty() && !prev.motionId && !next.motionId &&
+        !prev.sampleId && !next.sampleId && prev.id==next.id;
+    if (!(span > 0 && span <= .25f) || (!exiting && (!worker(next) || !worker(prev))) ||
         prev.faceTraits != next.faceTraits || prev.model != next.model || prev.clip != next.clip)
         return next.time;
     const bool walking = next.clip == "walk" || next.clip == "carry";
@@ -177,6 +221,35 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail) noexce
 
 enum class Notice { arrival, repair, blessing };
 
+// Keep the target pose and all contact clocks. Blend only expression
+// channels already evaluated on the destination worker.
+inline void interruptWork(const WorldActor &p, WorldActor &a, float tail) noexcept {
+    if (p.clip==a.clip || (a.clip!="alert" && a.clip!="run") ||
+        a.step.from!=Step::none || a.model!=p.model || a.faceTraits!=p.faceTraits ||
+        !worker(a) || !worker(p)) return;
+    if (p.clip!="carry" && p.clip!="plant" && p.clip!="water" && p.clip!="harvest" &&
+        p.clip!="Dig" && p.clip!="idle" && p.clip!="alert") return;
+    // Drop a smile immediately on alarm. Let effort and fatigue settle.
+    const float hold=tail*tail;
+    a.smile+=(std::min(p.smile,0.f)-a.smile)*hold;
+    if (a.mouth>0) a.mouth+=(p.mouth-a.mouth)*hold;
+    if (a.blink>0) a.blink+=(p.blink-a.blink)*tail;
+    a.gazeX+=(p.gazeX-a.gazeX)*hold;
+    a.gazeY+=(p.gazeY-a.gazeY)*hold;
+}
+
+// A completed repair is inspected first. At equal priority choose the
+// freshest cue, then a stable position independent of publication order.
+inline int priority(Notice n) noexcept {
+    return n==Notice::repair ? 2 : n==Notice::arrival ? 1 : 0;
+}
+inline bool preferNotice(Notice a,double at,float x,float z,
+                         Notice b,double bt,float bx,float bz) noexcept {
+    if (a!=b) return priority(a)>priority(b);
+    if (at!=bt) return at>bt;
+    return x!=bx ? x<bx : z<bz;
+}
+
 // Let a small welcome soften fatigue without erasing serious concern.
 // A silent cue always returns the original expression, even below zero.
 inline float greetingSmile(float mood,float cue) noexcept {
@@ -186,11 +259,11 @@ inline float greetingSmile(float mood,float cue) noexcept {
 
 // Keep the existing neighbour selection and look-at target. Arrival is a
 // welcome; a finished repair gets a short appraisal; a blessing opens the face.
-inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
+inline void acknowledge(WorldActor &p, Notice kind,float age,float response=1.f) noexcept {
     if (!worker(p) || p.clip!="idle") return;
     const float t=age-.055f*(1-p.energy());
     if (kind==Notice::arrival) {
-        const float hello=beat(t,.16f,.34f,.48f,.84f)*(.52f+.48f*p.sociability());
+        const float hello=beat(t,.16f,.34f,.48f,.84f)*(.52f+.48f*p.sociability())*response;
         p.smile=greetingSmile(p.smile,.71f*hello);
         p.mouth=std::max(p.mouth,.19f*beat(t,.23f,.37f,.41f,.59f)*hello);
         p.torsoTilt+=.022f*beat(t,.29f,.47f,.52f,.94f);
@@ -200,13 +273,13 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
         p.gazeY-=.36f*beat(t,.045f,.21f,.4f,.60f);
         p.torsoTilt-=.025f*beat(t,.24f,.45f,.53f,.82f);
         p.lift-=.084f*inspect;
-        p.smile=greetingSmile(p.smile,.33f*beat(t,.48f,.69f,.75f,.98f));
+        p.smile=greetingSmile(p.smile,.33f*beat(t,.68f,.78f,.81f,.98f));
     } else {
-        const float wonder=beat(t,.1f,.32f,.48f,.72f)*(.43f+.57f*p.curiosity());
-        p.gazeY+=.41f*beat(t,.04f,.18f,.39f,.64f)*(.43f+.57f*p.curiosity());
+        const float wonder=response*beat(t,.1f,.32f,.48f,.72f)*(.43f+.57f*p.curiosity());
+        p.gazeY+=.41f*response*beat(t,.04f,.18f,.39f,.64f)*(.43f+.57f*p.curiosity());
         p.lift+=.11f*wonder;
         p.mouth=std::max(p.mouth,.35f*wonder*beat(t,.18f,.32f,.45f,.62f));
-        p.smile=greetingSmile(p.smile,.57f*beat(t,.42f,.66f,.73f,1.f));
+        p.smile=greetingSmile(p.smile,.57f*response*beat(t,.42f,.66f,.73f,1.f));
     }
 }
 
@@ -272,11 +345,49 @@ inline void followWork(WorldActor &p, float effort) noexcept {
     }
 }
 
+inline void expressWork(WorldActor &actor, bool raid) noexcept {
+    const float effort = workEffort(actor);
+    followWork(actor,effort);
+    if (raid && actor.clip == "run") {
+        actor.mouth = .36f+.20f*effort;
+        actor.smile = -.55f;
+    } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
+        actor.mouth = (.24f-.12f*actor.energy())*effort;
+        actor.smile = effortSmile(actor,effort);
+    }
+}
+
+// VillageContacts publishes at most 24 immutable points. Retain the
+// first actor ID and face for the marker lifetime, never a pointer into a frame.
+struct ContactOwners {
+    struct Entry {
+        double at=0;
+        float x=0,z=0;
+        uint32_t face=0;
+        unsigned kind=0;
+        std::string id;
+    };
+    std::array<Entry,24> rows{};
+    unsigned next=0;
+    Entry &find(unsigned kind,float x,float z,double at) noexcept {
+        for(auto &e:rows)
+            if(e.kind==kind && e.x==x && e.z==z && std::abs(e.at-at)<.00001) return e;
+        auto &slot=rows[next];
+        next=(next+1)%rows.size();
+        slot.at=at; slot.x=x; slot.z=z; slot.face=0; slot.kind=kind;
+        slot.id.clear();
+        return slot;
+    }
+};
+
 // One responsive face per published contact. No IK, gaze targeting of the
 // hands, new task clock, or attempt to infer delivery from a walk cycle.
-inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,double started=0.) noexcept {
+inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,
+                    double started=0.,ContactOwners *owners=nullptr) {
     const bool wet=kind=="splash", found=kind=="leaf", sow=kind=="seed", lift=kind=="lift";
     if (!(wet || found || sow || lift || kind=="soil") || !(age>=0 && age<.55f)) return;
+    auto key=wet?1u:found?2u:sow?3u:lift?4u:5u;
+    auto *entry=owners ? &owners->find(key,x,z,started) : nullptr;
     WorldActor *nearest=nullptr;
     float best=2.1f*2.1f;
     for (auto &p:people) {
@@ -284,7 +395,7 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
         const bool matching=wet ? p.clip=="water" : found ? p.clip=="harvest" :
                             sow ? p.clip=="plant" : lift ? (p.clip=="carry" || p.clip=="harvest") :
                             (p.clip=="Dig" || p.clip=="plant");
-        if (!matching) continue;
+        if (!matching || (entry && entry->face && (p.faceTraits!=entry->face || p.id!=entry->id))) continue;
         float d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);
         if (d<best || (nearest && d==best && p.id<nearest->id)) {
             nearest=&p;
@@ -293,6 +404,7 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
     }
     if (!nearest) return;
     auto &p=*nearest;
+    if(entry && !entry->face) { entry->id=p.id; entry->face=p.faceTraits; }
     // Distinct timing for the four authored faces. Energy still separates
     // individuals within a profile. Keep the last release inside the marker.
     const bool deliberate=p.model=="olderFemale", brisk=p.model=="youngMale";

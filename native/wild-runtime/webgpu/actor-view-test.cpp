@@ -75,6 +75,24 @@ int main(int argc, char **argv) {
             check(!update("plant", 3.64).load.field, "hiring kept planting reach");
             update("harvest", .37);
             check(!update("harvest", .64).load.pickup, "hiring kept pickup");
+            frame["hiring"] = false;
+            frame["emotions"] = {{"worker-1", {0, 255, 0, 0}}};
+            const auto seed = wild::acting::faceTraits("worker-1");
+            const double cycle = 3.2 + 2.1 * (seed & 255) / 255.;
+            frame["actors"][0][2] = "idle";
+            frame["elapsed"] = cycle * (2. - (seed >> 8) / 16777216.) + .16;
+            check(frames.build(frame, {}, height), "fatigued worker");
+            const auto face = frames.actors[0];
+            check(face.blink > wild::acting::blinkAt(seed, frames.elapsed) && face.blink <= 1, "fatigue blink");
+            frame["actors"][0][2] = "walk";
+            frame["actors"][0][6] = .11;
+            check(frames.build(frame, {}, height) && frames.actors[0].mouth == face.mouth, "reset breath on walk");
+            frame["emotions"]["worker-1"][2] = 256;
+            check(!frames.build(frame, {}, height) && frames.actors[0].mouth == face.mouth, "invalid mood published");
+            frame.erase("emotions");
+            check(!update("fall", .12).blink, "spontaneous blink during fall");
+            frame["hud"]["raid"] = true;
+            check(update("run", .6).smile < 0 && frames.actors[0].mouth > 0, "missing alarm");
         }
         J state = {
             {"elapsed", 10.},

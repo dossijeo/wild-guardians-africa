@@ -49,10 +49,15 @@ struct WorldActor {
     float sociability() const { return (temperament & 255) / 255.f; }
     float curiosity() const { return ((temperament >> 8) & 255) / 255.f; }
     float energy() const { return ((temperament >> 16) & 255) / 255.f; }
-    void expressMood(float joy, float fatigue, float concern, float relief, bool raid) {
+    void expressMood(float joy, float fatigue, float concern, float relief, bool raid, double clock = -1) {
         if (raid) joy = relief = 0;
         fatigue *= 1.f-.4f*energy();
-        const float breath = .5f+.5f*std::sin(time*3.4f+(faceTraits&255)*.025f);
+        const float phase = (faceTraits&255)*.025f;
+        // Published time keeps the breath continuous through task changes.
+        float breath = 0;
+        if (fatigue>0 || relief>0)
+            breath = clock>=0 ? float(.5+.5*std::sin(clock*(2.85+.82*energy())+phase))
+                              : .5f+.5f*std::sin(time*3.4f+phase);
         const float positive = std::max(joy,relief*.8f)*(1-concern);
         const float expression = positive*(.63f+.32f*sociability())-.88f*concern;
         smile = std::clamp(smile*(1-positive)+expression-.21f*fatigue,-1.f,1.f);
