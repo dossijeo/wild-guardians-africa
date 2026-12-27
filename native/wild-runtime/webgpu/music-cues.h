@@ -1,5 +1,6 @@
 #pragma once
 #include "../gameplay-music-inbox.h"
+#include "../gameplay-music-intent.h"
 #include "../gameplay-music-selection.h"
 
 namespace wild::webgpu {
@@ -7,6 +8,7 @@ namespace wild::webgpu {
 // loading. Keep event identity, priorities and the outgoing bank in WASM.
 class MusicCues {
     GameplayMusicInbox inbox;
+    GameplayMusicProjection projection;
     gameplay_cues::Selection selection;
     char bank = 0, warm = 0;
     bool raid = false;
@@ -23,6 +25,7 @@ class MusicCues {
             if (events.at("starting") == true) {
                 inbox.reset();
                 selection = {};
+                projection = {};
                 bank = warm = 0;
             }
             inbox.accept(events, 1);
@@ -32,6 +35,12 @@ class MusicCues {
             raid = packet.at("raid");
             const auto day = packet.at("day").get<int>();
             const char next = day % 2 ? 'a' : 'b';
+            if (auto change = projection.update(true, true, frame.result || packet.value("hiring", false),
+                                                day, packet.at("time"), raid, .55f)) {
+                const auto &i = change->intent;
+                command["score"] = {{"pack", i.pack == 'b' ? 1 : 0}, {"scene", int(i.scene)},
+                                    {"gain", i.gain}, {"blocked", i.paused}};
+            }
             if (!bank || std::none_of(frame.events.begin(), frame.events.end(),
                                       [](const auto &e) { return e.type == "Dawn"; }))
                 bank = next;
@@ -60,6 +69,7 @@ class MusicCues {
                 command["cue"] = int(cue);
                 command["path"] = path(bank, cue);
                 command["gain"] = gain(cue);
+                command["duck"] = duck(cue);
                 command["urgent"] = urgent;
                 if (cue == Cue::raid) command["replace"] = "game_attack_alert";
                 if (cue == Cue::retreat) command["replace"] = "game_attack_over";

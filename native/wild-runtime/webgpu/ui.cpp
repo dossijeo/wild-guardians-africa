@@ -17,6 +17,7 @@
 #include "actor-scene.h"
 #include "field-voices.h"
 #include "music-cues.h"
+#include "score.h"
 #include "defense-pass.h"
 #include "vortex-pass.h"
 #include <array>
@@ -62,6 +63,7 @@ struct Screen {
     std::vector<uint8_t> staging;
     wild::webgpu::FieldVoices fieldVoices;
     wild::webgpu::MusicCues musicCues;
+    wild::webgpu::Score score;
     unsigned uploads = 0, shadowPasses = 0;
     bool staged = false;
     static const Page *page(const Plan &plan, unsigned id) {
@@ -682,6 +684,15 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildPlacementBuffer(unsigned size) {
     if (screen->staging.size() < size)
         screen->staging.resize(size);
     return screen->staging.data();
+}
+EMSCRIPTEN_KEEPALIVE const char *wildScoreSlice(unsigned size, unsigned pack, double cursor) {
+    if (!screen || size > screen->staging.size() || size > 1024 * 1024 || pack > 1 ||
+        !(cursor >= 0 && cursor < 9007199254740992.)) return nullptr;
+    try {
+        return screen->score.slice(screen->staging.data(), size, pack, uint64_t(cursor));
+    } catch (const std::exception &) {
+        return nullptr;
+    }
 }
 EMSCRIPTEN_KEEPALIVE const char *wildMusicCue(unsigned size, unsigned current, double now, int paused) {
     if (!screen || size > screen->staging.size()) return nullptr;

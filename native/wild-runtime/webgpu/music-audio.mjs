@@ -1,6 +1,6 @@
 // Browser transport only. WASM selects at most one phrase per confirmed
 // publication. Never queue a late warning behind a network request.
-export function musicAudio(module, context, {load = fetch, warn = console.warn} = {}) {
+export function musicAudio(module, context, {load = fetch, warn = console.warn, score} = {}) {
   const encoder = new TextEncoder(), ready = new Map();
   let tail;
   let active, pending, priming, paused = true, live = false, previous;
@@ -39,6 +39,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
       tail.gain.disconnect();
       tail = null;
     }
+    if (!replacing) score?.duck(1);
     if (!active?.source) return;
     const {source, gain, time} = active;
     source.onended = null;
@@ -89,9 +90,11 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
         source.disconnect();
         gain.disconnect();
         active = null;
+        score?.duck(1);
         if (!pending) select(0); // AwakeningReady may follow a completed dawn.
       };
       source.start(0, offset);
+      score?.duck(command.duck);
       return true;
     } catch (error) {
       stop();
@@ -120,6 +123,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
     const ptr = module._wildMusicCue(size, current, performance.now(), +paused);
     if (!ptr) return;
     const command = JSON.parse(module.UTF8ToString(ptr));
+    if (command.score) score?.update(command.score);
     if (command.prime) {
       priming?.abort();
       ready.clear();
@@ -143,6 +147,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
     }
   }
   function clear() {
+    score?.clear();
     live = false;
     paused = true;
     previous = undefined;
@@ -151,7 +156,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
     priming = null;
     ready.clear();
   }
-  function accept({music, day, nights, time, raid, result}) {
+  function accept({music, day, nights, time, raid, result, hiring}) {
     if (!music || !Array.isArray(music.facts)) return;
     if (music.starting) {
       clear();
@@ -161,10 +166,11 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
     const late = time >= 270;
     // Keep ordinary, unchanged advance replies off the WASM boundary.
     if (!music.facts.length && previous && previous.day === day && previous.late === late &&
+        previous.hiring === hiring && (previous.time >= 300) === (time >= 300) &&
         previous.raid === raid && previous.result === (result != null) &&
         previous.music.ready === music.ready && previous.music.act === music.act &&
         previous.music.postgame === music.postgame) return;
-    previous = {music, day, nights, late, raid, result: result != null};
+    previous = {music, day, nights, late, time, hiring, raid, result: result != null};
     const bytes = encoder.encode(JSON.stringify(previous));
     const base = module._wildPlacementBuffer(bytes.length);
     if (!base) return;
@@ -175,6 +181,7 @@ export function musicAudio(module, context, {load = fetch, warn = console.warn} 
     accept, clear,
     pause(value) {
       paused = value;
+      score?.pause(value);
       if (paused) stop();
       else start();
     }

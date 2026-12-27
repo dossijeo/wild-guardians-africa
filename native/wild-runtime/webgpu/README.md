@@ -222,13 +222,23 @@ Las pruebas de Edge siguen cada WAV desde la respuesta HTTP hasta el inicio de s
 
 ### Motivos de partida
 
-Configura `WILD_WEB_MUSIC_DIR` con el directorio convertido para SDL3. Por defecto se busca `gameplay-music` junto a `wild-ui.wgu`. Si falta `cortes.json`, CMake genera la versión sin motivos. Si existe, exige los 22 WAV de cada banco A y B bajo `audio/`, con los nombres del selector compartido. Al cambiar de paquete vuelve a configurar antes de ejecutar `stage-play.cjs`. La distribución solo incluye los 44 cortes habilitados y excluye las pistas largas, el archivo fuente y los WAV sobrantes.
+Configura `WILD_WEB_MUSIC_DIR` con el directorio convertido para SDL3. Por defecto se busca `gameplay-music` junto a `wild-ui.wgu`. Si falta `cortes.json`, CMake genera la versión sin motivos. Si existe, exige los 22 WAV de cada banco A y B bajo `audio/`, con los nombres del selector compartido. Al cambiar de paquete vuelve a configurar antes de ejecutar `stage-play.cjs`. La distribución incluye los 44 cortes habilitados y excluye los WAV sobrantes y el ZIP original. Si además está presente el índice de las pistas continuas, se incluye el paquete de música descrito a continuación.
 
 La sesión solicita `musicEvents` al Worker. La primera respuesta fija el punto de partida y las posteriores aportan los eventos confirmados. `GameplayMusicInbox` y `gameplay_cues::Selection` en WASM aplican las mismas reglas de prioridad y repetición que en SDL3. Al amanecer se usa el banco del día que termina. Las actualizaciones sin eventos ni cambios relevantes se quedan en el navegador.
 
 Web Audio prepara en serie cinco avisos del banco activo a partir del segundo 270 o durante una incursión. Reserva hasta 12 MiB de caché decodificada para ellos. La alerta y la retirada ordinarias solo se sustituyen cuando arranca su motivo a tiempo. El resto de cortes se carga a demanda. Se conserva una frase en espera, una activa y hasta 80 ms de la anterior al sustituirla. El límite de caché excluye esas voces, las descargas y las decodificaciones pendientes.
 
-Pausar, abrir un panel o esconder la pestaña conserva la posición del motivo. El amanecer y el desenlace pueden sonar mientras el juego espera la respuesta del jugador. Salir cancela las solicitudes y descarta las decodificaciones tardías. Se usa el volumen musical inicial de SDL3 (55 %) junto al interruptor general de sonido. Quedan pendientes las pistas continuas y la mezcla sincronizada con ellas.
+Pausar, abrir un panel o esconder la pestaña conserva la posición del motivo. El amanecer y el desenlace pueden sonar mientras el juego espera la respuesta del jugador. Salir cancela las solicitudes y descarta las decodificaciones tardías. Se usa el volumen musical inicial de SDL3 (55 %) junto al interruptor general de sonido. Los avisos urgentes no esperan a la pista de fondo.
+
+### Música continua
+
+Cuando `WILD_WEB_MUSIC_DIR` contiene tanto `cortes.json` como `index.json`, CMake verifica cada MP3 contra su SHA-256 en el índice. La distribución añade `score/index.json` y los veinte MP3 de los dos bancos de SDL3. El servidor debe conservar los bytes originales y atender peticiones HTTP Range con estado 206 y cabecera Content-Range. Si devuelve archivos completos o el decodificador produce un formato incompatible, la música de fondo se desactiva para esa sesión. La campaña, los efectos y las voces pueden continuar.
+
+C++ selecciona el banco y la mezcla de día, noche o incursión con `GameplayMusicProjection`. Para cada tramo, WASM proporciona las posiciones y ganancias de las pistas activas según el índice a 48 kHz. El final enlaza con la cabecera mediante el mismo fundido que SDL3. La cabecera ya reproducida se salta al volver al principio. En el navegador las transiciones de escena interpolan niveles durante medio segundo. La versión web aún no implementa los cambios escalonados por compás de la variante nativa.
+
+Web Audio programa cada grupo de pistas con un instante de inicio común. Solicita únicamente los intervalos MP3 necesarios, con hasta tres descodificaciones simultáneas por grupo y 1,5 s de anticipación. Las voces ya programadas retienen su audio hasta terminar. Si la red llega tarde, todas las pistas se reanudan juntas y puede oírse una pausa. El reloj musical sigue el tiempo de escucha, incluso a velocidad de juego ×5. Los motivos atenúan la música según la prioridad compartida. Pausar detiene las fuentes, cancela las solicitudes pendientes y conserva la posición. Al salir se descarta la posición.
+
+Para comprobar ambos empalmes compila `webgpu/score-test.cpp` como C++17 con la ruta de `json.hpp` en los directorios de inclusión y pasa la ruta de `score/index.json` al ejecutable. Las pruebas de módulos usan la variable de entorno `WILD_WEB_MUSIC_DIR` para verificar las ventanas del índice contra los MP3 locales.
 
 ### Audio de campo
 

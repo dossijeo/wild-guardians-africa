@@ -8,7 +8,7 @@ if (!snapshot)
 const {chromium} = require(lib || 'playwright-core');
 const files = new Map([['/raid-motion.json', snapshot]]);
 for (const name of require('./stage-play.cjs').graphicsNames)
-  if (name === 'music-audio.mjs' || name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
+  if (name.startsWith('score-') || name === 'music-audio.mjs' || name.startsWith('event-') || name === 'field-audio.mjs' || name.startsWith('effects/')) files.set('/'+name,path.join(graphics,name));
 const motifs = require('./stage-play.cjs').musicFiles(graphics);
 for (const name of motifs) files.set('/'+name,path.join(graphics,name));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
@@ -53,6 +53,16 @@ const server = http.createServer((req, res) => {
     return;
   }
   const file = files.get(req.url);
+  if (req.url.endsWith('.mp3')) {
+    const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || '');
+    const size = fs.statSync(file).size;
+    if (!m || +m[1] > +m[2] || +m[2] >= size) return res.writeHead(416).end();
+    const start = +m[1], end = +m[2];
+    res.writeHead(206, {'Content-Type':'audio/mpeg', 'Content-Length':end-start+1,
+                        'Content-Range':'bytes '+start+'-'+end+'/'+size});
+    fs.createReadStream(file, {start,end}).pipe(res);
+    return;
+  }
   res.writeHead(
       200,
       {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length':fs.statSync(file).size, 'Cache-Control': 'no-store'});
@@ -574,7 +584,7 @@ async function resumeAwakening({slotId,day,target,elapsed}){
 async function nightControls(earned) {
   const {campaignStore}=await import('./campaign-store.mjs');
   const store=campaignStore(), {hud}=window.presentation;
-  const {musicEnabled} = await import('./event-catalog.mjs');
+  const {musicEnabled,scoreEnabled} = await import('./event-catalog.mjs');
   const snapshot=earned ?? await (await fetch('/raid-motion.json')).json();
   snapshot.slotId=crypto.randomUUID();
   const slot=await store.save(JSON.stringify(snapshot));
@@ -730,6 +740,14 @@ async function nightControls(earned) {
       if(!dawn.music?.facts.some(row=>row[0]==='Dawn'))throw Error('Missing dawn event');
       const bank=first.day%2?'A':'B';
       await wait(()=>window.playedMusic.some(id=>id.startsWith(bank+'/WG_08_') || id===bank+'/WG_12_memoria'));
+      if (scoreEnabled) {
+        const times = new Map();
+        for (const [at] of window.playedScore) times.set(at, (times.get(at)||0)+1);
+        if (times.size < 2 || [...times.values()].some(n=>n!==8) ||
+            !window.scoreRanges.some(([id])=>id.startsWith('b/')) ||
+            !window.scoreRanges.every(([,status,range])=>status===206 && range))
+          throw Error('Score did not stream in sync '+JSON.stringify([...times]));
+      }
     }
     if(window.captureGround)await window.captureGround('daily-hire');
     await item(73);
@@ -748,6 +766,7 @@ async function nightControls(earned) {
       throw Error('Unexpected team '+JSON.stringify([hired.crew,hired.state.workers,hired.state.note,
         dawn.money,hired.state.money,dawn.wages]));
     await wait(()=>latest.elapsed>dawn.elapsed && latest.actors.length);
+    if (scoreEnabled) await wait(()=>window.scoreRanges.some(([id])=>id.startsWith('a/')));
     await window.tutorialKeys(['p']);
     await wait(()=>session.playback.paused && !session.playback.busy);
     await hud.settleActors();
@@ -755,7 +774,7 @@ async function nightControls(earned) {
     if(window.captureGround)await window.captureGround('daily-work');
     session.close();
     const draws=await window.presentation.finish();
-    return {music:window.playedMusic,day:first.day,target:focus[0],ring,canBless,draws,dawn:dawn.day,
+    return {music:window.playedMusic,score:[window.scoreRanges.length,window.playedScore.length],day:first.day,target:focus[0],ring,canBless,draws,dawn:dawn.day,
             crew:hired.crew,wage:dawn.money-hired.state.money,resumed:latest.elapsed-dawn.elapsed};
   }finally{
     session?.close();
@@ -1170,6 +1189,7 @@ async function run() {
     const page = await browser.newPage(), errors = [];
     await page.addInitScript(require('./observe-effects.cjs'));
     page.on('console', m => {
+      if (m.type() === 'warning' && m.text().includes('Gameplay score')) console.error(m.text());
       if (m.type() === 'error') {errors.push(m.text());console.error(m.text());}
     });
     page.on('pageerror', e => {

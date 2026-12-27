@@ -11,6 +11,8 @@ const field = fs.readFileSync(path.join(__dirname, '../field-sounds.inc'), 'utf8
   return 'effects/' + cue[1] + '.wav';
 });
 const graphicsNames = [
+  'score-audio.mjs',
+  'score-window.mjs',
   'music-audio.mjs',
   'field-audio.mjs',
   ...field,
@@ -67,7 +69,13 @@ function musicFiles(g) {
   const src = fs.readFileSync(path.join(__dirname, '../gameplay-music-selection.h'), 'utf8');
   const ids = new Set(src.match(/WG_\d\d_[a-z]+/g));
   if (ids.size !== 22) throw Error('Invalid cue count');
-  return ['A', 'B'].flatMap(bank => [...ids].map(id => 'music/' + bank + '/' + id + '.wav'));
+  const files = ['A', 'B'].flatMap(bank => [...ids].map(id => 'music/' + bank + '/' + id + '.wav'));
+  if (/^export const scoreEnabled = true;$/m.test(fs.readFileSync(path.join(g, 'event-catalog.mjs'), 'utf8'))) {
+    files.push('score/index.json');
+    for (const bank of ['a','b'])
+      for (let i=0; i<10; ++i) files.push('score/'+bank+'/s'+i+'.mp3');
+  }
+  return files;
 }
 function stage(graphics, engine, dest, resources, env = process.env) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');

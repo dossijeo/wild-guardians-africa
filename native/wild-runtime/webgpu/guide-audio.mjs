@@ -1,7 +1,8 @@
 import {tutorialVoice} from './tutorial-voice.mjs';
 import {eventAudio} from './event-audio.mjs';
 import {musicAudio} from './music-audio.mjs';
-import {cues, fieldClips, musicEnabled} from './event-catalog.mjs';
+import {scoreAudio} from './score-audio.mjs';
+import {cues, fieldClips, musicEnabled, scoreEnabled} from './event-catalog.mjs';
 import {fieldAudio} from './field-audio.mjs';
 
 // The audio clock is the only per-frame input. Skeleton and mouth curves
@@ -12,7 +13,8 @@ export function guideAudio(module, refresh) {
   const voice = tutorialVoice({
     onEnabled(context) {
       effects ??= eventAudio(context, cues);
-      if (musicEnabled) music ??= musicAudio(module, context);
+      if (musicEnabled)
+        music ??= musicAudio(module, context, {score: scoreEnabled ? scoreAudio(module, context) : null});
       field ??= fieldAudio(module, context, fieldClips);
       field.pause(paused);
     },

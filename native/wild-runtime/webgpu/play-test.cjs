@@ -11,6 +11,7 @@ const types = {
   '.wasm': 'application/wasm',
   '.json': 'application/json',
   '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4'
 };
 // null means no Range header; false is malformed or unsatisfiable.
@@ -214,6 +215,7 @@ async function run() {
     await view('game');
     assert.equal(await page.locator('video').count(), 0, 'Opening video was not released');
     await wait(() => state.reading === 'basic.introduction');
+    assert(!paths.some(p => p.startsWith('/score/')), 'Score requested during opening');
     await page
         .waitForResponse(r => r.url().endsWith('guardian.wga') || r.url().endsWith('.wav'), {timeout: 3000})
         .catch(() => {});
@@ -240,6 +242,13 @@ async function run() {
     await dismiss('basic.work');
     await wait(() => state.workers === 4 && state.time > 0);
     await capture('working');
+    if (files.has('/score/index.json')) {
+      await wait(() => playedScore.length >= 8);
+      const played = await page.evaluate(() => [playedScore.slice(0,8), scoreRanges]);
+      assert.equal(new Set(played[0].map(row => row[0])).size, 1, 'Stems started out of sync');
+      assert(played[1].length >= 8 && played[1].every(([id,status,range])=>id.startsWith('a/') && status===206 && range));
+      console.log('Score', played[0].length, 'synchronized stems', played[1].length, 'partial responses');
+    }
     // Keep regular speed through the first action so the contact clock remains continuous.
     await page.waitForFunction(() => contacts.some(e => e.kind === 'soil'), null, {timeout: 45000});
     const rows = await page.evaluate(() => contacts);
