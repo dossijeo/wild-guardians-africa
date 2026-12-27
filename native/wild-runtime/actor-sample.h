@@ -91,7 +91,10 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const bool fieldPlant = prepared && prepared->canReady && entity.load.field &&
                             !entity.recoveryExit && !live && clip->name == "Plant";
     time = clip->loop && !fieldPlant ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
-    if (clip->name == "Idle" && entity.recoveryExit > 0) {
+    const bool landing = person && !live && !entity.sampleId && entity.recoveryExit > 0 &&
+                         clip->name == "Idle" && clip->layers == 1 && clip->loop && clip->frames == 115 &&
+                         clip->bones.size() == 28 && clip->times.front() == 0;
+    if (!landing && clip->name == "Idle" && entity.recoveryExit > 0) {
         const double x = entity.recoveryExit;
         time *= 1 - x * x * (3 - 2 * x);
     }
@@ -121,6 +124,17 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const auto &poses = prepared ? *prepared : plain;
     Poses::Sample rows{poses.offset(*clip, lo, Uint32(a)), poses.offset(*clip, lo, Uint32(b)),
                        float(std::clamp((time - clip->times[a]) / span, 0., 1.))};
+    // GetUp finishes at Idle key zero. Ease directly to the current
+    // phase, without playing a full idle cycle in a fraction of a second.
+    // Stay on the same two-row sampling path. Recover subframe timing last.
+    if (landing) {
+        const float u = std::min(1.f, (1.f - entity.recoveryExit) / .9f);
+        const bool right = rows.mix >= .5f;
+        if (u < 1.f)
+            rows = {clip->baseFloat4, right ? rows.b : rows.a, u*u*(3.f-2.f*u)};
+        else
+            rows.mix += (float(right)-rows.mix) * std::min(1.f, entity.recoveryExit*10.f);
+    }
     bool gripHoe = false;
     const bool planting = fieldPlant && entity.load.furrow && poses.seed.start &&
                           time >= poses.seed.release && time < poses.seed.end;

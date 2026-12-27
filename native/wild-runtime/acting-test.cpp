@@ -1559,10 +1559,29 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             const bool woman = model == "olderFemale";
             const auto prior = allocation_test::calls;
             const bool changed = stride::hemClearance(model, data, adjusted);
-            check(allocation_test::calls == prior && changed == woman, "Unexpected hem profile or allocation");
-            if (!woman)
-                check(adjusted == reach, "Hem changed other worker");
-            else {
+            check(allocation_test::calls == prior && changed, "Missing running arc or unexpected allocation");
+            if (!woman) {
+                unsigned changedArms[2]{};
+                for(unsigned k=0;k<105;++k) for(unsigned j=0;j<28;++j){
+                    const unsigned n=(k*28+j)*16;
+                    if(!std::memcmp(adjusted.data()+n,reach.data()+n,64))continue;
+                    const bool left = j>=9 && j<=12;
+                    check(k<84 && (left || (model!="youngMale" && j>=14 && j<=17)),
+                          "Run arc changed another joint");
+                    if(j==9 || j==14) {
+                        auto pivot=left ? profile.left.shoulder : profile.right.shoulder;
+                        auto p=grip::point(adjusted.data()+n,pivot)-grip::point(reach.data()+n,pivot);
+                        check(grip::dot(p,p)<1.e-10f,"Running shoulder moved");
+                        ++changedArms[!left];
+                    }
+                }
+                check(changedArms[0] && (model=="youngMale" ? !changedArms[1] : changedArms[1]),
+                      "Unexpected passing arm");
+                auto hand=(17*28+11)*16;
+                auto delta=grip::point(adjusted.data()+hand,profile.left.wrist)-
+                           grip::point(reach.data()+hand,profile.left.wrist);
+                check(delta.x>.025f,"Hand missed passing arc");
+            } else {
                 for (unsigned l=0;l<5;++l) for (unsigned k=0;k<21;++k) for(unsigned j=0;j<28;++j) {
                     const unsigned n = ((l*21+k)*28+j)*16;
                     const bool air = l<2 && ((j>=19 && j<=22 && (k<3 || k>=13)) ||
@@ -1991,6 +2010,32 @@ static void idleLoop(const fs::path &path) {
         }
         check(!std::memcmp(slice.data, original[i].data, 79 * stride * sizeof(float)),
               "Idle changed the recovery target");
+        // The global clock can wrap while GetUp hands control to Idle.
+        // Do not race through the middle of Idle on the way to key zero.
+        WorldActor landing;
+        landing.model=path.stem().string();
+        landing.clip="idle";
+        const auto base=data.clips[i].baseFloat4;
+        for(float t : {3.799f,.001f}) {
+            landing.time=t;
+            landing.recoveryExit=.5f;
+            wild::actors::Sample pose{};
+            const auto prior=allocation_test::calls;
+            const bool ok=wild::actors::sample(data,landing,pose);
+            check(ok && allocation_test::calls==prior && pose.lowerA==base &&
+                  (pose.lowerB==base || pose.lowerB==base+114*112) &&
+                  pose.fraction>.5f && pose.fraction<.6f && pose.layer==0,
+                  "Idle recovery crossed the whole loop");
+        }
+        landing.time=2.3f;
+        landing.recoveryExit=1.f;
+        wild::actors::Sample joined{};
+        check(wild::actors::sample(data,landing,joined) && joined.lowerA==base && joined.fraction==0,
+              "Idle recovery missed GetUp endpoint");
+        landing.recoveryExit=0;
+        check(wild::actors::sample(data,landing,joined) &&
+              (joined.lowerA==base+68*112 || joined.lowerA==base+69*112),
+              "Idle recovery did not return to live phase");
         for (size_t j = 79; j <= 114; ++j) {
             const size_t off = j * stride * sizeof(float);
             check(!std::memcmp(slice.data + off, original[i].data + off, 32 * sizeof(float)) &&
@@ -2106,7 +2151,7 @@ static void lashes(const fs::path &path) {
     const auto vertexBytes = source.vertices.bytes;
     std::vector<uint8_t> boots;
     check(prepareBoots(data,source,boots)>0 && source.vertices.bytes==vertexBytes,"Missing boot weights");
-    unsigned fixed[2]{};
+    unsigned fixed[2]{}, trim[2]{};
     for(size_t i=0;i<original.size();++i) {
         const auto *before=original[i].data,*after=source.vertices.slices[i].data;
         if(before==after)continue;
@@ -2120,8 +2165,28 @@ static void lashes(const fs::path &path) {
             const float x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12];
             const float y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13];
             const bool changed=std::memcmp(before+k+40,after+k+40,16)!=0;
-            check(!changed || y<.23f,"Boot change outside ankle");
-            if(y>=.16f)continue;
+            check(!changed || y<.27f,"Boot change outside calf");
+            if(y>=.16f) {
+                if(!changed)continue;
+                float prior[4],total=0,other=0,old=0;
+                std::memcpy(prior,before+k+40,16);
+                for(int j=0;j<4;++j) {
+                    check(weights[j]>=0 && (!weights[j] || (ids[j]>=18 && ids[j]<28)), "Invalid calf joint");
+                    total+=weights[j];
+                    if((ids[j]>=23)!=(x<0)) {
+                        old+=prior[j];
+                        other+=weights[j];
+                    }
+                }
+                check(std::abs(total-1)<.0001f && other<=old+.00001f, "Increased calf cross influence");
+                if(y>.23f) {
+                    const float z=m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14];
+                    const float dx=std::abs(x)-.08f, dz=z-.047f;
+                    check(dx*dx+dz*dz<.092f*.092f,"Changed skirt outside boot");
+                    if(old-other>.005f)++trim[x<0];
+                }
+                continue;
+            }
             float total=0;
             for(int j=0;j<4;j++){
                 check(weights[j]>=0 && (!weights[j] || ((ids[j]>=23)==(x<0) && ids[j]>=18)),
@@ -2133,6 +2198,7 @@ static void lashes(const fs::path &path) {
         }
     }
     check(fixed[0]>80 && fixed[1]>80,"One-sided boot fix");
+    check(trim[0] && trim[1],"Missing calf correction");
     LashChart chart;
     check(chart.build(data,source),"lash remap unavailable");
     for (int side:{0,256}) {

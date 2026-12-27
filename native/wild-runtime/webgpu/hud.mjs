@@ -54,11 +54,27 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       refresh();
       return true;
     },
-    async loadTerrain({tiles, x, z, biome, waterData, seed}) {
+    async loadTerrain({tiles, masks, x, z, biome, waterData, seed, villages}) {
       if (closed || !skyReady || terrainRequested || !Number.isInteger(biome) || biome < 0 || biome >= 6 ||
           !(tiles instanceof Float32Array) || !tiles.length || tiles.length % 9606 ||
           tiles.length > 25 * 9606 || !Number.isFinite(x) || !Number.isFinite(z))
         throw Error('Invalid terrain publication or session');
+      if (!(masks instanceof Uint8Array) || masks.length !== tiles.length / 9606 * 35 * 35 * 4 ||
+          !Array.isArray(villages) || !villages.length)
+        throw Error('Invalid terrain layout');
+      let pairs = 1;
+      for (const village of villages) pairs += village.buildings.length;
+      if (pairs > 4097) throw Error('Too many village buildings');
+      const centers = new Float32Array(pairs * 2);
+      centers[0] = villages[0].x;
+      centers[1] = villages[0].z;
+      let at = 2;
+      for (const village of villages) {
+        for (const building of village.buildings) {
+          centers[at++] = building.x;
+          centers[at++] = building.z;
+        }
+      }
       terrainRequested = true;
       // The sky preview looks up. Once the orbit is anchored at the
       // village, the same direction would put its eye below the ground.
@@ -89,18 +105,23 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         }
       }
       const base = module._wildReserve(
-          data.byteLength + tiles.byteLength + waterData.byteLength + maps.reduce((n, m) => n + m.length, 0));
+          data.byteLength + tiles.byteLength + masks.byteLength + centers.byteLength +
+          waterData.byteLength + maps.reduce((n, m) => n + m.length, 0));
       if (!base) throw Error('Terrain upload staging unavailable');
       module.HEAPU8.set(new Uint8Array(data), base);
       module.HEAPU8.set(
           new Uint8Array(tiles.buffer, tiles.byteOffset, tiles.byteLength), base + data.byteLength);
       let offset = base + data.byteLength + tiles.byteLength;
+      module.HEAPU8.set(masks, offset);
+      offset += masks.byteLength;
+      module.HEAPU8.set(new Uint8Array(centers.buffer), offset);
+      offset += centers.byteLength;
       for (const image of maps) {
         module.HEAPU8.set(image, offset);
         offset += image.length;
       }
       module.HEAPU8.set(new Uint8Array(waterData.buffer, waterData.byteOffset, waterData.byteLength), offset);
-      if (!module._wildTerrain(biome, x, z, seed, waterData.length))
+      if (!module._wildTerrain(biome, x, z, seed, waterData.length, pairs))
         throw Error('Terrain initialization failed');
       terrainIndex = biome;
       refresh();

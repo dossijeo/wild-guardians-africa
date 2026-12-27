@@ -9,6 +9,7 @@
 #include "world-camera.h"
 #include "prop-pipeline.h"
 #include "world-terrain-geometry.h"
+#include "world-sector-plan.h"
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
@@ -329,33 +330,6 @@ ActorGpu::~ActorGpu() {
 using wild::actors::actorClip;
 bool finite(float v) { return std::isfinite(v); }
 
-bool appendChunkGeometry(const WorldChunk &chunk, wild::GroundExtent &extent, unsigned biome,
-                         std::vector<GroundVertex> &terrain,
-                         std::vector<GroundVertex> &water) {
-    if (chunk.heights.size() != 49 * 49 || chunk.colors.size() != 49 * 49 * 3 || chunk.water.size() % 9 ||
-        chunk.water.size() > 3000000 || std::abs(double(chunk.cx)) > 1000000 ||
-        std::abs(double(chunk.cz)) > 1000000)
-        return SDL_SetError("Chunk de terreno inválido");
-    for (float value : chunk.heights)
-        if (!finite(value))
-            return SDL_SetError("Altura no finita");
-    for (float value : chunk.colors)
-        if (!finite(value))
-            return SDL_SetError("Color de terreno no finito");
-    for (float value : chunk.water)
-        if (!finite(value))
-            return SDL_SetError("Agua no finita");
-    if (terrain.size() + 49 * 49 > UINT32_MAX)
-        return SDL_SetError("Terreno demasiado grande");
-    extent.append(terrain, biome, chunk.cx, chunk.cz, chunk.heights.data(), chunk.colors.data(),
-                  [](const auto &) {});
-    for (size_t i = 0; i < chunk.water.size(); i += 3) {
-        const float x = chunk.water[i], y = chunk.water[i + 1], z = chunk.water[i + 2];
-        water.push_back(wild::waterVertex(x, y, z));
-    }
-    return true;
-}
-
 // Appends one validated WGL1 package; the scene owns the resulting arrays.
 bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &packs,
                const std::unordered_map<std::string,float> &casters,
@@ -522,8 +496,11 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     for (const auto &chunk : frame.chunks) {
         if (isCancelled())
             return SDL_SetError("Carga cancelada");
-        if (!appendChunkGeometry(chunk, out.extent, unsigned(frame.biome), out.terrain, out.water))
-            return false;
+        if (auto error = wild::render::sector_plan::append(chunk, out.extent, unsigned(frame.biome),
+                                                           out.terrain, [](const auto &) {}))
+            return SDL_SetError("%s", error);
+        if (auto error = wild::render::sector_plan::appendWater(chunk.water.data(), chunk.water.size(), out.water))
+            return SDL_SetError("%s", error);
     }
     const wild::render::TerrainTopology topology;
     constexpr size_t grid = topology.grid;
@@ -536,9 +513,8 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         while (!isCancelled()) {
             const size_t i = next.fetch_add(1, std::memory_order_relaxed);
             if (i >= chunks.size()) break;
-            vegetation[i].add(frame.chunks[i], out.terrain.data() + grid*i);
-            if (isCancelled()) break;
-            chunks[i] = topology.build(out.terrain.data() + grid * i);
+            chunks[i] = wild::render::sector_plan::build(topology, out.terrain.data() + grid * i,
+                                                         frame.chunks[i], vegetation[i], isCancelled);
         }
     };
     try {
@@ -556,38 +532,10 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     out.sectors.resize(chunks.size());
     for (size_t i = 0; i < chunks.size(); ++i) {
         if (isCancelled()) return SDL_SetError("Carga cancelada");
-        for (size_t kind = 0; kind < 3; ++kind) {
-            auto &cells = vegetation[i].beds[kind];
-            auto &dst = out.meadow.beds[kind];
-            dst.insert(dst.end(), std::make_move_iterator(cells.begin()), std::make_move_iterator(cells.end()));
-        }
-        auto &tile = out.sectors[i];
-        auto &d = tile.source.directory;
-        d.pages = std::move(chunks[i].pages);
-        d.records = std::move(chunks[i].meshlets);
-        d.refinement = std::move(chunks[i].refinement);
-        tile.source.vertices = grid;
-        d.validate(uint32_t(chunks[i].indices.size()), 2);
-        tile.source.generated.reserve(chunks[i].indices.size());
-        for (auto index : chunks[i].indices) {
-            if (index >= grid) return SDL_SetError("Invalid terrain page index");
-            tile.source.generated.push_back(uint16_t(index));
-        }
-        const auto &c = out.terrain[i*grid + grid/2];
-        float radius = 0;
-        for (size_t j = i*grid; j < (i+1)*grid; ++j) {
-            const auto &v = out.terrain[j];
-            const float dx = v.x-c.x, dy = v.y-c.y, dz = v.z-c.z;
-            radius = std::max(radius, dx*dx + dy*dy + dz*dz);
-        }
-        tile.bounds = {c.x, c.y, c.z, std::sqrt(radius)+.01f};
-        tile.base = d.required(.045f);
-        tile.voffset = uint32_t(i * grid * sizeof(GroundVertex));
-        tile.ioffset = uint32_t(out.indices.size());
-        auto root = tile.source.load(tile.base);
-        tile.clusters = {uint32_t(out.meshlets.size()), uint32_t(root.records.size())};
-        out.meshlets.insert(out.meshlets.end(), root.records.begin(), root.records.end());
-        out.indices.insert(out.indices.end(), root.indexData(), root.indexData()+root.indexSize());
+        wild::render::sector_plan::mergeBeds(out.meadow, vegetation[i]);
+        if (!wild::render::sector_plan::publish(std::move(chunks[i]), out.terrain.data() + grid * i,
+                                                 i, out.sectors[i], out.meshlets, out.indices))
+            return SDL_SetError("Invalid terrain page index");
     }
     if (isCancelled())
         return SDL_SetError("Carga cancelada");

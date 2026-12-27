@@ -796,6 +796,8 @@ async function night() {
     const skyOnly = await check(daytime, 1280, 720);
     const chunks = ground.tiles.length / 9606, terrainBytes = ground.tiles.byteLength,
           waterBytes = ground.waterData.byteLength;
+    if (ground.masks.byteLength !== chunks * 35 * 35 * 4 || !ground.masks.some(v => v !== 0))
+      throw Error('Missing ground material masks');
     let nearWater = null;
     for (let i = 0; i < ground.waterData.length;) {
       const offset = ground.waterData[i++] * 9606, n = ground.waterData[i++];

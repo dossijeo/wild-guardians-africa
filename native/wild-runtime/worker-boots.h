@@ -25,19 +25,37 @@ inline bool bootWeight(uint8_t *v, const ActorMesh &mesh) noexcept {
     std::memcpy(p, v, sizeof p);
     const auto &m = mesh.bind;
     const float y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13];
-    if (y >= .23f)
+    if (y >= .27f)
         return false;
     const float x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12];
     const bool right = x < 0;
-    if (std::abs(x) < .025f || side[!right] >= .32f || side[right] <= .67f)
+    const float own = side[right], other = side[!right];
+    if (other >= .49f || own <= .5f)
         return false;
-    // Keep the calf and skirt transition gradual. Preserve the authored
-    // ratios between the joints on the boot's own side.
-    const float t = std::clamp((y - .16f) / .07f, 0.f, 1.f);
-    const float fade = t * t * (3 - 2 * t);
-    const float total = side[right] + side[!right] * fade;
+    float target = other;
+    if (y < .23f && std::abs(x) >= .025f && other < .32f && own > .67f) {
+        const float t = std::clamp((y - .16f) / .07f, 0.f, 1.f);
+        const float faded = other * t * t * (3 - 2 * t);
+        target = faded / (own + faded);
+    }
+    // The light trim bridges two calf rings. Limit the pull of the
+    // opposite shin inside each boot, easing off before the skirt.
+    const float cap = std::max(0.f, (y - .177f) / .366f);
+    if (target > cap) {
+        const float z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14];
+        const float dx = std::abs(x) - .08f, dz = z - .047f;
+        const float radius = std::sqrt(dx * dx + dz * dz);
+        const float blend = std::clamp((.092f - radius) / .03f, 0.f, 1.f) *
+                            std::clamp((std::abs(x) - .01f) / .02f, 0.f, 1.f) *
+                            std::clamp((.27f - y) / .022f, 0.f, 1.f);
+        // Taper into the upper ring to avoid shifting the crease upward.
+        const float strength = .6f - .2f * std::clamp((y - .21f) / .03f, 0.f, 1.f);
+        target += (cap - target) * blend * strength;
+    }
+    if (target == other)
+        return false;
     for (int k = 0; k < 4; k++)
-        weight[k] *= ((ids[k] >= 23) == right ? 1.f : fade) / total;
+        weight[k] *= (ids[k] >= 23) == right ? (1.f - target) / own : target / other;
     std::memcpy(v + 40, weight, sizeof weight);
     return true;
 }

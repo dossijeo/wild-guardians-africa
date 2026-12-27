@@ -4,6 +4,19 @@
 #include "worker-grip.h"
 
 namespace wild::acting::stride {
+// Rotate the full chain around the shoulder so that elbow and wrist
+// keep their authored angles as the hand passes outside the waist.
+inline void passOutside(float *arm, grip::V pivot, float a) {
+    const float c = std::cos(a), s = std::sin(a);
+    for (unsigned j = 0; j < 4; ++j)
+        transform(arm + j * 16, pivot, pivot, [=](grip::V v) {
+            // Tilt the swing plane forward by 0.56 radians.
+            constexpr float up = .8472551f, forward = .5311862f;
+            const float y = up * v.y - forward * v.z;
+            const float dy = s * v.x + (c - 1) * y;
+            return grip::V{c * v.x - s * y, v.y + up * dy, v.z - forward * dy};
+        });
+}
 // Retain the skip and its foot timing. The upper arm checks its swing first,
 // with a softer, delayed follow-through in the forearm.
 inline bool prepare(std::string_view model, const ActorPackage &asset, ActorUpload &upload,
@@ -86,6 +99,21 @@ inline bool prepare(std::string_view model, const ActorPackage &asset, ActorUplo
                     m[k + 14] += pin.z;
                 }
                 grip::followPalm(m + 32);
+                // The skip brushes the hem only at specific passing steps.
+                const bool left = arm == 9;
+                const auto peak = [j](float centre) {
+                    const float t = std::max(0.f, 1.f - std::abs(float(j) - centre) / 4.f);
+                    return t * t * (3.f - 2.f * t);
+                };
+                float arc = 0;
+                if (model == "olderFemale")
+                    arc = left ? .064f * (peak(19) + peak(44)) : -.05f * (peak(21) + peak(43) + peak(65));
+                else if (model == "youngFemale" && !left)
+                    arc = -.031f * peak(42.5f);
+                else if (model == "youngMale" && left)
+                    arc = .039f * peak(19);
+                if (arc)
+                    passOutside(m, shoulder, arc * weight);
             }
         }
     }
@@ -97,7 +125,7 @@ inline bool prepare(std::string_view model, const ActorPackage &asset, ActorUplo
 // Reuse the writable Run copy after the last layer has been prepared.
 inline bool hemClearance(std::string_view model, const ActorPackage &asset, std::vector<float> &rows) {
     constexpr unsigned stride = 28 * 16;
-    if (model != "olderFemale" || rows.size() != 105 * stride)
+    if (rows.size() != 105 * stride)
         return false;
     const auto it = std::find_if(asset.clips.begin(), asset.clips.end(), [](const auto &c) { return c.name == "Run"; });
     if (it == asset.clips.end() || it->frames != 21 || it->layers != 5 || it->times.size() != 21 ||
@@ -126,7 +154,7 @@ inline bool hemClearance(std::string_view model, const ActorPackage &asset, std:
     constexpr int lift[2][20] = {{35,29,12,0,0,0,0,0,0,0,0,0,0,6,17,29,39,45,47,41},
                                  {0,0,0,0,6,16,31,44,52,47,35,20,0,0,0,0,0,0,0,0}};
     constexpr grip::V knee[] = {{.146691f,.353717f,.118644f}, {-.143068f,.353717f,.118644f}};
-    for (unsigned layer = 0; layer < 2; ++layer)
+    for (unsigned layer = 0; layer < (model == "olderFemale" ? 2u : 0u); ++layer)
         for (unsigned k = 0; k <= 20; ++k)
             for (unsigned side = 0; side < 2; ++side) {
                 const int degrees = lift[side][k % 20];
@@ -143,8 +171,15 @@ inline bool hemClearance(std::string_view model, const ActorPackage &asset, std:
             }
     // Round the passing arc outside the sash. Rotate the whole arm
     // around its shoulder, preserving the elbow and wrist articulation.
-    constexpr int arc[2][20] = {{0,0,0,0,1,4,10,16,13,7,3,1,1,4,12,21,24,23,14,5},
+    constexpr int olderWoman[2][20] = {{0,0,0,0,1,4,10,16,13,7,3,1,1,4,12,21,24,23,14,5},
                                 {0,0,1,4,9,14,16,16,14,9,4,1,0,0,0,1,3,4,3,1}};
+    constexpr int youngWoman[2][20] = {{0,0,0,0,1,4,9,13,11,6,2,0,0,3,9,15,20,20,14,5},
+                                      {0,0,0,1,3,5,8,11,12,8,4,1,0,0,0,0,1,2,1,0}};
+    constexpr int olderMan[2][20] = {{0,0,0,0,2,6,10,14,11,9,11,15,18,18,18,20,23,21,11,4},
+                                  {0,0,2,7,13,18,22,20,14,7,3,0,0,0,1,3,6,6,3,1}};
+    constexpr int youngMan[2][20] = {{0,0,0,0,0,0,1,2,1,0,0,0,0,0,1,4,9,10,6,2}, {}};
+    const auto &arc = model == "olderFemale" ? olderWoman : model == "youngFemale" ? youngWoman :
+                      model == "olderMale" ? olderMan : youngMan;
     constexpr float strength[] = {1.f, .86f, .54f, .24f};
     for (unsigned layer = 0; layer < 4; ++layer)
         for (unsigned k = 0; k <= 20; ++k)
@@ -155,15 +190,7 @@ inline bool hemClearance(std::string_view model, const ActorPackage &asset, std:
                 auto *arm = rows.data() + (layer * 21 + k) * stride + (9 + side * 5) * 16;
                 const auto pivot = point(arm, side ? fit->right.shoulder : fit->left.shoulder);
                 const float a = (side ? -.017453293f : .017453293f) * degrees * strength[layer];
-                const float c = std::cos(a), s = std::sin(a);
-                for (unsigned j = 0; j < 4; ++j)
-                    transform(arm + j * 16, pivot, pivot, [=](grip::V v) {
-                        // Tilt the swing plane forward by 0.56 radians.
-                        constexpr float up = .8472551f, forward = .5311862f;
-                        const float y = up * v.y - forward * v.z;
-                        const float dy = s * v.x + (c - 1) * y;
-                        return grip::V{c * v.x - s * y, v.y + up * dy, v.z - forward * dy};
-                    });
+                passOutside(arm, pivot, a);
             }
     return true;
 }

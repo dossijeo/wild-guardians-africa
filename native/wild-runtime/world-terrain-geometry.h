@@ -39,26 +39,20 @@ struct ResidentGround {
     std::vector<uint16_t> indices;
     std::vector<geometry::Meshlet> meshlets;
 
-    bool build(const std::vector<GroundVertex> &vertices) {
+    bool append(const geometry::Hierarchy &part, size_t base) {
         constexpr size_t grid = TerrainTopology::grid;
-        if (vertices.empty() || vertices.size() % grid || vertices.size() > 65536)
-            return false;
-        const TerrainTopology topology;
-        indices.clear();
-        meshlets.clear();
-        for (size_t base = 0; base < vertices.size(); base += grid) {
-            const auto part = topology.build(vertices.data() + base);
-            for (auto cluster : part.meshlets) {
-                cluster.firstIndex += uint32_t(indices.size());
-                meshlets.push_back(cluster);
-            }
-            for (auto index : part.indices) {
-                if (index >= grid) return false;
-                indices.push_back(uint16_t(base + index));
-            }
+        if (base > 65536 - grid || base % grid || part.meshlets.empty()) return false;
+        for (auto index : part.indices)
+            if (index >= grid) return false;
+        for (auto cluster : part.meshlets) {
+            cluster.firstIndex += uint32_t(indices.size());
+            meshlets.push_back(cluster);
         }
+        for (auto index : part.indices) indices.push_back(uint16_t(base + index));
+        return true;
+    }
+    void finish() {
         if (indices.size() % 2) indices.push_back(0); // queue write alignment
-        return !meshlets.empty();
     }
 };
 } // namespace wild::render

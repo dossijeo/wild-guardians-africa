@@ -18,6 +18,7 @@ function observeInitialTerrain(state) {
   Object.assign(initial, {x, z, biome: selector.biomes.findIndex(b => b.id === state.biome)});
   const cx = Math.round(x / 48), cz = Math.round(z / 48);
   initial.villages = state.villages.map(v => ({
+    x: v.x, z: v.z,
     buildings: v.buildings.map(({key, x, z, yaw, radius}) => ({key, x, z, yaw, radius}))
   }));
   initial.seed = Number(state.seed) >>> 0;
@@ -34,8 +35,14 @@ function observeInitialTerrain(state) {
 function terrainSnapshot({x, z, biome, chunks, seed, field, villages}) {
   const grid = 49 * 49;
   const tiles = new Float32Array(chunks.size * (2 + grid * 4));
-  let p = 0;
-  for (const {cx, cz, terrain} of chunks.values()) {
+  // Copy the same coverage, wear and moisture samples as the desktop reader.
+  // Never transfer a buffer owned by the spatial session.
+  const maskBytes = 35 * 35 * 4, masks = new Uint8Array(chunks.size * maskBytes);
+  let p = 0, m = 0;
+  for (const {cx, cz, terrain, groundMask} of chunks.values()) {
+    if (!(groundMask instanceof Uint8Array) || groundMask.length !== maskBytes) throw Error('Invalid terrain mask');
+    masks.set(groundMask, m);
+    m += maskBytes;
     const {positions, colors} = terrain;
     if (positions.length !== 3 * grid || colors.length !== 3 * grid) throw Error('Invalid terrain chunk');
     tiles[p++] = cx;
@@ -85,7 +92,7 @@ function terrainSnapshot({x, z, biome, chunks, seed, field, villages}) {
       }
     }
   }
-  return {x, z, biome, tiles, waterData, seed, props, villages};
+  return {x, z, biome, tiles, masks, waterData, seed, props, villages};
 }
 const session = openCampaign({
   observeInitialTerrain,
@@ -130,7 +137,7 @@ self.onmessage = async ({data}) => {
     }
     self.postMessage(
         {id, frame, ground, terrainError},
-        ground ? [frame, ground.tiles.buffer, ground.waterData.buffer, ground.props.buffer] : [frame]);
+        ground ? [frame, ground.tiles.buffer, ground.masks.buffer, ground.waterData.buffer, ground.props.buffer] : [frame]);
   } catch (error) {
     self.postMessage({id: data?.id, error: String(error?.message ?? error).slice(0, 512)});
     if (!closed) await session.close();

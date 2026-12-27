@@ -66,21 +66,27 @@ struct Meadow {
     }
     // Same three openings, bend, taper and noise frequencies as paintYard.
     void layout(const WorldFrame &f) {
-        seed = f.seed;
-        biome = f.biome;
-        x = f.x;
-        z = f.z;
-        if (!f.items.empty() && f.items.front().mesh.rfind("unit:", 0) == 0) {
-            // A save can focus on the farm instead of the original village.
-            x = f.villageX;
-            z = f.villageZ;
-        }
+        // A save can focus on the farm instead of the original village.
+        const bool anchored = !f.items.empty() && f.items.front().mesh.rfind("unit:", 0) == 0;
+        layout(f.seed, f.biome, anchored ? f.villageX : f.x, anchored ? f.villageZ : f.z,
+               [&](auto visit) {
+                   for (const auto &b : f.items)
+                       if (b.mesh.rfind("unit:", 0) == 0) visit(b.x, b.z);
+               });
+    }
+    template<class Buildings>
+    void layout(uint32_t worldSeed, int region, float centerX, float centerZ, Buildings buildings) {
+        seed = worldSeed;
+        biome = region;
+        x = centerX;
+        z = centerZ;
         paths.clear();
         std::vector<float> angles;
-        for (auto &b : f.items)
-            if (b.mesh.rfind("unit:", 0) == 0 && std::hypot(b.x - x, b.z - z) > 2 &&
-                std::hypot(b.x - x, b.z - z) < 30)
-                angles.push_back(std::atan2(b.z - z, b.x - x));
+        buildings([&](float bx, float bz) {
+            const float distance = std::hypot(bx - x, bz - z);
+            if (distance > 2 && distance < 30)
+                angles.push_back(std::atan2(bz - z, bx - x));
+        });
         std::sort(angles.begin(), angles.end());
         std::vector<std::pair<float, float>> gaps;
         for (size_t i = 0; i < angles.size(); ++i) {
@@ -177,8 +183,9 @@ struct Meadow {
                 batches.push_back({meshes[k], base, uint32_t(out.size() - base)});
         }
     }
-    void add(const WorldChunk &c, GroundVertex *ground) {
-        if (c.mask.size() != 35 * 35 * 4)
+    static constexpr size_t maskBytes = 35 * 35 * 4;
+    void add(const WorldChunk &c, GroundVertex *ground, bool scatterPlants = true) {
+        if (c.mask.size() != maskBytes)
             return;
         for (int j = 0; j <= 48; j++)
             for (int i = 0; i <= 48; i++) {
@@ -187,6 +194,7 @@ struct Meadow {
                 g.wear = m.wear;
                 g.cover = m.cover;
             }
+        if (!scatterPlants) return;
         // Exclude the water triangles at quarter-cell resolution, even where
         // the heightfield alone would be ambiguous at the shoreline.
         constexpr int N = 96;

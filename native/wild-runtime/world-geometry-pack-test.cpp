@@ -3,22 +3,49 @@
 #include <limits>
 #include <string>
 
-#include "world-terrain-geometry.h"
+#include "world-sector-plan.h"
 
 int main() {
     const auto check = [](bool ok) { if (!ok) throw std::runtime_error("Invalid terrain packing"); };
     {
         constexpr size_t grid = wild::render::TerrainTopology::grid;
-        std::vector<wild::GroundVertex> vertices(2 * grid);
-        for (size_t i = 0; i < vertices.size(); ++i) {
-            vertices[i].x = float(i / grid * 48 + i % 49);
-            vertices[i].z = float(i % grid / 49);
+        using namespace wild::render;
+        const TerrainTopology topology;
+        ResidentGround ground;
+        Meadow meadow;
+        meadow.layout(42, 0, 0, 0, [](auto visit) {
+            visit(7, 0);
+            visit(0, 8);
+        });
+        wild::GroundExtent extent;
+        std::vector<wild::GroundVertex> vertices;
+        WorldChunk chunk;
+        chunk.heights.resize(grid);
+        chunk.colors.resize(grid * 3);
+        chunk.mask.resize(Meadow::maskBytes, 160);
+        for (size_t j = 3; j < chunk.mask.size(); j += 4) chunk.mask[j] = 0;
+        for (size_t i = 0; i < 2; ++i) {
+            chunk.cx = int(i);
+            check(!sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));
+            auto *base = vertices.data() + i * grid;
+            std::vector<wild::GroundVertex> streamed(base, base + grid);
+            Meadow full = meadow;
+            const auto part = sector_plan::build(topology, base, chunk, meadow, sector_plan::Cover::materials);
+            const auto normal = sector_plan::build(topology, streamed.data(), chunk, full);
+            check(part.indices == normal.indices && part.refinement == normal.refinement);
+            check(!std::memcmp(base, streamed.data(), grid * sizeof(*base)));
+            check(meadow.beds[0].empty() && !full.beds[0].empty());
+            check(i || base[grid / 2].wear > .8f);
+            check(ground.append(part, i * grid));
+            check(!ground.append(part, 28 * grid));
         }
-        wild::render::ResidentGround ground;
-        check(ground.build(vertices) && ground.indices.size() % 2 == 0);
+        ground.finish();
+        check(ground.indices.size() % 2 == 0);
+        chunk.mask.pop_back();
+        check(sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));
         bool seen[2]{};
         for (auto &m : ground.meshlets) {
-            const unsigned sector = m.bounds.x >= 48;
+            const unsigned sector = m.bounds.x >= 24;
             seen[sector] = true;
             check(m.firstIndex + m.indexCount <= ground.indices.size());
             for (unsigned i = 0; i < m.indexCount; ++i)
