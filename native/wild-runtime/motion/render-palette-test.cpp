@@ -32,6 +32,18 @@ int main() {
     std::uint32_t offset = 999;
     check(resolveRenderPalette(a, &batch, 1, offset) && offset == 8,
           "unordered actor resolves indexed offset in float4");
+    // External batch, inline physical pose and the tutorial tail.
+    PaletteLayout layout{96};
+    check(layout.append(batch.used()*16, offset) && offset == 0, "external prefix");
+    check(layout.append(16, offset) && offset == 12, "inline matrix");
+    check(layout.append(32, offset) && offset == 16 && layout.floats == 96, "guide at capacity");
+    check(!layout.append(16, offset) && offset == 16 && layout.floats == 96, "overflow unchanged");
+    PaletteLayout compact{96};
+    check(compact.append(0, offset) && !offset && !compact.floats, "empty world");
+    check(!compact.append(4, offset) && !compact.append(std::numeric_limits<std::size_t>::max()-15, offset)
+          && !compact.floats && !offset, "incomplete matrix or huge input");
+    check(compact.append(16, offset) && !offset && compact.append(32, offset) && offset == 4,
+          "packed in draw order");
     WorldActor b{};
     b.model = "hyena";
     b.x = 1;

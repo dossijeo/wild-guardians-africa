@@ -6,6 +6,18 @@
 #include <limits>
 
 namespace wild::motion {
+// CPU storage is measured in floats, HLSL addresses rows of float4.
+// Reserve whole joint matrices only, without wrapping on a 32-bit host.
+struct PaletteLayout {
+    const std::uint32_t limit;
+    std::uint32_t floats = 0;
+    bool append(std::size_t count, std::uint32_t &offset) noexcept {
+        if (floats > limit || (floats | count) % 16 || count > limit - floats) return false;
+        offset = floats / 4;
+        floats += static_cast<std::uint32_t>(count);
+        return true;
+    }
+};
 inline bool isPaletteAnimal(const WorldActor &actor) noexcept {
     const auto &m = actor.model;
     return actor.motionId && actor.bones.empty() && actor.yaw == 0 && actor.scale == 1 &&

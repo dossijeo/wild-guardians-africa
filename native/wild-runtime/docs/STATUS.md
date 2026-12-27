@@ -1,4 +1,10 @@
-# Estado de Wild Runtime · 27 de diciembre de 2026
+# Estado de Wild Runtime · 28 de diciembre de 2026
+
+**268 · Salida de la aldea y matrices de animación.** La contratación sigue contando los cuatro contratos. La escena muestra al trabajador cuando la simulación lo admite en la puerta. Si espera una ruta se queda en reposo. Esta corrección evita superponer a quienes aún esperan dentro. Sigue pendiente reducir la espera de los últimos en salir. Se regeneraron los paquetes de campaña para V8 y para navegador. Las pruebas comprueban que al contratar sale uno y que al reabrir se mantiene la separación.
+
+SDL_GPU y WebGPU comparten el cálculo de las posiciones y los límites de las matrices. El retrato y el vuelo del guardián se suben en WebGPU desde su propia paleta, sin concatenarla cada cuadro con las matrices del mundo. En un cuadro con cambios de mundo y guía pueden hacerse dos escrituras. La mirada de los granjeros conserva la curva si se pierde una actualización breve y acompaña la transición a la huida y la entrega de cajas.
+
+Pasaron 35 pruebas nativas, 651 comparaciones de poses y 83 pruebas JavaScript. Las 36 vistas D3D12 coinciden con la referencia y el paquete. Las dos órbitas de 360 cuadros dieron p99 de 1,411 y 1,309 ms. En la noche 8 a 5× y 720p el p99 fue de 39,70 ms y el máximo de 41,83 ms, sin intervalos superiores a 50 ms entre 599 muestras. Edge 159 con BC7 y RGBA llegó al día 9 con reapertura. El paquete web de 293 archivos pasó el recorrido de producción con salto de la apertura, siembra, contratación, audio y guardado con miniatura.
 
 **267 · Preparación común de actores.** SDL_GPU y WebGPU recorren la misma lista en C++ para decidir qué modelos están disponibles, dónde dibujar avisos de amenaza, qué pose corresponde a cada animal y cuándo presentar la azada durante la siembra. Se conserva el índice original aunque se omita un modelo. El recorrido deja intacta la publicación. Windows retiene las filas para los pases posteriores y WebGPU reutiliza una sola fila temporal para las modificaciones. Ambas rutas comprueban la identidad, el origen y los límites de las paletas externas con la misma función. Queda una diferencia explícita cuando falta una pose solicitada. Windows conserva el clip de respaldo y el cliente web espera la muestra. La web todavía copia las matrices a su búfer de subida.
 

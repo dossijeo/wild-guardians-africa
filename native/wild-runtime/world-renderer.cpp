@@ -2431,18 +2431,17 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     }
     if (external && (!poses || poses->used() > 1024ull * 1024))
         return SDL_SetError("Paletas físicas demasiado grandes");
-    uint64_t total = external ? uint64_t(poses->used()) * 16 : 0;
+    wild::motion::PaletteLayout layout{16u * 1024 * 1024};
+    if (external) layout.floats = Uint32(poses->used() * 16);
     for (size_t i = 0; i < worldActors.size(); ++i) {
-        if (!worldActors[i].motionId) liveBonesOffsets[i] = Uint32(total / 4);
-        total += worldActors[i].bones.size();
+        const auto &actor = worldActors[i];
+        if (!actor.motionId && !layout.append(actor.bones.size(), liveBonesOffsets[i]))
+            return SDL_SetError("Paleta de actor inválida o demasiado grande");
     }
-    portraitOffset = Uint32(total / 4);
-    total += guide.bones.size();
-    if (!total)
-        return true;
-    if (total > 16ull * 1024 * 1024)
-        return SDL_SetError("Paletas físicas demasiado grandes");
-    const Uint32 bytes = Uint32(total * sizeof(float));
+    if (!layout.append(guide.bones.size(), portraitOffset))
+        return SDL_SetError("Paleta de guía inválida o demasiado grande");
+    if (!layout.floats) return true;
+    const Uint32 bytes = layout.floats * sizeof(float);
     if (bytes > liveBonesCapacity) {
         SDL_GPUBufferCreateInfo b{};
         b.usage = SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ;
@@ -2469,19 +2468,15 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     auto *mapped = static_cast<float *>(SDL_MapGPUTransferBuffer(gpu, liveBonesTransfer, true));
     if (!mapped)
         return false;
-    size_t at = 0;
-    if (external) {
+    if (external)
         std::memcpy(mapped, poses->data(), poses->used() * sizeof(wild::motion::JointMatrix));
-        at = poses->used() * 16;
-    }
-    for (const auto &a : worldActors) {
-        if (!a.bones.empty()) {
-            std::memcpy(mapped + at, a.bones.data(), a.bones.size() * sizeof(float));
-            at += a.bones.size();
-        }
+    for (size_t i = 0; i < worldActors.size(); ++i) {
+        const auto &bones = worldActors[i].bones;
+        if (!bones.empty())
+            std::memcpy(mapped + liveBonesOffsets[i] * 4, bones.data(), bones.size() * sizeof(float));
     }
     if (!guide.bones.empty())
-        std::memcpy(mapped + at, guide.bones.data(), guide.bones.size() * sizeof(float));
+        std::memcpy(mapped + portraitOffset * 4, guide.bones.data(), guide.bones.size() * sizeof(float));
     SDL_UnmapGPUTransferBuffer(gpu, liveBonesTransfer);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     if (!copy)

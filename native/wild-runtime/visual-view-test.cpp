@@ -87,6 +87,26 @@ int main() {
                   std::abs(early - welcome(task,40,80)) < .00001f &&
                   welcome(task,400,0) == welcome("idle",400,0), "Unstable welcome after work");
         }
+        // The hands are still lowering the crate when a neighbour calls.
+        // Look up as the eyes acquire the new target, not on publication.
+        for (auto kind : {"arrival","repair","bless"}) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after(1);
+            std::vector<WorldEffect> effects;
+            const J empty=J::object();
+            const J cue={{"village",J::array({J::array({kind,1,2,0,.65})})}};
+            for(int t=0;t<=240;t+=40) {
+                auto &p=after[0];
+                p={}; p.id="worker-1"; p.model="youngFemale"; p.faceTraits=42;
+                p.clip=t ? "idle" : "carry";
+                p.time=t ? .2f : 1.2f;
+                scene.present(t==120 ? cue : empty,12.+.001*t,{false,false,false,true,1},
+                              {.04,0,t>0},before,after,effects,[](float,float){return 0.f;});
+                if(t==120) check(p.gazeY<-.30f && !p.gazeX,"Notice cut crate focus");
+                if(t==240) check(p.gazeX>.8f,"Observer missed target after delivery");
+                before=after;
+            }
+        }
         Campaign game;
         WorldFrame frame;
         frame.items.emplace_back().mesh = "unit:village";
@@ -906,6 +926,60 @@ int main() {
             row[2]="alert";
             partialStep(now+.6,.04,0);
             check(!world.actors()[0].gazeY,"Late alarm replayed previous work");
+        }
+        // A raid can interrupt a bend before the first running sample.
+        // Match by worker even when the publication changes drawing order.
+        grow["actors"]=J::array();
+        int slot=0;
+        for(auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            grow["actors"].push_back(J::array({"worker-bend-"+std::to_string(slot),model,"walk",2+slot,3,0,.2,0}));
+            ++slot;
+        }
+        sample(785.);
+        for(int k=0;k<4;++k) {
+            auto &w=grow["actors"][k];
+            w[3]=2.05+k;
+            w[5]=k%2 ? -.10 : .10;
+            w[6]=.25;
+        }
+        sample(785.05);
+        const auto corner=world.actors();
+        for(auto &w:grow["actors"]) {
+            w[2]="run";
+            w[6]=.03;
+        }
+        std::reverse(grow["actors"].begin(),grow["actors"].end());
+        grow["raid"]=true;
+        grow["elapsed"]=785.1;
+        check(pub.publish(2,++seq,grow.dump()) &&
+              world.projectPublished(game,frame,controls,pub,pub.read(2),2),"Bend publication");
+        for(float t:{0.f,.5f,1.f}) {
+            world.interpolatePublished(frame,t==0 ? 0.f : .025f);
+            for(int k=0;k<4;++k) {
+                const auto &p=corner[3-k], &a=world.actors()[k];
+                check(p.id==a.id && std::abs(p.gazeX)>.20f && a.clip=="run" && a.time==.03f &&
+                      a.step.from==Step::none,"Bend lost route or delayed raid");
+                check(std::abs(a.gazeX-p.gazeX*(1-t)*(1-t))<.00001f,"Raid snapped gaze after bend");
+            }
+        }
+        grow["raid"]=false;
+        // A short publication gap inside a continuous turn should not
+        // send the eyes to centre and straight back into the same bend.
+        for(auto clip:{"walk","run","carry"}) {
+            grow["actors"]=J::array({J::array({"worker-turn","youngFemale",clip,2,3,0,.1,0})});
+            auto &w=grow["actors"][0];
+            const double at=clip==std::string_view("walk") ? 786. :
+                            clip==std::string_view("run") ? 787. : 788.;
+            sample(at);
+            auto move=[&](double dt,double yaw){
+                w[3]=2.+dt;w[5]=yaw;w[6]=.1+dt;
+                sample(at+dt);
+                return world.actors()[0].gazeX;
+            };
+            const auto eye=move(.05,.1);
+            check(eye>.2f && move(.21,.42)>=eye,"Skipped turn reset gaze");
+            check(move(.37,.1)==0 && move(.53,-.22)==0,"Blind turn invented gaze");
+            check(move(.58,-.32)<-.2f && move(.90,-.96)==0,"Late route kept gaze");
         }
         // An unseen marker must neither cut a conversation nor consume
         // the next glance. An eligible repair still wins over an arrival.

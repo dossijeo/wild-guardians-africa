@@ -293,9 +293,12 @@ inline void followPath(WorldActor &a,const WorldActor &p,float span,float travel
         if (travelSq==0 && p.yaw==a.yaw && p.time==a.time) a.gazeX=p.gazeX;
         return;
     }
-    if (!(span>0 && span<=.125f) || (!p.gazeX && a.yaw==p.yaw)) return;
+    if (!(span>0 && span<=.25f) || (!p.gazeX && a.yaw==p.yaw)) return;
     const float arc=std::remainder(a.yaw-p.yaw,6.2831853f);
     if (!std::isfinite(arc) || std::abs(arc)>2.94f) return;
+    // Across missing samples continue only an established, moving
+    // bend. A reversal, a stop or a sharp change needs fresh evidence.
+    if (span>.125f && (travelSq<1.e-8f || p.gazeX*arc<=0 || std::abs(arc)>3.f*span)) return;
     const float gain=a.clip=="carry" ? .22f : .27f;
     const float goal=travelSq<1.e-8f ? 0.f : std::clamp(gain*arc/span,-.62f,.62f);
     const float lag=goal ? .078f-.03f*a.energy() : .092f;
@@ -437,7 +440,8 @@ inline void interruptWork(const WorldActor &p, WorldActor &a, float tail) noexce
         a.step.from!=Step::none || a.model!=p.model || a.faceTraits!=p.faceTraits ||
         !worker(a) || !worker(p)) return;
     if (p.clip!="carry" && p.clip!="plant" && p.clip!="water" && p.clip!="harvest" &&
-        p.clip!="Dig" && p.clip!="idle" && p.clip!="alert") return;
+        p.clip!="Dig" && p.clip!="idle" && p.clip!="alert" &&
+        !(p.clip=="walk" && a.clip=="run")) return;
     // Drop a smile immediately on alarm. Let effort and fatigue settle.
     const float hold=tail*tail;
     a.smile+=(std::min(p.smile,0.f)-a.smile)*hold;

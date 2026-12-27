@@ -112,7 +112,7 @@ class ActorPass {
     std::vector<std::unique_ptr<DrawSlot>> slots_;
     WGPUBuffer liveBones_ = nullptr;
     WGPUBindGroup liveGroups_[2]{};
-    size_t liveCapacity_ = 0, liveSize_ = 0;
+    size_t liveCapacity_ = 0;
     bool stream(WGPUBuffer buffer, const ActorStream &s) {
         size_t off = 0;
         for (auto a : s.slices) {
@@ -152,16 +152,18 @@ class ActorPass {
         }
         return true;
     }
-    bool prepareLive(const std::vector<float> &bones) {
-        constexpr size_t limit = 128u * 1024u * 1024u / sizeof(float);
-        if (bones.empty() || (bones.size() % 4) || bones.size() > limit)
-            return false;
-        for (float v : bones)
-            if (!std::isfinite(v))
-                return false;
-        if (bones.size() > liveCapacity_) {
+    bool prepareLive(const std::vector<float> &world, const std::vector<float> &guide, bool changed) {
+        const size_t total = world.size() + guide.size();
+        if (!total) return false;
+        const bool updateWorld = changed || total > liveCapacity_;
+        if (updateWorld)
+            for (float v : world)
+                if (!std::isfinite(v)) return false;
+        for (float v : guide)
+            if (!std::isfinite(v)) return false;
+        if (total > liveCapacity_) {
             size_t capacity = 4;
-            while (capacity < bones.size())
+            while (capacity < total)
                 capacity *= 2;
             WGPUBuffer data = resources::buffer(device_, capacity * sizeof(float), WGPUBufferUsage_Storage);
             WGPUBindGroup groups[2]{};
@@ -179,7 +181,6 @@ class ActorPass {
                     wgpuBufferRelease(data);
                 return false;
             }
-            wgpuQueueWriteBuffer(queue_, data, 0, bones.data(), bones.size() * sizeof(float));
             for (auto &g : liveFaceGroups_) {
                 if (g)
                     wgpuBindGroupRelease(g);
@@ -194,9 +195,12 @@ class ActorPass {
             liveGroups_[0] = groups[0];
             liveGroups_[1] = groups[1];
             liveCapacity_ = capacity;
-        } else
-            wgpuQueueWriteBuffer(queue_, liveBones_, 0, bones.data(), bones.size() * sizeof(float));
-        liveSize_ = bones.size();
+        }
+        if (updateWorld && !world.empty())
+            wgpuQueueWriteBuffer(queue_, liveBones_, 0, world.data(), world.size() * sizeof(float));
+        if (!guide.empty())
+            wgpuQueueWriteBuffer(queue_, liveBones_, world.size() * sizeof(float),
+                                 guide.data(), guide.size() * sizeof(float));
         return true;
     }
     bool validLive(const ActorDraw &d, size_t floats) const {
@@ -528,11 +532,13 @@ class ActorPass {
             return false;
         }
     }
+    static constexpr uint32_t paletteLimit = 128u * 1024u * 1024u / sizeof(float);
     bool uploadAndDrawContacts(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
                 const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts,
                 bool contactsChanged, bool changed,
-                const std::vector<float> &bones, size_t worldCount, size_t worldBones) {
-        if (worldBones > bones.size() || worldBones % 4 || worldCount > draws.size() || !device_ || !pass ||
+                const std::vector<float> &world, const std::vector<float> &guide, size_t worldCount) {
+        if (world.size() > paletteLimit || guide.size() > paletteLimit - world.size() ||
+            (world.size() | guide.size()) % 16 || worldCount > draws.size() || !device_ || !pass ||
             !vp || draws.size() > 65536)
             return false;
         for (unsigned i = 0; i < 16; i++)
@@ -559,23 +565,12 @@ class ActorPass {
         for (const auto &d : draws)
             if (d.live) {
                 needsLive = true;
-                if (!validLive(d, bones.size()))
+                if (!validLive(d, world.size() + guide.size()))
                     return false;
             }
         // A paused world keeps its live poses in place. The independent
         // tutorial clock owns only the tail of the shared palette.
-        if (needsLive) {
-            if (changed || !liveBones_ || liveSize_ != bones.size()) {
-                if (!prepareLive(bones))
-                    return false;
-            } else if (bones.size() > worldBones) {
-                for (size_t i = worldBones; i < bones.size(); ++i)
-                    if (!std::isfinite(bones[i]))
-                        return false;
-                wgpuQueueWriteBuffer(queue_, liveBones_, worldBones * sizeof(float),
-                                     bones.data() + worldBones, (bones.size() - worldBones) * sizeof(float));
-            }
-        }
+        if (needsLive && !prepareLive(world, guide, changed)) return false;
         try {
             while (slots_.size() < draws.size())
                 if (!slot())
@@ -692,7 +687,7 @@ class ActorPass {
         if (liveBones_)
             wgpuBufferRelease(liveBones_);
         liveBones_ = nullptr;
-        liveCapacity_ = liveSize_ = 0;
+        liveCapacity_ = 0;
         for (auto page : pages_)
             wgpuBufferRelease(page);
         pages_.clear();

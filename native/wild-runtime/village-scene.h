@@ -26,7 +26,7 @@ class VillageScene {
         uint32_t face = 0;
         float glance, lift, gazeX, gazeY, turn, tilt, smile;
     } parting{};
-    static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
+    static float lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
         const float angle = std::atan2(x-p.x, z-p.z);
@@ -42,6 +42,7 @@ class VillageScene {
         const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
         p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f)*(.58f+.42f*p.energy());
         p.torsoTilt = follow * elevation * .23f;
+        return focus;
     }
 
     void finishPair(const std::vector<WorldActor> &before, std::vector<WorldActor> &after,
@@ -372,8 +373,12 @@ class VillageScene {
         else if (local && responseAge >= 0) {
             // Inspect a repair directly, without the upward greeting first.
             const float elevation = acting && noticed == Notice::repair ? 0.f : .04f;
-            lookAt(after[observerIndex], noticedX, noticedZ, responseAge*1.5f, elevation);
-            if (acting) wild::acting::acknowledge(after[observerIndex], noticed, responseAge, noticeResponse);
+            auto &p = after[observerIndex];
+            // Keep the crate in sight until the new focus takes over.
+            const float down = p.gazeY;
+            const float focus = lookAt(p, noticedX, noticedZ, responseAge*1.5f, elevation);
+            if (p.load.release > 0) p.gazeY += down*(1-focus);
+            if (acting) wild::acting::acknowledge(p, noticed, responseAge, noticeResponse);
         }
         // A speaker who sees the guardian eases straight into tracking it.
         // Compute that endpoint before blending away the greeting.
@@ -389,7 +394,8 @@ class VillageScene {
             const float t = castWait > 0 && spirit->time < .70f
                 ? std::max(0.f,spirit->time-castWait)*(.70f/(.70f-castWait)) : spirit->time;
             const float breath = p.mouth;
-            lookAt(p, spirit->x, spirit->z, t, .22f);
+            const float down = p.gazeY;
+            const float focus = lookAt(p, spirit->x, spirit->z, t, .22f);
             // Reduced motion still follows a visible summon with the eyes.
             // Keep the idle jaw, head and shoulders at their authored pose.
             if (!h.enabled) {
@@ -411,6 +417,7 @@ class VillageScene {
                 p.restTilt *= 1-follow;
                 p.restTurn *= 1-follow;
             }
+            if (p.load.release > 0) p.gazeY += down*(1-focus);
         }
         if (speaker < after.size() && listener < after.size() && speaker != listener &&
             (!yielding || (stagger ? samePair && noticeAge < handoverEnd

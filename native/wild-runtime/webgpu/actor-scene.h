@@ -60,7 +60,7 @@ class ActorScene {
     std::vector<GuardianFacialPose> guideFaces_;
     std::string voiceId_, language_;
     double played_ = -1;
-    size_t worldCount_ = 0, worldBones_ = 0;
+    size_t worldCount_ = 0;
     bool dirty_ = false, reduced_ = false;
     void appendMeshes(unsigned id, const Model &m, const WorldActor &actor, const wild::actors::Sample &sample,
                       Uint32 offset, bool portrait, const GuardianFaceFrame *speech = nullptr) {
@@ -93,12 +93,14 @@ class ActorScene {
         if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
                                         cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
             return false;
-        bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
+        motion::PaletteLayout layout{ActorPass::paletteLimit, Uint32(bones_.size())};
+        Uint32 offset;
+        if (!layout.append(guide_.bones.size(), offset)) return false;
         wild::actors::Sample sample{};
         const auto &actor = guide_;
         if (!wild::actors::sample(m.package, actor, sample))
             return false;
-        appendMeshes(guardianId, m, actor, sample, Uint32(worldBones_ / 4), !flight, face ? &*face : nullptr);
+        appendMeshes(guardianId, m, actor, sample, offset, !flight, face ? &*face : nullptr);
         return draws_.size() > worldCount_;
     }
     WorldActor scratch_;
@@ -111,6 +113,7 @@ class ActorScene {
 #endif
         if (!motion_.prepare(view_, heightAt, view_.animateAnimals))
             return false;
+        motion::PaletteLayout layout{ActorPass::paletteLimit};
         auto store = [&](bool edit) { return edit ? &scratch_ : nullptr; };
         return wild::render::sceneActors(view_.actors, models_, motion_.rows(), items, markers_,
                                          wild::render::MissingPose::wait, store,
@@ -122,15 +125,17 @@ class ActorScene {
                 return false;
             }
             const bool live = wild::render::livePose(actor);
-            const auto offset = Uint32(bones_.size() / 4);
+            Uint32 offset = 0;
             if (live) {
-                if (sample.person || actor.yaw != 0 || actor.scale != 1)
+                const auto joints = sample.clip->bones.size();
+                if (sample.person || actor.yaw != 0 || actor.scale != 1 ||
+                    joints > layout.limit / 16 || !layout.append(joints * 16, offset))
                     return false;
                 if (actor.motionId) {
-                    if (!actor.bones.empty() || !motion_.append(actor, sample.clip->bones.size(), bones_))
+                    if (!actor.bones.empty() || !motion_.append(actor, joints, bones_))
                         return false;
                 } else {
-                    if (actor.bones.size() != sample.clip->bones.size() * 16)
+                    if (actor.bones.size() != joints * 16)
                         return false;
                     bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
                 }
@@ -293,11 +298,10 @@ class ActorScene {
             if (!buildDraws(heightAt, items))
                 return false;
             worldCount_ = draws_.size();
-            worldBones_ = bones_.size();
         } else {
             draws_.resize(worldCount_);
-            bones_.resize(worldBones_);
         }
+        guide_.bones.clear();
         if (!ranges_.empty() && ranges_.back().source == view_.actors.size()) ranges_.pop_back();
         if ((flight || showGuide) && models_[guardianId] && !appendGuide(seconds))
             return false;
@@ -318,7 +322,7 @@ class ActorScene {
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
         if (!draws_.empty() &&
             !pass.uploadAndDrawContacts(encoder, scene, vp, draws_, contacts_, contactsChanged_,
-                                        dirty_, bones_, worldCount_, worldBones_))
+                                        dirty_, bones_, guide_.bones, worldCount_))
             return false;
         dirty_ = contactsChanged_ = false;
         return true;
