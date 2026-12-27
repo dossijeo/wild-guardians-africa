@@ -22,7 +22,7 @@ async function settle(f,promise){
  assert(settled);
  return promise;
 }
-for(const cut of ['normal','before READY','after GO','after submit'])test(`Terminal Shield expiry: ${cut}`,async()=>{
+for(const cut of ['normal','before READY','after GO','after submit'])test(`Terminal Shield expiry: ${cut}`,async t=>{
  const loseDraw=cut==='before READY';
  const initial=deserialize(input),manifest={epoch:'crop',chunks:chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
@@ -32,8 +32,28 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
  const loss={forLostDraw:true,lossHoldId:30};
  const expiry=(record)=>workdayShieldCompletedStrike(record.resources.preparedWorkdayShield);
  const routes=[],strikes=[];
+ // Resource proposals and the replacement's clock travel on separate ports.
+ // Observe the last posted permit without adding a fence or a scheduling turn.
+ let sent,preparing;
+ function recoveryChannel(){
+  const channel=new MessageChannel(),port=channel.port1,post=port.postMessage.bind(port);
+  port.postMessage=(message,...transfer)=>{
+   const result=post(message,...transfer);
+   if(message.type==='IntentClock')sent=[message.clockSequence,message.committedThrough];
+   return result;
+  };
+  return channel;
+ }
+ function clocks(){
+  const clock=replacement.host.intentControlStatus()?.clock;
+  return {sent,applied:clock&&[clock.clockSequence,clock.committedThrough]};
+ }
  const f=await nativeProductionAuthority(initial,{chunkKeys,qualifyAnimalCrop:true,qualifyShieldExpiry:true,getTerrainManifest:()=>manifest,
   async onPrepare(record){
+   if(attached&&record.kind==='animal-crop-route'){
+    const boundary=record.resources.worldBoundary;
+    preparing={ticket:boundary.ticket,time:boundary.effectiveTime,...clocks()};
+   }
    if(record.kind.startsWith('animal-crop-'))await rig.prepare(record.resources);
    else if(record.resources.nativeShieldCropStop||expiry(record)){
     const proof=expiry(record);
@@ -151,6 +171,9 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   const checkpoint=f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
   assert.deepEqual(checkpoint.nativeAuthorityCheckpoint.shieldOwners,[]);
   assert.deepEqual(f.faults,[]);
+ }catch(error){
+  if(preparing)t.diagnostic(JSON.stringify({cut,preparing,atFailure:clocks()}));
+  throw error;
  }finally{
   release?.();releaseRemoval?.();await f.close();stop?.abort();rig.close();
   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
@@ -174,7 +197,7 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.deepEqual(route,{version:2,cropWave:current.raid.id,members:[]});
   await assert.rejects(f.authority.terminalWorkerRoute({...loss,lossHoldId:31}),/Exact retained Shield strike loss hold/);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/has not submitted/);
-  const {port1,port2}=new MessageChannel();
+  const {port1,port2}=recoveryChannel();
   replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
     {intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);
@@ -223,7 +246,7 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Interrupted advance still owns native production/);
   const route=await f.authority.terminalWorkerRoute(loss);
   assert.deepEqual(route,{kind:27,actorId:expected.actorId});
-  const {port1,port2}=new MessageChannel();
+  const {port1,port2}=recoveryChannel();
   replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
     {intentControl:{port:port2,session:'production-control',recoveryHold:loss.lossHoldId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
   const {recoveredWorkerRoute:member}=await f.authority.attachHeldWorkerRoute(port1,'production-control',loss.lossHoldId,hold,route);

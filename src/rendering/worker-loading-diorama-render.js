@@ -1,4 +1,4 @@
-import {gardenFrameRelease} from './worker-loading-frame-release.js';
+import {gardenFirstFrame,gardenFrameRelease} from './worker-loading-frame-release.js';
 import {worldSurfaceMap} from './webgpu-world-texture.js';
 import * as THREE from 'three';
 import {WebGPURenderer} from 'three/webgpu';
@@ -23,7 +23,7 @@ import {createGardenSmokeTrace,observeLoadingDeviceLoss} from './worker-loading-
 
 let renderer,scene,camera,ground,roster,sky,backdrop,mist,sparkles,admission,soil,bitmap,focus,contact,diffuse,lighting,toon,environment,environmentClock,stopLossObserver,closed=false,failed=false,lastSize='',visibleReady=false;
 const state={plants:[],elapsed:0,day:1,time:0,biome:'sabana'};
-let smokeTrace,releaseFrame;
+let smokeTrace,releaseFrame,firstFrame;
 function error(error){if(!closed&&!failed){failed=true;smokeTrace?.stop();postMessage({kind:'error',message:String(error?.message??error)});}}
 const soilAbort=new AbortController();
 async function prepareGround(){
@@ -81,7 +81,7 @@ async function initialize(canvas,desktopSmoke){
  // Maize is rooted at garden height zero. The visible soil covers its base at y=.09.
  roster=createWebGpuCropRoster({scene,state,sampleGroundHeight:()=>0,renderer,pipelineAdmission:admission,decorateMaterial:material=>{diffuse.configure(focus.configure(material,{base:material.transparent?null:toon.node}));encodeLoadingMaterial(material);if(material.alphaTest>0&&material.map&&!material.alphaMap&&!material.maskNode&&!material.alphaTestNode&&!material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map).node;},onError:error});
  void roster.prepare().catch(error);
- void prepareGround().catch(error);
+ firstFrame=gardenFirstFrame(renderer.backend.device,prepareGround().catch(error));
  postMessage({kind:'ready'});
 }
 async function draw(data){
@@ -93,6 +93,13 @@ async function draw(data){
   if(smokeTrace)smokeTrace.resized(size);
  }
  camera.aspect=data.width/data.height;camera.fov=data.camera.fov;camera.position.fromArray(data.camera.position);camera.quaternion.fromArray(data.camera.quaternion);camera.updateProjectionMatrix();camera.updateMatrixWorld();state.elapsed=data.elapsed;environmentClock.value=data.elapsed;state.biome=data.biome;state.day=data.day;state.time=data.time;state.plants=data.plants.map(plant=>({...plant,alive:true}));contact.sync(state.plants);focus.update(state);diffuse.update(state);lighting.update(state);toon.update(state);sky.update(camera,state);backdrop.update(state);mist.update(state);sparkles.update(state,data.elapsed,data.reducedMotion===true);roster.sync();
+ if(firstFrame){
+  // The host coalesces newer input until this frame is acknowledged.
+  const reason=await firstFrame;
+  firstFrame=null;
+  if(closed||failed)return;
+  if(smokeTrace)smokeTrace.firstFrame=reason;
+ }
  if(smokeTrace)smokeTrace.started++;
  renderer.render(scene,camera);
  // The animation loop may reset these counters before device.lost runs.

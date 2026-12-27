@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gardenFrameRelease} from '../src/rendering/worker-loading-frame-release.js';
+import {gardenFrameRelease,gardenFirstFrame} from '../src/rendering/worker-loading-frame-release.js';
 import {WorkerLoadingDiorama} from '../src/rendering/worker-loading-diorama.js';
 import {Vector3} from 'three';
 import {LoadingPlants} from '../src/rendering/loading-plants.js';
@@ -111,6 +111,24 @@ test('a visible fallback garden coalesces behind two outstanding frames and keep
  f.diorama.dispose();
  queue[1].resolve();queue[2].resolve();await Promise.resolve();
  assert.equal(f.messages.length,4);
+});
+test('only software gardens give the soil a bounded head start before drawing',async()=>{
+ const fallback={adapterInfo:{isFallbackAdapter:true}};
+ let publish;
+ const soil=new Promise(resolve=>{publish=resolve;});
+ for(const device of [{},{adapterInfo:{isFallbackAdapter:false}},{get adapterInfo(){throw Error('gone');}}]){
+  assert.equal(gardenFirstFrame(device,soil),null);
+ }
+ let result;
+ const first=gardenFirstFrame(fallback,soil).then(reason=>{result=reason;});
+ await Promise.resolve();
+ assert.equal(result,undefined);
+ publish();
+ await first;
+ assert.equal(result,'soil');
+ // A missing texture must not starve the shadow targets created at draw.
+ assert.equal(await gardenFirstFrame(fallback,new Promise(()=>{})),'timeout');
+ await assert.rejects(gardenFirstFrame(fallback,Promise.reject(Error('soil failed'))),/soil failed/);
 });
 test('hardware garden never probes the queue to acknowledge frames',()=>{
  for(const device of [{},{adapterInfo:{isFallbackAdapter:false}},{get adapterInfo(){throw Error('gone');}}]){

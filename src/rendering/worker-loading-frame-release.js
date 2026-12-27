@@ -1,12 +1,24 @@
+function softwareGarden(device){
+ try{return device.adapterInfo?.isFallbackAdapter===true;}catch{return false;}
+}
+
+// A frame without the floor cannot reveal the garden. On software adapters
+// give its admission a head start, but never wait on plants: their shadow
+// targets may need that very first render. Start the budget at initialization.
+export function gardenFirstFrame(device,soil){
+ if(!softwareGarden(device))return null;
+ let timer;
+ const deadline=new Promise(resolve=>{timer=setTimeout(resolve,200,'timeout');});
+ return Promise.race([soil.then(()=>'soil'),deadline]).finally(()=>clearTimeout(timer));
+}
+
 // The parent already coalesces updates while awaiting a frame acknowledgement.
 // On software adapters, the first draws also initialize shadow targets while
 // the scene is being admitted. Keep just one incomplete draw in flight, then
 // allow a second once the garden is ready. Only the frame acknowledgement is
 // delayed. Admission, device loss and cancellation remain independent.
 export function gardenFrameRelease(device,acknowledge,smokeTrace){
- let fallback=false;
- try{fallback=device.adapterInfo?.isFallbackAdapter===true;}catch{}
- if(!fallback)return ()=>{smokeTrace?.rendered();acknowledge();};
+ if(!softwareGarden(device))return ()=>{smokeTrace?.rendered();acknowledge();};
  let previous;
  return (visibleReady=true)=>{
   const work=device.queue.onSubmittedWorkDone();
