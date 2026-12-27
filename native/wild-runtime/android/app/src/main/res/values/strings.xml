@@ -1,0 +1,3 @@
+<resources>
+    <string name="download">Para continuar se necesitan %1$d paquetes (%2$.1f MB).</string>
+</resources>

@@ -1,0 +1,22 @@
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'WildGuardians'
+include ':app'
+def stage = file(providers.gradleProperty('wildStaging').getOrElse('staging'))
+def index = new File(stage, 'packs.txt')
+if (!index.isFile()) throw new GradleException('Run tools/Stage.java first and set -PwildStaging=<path>')
+gradle.ext.wildStaging = stage
+gradle.ext.wildPacks = index.readLines('UTF-8')
+if (!gradle.wildPacks || gradle.wildPacks.toSet().size() != gradle.wildPacks.size()) {
+    throw new GradleException('Missing or duplicate Play asset packs')
+}
+gradle.wildPacks.each { id ->
+    if (!(id ==~ /[a-z][a-z0-9_]*/) || id in ['app', 'base']) throw new GradleException("Invalid pack $id")
+    include ":$id"
+    project(":$id").projectDir = new File(stage, "packs/$id")
+}

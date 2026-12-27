@@ -1,0 +1,21 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.5.3'
+    }
+}
+
+def output = file(providers.gradleProperty('wildOutput').getOrElse('build'))
+subprojects { module ->
+    layout.buildDirectory.set(new File(output, module.name))
+    if (module.name != 'app') {
+        apply plugin: 'com.android.asset-pack'
+        assetPack {
+            packName = module.name
+            dynamicDelivery { deliveryType = 'on-demand' }
+        }
+    }
+}

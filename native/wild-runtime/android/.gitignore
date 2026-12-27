@@ -1,0 +1,8 @@
+/.gradle/
+/build/
+/staging/
+/local.properties
+*.jks
+*.keystore
+*.aab
+*.apks
