@@ -775,7 +775,13 @@ EMSCRIPTEN_KEEPALIVE int wildLoadPage(unsigned id) {
     return screen->addPage(id, data.get(), bytes);
 }
 EMSCRIPTEN_KEEPALIVE int wildShadows() { return screen && screen->prepareSun(); }
-EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) { return screen && screen->actors.tutorial.hire(id); }
+EMSCRIPTEN_KEEPALIVE int wildHireLeaving() { return screen && screen->actors.tutorial.leaving(); }
+EMSCRIPTEN_KEEPALIVE int wildHireInput(int id) {
+    if (!screen) return 0;
+    auto &tutorial = screen->actors.tutorial;
+    const bool submit = tutorial.hire(id);
+    return tutorial.leaveAccepted() ? -1 : int(submit);
+}
 EMSCRIPTEN_KEEPALIVE int wildHireCount(unsigned i) { return screen ? screen->actors.tutorial.count(i) : 0; }
 EMSCRIPTEN_KEEPALIVE int wildCameraInput(int action, float dx, float dy, float oldX, float oldY) {
     return screen && screen->moveCamera(action, dx, dy, oldX, oldY);

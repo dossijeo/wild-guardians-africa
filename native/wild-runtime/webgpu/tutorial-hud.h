@@ -132,6 +132,8 @@ class TutorialHud {
     int guidedTool() const { return hiring_ ? 0 : visible() ? -1 : tool_; }
     bool visible() const { return presentation_.view().has_value(); }
     bool hire(int id) { return hiring_ && drawn_ && staff_.hiringInput(id); }
+    bool leaving() const { return hiring_ && drawn_ && staff_.hiringLeaving(); }
+    bool leaveAccepted() const { return hiring_ && drawn_ && staff_.hiringLeaveAccepted(); }
     int count(unsigned i) const { return i < 4 && hiring_ ? staff_.crew[i] : 0; }
     TutorialPanelRect draw(WildUI &ui, int w, int h, int money) {
         if (hiring_) {

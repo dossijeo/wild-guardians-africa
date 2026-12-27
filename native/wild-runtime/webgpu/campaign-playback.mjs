@@ -57,7 +57,10 @@ export function campaignPlayback(module, send, publish, onError, player) {
       const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
       if (state.advanceUnconfirmed || ack?.requestId !== requestId || !Number.isFinite(applied) ||
           applied < 0 || applied > seconds)
-        throw Error('Invalid advance receipt');
+        throw Error('Invalid advance receipt '+JSON.stringify({
+          requestId,seconds,ack,unconfirmed:state.advanceUnconfirmed,day:state.day,
+          elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note
+        }));
       module._wildClockConfirm(clock, applied);
       busy = false;
       update(state);

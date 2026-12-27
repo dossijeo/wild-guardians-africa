@@ -1,5 +1,6 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
+#include "webgpu/tutorial-hud.h"
 #include <cmath>
 #include <cstdio>
 float WorldFrame::heightAt(float x, float z) const {
@@ -194,6 +195,27 @@ int main() {
 #ifndef WORLD_UI_TEST_CAPTURE
     check(ui.load(), "real WildUI atlas loads");
 #endif
+    {
+        WorldControls staff;
+        Campaign empty; empty.money = 0;
+        ui.begin(); staff.drawHiringPanel(ui,empty,false,1280,720,{});
+        check(!staff.hiringInput(84) && staff.hiringLeaving() && staff.testLiveFocus()==82,
+              "standalone leave defaults to cancel");
+        wild::webgpu::TutorialHud hiring;
+        nlohmann::json state={{"hiring",true},{"tutorial",{{"hiringNarration",nullptr}}}};
+        check(hiring.apply(state,false), "standalone hiring state");
+        ui.begin(); hiring.draw(ui,1280,720,0);
+        check(!hiring.hire(70) && hiring.count(0)==1, "select crew with no balance");
+        check(!hiring.hire(84) && hiring.leaving() && !hiring.leaveAccepted(), "back opens leave confirmation");
+        ui.begin(); hiring.draw(ui,1280,720,0);
+        check(!hiring.hire(80) && hiring.leaving() && hiring.count(0)==1, "hidden hire cannot confirm leave");
+        check(!hiring.hire(82) && !hiring.leaving() && !hiring.leaveAccepted() && hiring.count(0)==1,
+              "cancel keeps selected crew");
+        ui.begin(); hiring.draw(ui,1280,720,0);
+        check(!hiring.hire(84) && hiring.leaving(), "back reopens confirmation");
+        ui.begin(); hiring.draw(ui,1280,720,0);
+        check(!hiring.hire(83) && hiring.leaveAccepted(), "confirm exits without hiring");
+    }
     c.draw(ui);
 #ifdef WORLD_UI_TEST_CAPTURE
     check(ui.last.find("Gran cañón") != std::string::npos && ui.last.find("07:05") != std::string::npos,

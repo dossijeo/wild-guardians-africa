@@ -5636,6 +5636,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
      const steps=command.steps??1,options={
       nightFastForward:command.nightFastForward,
       ...(inputReceipt?{
+       ...(presentation==='none'?{onInputShieldComplete:continued=>{
+         inputReceipt.shieldEntries=continued?2:1;
+       }}:{}),
        onInputCommitted:amount=>{inputReceipt.seconds+=amount;},
        onInputComplete:()=>{
         inputReceipt.finalTickComplete=true;
@@ -5850,6 +5853,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
          if(inputReceipt)inputReceipt.visited=true;
          const boundary=advanceReal(game,command.seconds,nav,options);
          if(boundary){if(inputReceipt)inputReceipt.known=false;return boundary.then(stopped=>{
+           if(inputReceipt?.shieldEntries&&inputReceipt.shieldEntries===inputReceipt.advanceEntries&&
+              !inputReceipt.preAdvanceWait&&!stopped&&inputReceipt.complete&&inputReceipt.allTicksComplete&&
+              !game.pauses.length&&!game.result&&
+              Math.abs(inputReceipt.seconds-command.seconds)<=64*Number.EPSILON*command.seconds)
+             inputReceipt.known=true;
            if(canCertifyCivilHomeAdvance(inputReceipt,stopped,game)){
              inputReceipt.known=true;
              inputReceipt.civilPartialCertified=!inputReceipt.complete;

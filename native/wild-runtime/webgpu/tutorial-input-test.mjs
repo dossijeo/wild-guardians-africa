@@ -353,3 +353,28 @@ test('campaign keys honor HUD focus, camera centre and exclusive pointer ownersh
   assert.deepEqual(controls,[11]);
   session.close();
 });
+
+test('hiring exit is local, blocks changes under confirmation and defaults to cancel', () => {
+  const {input, win, canvas, hud} = fixture();
+  input.close();
+  const ids = [], calls = [];
+  let leaving = false;
+  hud.hireLeaving = () => leaving;
+  hud.hireInput = id => {
+    ids.push(id);
+    if (id === 83 && leaving) return 'back';
+    leaving = id === 84;
+  };
+  hud.guideHit = () => leaving ? 83 : 84;
+  const session = tutorialInput(canvas, hud, assert.fail, {close() { calls.push('close'); }},
+                                {back() { calls.push('back'); }});
+  session.publish({hiring:true});
+  for (const key of ['4','Escape','3','PageDown','Enter']) win.emit('keydown',{key});
+  assert.deepEqual(ids,[73,84,82]);
+  assert.deepEqual(calls,[]);
+  for(let i=0;i<2;++i)for(const type of ['pointerdown','pointerup'])
+    canvas.emit(type,{pointerId:1,button:0,clientX:60,clientY:100});
+  assert.deepEqual(ids,[73,84,82,84,83]);
+  assert.deepEqual(calls,['close','back']);
+  session.close();
+});

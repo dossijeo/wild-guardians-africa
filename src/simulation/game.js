@@ -2219,13 +2219,29 @@ export function advanceReal(s,seconds,nav,options={}) {
         const shelteredWallCalendar=(shelteredWorkdayEnd||shelteredDawn)&&
           s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
         const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd||shelteredDawn)&&!s.structures.some(dueCollapse);
+        // Only a fully consumed, single shield cut with no further asynchronous
+        // handoff may issue an input receipt. Count the actual tick budgets.
+        let expiryTicks=0,expiryComplete=true;
+        const expiryTick=(duration,extra)=>{
+          if(!options.onInputShieldComplete||extra?.solidWallRuin){
+            options.onInputUntracked?.();
+            expiryComplete=false;
+            return tick(s,duration,nav,{clockRate:speed,...extra});
+          }
+          ++expiryTicks;
+          let spent=false;
+          const stopped=tick(s,duration,nav,{clockRate:speed,...extra,
+            onInputCommitted:options.onInputCommitted,
+            onInputBudgetComplete:()=>{spent=true;},
+            onInputBudgetIncomplete:options.onInputIncomplete});
+          if(!spent||stopped)expiryComplete=false;
+        };
         const reachExpiry=(solidWallRuin,allowPreparedCalendarCut=false)=>{
           const safeCalendar=allowPreparedCalendarCut&&(workdayEnd||shelteredDawn&&shelteredCut)||
             (shelteredWorkdayEnd&&workdayEnd||solidWallRuin&&shelteredWallCalendar)&&workersSheltered();
           if(!(prefix>0)||crossesCalendar&&!safeCalendar)
             throw Error('Native shield expiry coincides with another simulation boundary');
-          options.onInputUntracked?.();
-          tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
+          expiryTick(prefix,{expiringShield:shield,solidWallRuin});
         };
         const walls=(speed===1||sheltered)&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallCalendar)&&
           firstSpellExpiry(s.spells,Infinity,shield)>=prefix-1e-9?
@@ -2243,13 +2259,15 @@ export function advanceReal(s,seconds,nav,options={}) {
             return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
               ...(tail>1e-9?{substepTailSeconds:tail}:{})};
           }
-          if(step>prefix){
-            options.onInputUntracked?.();
-            tick(s,step-prefix,nav,{clockRate:speed});
-          }
+          if(step>prefix)expiryTick(step-prefix);
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
-          return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
+          const continuation=finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
+          if(!continuation&&expiryComplete&&expiryTicks===(step>prefix?2:1)){
+            if(left===0)options.onInputComplete?.();
+            options.onInputShieldComplete?.(left>1e-9);
+          }
+          return continuation;
         });
       }
     }

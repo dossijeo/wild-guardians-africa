@@ -169,11 +169,13 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     guideVoice: guide.observe,
     guideSpeaking: () => !!module._wildGuideSpeaking(),
     interruptGuide: guide.interrupt,
+    hireLeaving: () => !closed && !!module._wildHireLeaving(),
     hireInput(id) {
       if (closed) return;
       const submit = module._wildHireInput(id);
       refresh();
-      if (submit) return [0,1,2,3].map(i=>module._wildHireCount(i));
+      if (submit === -1) return 'back';
+      if (submit === 1) return [0,1,2,3].map(i=>module._wildHireCount(i));
     },
     placement(tool, active, suggested, rejected) {
       if (closed) return;

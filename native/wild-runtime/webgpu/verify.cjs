@@ -571,13 +571,13 @@ async function nightControls(earned) {
   const snapshot=earned ?? await (await fetch('/raid-motion.json')).json();
   snapshot.slotId=crypto.randomUUID();
   const slot=await store.save(JSON.stringify(snapshot));
-  let failure, latest, last, session, saved;
+  let failure, latest, last, session, saved, hired;
   const repaint=async()=>{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(failure)throw failure;
   };
-  const wait=async condition=>{
-    const limit=performance.now()+8000;
+  const wait=async (condition,timeout=8000)=>{
+    const limit=performance.now()+timeout;
     do{
       await repaint();
       if(condition())return;
@@ -599,7 +599,10 @@ async function nightControls(earned) {
     session=window.openCampaign({
       store,slotId:slot.id,width:1280,height:720,onSaved:row=>{saved=row;},
       back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
-      onState(s,command){latest=s;last=command;}
+      onState(s,command){
+        latest=s;last=command;
+        if(command?.action==='hire')hired={state:s,crew:command.crew};
+      }
     });
     const first=await session.ready;
     if(!earned && (!first.raid || !first.defense.enabled[3] || !first.defense.enabled[0]))
@@ -706,9 +709,40 @@ async function nightControls(earned) {
       throw Error('Shield miss '+JSON.stringify([last,latest.note,latest.defense.effects]));
     if(!session.playback.paused || latest.elapsed!==elapsed || hud.targeting())
       throw Error('Night command changed pause or kept the tool');
+    // Continue the same night via the live clock. The hiring modal owns input at dawn.
+    await window.tutorialKeys(['x','x','p']);
+    if(session.playback.speed!==5 || session.playback.paused)throw Error('Night speed');
+    await wait(()=>latest.hiring || latest.result!==null,90000);
+    const dawn=latest, pendingCount=session.count;
+    if(!dawn.hiring || dawn.day!==first.day+1 || dawn.nights!==first.nights+1 ||
+       dawn.tutorial?.presentation || dawn.tutorial?.hiringNarration || session.playback.active)
+      throw Error('Daybreak without ordinary hiring '+JSON.stringify([dawn.day,dawn.pauses,dawn.result]));
+    if(window.captureGround)await window.captureGround('daily-hire');
+    await item(73);
+    await item(84);
+    if(!hud.hireLeaving())throw Error('Missing exit confirmation');
+    if(window.captureGround)await window.captureGround('daily-exit');
+    await window.tutorialKeys(['4','p','x','Enter']);
+    await repaint();
+    if(hud.hireLeaving() || session.count!==pendingCount || session.playback.active ||
+       latest.elapsed!==dawn.elapsed || session.playback.speed!==5)
+      throw Error('Hiring confirmation leaked input');
+    await item(80);
+    await wait(()=>hired);
+    if(hired.state.note || hired.state.hiring || hired.crew.join(',')!=='0,0,0,1' ||
+       hired.state.workers!==1 || Math.abs(dawn.money-hired.state.money-dawn.wages[1])>1e-6)
+      throw Error('Unexpected team '+JSON.stringify([hired.crew,hired.state.workers,hired.state.note,
+        dawn.money,hired.state.money,dawn.wages]));
+    await wait(()=>latest.elapsed>dawn.elapsed && latest.actors.length);
+    await window.tutorialKeys(['p']);
+    await wait(()=>session.playback.paused && !session.playback.busy);
+    await hud.settleActors();
+    await repaint();
+    if(window.captureGround)await window.captureGround('daily-work');
     session.close();
     const draws=await window.presentation.finish();
-    return {day:first.day,target:focus[0],ring,canBless,draws};
+    return {day:first.day,target:focus[0],ring,canBless,draws,dawn:dawn.day,
+            crew:hired.crew,wage:dawn.money-hired.state.money,resumed:latest.elapsed-dawn.elapsed};
   }finally{
     session?.close();
     if(saved)await store.erase(saved.id);
@@ -1102,7 +1136,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

@@ -62,8 +62,9 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     const v = hud.guideHit(x, y);
     if (!current && playback?.active) return v;
     if (!current) return tool && (active ? v === 4 || v === 5 || v === 6 : v === 3) ? v : 0;
+    if (current?.hiring && hud.hireLeaving?.()) return v === 82 || v === 83 ? v : 0;
     if (current?.hiring)
-      return (v >= 60 && v < 64) || (v >= 70 && v < 74) || v === 80 || v === 160 || v === 161 ? v : 0;
+      return v === 84 || (v >= 60 && v < 64) || (v >= 70 && v < 74) || v === 80 || v === 160 || v === 161 ? v : 0;
     return v === 1 || v === 2 ? v : 0;
   }
   hud.onGuideEnd?.((id, variant, text) => {
@@ -75,7 +76,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       return;
     if (current.hiring) {
       const crew = hud.hireInput?.(kind);
-      if (crew) submit({action: 'hire', crew});
+      if (crew === 'back') {
+        playback?.close();
+        host.back();
+      } else if (crew) submit({action: 'hire', crew});
       return;
     }
     if (!automatic && kind === 1 && hud.nextGuidePage()) return;
@@ -177,8 +181,16 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       return;
     }
     if (current.hiring) {
+      if (held) return;
+      if (hud.hireLeaving?.()) {
+        if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') {
+          e.preventDefault();
+          activate(82, keyOf(current));
+        }
+        return;
+      }
       const digit = /^Digit[1-4]$/.test(e.code) ? e.code.slice(-1) : e.key;
-      const kind = e.key === 'Enter' ? 80 : e.key === 'PageUp' ? 160 : e.key === 'PageDown' ? 161 :
+      const kind = e.key === 'Escape' ? 84 : e.key === 'Enter' ? 80 : e.key === 'PageUp' ? 160 : e.key === 'PageDown' ? 161 :
           /^[1-4]$/.test(digit) ? (e.shiftKey ? 60 : 70) + Number(digit) - 1 : 0;
       if (kind) {
         e.preventDefault();

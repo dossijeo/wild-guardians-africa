@@ -296,9 +296,17 @@ class WorldControls {
     bool hiringInput(int id) {
         if (!standaloneHiring) return false;
         action.clear();
-        if (!editHiringPage(id)) editCrew(id);
+        const auto visible = liveItems();
+        if (std::none_of(visible.begin(), visible.end(), [&](const HudItem &item) { return item.id == id; }))
+            return false;
+        if (id == 84 || id == 82 || id == 83)
+            choosePanel(id);
+        else if (!editHiringPage(id))
+            editCrew(id);
         return action == "hire";
     }
+    bool hiringLeaving() const { return standaloneHiring && page == 4; }
+    bool hiringLeaveAccepted() const { return standaloneHiring && back; }
     void setHiringInstruction(const std::string &text) {
         if (hiringInstruction_ == text) return;
         hiringInstruction_ = text; hiringPage_ = 0; reflowHiringInstruction();
@@ -830,7 +838,7 @@ class WorldControls {
                 add(161, compactHiring() ? grid.x + grid.w - grid.pad - 44 : W / 2 + 48, y, 44, 44);
             }
             float cy = grid.footer();
-            bool canLeave = !standaloneHiring && (live.hiring || live.extra);
+            bool canLeave = live.hiring || (!standaloneHiring && live.extra);
             float w = std::min(146.f, (grid.w - 2 * grid.pad - 14) / 2);
             add(80, W / 2 + (canLeave ? 7 : -w / 2), cy, w, 44);
             if (canLeave)
