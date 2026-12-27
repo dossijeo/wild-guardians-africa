@@ -19,13 +19,14 @@ test('garden smoke distinguishes shadow waiters from outstanding compilation onl
   };
   observeLoadingDeviceLoss({lost:lost.promise},{diagnostics:()=>({size:'1028:720',visibleReady:false,progress}),onError:e=>errors.push(e.message)});
   assert.equal(reads,0);
-  progress.firstDraws=7;
+  progress.firstDraws=7;progress.lostAt=1234567;
   if(disposed)progress.lighting.sun.shadow.map={};
   lost.resolve({reason:'destroyed',message:'Device was destroyed.'});
   await Promise.resolve();
   assert.equal(reads,1);
   assert.equal(errors.length,1);
   assert.match(errors[0],/^WebGPU loading device lost: Device was destroyed\./);
+  assert.match(errors[0],/gardenLostAt=1234567/);
   assert.match(errors[0],disposed?/draws=3 triangles=20 shadow=1 admission=\? firstDraws=7\]/:/draws=3 triangles=20 shadow=0 waiters=1 compiling=0 uploads=4 queued=2 active=1 closed=0 firstDraws=7\]/);
   assert.ok(errors[0].length<600);
  }

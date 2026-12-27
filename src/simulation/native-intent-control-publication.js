@@ -48,6 +48,32 @@ export function createNativeIntentControlPublication({port,session,observe,
   let retirement=null,drained=false,consumerDrainReceipt=null,terminalWait=null;
   let worldBoundary=null,recoveryBaseline=null,recoveryMembers=null;
   let clock=null,appliedClockSequence=null,baselineClockSequence=null;const clockReceipts=new Map();
+  let appliedThrough=-Infinity;
+  const waitingForClock=new Set();
+  // Resource proposals travel on a separate port. Wait only for an existing
+  // permit covering this boundary, never for a future simulation step.
+  function pendingClock(time,signal){
+    if(!clock||!Number.isFinite(time)||time<=appliedThrough||time>clock.committedThrough)return null;
+    if(closed||retirement)return Promise.reject(Error('Native proposal clock closed'));
+    if(signal?.aborted)return Promise.reject(new DOMException('Native proposal cancelled','AbortError'));
+    // The advance owns dispatch. Its synchronous post or asynchronous
+    // dependency releases buffered permits in the original order.
+    return new Promise((resolve,reject)=>{
+      const waiter={time,finish(error){
+        if(!waitingForClock.delete(waiter))return;
+        clearTimeout(deadline);
+        signal?.removeEventListener('abort',cancel);
+        if(error)reject(error);else resolve();
+      }};
+      const cancel=()=>waiter.finish(new DOMException('Native proposal cancelled','AbortError'));
+      const deadline=setTimeout(()=>waiter.finish(Error('Native proposal clock timed out')),timeoutMs);
+      waitingForClock.add(waiter);
+      signal?.addEventListener('abort',cancel,{once:true});
+    });
+  }
+  function cancelClockWaits(){
+    for(const waiter of waitingForClock)waiter.finish(Error('Native proposal clock closed'));
+  }
   function prepareClock(record,{baseline=false}={}){
     if(record?.protocolVersion!==2||record.clockVersion!==1||record.authorityEpoch!==authorityEpoch||record.intentSequence!==sentSequence||
        !Number.isSafeInteger(record.clockSequence)||record.clockSequence<1||clock&&!baseline&&record.clockSequence!==clock.clockSequence+1)
@@ -65,6 +91,8 @@ export function createNativeIntentControlPublication({port,session,observe,
        data.intentSequence!==expected.intentSequence||data.committedThrough!==expected.committedThrough||
        appliedClockSequence!==null&&data.clockSequence<=appliedClockSequence)throw Error('Invalid native causal clock acknowledgement');
     clockReceipts.delete(data.clockSequence);appliedClockSequence=data.clockSequence;
+    appliedThrough=expected.committedThrough;
+    for(const waiter of waitingForClock)if(waiter.time<=appliedThrough)waiter.finish();
   }
   const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
   ready.catch(()=>{});
@@ -76,7 +104,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     gpuFences.clear();
     if(mutationOpportunity){clearTimeout(mutationOpportunity.timer);mutationOpportunity.cleanup();mutationOpportunity.reject(Error('Native mutation opportunity closed: '+(fault??reason)));mutationOpportunity=null;}
     if(mutationHold){clearTimeout(mutationHold.timer);mutationHold.reject(Error('Native mutation fence closed: '+(fault??reason)));mutationHold=null;}
-    clockReceipts.clear();
+    cancelClockWaits();clockReceipts.clear();
     if(retirement){clearTimeout(retirement.timer);retirement.reject(Error('Native GPU retirement closed: '+(fault??reason)));}
     try{if(authorityEpoch)port.postMessage({type:'IntentControlClosed',protocolVersion:2,
       session,authorityEpoch,sequence:sentSequence,reason});}catch{}
@@ -546,6 +574,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     // an old Worker receipt from retiring its replacement in the same epoch.
     const id=crypto.randomUUID(),sequence=sentSequence,time=sentTime,clockSequence=clock?.clockSequence;
     let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});
+    cancelClockWaits();
     retirement={id,sequence,time,clockSequence,reason,promise,resolve,reject,
       timer:setTimeout(()=>fail(Error('Native GPU retirement timed out')),timeoutMs)};
     stop?.();stop=null;
@@ -563,7 +592,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         terminalWait=null;reject(Error('Timed out waiting for the previous draw to retire'));
       },timeoutMs)};});
     }
-    return Object.assign(publication,{ready,dispose,waitForTerminalDraw,fenceGpu,waitForMutationOpportunity,quiesceGpuForMutation,releaseGpuAfterMutation,retireGpu,
+    return Object.assign(publication,{ready,dispose,pendingClock,waitForTerminalDraw,fenceGpu,waitForMutationOpportunity,quiesceGpuForMutation,releaseGpuAfterMutation,retireGpu,
     ownsGpuConsumer:consumer=>consumer===publication,status:()=>({session,authorityEpoch,baselineSequence,
     sentSequence,sentTime,appliedSequence,pendingGpuFences:gpuFences.size,closed,fault,
     ...(clock?{clockSequence:clock.clockSequence,appliedClockSequence,pendingClockReceipts:clockReceipts.size}:{} ),

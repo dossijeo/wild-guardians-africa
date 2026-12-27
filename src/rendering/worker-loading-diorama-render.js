@@ -69,7 +69,7 @@ async function initialize(canvas,desktopSmoke){
  stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{
   isClosed:()=>closed,onError:error,
   diagnostics:smokeTrace?()=>({size:lastSize,visibleReady,progress:{
-   ...smokeTrace,ground,sky,backdrop,mist,sparkles,roster,plants:state.plants.length,renderer,lighting,admission
+   ...smokeTrace,lostAt:globalThis.performance&&Math.round(performance.timeOrigin+performance.now()),ground,sky,backdrop,mist,sparkles,roster,plants:state.plants.length,renderer,lighting,admission
   }}):undefined
  });
  scene=new THREE.Scene();scene.background=new THREE.Color('#b8c4bf');camera=new THREE.PerspectiveCamera(40,1,.1,80);lighting=createWebGpuLoadingLighting({scene,renderer,camera,onError:error});lighting.update(state);

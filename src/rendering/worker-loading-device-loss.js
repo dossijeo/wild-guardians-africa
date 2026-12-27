@@ -105,6 +105,7 @@ export function observeLoadingDeviceLoss(device,{isClosed=()=>false,onError,diag
     const {size,visibleReady,progress}=diagnostics();
     detail=` [garden reason=${info?.reason||'unknown'} size=${size||'before-frame'} visible=${visibleReady}]`;
     if(progress)detail+=gardenLossProgress(progress);
+    if(Number.isFinite(progress?.lostAt))detail+=' [gardenLostAt='+progress.lostAt+']';
     const adapter=device.adapterInfo;
     if(adapter)detail+=` [adapter=${adapter.vendor||'unknown'}/${adapter.architecture||'unknown'} fallback=${adapter.isFallbackAdapter??'unknown'}]`;
    }catch{}

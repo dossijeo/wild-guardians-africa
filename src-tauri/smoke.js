@@ -7,6 +7,24 @@
   // original budget; always retain observed loading time independently.
   const worldTimeoutMs = window.__desktopSmokeWorldTimeoutMs === 420000 ? 420000 : 90000;
   report.checks.loadingBudget = {worldTimeoutMs, policy: worldTimeoutMs === 420000 ? 'ci-functional' : 'local-smoke'};
+  // This device already belongs to the menu and stays with the loading
+  // overlay. Correlate callbacks across realms without acquiring a device.
+  const uiDevices = [];
+  window.__desktopSmokeWatchUI = (device, owner) => {
+    try {
+      if (uiDevices.length >= 8 || !device?.lost?.then) return;
+      const at = () => Math.round(performance.timeOrigin + performance.now());
+      const entry = {owner, generation: uiDevices.length + 1, observedAt: at()};
+      uiDevices.push(entry);
+      report.checks.uiDevices = uiDevices;
+      const lost = info => {
+        entry.lostAt = at();
+        entry.reason = info?.reason === 'destroyed' ? 'destroyed' : 'unknown';
+      };
+      device.lost.then(lost, lost);
+      return () => { entry.disposeAt ??= at(); };
+    } catch { /* Optional evidence cannot interrupt loading. */ }
+  };
   const consoleError = console.error;
   console.error = (...args) => {report.errors.push(args.map(String).join(' ')); consoleError.apply(console, args);};
   const fail = event => report.errors.push(event.message || String(event.reason));

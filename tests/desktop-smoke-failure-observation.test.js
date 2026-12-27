@@ -50,7 +50,7 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-async function failedPreflight({query, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, readAsset, failure='Original preflight failure'} = {}) {
+async function failedPreflight({query, watch, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, readAsset, failure='Original preflight failure'} = {}) {
   let report;
   const context = {
     window: {__desktopSmokeWorldTimeoutMs:worldTimeout,__desktopSmokeVisualCapture:visualRequested,__wildGuardiansLoadingVisualQa:visual,__TAURI_INTERNALS__: {invoke: async (command, args) => {
@@ -60,10 +60,11 @@ async function failedPreflight({query, focused = true, visualRequested=false, vi
     navigator: {userAgent: 'test', gpu}, isSecureContext: true, URL,
     console: {error() {}}, addEventListener() {},
     setTimeout: (callback,ms) => ms===3000 ? setImmediate(callback) : null,
-    clearTimeout: clearImmediate, performance: {now: () => 1234},
+    clearTimeout: clearImmediate, performance: {timeOrigin: 10000, now: () => 1234},
     document: {querySelector: query ?? (() => null), visibilityState: 'visible', hasFocus: () => focused},
     AbortController,
     fetch: async (url,options) => {
+      if(watch)await watch(context.window.__desktopSmokeWatchUI);
       if (readAsset && options?.signal) return readAsset(url,options.signal);
       throw Error(failure);
     }
@@ -71,6 +72,21 @@ async function failedPreflight({query, focused = true, visualRequested=false, vi
   await runInNewContext(source, context);
   return report;
 }
+
+test('desktop smoke correlates UI loss and cleanup without exposing browser messages',async()=>{
+ const report=await failedPreflight({watch:async trace=>{
+  const dispose=trace({lost:Promise.resolve({reason:'destroyed',message:'private'})},'menu');
+  await Promise.resolve();
+  dispose();
+  trace({lost:new Promise(()=>{})},'checkpoint');
+ }});
+ assert.deepEqual(JSON.parse(JSON.stringify(report.checks.uiDevices)),[
+  {owner:'menu',generation:1,observedAt:11234,lostAt:11234,reason:'destroyed',disposeAt:11234},
+  {owner:'checkpoint',generation:2,observedAt:11234}
+ ]);
+ assert.equal(report.ok,false);
+ assert.deepEqual(Array.from(report.errors),['Error: Original preflight failure']);
+});
 
 test('packaged sky failure probes only named local scripts and preserves the failure',async()=>{
  for(const parent of ['webgpu-world-worker-Ab12.js','worker-loading-diorama-render-D_3-.js','../other.js']){

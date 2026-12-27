@@ -33,14 +33,25 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
  const expiry=(record)=>workdayShieldCompletedStrike(record.resources.preparedWorkdayShield);
  const routes=[],strikes=[];
  // Resource proposals and the replacement's clock travel on separate ports.
- // Observe the last posted permit without adding a fence or a scheduling turn.
- let sent,preparing;
+ // Hold the real control port back for the last advance. Keep FIFO order
+ // within that port while the independent resource port can run ahead.
+ let sent,preparing,delayControl=false,delayed=false;
  function recoveryChannel(){
   const channel=new MessageChannel(),port=channel.port1,post=port.postMessage.bind(port);
+  let queue;
   port.postMessage=(message,...transfer)=>{
-   const result=post(message,...transfer);
    if(message.type==='IntentClock')sent=[message.clockSequence,message.committedThrough];
-   return result;
+   if(!queue&&delayControl&&message.type==='IntentClock'){
+    delayControl=false;delayed=true;queue=[];
+    const deliver=n=>setImmediate(()=>{
+     if(n)return deliver(n-1);
+     const pending=queue;queue=null;
+     for(const args of pending)post(...args);
+    });
+    deliver(8);
+   }
+   if(queue)queue.push([message,...transfer]);
+   else post(message,...transfer);
   };
   return channel;
  }
@@ -53,6 +64,7 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
    if(attached&&record.kind==='animal-crop-route'){
     const boundary=record.resources.worldBoundary;
     preparing={ticket:boundary.ticket,time:boundary.effectiveTime,...clocks()};
+    assert(preparing.applied[1]>=boundary.effectiveTime,'Draw must receive the permit before route preparation');
    }
    if(record.kind.startsWith('animal-crop-'))await rig.prepare(record.resources);
    else if(record.resources.nativeShieldCropStop||expiry(record)){
@@ -162,9 +174,11 @@ for(const cut of ['normal','before READY','after GO','after submit'])test(`Termi
   assert.equal(state.raid.animals[0].hitsRemaining,1);
   assert.equal(state.raid.animals[0].reservation,before.raid.animals[0].reservation);
   assert.deepEqual(state.ledger,before.ledger);
+  delayControl=attached;
   const following=await step(crossed.centerMotionPublication.remainingSeconds);
   assert(!following.events.some(event=>event.attackId==='attack-'+proof.attackId));
   await untilProduction(f,()=>routes.length===3);
+  if(attached)assert(delayed);
   const successor=routes[2].reference;
   for(const k of ['bodyId','targetId','x','z','yaw','phase'])assert.equal(successor[k],proof[k],k);
   assert(successor.endTime>successor.worldBoundary.effectiveTime);

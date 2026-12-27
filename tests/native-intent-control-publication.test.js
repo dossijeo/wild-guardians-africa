@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createAdvanceDrawClockBoundary} from '../src/simulation/advance-draw-clock-boundary.js';
 import {MessageChannel} from 'node:worker_threads';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
@@ -173,6 +174,48 @@ test('native causal clock publication retains its anchor for watermarks and rean
   callbacks.onClock({...record,clockSequence:6,committedThrough:11,rate:2,reanchor:true});
   const policy=await policyMessage;assert.equal(policy.anchorLogicalTime,11);assert.equal(policy.anchorAbsoluteMs,1500);
   assert.equal((await source.fenceGpu()).clockSequence,6);assert.equal(draw.status().clock.rate,2);
+ }finally{source.dispose();port2.close();}
+});
+
+test('resource preparation needs an acknowledged covering clock, not a future advance or a GPU fence',async()=>{
+ const {port1,port2}=new MessageChannel();let callbacks;
+ const record={protocolVersion:2,clockVersion:1,authorityEpoch:'native-owner/1',nativeSession:1,
+  clockSequence:1,intentSequence:9,committedThrough:10,paused:false,rate:1,reanchor:true};
+ const receipt={session:'clock',authorityEpoch:record.authorityEpoch,accepted:true};
+ const advanceDrawClock=createAdvanceDrawClockBoundary();
+ const source=createNativeIntentControlPublication({port:port1,session:'clock',advanceDrawClock,observe:observer=>{
+  callbacks=observer;
+  observer.onBaseline({type:'IntentBaseline',protocolVersion:2,authorityEpoch:record.authorityEpoch,
+   sequence:9,effectiveTime:10,routes:[],clock:record});return ()=>{};
+ }});
+ try{
+  port2.postMessage({...receipt,type:'intent-control-applied',sequence:9,clockSequence:1,
+   clockIntentSequence:9,clockCommittedThrough:10});
+  await source.ready;
+  advanceDrawClock.begin();
+  callbacks.onClock({...record,clockSequence:2,committedThrough:11});
+  callbacks.onClock({...record,clockSequence:3,committedThrough:12});
+  assert.equal(source.pendingClock(10),null);
+  assert.equal(source.pendingClock(13),null);
+  const controller=new AbortController();
+  const aborted=source.pendingClock(12,controller.signal);
+  controller.abort();
+  await assert.rejects(aborted,{name:'AbortError'});
+  const first=source.pendingClock(11);
+  let ran=false;
+  const second=source.pendingClock(12).then(()=>{ran=true;});
+  let held=true;
+  advanceDrawClock.clock(()=>{held=false;});
+  assert(held);
+  advanceDrawClock.release();
+  assert(!held);
+  port2.postMessage({...receipt,type:'intent-clock-applied',clockSequence:2,intentSequence:9,committedThrough:11});
+  await first;
+  assert.equal(ran,false);
+  assert.equal(source.status().pendingGpuFences,0);
+  assert.equal(source.pendingClock(11),null);
+  source.dispose();
+  await assert.rejects(second,/clock closed/);
  }finally{source.dispose();port2.close();}
 });
 

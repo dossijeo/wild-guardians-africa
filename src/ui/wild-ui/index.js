@@ -27,6 +27,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  try{storage=window.localStorage;}catch{}
  let viewer,background,totem,menu,view,items=[],frame=0,last=0,entered=0,dirty=true,suspended=false,pointer=null,musicOn=true;
  const journey=createJourney();
+ let markDispose;
  let needsLayout=true,alert='';
  function dismiss(){alert='';refresh();}
  const input=controls({change:()=>{dirty=true;},back:()=>alert?dismiss():menu.back()});
@@ -45,7 +46,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
  let disposed=false;
  function dispose(){
   if(disposed)return;
-  disposed=true;releaseMenu();ui.dispose();disposeWildRenderer(renderer);canvas.remove();
+  disposed=true;markDispose?.();releaseMenu();ui.dispose();disposeWildRenderer(renderer);canvas.remove();
  }
  function picture(src){
   if(images.has(src)||pending.has(src))return;
@@ -170,6 +171,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   signal.throwIfAborted();
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  markDispose=window.__desktopSmokeWatchUI?.(renderer.backend.device,'menu');
   installWebGpuTextureBindingInitialization(renderer);
   renderer.shadowMap.enabled=true;
   signal.throwIfAborted();
@@ -202,6 +204,8 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
   canvas.focus({preventScroll:true});
   if(data.music){music.src=assetUrl(data.music);audio();}
   return {dispose,cinema:WildCinema,alert(message){alert=message;refresh('dismiss-error');},newGame(){menu.open('new');},loading(options){
+   // WebView2 can install the smoke observer after renderer.init().
+   markDispose??=window.__desktopSmokeWatchUI?.(renderer.backend.device,'menu');
    releaseMenu();
    return loadingStrip({canvas,renderer,ui,dispose},options);
   }};
@@ -213,10 +217,12 @@ export async function createLoadingView(){
  const canvas=document.createElement('canvas'),renderer=new WebGPURenderer({canvas,antialias:false,alpha:true});
  const ui=createWildRenderer();
  canvas.tabIndex=0;
- const dispose=()=>{ui.dispose();disposeWildRenderer(renderer);canvas.remove();};
+ let markDispose;
+ const dispose=()=>{markDispose?.();ui.dispose();disposeWildRenderer(renderer);canvas.remove();};
  try{
   await renderer.init();
   if(!renderer.backend.isWebGPUBackend)throw Error('WebGPU unavailable');
+  markDispose=window.__desktopSmokeWatchUI?.(renderer.backend.device,'checkpoint');
   installWebGpuTextureBindingInitialization(renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   return {dispose,cinema:WildCinema,loading:options=>loadingStrip({canvas,renderer,ui,dispose},options)};

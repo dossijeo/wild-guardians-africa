@@ -105,7 +105,18 @@ export function createNativeIntentControlCohort({observe,onError=()=>{},publicat
         return receipt;
       }finally{if(boundary===tx)boundary=null;}
     }
-    const api={attach,status,waitForTerminalDraw,fenceGpu,waitForMutationOpportunity,quiesceGpuForMutation,releaseGpuAfterMutation,ownsGpuConsumer:consumer=>members.has(consumer),
+    function pendingClock(time,signal){
+      if(!Number.isFinite(time))return null;
+      const owner=current;
+      if(!owner||closed||pending||fault)return Promise.reject(Error('Native proposal clock unavailable'));
+      const wait=owner.pendingClock(time,signal);
+      return wait&&wait.then(()=>{
+        const state=owner.status();
+        if(current!==owner||closed||pending||fault||state.retiring||state.closed)
+          throw Error('Native proposal clock owner changed');
+      });
+    }
+    const api={attach,status,pendingClock,waitForTerminalDraw,fenceGpu,waitForMutationOpportunity,quiesceGpuForMutation,releaseGpuAfterMutation,ownsGpuConsumer:consumer=>members.has(consumer),
     connections:()=>({current:current?.status()??null,pending:pending?.status()??null,cohort:status()}),
     dispose(reason='disposed'){if(closed)return;closed=true;for(const member of members)member.dispose(reason);}};
   return api;
