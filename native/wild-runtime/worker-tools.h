@@ -45,19 +45,22 @@ inline constexpr Hold holds[] = {
 static_assert(std::size(holds) == std::size(fits));
 inline V unit(V v) { return v * (1.f / std::sqrt(dot(v, v))); }
 inline V local(const float *h, V v) { return {dot(v, col(h)), dot(v, col(h + 4)), dot(v, col(h + 8))}; }
-inline bool pour(float *row, const float *rest, const Arm &arm, const Hold &g) {
+inline bool pour(float *row, const float *rest, const Arm &arm, const Hold &g, float t, float roll) {
     // Tilt around the top of the handle, then solve the two arm segments
-    // back from the wrist. The six can matrices are never rewritten.
+    // back from the wrist to one common elbow on the two rigid segments.
     auto upper = row + 14 * 16, lower = upper + 16, hand = lower + 16, fingers = hand + 16, h = row + 33 * 16;
     V s = point(upper, arm.shoulder), e = point(upper, arm.elbow), f = point(lower, arm.elbow);
     V a = e - s, b = point(lower, arm.wrist) - f;
     const V pivot{0, .233f, -.016f};
-    const float t = h[6] / .647f;
     float frame[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     twist(frame, pivot, {1, 0, 0}, -g.pitch * t);
     twist(frame, pivot, {0, 1, 0}, g.yaw * t);
+    if (roll != 0.f)
+        twist(frame, pivot, {0, 0, 1}, -roll * t);
     V w = point(h, point(frame, g.wrist));
-    V delta = w - s + e - f;
+    // The imported elbow estimates can differ by 42 mm. Keep the two
+    // segment lengths and discard that offset when closing the chain.
+    V delta = w - s;
     float length = std::sqrt(dot(delta, delta));
     if (!(length > .01f))
         return false;
@@ -373,9 +376,48 @@ inline bool waterElbow(std::string_view model, const ActorPackage &asset, ActorU
         const auto &hold = watering::holds[fit - std::begin(fits)];
         std::array<float, stride> rest;
         std::memcpy(rest.data(), slice.data, sizeof rest);
-        for (unsigned k = 0; k < 104; ++k)
-            if (!watering::pour(storage.data() + k * stride, rest.data(), arm, hold))
+        // Clearance, pickup depth and angle around the spout in grip::fits order.
+        struct Carry { float side, drop, yaw; };
+        static constexpr Carry carry[] = {{.068f, .150f, .410f}, {.124f, .128f, .408f},
+                                          {.096f, .150f, .246f}, {.039f, .150f, .114f}};
+        static_assert(std::size(carry) == std::size(fits));
+        const auto &path = carry[fit - std::begin(fits)];
+        const bool older = model == "olderMale" || model == "olderFemale";
+        auto high = hold;
+        if (older) {
+            high.pitch -= .30f;
+            high.yaw -= model == "olderMale" ? .62f : .35f;
+            high.pole = {-.70f, model == "olderMale" ? -1.f : -.44f, -1.80f};
+        } else {
+            high.yaw += model == "youngMale" ? .25f : -.35f;
+        }
+        for (unsigned k = 0; k < 104; ++k) {
+            float *row = storage.data() + k * stride;
+            const float tilt = row[33 * 16 + 6] / .647f;
+            const float step = std::min(float(k), std::max(0.f, 102.f - k) * (16.f / 12.f));
+            const float v = std::min(step / 16.f, 1.f);
+            const float arc = path.yaw * v * v * (3.f - 2.f * v);
+            // Turn all six parts together around the nozzle. Pickup and return
+            // bracket the calibrated pour. Keys 16 through 90 preserve the outlet path.
+            const V nozzle = col(row + 30 * 16 + 12);
+            const float u = std::clamp((16.f - step) / 13.f, 0.f, 1.f);
+            const float weight = u * u * (3.f - 2.f * u);
+            const V offset = V{.34f * std::sin(arc) - path.side, -path.drop, .025f} * weight;
+            for (unsigned j = 28; j < 34; ++j) {
+                float *part = row + 16 * j;
+                twist(part, nozzle, {0, 1, 0}, arc);
+                part[12] += offset.x;
+                part[13] += offset.y;
+                part[14] += offset.z;
+            }
+            auto reach = high;
+            const V low{-.20f, -1.f, -1.65f};
+            reach.pole = high.pole + (low - high.pole) * weight;
+            // The shorter reach keeps a fixed grasp as the forearm pours.
+            const float gripPhase = older ? 1.f : tilt;
+            if (!watering::pour(row, rest.data(), arm, reach, gripPhase, older ? -.48f : 0.f))
                 return false;
+        }
         if (!binding.prepare(asset, source, rest.data(), *fit, hold))
             return false;
         slice.data = reinterpret_cast<const uint8_t *>(storage.data());

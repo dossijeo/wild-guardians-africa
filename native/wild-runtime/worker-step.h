@@ -79,10 +79,25 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
                     poses.offset(*src, k + 1, nearestFrame(first)),
                     (u - knots[k]) / (knots[k + 1] - knots[k]), false, true};
         }
-        float t = (age - brake) * 4 / (duration - brake);
-        unsigned k = std::min(3u, unsigned(t));
-        return {k ? poses.returnOffset(k) : poses.rest,
-                k < 3 ? poses.returnOffset(k + 1) : nearestFrame(normal), t - k, true, true};
+        // Resolve the moving handoff through a fixed key. Return to the
+        // live pair before the six pieces appear, still sampling only two rows.
+        const auto key = nearestFrame(index(clip, cue.target));
+        const bool quick = a.model=="youngMale" || a.model=="youngFemale";
+        const float join = duration - (quick ? .036f : .024f);
+        if (age >= join) {
+            const float u = (age - join) / (duration - join);
+            const float anchor = float(clip.times[key]);
+            auto s = index(clip, anchor + (a.time - anchor) * u * (2 - u));
+            return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix, true, true};
+        }
+        const float u = (age - brake) / (join - brake);
+        const float split = quick ? (from == Step::walk ? .56f : .73f) : .74f;
+        if (u >= split)
+            return {poses.returnOffset(3), poses.offset(clip, 0, key), (u - split) / (1 - split), true, true};
+        const float t = u * 3 / split;
+        const unsigned k = std::min(2u, unsigned(t));
+        return {k ? poses.returnOffset(k) : poses.rest, poses.returnOffset(k + 1),
+                t - k, true, true};
     }
     const auto end = nearestFrame(index(clip, cue.target));
     const float settle = to == Step::harvest ? .12f : duration - .035f;

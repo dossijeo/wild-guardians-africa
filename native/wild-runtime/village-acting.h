@@ -121,7 +121,11 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         } else if ((from == Step::walk || from == Step::rest) && span > 0 && span <= .125f &&
                    a.time >= 0 && a.time <= .10f && !p.load.release &&
                    (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
-            a.step = {from, p.time, 0, span, 0};
+            // Lock one Water key for the handoff so the reach never chases
+            // a new nearest frame. The final segment uses the real clock.
+            const float rate = a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
+            const float end = a.time + rate * (stepDuration(from, Step::water) - span);
+            a.step = {from, p.time, std::max(0.f, end - .082f), span, 0};
         }
         return;
     }

@@ -1171,6 +1171,26 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                     check(count==(reaching?0:6),"Can appeared before contact or lost a piece");
                 }
             }
+            for (float initial : {.016f,.05f,.083f,.125f}) {
+                WorldActor prev=actor;
+                prev.step={};
+                prev.clip=from==Step::walk ? "walk" : "idle";
+                WorldActor arriving=x;
+                arriving.step={};
+                arriving.time=.012f;
+                projectStep(arriving,prev,initial);
+                check(arriving.step.from==from,"Missing standalone can reach");
+                const float end=stepDuration(from,Step::water);
+                arriving.time+=(end-initial)*(model=="youngMale" || model=="youngFemale"?1.5f:1.f);
+                arriving.step.age=end-.000001f;
+                wild::actors::Sample early, onTime;
+                check(wild::actors::sample(data,arriving,early,&planting) && early.skeletonOnly,
+                      "Can visible before handoff");
+                arriving.step.age=end;
+                check(wild::actors::sample(data,arriving,onTime,&planting) && !onTime.skeletonOnly &&
+                      early.lowerA==onTime.lowerA && early.lowerB==onTime.lowerB &&
+                      std::abs(early.fraction-onTime.fraction)<.0001f,"Can caught a moving hand");
+            }
             check(calls==allocation_test::calls,"Allocation during can approach");
             x.step.age=.03f;
             x.load.field=false;
@@ -1380,8 +1400,34 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         for(unsigned k=0;k<104;k++){
             const auto *a=withLeft[i].data+k*34*64;
             const auto *b=source.matrices.slices[i].data+k*34*64;
-            check(!std::memcmp(a,b,14*64) && !std::memcmp(a+18*64,b+18*64,16*64),
-                  "Water changed tool or body");
+            check(!std::memcmp(a,b,14*64) && !std::memcmp(a+18*64,b+18*64,10*64),
+                  "Water changed body outside the right arm");
+            // Only a rigid turn around the spout and pickup and release are allowed.
+            // Verify every column of every attachment independently of the solver.
+            float src[96], dst[96];
+            std::memcpy(src,a+28*64,sizeof src);
+            std::memcpy(dst,b+28*64,sizeof dst);
+            const auto outlet=grip::col(src+2*16+12);
+            const float arc=model=="olderFemale"?.408f:model=="youngFemale"?.246f:
+                            model=="olderMale"?.410f:.114f;
+            const float phase=std::min(float(k),std::max(0.f,102.f-float(k))*16.f/12.f);
+            const float u=std::min(1.f,phase/16.f), angle=arc*u*u*(3.f-2.f*u);
+            const float cs=std::cos(angle), sn=std::sin(angle);
+            const float side=model=="olderFemale"?.124f:model=="youngFemale"?.096f:
+                             model=="olderMale"?.068f:.039f;
+            const float t=std::clamp((phase-3.f)/13.f,0.f,1.f);
+            const auto shift=grip::V{.34f*sn-side,model=="olderFemale"?-.128f:-.15f,.025f}
+                             *(1.f-t*t*(3.f-2.f*t));
+            if(k>=16 && k<=90)check(!std::memcmp(src+44,dst+44,12),"Water nozzle missed contact path");
+            for(int j=0;j<96;j+=4){
+                auto v=grip::col(src+j);
+                const bool position=j%16==12;
+                if(position)v=v-outlet;
+                grip::V expected{cs*v.x+sn*v.z,v.y,cs*v.z-sn*v.x};
+                if(position)expected=expected+outlet+shift;
+                auto diff=expected-grip::col(dst+j);
+                check(grip::dot(diff,diff)<1.e-11f && src[j+3]==dst[j+3],"Water part drift");
+            }
             float joint[64];
             std::memcpy(joint,b+14*64,sizeof joint);
             const auto &fit=*std::find_if(std::begin(grip::fits),std::end(grip::fits),
@@ -1389,6 +1435,8 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
             const auto &r=fit.right;
             const auto seam=grip::point(joint+16,r.wrist)-grip::point(joint+32,r.wrist);
             check(grip::dot(seam,seam)<1.e-8f,"Water wrist split");
+            const auto elbow=grip::point(joint,r.elbow)-grip::point(joint+16,r.elbow);
+            check(grip::dot(elbow,elbow)<1.e-8f,"Water elbow split");
             check(grip::point(joint,r.elbow).y < grip::point(joint,r.shoulder).y,"Inverted water elbow");
             float trace=0;
             for(int col:{0,4,8})trace+=grip::dot(grip::col(joint+32+col),grip::col(joint+48+col));
