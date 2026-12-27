@@ -120,6 +120,27 @@ int main() {
         world.interpolatePublished(frame, 0);
         check(world.actors().size() == 1 && world.actors().front().x == 4 && frame.items.size() == 2,
               "Previous campaign leaked into first pose");
+        // A crop uphill should take less downward eye travel. Sample on
+        // the task axis, leaving flat ground and unavailable tiles unchanged.
+        auto cropEyes=[](float slope, const char *clip, float time) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after(1);
+            std::vector<WorldEffect> effects;
+            auto &w=after.front();
+            w.model="youngFemale"; w.id="worker-1"; w.clip=clip; w.time=time;
+            w.faceTraits=wild::acting::faceTraits(w.id);
+            w.y=2.025f; w.yaw=1.57079633f; w.scale=1; w.x=1; w.z=0;
+            scene.present(J::object(),1.,{false,false,false,true,1},{0,0,false},
+                          before,after,effects,[&](float x,float){return 2.f+slope*(x-1);});
+            return w.gazeY;
+        };
+        const float flat=cropEyes(0,"water",1.4f);
+        check(cropEyes(.2f,"water",1.4f)>flat+.08f && cropEyes(-.2f,"water",1.4f)<flat-.08f,
+              "Water eyes ignored crop elevation");
+        check(cropEyes(NAN,"water",1.4f)==flat && cropEyes(.01f,"water",1.4f)==flat,
+              "Missing or level ground changed focus");
+        check(std::abs(cropEyes(.2f,"plant",3.8f)-cropEyes(.2f,"water",0))<.001f,
+              "Crop elevation broke can handoff");
         auto grow = snapshot(1);
         grow["gesture"] = {{"kind","growth"},{"at",1.0},{"origin",nullptr},{"contact",{{"x",2},{"z",3},{"y",2}}}};
         grow["actors"] = J::array({J::array({"worker-1","youngFemale","idle",2,4,0,.3,0}),
@@ -136,6 +157,15 @@ int main() {
         grow["actors"][0][2]="water";
         sample(1.6);
         check(world.actors()[0].lift==0 && world.actors()[1].lift==0,"Water must take priority");
+        check(world.actors()[0].load.field && world.actors()[0].gazeY<-.4f,
+              "Growth interrupted watering focus");
+        const auto carried=grow["actors"][2];
+        grow["actors"][2][2]="plant";
+        grow["actors"][2][6]=.28;
+        sample(1.64);
+        check(world.actors()[2].load.field && world.actors()[2].gazeY<-.4f,
+              "Growth interrupted furrow");
+        grow["actors"][2]=carried;
         grow["gesture"]["at"]=1.7;
         sample(1.7);sample(2.2);
         check(world.actors()[1].lift==0,"Repeated cast must not solicit another glance");
@@ -146,6 +176,7 @@ int main() {
         check(world.actors()[1].lift > 0, "Observer cooldown did not release");
         grow["raid"] = true;
         sample(6.6);
+        check(!world.actors()[0].load.field, "Raid did not preempt work");
         check(world.actors()[1].lift == 0, "Raid must preempt a glance before flight starts");
         grow["actors"][1][2] = "run";
         sample(6.7);

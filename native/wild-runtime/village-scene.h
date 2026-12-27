@@ -63,7 +63,9 @@ class VillageScene {
             if (!worker(row)) continue;
             row.blink = blinkAt(row.faceTraits, elapsed);
             if (bridge) projectWorkerTransition(row, before, span, !casting && (!h.paused || window.gap==0));
-            row.load.field = active && !h.raid && !casting && fieldTask(row);
+            // Only idle observers follow a cast. Keep the furrow, can reach
+            // and crop focus continuous for workers already on task.
+            row.load.field = active && !h.raid && fieldTask(row);
             expressWork(row, h.raid, active ? elapsed : -1.);
             if (emotions == j.end()) continue;
             const auto mood = emotions->find(row.id);
@@ -165,6 +167,16 @@ class VillageScene {
         size_t speaker = absent, listener = absent;
         for (size_t i = 0; i < after.size(); ++i) {
             auto &actor = after[i];
+            // Match the local +Z aim baked into the sow and pour poses.
+            // Fade with existing eye travel, including the handoff to Water.
+            if (actor.load.field && actor.gazeY < 0 && (actor.clip=="plant" || actor.clip=="water")) {
+                const float ground=heightAt(actor.x+.9f*std::sin(actor.yaw),actor.z+.9f*std::cos(actor.yaw));
+                const float rise=ground-(actor.y-.025f);
+                if (std::isfinite(rise) && std::abs(rise)>.025f) {
+                    const float slope=std::copysign(std::min(std::abs(rise)-.025f,.18f),rise);
+                    actor.gazeY=std::max(-1.f,actor.gazeY*(1.f-1.25f*slope));
+                }
+            }
             if (!worker(actor) || actor.clip != "idle")
                 continue;
             if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null()) {

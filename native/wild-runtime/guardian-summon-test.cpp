@@ -38,6 +38,15 @@ int main(int argc, char **argv) {
             check(calls == before && a.x == 1 && a.y == 8 && a.z == 2 && !a.castActing, "origin values");
             check(readGuardianSummon(g, 1000000000.125 + 2.2, height, false, a, e) && a.id.empty(), "expiry");
             check(readGuardianSummon(g, 1000000000.0, height, false, a, e) && a.id.empty(), "future");
+            // The actor and the effect share a float clock. At 7.5 s the
+            // double subtraction 9.7 - 7.5 is just short of the deadline.
+            for (double start : {0.,7.5,31.25,240.,1000000000.125}) {
+                g["at"]=start;
+                check(readGuardianSummon(g,start+2.199999,height,true,a,e) &&
+                      !a.id.empty() && a.time==e.age && e.age<e.duration,"early cast expiry");
+                check(readGuardianSummon(g,start+2.2,height,true,a,e) &&
+                      a.id.empty() && e.kind.empty(),"cast visible at deadline");
+            }
         }
         json ground = {
             {"at", 1}, {"kind", "shield"}, {"origin", nullptr}, {"contact", {{"x", 6}, {"y", 4}, {"z", 9}}}};

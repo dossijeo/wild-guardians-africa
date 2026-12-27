@@ -64,9 +64,10 @@ struct ShadowCasters {
     }
 
     template<class Emit>
-    void select(size_t count, const geometry::ShadowRegion &region, bool full, Emit emit) const {
+    void select(size_t count, const ShadowPass &pass, Emit emit) const {
+        if (pass.empty()) return;
         for (size_t j = 0; j < count; ++j)
-            if (full || region.overlaps(footprints[j])) emit(j);
+            if (pass.clear || pass.region.overlaps(footprints[j])) emit(j);
     }
 };
 struct Mesh : ShadowCasters {
@@ -127,12 +128,12 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
 }
 
 inline void casters(const std::vector<Mesh> &meshes, const Groups &groups,
-                    const geometry::ShadowRegion &pendingSun, bool full,
+                    const ShadowPass &pass,
                     std::vector<Instance> &all, std::vector<Batch> &draw) {
     for (size_t i = 0; i < groups.size(); ++i) {
         if (!staticCaster(meshes[i].name)) continue;
         const uint32_t first = uint32_t(all.size());
-        meshes[i].select(groups[i].size(), pendingSun, full, [&](size_t j) { all.push_back(groups[i][j]); });
+        meshes[i].select(groups[i].size(), pass, [&](size_t j) { all.push_back(groups[i][j]); });
         if (all.size() != first)
             draw.push_back({i, first, uint32_t(all.size()) - first});
     }

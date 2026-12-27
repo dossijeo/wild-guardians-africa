@@ -714,13 +714,11 @@ class PropPass {
         wgpuQueueWriteBuffer(queue_, sunCamera_, 0, sunVP, 64);
         return true;
     }
-    bool encodeSun(WGPURenderPassEncoder pass, const geometry::ShadowRegion &region) {
-        if (!device_ || !sunPipeline_ || !pass || region.empty())
+    bool encodeSun(WGPURenderPassEncoder pass, const render::ShadowPass &plan) {
+        if (!device_ || !sunPipeline_ || !pass || plan.empty())
             return false;
-        const bool full = render::wholeMap(region);
-        if (!full) {
-            wgpuRenderPassEncoderSetScissorRect(pass, region.left, region.top,
-                                                region.right - region.left, region.bottom - region.top);
+        if (!plan.clear) {
+            wgpuRenderPassEncoderSetScissorRect(pass, plan.region.left, plan.region.top, plan.width(), plan.height());
             wgpuRenderPassEncoderSetPipeline(pass, resetSun_);
             wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
         }
@@ -731,7 +729,7 @@ class PropPass {
             for (auto &m : page->meshes_) {
                 m.sunFirst = unsigned(sunIds_.size());
                 if (m.castsSun)
-                    m.casters.select(m.count, region, full, [&](size_t j) {
+                    m.casters.select(m.count, plan, [&](size_t j) {
                         sunIds_.push_back(m.first + uint32_t(j));
                     });
                 m.sunCount = unsigned(sunIds_.size()) - m.sunFirst;

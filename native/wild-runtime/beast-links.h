@@ -27,7 +27,7 @@ class BeastLinks {
         Clip clip{};
         float phase = 0;
         Inclination head{}, chest{};
-        float settle = 0, heading = 0, close = 0, lead = 0;
+        float settle = 0, heading = 0, close = 0, lead = 0, drag = 0;
     };
     struct Slot {
         uint64_t id = 0;
@@ -103,6 +103,7 @@ class BeastLinks {
         key.head = blend(s.from.head,s.last.head);
         key.chest = blend(s.from.chest,s.last.chest);
         key.lead = s.from.lead + w*(s.last.lead-s.from.lead);
+        key.drag = s.from.drag + w*(s.last.drag-s.from.drag);
         key.heading = s.last.heading + (1-w)*s.turn;
         s.from = key;
     }
@@ -168,9 +169,10 @@ class BeastLinks {
         if (travelling && prev == clip && !attack(clip)) {
             const double dt = now - s.at;
             const float arc = std::remainder(key.heading - s.last.heading, 6.2831853f);
-            if (dt == 0 && arc == 0)
+            if (dt == 0 && arc == 0) {
                 key.lead = s.last.lead;
-            else if (dt > 0 && std::abs(arc) < .48f && (arc || s.last.lead)) {
+                key.drag = s.last.drag;
+            } else if (dt > 0 && std::abs(arc) < .48f && (arc || s.last.lead)) {
                 constexpr float limit[]{0, .145f, .185f, .115f, .10f, .078f};
                 // Two animals taking the same bend can lead with different
                 // urgency. Keep the original bounds and release time.
@@ -184,6 +186,10 @@ class BeastLinks {
                 key.lead = s.last.lead + t * (target - s.last.lead);
                 if (!target && std::abs(key.lead) < .0004f)
                     key.lead = 0;
+                // The horns follow the neck through a second first-order
+                // response. Integrate both over the same display interval.
+                if (kind >= 4 && (target || key.lead))
+                    key.drag = (1.f-t)*(s.last.drag + float(dt/lag)*(s.last.lead-target));
             }
         }
         // Waiting without a route freezes Walking at key zero. A waiting
@@ -196,6 +202,22 @@ class BeastLinks {
                                 s.last.phase + (now - s.at) + .001 <
                                     animation::actionDuration(actor.model, "Walking")));
         const bool departing = paused && s.still < 0;
+        // A routed wait shares Walking with travel. Release just the
+        // displayed glance. A stationary departure already has a body link.
+        if (clip == Clip::walk && prev == clip && actor.stance == State::none &&
+            (previousStance == State::pause || travelling) && !departing && !s.span &&
+            (s.last.head.pitch || s.last.head.yaw || s.last.head.roll)) {
+            const double age = now - s.since;
+            const double window = kind >= 4 ? .22 : .18;
+            if (age < window) {
+                auto remaining = [window](double t) {
+                    const double u = std::clamp(1. - t / window, 0., 1.);
+                    return u*u*(3. - 2.*u);
+                };
+                const float f = float(remaining(age) / remaining(s.at - s.since));
+                key.head = {s.last.head.pitch*f, s.last.head.yaw*f, s.last.head.roll*f};
+            }
+        }
         const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
         const bool change = stopping || departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
         if (change) {
@@ -228,7 +250,8 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.lead ||
+        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.lead || key.drag ||
+               (actor.stance == State::none && (key.head.pitch || key.head.yaw || key.head.roll)) ||
                key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
     }
@@ -338,6 +361,10 @@ class BeastLinks {
             return false;
         if (!s.span && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
             std::copy_n(existing, count, joints.data());
+            const auto &h = s.last.head;
+            if (actor.stance == State::none && (h.pitch || h.yaw || h.roll) &&
+                !HeadChain(asset).apply(joints.data(), count, actor.yaw, h))
+                return false;
             return follow(asset, s, count, actor.yaw, 1.);
         }
         if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
@@ -450,19 +477,15 @@ class BeastLinks {
         const float lead = s.span ? s.from.lead + float(w) * (s.last.lead - s.from.lead) : s.last.lead;
         if (lead && !HeadChain(asset).apply(joints.data(), count, float(heading), {0, lead, -.18f * lead}))
             return false;
-        const auto &c = s.span ? s.from.chest : s.last.chest, &d = s.last.chest;
-        const float pitch = c.pitch + float(w) * (d.pitch - c.pitch);
-        const float yaw = c.yaw + float(w) * (d.yaw - c.yaw);
-        const float roll = c.roll + float(w) * (d.roll - c.roll);
-        if (pitch || yaw || roll) {
+        auto turn = [&](bool horns, float pitch, float yaw, float roll) {
             const auto &names = asset.jointNames;
-            const auto it = std::find(names.begin(), names.end(), "Spine1");
+            const auto it = std::find(names.begin(), names.end(), horns ? "Head" : "Spine1");
             if (it == names.end() || names.size() != count)
                 return false;
             const auto &rig = asset.rig;
             const int pivot = int(rig.joints()[it - names.begin()].node);
             // Derive the rotation centre from the displayed palette. This also works
-            // when only the chest moves and no clip has to be sampled again.
+            // when only the upper body moves and no clip has to be sampled again.
             const auto idx = size_t(it - names.begin());
             const auto &b = rig.joints()[idx].inverseBind.v;
             auto det = [](double a, double b, double c, double d, double e, double f, double g, double h,
@@ -479,6 +502,24 @@ class BeastLinks {
             double base[3]{};
             for (int i = 0; i < 3; i++)
                 base[i] = v0[i] * px + v0[i + 4] * py + v0[i + 8] * pz + v0[i + 12];
+            if (horns) {
+                // HeadChain has validated the single child. Keep both
+                // matrices rigid about the skull, without touching the feet.
+                const auto top = std::find(names.begin(), names.end(), "Head_top");
+                if (top == names.end()) return false;
+                const double c = std::cos(yaw), s = std::sin(yaw);
+                for (auto j : {idx, size_t(top-names.begin())}) {
+                    auto &m = joints[j].v;
+                    for (int k=0; k<16; k+=4) {
+                        const double x = k==12 ? base[0] : 0, z = k==12 ? base[2] : 0;
+                        const double dx = m[k]-x, dz = m[k+2]-z;
+                        m[k] = float(x + c*dx + s*dz);
+                        m[k+2] = float(z - s*dx + c*dz);
+                        if (!std::isfinite(m[k]) || !std::isfinite(m[k+2])) return false;
+                    }
+                }
+                return true;
+            }
             const double h = heading, ca = std::cos(h), sa = std::sin(h);
             const double cy = std::cos(h + yaw), sy = std::sin(h + yaw);
             const double cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
@@ -501,8 +542,18 @@ class BeastLinks {
                         return false;
                 }
             }
+            return true;
+        };
+        const float drag = s.span ? s.from.drag + float(w)*(s.last.drag-s.from.drag) : s.last.drag;
+        if (drag) {
+            if (!lead && !HeadChain(asset).ready()) return false;
+            if (!turn(true,0,std::clamp(.74f*drag,-.055f,.055f),0)) return false;
         }
-        return true;
+        const auto &c = s.span ? s.from.chest : s.last.chest, &d = s.last.chest;
+        const float pitch = c.pitch + float(w) * (d.pitch - c.pitch);
+        const float yaw = c.yaw + float(w) * (d.yaw - c.yaw);
+        const float roll = c.roll + float(w) * (d.roll - c.roll);
+        return !(pitch || yaw || roll) || turn(false,pitch,yaw,roll);
     }
 
   public:

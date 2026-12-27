@@ -987,7 +987,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     std::vector<Instance> sunInstances;
     sunInstances.reserve(size_t(totalInstances));
     std::vector<Batch> sunBatches;
-    wild::render::geometry_plan::casters(meshes, groups, {}, true, sunInstances, sunBatches);
+    wild::render::geometry_plan::casters(meshes, groups, wild::render::ShadowPass(wild::render::fullShadow),
+                                         sunInstances, sunBatches);
     waterCount = Uint32(waterData.size());
     biome = frame.biome;
     night = frame.night;
@@ -2537,16 +2538,14 @@ void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Bat
 
 bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     prepareSun(false);
-    if (pendingSun.empty()) {
+    const wild::render::ShadowPass plan(pendingSun);
+    if (plan.empty()) {
         sunDirty = false;
         return true;
     }
-    const SDL_Rect region{pendingSun.left, pendingSun.top, pendingSun.right - pendingSun.left,
-                          pendingSun.bottom - pendingSun.top};
-    const bool full = wild::render::wholeMap(pendingSun);
     std::vector<Instance> all;
     std::vector<Batch> draw;
-    wild::render::geometry_plan::casters(meshes, groups, pendingSun, full, all, draw);
+    wild::render::geometry_plan::casters(meshes, groups, plan, all, draw);
     if (!all.empty()) {
         void *mapped = SDL_MapGPUTransferBuffer(gpu, instanceTransfer, true);
         if (!mapped)
@@ -2564,14 +2563,15 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     SDL_GPUDepthStencilTargetInfo target{};
     target.texture = sunDepth;
     target.clear_depth = 1;
-    target.load_op = full ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+    target.load_op = plan.clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
     target.store_op = SDL_GPU_STOREOP_STORE;
     target.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     target.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, nullptr, 0, &target);
     if (!pass)
         return false;
-    if (!full) {
+    if (!plan.clear) {
+        const SDL_Rect region{plan.region.left, plan.region.top, plan.width(), plan.height()};
         SDL_SetGPUScissor(pass, &region);
         SDL_BindGPUGraphicsPipeline(pass, resetSun);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
@@ -2703,16 +2703,18 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    Matrix vp;
+    wild::render::visible_plan::Projection projection;
     wild::WorldScene scene{};
-    if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, w, h, scene, vp.x)) {
+    if (!projection.prepare(scene, cam, w, h, {unsigned(p.biome), p.waterSeed, p.bedLow, p.bedSpan,
+                                               p.night, elapsed, p.bounds, p.lamps, p.sunVP.x})) {
         error = "Invalid world view";
         return false;
     }
     V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
     auto &visible = p.visibleInstances;
     const wild::render::CropPulses pulses(p.defenseEffects);
-    const auto view = wild::render::selectionView(vp.x, eye.x, eye.y, eye.z, h);
+    const auto &view = projection.selection;
+    const auto &vp = projection.vp;
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
         p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,
         [](const WorldActor &actor, Instance &disk) { return wild::render::actorContact(actor, actor.y, disk); });
@@ -2769,8 +2771,6 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    wild::render::environment(scene, {unsigned(p.biome), p.waterSeed, p.bedLow, p.bedSpan, p.night,
-                                      elapsed, p.bounds, p.lamps, p.sunVP.x}, w, h);
     if (contacts > contactStart)
         wild::render::footprints(scene, &visible[contactStart], contacts - contactStart);
     struct Commands {

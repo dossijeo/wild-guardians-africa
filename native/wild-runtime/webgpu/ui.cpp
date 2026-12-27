@@ -151,13 +151,13 @@ struct Screen {
     bool prepareSun(bool full = true) {
         if (!placementReady || staged)
             return false;
-        const auto region = full ? wild::render::fullShadow : objects.pendingSun();
-        if (region.empty()) return true;
+        const wild::render::ShadowPass plan(full ? wild::render::fullShadow : objects.pendingSun());
+        if (plan.empty()) return true;
         if (propsReady && !objects.prepareSun(sunFragment, sun.x, skyVertex, resetSunFragment))
             return false;
-        shadowsReady = terrain.renderShadow([&](auto pass) {
-            return !propsReady || objects.encodeSun(pass, region);
-        }, wild::render::wholeMap(region));
+        shadowsReady = terrain.renderShadow(plan, [&](auto pass) {
+            return !propsReady || objects.encodeSun(pass, plan);
+        });
         if (shadowsReady) {
             objects.sunSubmitted();
             shadowPasses++;
@@ -403,7 +403,8 @@ struct Screen {
         return surface != nullptr;
     }
     bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n, wild::WorldScene *scene = nullptr,
-                const float *vp = nullptr, bool page = false) {
+                const wild::render::visible_plan::Projection *projection = nullptr, bool page = false) {
+        const float *vp = projection ? projection->vp.x : nullptr;
         if (!w || !h || w > 8192 || h > 8192)
             return false;
         if (w != width || h != height) {
@@ -432,8 +433,7 @@ struct Screen {
                          target, w, h, v, n,
                          [&](WGPUCommandEncoder encoder) {
                              if (!scene || !vp) return true;
-                             const auto *eye = scene->eyeNight;
-                             const auto view = wild::render::selectionView(vp, eye[0], eye[1], eye[2], h);
+                             const auto &view = projection->selection;
                              if (propsReady) {
                                  const wild::render::CropPulses pulses(actors.effects());
                                  for (const auto &r : resident) {
@@ -916,7 +916,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     const int sw = space.width, sh = space.height;
     wild::WorldScene scene{};
     scene.eyeNight[3] = wild::worldNight(time, day);
-    float vp[16];
+    wild::render::visible_plan::Projection projection;
     if (screen->terrainReady) {
         const auto *focus = screen->focus;
         auto &actors = screen->actors;
@@ -973,15 +973,15 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         if (screen->reveal.moving())
             cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;
-        if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
+        if (!projection.prepare(scene, cam, width, height,
+                {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],
+                 float(time), screen->bounds, screen->lamps, screen->shadowsReady ? screen->sun.x : nullptr}))
             return 0;
-        wild::render::environment(scene, {screen->biome, screen->waterSeed, screen->low, screen->span,
-            scene.eyeNight[3], float(time), screen->bounds, screen->lamps,
-            screen->shadowsReady ? screen->sun.x : nullptr}, width, height);
     } else if (!wild::setWorldView(scene, x, y, z, width, height))
         return 0;
+    const auto *world = screen->terrainReady ? &projection : nullptr;
     if (screen->reveal.moving())
-        return screen->submit(width, height, nullptr, 0, &scene, vp);
+        return screen->submit(width, height, nullptr, 0, &scene, world);
     auto &ui = screen->ui;
     ui.begin();
     auto &actions = screen->actors.actions;
@@ -995,8 +995,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     if (!tutorial.reading()) tutorial.draw(ui, sw, sh, money);
     space.apply(ui);
     screen->guideViewport = tutorial.reading() ? tutorial.draw(ui, width, height, money) : TutorialPanelRect{};
-    if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene,
-                        screen->terrainReady ? vp : nullptr)) return 0;
+    if (!screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, world)) return 0;
     screen->drawnWidth = width;
     screen->drawnHeight = height;
     return 1;

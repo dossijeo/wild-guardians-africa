@@ -1,7 +1,24 @@
 #pragma once
 #include "world-geometry-plan.h"
 #include "world-instances.h"
+#include "world-camera.h"
 namespace wild::render::visible_plan {
+// Draw and cull against the same camera and physical render target. In
+// particular SDL may rasterize above the logical display resolution.
+struct Projection {
+    sun::Matrix vp;
+    geometry::View selection;
+
+    bool prepare(WorldScene &scene, const WorldCamera &cam, unsigned width, unsigned height,
+                 const Environment &lighting) {
+        if (!worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance,
+                       width, height, scene, vp.x)) return false;
+        environment(scene, lighting, width, height);
+        selection = selectionView(vp.x, scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2], height);
+        return true;
+    }
+};
+
 struct Boundaries {
     size_t contactStart;
     uint32_t contacts;

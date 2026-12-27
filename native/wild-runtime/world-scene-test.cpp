@@ -1,5 +1,5 @@
 #include "world-instances.h"
-#include "world-geometry-plan.h"
+#include "world-visible-plan.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
@@ -58,6 +58,8 @@ void propPages() {
     check(!native.matches(chunks) && !native.assignChunks(chunks), "invalid prop scale");
 }
 void shadowPlan() {
+    using wild::render::ShadowPass;
+    using wild::render::fullShadow;
     using namespace wild::render::geometry_plan;
     wild::sun::Matrix matrix{};
     matrix.x[0] = matrix.x[5] = 2.f / wild::render::shadowResolution;
@@ -143,16 +145,39 @@ void shadowPlan() {
     crop.name = "crop:maiz:1";
     Groups groups(2);
     for (auto &g : groups) g.push_back({0,0,0,1,0,1,1,0});
-    for (bool full : {false,true}) {
+    const ShadowPass empty({}), all(fullShadow), local({4,4,10,10});
+    check(empty.empty() && !empty.clear && all.clear && !all.empty() && !local.clear &&
+          local.width() == 6 && local.height() == 6, "sun pass damage");
+    for (const auto &plan : {empty, ShadowPass({7,7,10,10})}) {
         std::vector<Instance> instances;
         std::vector<Batch> batches;
-        casters({tree,crop}, groups, {4,4,10,10}, full, instances, batches);
+        casters({tree,crop}, groups, plan, instances, batches);
+        check(instances.empty() && batches.empty(), "empty and disjoint regions");
+    }
+    for (const auto &plan : {local,all}) {
+        std::vector<Instance> instances;
+        std::vector<Batch> batches;
+        casters({tree,crop}, groups, plan, instances, batches);
         check(instances.size() == 1 && batches.size() == 1 && batches[0].mesh == 0,
               "only static casters in both sun passes");
     }
 }
 void composition() {
     using namespace wild::render;
+    {
+        visible_plan::Projection projection;
+        wild::WorldScene view{};
+        float bounds[4]{}, lamps[48]{};
+        const Environment light{1, 2, 0, 1, .6f, 20, bounds, lamps, nullptr};
+        WorldCamera camera{};
+        check(!projection.prepare(view, camera, 0, 720, light), "invalid surface");
+        check(projection.prepare(view, camera, 1280, 720, light) &&
+              view.eyeNight[3] == .6f && view.visual[2] == 1280 && view.visual[3] == 720 &&
+              projection.selection.eyeScale[2] == view.eyeNight[2], "shared camera and lighting");
+        const auto scale = projection.selection.eyeScale[3];
+        check(scale > 0 && projection.prepare(view, camera, 2560, 1440, light) &&
+              near(projection.selection.eyeScale[3], scale * 2), "physical target controls error budget");
+    }
     Recording gpu;
     gpu.guide.model = "guardian";
     gpu.guide.clip = "Attack";

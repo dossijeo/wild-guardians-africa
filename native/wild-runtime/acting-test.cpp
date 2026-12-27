@@ -734,6 +734,24 @@ static void beasts(const fs::path& path) {
         check(out != draw.batch(), "no neck lead across pi");
         for (size_t i = 0; i < actors.size(); ++i) {
             const auto &names = bank.request(actors[i].model)->asset().jointNames;
+            // Compare yaw added by presentation, independent of the
+            // authored gait. Horns follow the neck through the first bend.
+            auto turn = [&](const char *name) {
+                auto it=std::find(names.begin(),names.end(),name);
+                check(it!=names.end(),"Missing bend joint");
+                const auto k=out->offset(i)+size_t(it-names.begin());
+                const auto &a=draw.batch()->data()[k].v, &b=out->data()[k].v;
+                double cross=0,dot=0;
+                for (int axis=0;axis<12;axis+=4) {
+                    cross+=a[axis+2]*b[axis]-a[axis]*b[axis+2];
+                    dot+=a[axis]*b[axis]+a[axis+2]*b[axis+2];
+                }
+                return std::atan2(cross,dot);
+            };
+            if (actors[i].model=="buffalo" || actors[i].model=="rhino") {
+                const double neck=turn("Neck"), head=turn("Head");
+                check(head>0 && head<neck*.7,"Horns snapped ahead of the neck");
+            }
             for (size_t j = 0; j < out->count(i); ++j) {
                 const size_t k = out->offset(i) + j;
                 const bool neck = names[j] == "Neck" || names[j] == "Head" || names[j] == "Head_top";
@@ -749,6 +767,27 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // A waiting animal with a path still walks. Ending its glance must
+    // release the neck without restarting the underlying stride.
+    draw.clear(); links->clear();
+    for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=.2f;a.gaitSample=-1;}
+    for(int k=0;k<=10;++k)out=show(32.+.04*k);
+    std::memcpy(original.data(),out->data(),original.size()*64);
+    for(auto &a:actors)a.stance=State::none;
+    const auto releaseCalls=allocation_test::calls;
+    out=show(32.44);
+    for(size_t i=0;i<actors.size();++i){
+        const auto &names=bank.request(actors[i].model)->asset().jointNames;
+        for(size_t j=0;j<names.size();++j){
+            const auto k=out->offset(i)+j;
+            if(names[j]=="Neck" || names[j]=="Head" || names[j]=="Head_top"){
+                for(int n=0;n<16;++n)
+                    check(std::abs(original[k].v[n]-out->data()[k].v[n])<.0002f,"waiting glance cut");
+            } else check(!std::memcmp(out->data()+k,draw.batch()->data()+k,64),"glance changed stride");
+        }
+    }
+    for(int k=1;k<=6;++k)out=show(32.44+.04*k);
+    check(out==draw.batch() && releaseCalls==allocation_test::calls,"waiting glance release");
     // Same clip, clock, terrain and heading. Only identity differs.
     for (const auto &animal : actors) {
         std::vector<WorldActor> pair(2, animal);

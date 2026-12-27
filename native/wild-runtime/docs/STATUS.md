@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**257 · Proyección y sombras compartidas.** SDL_GPU y WebGPU preparan la cámara, la iluminación y el volumen de selección a partir de la misma proyección C++ y del tamaño físico del destino. La decisión de limpiar todo el mapa de sombras o redibujar una región procede de una sola copia de la zona modificada. La carga de profundidad, el recorte y la selección de objetos que proyectan sombra consumen esa decisión. Cada API conserva su envío de comandos y la confirmación de la actualización.
+
+Se suavizaron los giros del búfalo y el rinoceronte y el paso de la espera a la marcha. Las tareas agrícolas conservan la mirada durante las invocaciones y los ojos siguen el desnivel del cultivo. Los cuatro hechizos retiran al guardián y su efecto juntos al alcanzar 2,2 s en el reloj visual. La prueba dirigida recuperó la imagen sin hechizo en ese límite. Se tomaron 167 vistas D3D12 con raíces fijas en los giros y alturas de consulta simuladas en la prueba de mirada. Algunas tomas oblicuas recortan la parte superior del rinoceronte.
+
+Windows superó 21 pruebas y 431 comprobaciones de recursos. Las 36 vistas de referencia de D3D12 y las 37 de WebGPU coincidieron con el lote anterior en sus respectivas plataformas. La órbita sin presentación pasó de 1,24 a 1,50 ms en p99. En la partida de noche a 5× y 1280 × 720, el p99 pasó de 38,99 a 38,70 ms y el máximo de 46,15 a 44,85 ms. Ninguno de los 599 intervalos de cada pasada superó 50 ms. Estas mediciones no establecen una tendencia.
+
+Edge superó las 82 pruebas JS y la campaña hasta el día 9 con reapertura en BC7 y RGBA. El paquete de producción completó dos sesiones con arranque y salto de apertura, tutorial, siembra, riego, guardado y continuación. La pasada verificó ocho pistas sincronizadas y ocho respuestas parciales.
+
 **256 · Vegetación en movimiento y controles de partida.** El plan de geometría C++ empaqueta los grupos de mallas y calcula los rangos activos según la distribución real de instancias. WebGPU reutiliza el plan de despacho de SDL3 y reserva una sola vez el espacio de índices y órdenes indirectas para todas las particiones posibles. Los grupos sin instancias se omiten. Se mantienen los shaders HLSL y los búferes residentes del terreno.
 
 En Edge con GPU NVIDIA Turing y BC7, la suma de los dos búferes de vegetación medidos pasó de 534.528 a 400.936 bytes, un 25 % menos. Se mantuvieron los 64 dibujos indirectos de la toma y los tres recuentos de terreno. En 37 pares de capturas el 76 % inferior coincidió píxel a píxel al excluir la franja superior del HUD. La cifra de memoria corresponde solo a esos dos búferes. Sigue pendiente unificar la residencia de detalle cuando la web lea páginas a demanda.

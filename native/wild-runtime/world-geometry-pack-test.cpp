@@ -105,7 +105,7 @@ static void checkSunPlanContract() {
     check(pending.overlaps(footprint(old)) && pending.overlaps(footprint(moved)));
     std::vector<Instance> selected;
     std::vector<Batch> draws;
-    casters(meshes, groups, pending, false, selected, draws);
+    casters(meshes, groups, ShadowPass(pending), selected, draws);
     check(selected.size() == 2 && draws.size() == 2 && draws[0].mesh == 0 && draws[1].mesh == 1);
     check(selected[1].z == -100); // no camera is supplied to the shadow selection
     groups[0].clear();
@@ -114,7 +114,7 @@ static void checkSunPlanContract() {
     check(!pending.empty() && pending.overlaps(footprint(moved)) && meshes[0].previousCasters.empty());
     selected.clear();
     draws.clear();
-    casters(meshes, groups, pending, false, selected, draws);
+    casters(meshes, groups, ShadowPass(pending), selected, draws);
     for (const auto &d : draws)
         check(d.mesh != 0 && d.mesh != 2);
     pending = {};
@@ -125,7 +125,7 @@ static void checkSunPlanContract() {
     check(pending.empty());
     selected.clear();
     draws.clear();
-    casters(meshes, groups, {}, true, selected, draws);
+    casters(meshes, groups, ShadowPass(fullShadow), selected, draws);
     check(selected.size() == 1 && draws.size() == 1 && draws[0].mesh == 1 && selected[0].z == -100);
 }
 

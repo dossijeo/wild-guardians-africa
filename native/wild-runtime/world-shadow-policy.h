@@ -14,10 +14,18 @@ inline constexpr bool staticCaster(std::string_view mesh) noexcept {
 // A group shares its shadow draw, so its largest instance sets the cut.
 inline constexpr int shadowResolution = 2048;
 inline constexpr geometry::ShadowRegion fullShadow{0, 0, shadowResolution, shadowResolution};
-inline bool wholeMap(const geometry::ShadowRegion &region) {
-    return region.left == 0 && region.top == 0 && region.right == shadowResolution &&
-           region.bottom == shadowResolution;
-}
+// The depth load, scissor and caster set must describe the same damage.
+// Keep the snapshot independent of the pending region until submission.
+struct ShadowPass {
+    const geometry::ShadowRegion region;
+    const bool clear;
+    explicit ShadowPass(geometry::ShadowRegion damage)
+        : region(damage), clear(region.left == 0 && region.top == 0 &&
+                               region.right == shadowResolution && region.bottom == shadowResolution) {}
+    bool empty() const { return region.empty(); }
+    int width() const { return region.right - region.left; }
+    int height() const { return region.bottom - region.top; }
+};
 
 inline float shadowTolerance(const geometry::ShadowProjection &projection, float stretch) {
     return .65f / std::max(.0001f, projection.density * stretch);

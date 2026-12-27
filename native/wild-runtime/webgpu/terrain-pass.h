@@ -45,13 +45,14 @@ class TerrainPass {
     }
 
   public:
-    template <class Draw> bool renderShadow(Draw draw, bool clear = true) {
+    template <class Draw> bool renderShadow(const render::ShadowPass &plan, Draw draw) {
+        if (plan.empty()) return true;
         auto encoder = wgpuDeviceCreateCommandEncoder(device_, nullptr);
         if (!encoder)
             return false;
         WGPURenderPassDepthStencilAttachment depth{};
         depth.view = shadowView_;
-        depth.depthLoadOp = clear ? WGPULoadOp_Clear : WGPULoadOp_Load;
+        depth.depthLoadOp = plan.clear ? WGPULoadOp_Clear : WGPULoadOp_Load;
         depth.depthStoreOp = WGPUStoreOp_Store;
         depth.depthClearValue = 1.f;
         WGPURenderPassDescriptor desc{};
@@ -166,7 +167,7 @@ class TerrainPass {
         resources::uploadSquare(queue_, ground_, ground, width, ground);
         wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices.data(), static_cast<std::size_t>(vertexBytes));
         wgpuQueueWriteBuffer(queue_, indices_, 0, indices, static_cast<std::size_t>(indexBytes));
-        if (!renderShadow([](auto) { return true; })) {
+        if (!renderShadow(render::ShadowPass(render::fullShadow), [](auto) { return true; })) {
             release();
             return error("shadow clear failed");
         }
