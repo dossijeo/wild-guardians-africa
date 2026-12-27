@@ -2,7 +2,13 @@
 
 La migración incluye el juego completo. El tutorial y el sonido forman parte de la entrega jugable. La instrumentación y la cobertura de catálogo por sí solas no bastan.
 
-## Prioridad activa · retirada de Node y salida WebGPU
+## Prioridad activa · un solo renderizador
+
+Una característica gráfica se implementa una vez en C++ compartido. Para añadir un efecto con las capacidades disponibles, preparar sus datos en el código común, ubicarlo en el orden de composición y validar la misma escena en SDL_GPU y WebGPU. Solo se amplía el contrato de comandos si se necesita una capacidad gráfica nueva. Los adaptadores se encargan de la residencia, las transferencias, los recursos, los enlaces y el envío de comandos de su API. La campaña sigue avanzando sin esperar al dibujo.
+
+La referencia de imagen y rendimiento es SDL3 en Windows. Conservar HLSL como única fuente de shaders y generar los formatos de destino en la compilación. Comparar capturas, cadencia y memoria en la misma partida. Antes de ampliar las funciones web, revisar las diferencias restantes de preparación de geometría, vegetación y sombras, separando las decisiones artísticas de la disponibilidad de recursos.
+
+## Continuación · retirada de Node y salida WebGPU
 
 1. Compartir la autoridad de campaña entre anfitriones. Ejecutar el mismo guardado con y sin dibujo y exigir avance confirmado, recuperación, guardado y reanudación. En navegador usar un worker de módulo con C++/WASM. En escritorio conectar directamente el núcleo C++ con el estado de campaña y aislar las reglas que todavía precisan JavaScript. Retirar el proceso hijo solo tras validar las reglas y la persistencia sin él. Medir memoria privada conjunta, picos y tiempo entre cuadros antes de eliminar el camino anterior.
 2. Compartir las descripciones públicas de SDL_GPU y las entradas HLSL. Mantener el dibujo de Windows sobre SDL3 y D3D12. En navegador traducir los descriptores a WebGPU en C++, reutilizar WGSL generado y validar estado, texturas, poses e iluminación sobre el mismo contenido. Comprobar el flujo integrado en la [distribución web jugable](../webgpu/README.md), desde el selector y la apertura hasta la reanudación. Mantener la cobertura de acciones nocturnas y Despertar con guardado y reanudación en el HUD de una partida avanzada. Conservar la estética de SDL3.

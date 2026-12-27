@@ -1,4 +1,6 @@
 #pragma once
+#include "world-sun.h"
+#include <limits>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -31,6 +33,36 @@ inline void groundUV(GroundVertex &vertex, unsigned biome) {
     vertex.u = (.8f * vertex.x + .6f * vertex.z) * tiling[biome];
     vertex.v = (-.6f * vertex.x + .8f * vertex.z) * tiling[biome];
 }
+inline GroundVertex waterVertex(float x, float y, float z) {
+    return {x, y, z, 0, 1, 0, x / 12, z / 12, 1, 1, 1};
+}
+
+// The source owns the input grids. Each backend can choose its index storage
+// without changing normals, UVs, world bounds or the sun projection.
+struct GroundExtent {
+    static constexpr float farthest = std::numeric_limits<float>::max();
+    float bounds[4]{farthest, farthest, -farthest, -farthest};
+    float minY = farthest, maxY = -farthest;
+
+    template<class Observe>
+    void append(std::vector<GroundVertex> &vertices, unsigned biome, int cx, int cz,
+                const float *heights, const float *colors, Observe observe) {
+        for (int row = 0; row < 49; ++row)
+            for (int col = 0; col < 49; ++col) {
+                auto v = groundVertex(cx, cz, col, row, heights, colors);
+                groundUV(v, biome);
+                minY = std::min(minY, v.y);
+                maxY = std::max(maxY, v.y);
+                observe(v);
+                vertices.push_back(v);
+            }
+        bounds[0] = std::min(bounds[0], float(cx * 48 - 24));
+        bounds[1] = std::min(bounds[1], float(cz * 48 - 24));
+        bounds[2] = std::max(bounds[2], float(cx * 48 + 24));
+        bounds[3] = std::max(bounds[3], float(cz * 48 + 24));
+    }
+    sun::Matrix sunProjection() const { return sun::sunMatrix(bounds, minY - 15, maxY + 100); }
+};
 inline void groundIndices(std::vector<uint32_t> &topology, uint32_t base) {
     for (uint32_t z = 0; z < 48; ++z)
         for (uint32_t x = 0; x < 48; ++x) {

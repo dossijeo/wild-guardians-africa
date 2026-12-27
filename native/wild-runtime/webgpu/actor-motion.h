@@ -3,7 +3,7 @@
 #include <cstring>
 #include "actor-view.h"
 #include "motion-bank.h"
-#include "../beast-links.h"
+#include "../animal-presentation.h"
 #include "../motion/campaign-exit-queue.h"
 
 namespace wild::webgpu {
@@ -100,13 +100,13 @@ class ActorMotion {
             float heightAt(float x, float z) const { return read(x, z); }
         };
         const Surface surface{height};
-        const auto priorExits = draw_->exits.draws;
-        if (!draw_->prepare(bank_, surface, view.actors, view.hits, elapsed_)) {
+        const auto sampled = wild::render::sampleAnimals(*draw_, *links_, bank_, surface, view.actors,
+                                                         view.hits, elapsed_, animate);
+        if (!sampled.complete) {
             links_->clear();
             return false;
         }
-        display_ = links_->present(bank_, surface, view.actors, draw_->batch(), view.hits, nullptr, 0,
-                                   elapsed_, animate && priorExits == draw_->exits.draws);
+        display_ = sampled.display;
         return true;
     }
     // Borrow one row at a time. Never modify the actor publication, which may

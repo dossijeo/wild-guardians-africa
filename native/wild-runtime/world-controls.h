@@ -5,6 +5,7 @@
 #include "world-frame.h"
 #include "hud-player.h"
 #include "world-camera-motion.h"
+#include "world-guide.h"
 #include "world-ground-pick.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -132,35 +133,15 @@ class WorldControls {
     float pointX = 0, pointZ = 0;
     int crop = 0;
     std::array<int, 4> crew{};
-    struct GuideScreenPoint {
-        float x = 0, y = 0;
-    };
+    using GuideScreenPoint = wild::render::GuideScreenPoint;
     // The selected tool is local. Only the authority can supply a placement target.
     std::string guideTool() const { return tool == 1 ? "center" : tool == 2 ? "plant" : ""; }
     // Pass exactly the camera sent to the renderer, including intro zoom/pitch.
     // The host must also suppress this while its own campaign card is open.
     std::optional<GuideScreenPoint> guideProjection(float x, float z, const WorldCamera &cam) const {
-        if (!world || guideTool().empty() || modal() || width <= 0 || height <= 0 || !std::isfinite(x) ||
-            !std::isfinite(z) || !std::isfinite(cam.x) || !std::isfinite(cam.y) || !std::isfinite(cam.z) ||
-            !std::isfinite(cam.yaw) || !std::isfinite(cam.pitch) || !std::isfinite(cam.distance))
-            return std::nullopt;
-        const float y = world->heightAt(x, z);
-        if (!std::isfinite(y))
-            return std::nullopt;
-        const float pitch = std::clamp(cam.pitch, .08f, 1.48f), dist = std::clamp(cam.distance, 2.f, 300.f);
-        const float sy = std::sin(cam.yaw), cy = std::cos(cam.yaw), sp = std::sin(pitch),
-                    cp = std::cos(pitch);
-        const float ex = cam.x + dist * sy * cp, ey = cam.y + dist * sp, ez = cam.z + dist * cy * cp;
-        const float dx = x - ex, dy = y - ey, dz = z - ez;
-        const float depth = dx * (-sy * cp) + dy * (-sp) + dz * (-cy * cp);
-        if (!std::isfinite(depth) || depth <= .1f || depth > 450.f)
-            return std::nullopt;
-        const float k = std::tan(20.f * pi / 180.f), aspect = float(width) / height;
-        const float px = (.5f + (dx * cy - dz * sy) / (depth * k * aspect) * .5f) * width;
-        const float py = (.5f - (dx * (-sy * sp) + dy * cp + dz * (-cy * sp)) / (depth * k) * .5f) * height;
-        if (!std::isfinite(px) || !std::isfinite(py) || px < 0 || py < 0 || px >= width || py >= height)
-            return std::nullopt;
-        return GuideScreenPoint{px, py};
+        if (!world || guideTool().empty() || modal() || !std::isfinite(x) || !std::isfinite(z))
+            return {};
+        return wild::render::projectGuide(x, world->heightAt(x, z), z, cam, width, height);
     }
     // Both presenters use the current camera and the same eligible targets for aiming and picking.
     template <class Height> void appendPreview(std::vector<WorldEffect> &out, Height heightAt) const {
@@ -585,11 +566,9 @@ class WorldControls {
             return;
         dt = std::min(dt, .1f);
         if (traveling) {
-            travelAge = std::min(.6f, travelAge + dt);
-            float t = travelAge / .6f, e = t * t * (3 - 2 * t);
-            camera.x = travelX + (travelDestX - travelX) * e;
-            camera.z = travelZ + (travelDestZ - travelZ) * e;
-            if (travelAge >= .6f)
+            travelAge = std::min(wild::render::focusDuration, travelAge + dt);
+            wild::render::focusCamera(camera, travelX, travelZ, travelDestX, travelDestZ, travelAge);
+            if (travelAge >= wild::render::focusDuration)
                 traveling = false;
         }
         float step = dt * camera.distance * .55f;

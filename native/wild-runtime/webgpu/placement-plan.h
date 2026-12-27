@@ -1,6 +1,6 @@
 #pragma once
 #include "../world-placement-json.h"
-#include "../world-sun.h"
+#include "../world-instances.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -39,35 +39,6 @@ class PlacementPlan {
         }
         std::sort(pages.begin(), pages.end(), [](const auto &a, const auto &b) { return a.id < b.id; });
     }
-    struct Cursor {
-        std::size_t page = 0, offset = 0;
-    };
-    static bool nextStructure(const PlacementPlan &plan, Cursor &cursor, unsigned &id,
-                              const float *&row) noexcept {
-        while (cursor.page < plan.pages.size()) {
-            const auto &p = plan.pages[cursor.page];
-            if (p.instances.size() % 8)
-                return false;
-            while (cursor.offset + 8 <= p.instances.size()) {
-                const auto at = cursor.offset;
-                cursor.offset += 8;
-                const float index = p.instances[at + 6];
-                if (!std::isfinite(index) || index < 0 || std::floor(index) != index ||
-                    index >= float(p.names.size()))
-                    return false;
-                if (p.names[static_cast<std::size_t>(index)].rfind("crop:", 0) == 0)
-                    continue;
-                id = p.id;
-                row = p.instances.data() + at;
-                return true;
-            }
-            ++cursor.page;
-            cursor.offset = 0;
-        }
-        row = nullptr;
-        return true;
-    }
-
   public:
     const std::vector<WorldItem> &items() const noexcept { return items_; }
     unsigned count = 0;
@@ -76,31 +47,29 @@ class PlacementPlan {
     template <class Height>
     bool build(const nlohmann::json &state, float focusX, float focusZ, Height heightAt) {
         count = 0;
-        std::fill_n(lamps, 48, 0.f);
         items_.clear();
         prepareCatalog();
         for (auto &p : pages)
             p.instances.clear();
         if (!wild::placeWorld(items_, state, true, focusX, focusZ, heightAt))
             return false;
-        int lamp = 0;
-        for (const auto &item : items_) {
+        if (!render::prepareItems(items_, lamps, [&](const std::string &mesh, const auto &item) {
             const auto entry = std::find_if(std::begin(catalog_), std::end(catalog_),
-                                            [&](const Entry &e) { return item.mesh == e.name; });
+                                            [&](const Entry &e) { return mesh == e.name; });
             if (entry == std::end(catalog_))
                 return false;
             auto p =
                 std::find_if(pages.begin(), pages.end(), [&](const auto &v) { return v.id == entry->id; });
             if (p == pages.end())
                 return false;
-            const auto slot = std::find(p->names.begin(), p->names.end(), item.mesh);
+            const auto slot = std::find(p->names.begin(), p->names.end(), mesh);
             if (slot == p->names.end())
                 return false;
             p->instances.insert(p->instances.end(),
                                 {item.x, item.y, item.z, item.scale, item.yaw, item.radius,
                                  float(slot - p->names.begin()), item.scaleX});
-            wild::sun::addEntrance(item, lamps, lamp);
-        }
+            return true;
+        })) return false;
         count = static_cast<unsigned>(items_.size());
         return true;
     }
@@ -113,17 +82,7 @@ class PlacementPlan {
         return true;
     }
     bool sameStructures(const PlacementPlan &other) const noexcept {
-        Cursor a{}, b{};
-        for (;;) {
-            unsigned ai = 0, bi = 0;
-            const float *ar = nullptr, *br = nullptr;
-            if (!nextStructure(*this, a, ai, ar) || !nextStructure(other, b, bi, br))
-                return false;
-            if (!ar || !br)
-                return ar == br;
-            if (ai != bi || !std::equal(ar, ar + 8, br))
-                return false;
-        }
+        return render::sameStructures(items_, other.items_);
     }
 };
 } // namespace wild::webgpu

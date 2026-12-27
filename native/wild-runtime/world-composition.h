@@ -1,0 +1,116 @@
+#pragma once
+#include "world-scene.h"
+#include "guardian-vortex.h"
+#include <algorithm>
+#include <cmath>
+
+namespace wild::render {
+// Inputs are borrowed for one frame. A missing sun map projects outside the
+// atlas while the sky is already drawable during progressive loading.
+struct Environment {
+    unsigned biome, seed;
+    float low, span, night, elapsed;
+    const float *bounds, *lamps, *sun;
+};
+inline void environment(WorldScene &s, const Environment &e, unsigned width, unsigned height) {
+    s.eyeNight[3] = e.night;
+    s.visual[0] = e.elapsed;
+    s.visual[1] = float(e.biome);
+    s.visual[2] = float(width);
+    s.visual[3] = float(height);
+    std::copy_n(e.bounds, 4, s.bounds);
+    if (e.sun)
+        std::copy_n(e.sun, 16, s.sunVP);
+    else {
+        std::fill_n(s.sunVP, 16, 0.f);
+        s.sunVP[12] = 4.f;
+        s.sunVP[15] = 1.f;
+    }
+    std::copy_n(e.lamps, 48, s.lamps);
+    if (e.night > 0 && e.night < 1) {
+        for (int i = 0; i < 48; i += 4) {
+            float *lamp = s.lamps + i;
+            const float threshold = .28f + .25f * std::sin(lamp[0]*.71f + lamp[2]*.43f);
+            const float u = std::clamp((e.night-threshold)/.38f, 0.f, 1.f);
+            lamp[3] *= u*u*(3-2*u);
+        }
+    }
+    setWaterField(s, e.seed, e.low, e.span);
+    setGroundFog(s, e.biome);
+}
+
+struct WorldInstance {
+    float x, y, z, scale, yaw, radius, scaleX, pad;
+};
+static_assert(sizeof(WorldInstance) == 32);
+inline void footprints(WorldScene &s, const WorldInstance *disks, size_t count) {
+    for (size_t i = 0; i < std::min<size_t>(count, 12); ++i) {
+        const auto &a = disks[i];
+        s.footprints[i][0] = a.x;
+        s.footprints[i][1] = a.z;
+        s.footprints[i][2] = a.radius;
+        s.footprints[i][3] = a.radius < .6f ? 1.52f : a.radius * 1.8f;
+    }
+}
+
+// Only indices are sorted. A camera change never moves palettes or rewrites
+// cached material uniforms. Ties keep publication order without a scratch sort.
+template<class Rows, class OnVisible>
+void visibleActors(const WorldScene &scene, const Rows &actors, std::vector<size_t> &order, OnVisible visit) {
+    order.clear();
+    auto distance = [&](size_t i) {
+        const auto &a = actors[i];
+        const float x = a.x - scene.eyeNight[0], y = a.y - scene.eyeNight[1], z = a.z - scene.eyeNight[2];
+        return x*x + y*y + z*z;
+    };
+    for (size_t i = 0; i < actors.size(); ++i) {
+        const auto &a = actors[i];
+        const float reach = std::max(3.f, 5 * a.scale);
+        const float front = (a.x - scene.eyeNight[0]) * scene.viewForward[0] +
+                            (a.y - scene.eyeNight[1]) * scene.viewForward[1] +
+                            (a.z - scene.eyeNight[2]) * scene.viewForward[2];
+        if (front < -reach || distance(i) > (225 + reach) * (225 + reach)) continue;
+        order.push_back(i);
+        visit(a);
+    }
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const auto x = distance(a), y = distance(b);
+        return x == y ? a < b : x > y;
+    });
+}
+
+// Readiness describes resources, never simulation state. A backend implements
+// only commands. The ordering, visibility and lifetime of layers live here.
+struct Layers {
+    bool sky, terrain, props, water, effects;
+    const WorldActor *portrait;
+    float width, height, portraitWidth, portraitHeight;
+};
+template<class Commands>
+bool compose(Commands &gpu, const Layers &layers, const float *vp) {
+    if (!layers.sky) return true;
+    if (!gpu.sky()) return false;
+    if (!layers.terrain) return true;
+    if (!gpu.terrain() || !gpu.contacts() || (layers.props && !gpu.props()) || !gpu.actors())
+        return false;
+    // The transparent shore must preserve submerged geometry.
+    if (layers.water && !gpu.water()) return false;
+    if (layers.effects && !gpu.effects()) return false;
+    auto halo = [&](const WorldActor &actor, bool portrait) {
+        if (actor.model != "guardian" || (actor.clip != "Tutorial_Idle" && actor.time >= 2.2f))
+            return true;
+        const auto u = defense::guardianVortex(actor, vp, portrait,
+            portrait ? layers.portraitWidth : layers.width, portrait ? layers.portraitHeight : layers.height);
+        return gpu.vortex(u, portrait);
+    };
+    for (size_t i = 0; i < gpu.actorCount(); ++i)
+        if (const auto *a = gpu.actor(i); a && !halo(*a, false)) return false;
+    if (layers.portrait) {
+        gpu.beginPortrait();
+        const bool ok = gpu.portrait() && halo(*layers.portrait, true);
+        gpu.endPortrait();
+        return ok;
+    }
+    return true;
+}
+} // namespace wild::render

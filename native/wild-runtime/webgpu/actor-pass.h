@@ -3,9 +3,9 @@
 #include "../actor-assets.h"
 #include "../terrain-pipeline.h"
 #include "../actor-uniform.h"
-#include "../guardian-facial-pose.h"
+#include "../actor-composition.h"
 #include "../actor-pipeline.h"
-#include "../world-scene.h"
+#include "../world-composition.h"
 #include "pipeline.h"
 #include "pass-resources.h"
 #include <array>
@@ -16,14 +16,8 @@
 #include <string>
 #include <vector>
 namespace wild::webgpu {
-using ActorContact = std::array<float, 8>;
-struct ActorDraw {
-    unsigned model, mesh;
-    wild::actors::Pose pose;
-    wild::actors::Material material;
-    bool live = false;
-    const GuardianFacialPose *face = nullptr;
-};
+using ActorContact = wild::render::WorldInstance;
+using ActorDraw = wild::render::ActorDraw;
 class ActorPass {
     struct Image {
         WGPUTexture tex = nullptr;
@@ -41,7 +35,6 @@ class ActorPass {
             unsigned vo, io, vertices, indices, material, maxJoint;
         };
         std::vector<Mesh> meshes;
-        std::vector<int> alpha;
         ~Model() {
             for (auto &g : faceMaterials)
                 for (auto x : g)
@@ -462,7 +455,6 @@ class ActorPass {
                 for (int idx : {mat.albedo, mat.normal, mat.metallicRoughness})
                     if (idx < -1 || idx >= int(u.images.size()))
                         return false;
-                m->alpha.push_back(mat.alpha);
             }
             for (unsigned pipe = 0; pipe < 2; pipe++) {
                 WGPUBindGroupEntry e{};
@@ -544,8 +536,9 @@ class ActorPass {
             return false;
         }
     }
-    bool encode(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
-                const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts, bool changed,
+    bool uploadAndDrawContacts(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
+                const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts,
+                bool contactsChanged, bool changed,
                 const std::vector<float> &bones, size_t worldCount, size_t worldBones) {
         if (worldBones > bones.size() || worldBones % 4 || worldCount > draws.size() || !device_ || !pass ||
             !vp || draws.size() > 65536)
@@ -628,7 +621,7 @@ class ActorPass {
                                  used * stride);
             first += used;
         }
-        if (changed) {
+        if (contactsChanged) {
             if (contacts.size() > diskCapacity_) {
                 auto count = std::max(contacts.size(), diskCapacity_ * 2 + 16);
                 auto next = resources::buffer(device_, count * sizeof(ActorContact), WGPUBufferUsage_Vertex);
@@ -650,20 +643,23 @@ class ActorPass {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, disks_, 0, contacts.size() * sizeof(ActorContact));
             wgpuRenderPassEncoderDraw(pass, 6, contacts.size(), 0, 0);
         }
-        return drawRange(pass, draws, 0, worldCount);
+        return true;
     }
     // Both ranges share the uploaded resources of this command buffer.
     bool drawRange(WGPURenderPassEncoder pass, const std::vector<ActorDraw> &draws, size_t first,
-                   size_t end) {
+                   size_t end, const size_t *order = nullptr) {
         if (end > draws.size() || end > slots_.size() || first > end)
             return false;
         WGPURenderPipeline bound = nullptr;
-        for (unsigned blend = 0; blend < 2; blend++) {
-            for (size_t i = first; i < end; i++) {
+        for (auto layer : wild::render::materialOrder) {
+            const bool blend = layer == wild::render::MaterialPass::blended;
+            for (size_t j = first; j < end; ++j) {
+                const auto i = order ? order[j] : j;
+                if (i >= draws.size()) return false;
                 const auto &d = draws[i];
                 const auto &m = *models_[d.model];
                 const auto &mesh = m.meshes[d.mesh];
-                if ((m.alpha[mesh.material] == 2) != bool(blend))
+                if (d.blended != blend)
                     continue;
                 const bool facial = d.face != nullptr;
                 const auto next = facial ? facePipes_[blend] : pipes_[blend];

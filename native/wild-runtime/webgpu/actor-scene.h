@@ -1,5 +1,5 @@
 #pragma once
-#include "../guardian-emit.h"
+#include "../world-effects.h"
 #include "../guardian-facial-pose.h"
 #include "../actor-prepare.h"
 #include "../actor-sample.h"
@@ -33,7 +33,17 @@ class ActorScene {
     unsigned physical_ = 0, sampled_ = 0;
 #endif
     std::vector<ActorDraw> draws_;
+    // Mesh ranges stay in upload order. Only the slot indices vary with the camera.
+    struct Range {
+        float x, y, z, scale;
+        size_t source, first, end;
+        ActorContact disk;
+    };
+    std::vector<Range> ranges_;
+    std::vector<size_t> visible_, slots_;
     std::vector<ActorContact> contacts_;
+    bool contactsChanged_ = false;
+    std::vector<wild::render::ThreatMarker> markers_;
     // The WGP1 payload and the draw palette are owned by this surface.
     // Uploads may finish after another view arrives, so retain poses in the
     // actor list until they can be resolved against their resident skeletons.
@@ -50,80 +60,73 @@ class ActorScene {
     std::string voiceId_, language_;
     double played_ = -1;
     size_t worldCount_ = 0, worldBones_ = 0;
-    bool dirty_ = false, reduced_ = false, animalActing_ = false;
+    bool dirty_ = false, reduced_ = false;
+    void appendMeshes(unsigned id, const Model &m, const WorldActor &actor, const wild::actors::Sample &sample,
+                      Uint32 offset, bool portrait, const GuardianFaceFrame *speech = nullptr) {
+        const auto *face = id == guardianId ? &bank_ : nullptr;
+#ifdef WILD_WEB_PROBE
+        if (!showFace_ && !speech) face = nullptr;
+#endif
+        const wild::render::ActorSurface surface{m.lashSkin, m.lashLids, false, portrait, offset, face, speech};
+        wild::render::actorMeshes(m.package, actor, sample, surface, wild::render::MaterialPass::all,
+            [&](const ActorDraw &command) {
+                auto &draw = draws_.emplace_back(command);
+                draw.model = id;
+                if (draw.face) {
+                    auto &slot = (speech ? guideFaces_ : faces_)[draw.mesh];
+                    slot = *draw.face;
+                    draw.face = &slot;
+                }
+            });
+    }
     bool appendGuide(float seconds) {
         const auto &m = *models_[guardianId];
         if (!std::isfinite(seconds) || seconds < 0)
             return false;
-        guide_.time = seconds;
-        guide_.x = guide_.y = guide_.z = guide_.yaw = 0;
-        guide_.scale = 1;
-        guide_.bones.clear();
         std::optional<GuardianFaceFrame> face;
-        const auto *clip = wild::actors::actorClip(m.package, guide_.model, guide_.clip);
         std::optional<GuardianGestureSample> cue;
         if (speech_ && played_ >= 0) {
             cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, reduced_);
             face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, reduced_);
         }
-        if (!clip || !wild::guidePalette(guide_.bones, *clip, m.package.pointing.get(),
-                                        speech_ ? &speech_->rig : nullptr, cue ? &*cue : nullptr,
-                                        seconds, flight ? &*flight : nullptr))
+        if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
+                                        cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
             return false;
-        if (flight) {
-            const auto &f = *flight;
-            guide_.x = f.x;
-            guide_.y = f.y;
-            guide_.z = f.z;
-            guide_.yaw = f.yaw;
-            guide_.scale = f.scale;
-            guide_.time = f.time;
-        }
         bones_.insert(bones_.end(), guide_.bones.begin(), guide_.bones.end());
         wild::actors::Sample sample{};
         const auto &actor = guide_;
         if (!wild::actors::sample(m.package, actor, sample))
             return false;
-        for (size_t j = 0; j < m.package.meshes.size(); ++j) {
-            ActorDraw draw{};
-            draw.model = guardianId;
-            draw.mesh = unsigned(j);
-            draw.live = !actor.bones.empty();
-            if (face) {
-                guideFaces_[j] = guardianFacialPose(bank_, m.package.meshes[j].name, {}, &*face);
-                draw.face = &guideFaces_[j];
-            }
-            if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
-                                       draw.material, m.lashSkin, m.lashLids, false, !flight,
-                                       Uint32(worldBones_ / 4)))
-                draws_.push_back(draw);
-        }
+        appendMeshes(guardianId, m, actor, sample, Uint32(worldBones_ / 4), !flight, face ? &*face : nullptr);
         return draws_.size() > worldCount_;
     }
     WorldActor planting_;
     template <class Height> bool buildDraws(Height heightAt, const std::vector<WorldItem> &items) {
         draws_.clear();
-        contacts_.clear();
+        ranges_.clear();
+        markers_.clear();
         bones_.clear();
 #ifdef WILD_WEB_PROBE
         physical_ = sampled_ = 0;
 #endif
-        if (!motion_.prepare(view_, heightAt, animalActing_))
+        if (!motion_.prepare(view_, heightAt, view_.animateAnimals))
             return false;
         for (size_t i = 0; i < view_.actors.size(); ++i) {
             const auto &source = view_.actors[i];
             const int id = actorIndex(source.model);
             if (id < 0 || size_t(id) >= capacity)
                 return false;
-            if (!models_[id])
+            if (!models_[id]) {
+                if (isAnimal(id)) markers_.push_back({source.x, source.y, source.z});
                 continue;
+            }
             const auto *row = motion_.sample(i, source);
             // AnimalDraw can leave an actor pending (e.g. outside the
             // palette capacity). Never substitute an unsampled clip.
             if (!row)
                 continue;
             const auto &m = *models_[id];
-            if (row->clip == "plant" && row->load.field && row->time < wild::acting::SeedBed::end) {
+            if (wild::render::planting(*row)) {
                 // Keep the published row for the next transition. Reuse this copy for each draw.
                 planting_ = *row;
                 m.poses.project(planting_, items);
@@ -135,7 +138,7 @@ class ActorScene {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
                 return false;
             }
-            const bool live = actor.motionId || !actor.bones.empty();
+            const bool live = wild::render::livePose(actor);
             const auto offset = Uint32(bones_.size() / 4);
             if (live) {
                 if (sample.person || actor.yaw != 0 || actor.scale != 1)
@@ -149,27 +152,8 @@ class ActorScene {
                     bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
                 }
             }
-            auto cast = id == guardianId && actor.castActing
-                            ? wild::acting::castExpression(actor.clip, actor.time)
-                            : wild::acting::CastExpression{};
-#ifdef WILD_WEB_PROBE
-            if (!showFace_)
-                cast = {};
-#endif
             const auto start = draws_.size();
-            for (size_t j = 0; j < m.package.meshes.size(); ++j) {
-                ActorDraw draw{};
-                draw.model = unsigned(id);
-                draw.mesh = unsigned(j);
-                draw.live = live;
-                if (cast) {
-                    faces_[j] = guardianFacialPose(bank_, m.package.meshes[j].name, cast, nullptr);
-                    draw.face = &faces_[j];
-                }
-                if (wild::actors::uniforms(m.package, actor, sample, m.package.meshes[j], draw.pose,
-                                           draw.material, m.lashSkin, m.lashLids, false, false, offset))
-                    draws_.push_back(draw);
-            }
+            appendMeshes(unsigned(id), m, actor, sample, offset, false);
             if (live && draws_.size() == start)
                 return false;
 #ifdef WILD_WEB_PROBE
@@ -179,9 +163,10 @@ class ActorScene {
             // The solver origin can move above or below the ground. Keep
             // the contact disc on the surface, independent of the pose.
             const float contactY = live ? heightAt(actor.x, actor.z) + .025f : actor.y;
-            if (id != guardianId && draws_.size() > start && std::isfinite(contactY))
-                contacts_.push_back({actor.x, contactY, actor.z, 1, actor.yaw,
-                                     wild::actors::contactRadius(actor.model) * actor.scale, 1, 0});
+            ActorContact disk{};
+            wild::render::actorContact(actor, contactY, disk);
+            if (draws_.size() > start)
+                ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk});
         }
         return true;
     }
@@ -214,6 +199,11 @@ class ActorScene {
     }
     void played(double seconds) { played_ = std::isfinite(seconds) ? seconds : -1; }
     const WorldActor *portrait() const { return !flight && guiding() ? &guide_ : nullptr; }
+    size_t visibleCount() const { return visible_.size(); }
+    const WorldActor *visibleActor(size_t i) const {
+        const auto source = ranges_[visible_[i]].source;
+        return source == view_.actors.size() ? &guide_ : &view_.actors[source];
+    }
     bool drawPortrait(WGPURenderPassEncoder encoder) {
         return pass.drawRange(encoder, draws_, worldCount_, draws_.size());
     }
@@ -226,9 +216,9 @@ class ActorScene {
     const WorldActor *guardian() const {
         return summoned() && models_[guardianId] ? &view_.actors.back() : nullptr;
     }
-    void beams(std::vector<DefenseVertex> &vertices, float distance) const {
-        if (auto *actor = guardian())
-            appendGuardianBeams(vertices, *actor, models_[guardianId]->package, view_.effects, distance);
+    const auto &markers() const { return markers_; }
+    const ActorPackage *guardianAsset() const {
+        return models_[guardianId] ? &models_[guardianId]->package : nullptr;
     }
     int missing() const {
         if ((summoned() || tutorial.visible() || tutorial.goal) && !models_[guardianId])
@@ -257,9 +247,6 @@ class ActorScene {
         if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
         reduced_ = state.value("reducedMotion", false);
-        const auto hud = state.find("hud");
-        animalActing_ = !reduced_ && speed < 5 && hud != state.end() && hud->is_object() &&
-                        hud->value("raid", false);
         dirty_ = true;
         return true;
     }
@@ -317,8 +304,7 @@ class ActorScene {
         return true;
     }
     template <class Height>
-    bool encode(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp,
-                Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds) {
+    bool prepare(wild::WorldScene &scene, Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds) {
         if (dirty_) {
             if (!buildDraws(heightAt, items))
                 return false;
@@ -328,15 +314,42 @@ class ActorScene {
             draws_.resize(worldCount_);
             bones_.resize(worldBones_);
         }
+        if (!ranges_.empty() && ranges_.back().source == view_.actors.size()) ranges_.pop_back();
         if ((flight || showGuide) && models_[guardianId] && !appendGuide(seconds))
             return false;
-        if (!draws_.empty() &&
-            !pass.encode(encoder, scene, vp, draws_, contacts_, dirty_, bones_, worldCount_, worldBones_))
-            return false;
-        if (flying() && !pass.drawRange(encoder, draws_, worldCount_, draws_.size()))
-            return false;
-        dirty_ = false;
+        if (flying())
+            ranges_.push_back({guide_.x, guide_.y, guide_.z, guide_.scale, view_.actors.size(),
+                               worldCount_, draws_.size(), {}});
+        size_t disks = 0;
+        wild::render::visibleActors(scene, ranges_, visible_, [&](const Range &range) {
+            if (range.disk.radius <= 0) return;
+            if (disks == contacts_.size()) {
+                contacts_.push_back(range.disk);
+                contactsChanged_ = true;
+            } else if (std::memcmp(&contacts_[disks], &range.disk, sizeof(ActorContact))) {
+                contacts_[disks] = range.disk;
+                contactsChanged_ = true;
+            }
+            ++disks;
+        });
+        contacts_.resize(disks);
+        slots_.clear();
+        for (auto i : visible_)
+            for (auto j = ranges_[i].first; j < ranges_[i].end; ++j)
+                slots_.push_back(j);
+        wild::render::footprints(scene, contacts_.data(), contacts_.size());
         return true;
+    }
+    bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
+        if (!draws_.empty() &&
+            !pass.uploadAndDrawContacts(encoder, scene, vp, draws_, contacts_, contactsChanged_,
+                                        dirty_, bones_, worldCount_, worldBones_))
+            return false;
+        dirty_ = contactsChanged_ = false;
+        return true;
+    }
+    bool drawWorld(WGPURenderPassEncoder encoder) {
+        return pass.drawRange(encoder, draws_, 0, slots_.size(), slots_.data());
     }
 #ifdef WILD_WEB_PROBE
     void showFace(bool show) {

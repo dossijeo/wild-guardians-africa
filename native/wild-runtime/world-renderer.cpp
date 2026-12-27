@@ -11,17 +11,16 @@
 #include "motion/sample-rows.h"
 #include "motion/render-palette.h"
 #include "defense-effects.h"
-#include "guardian-emit.h"
-#include "guardian-vortex.h"
+#include "world-effects.h"
+#include "world-composition.h"
+#include "world-instances.h"
 #include "defense-pipeline.h"
 #include "actor-assets.h"
+#include "actor-catalog.h"
 #include "actor-prepare.h"
 #include "actor-sample.h"
 #include "actor-pipeline.h"
-#include "cast-expression.h"
-#ifdef WILD_GUARDIAN_FACE_BANK
-#include "guardian-facial-pose.h"
-#endif
+#include "actor-composition.h"
 #include "tutorial-guardian-gestures.h"
 #include "guide-palette.h"
 #include "upload-stager-sdl.h"
@@ -121,7 +120,6 @@ struct LoadReadScope {
 };
 using wild::sun::V3;
 using wild::sun::Matrix;
-using wild::sun::sunMatrix;
 using wild::sun::unit;
 using wild::sun::cross;
 using wild::sun::dot;
@@ -218,10 +216,7 @@ class UploadLayout {
     }
 };
 using wild::GroundVertex;
-struct Instance {
-    float x, y, z, scale, yaw, radius, scaleX, pad;
-};
-static_assert(sizeof(Instance) == 32);
+using Instance = wild::render::WorldInstance;
 struct Mesh {
     std::string name;
     Uint32 texture = 0, vcount = 0, icount = 0, voffset = 0, ioffset = 0;
@@ -242,9 +237,6 @@ struct ActorGpuImage {
     SDL_GPUTexture *srgb = nullptr, *linear = nullptr;
     Uint32 levels = 1;
 };
-bool beastModel(const std::string &model) {
-    return model == "warthog" || model == "lion" || model == "hyena" || model == "buffalo" || model == "rhino";
-}
 struct VoiceRig {
     GuardianGestureBank cues;
     GuardianVoicePose pose;
@@ -288,7 +280,8 @@ ActorGpu::~ActorGpu() {
 using wild::actors::actorClip;
 bool finite(float v) { return std::isfinite(v); }
 
-bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &terrain,
+bool appendChunkGeometry(const WorldChunk &chunk, wild::GroundExtent &extent, unsigned biome,
+                         std::vector<GroundVertex> &terrain,
                          std::vector<GroundVertex> &water) {
     if (chunk.heights.size() != 49 * 49 || chunk.colors.size() != 49 * 49 * 3 || chunk.water.size() % 9 ||
         chunk.water.size() > 3000000 || std::abs(double(chunk.cx)) > 1000000 ||
@@ -305,13 +298,11 @@ bool appendChunkGeometry(const WorldChunk &chunk, std::vector<GroundVertex> &ter
             return SDL_SetError("Agua no finita");
     if (terrain.size() + 49 * 49 > UINT32_MAX)
         return SDL_SetError("Terreno demasiado grande");
-    for (int z = 0; z < 49; z++)
-        for (int x = 0; x < 49; x++)
-            terrain.push_back(wild::groundVertex(chunk.cx, chunk.cz, x, z, chunk.heights.data(),
-                                                 chunk.colors.data()));
+    extent.append(terrain, biome, chunk.cx, chunk.cz, chunk.heights.data(), chunk.colors.data(),
+                  [](const auto &) {});
     for (size_t i = 0; i < chunk.water.size(); i += 3) {
         const float x = chunk.water[i], y = chunk.water[i + 1], z = chunk.water[i + 2];
-        water.push_back({x, y, z, 0, 1, 0, x / 12, z / 12, 1, 1, 1});
+        water.push_back(wild::waterVertex(x, y, z));
     }
     return true;
 }
@@ -391,7 +382,7 @@ struct PreparedGeometry {
     std::vector<uint32_t> indices;
     std::vector<wild::geometry::Meshlet> meshlets;
     Meadow meadow;
-    float bounds[4]{};
+    wild::GroundExtent extent;
     uint64_t fingerprint = 0;
 };
 
@@ -451,24 +442,13 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
     out.terrain.reserve(frame.chunks.size() * 49 * 49);
-    out.bounds[0] = out.bounds[1] = std::numeric_limits<float>::max();
-    out.bounds[2] = out.bounds[3] = -std::numeric_limits<float>::max();
     out.meadow.layout(frame);
     for (const auto &chunk : frame.chunks) {
         if (isCancelled())
             return SDL_SetError("Carga cancelada");
-        if (!appendChunkGeometry(chunk, out.terrain, out.water))
+        if (!appendChunkGeometry(chunk, out.extent, unsigned(frame.biome), out.terrain, out.water))
             return false;
         out.meadow.add(chunk, out.terrain.data() + out.terrain.size() - 49 * 49);
-        out.bounds[0] = std::min(out.bounds[0], float(chunk.cx) * 48 - 24);
-        out.bounds[1] = std::min(out.bounds[1], float(chunk.cz) * 48 - 24);
-        out.bounds[2] = std::max(out.bounds[2], float(chunk.cx) * 48 + 24);
-        out.bounds[3] = std::max(out.bounds[3], float(chunk.cz) * 48 + 24);
-    }
-    for (size_t i = 0; i < out.terrain.size(); ++i) {
-        if ((i & 4095) == 0 && isCancelled())
-            return SDL_SetError("Carga cancelada");
-        wild::groundUV(out.terrain[i], frame.biome);
     }
     // Chunks can stream independently. Lock their common edges, including
     // the outer rim, so neighbouring cuts cannot introduce a T-junction.
@@ -693,6 +673,7 @@ struct WorldRenderer::Impl {
     bool createWorldStep(const WorldCreateStep &);
     bool startWorldUpload();
     bool recordWorldFinal(SDL_GPUCommandBuffer *, const std::vector<Batch> &);
+    bool groupItems(const std::vector<WorldItem> &, std::vector<std::vector<Instance>> &, float *);
     bool setItems(const std::vector<WorldItem> &);
     bool ensureInstanceCapacity(Uint32);
     bool updateSun(SDL_GPUCommandBuffer *);
@@ -713,13 +694,14 @@ struct WorldRenderer::Impl {
     std::unique_ptr<ActorGpu> staged;
     std::string loadingModel, loadError;
     std::unordered_map<std::string, Uint64> retryAt;
-    std::vector<V3> threatMarkers;
+    std::vector<wild::render::ThreatMarker> threatMarkers;
+    std::vector<DefenseVertex> effectVertices;
     size_t pending = 0;
     bool unavailable = false;
     void streamActors(const std::vector<WorldActor> &);
     bool loadActor(const std::string &, std::string &);
     bool actorPipelines();
-    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false, float renderScale=1.f);
+    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false);
     void clearScene();
     void destroy();
 };
@@ -878,7 +860,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     clusterData.insert(clusterData.end(), land.begin(), land.end());
     auto waterData = std::move(assets->geometry->water);
     meadow = std::move(assets->geometry->meadow);
-    std::copy(std::begin(assets->geometry->bounds), std::end(assets->geometry->bounds), bounds);
+    std::copy_n(assets->geometry->extent.bounds, 4, bounds);
+    sunVP = assets->geometry->extent.sunProjection();
     assets->geometry.reset();
     meshes = std::move(assets->meshes);
     textures = std::move(assets->textures);
@@ -928,22 +911,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
     }
     propGroups = groups;
     worldItems = frame.items;
-    std::fill_n(lamps, 48, 0.f);
-    int lamp = 0;
-    for (const auto &item : frame.items) {
-        wild::sun::addEntrance(item, lamps, lamp);
-        if (!finite(item.x) || !finite(item.y) || !finite(item.z) || !finite(item.scale) || item.scale <= 0 ||
-            !finite(item.yaw) || !finite(item.radius) || item.radius < 0 || !finite(item.scaleX) ||
-            item.scaleX <= 0)
-            return SDL_SetError("Objeto de mundo inválido");
-        auto m = byName.find(item.mesh);
-        if (m == byName.end()) {
-            SDL_SetError("Falta malla de mundo %s", item.mesh.c_str());
-            return false;
-        }
-        groups[m->second].push_back(
-            {item.x, item.y, item.z, item.scale, item.yaw, item.radius, item.scaleX, 0});
-    }
+    if (!groupItems(frame.items, groups, lamps)) return false;
     uint64_t totalInstances = 0;
     for (const auto &g : groups)
         totalInstances += g.size();
@@ -959,12 +927,6 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         if (!groups[i].empty())
             sunBatches.push_back({i, first, Uint32(groups[i].size())});
     }
-    float minY = std::numeric_limits<float>::max(), maxY = -minY;
-    for (const auto &v : terrainData) {
-        minY = std::min(minY, v.y);
-        maxY = std::max(maxY, v.y);
-    }
-    sunVP = sunMatrix(bounds, minY - 15, maxY + 100);
     waterCount = Uint32(waterData.size());
     biome = frame.biome;
     night = frame.night;
@@ -1230,6 +1192,7 @@ void WorldRenderer::Impl::clearScene() {
     if (!gpu)
         return;
     defenseEffects.clear();
+    std::vector<DefenseVertex>().swap(effectVertices);
     defenseTerrain.chunks.clear();
     defenseCount = 0;
     if (defenseBuffer)
@@ -1603,24 +1566,13 @@ bool WorldRenderer::Impl::defenseInit() {
     return vortexPipeline != nullptr;
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float cameraDistance) {
-    auto verts = defenseGeometry(defenseEffects, defenseTerrain);
-    // A small amber chevron stays at the confirmed threat until its mesh is
-    // visible. It has no collision, extra hit area or effect on the simulation.
-    for (const auto &p : threatMarkers) {
-        for (float side : {-1.f, 1.f}) {
-            DefenseVertex tip{p.x, p.y + .68f, p.z, 1.f, .58f, .12f, .94f};
-            DefenseVertex l{p.x + .28f * side, p.y + 1.24f, p.z, 1.f, .78f, .32f, .95f};
-            for (float z : {-1.f, 1.f}) {
-                DefenseVertex edge{p.x, l.y, p.z + .28f * z, 1.f, .74f, .28f, .95f};
-                verts.insert(verts.end(), {tip, l, edge});
-            }
-        }
-    }
-    for (const auto &actor : worldActors) {
-        if (actor.model != "guardian" || actor.id == "tutorial-guide")
-            continue;
-        appendGuardianBeams(verts, actor, actorAssets.at(actor.model)->data, defenseEffects, cameraDistance);
-    }
+    auto &verts = effectVertices;
+    const auto it = std::find_if(worldActors.begin(), worldActors.end(), [](const WorldActor &a) {
+        return a.model == "guardian" && a.id != "tutorial-guide";
+    });
+    const auto *guardian = it == worldActors.end() ? nullptr : &*it;
+    wild::render::worldEffects(defenseEffects, defenseTerrain, threatMarkers, guardian,
+        guardian ? &actorAssets.at(guardian->model)->data : nullptr, cameraDistance, verts);
     defenseCount = Uint32(verts.size());
     if (!defenseCount)
         return true;
@@ -1662,39 +1614,28 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, float camera
     SDL_EndGPUCopyPass(copy);
     return true;
 }
+bool WorldRenderer::Impl::groupItems(const std::vector<WorldItem> &items,
+                                     std::vector<std::vector<Instance>> &target, float *lights) {
+    const char *missing = nullptr;
+    if (wild::render::prepareItems(items, lights, [&](const std::string &name, const Instance &instance) {
+            auto found = byName.find(name);
+            if (found == byName.end()) {
+                missing = name.c_str();
+                return false;
+            }
+            target[found->second].push_back(instance);
+            return true;
+        })) return true;
+    return missing ? SDL_SetError("Falta malla de mundo %s", missing) : SDL_SetError("Objeto de mundo inválido");
+}
 bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
-    auto equal = [](const WorldItem &a, const WorldItem &b) {
-        return a.mesh == b.mesh && a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
-               a.yaw == b.yaw && a.radius == b.radius && a.scaleX == b.scaleX;
-    };
     if (items.size() == worldItems.size() &&
-        std::equal(items.begin(), items.end(), worldItems.begin(), equal))
+        std::equal(items.begin(), items.end(), worldItems.begin(), wild::render::sameItem))
         return true;
-    auto structural = [](const WorldItem &a) {
-        return a.mesh.rfind("unit:", 0) == 0 || a.mesh.rfind("house:", 0) == 0 ||
-               a.mesh.rfind("wall:", 0) == 0;
-    };
-    std::vector<WorldItem> oldStructures, newStructures;
-    std::copy_if(worldItems.begin(), worldItems.end(), std::back_inserter(oldStructures), structural);
-    std::copy_if(items.begin(), items.end(), std::back_inserter(newStructures), structural);
-    const bool structuresChanged =
-        oldStructures.size() != newStructures.size() ||
-        !std::equal(oldStructures.begin(), oldStructures.end(), newStructures.begin(), equal);
+    const bool structuresChanged = !wild::render::sameStructures(items, worldItems);
     auto next = propGroups;
     float nextLamps[48]{};
-    int lamp = 0;
-    for (const auto &item : items) {
-        if (!finite(item.x) || !finite(item.y) || !finite(item.z) || !finite(item.scale) || item.scale <= 0 ||
-            !finite(item.yaw) || !finite(item.radius) || item.radius < 0 || !finite(item.scaleX) ||
-            item.scaleX <= 0)
-            return SDL_SetError("Objeto de mundo inválido");
-        auto found = byName.find(item.mesh);
-        if (found == byName.end())
-            return SDL_SetError("Falta malla de mundo %s", item.mesh.c_str());
-        next[found->second].push_back(
-            {item.x, item.y, item.z, item.scale, item.yaw, item.radius, item.scaleX, 0});
-        wild::sun::addEntrance(item, nextLamps, lamp);
-    }
+    if (!groupItems(items, next, nextLamps)) return false;
     uint64_t count = 0;
     for (const auto &g : next)
         count += g.size();
@@ -2101,7 +2042,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             continue;
         }
         ++pending;
-        const bool animal = beastModel(a.model);
+        const bool animal = wild::actors::isAnimal(wild::actors::actorIndex(a.model));
         if (animal)
             threatMarkers.push_back({a.x, a.y, a.z});
         auto retry = retryAt.find(a.model);
@@ -2219,11 +2160,8 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = "Filas de paleta inválidas";
         return false;
     }
-    static constexpr std::array<std::string_view, 10> models = {
-        "olderMale", "olderFemale", "youngMale", "youngFemale", "warthog",
-        "lion",      "rhino",       "hyena",     "buffalo",     "guardian"};
     for (const auto &a : actors)
-        if (a.id.empty() || std::find(models.begin(), models.end(), std::string_view(a.model)) == models.end() ||
+        if (a.id.empty() || wild::actors::actorIndex(a.model) < 0 ||
             (a.clip.empty() && a.bones.empty() && !a.motionId) ||
             (a.motionId && !wild::motion::isPaletteAnimal(a)) || !finite(a.x) || !finite(a.y) || !finite(a.z) ||
             !finite(a.yaw) || !finite(a.time) || a.time < 0 || !finite(a.scale) || a.scale <= 0 ||
@@ -2255,8 +2193,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             return false;
         }
         if (!a.bones.empty()) {
-            const bool person = a.model == "olderMale" || a.model == "olderFemale" ||
-                                a.model == "youngMale" || a.model == "youngFemale";
+            const bool person = wild::actors::personModel(a.model);
             if (person || a.bones.size() != selected->bones.size() * 16 || a.yaw != 0 || a.scale != 1 ||
                 !std::all_of(a.bones.begin(), a.bones.end(), [](float v) { return finite(v); })) {
                 error = "Paleta física de animal inválida";
@@ -2303,7 +2240,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         }
     }
     for (auto &worker : impl->worldActors) {
-        if (worker.clip != "plant" || !worker.load.field || worker.time >= wild::acting::SeedBed::end)
+        if (!wild::render::planting(worker))
             continue;
         const auto model = impl->actorAssets.find(worker.model);
         if (model != impl->actorAssets.end())
@@ -2314,19 +2251,18 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         const auto found = impl->actorAssets.find("guardian");
         if (found != impl->actorAssets.end()) {
             const auto &asset = found->second->data;
-            const auto *clip = actorClip(asset, "guardian", "Tutorial_Idle");
             auto *rig = found->second->voiceRig.get();
-            auto &out = impl->flight ? impl->pointingPalette : impl->guide.bones;
-            if (!clip || !wild::guidePalette(out, *clip, asset.pointing.get(), rig ? &rig->pose : nullptr,
-                                             impl->speech ? &*impl->speech : nullptr, impl->guide.time,
-                                             impl->flight ? &*impl->flight : nullptr)) {
+            WorldActor *guide = &impl->guide;
+            if (impl->flight) {
+                impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0,
+                                             0, 0, 1, 0, std::move(impl->pointingPalette)});
+                guide = &impl->worldActors.back();
+            }
+            if (!wild::render::prepareGuide(*guide, asset, rig ? &rig->pose : nullptr,
+                                            impl->speech ? &*impl->speech : nullptr, impl->guide.time,
+                                            impl->flight ? &*impl->flight : nullptr)) {
                 error = "Invalid Guardian tutorial pose";
                 return false;
-            }
-            if (impl->flight) {
-                const auto &f = *impl->flight;
-                impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", f.x, f.y, f.z,
-                                             f.yaw, f.time, f.scale, 0, std::move(impl->pointingPalette)});
             }
         }
     }
@@ -2462,63 +2398,48 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     sunDirty = false;
     return true;
 }
-void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, bool portrait, float renderScale) {
-    if (portrait) {
-        auto loaded = actorAssets.find(guide.model);
-        if(guideViewport.w<=0 || loaded==actorAssets.end() ||
-           !actorClip(loaded->second->data,guide.model,guide.clip)) return;
-        const SDL_GPUViewport viewport{guideViewport.x*renderScale,guideViewport.y*renderScale,
-                                       guideViewport.w*renderScale,guideViewport.h*renderScale,0.f,.0001f};
-        SDL_SetGPUViewport(pass,&viewport);
-    } else if (worldActors.empty())
+void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, bool portrait) {
+    if (!portrait && worldActors.empty())
         return;
-    using wild::actors::Pose;
-    using wild::actors::Material;
-    for (int transparent = 0; transparent < 2; ++transparent) {
+    const bool srgb = format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
+                      format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+    for (auto layer : wild::render::materialOrder) {
+        const bool transparent = layer == wild::render::MaterialPass::blended;
         SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
         const size_t count = portrait ? 1 : visibleActors.size();
         for(size_t i=0;i<count;++i) {
             const size_t actorIndex = portrait ? 0 : visibleActors[i];
             const auto &entity = portrait ? guide : worldActors[actorIndex];
             auto &asset = *actorAssets.at(entity.model);
-            const bool live = entity.motionId || !entity.bones.empty();
+            const bool live = wild::render::livePose(entity);
             wild::actors::Sample sample;
             if (!wild::actors::sample(asset.data, entity, sample, portrait ? nullptr : &asset.poses))
                 continue;
             SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
-#ifdef WILD_GUARDIAN_FACE_BANK
-            const auto cast = entity.castActing && asset.face && !portrait && !live &&
-                              entity.id=="summoned-guardian" && entity.model=="guardian" ?
-                              wild::acting::castExpression(entity.clip,entity.time) : wild::acting::CastExpression{};
-            const bool talking = bool(cast) ||
-                                 (facialSample && asset.face && (portrait || entity.id == "tutorial-guide"));
-            if (talking) {
-                SDL_BindGPUGraphicsPipeline(pass, speaking[transparent]);
-                SDL_GPUBuffer *buffers[]{palette, asset.deltas};
-                SDL_BindGPUVertexStorageBuffers(pass, 0, buffers, 2);
-            } else
-#endif
-                SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
-            const bool srgb = format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
-                              format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
             const Uint32 offset = live ? (portrait ? portraitOffset : liveBonesOffsets[actorIndex]) : 0;
-            for (const auto &mesh : asset.data.meshes) {
-                const auto &mat = asset.data.materials[mesh.material];
-                if ((mat.alpha == 2) != bool(transparent))
-                    continue;
-                Pose pose;
-                Material material;
-                if (!wild::actors::uniforms(asset.data, entity, sample, mesh, pose, material,
-                                             asset.lashSkin, asset.lashLids, srgb, portrait, offset))
-                    continue;
+            wild::render::ActorSurface surface{asset.lashSkin, asset.lashLids, srgb, portrait, offset, nullptr, nullptr};
 #ifdef WILD_GUARDIAN_FACE_BANK
-                if (talking) {
-                    const auto face = guardianFacialPose(*asset.face, mesh.name, cast, facialSample ? &*facialSample : nullptr);
-                    SDL_PushGPUVertexUniformData(cmd, 2, &face, sizeof(face));
+            surface.face = asset.face.get();
+            surface.speech = facialSample ? &*facialSample : nullptr;
+            bool talking = false;
+#endif
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
+            wild::render::actorMeshes(asset.data, entity, sample, surface, layer, [&](const auto &draw) {
+                const auto &mesh = asset.data.meshes[draw.mesh];
+                const auto &mat = asset.data.materials[mesh.material];
+#ifdef WILD_GUARDIAN_FACE_BANK
+                if (draw.face) {
+                    if (!talking) {
+                        talking = true;
+                        SDL_BindGPUGraphicsPipeline(pass, speaking[transparent]);
+                        SDL_GPUBuffer *buffers[]{palette, asset.deltas};
+                        SDL_BindGPUVertexStorageBuffers(pass, 0, buffers, 2);
+                    }
+                    SDL_PushGPUVertexUniformData(cmd, 2, draw.face, sizeof(*draw.face));
                 }
 #endif
-                SDL_PushGPUVertexUniformData(cmd, 1, &pose, sizeof(pose));
-                SDL_PushGPUFragmentUniformData(cmd, 1, &material, sizeof(material));
+                SDL_PushGPUVertexUniformData(cmd, 1, &draw.pose, sizeof(draw.pose));
+                SDL_PushGPUFragmentUniformData(cmd, 1, &draw.material, sizeof(draw.material));
                 SDL_GPUBufferBinding vb{asset.vertices, mesh.vertexOffset},
                     ib{asset.indices, mesh.indexOffset};
                 SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
@@ -2532,7 +2453,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
                     {asset.images[size_t(mat.metallicRoughness)].linear, clampSampler}};
                 SDL_BindGPUFragmentSamplers(pass, 0, textures, 6);
                 SDL_DrawGPUIndexedPrimitives(pass, mesh.indices, 1, 0, 0, 0);
-            }
+            });
 #ifdef WILD_GUARDIAN_FACE_BANK
             if (talking)
                 SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
@@ -2609,20 +2530,9 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     visible.clear();
     visible.reserve(p.instanceCapacity);
     p.batches.clear();
-    // Keep a fixed budget for simultaneous, non-overlapping agricultural areas.
-    const WorldEffect *pulses[4]{};
-    size_t pulseCount = 0;
-    for (const auto &e : p.defenseEffects)
-        if ((e.kind == "growth" || e.kind == "multiply") && e.age >= 0 && e.age < 1.75f &&
-            e.radius > 0 && e.age < e.duration) {
-            if (pulseCount < 4) pulses[pulseCount++] = &e;
-            else {
-                auto oldest = std::max_element(pulses, pulses+4, [](auto a, auto b){return a->age < b->age;});
-                if (e.age < (*oldest)->age) *oldest = &e;
-            }
-        }
+    const wild::render::CropPulses pulses(p.defenseEffects);
     for (size_t id = 0; id < p.groups.size(); id++) {
-        const bool crop = pulseCount && p.meshes[id].name.rfind("crop:", 0) == 0;
+        const bool crop = pulses.affects(p.meshes[id].name);
         Uint32 first = Uint32(visible.size());
         for (const auto &item : p.groups[id]) {
             const V3 d = {item.x - eye.x, item.y - eye.y, item.z - eye.z};
@@ -2630,19 +2540,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius))
                 continue;
             visible.push_back(item);
-            for (size_t i = 0; crop && i < pulseCount; ++i) {
-                const auto *pulse = pulses[i];
-                const float distance = std::hypot(item.x-pulse->x, item.z-pulse->z);
-                if (distance <= pulse->radius) {
-                    const float t = (pulse->age - .28f - .42f * distance / pulse->radius) / .95f;
-                    if (t > 0 && t < 1) {
-                        const float wave = std::sin(3.14159265f*t);
-                        // Negative instance tags: Grow [-1,0), Multiply [-3,-2).
-                        visible.back().pad = pulse->kind == "growth" ? -wave : -2.f-wave;
-                    }
-                    break;
-                }
-            }
+            if (crop) visible.back().pad = pulses.tag(item.x, item.z);
         }
         const Uint32 count = Uint32(visible.size()) - first;
         if (count)
@@ -2650,25 +2548,9 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     // Los actores conservan el contacto local sin regenerar el mapa solar.
     const auto contactStart = visible.size();
-    p.visibleActors.clear();
-    for (size_t actorIndex = 0; actorIndex < p.worldActors.size(); ++actorIndex) {
-        const auto &a = p.worldActors[actorIndex];
-        const V3 d = {a.x - eye.x, a.y - eye.y, a.z - eye.z};
-        const float reach = std::max(3.f, 5 * a.scale);
-        if (dot(d, forward) < -reach || dot(d, d) > (225 + reach) * (225 + reach))
-            continue;
-        p.visibleActors.push_back(actorIndex);
-        if (a.model == "guardian")
-            continue; // Floating above the terrain.
-        const float radius = wild::actors::contactRadius(a.model);
-        visible.push_back({a.x, a.y, a.z, 1, a.yaw, radius * a.scale, 1, 0});
-    }
-    // Los materiales transparentes se emiten detrás de los opacos. Ordenar
-    // actores por distancia reduce solapes sin ordenar mallas en cada píxel.
-    std::stable_sort(p.visibleActors.begin(), p.visibleActors.end(), [&](size_t a, size_t b) {
-        const auto &x = p.worldActors[a], &y = p.worldActors[b];
-        return dot(sub({x.x, x.y, x.z}, eye), sub({x.x, x.y, x.z}, eye)) >
-               dot(sub({y.x, y.y, y.z}, eye), sub({y.x, y.y, y.z}, eye));
+    wild::render::visibleActors(scene, p.worldActors, p.visibleActors, [&](const WorldActor &a) {
+        Instance disk;
+        if (wild::render::actorContact(a, a.y, disk)) visible.push_back(disk);
     });
     const auto contacts = Uint32(visible.size());
     p.meadow.gather(visible, p.batches, p.worldItems, eye, forward, elapsed);
@@ -2702,7 +2584,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     for (const auto &batch : p.batches) {
         const auto &m = p.meshes[batch.mesh];
         const bool grass = batch.first >= contacts;
-        const float displacement = grass ? 3.f : (pulseCount && m.name.rfind("crop:", 0) == 0 ? 1.f : 0.f);
+        const float displacement = grass ? 3.f : (pulses.affects(m.name) ? 1.f : 0.f);
         p.dispatches.push_back({m.clusters, {batch.first, batch.count}, displacement});
     }
     const auto view = wild::geometry::View::perspective(vp.x, eye.x, eye.y, eye.z,
@@ -2728,121 +2610,122 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         error = SDL_GetError();
         return false;
     }
-    // world-atmosphere.js waterSeed, before conversion to float.
-    wild::setWaterField(scene, p.waterSeed, p.bedLow, p.bedSpan);
-    // Los contactos de actores están al final de la lista, antes de la pradera.
-    // Limitar las sombras sobre hojas para acotar el coste en oleadas grandes.
-    const size_t actorCount = contacts - contactStart;
-    for (size_t i = 0; i < std::min<size_t>(actorCount, 12); ++i) {
-        const auto &a = visible[contacts - actorCount + i];
-        scene.footprints[i][0] = a.x;
-        scene.footprints[i][1] = a.z;
-        scene.footprints[i][2] = a.radius;
-        scene.footprints[i][3] = a.radius < .6f ? 1.52f : a.radius * 1.8f;
-    }
-    std::copy_n(p.lamps, 48, scene.lamps);
-    // Stagger entrances during dusk/dawn using stable positions, even after a reload.
-    if (p.night > 0 && p.night < 1) {
-        for (int i = 0; i < 48; i += 4) {
-            float *lamp = scene.lamps + i;
-            const float threshold = .28f + .25f * std::sin(lamp[0]*.71f + lamp[2]*.43f);
-            const float u = std::clamp((p.night-threshold)/.38f, 0.f, 1.f);
-            lamp[3] *= u*u*(3-2*u);
+    wild::render::environment(scene, {unsigned(p.biome), p.waterSeed, p.bedLow, p.bedSpan, p.night,
+                                      elapsed, p.bounds, p.lamps, p.sunVP.x}, w, h);
+    if (contacts > contactStart)
+        wild::render::footprints(scene, &visible[contactStart], contacts - contactStart);
+    struct Commands {
+        Impl &p;
+        SDL_GPUCommandBuffer *cmd;
+        SDL_GPURenderPass *pass;
+        const Matrix &vp;
+        const wild::WorldScene &scene;
+        Uint32 contactCount;
+        float renderScale;
+        SDL_GPUTextureSamplerBinding ground[4] = {{p.textures[p.groundTexture].gpu, p.repeatSampler},
+                                                 {p.sunDepth, p.sunSampler},
+                                                 {p.textures[p.daySky].gpu, p.skySampler},
+                                                 {p.textures[p.nightSky].gpu, p.skySampler}};
+        bool sky() {
+            SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
+            SDL_BindGPUGraphicsPipeline(pass, p.sky);
+            SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
+            SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+            return true;
         }
-    }
-    std::copy_n(p.sunVP.x, 16, scene.sunVP);
-    scene.eyeNight[3] = p.night;
-    scene.visual[0] = elapsed;
-    scene.visual[1] = float(p.biome);
-    scene.visual[2] = float(w);
-    scene.visual[3] = float(h);
-    std::copy(p.bounds, p.bounds + 4, scene.bounds);
-    wild::setGroundFog(scene, p.biome);
-    SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
-    SDL_BindGPUGraphicsPipeline(pass, p.sky);
-    SDL_GPUTextureSamplerBinding ground[] = {{p.textures[p.groundTexture].gpu, p.repeatSampler},
-                                             {p.sunDepth, p.sunSampler},
-                                             {p.textures[p.daySky].gpu, p.skySampler},
-                                             {p.textures[p.nightSky].gpu, p.skySampler}};
-    SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
-    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-    SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
-    SDL_BindGPUGraphicsPipeline(pass, p.terrain);
-    SDL_GPUBufferBinding terrainV{p.terrainVertices, 0}, terrainI{p.terrainIndices, 0};
-    SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
-    SDL_BindGPUIndexBuffer(pass, &terrainI, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-    SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
-    p.selection.draw(pass, p.dispatches.front());
-    if (p.visibleCount) {
-        SDL_BindGPUGraphicsPipeline(pass, p.shadows);
-        SDL_GPUBufferBinding all{p.instances, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &all, 1);
-        if (contacts)
-            SDL_DrawGPUPrimitives(pass, 6, contacts, 0, 0);
-        SDL_BindGPUGraphicsPipeline(pass, p.props);
-        SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
-        size_t dispatch = 1;
-        for (const auto &batch : p.batches) {
-            const auto &m = p.meshes[batch.mesh];
-            SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
-                                               {p.selection.instanceIndices(), 0}};
-            SDL_GPUBufferBinding index{p.indices, m.ioffset};
-            SDL_GPUTextureSamplerBinding tex[] = {
-                {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
-                ground[1],
-                ground[2],
-                ground[3]};
-            SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
-            SDL_BindGPUIndexBuffer(pass, &index, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-            SDL_BindGPUFragmentSamplers(pass, 0, tex, 4);
-            p.selection.draw(pass, p.dispatches[dispatch++]);
+        bool terrain() {
+            SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
+            SDL_BindGPUGraphicsPipeline(pass, p.terrain);
+            SDL_GPUBufferBinding terrainV{p.terrainVertices, 0}, terrainI{p.terrainIndices, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &terrainV, 1);
+            SDL_BindGPUIndexBuffer(pass, &terrainI, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            SDL_BindGPUFragmentSamplers(pass, 0, ground, 4);
+            p.selection.draw(pass, p.dispatches.front());
+            return true;
         }
-    }
-    p.drawActors(cmd, pass);
-    // Composite the shore over the opaque scene without hiding submerged geometry.
-    if (p.waterCount) {
-        SDL_BindGPUGraphicsPipeline(pass, p.water);
-        SDL_GPUTextureSamplerBinding water[] = {{p.textures[p.slopeTexture].gpu, p.repeatSampler},
-                                                ground[1],
-                                                ground[2],
-                                                ground[3],
-                                                {p.textures[p.dayEnvironment].gpu, p.skySampler},
-                                                {p.textures[p.nightEnvironment].gpu, p.skySampler},
-                                                {p.textures[p.bedTexture].gpu, p.clampSampler}};
-        SDL_BindGPUFragmentSamplers(pass, 0, water, 7);
-        SDL_GPUBufferBinding waterV{p.waterVertices, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &waterV, 1);
-        SDL_DrawGPUPrimitives(pass, p.waterCount, 1, 0, 0);
-    }
-    if (p.defenseCount) {
-        SDL_BindGPUGraphicsPipeline(pass, p.defensePipeline);
-        SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
-        SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
-        SDL_GPUBufferBinding vb{p.defenseBuffer, 0};
-        SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-        SDL_DrawGPUPrimitives(pass, p.defenseCount, 1, 0, 0);
-    }
-    auto drawVortex = [&](const WorldActor &a, bool portrait) {
-        const bool continuous = a.clip == "Tutorial_Idle";
-        if (!continuous && a.time >= 2.2f)
-            return;
-        const float width = portrait ? p.guideViewport.w : float(displayWidth);
-        const float height = portrait ? p.guideViewport.h : float(displayHeight);
-        const auto u = wild::defense::guardianVortex(a, vp.x, portrait, width, height);
-        SDL_BindGPUGraphicsPipeline(pass, p.vortexPipeline);
-        SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
-        SDL_DrawGPUPrimitives(pass, wild::defense::vortexVertices, 1, 0, 0);
-    };
-    for (auto i : p.visibleActors)
-        if (p.worldActors[i].model == "guardian")
-            drawVortex(p.worldActors[i], false);
-    // Keep the portrait's orthographic viewport and near depth range for the glow.
-    if (p.guideViewport.w > 0 && p.actorAssets.count("guardian") &&
-        actorClip(p.actorAssets.at("guardian")->data, "guardian", p.guide.clip)) {
-        p.drawActors(cmd, pass, true, float(w) / displayWidth);
-        drawVortex(p.guide, true);
-    }
+        bool contacts() {
+            if (!contactCount) return true;
+            SDL_BindGPUGraphicsPipeline(pass, p.shadows);
+            SDL_GPUBufferBinding all{p.instances, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &all, 1);
+            SDL_DrawGPUPrimitives(pass, 6, contactCount, 0, 0);
+            return true;
+        }
+        bool props() {
+            SDL_BindGPUGraphicsPipeline(pass, p.props);
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &p.instances, 1);
+            size_t dispatch = 1;
+            for (const auto &batch : p.batches) {
+                const auto &m = p.meshes[batch.mesh];
+                SDL_GPUBufferBinding bindings[] = {{p.vertices, m.voffset},
+                                                   {p.selection.instanceIndices(), 0}};
+                SDL_GPUBufferBinding index{p.indices, m.ioffset};
+                SDL_GPUTextureSamplerBinding tex[] = {
+                    {p.textures[m.texture].gpu, m.texture == p.groundTexture ? p.repeatSampler : p.clampSampler},
+                    ground[1],
+                    ground[2],
+                    ground[3]};
+                SDL_BindGPUVertexBuffers(pass, 0, bindings, 2);
+                SDL_BindGPUIndexBuffer(pass, &index, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+                SDL_BindGPUFragmentSamplers(pass, 0, tex, 4);
+                p.selection.draw(pass, p.dispatches[dispatch++]);
+            }
+            return true;
+        }
+        bool actors() {
+            p.drawActors(cmd, pass);
+            return true;
+        }
+        bool water() {
+            SDL_BindGPUGraphicsPipeline(pass, p.water);
+            SDL_GPUTextureSamplerBinding water[] = {{p.textures[p.slopeTexture].gpu, p.repeatSampler},
+                                                    ground[1],
+                                                    ground[2],
+                                                    ground[3],
+                                                    {p.textures[p.dayEnvironment].gpu, p.skySampler},
+                                                    {p.textures[p.nightEnvironment].gpu, p.skySampler},
+                                                    {p.textures[p.bedTexture].gpu, p.clampSampler}};
+            SDL_BindGPUFragmentSamplers(pass, 0, water, 7);
+            SDL_GPUBufferBinding waterV{p.waterVertices, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &waterV, 1);
+            SDL_DrawGPUPrimitives(pass, p.waterCount, 1, 0, 0);
+            return true;
+        }
+        bool effects() {
+            SDL_BindGPUGraphicsPipeline(pass, p.defensePipeline);
+            SDL_PushGPUVertexUniformData(cmd, 0, &vp, sizeof(vp));
+            SDL_PushGPUFragmentUniformData(cmd, 0, &scene, sizeof(scene));
+            SDL_GPUBufferBinding vb{p.defenseBuffer, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+            SDL_DrawGPUPrimitives(pass, p.defenseCount, 1, 0, 0);
+            return true;
+        }
+        size_t actorCount() const { return p.visibleActors.size(); }
+        const WorldActor *actor(size_t i) const { return &p.worldActors[p.visibleActors[i]]; }
+        bool vortex(const wild::defense::GuardianVortex &u, bool) {
+            SDL_BindGPUGraphicsPipeline(pass, p.vortexPipeline);
+            SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof(u));
+            SDL_DrawGPUPrimitives(pass, wild::defense::vortexVertices, 1, 0, 0);
+            return true;
+        }
+        void beginPortrait() {
+            const auto &r = p.guideViewport;
+            const SDL_GPUViewport viewport{r.x * renderScale, r.y * renderScale, r.w * renderScale,
+                                            r.h * renderScale, 0.f, .0001f};
+            SDL_SetGPUViewport(pass, &viewport);
+        }
+        bool portrait() { p.drawActors(cmd, pass, true); return true; }
+        void endPortrait() {} // Last draw on this offscreen pass.
+    } commands{p, cmd, pass, vp, scene, contacts, float(w) / displayWidth};
+    const auto guide = p.actorAssets.find("guardian");
+    const auto *portrait = p.guideViewport.w > 0 && guide != p.actorAssets.end() &&
+        actorClip(guide->second->data, "guardian", p.guide.clip) ? &p.guide : nullptr;
+    const wild::render::Layers layers{true, true, p.visibleCount != 0, p.waterCount != 0,
+        p.defenseCount != 0, portrait, float(displayWidth), float(displayHeight),
+        p.guideViewport.w, p.guideViewport.h};
+    const bool encoded = wild::render::compose(commands, layers, vp.x);
     SDL_EndGPURenderPass(pass);
+    if (!encoded) { error = SDL_GetError(); return false; }
     p.prepared = true;
     error.clear();
     return true;

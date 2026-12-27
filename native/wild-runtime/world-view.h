@@ -8,7 +8,7 @@
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
-#include "beast-links.h"
+#include "animal-presentation.h"
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
 #include "motion/campaign-exit-queue.h"
 #endif
@@ -101,15 +101,7 @@ class WorldView {
     WorldReveal reveal;
     float elapsed = 0;
     bool itemsChanged = false;
-    uint64_t guideSequence = 0;
-    float flightAge = 0;
-    void drawGuide(const GuideTarget &target, const WorldCamera &cam, int w, int h,
-                   const TutorialPanelRect &portrait, float dt) {
-        flightAge += std::clamp(dt, 0.f, .06f);
-        renderer.tutorialFlight(wild::guideFlight(
-            float(target.x), float(target.y), float(target.z), cam, w, h, portrait, flightAge, elapsed,
-            card.graphics.reduced, [&](float x, float z) { return frame->heightAt(x, z); }));
-    }
+    wild::render::GuideTravel travel;
 
   public:
     WorldRenderer renderer;
@@ -316,7 +308,7 @@ class WorldView {
             controls.action="play";
             live.command(controls,card.game);
         }
-        guideSequence = 0;
+        travel = {};
     }
     void suspend(bool paused) {
         suspended = paused;
@@ -508,14 +500,9 @@ class WorldView {
         controls.setHiringInstruction(!card.active && controls.live.hiring && hiringReading &&
                                               hiringReading->id == "basic.hiring"
                                           ? hiringReading->text : noInstruction);
-        auto goal = live.guideTarget();
-        if (!goal)
-            guideSequence = 0;
-        if (reveal.moving() || card.active || controls.bloqueaReloj() || controls.guideTool().empty())
-            goal.reset();
-        if (goal && goal->sequence != guideSequence) {
-            flightAge = 0;
-            guideSequence = goal->sequence;
+        const auto goal = live.guideTarget();
+        const bool hidden = reveal.moving() || card.active || controls.bloqueaReloj() || controls.guideTool().empty();
+        if (travel.update(goal ? goal->sequence : 0, hidden, dt)) {
             controls.focusCenter(float(goal->x), float(goal->z), false);
             if (SDL_getenv("WG_FRAME_TRACE"))
                 SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
@@ -526,16 +513,18 @@ class WorldView {
         const auto camera = worldRevealCamera(controls.camera, reveal.progress());
         auto overlay = card.active ? std::vector<WorldEffect>{} : controls.preview();
         overlay.insert(overlay.end(), live.worldEffects().begin(), live.worldEffects().end());
-        if (goal && controls.guideProjection(float(goal->x), float(goal->z), camera))
-            overlay.push_back({"tutorial", float(goal->x), float(goal->y), float(goal->z), .36f,
-                               card.graphics.reduced ? 0.f : flightAge});
-        renderer.effects(overlay);
         tutorial.panel().resize(w, h, controls.playbackLeft());
-        auto guide = tutorial.panel().guardian();
+        const auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
                                   card.graphics.reduced ? 0.f : elapsed);
-        if (goal)
-            drawGuide(*goal, camera, w, h, guide, dt);
+        if (goal && !hidden) {
+            const auto flight = travel.pose(*goal, camera, w, h, guide, elapsed, card.graphics.reduced,
+                                            [&](float x, float z) { return frame->heightAt(x, z); });
+            renderer.tutorialFlight(flight);
+            travel.marker(overlay, flight, camera, w, h, frame->heightAt(flight.targetX, flight.targetZ),
+                          card.graphics.reduced);
+        }
+        renderer.effects(overlay);
         if (narrator && showReading() && !card.graphics.reduced) {
             if (const auto *bank = renderer.tutorialGestures())
                 if (auto sample = narrator->gesture(*bank, elapsed, false))
@@ -562,24 +551,17 @@ class WorldView {
                 physical = impact.poses();
                 count = impact.size();
 #endif
-                bool blend = controls.allowsActing() && controls.live.raid && controls.live.speed < 5;
-#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
-                const auto priorExits = animalDraw->exits.draws;
-#endif
-                if (!animalDraw->prepare(animalBank, *frame, actors, live.animalHits(), live.animalElapsed(),
-                                         physical, count) && !animalWarning) {
+                const auto sampled = wild::render::sampleAnimals(*animalDraw, *beastLinks, animalBank,
+                    *frame, actors, live.animalHits(), live.animalElapsed(),
+                    wild::render::animalActing(controls.allowsActing(), controls.live.raid, controls.live.speed),
+                    physical, count);
+                if (!sampled.complete && !animalWarning) {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
                     animalWarning = true;
                 }
-                rows = animalDraw->rows();
-                palettes = animalDraw->batch();
-#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
-                // Physical exits own their entire frame, even when no hit is present.
-                blend = blend && priorExits == animalDraw->exits.draws;
-#endif
-                if (beastLinks)
-                    display = beastLinks->present(animalBank, *frame, actors, palettes, live.animalHits(),
-                                                  physical, count, live.animalElapsed(), blend);
+                rows = sampled.rows;
+                palettes = sampled.source;
+                display = sampled.display;
                 if (palettes && !firstAnimal) {
                     firstAnimal = true;
                     if (SDL_getenv("WG_FRAME_TRACE"))

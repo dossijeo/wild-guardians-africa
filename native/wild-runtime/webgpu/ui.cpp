@@ -4,6 +4,8 @@
 #include "slot-menu.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
+#include "../world-guide.h"
+#include "../world-composition.h"
 #include "../world-reveal.h"
 #include "../world-camera-motion.h"
 #include "../world-ground-pick.h"
@@ -56,6 +58,7 @@ struct Screen {
     struct Resident {
         unsigned id;
         size_t batch;
+        std::vector<float> tags;
     };
     Plan current, incoming;
     std::vector<Resident> resident;
@@ -115,7 +118,7 @@ struct Screen {
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures,
                             nullptr, 0, 8))
             return false;
-        resident.push_back({id, slot});
+        resident.push_back({id, slot, {}});
         propsReady = true;
         return true;
     }
@@ -128,7 +131,7 @@ struct Screen {
         if (placementReady && incoming.sameGeometry(current))
             return true;
         const bool relight = shadowsReady && !incoming.sameStructures(current);
-        for (const auto &r : resident) {
+        for (auto &r : resident) {
             const auto *from = page(current, r.id);
             const auto *to = page(incoming, r.id);
             if ((!from && !to) || (from && to && from->instances == to->instances))
@@ -136,8 +139,10 @@ struct Screen {
             if (!objects.update(r.batch, to ? to->instances.data() : nullptr,
                                 to ? unsigned(to->instances.size() / 8) : 0))
                 return false;
+            r.tags.clear();
             uploads++;
         }
+        pulseDirty = true;
         std::swap(current, incoming);
         placementReady = true;
         return !relight || prepareSun();
@@ -208,40 +213,72 @@ struct Screen {
     wild::webgpu::VortexPass vortex;
     TutorialPanelRect guideViewport;
     double guideStart = -1, flightLast = 0;
-    float flightAge = 0;
-    uint64_t flightSequence = 0;
+    wild::render::GuideTravel travel;
     float guideTime = 0;
     float cameraDistance = 38;
-    bool encodePortrait(WGPURenderPassEncoder pass, const float *vp, float w, float h) {
-        const auto *actor = actors.portrait();
-        if (!actor)
-            return true;
-        const auto &r = guideViewport;
-        wgpuRenderPassEncoderSetViewport(pass, r.x, r.y, r.w, r.h, 0, .0001f);
-#ifdef WILD_WEB_PROBE
-        if (!showVortex)
-            actor = nullptr;
-#endif
-        const bool ok = actors.drawPortrait(pass) && vortex.encode(pass, actor, vp, r.w, r.h, true);
-        wgpuRenderPassEncoderSetViewport(pass, 0, 0, w, h, 0, 1);
-        return ok;
-    }
 #ifdef WILD_WEB_PROBE
     unsigned beamVertices = 0;
     bool showVortex = true;
 #endif
-    const WorldActor *vortexActor() const {
+    struct Commands {
+        Screen &s;
+        WGPURenderPassEncoder pass;
+        const wild::WorldScene &scene;
+        const float *vp;
+        bool sky() { return s.sky.encode(pass, scene); }
+        bool terrain() { return s.terrain.encode(pass, scene, vp); }
+        bool contacts() { return s.actors.contacts(pass, scene, vp); }
+        bool props() { return s.objects.encode(pass, scene, vp); }
+        bool actors() { return s.actors.drawWorld(pass); }
+        bool water() { return s.water.encode(pass, scene, vp); }
+        bool effects() { return s.defense.encode(pass, scene, vp); }
+        size_t actorCount() const { return s.actors.visibleCount(); }
+        const WorldActor *actor(size_t i) const { return s.actors.visibleActor(i); }
+        bool vortex(const wild::defense::GuardianVortex &u, bool portrait) {
 #ifdef WILD_WEB_PROBE
-        if (!showVortex)
-            return nullptr;
+            if (!s.showVortex) return true;
 #endif
-        if (const auto *f = actors.flying()) return f;
-        return actors.guardian();
-    }
+            return s.vortex.encode(pass, u, portrait);
+        }
+        void beginPortrait() {
+            const auto &r = s.guideViewport;
+            wgpuRenderPassEncoderSetViewport(pass, r.x, r.y, r.w, r.h, 0, .0001f);
+        }
+        bool portrait() { return s.actors.drawPortrait(pass); }
+        void endPortrait() { wgpuRenderPassEncoderSetViewport(pass, 0, 0, s.width, s.height, 0, 1); }
+    };
     std::vector<DefenseVertex> vertices;
     bool defenseDirty = false;
     std::vector<WorldEffect> guideEffects;
+    bool pulseDirty = false;
+    bool refreshTags() {
+        const wild::render::CropPulses pulses(actors.effects());
+        for (auto &r : resident) {
+            if (!pulses.active() && r.tags.empty()) continue;
+            const auto *p = page(current, r.id);
+            if (!p || p->instances.empty()) continue;
+            const size_t count = p->instances.size() / 8;
+            bool changed = false, any = false;
+            for (size_t i = 0; i < count; ++i) {
+                const auto *row = p->instances.data() + i * 8;
+                const auto &name = p->names[size_t(row[6])];
+                const float tag = pulses.affects(name) ? pulses.tag(row[0], row[2]) : 0.f;
+                if (r.tags.empty() && tag == 0) continue;
+                if (r.tags.empty()) r.tags.resize(count);
+                changed |= r.tags[i] != tag;
+                r.tags[i] = tag;
+                any |= tag != 0;
+            }
+            if (changed && !objects.update(r.batch, p->instances.data(), unsigned(count), 8, r.tags.data()))
+                return false;
+            if (!any) r.tags.clear();
+        }
+        pulseDirty = false;
+        return true;
+    }
     bool prepareDefense() {
+        if ((pulseDirty || defenseDirty) && !refreshTags()) return false;
+
         const bool site = actors.flight.has_value();
         const bool targeting = player && actors.actions.targeting();
         if (!defenseDirty && !site && !targeting && guideEffects.empty())
@@ -256,10 +293,11 @@ struct Screen {
             actors.actions.preview(guideEffects, [this](float x, float z) { return heightAt(x, z); });
         if (site) {
             const auto &f = *actors.flight;
-            guideEffects.push_back({"tutorial", f.targetX, f.targetY, f.targetZ, .36f, f.time});
+            travel.marker(guideEffects, f, drawnCamera, width, height, heightAt(f.targetX, f.targetZ),
+                          actors.reducedMotion());
         }
         const auto &effects = site || targeting ? guideEffects : actors.effects();
-        if (!effects.empty() || defense.count()) {
+        if (!effects.empty() || defense.count() || !actors.markers().empty()) {
             struct Surface {
                 const Screen &screen;
                 float height(float x, float z, float fallback) const {
@@ -267,13 +305,10 @@ struct Screen {
                     return std::isfinite(y) ? y : fallback;
                 }
             };
-            buildDefenseGeometry(effects, Surface{*this}, vertices);
+            [[maybe_unused]] const auto beams = wild::render::worldEffects(effects, Surface{*this},
+                actors.markers(), actors.guardian(), actors.guardianAsset(), cameraDistance, vertices);
 #ifdef WILD_WEB_PROBE
-            const auto before = vertices.size();
-#endif
-            actors.beams(vertices, cameraDistance);
-#ifdef WILD_WEB_PROBE
-            beamVertices = unsigned(vertices.size() - before);
+            beamVertices = unsigned(beams);
 #endif
             if (!defense.update(vertices))
                 return false;
@@ -297,8 +332,7 @@ struct Screen {
         }
         if (!actors.initialized || !actors.install(id))
             return false;
-        if (id == wild::webgpu::guardianId)
-            defenseDirty = true;
+        defenseDirty = true;
         return true;
     }
     bool propsReady = false;
@@ -333,7 +367,7 @@ struct Screen {
                     if (!std::isfinite(v))
                         return false;
                 const float x = xyz[0] + chunk.cx * 48, z = xyz[2] + chunk.cz * 48;
-                vertices.push_back({x, xyz[1], z, 0, 1, 0, x / 12, z / 12, 1, 1, 1});
+                vertices.push_back(wild::waterVertex(x, xyz[1], z));
             }
             chunk.water.resize(samples);
             std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
@@ -371,10 +405,8 @@ struct Screen {
         vertices.reserve(count * grid);
         indices.reserve(count * 48 * 48 * 6);
         tiles.resize(count);
-        float minY = std::numeric_limits<float>::max(), maxY = -minY;
-        float nearest = std::numeric_limits<float>::max();
-        bounds[0] = bounds[1] = nearest;
-        bounds[2] = bounds[3] = -nearest;
+        wild::GroundExtent extent;
+        float nearest = wild::GroundExtent::farthest;
         std::array<float, tileBytes / sizeof(float)> tile;
         for (unsigned j = 0; j < count; ++j) {
             std::memcpy(tile.data(), src + groundBytes + j * tileBytes, tileBytes);
@@ -390,29 +422,20 @@ struct Screen {
             tiles[j].cz = cz;
             std::copy_n(heights, grid, tiles[j].heights.begin());
             wild::groundIndices(indices, vertices.size());
-            for (int row = 0; row < 49; ++row)
-                for (int col = 0; col < 49; ++col) {
-                    auto v = wild::groundVertex(cx, cz, col, row, heights, heights + grid);
-                    wild::groundUV(v, index);
-                    vertices.push_back(v);
-                    minY = std::min(minY, v.y);
-                    maxY = std::max(maxY, v.y);
-                    const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
-                    if (d < nearest) {
-                        nearest = d;
-                        focus[0] = x;
-                        focus[1] = v.y;
-                        focus[2] = z;
-                    }
+            extent.append(vertices, index, cx, cz, heights, heights + grid, [&](const auto &v) {
+                const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
+                if (d < nearest) {
+                    nearest = d;
+                    focus[0] = x;
+                    focus[1] = v.y;
+                    focus[2] = z;
                 }
-            bounds[0] = std::min(bounds[0], float(cx * 48 - 24));
-            bounds[1] = std::min(bounds[1], float(cz * 48 - 24));
-            bounds[2] = std::max(bounds[2], float(cx * 48 + 24));
-            bounds[3] = std::max(bounds[3], float(cz * 48 + 24));
+            });
         }
         if (nearest > 1)
             return false;
-        sun = wild::sun::sunMatrix(bounds, minY - 15, maxY + 100);
+        std::copy_n(extent.bounds, 4, bounds);
+        sun = extent.sunProjection();
         biome = index;
         terrainReady = terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(),
                                     sky.nightView(), sky.skySampler(), src, 1024, 1024, vertices.data(),
@@ -442,7 +465,7 @@ struct Screen {
         wgpuInstanceRelease(instance);
         return surface != nullptr;
     }
-    bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n, const wild::WorldScene *scene = nullptr,
+    bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n, wild::WorldScene *scene = nullptr,
                 const float *vp = nullptr, bool page = false) {
         if (!w || !h || w > 8192 || h > 8192)
             return false;
@@ -458,7 +481,9 @@ struct Screen {
             width = w;
             height = h;
         }
-        if (vp && !prepareDefense())
+        if (vp && scene && skyReady &&
+            (!actors.prepare(*scene, [&](float x, float z) { return heightAt(x, z); },
+                             current.items(), guideViewport.w > 0, guideTime) || !prepareDefense()))
             return false;
         WGPUSurfaceTexture next{};
         wgpuSurfaceGetCurrentTexture(surface, &next);
@@ -469,18 +494,12 @@ struct Screen {
                      pass.draw(
                          target, w, h, v, n,
                          [&](WGPURenderPassEncoder encoder) {
-                             return !scene || !skyReady ||
-                                    (sky.encode(encoder, *scene) &&
-                                     (!vp || (terrain.encode(encoder, *scene, vp) &&
-                                              (!propsReady || objects.encode(encoder, *scene, vp)) &&
-                                              actors.encode(
-                                                  encoder, *scene, vp,
-                                                  [&](float x, float z) { return heightAt(x, z); },
-                                                  current.items(), guideViewport.w > 0, guideTime) &&
-                                              (!waterReady || water.encode(encoder, *scene, vp)) &&
-                                              (!defense.count() || defense.encode(encoder, *scene, vp)) &&
-                                              vortex.encode(encoder, vortexActor(), vp, float(w), float(h)) &&
-                                              encodePortrait(encoder, vp, float(w), float(h)))));
+                             if (!scene) return true;
+                             Commands commands{*this, encoder, *scene, vp};
+                             const wild::render::Layers layers{skyReady, vp != nullptr, propsReady,
+                                 waterReady, defense.count() != 0, actors.portrait(), float(w), float(h),
+                                 guideViewport.w, guideViewport.h};
+                             return wild::render::compose(commands, layers, vp);
                          },
                          page);
         if (target)
@@ -918,7 +937,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         auto &actors = screen->actors;
         actors.flight.reset();
         const auto &goal = actors.tutorial.goal;
-        if (!goal) screen->flightSequence = 0;
         float distance = 38;
 #ifdef WILD_WEB_PROBE
         if (screen->closeup) {
@@ -950,46 +968,31 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
             if (screen->actors.guardian())
                 screen->defenseDirty = true;
         }
-        if (goal && !actors.summoned() && width >= 320 && height >= 240) {
-            const double now = emscripten_get_now();
-            if (goal->sequence != screen->flightSequence) {
-                screen->flightSequence = goal->sequence;
-                screen->flightAge = 0;
-                screen->flightLast = now;
-            }
-            screen->flightAge += float(std::clamp((now - screen->flightLast) * .001, 0., .06));
-            screen->flightLast = now;
-            const float t = actors.reducedMotion() ? 1.f : std::min(1.f, screen->flightAge / .6f);
-            const float u = t * t * (3.f - 2.f * t);
-            const float tx = float(goal->x), ty = float(goal->y), tz = float(goal->z);
+        auto &travel = screen->travel;
+        const bool hidden = screen->reveal.moving() || actors.summoned() || width < 320 || height < 240 ||
+                            (screen->player && actors.actions.modal());
+        const double now = emscripten_get_now();
+        const float delta = float((now - screen->flightLast) * .001);
+        screen->flightLast = now;
+        travel.update(goal ? goal->sequence : 0, hidden, delta);
+        if (goal && !hidden) {
+            const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
             if (screen->manualSequence != goal->sequence) {
-                cam.x += (tx - cam.x) * u;
-                cam.y += (ty - cam.y) * u;
-                cam.z += (tz - cam.z) * u;
+                wild::render::focusCamera(cam, cam.x, cam.z, float(goal->x), float(goal->z),
+                                          actors.reducedMotion() ? wild::render::focusDuration : travel.age);
+                if (!wild::liftCamera(cam, ground)) return 0;
             }
-            actors.flight = wild::guideFlight(tx,ty,tz,cam,width,height,actors.tutorial.origin(width,height),
-                screen->flightAge,screen->flightAge,actors.reducedMotion(),
-                [](float gx,float gz){ return screen->heightAt(gx,gz); });
+            actors.flight = travel.pose(*goal, cam, width, height, actors.tutorial.origin(width, height),
+                                        travel.age, actors.reducedMotion(), ground);
         }
         if (screen->reveal.moving())
             cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;
         if (!wild::worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
             return 0;
-        scene.visual[0] = float(time);
-        if (screen->shadowsReady)
-            std::copy_n(screen->sun.x, 16, scene.sunVP);
-        else {
-            scene.sunVP[12] = 4.f;
-            scene.sunVP[15] = 1.f;
-        }
-        std::copy_n(screen->lamps, 48, scene.lamps);
-        wild::setWaterField(scene, screen->waterSeed, screen->low, screen->span);
-        scene.visual[1] = float(screen->biome);
-        scene.visual[2] = float(width);
-        scene.visual[3] = float(height);
-        wild::setGroundFog(scene, screen->biome);
-        std::copy_n(screen->bounds, 4, scene.bounds);
+        wild::render::environment(scene, {screen->biome, screen->waterSeed, screen->low, screen->span,
+            scene.eyeNight[3], float(time), screen->bounds, screen->lamps,
+            screen->shadowsReady ? screen->sun.x : nullptr}, width, height);
     } else if (!wild::setWorldView(scene, x, y, z, width, height))
         return 0;
     if (screen->reveal.moving())

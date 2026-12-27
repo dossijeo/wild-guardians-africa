@@ -6,6 +6,7 @@
 #include "world-scene.h"
 #include "gameplay-music-inbox.h"
 #include "village-scene.h"
+#include "actor-publication.h"
 #include "world-items-json.h"
 #include "live-pipe.h"
 #include "async-start.h"
@@ -20,8 +21,7 @@
 #include "session-command-adapter.h"
 #include "visual-publication.h"
 #ifdef WILD_NATIVE_ANIMALS
-#include "motion/live-animal.h"
-#include "motion/live-hit.h"
+#include "animal-publication.h"
 #ifdef WILD_NATIVE_IMPACTS
 #include "motion/impact-playback.h"
 #endif
@@ -329,8 +329,8 @@ class LiveWorld {
 #endif
         // before is the last displayed pose, possibly partway through a publication.
         const float gap = float(at - elapsed);
-        workerSpan = gap > 0 && gap <= .25f && h.speed < 5
-            ? std::min(.25f, gap + (1-blend)*workerSpan) : 0.f;
+        const wild::acting::VillageScene::Interval interval{gap, (1-blend)*workerSpan, true};
+        workerSpan = wild::acting::VillageScene::poseSpan(interval, h.speed);
         continuousActing = controls.allowsActing() && workerSpan>0 && !h.hiring && !h.paused;
         period = std::clamp(gap / h.speed, .016f, .25f);
         elapsed = at;
@@ -346,44 +346,17 @@ class LiveWorld {
         before = visible;
         after.clear();
         const auto &gesture = j.at("gesture");
-        const auto emotions = j.find("emotions");
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
 #ifdef WILD_NATIVE_ANIMALS
             if (a.is_object()) {
-                if (!nativeAnimals || !wild::motion::decodeLiveAnimal(a, at, actor))
-                    throw std::runtime_error("Invalid native animal row");
-                if (a.contains("magicImpact")) {
-                    wild::motion::LiveHit hit{};
-                    if (!wild::motion::readLiveHit(a, actor.sampleId, hit) ||
-                        std::any_of(animalHits_.begin(), animalHits_.end(),
-                                    [&](const auto &prior) { return prior.id == hit.id; }))
-                        throw std::runtime_error("Invalid or duplicate animal impact");
-                    animalHits_.push_back(hit);
-                } else if (controls.allowsActing() && h.raid && h.speed<5) {
-                    const auto &state=a.at("status").get_ref<const std::string &>();
-                    if (state=="entering") actor.stance=WorldActor::Stance::enter;
-                    else if (state=="waiting") actor.stance=WorldActor::Stance::pause;
-                    else if (state=="retreating") actor.stance=WorldActor::Stance::leave;
-                }
+                if (!nativeAnimals || !wild::render::animalRow(a, at, actor, animalHits_,
+                        wild::render::animalActing(controls.allowsActing(), h.raid, h.speed)))
+                    throw std::runtime_error("Invalid animal or impact row");
             } else
 #endif
-            {
-                actor.id = a.at(0);
-                actor.model = a.at(1);
-                actor.clip = a.at(2);
-                actor.x = a.at(3);
-                actor.z = a.at(4);
-                actor.yaw = a.at(5);
-                actor.time = a.at(6);
-                if (a.size() > 7)
-                    actor.recoveryExit = a.at(7);
-                if (actor.id.rfind("worker-",0) == 0) {
-                    actor.faceTraits = wild::acting::faceTraits(a.size() > 8 && a.at(8).is_string() ?
-                        a.at(8).get_ref<const std::string &>() : actor.id);
-                    if (a.size() > 9) actor.temperament = a.at(9).get<uint32_t>();
-                }
-            }
+            if (!wild::render::actorRow(a, actor))
+                throw std::runtime_error("Invalid actor row");
             actor.y = frame.heightAt(actor.x, actor.z) + .025f;
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
             // The navigation owner may shorten a physical displacement. Use
@@ -419,25 +392,6 @@ class LiveWorld {
                 break;
             }
             if (std::isfinite(actor.y)) {
-                if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
-                    actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
-                    actor.blink = wild::acting::blinkAt(actor.faceTraits,elapsed);
-                if (controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gap>=0 && gap<=.25f)
-                    wild::acting::projectWorkerTransition(actor,before,workerSpan);
-                if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
-                    actor.load.field = controls.allowsActing() && !h.raid && !h.hiring && gesture.is_null() &&
-                        wild::acting::fieldTask(actor);
-                    wild::acting::expressWork(actor, h.raid);
-                }
-                if (emotions != j.end() && actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0 &&
-                    actor.bones.empty() && actor.clip != "fall" && actor.clip != "getup") {
-                    const auto mood = emotions->find(actor.id);
-                    if (mood != emotions->end()) {
-                        wild::acting::applyMood(actor, mood->at(0).get<float>()/255.f,
-                            mood->at(1).get<float>()/255.f, mood->at(2).get<float>()/255.f,
-                            mood->at(3).get<float>()/255.f, h.raid, elapsed, controls.allowsActing() && !h.hiring);
-                    }
-                }
                 after.push_back(std::move(actor));
             }
         }
@@ -447,7 +401,7 @@ class LiveWorld {
 #endif
         summon(gesture, frame, controls.allowsActing() && h.speed < 5);
         villageScene.present(j, elapsed, {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed},
-                             continuousActing, before, after, effects,
+                             interval, before, after, effects,
                              [&](float x, float z) { return frame.heightAt(x, z); });
         blend = (h.hiring || h.paused) ? 1 : 0;
         // The buildings of the village remain static. Only the player's

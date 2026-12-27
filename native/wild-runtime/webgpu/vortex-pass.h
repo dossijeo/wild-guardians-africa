@@ -65,13 +65,9 @@ class VortexPass {
         }
         return true;
     }
-    bool encode(WGPURenderPassEncoder pass, const WorldActor *actor, const float *vp, float w, float h,
-                bool portrait = false) {
-        if (!actor || (!portrait && actor->time >= 2.2f))
-            return true;
+    bool encode(WGPURenderPassEncoder pass, const defense::GuardianVortex &u, bool portrait) {
         if (!pipeline_)
             return false;
-        const auto u = defense::guardianVortex(*actor, vp, portrait, w, h);
         wgpuQueueWriteBuffer(queue_, uniforms_[portrait], 0, &u, sizeof(u));
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
         wgpuRenderPassEncoderSetBindGroup(pass, 0, empty_, 0, nullptr);

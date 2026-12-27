@@ -109,7 +109,7 @@ class PropPass {
     std::vector<std::array<float, 8>> compact_;
     using Counts = std::array<unsigned, 256>;
     bool compactInstances(const float *instances, unsigned count, unsigned stride, size_t slots,
-                          Counts &counts) {
+                          Counts &counts, const float *tags = nullptr) {
         for (unsigned i = 0; i < count; ++i) {
             const auto *p = instances + size_t(i) * stride;
             for (unsigned j = 0; j < stride; ++j)
@@ -127,7 +127,7 @@ class PropPass {
         for (unsigned i = 0; i < count; ++i) {
             const auto *p = instances + size_t(i) * stride;
             compact_[cursor[unsigned(p[6])]++] = {
-                p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, 0.f};
+                p[0], p[1], p[2], p[3], p[4], p[5], stride == 8 ? p[7] : 1.f, tags ? tags[i] : 0.f};
         }
         return true;
     }
@@ -350,14 +350,15 @@ class PropPass {
     }
     size_t batchCount() const noexcept { return pages_.size(); }
     // Submit commands using this page before updating its buffers.
-    bool update(size_t batchIndex, const float *instances, unsigned count, unsigned stride = 8) {
+    bool update(size_t batchIndex, const float *instances, unsigned count, unsigned stride = 8,
+                const float *tags = nullptr) {
         if (!device_ || batchIndex >= pages_.size() || (stride != 7 && stride != 8) ||
             (!instances && count) || count > 200000)
             return false;
         auto &batch = *pages_[batchIndex];
         try {
             Counts counts{};
-            if (!compactInstances(instances, count, stride, batch.meshes_.size(), counts))
+            if (!compactInstances(instances, count, stride, batch.meshes_.size(), counts, tags))
                 return false;
             if (uint64_t(count) * 32 > batch.storageBytes_) {
                 unsigned capacity = 1;

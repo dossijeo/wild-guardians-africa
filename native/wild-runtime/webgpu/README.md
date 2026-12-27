@@ -1,5 +1,15 @@
 # Wild Renderer en WebGPU
 
+## Dónde implementar una característica visual
+
+El orden del mundo está en [world-composition.h](../world-composition.h). Ambos destinos llaman a `wild::render::compose` con los recursos disponibles. El código compartido selecciona los actores visibles y ordena las capas, incluido el agua sobre la geometría sumergida y el retrato después de los efectos. Para cambiar el orden, utilizar el control de secuencia y propagación de fallos de [world-scene-test.cpp](../world-scene-test.cpp).
+
+Los datos de terreno, instancias y efectos se preparan en [ground-grid.h](../ground-grid.h), [world-instances.h](../world-instances.h) y [world-effects.h](../world-effects.h). La actuación del poblado y las bestias se comparte en [village-scene.h](../village-scene.h) y [animal-presentation.h](../animal-presentation.h). [actor-composition.h](../actor-composition.h) resuelve mallas, materiales y expresión facial. Cada comando toma prestados los datos de la pose durante la llamada. El adaptador WebGPU conserva una copia de los uniformes y los datos faciales que usará más tarde. El adaptador SDL puede consumirlos directamente.
+
+La secuencia del viaje, la proyección y la visibilidad del indicador del tutorial se definen en [world-guide.h](../world-guide.h). La entrada del jugador conserva el control de la cámara.
+
+Los cambios de iluminación, deformación o color se hacen en [shaders](../shaders). El WGSL se genera a partir del HLSL del motor.
+
 ## Portada jugable
 
 `play.html` abre el juego con el menú compacto de WildMenu. El fondo es la ilustración original de Sabana. La portada ofrece Juego nuevo, Continuar, cambio de idioma y sonido de la apertura, el tutorial y los eventos de partida. Se recuerdan los dos ajustes por origen si el navegador permite almacenamiento local. Los menús, las selecciones y las confirmaciones se dibujan en el lienzo. El documento HTML muestra el vídeo inicial, su botón de salto y los avisos de carga o error.

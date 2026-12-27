@@ -1,6 +1,7 @@
 #pragma once
 #include "village-acting.h"
 #include <json.hpp>
+#include <stdexcept>
 
 namespace wild::acting {
 // A confirmed publication drives both renderers. Only the current observer,
@@ -37,14 +38,55 @@ class VillageScene {
         bool raid, hiring, paused, enabled;
         int speed;
     };
+    // The host supplies the interval between confirmed frames, and the time
+    // left in the previously displayed pose. Neither depends on the draw API.
+    struct Interval {
+        double gap;
+        float remaining;
+        bool previousShown;
+    };
+    static float poseSpan(const Interval &window, int speed) {
+        return window.previousShown && window.gap > 0 && window.gap <= .25 && speed < 5
+            ? std::min(.25f, float(window.gap) + window.remaining) : 0.f;
+    }
+    static void workers(const Json &j, double elapsed, Options h, Interval window, bool casting,
+                        const std::vector<WorldActor> &before, std::vector<WorldActor> &after) {
+        if (h.speed >= 5) return;
+        const bool active = h.enabled && !h.hiring;
+        const bool bridge = active && !h.raid && window.previousShown && window.gap >= 0 && window.gap <= .25;
+        const float span = poseSpan(window, h.speed);
+        const auto emotions = j.find("emotions");
+        for (auto &row : after) {
+            if (!worker(row)) continue;
+            row.blink = blinkAt(row.faceTraits, elapsed);
+            if (bridge) projectWorkerTransition(row, before, span);
+            row.load.field = active && !h.raid && !casting && fieldTask(row);
+            expressWork(row, h.raid);
+            if (emotions == j.end()) continue;
+            const auto mood = emotions->find(row.id);
+            if (mood == emotions->end()) continue;
+            if (!mood->is_array() || mood->size() != 4)
+                throw std::runtime_error("Invalid worker emotion channels");
+            float value[4];
+            for (int i = 0; i < 4; ++i) {
+                const auto &unit = mood->at(i);
+                if (!unit.is_number_integer() || unit < 0 || unit > 255)
+                    throw std::runtime_error("Invalid worker emotion value");
+                value[i] = unit.get<float>() / 255.f;
+            }
+            applyMood(row, value[0], value[1], value[2], value[3], h.raid, elapsed, active);
+        }
+    }
     template <class Height>
-    void present(const Json &j, double elapsed, Options h, bool continuousActing,
+    void present(const Json &j, double elapsed, Options h, Interval window,
                  const std::vector<WorldActor> &before, std::vector<WorldActor> &after,
                  std::vector<WorldEffect> &effects, Height heightAt) {
         // Select at most one listener while projecting the existing rows. A cast
         // never changes listeners if work or flight takes over mid-gesture.
         const Json none;
         const auto &gesture = j.contains("gesture") ? j.at("gesture") : none;
+        workers(j, elapsed, h, window, !gesture.is_null(), before, after);
+        const bool continuousActing = h.enabled && poseSpan(window, h.speed) > 0 && !h.hiring && !h.paused;
         const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && !gesture.is_null() &&
                                   (gesture.at("kind") == "growth" || gesture.at("kind") == "multiply");
         const double started = agricultural ? gesture.at("at").get<double>() : -1;

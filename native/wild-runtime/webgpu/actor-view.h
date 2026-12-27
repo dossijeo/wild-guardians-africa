@@ -4,8 +4,8 @@
 #include "../world-frame.h"
 #include "../village-scene.h"
 #include "../defense-view.h"
-#include "../motion/live-hit.h"
-#include "../motion/live-animal.h"
+#include "../actor-publication.h"
+#include "../animal-publication.h"
 #include "../campaign-physics/palette-view.h"
 #include "../campaign-physics/exit-view.h"
 #include <json.hpp>
@@ -57,6 +57,7 @@ inline bool validVillage(const nlohmann::json &state, double elapsed) {
 }
 struct ActorView {
     acting::VillageScene village;
+    bool animateAnimals = false;
     double elapsed = 0;
     std::string session;
     std::vector<motion::LiveHit> hits, nextHits;
@@ -106,6 +107,10 @@ struct ActorView {
             }
             std::string sessionId =
                 owners != state.end() ? owners->value("session", std::string{}) : std::string{};
+            const auto hud = state.find("hud");
+            const bool enabled = !state.value("reducedMotion", false);
+            const bool animate = render::animalActing(enabled, hud != state.end() && hud->is_object() &&
+                                                      hud->value("raid", false), speed);
             nextHits.clear();
             next.clear();
             next.reserve(rows.size() + 1);
@@ -114,57 +119,10 @@ struct ActorView {
             for (const auto &row : rows) {
                 WorldActor a;
                 if (row.is_object()) {
-                    if (!wild::motion::decodeLiveAnimal(row, elapsed, a))
-                        return false;
-                    if (row.contains("magicImpact")) {
-                        motion::LiveHit hit{};
-                        if (!motion::readLiveHit(row, a.sampleId, hit))
-                            return false;
-                        nextHits.push_back(hit);
-                    } else {
-                        const auto &status = row.at("status").get_ref<const std::string &>();
-                        if (status == "entering")
-                            a.stance = WorldActor::Stance::enter;
-                        else if (status == "waiting")
-                            a.stance = WorldActor::Stance::pause;
-                        else if (status == "retreating")
-                            a.stance = WorldActor::Stance::leave;
-                    }
-                } else if (row.is_array() && row.size() >= 7) {
-                    if (!row[0].is_string() || !row[1].is_string() || !row[2].is_string())
-                        return false;
-                    a.id = row[0].get<std::string>();
-                    a.model = row[1].get<std::string>();
-                    a.clip = row[2].get<std::string>();
-                    for (int i = 3; i <= 6; i++)
-                        if (!row[i].is_number() || !std::isfinite(row[i].get<double>()) ||
-                            std::abs(row[i].get<double>()) > std::numeric_limits<float>::max())
-                            return false;
-                    a.x = row[3].get<float>();
-                    a.z = row[4].get<float>();
-                    a.yaw = row[5].get<float>();
-                    a.time = row[6].get<float>();
-                    if (row.size() > 7) {
-                        if (!row[7].is_number())
-                            return false;
-                        a.recoveryExit = row[7].get<float>();
-                        if (!std::isfinite(a.recoveryExit) || a.recoveryExit < 0 || a.recoveryExit > 1)
-                            return false;
-                    }
-                    if (a.id.rfind("worker-", 0) == 0) {
-                        a.faceTraits = acting::faceTraits(row.size() > 8 && row[8].is_string()
-                            ? row[8].get_ref<const std::string &>() : a.id);
-                        if (row.size() > 9) {
-                            if (!row[9].is_number_unsigned())
-                                return false;
-                            a.temperament = row[9].get<uint32_t>();
-                        }
-                    }
-                } else
+                    if (!render::animalRow(row, elapsed, a, nextHits, animate)) return false;
+                } else if (!render::actorRow(row, a)) {
                     return false;
-                if (a.id.empty() || a.clip.empty() || actorIndex(a.model) < 0 ||
-                    a.model == actorNames[guardianId])
-                    return false;
+                }
                 ids.push_back(a.id);
                 const bool owned = owners != state.end() &&
                                    std::any_of(owners->at("rows").begin(), owners->at("rows").end(),
@@ -195,7 +153,6 @@ struct ActorView {
             const auto published = state.find("effects");
             if (published != state.end() && !readDefenseEffects(*published, heightAt, nextEffects))
                 return false;
-            const bool enabled = !state.value("reducedMotion", false);
             const auto gesture = state.find("gesture");
             if (gesture != state.end()) {
                 WorldActor actor;
@@ -212,7 +169,6 @@ struct ActorView {
             // The browser coalesces updates before rendering. Bridge two displayed
             // publications only, never two worker messages waiting for a frame.
             const double span = elapsed - this->elapsed;
-            const auto hud = state.find("hud");
             const auto emotions = state.find("emotions");
             if (emotions != state.end() && !emotions->is_object())
                 return false;
@@ -220,40 +176,14 @@ struct ActorView {
                 const bool raid = hud->value("raid", true);
                 const bool hiring = state.value("hiring", false);
                 paused = paused || state.value("paused", false);
-                const bool active = !hiring && enabled && speed < 5;
-                const bool bridge = active && !raid && previousDrawn && span >= 0 && span <= .25 && sessionId == session;
-                const bool field = active && !raid && (gesture == state.end() || gesture->is_null());
-                for (auto &row : next) {
-                    if (speed >= 5 || !acting::worker(row))
-                        continue;
-                    if (bridge)
-                        acting::projectWorkerTransition(row, actors, float(span));
-                    row.blink = acting::blinkAt(row.faceTraits, elapsed);
-                    row.load.field = field && acting::fieldTask(row);
-                    acting::expressWork(row, raid);
-                    if (emotions == state.end())
-                        continue;
-                    const auto mood = emotions->find(row.id);
-                    if (mood == emotions->end())
-                        continue;
-                    if (!mood->is_array() || mood->size() != 4)
-                        return false;
-                    float value[4];
-                    for (int i = 0; i < 4; ++i) {
-                        const auto &unit = mood->at(i);
-                        if (!unit.is_number_integer() || unit < 0 || unit > 255)
-                            return false;
-                        value[i] = unit.get<float>() / 255.f;
-                    }
-                    acting::applyMood(row, value[0], value[1], value[2], value[3], raid, elapsed, active);
-                }
                 if (sessionId != session || span < 0)
                     village = {};
                 village.present(state, elapsed, {raid, hiring, paused, enabled, speed},
-                                bridge && span > 0 && !paused, actors, next, nextEffects, heightAt);
+                                {span, 0, previousDrawn && sessionId == session}, actors, next, nextEffects, heightAt);
             } else {
                 village = {};
             }
+            animateAnimals = animate;
             effects.swap(nextEffects);
             actors.swap(next);
             hits.swap(nextHits);
