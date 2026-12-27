@@ -2,6 +2,7 @@
 #pragma once
 #include "wild-ui.h"
 #include "world-frame.h"
+#include "hud-player.h"
 #include "world-camera-motion.h"
 #include "world-ground-pick.h"
 #include <SDL3/SDL.h>
@@ -797,9 +798,11 @@ class WorldControls {
         bool headerEnergy = W - 56 - h.energyX() >= 180;
         // Anchor playback to the right. Optional actions grow inward.
         const float side=std::min(100.f,(W-178.f)*.5f);
-        const float player=W-156.f;
-        add(11,player,H-54,56,44);
-        add(12,player+56,H-54,88,44);
+        const float player=wild::playerLeft(width);
+        for (int id : {11, 12}) {
+            auto r = wild::playerRect(width, height, id);
+            add(id, r.x, r.y, r.w, r.h);
+        }
         float left=player;
         if(live.extra) { left-=side+7;add(15,left,H-54,side,44); }
         if(headerEnergy) add(23,h.energyX(),h.cy-28,174,56);
@@ -1657,13 +1660,7 @@ class WorldControls {
                 if (showFocus && liveFocus == i.id)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 11 || i.id == 12) {
-                if (i.id == 11) {
-                    ui.sprite("player", r.x, r.y - 4, 144, 54);
-                    ui.sprite(live.paused ? "play-icon" : "pause-icon", r.x + 7, r.y, 44, 44);
-                } else {
-                    ui.sprite("forward-icon", r.x + 11, r.y + 11, 24, 22);
-                    text(std::to_string(live.speed) + "x", r.x + 55, r.y + 22, 19, 35);
-                }
+                wild::drawPlayerPart(ui, i.id, r.x, r.y, live.paused, live.speed);
                 if (showFocus && liveFocus == i.id)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             } else if (i.id == 15)

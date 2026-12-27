@@ -14,7 +14,7 @@ for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo',
 for (const name of fs.readdirSync(graphics))
   if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'tutorial-session.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -78,7 +78,7 @@ async function tutorial({snapshot, en}) {
   }
   if(!await window.unlocked) throw Error('Guide audio not enabled');
   const {tutorialInput}=await import('./tutorial-input.mjs');
-  let controls;
+  let controls, playback;
   try {
   const {first,advance}=await tutorialSession(send,snapshot,en);
   if (!ground || !await hud.loadTerrain(ground) || !await hud.loadProps(ground) ||
@@ -112,7 +112,15 @@ async function tutorial({snapshot, en}) {
   if(window.captureGround) await window.captureGround('continued-'+lang);
   await check(first,1280,720,en);
   let onCommand;
-  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command));
+  let latest, clockError, advances=0;
+  playback=window.createPlayback(send, state=>{
+    latest=state;
+    advances++;
+    controls.publish(state);
+    hud.publish(state,1280,720,en);
+  }, error=>{clockError=error;}, hud.player);
+  controls=tutorialInput(document.querySelector('#wild'),hud,command=>onCommand(command),playback);
+  playback.update(first);
   controls.publish(first);
   async function interact(expected, automatic=false, keys=null) {
     let timer;
@@ -233,16 +241,48 @@ async function tutorial({snapshot, en}) {
     hired=team.workers;
     await hud.settleActors();
     if(window.captureGround) await window.captureGround('work-'+lang);
-    await interact(undefined,false);
-    const growing=await send({action:'advance',requestId:1,seconds:1});
-    if(!(growing.elapsed>team.elapsed) || growing.workers!==4 || growing.placed?.plants?.length!==1)
-      throw Error('Work did not start '+growing.elapsed+' '+growing.note);
-    await check(growing,1280,720,en);
-    controls.publish(growing);
+    const {reply:working}=await interact(undefined,false);
+    const started=performance.now();
+    playback.update(working);
+    const waitFor=async (condition, name)=>{
+      const end=performance.now()+8000;
+      while (!condition()) {
+        if (clockError) throw clockError;
+        if (performance.now()>end) throw Error(name+' timed out '+JSON.stringify({
+          advances,elapsed:latest?.elapsed,pauses:latest?.pauses??working.pauses,
+          guide:latest?.tutorial?.presentation?.id??working.tutorial?.presentation?.id}));
+        await new Promise(resolve=>setTimeout(resolve,16));
+      }
+    };
+    await waitFor(()=>advances>=3,'clock start');
+    await repaint();
+    await window.tutorialKeys({x:1150,y:685});
+    await waitFor(()=>playback.paused && !playback.busy,'pause');
+    const before=latest.elapsed, count=advances;
+    if(before-working.elapsed>(performance.now()-started)/1000+.01)
+      throw Error('Tutorial time counted toward simulation');
+    await window.tutorialKeys(['x']);
+    if(playback.speed!==2) throw Error('Expected double speed');
+    await window.tutorialKeys({x:1225,y:685});
+    if(playback.speed!==5) throw Error('Expected 5x speed');
+    await repaint();
+    if(window.captureGround) await window.captureGround('player-'+lang);
+    await new Promise(resolve=>setTimeout(resolve,120));
+    if(count!==advances || latest.elapsed!==before) throw Error('Paused campaign advanced');
+    await window.tutorialKeys(['p']);
+    await waitFor(()=>latest.elapsed>=before+1,'resume');
+    await window.tutorialKeys(['p']);
+    await waitFor(()=>playback.paused && !playback.busy,'final pause');
+    if(latest.workers!==4 || latest.placed?.plants?.length!==1 || latest.elapsed<=team.elapsed)
+      throw Error('Work did not start '+latest.elapsed+' '+latest.note);
+    await window.tutorialKeys(['x']);
+    if(playback.speed!==1) throw Error('Expected regular speed');
   }
+  playback.close();
   const draws=await window.presentation.finish();
-  return {lang,draws,seq,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
+  return {lang,draws,seq,advances,elapsed:latest.elapsed,loaded,voice,centerVoice,progress,hired,first:first.tutorial.presentation.text,second:second.tutorial.presentation.id};
   } finally {
+    playback?.close();
     controls?.close();
     worker.terminate();
   }
@@ -652,7 +692,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|hire|hire-narrow|work)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

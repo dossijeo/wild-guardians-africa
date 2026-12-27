@@ -1,5 +1,5 @@
 // send resolves only after the confirmed reply has been presented by the host.
-export function tutorialInput(canvas, hud, send) {
+export function tutorialInput(canvas, hud, send, playback = null) {
   const keyboard = canvas.ownerDocument?.defaultView ?? globalThis;
   const previousTouch = canvas.style?.touchAction;
   if (canvas.style && hud.camera) canvas.style.touchAction = 'none';
@@ -52,6 +52,7 @@ export function tutorialInput(canvas, hud, send) {
     if (!(x >= 0 && y >= 0 && x < canvas.width && y < canvas.height)) return 0;
     if (pick) return hud.groundPick?.(x, y, canvas.width, canvas.height);
     const v = hud.guideHit(x, y);
+    if (!current && playback && (v === 11 || v === 12)) return v;
     if (!current) return tool && (active ? v === 4 || v === 5 || v === 6 : v === 3) ? v : 0;
     if (current?.hiring)
       return (v >= 60 && v < 64) || (v >= 70 && v < 74) || v === 80 || v === 160 || v === 161 ? v : 0;
@@ -94,6 +95,11 @@ export function tutorialInput(canvas, hud, send) {
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
     if (!current) {
       const k = e.key.toLowerCase();
+      if ((k === 'p' || k === 'x') && playback?.control(k === 'p' ? 11 : 12)) {
+        held = null;
+        e.preventDefault();
+        return;
+      }
       if (canMove() && ['r', '+', '=', '-'].includes(k)) {
         held = null;
         if (hud.camera(k === 'r' ? 0 : 3, k === '-' ? -1 : 1)) e.preventDefault();
@@ -191,6 +197,7 @@ export function tutorialInput(canvas, hud, send) {
     held = null;
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
+    if (previous.kind === 11 || previous.kind === 12) return playback?.control(previous.kind);
     if (Math.hypot(previous.x - e.clientX, previous.y - e.clientY) <= 10)
       place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
   }

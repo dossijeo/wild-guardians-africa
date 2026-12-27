@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**199 · Reloj de partida y reproductor en WebGPU.** Se usa el mismo SessionClock C++ que en Windows. El Worker recibe una orden de avance cada vez y confirma el intervalo consumido. El reloj comienza suspendido para excluir el tiempo de lectura. El panel inferior derecho comparte posición, imágenes y dibujo con Windows. La interfaz web aún carece de Menú, Volver, Magias y Despertares. Construir y Cultivar aparecen por separado durante el tutorial. Windows conserva el panel completo.
+
+Se verificaron dos comienzos de partida en Edge. Tras contratar a cuatro personas, ambas sesiones avanzaron con el reloj, se detuvieron, recorrieron las velocidades 1×, 2× y 5× y reanudaron el trabajo. Se probaron ratón y teclado. Una partida independiente alcanzó el día 9 tras reabrirse. Pasaron 32 pruebas web y seis en Windows. Se revisó el reproductor en las capturas. El ensayo del reloj cubre el inicio del trabajo, no una jornada completa.
+
 **198 · Selección del motor de campaña en Windows.** `wild-campaign-package` exige V8 integrado y CMake rechaza un destino de paquete sin esa configuración. La comparación con Node requiere un objetivo y un directorio propios. Se comprueba que el ejecutable importa MiniRacer antes de copiar recursos y al revisar el paquete. Esto detecta un ejecutable que depende de un proceso externo aunque su tabla de importaciones no mencione Node.
 
 Se verificaron los dos grafos Ninja, cinco pruebas de CTest y las entradas de la aplicación actual (479 archivos de recursos, 1 487 783 545 bytes). El paquete anterior SDL186a pasó la auditoría y la verificación de identidad, con controles negativos en una copia parcial temporal. Se volvió a guardar, importar y continuar una partida con sus recursos de campaña. Se probó el formato de comparación con datos sintéticos. No se generó una nueva distribución. Node sigue en las herramientas de compilación y en los controles de referencia.

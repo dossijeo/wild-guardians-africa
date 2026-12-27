@@ -1,0 +1,94 @@
+// One session owns the clock and the transport. The presenter receives confirmed
+// replies but never decides how much time the campaign has consumed.
+export function campaignPlayback(module, send, publish, onError, player) {
+  let clock = module._wildClockOpen();
+  if (!clock) throw Error('Campaign clock unavailable');
+  let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
+  let previous = performance.now();
+  // Start suspended. Reading the tutorial must not accumulate simulation time.
+  module._wildClockFrame(clock, 0, 1, speed);
+
+  function frame() {
+    const now = performance.now();
+    module._wildClockFrame(clock, (now - previous) / 1000, +(blocked || paused || document.hidden), speed);
+    previous = now;
+  }
+  function schedule(delay = 0) {
+    if (clock && !busy && !blocked && !paused && !document.hidden && timer === null)
+      timer = setTimeout(step, delay);
+  }
+  function changed() {
+    if (!clock) return;
+    frame();
+    clearTimeout(timer);
+    timer = null;
+    schedule();
+  }
+  function update(state) {
+    if (!clock) return;
+    if (busy) throw Error('Concurrent campaign publication');
+    if (!Array.isArray(state.pauses) || typeof state.hiring !== 'boolean' || !('result' in state))
+      throw Error('Missing campaign pause state');
+    const wasBlocked = blocked;
+    blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
+              !!state.tutorial?.presentation;
+    if (blocked !== wasBlocked) {
+      if (!blocked) module._wildClockResume(clock);
+      changed();
+      player(!blocked, paused, speed);
+    }
+  }
+  async function step() {
+    timer = null;
+    if (!clock || blocked || paused || busy || document.hidden) return;
+    let state;
+    try {
+      frame();
+      const seconds = module._wildClockTake(clock);
+      if (!seconds) return schedule(16);
+      busy = true;
+      const requestId = ++id;
+      state = await send({action: 'advance', requestId, seconds});
+      if (!clock) return;
+      const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
+      if (state.advanceUnconfirmed || ack?.requestId !== requestId || !Number.isFinite(applied) ||
+          applied < 0 || applied > seconds)
+        throw Error('Invalid advance receipt');
+      module._wildClockConfirm(clock, applied);
+      busy = false;
+      update(state);
+      if (applied < seconds && !blocked) {
+        if (ack.inputStopReason !== 'loop-residue' || !applied || seconds - applied > 1e-9)
+          throw Error('Unexplained partial advance');
+        module._wildClockResume(clock);
+      }
+      schedule();
+    } catch (error) {
+      if (!clock) return;
+      close();
+      onError(error);
+      return;
+    }
+    // A view failure is separate from an ambiguous transport result.
+    publish(state);
+  }
+  function control(kind) {
+    if (!clock || blocked || (kind !== 11 && kind !== 12)) return false;
+    if (kind === 11) paused = !paused;
+    else speed = speed === 1 ? 2 : speed === 2 ? 5 : 1;
+    changed();
+    player(true, paused, speed);
+    return true;
+  }
+  function close() {
+    if (!clock) return;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', changed);
+    module._wildClockClose(clock);
+    clock = 0;
+    player(false, paused, speed);
+  }
+  document.addEventListener('visibilitychange', changed);
+  return {update, control, close, get busy() { return busy; },
+          get paused() { return paused; }, get speed() { return speed; }};
+}

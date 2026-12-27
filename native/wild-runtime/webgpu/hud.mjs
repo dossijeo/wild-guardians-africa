@@ -157,6 +157,11 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       const view = new Float32Array(module.HEAPU8.buffer, ptr, 2);
       return {x: view[0], z: view[1]};
     },
+    player(enabled, paused, speed) {
+      if (closed) return;
+      module._wildPlayer(+enabled, +paused, speed);
+      refresh();
+    },
     guideHit: (x,y) => closed ? 0 : module._wildGuideHit(x,y),
     guideVisible: () => !!module._wildGuideVisible(),
     guideFlight: () => module._wildGuideFlight(),

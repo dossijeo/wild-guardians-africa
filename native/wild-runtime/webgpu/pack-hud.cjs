@@ -10,6 +10,7 @@ if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !
     h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
   throw Error('Invalid Wild UI atlas');
 const names = new Set(['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon',
+  'player', 'pause-icon', 'play-icon',
   'frame_center', 'frame_top', 'frame_bottom', 'frame_left', 'frame_right',
   'frame_tl', 'frame_tr', 'frame_bl', 'frame_br', 'sheet-title', 'sheet-minus', 'sheet-plus',
   'primary', 'button', 'crew-chosen', 'crew-card', 'hud-portrait0', 'hud-portrait1',
