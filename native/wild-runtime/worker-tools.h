@@ -232,6 +232,72 @@ inline void freeCuff(uint8_t *p, const ActorMesh &mesh, const Fit &fit, const Cu
     if (upper >= 0) w[upper] += move * (1 - share);
     std::memcpy(p + 40, w, sizeof w);
 }
+// The centre of the vest folds flat when the thighs pull the front
+// backwards and the swinging shoulders pull the back forwards.
+// Reuse a torso lane. Leave hands, face and the outer sleeves alone.
+inline void vest(uint8_t *p, const ActorMesh &mesh, uint16_t *ids) noexcept {
+    V pos;
+    std::memcpy(&pos, p, sizeof pos);
+    pos = point(mesh.bind.data(), pos);
+    const float x = std::abs(pos.x);
+    if (x >= .169f || pos.y <= .696f || pos.y >= 1.015f)
+        return;
+    const auto ramp = [](float t) {
+        t = std::clamp(t, 0.f, 1.f);
+        return t * t * (3 - 2 * t);
+    };
+    float w[4];
+    std::memcpy(w, p + 40, sizeof w);
+    const auto core = [](int j) { return j == 0 || j == 18 || j == 23; };
+    const auto arm = [](int j) { return j == 8 || j == 9 || j == 13 || j == 14; };
+    int lane = -1, light = -1, count = 0;
+    for (int k = 0; k < 4; ++k) {
+        const int j = ids[k];
+        if (core(j)) {
+            ++count;
+            if (light < 0 || w[k] < w[light])
+                light = k;
+        } else if (j == 1)
+            lane = k;
+        else if (!arm(j) && j != 2 && j != 3 && j != 10 && j != 15)
+            return;
+    }
+    const float blend = .76f * ramp((pos.y - .696f) / .224f) * ramp((1.015f - pos.y) / .067f) *
+                        ramp((.169f - x) / .12f);
+    if (lane < 0 && blend > .11f && count >= 2)
+        lane = light;
+    if (lane >= 0) {
+        const float back = .47f * ramp((pos.y - .79f) / .13f) * ramp((.14f - x) / .06f) *
+                           ramp((.045f - pos.z) / .068f);
+        for (int k = 0; k < 4; ++k) {
+            if (k == lane)
+                continue;
+            const float delta = w[k] * blend * (core(ids[k]) ? 1.f : arm(ids[k]) ? back : 0.f);
+            w[k] -= delta;
+            w[lane] += delta;
+        }
+        ids[lane] = 1;
+    }
+    // The short diagonal fold below her left sleeve joins the sash.
+    // Fade the remaining thigh pull on its inside edge.
+    if (pos.x > .084f && pos.x < .125f && pos.y > .73f && pos.y < .82f &&
+        pos.z > -.025f && pos.z < .06f) {
+        int upper = -1, leg = -1;
+        for (int k = 0; k < 4; ++k) {
+            if (ids[k] == 9) upper = k;
+            if (ids[k] == 18) leg = k;
+        }
+        if (upper >= 0 && leg >= 0) {
+            const float edge = .17f * ramp((pos.y - .73f) / .05f) * ramp((.82f - pos.y) / .03f) *
+                               ramp((x - .084f) / .024f) * ramp((.125f - x) / .015f) *
+                               ramp((.06f - pos.z) / .027f) * ramp((pos.z + .025f) / .03f);
+            const float move = std::min(w[leg], edge * ramp((.37f - w[upper]) / .2f));
+            w[leg] -= move;
+            w[upper] += move;
+        }
+    }
+    std::memcpy(p + 40, w, sizeof w);
+}
 // Keep the rolled trouser legs independent below the shared inseam.
 // Work on the same transient vertex copy as the hand and sleeve adjustments.
 inline void trouserWeights(uint8_t *p, const ActorMesh &mesh, const uint16_t *ids) noexcept {
@@ -278,6 +344,8 @@ struct Binding {
             const bool trousers = fit.model == "olderMale" && mesh.name == "Mesh0001" &&
                                   mesh.vertices == 16169;
             const auto *cut = flared(mesh, fit);
+            const bool panel = cut == cuffs && !asset.clips.empty() && asset.clips.front().bones.size() == 28 &&
+                               asset.clips.front().bones[1] == "mixamorigSpine";
             size_t closed = 0, leftClosed = 0;
             for (size_t k = 0; k < bytes.size(); k += 60) {
                 auto p = bytes.data() + k;
@@ -286,6 +354,8 @@ struct Binding {
                 sleeveWeights(p, mesh, fit);
                 if (cut)
                     freeCuff(p, mesh, fit, cut, ids);
+                if (panel)
+                    vest(p, mesh, ids);
                 if (trousers)
                     trouserWeights(p, mesh, ids);
                 unsigned first = 0;

@@ -3,6 +3,7 @@
 #include "world-shadow-policy.h"
 #include "geometry/shadow-region.h"
 #include "geometry/page-reader.h"
+#include "geometry/dispatch.h"
 
 namespace wild::render::geometry_plan {
 using Instance = WorldInstance;
@@ -150,5 +151,68 @@ bool requestPages(const geometry::View &view, const V3 &eye,
     for (size_t i = 0; i < meshes.size(); ++i)
         if (meshes[i].shadowCutChanged(stream.pages(i))) return true;
     return false;
+}
+
+// Draw order is sector order followed by material order, even while the
+// stream replaces individual resources between frames.
+template<class Buffer, class Pages, class Pulses>
+void prepareSelections(std::vector<geometry::SelectionBatch<Buffer>> &out,
+                       const std::vector<size_t> &visibleSectors, const std::vector<Sector> &sectors,
+                       const std::vector<Mesh> &meshes, const std::vector<Batch> &batches,
+                       size_t contacts, Pages &stream, const Pulses &pulses) {
+    out.clear();
+    auto append = [&](size_t id, geometry::Range fallback, geometry::Range instances, float margin) {
+        auto *resident = stream.records(id);
+        geometry::appendSelectionBatch(out, fallback, resident, resident ? stream.count(id) : 0,
+                                       instances, margin);
+    };
+    for (auto i : visibleSectors)
+        append(meshes.size() + i, sectors[i].clusters, {}, 0);
+    for (const auto &batch : batches) {
+        const auto &m = meshes[batch.mesh];
+        const float margin = batch.first >= contacts ? Meadow::windMargin : (pulses.affects(m.name) ? 1.f : 0.f);
+        append(batch.mesh, m.clusters, {batch.first, batch.count}, margin);
+    }
+}
+
+// Immutable instance groups only need a single cut and one set of indirect
+// jobs for their lifetime. Dynamic groups still use incremental invalidation.
+struct FixedDraw {
+    uint32_t first = 0, count = 0;
+    size_t job = SIZE_MAX;
+    std::vector<geometry::Range> shadow;
+};
+
+template<class Draw>
+bool prepareFixedPage(const BiomeProps &props, unsigned first, const geometry::ShadowProjection &sun,
+                      const std::vector<geometry::Payload> &payloads, std::vector<Draw> &draws,
+                      std::vector<geometry::Meshlet> &records, std::vector<geometry::SelectionBatch<void>> &jobs) {
+    if (draws.size() != payloads.size() || first >= 20 || draws.size() > 20 - first) return false;
+    size_t total = 0;
+    for (size_t i = 0; i < draws.size(); ++i) {
+        if (draws[i].count != props.slot(first + i).size()) return false;
+        if (!draws[i].count) continue;
+        const auto n = payloads[i].records.size();
+        if (!n || n > UINT32_MAX / sizeof(geometry::Meshlet) - total) return false;
+        total += n;
+    }
+    records.clear();
+    records.reserve(total);
+    jobs.clear();
+    jobs.reserve(draws.size());
+    for (size_t i = 0; i < draws.size(); ++i) {
+        auto &draw = draws[i];
+        draw.job = SIZE_MAX;
+        draw.shadow.clear();
+        if (!draw.count) continue;
+        const auto &source = payloads[i].records;
+        shadowRanges(source, shadowTolerance(sun, props.maxScale(first + i)), draw.shadow);
+        if (draw.shadow.empty()) return false;
+        draw.job = geometry::appendSelectionBatch(jobs,
+            {uint32_t(records.size()), uint32_t(source.size())}, static_cast<void *>(nullptr), 0,
+            {draw.first, draw.count});
+        records.insert(records.end(), source.begin(), source.end());
+    }
+    return true;
 }
 } // namespace wild::render::geometry_plan

@@ -3,7 +3,7 @@
 #include "../world-instances.h"
 #include "../world-shadow-policy.h"
 #include "../world-terrain-geometry.h"
-#include "../geometry/page-reader.h"
+#include "../world-geometry-plan.h"
 #include "geometry-selection.h"
 #include "../prop-pipeline.h"
 #include "pipeline.h"
@@ -19,14 +19,12 @@
 #include <vector>
 namespace wild::webgpu {
 class PropPass {
-    struct Mesh {
+    struct Mesh : render::geometry_plan::FixedDraw {
         WGPUBuffer vb = nullptr, ib = nullptr;
         uint64_t vbSize = 0, ibSize = 0;
         bool castsSun = true;
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Uint32;
-        std::vector<geometry::Range> shadow;
-        size_t job = SIZE_MAX;
-        unsigned indexCount = 0, texture = 0, first = 0, count = 0;
+        unsigned indexCount = 0, texture = 0;
     };
     struct Texture {
         WGPUTexture tex = nullptr;
@@ -254,6 +252,10 @@ class PropPass {
             batch.meshes_.resize(meshes.size());
             batch.virtual_ = geometryData != nullptr;
             setRanges(batch, counts);
+            std::vector<geometry::Meshlet> allRecords;
+            std::vector<geometry::SelectionBatch<void>> jobs;
+            if (page && !render::geometry_plan::prepareFixedPage(page->props, page->first, page->sun,
+                    page->geometry, batch.meshes_, allRecords, jobs)) return false;
             std::vector<uint32_t> ids(std::max(count, 1u));
             for (unsigned i = 0; i < count; ++i)
                 ids[i] = i;
@@ -323,13 +325,12 @@ class PropPass {
                 wgpuQueueWriteBuffer(queue_, batch.instances_, 0, compact_.data(), count * 32u);
             }
             wgpuQueueWriteBuffer(queue_, batch.ids_, 0, ids.data(), batch.idBytes_);
-            std::vector<geometry::Meshlet> allRecords;
-            std::vector<geometry::SelectionBatch<void>> jobs;
             for (unsigned i = 0; i < meshes.size(); i++) {
                 const auto &s = meshes[i];
                 auto &d = batch.meshes_[i];
+                if (geometryData && !d.count) continue;
                 d.vbSize = uint64_t(s.vertexCount) * 32;
-                d.ibSize = geometryData ? (*geometryData)[i].indices.size() : uint64_t(s.indexCount) * 4;
+                d.ibSize = geometryData ? (*geometryData)[i].indexSize() : uint64_t(s.indexCount) * 4;
                 d.indexFormat = geometryData && world_pack::narrowIndices(s.vertexCount)
                                     ? WGPUIndexFormat_Uint16
                                     : WGPUIndexFormat_Uint32;
@@ -345,17 +346,6 @@ class PropPass {
                         if (!r.indexCount || uint64_t(r.firstIndex) + r.indexCount > d.ibSize / width)
                             return false;
                     }
-                    // PageSource::load checked every materialized index against the vertex count.
-                    const auto scale = page->props.maxScale(page->first + i);
-                    render::shadowRanges(payload.records, render::shadowTolerance(page->sun, scale), d.shadow);
-                    if (d.shadow.empty() || allRecords.size() + payload.records.size() > UINT32_MAX)
-                        return false;
-                    if (d.count) {
-                        d.job = geometry::appendSelectionBatch(jobs,
-                            {uint32_t(allRecords.size()), uint32_t(payload.records.size())},
-                            static_cast<void *>(nullptr), 0, {d.first, d.count});
-                    }
-                    allRecords.insert(allRecords.end(), payload.records.begin(), payload.records.end());
                 }
                 d.vb = buffer(d.vbSize, WGPUBufferUsage_Vertex);
                 d.ib = buffer(d.ibSize, WGPUBufferUsage_Index);
@@ -364,7 +354,7 @@ class PropPass {
                 }
                 wgpuQueueWriteBuffer(queue_, d.vb, 0, s.vertices, size_t(d.vbSize));
                 wgpuQueueWriteBuffer(queue_, d.ib, 0,
-                                     geometryData ? (*geometryData)[i].indices.data() : s.indices,
+                                     geometryData ? (*geometryData)[i].indexData() : s.indices,
                                      size_t(d.ibSize));
             }
             WGPUBindGroupEntry e0{};

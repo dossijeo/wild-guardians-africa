@@ -14,6 +14,7 @@ static void checkPages(const std::filesystem::path &root) {
     for (unsigned biome = 0; biome < 6; ++biome) {
         std::ifstream input(root / ("props" + std::to_string(biome) + ".wgl"), std::ios::binary);
         unsigned first = 0, pages = 0;
+        size_t borrowed = 0;
         while (first < 20) {
             uint32_t header[6];
             check(bool(input.read(reinterpret_cast<char *>(header), sizeof header)), "missing page");
@@ -28,7 +29,29 @@ static void checkPages(const std::filesystem::path &root) {
             std::vector<wild::geometry::Payload> geometry;
             auto load = [&] { return propPage(data.data(), bytes, first, meshes, textures, geometry); };
             check(load() && !meshes.empty() && meshes.size() == geometry.size(), "invalid page");
-            for (const auto &g : geometry) check(!g.records.empty() && !g.indices.empty(), "empty hierarchy");
+            // Compare the transient path with the owned stream used to refine a file.
+            world_pack::MemoryRange memory(data.data()+offset, bytes-offset);
+            std::istream stream(&memory);
+            world_pack::Reader reader(stream, bytes-offset);
+            for (size_t i = 0; i < geometry.size(); ++i) {
+                const auto &m = meshes[i];
+                const auto &g = geometry[i];
+                const auto id = world_pack::sourceId(static_cast<const uint8_t *>(m.vertices), m.vertexCount,
+                                                     static_cast<const uint8_t *>(m.indices), m.indexCount);
+                auto source = reader.directory(m.vertexCount, m.indexCount, id);
+                auto owned = source.load(uint32_t(source.directory.pages.size()), stream);
+                check(g.records.size() == owned.records.size() &&
+                      !std::memcmp(g.records.data(), owned.records.data(), g.records.size()*sizeof(wild::geometry::Meshlet)),
+                      "inconsistent meshlet cut");
+                check(g.indexSize() && g.indexSize() == owned.indexSize() &&
+                      !std::memcmp(g.indexData(), owned.indexData(), g.indexSize()), "inconsistent indices");
+                if (source.indexBytes == (world_pack::narrowIndices(m.vertexCount) ? 2u : 4u)) {
+                    check(g.indices.empty() && g.indexData() == memory.data()+source.firstByte,
+                          "copied packed indices");
+                    borrowed += g.indexSize();
+                }
+            }
+            check(reader.done(), "unused record");
             auto original = geometry.front().records.data();
             // No source range may overlap the directory or the attached hierarchy.
             for (size_t field : {24u + 60u, 24u + 64u, 24u + header[2]*96u + 8u}) {
@@ -49,7 +72,7 @@ static void checkPages(const std::filesystem::path &root) {
             ++pages;
         }
         check(input.peek() == std::char_traits<char>::eof(), "trailing page");
-        std::cout << "biome " << biome << " pages " << pages << " meshes " << first << '\n';
+        std::cout << "biome " << biome << " pages " << pages << " meshes " << first << " borrowed bytes " << borrowed << '\n';
     }
 }
 

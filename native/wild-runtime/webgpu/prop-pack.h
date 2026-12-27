@@ -116,8 +116,8 @@ inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &m
         return false;
     }
 }
-// Only materialized indices and meshlets survive the upload. WGL pointers
-// remain borrowed until the caller submits this page to the graphics API.
+// WGL views and compatible WVG indices borrow the caller's page through
+// queue submission. No reference into this staging page may be cached.
 inline bool propPage(const uint8_t *data, size_t bytes, unsigned first,
                      std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
                      std::vector<geometry::Payload> &payloads) {
@@ -131,13 +131,12 @@ inline bool propPage(const uint8_t *data, size_t bytes, unsigned first,
     try {
         world_pack::MemoryRange memory(data + offset, bytes - offset);
         std::istream stream(&memory);
-        world_pack::Reader reader(stream, bytes - offset);
+        world_pack::Reader reader(stream, memory);
         std::vector<geometry::Payload> records;
         records.reserve(slots);
         for (const auto &mesh : views) {
             records.push_back(reader.initial(static_cast<const uint8_t *>(mesh.vertices), mesh.vertexCount,
-                                             static_cast<const uint8_t *>(mesh.indices), mesh.indexCount,
-                                             world_pack::Reader::Access::transient).payload);
+                                             static_cast<const uint8_t *>(mesh.indices), mesh.indexCount).payload);
         }
         if (!reader.done()) return false;
         meshes.swap(views);

@@ -74,6 +74,48 @@ void shadowPlan() {
     check(cut.size() == 1 && cut[0].first == 0 && cut[0].count == 3, "sun coarse cut");
     wild::render::shadowRanges(levels, wild::render::shadowTolerance(projection, 2.f), cut);
     check(cut.size() == 1 && cut[0].first == 3 && cut[0].count == 6, "sun enlarged instance");
+    {
+        struct Stream {
+            int buffer = 0, calls = 0;
+            int *records(size_t id) { return id == 3 || id == 0 ? &buffer : nullptr; }
+            uint32_t count(size_t id) { ++calls; return id == 3 ? 5 : 7; }
+        } stream;
+        struct Pulse {
+            bool affects(const std::string &name) const { return name == "crop:maiz"; }
+        } pulses;
+        std::vector<Sector> sectors(2);
+        sectors[0].clusters = {10, 2};
+        sectors[1].clusters = {15, 3};
+        std::vector<Mesh> meshes(2);
+        meshes[0].name = "crop:maiz";
+        meshes[0].clusters = {30, 4};
+        meshes[1].clusters = {40, 2};
+        std::vector<wild::geometry::SelectionBatch<int>> out;
+        prepareSelections(out, {1, 0}, sectors, meshes, {{0, 0, 9}, {1, 9, 10}}, 9, stream, pulses);
+        check(out.size() == 4 && stream.calls == 2, "resident count queries");
+        check(out[0].clusters.first == 0 && out[0].clusters.count == 5 && out[0].resident &&
+              out[1].clusters.first == 10 && !out[1].resident, "sector order and local offsets");
+        check(out[2].clusters.count == 7 && out[2].instances.count == 9 && out[2].displacement == 1 &&
+              out[3].clusters.first == 40 && out[3].displacement == wild::render::Meadow::windMargin,
+              "pulses and wind");
+    }
+    {
+        const float input[]{0,0,0,1,0,1,4, 0,0,0,2,0,1,6};
+        wild::render::BiomeProps props;
+        check(props.assignRows(input, 2), "fixed slots");
+        std::vector<FixedDraw> draws(3);
+        draws[0].count = draws[2].count = 1;
+        draws[2].first = 1;
+        std::vector<wild::geometry::Payload> payloads(3);
+        for (auto &p : payloads) p.records = levels;
+        std::vector<wild::geometry::Meshlet> records;
+        std::vector<wild::geometry::SelectionBatch<void>> jobs;
+        check(prepareFixedPage(props, 4, projection, payloads, draws, records, jobs), "static selection");
+        check(draws[0].shadow.at(0).count == 3 && draws[2].shadow.at(0).count == 6, "caster scale");
+        check(records.size() == 4 && jobs.size() == 2 && draws[1].job == SIZE_MAX &&
+              jobs[1].clusters.first == 2 && jobs[1].instances.first == 1, "skip unused slot");
+        check(!prepareFixedPage(props, 19, projection, payloads, draws, records, jobs), "invalid last slot");
+    }
     Mesh tree;
     tree.name = "prop:0";
     tree.shadowPages = 4;

@@ -78,6 +78,11 @@ struct Directory {
         return uint32_t(it - prefixes.begin());
     }
 
+    // A meshlet with no available child is a leaf for this upload.
+    void clampError(Meshlet &m, size_t index, uint32_t count) const {
+        if (refinement[index] >= count) m.error = 0;
+    }
+
     // Maintain the original triangle order within the selected prefix.
     // Missing children must never cause a hole when the eye enters a group.
     template<class Read>
@@ -95,7 +100,7 @@ struct Directory {
             read(p.indices);
             for (size_t j = p.meshlets.first; j < size_t(p.meshlets.first) + p.meshlets.count; ++j) {
                 auto m = records[j];
-                if (refinement[j] >= count) m.error = 0;
+                clampError(m, j, count);
                 m.firstIndex = first;
                 first += m.indexCount;
                 out.push_back(m);

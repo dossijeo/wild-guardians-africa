@@ -73,7 +73,7 @@ class Stream {
 
     void upload(const Payload &payload, Replacement &item) {
         const auto bytes = Uint32(payload.records.size()*sizeof(Meshlet));
-        const auto indices = Uint32(payload.indices.size());
+        const auto indices = Uint32(payload.indexSize());
         SDL_GPUTransferBufferCreateInfo t{};
         t.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
         t.size = bytes + indices;
@@ -85,7 +85,7 @@ class Stream {
             return;
         }
         std::memcpy(p, payload.records.data(), bytes);
-        std::memcpy(p+bytes, payload.indices.data(), indices);
+        std::memcpy(p+bytes, payload.indexData(), indices);
         SDL_UnmapGPUTransferBuffer(device, transfer);
         SDL_GPUBufferCreateInfo info{};
         info.usage = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ;

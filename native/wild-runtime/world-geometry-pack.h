@@ -87,6 +87,8 @@ class MemoryRange final : public std::streambuf {
         return seekoff(Offset(pos), std::ios::beg, mode);
     }
   public:
+    const uint8_t *data() const { return reinterpret_cast<const uint8_t *>(eback()); }
+    size_t size() const { return size_t(egptr() - eback()); }
     MemoryRange(const uint8_t *data, size_t bytes) {
         if (!data || !bytes || bytes > size_t(PTRDIFF_MAX)) throw std::invalid_argument("Invalid WVG range");
         auto *begin = const_cast<char *>(reinterpret_cast<const char *>(data));
@@ -103,6 +105,7 @@ struct InitialMesh {
 class Reader {
     std::istream &input;
     const uint64_t size;
+    const uint8_t *memory = nullptr;
     uint64_t cursor = 0;
     static void require(bool valid) {
         if (!valid) throw std::runtime_error("Invalid or stale WVG package");
@@ -118,6 +121,10 @@ class Reader {
 
   public:
     explicit Reader(std::istream &in, uint64_t length) : input(in), size(length) {}
+    Reader(std::istream &in, const MemoryRange &range)
+        : input(in), size(range.size()), memory(range.data()) {
+        require(input.rdbuf() == &range);
+    }
     bool done() const { return cursor == size; }
 
     wild::geometry::PageSource directory(uint32_t vertices, uint32_t leaves, uint32_t id) {
@@ -158,16 +165,29 @@ class Reader {
         return source;
     }
 
-    // Transient ranges cannot be read again after upload. Reopenable sources
-    // retain only the coarse cut plus any detail needed by the first sun pass.
-    enum class Access { transient, reopenable };
+    // A memory range is valid through upload. A seekable file can be
+    // reopened later to refine a coarse cut without retaining input bytes.
     InitialMesh initial(const uint8_t *vertices, uint32_t count, const uint8_t *indices,
-                        uint32_t elements, Access access, float casterScale = 0) {
+                        uint32_t elements, float casterScale = 0) {
         auto source = directory(count, elements, sourceId(vertices, count, indices, elements));
-        const auto &d = source.directory;
+        auto &d = source.directory;
         uint32_t pages = uint32_t(d.pages.size());
-        if (access == Access::reopenable && d.prefixes.back().bytes > 4096)
+        if (!memory && d.prefixes.back().bytes > 4096)
             pages = casterScale > 0 ? d.required(.05f / casterScale) : d.roots;
+        if (memory && source.indexBytes == (narrowIndices(count) ? 2u : 4u)) {
+            // directory() established a contiguous, aligned span in meshlet
+            // order. Keep the same leaf error rule as Directory::materialize.
+            wild::geometry::Payload upload;
+            upload.borrowed = memory + source.firstByte;
+            upload.borrowedBytes = size_t(cursor - source.firstByte);
+            const auto n = d.prefixes.back().elements;
+            if (source.indexBytes == 2) source.validateIndices<uint16_t>(upload.borrowed, n, count);
+            else source.validateIndices<uint32_t>(upload.borrowed, n, count);
+            upload.records = std::move(d.records);
+            for (size_t j = 0; j < upload.records.size(); ++j)
+                d.clampError(upload.records[j], j, pages);
+            return {{}, std::move(upload), pages};
+        }
         auto payload = source.load(pages, input);
         return {std::move(source), std::move(payload), pages};
     }

@@ -1238,7 +1238,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(legs[0]>50 && legs[1]>50,"Missing trouser correction");
     }
     if (const auto *cut = watering::flared(body,profile)) {
-        int freed[2]{}, shoulderSeam = 0;
+        int freed[2]{}, shoulderSeam = 0, panel = 0;
         for(size_t j=0;j<raw.length;j+=60){
             auto *p=corrected.data()+j;
             uint16_t ids[4];
@@ -1270,7 +1270,31 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 check(leg < .25f, "Left upper sleeve pulled into skirt");
                 ++shoulderSeam;
             }
+            if (model == "youngFemale") {
+                float balance[28]{};
+                for(int k=0;k<4;++k) balance[ids[k]] -= after[k];
+                watering::vest(p,body,ids);
+                std::memcpy(p+32,ids,8);
+                std::memcpy(after,p+40,16);
+                for(int k=0;k<4;++k) {
+                    check(ids[k]<28 && after[k]>=0, "Invalid vest weight");
+                    balance[ids[k]] += after[k];
+                }
+                float sum=0;
+                for(int k=0;k<28;++k) {
+                    sum+=balance[k];
+                    if(std::abs(balance[k])<1.e-6f)continue;
+                    check(balance[k]>0 ? (k==1 || (k==9 && pos.x>.084f && pos.x<.125f && pos.y<.82f)) : (k==0 || k==8 || k==9 || k==13 || k==14 || k==18 || k==23),
+                          "Vest changed an unrelated joint");
+                }
+                check(std::abs(sum)<1.e-6f, "Vest lost weight");
+                if(balance[1]>.01f) {
+                    check(pos.y>.69f && pos.y<1.02f && std::abs(pos.x)<.17f, "Vest changed another region");
+                    ++panel;
+                }
+            }
         }
+        check(model != "youngFemale" || panel>500,"Missing vest correction");
         check(model != "youngFemale" || shoulderSeam >= 10, "Missing shoulder seam");
         check(freed[0]>10 && freed[1]>10, "No flared cuff correction");
     }
@@ -1530,6 +1554,48 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                   "Hoe reach changed running or recovery");
         }
         workingArms(slot.data+85*28*64, SeedBed::steps+1, 28);
+        {
+            auto adjusted = reach;
+            const bool woman = model == "olderFemale";
+            const auto prior = allocation_test::calls;
+            const bool changed = stride::hemClearance(model, data, adjusted);
+            check(allocation_test::calls == prior && changed == woman, "Unexpected hem profile or allocation");
+            if (!woman)
+                check(adjusted == reach, "Hem changed other worker");
+            else {
+                for (unsigned l=0;l<5;++l) for (unsigned k=0;k<21;++k) for(unsigned j=0;j<28;++j) {
+                    const unsigned n = ((l*21+k)*28+j)*16;
+                    const bool air = l<2 && ((j>=19 && j<=22 && (k<3 || k>=13)) ||
+                                             (j>=24 && k>=4 && k<=11));
+                    const bool arm = l<4 && ((j>=9 && j<=12 && k%20>=4) ||
+                                             (j>=14 && j<=17 && ((k>=2 && k<=11) || (k>=15 && k<20))));
+                    check((std::memcmp(adjusted.data()+n,reach.data()+n,64)!=0)==(air || arm),
+                          "Hem changed stance or missed airborne joint");
+                }
+                for(unsigned side : {0u,1u}) {
+                    auto pivot = side ? grip::V{-.1368f,.9641f,.0152f} : grip::V{.1417f,.9671f,.0133f};
+                    for(unsigned k=0;k<84;k++){
+                        auto a=(k*28+(side ? 14 : 9))*16;
+                        auto p=grip::point(adjusted.data()+a,pivot)-grip::point(reach.data()+a,pivot);
+                        check(grip::dot(p,p)<1.e-10f,"Running shoulder moved");
+                    }
+                    const unsigned hand=((side ? 7u : 17u)*28+(side ? 16u : 11u))*16;
+                    auto wrist=side ? grip::V{-.3529f,.6665f,.0193f} : grip::V{.3503f,.6504f,.023f};
+                    auto x=grip::point(adjusted.data()+hand,wrist).x;
+                    check((side ? -x : x)>.235f,"Wrist inside sash");
+                    auto n=((side ? 8u : 0u)*28+(side ? 25u : 20u))*16;
+                    auto ankle=side ? grip::V{-.139402f,.130005f,.039232f} : grip::V{.146691f,.133669f,.039232f};
+                    auto y = grip::point(adjusted.data()+n,ankle).y;
+                    check(y>.16f && y<.32f, "Heel inside skirt or on ground");
+                }
+                ActorPackage incompatible;
+                incompatible.clips=data.clips;
+                incompatible.clips[runIndex].bones[27]="other";
+                adjusted=reach;
+                check(!stride::hemClearance(model,incompatible,adjusted) && adjusted==reach,
+                      "Changed incompatible Run rig");
+            }
+        }
         for (auto from : {Step::walk, Step::run}) {
             WorldActor x{"worker-1",model,"plant",0,.025f,0,0,0};
             x.load.field=true;

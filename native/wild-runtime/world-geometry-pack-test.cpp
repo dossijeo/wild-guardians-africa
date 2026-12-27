@@ -51,6 +51,26 @@ int main() {
     old.resize(good.size()+4);
     std::memcpy(old.data()+good.size()-8, h.indices.data(), 12);
     if (!valid(old)) return 6;
+    for (auto *range : {static_cast<const std::vector<uint8_t> *>(&old), &good}) {
+        auto data = *range;
+        const auto *v = reinterpret_cast<const uint8_t *>(vertices);
+        const auto *e = reinterpret_cast<const uint8_t *>(indices);
+        const auto id = world_pack::sourceId(v, 3, e, 3);
+        std::memcpy(data.data()+12, &id, 4);
+        world_pack::MemoryRange buffer(data.data(), data.size());
+        std::istream input(&buffer);
+        world_pack::Reader reader(input, buffer);
+        auto upload = reader.initial(v, 3, e, 3).payload;
+        check(reader.done() && upload.records.size() == 1 && upload.indexSize() == 8);
+        check(bool(upload.borrowed) == (range == &good));
+        check(!std::memcmp(upload.indexData(), good.data()+good.size()-8, 8));
+        std::memset(data.data()+good.size()-8, 0xff, 2);
+        try {
+            world_pack::Reader invalid(input, buffer);
+            invalid.initial(v, 3, e, 3);
+            return 10;
+        } catch (const std::runtime_error &) {}
+    }
     auto record = [&](uint32_t count, uint32_t maximum) {
         auto data = h;
         data.indices = {maximum, 1, 0};

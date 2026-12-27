@@ -426,7 +426,6 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
         try {
             const auto caster = casters.find(m.name);
             auto mesh = reader.initial(verts.data() + m.voffset, m.vcount, sourceIndices.data(), m.icount,
-                                       world_pack::Reader::Access::reopenable,
                                        caster == casters.end() ? 0.f : caster->second);
             m.source = std::move(mesh.source);
             m.source.path = location.path;
@@ -435,11 +434,11 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
             const auto &d = m.source.directory;
             const auto &root = mesh.payload;
             if (clusters.size() + root.records.size() > UINT32_MAX/sizeof(wild::geometry::Meshlet) ||
-                inds.size() + root.indices.size() > UINT32_MAX)
+                inds.size() + root.indexSize() > UINT32_MAX)
                 throw std::length_error("Geometry pool overflow");
             m.clusters = {uint32_t(clusters.size()), uint32_t(root.records.size())};
             clusters.insert(clusters.end(), root.records.begin(), root.records.end());
-            inds.insert(inds.end(), root.indices.begin(), root.indices.end());
+            inds.insert(inds.end(), root.indexData(), root.indexData()+root.indexSize());
             for (const auto &record : d.records) {
                 const auto &s = record.bounds;
                 m.reach = std::max(m.reach, std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z) + s.radius);
@@ -588,7 +587,7 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         auto root = tile.source.load(tile.base);
         tile.clusters = {uint32_t(out.meshlets.size()), uint32_t(root.records.size())};
         out.meshlets.insert(out.meshlets.end(), root.records.begin(), root.records.end());
-        out.indices.insert(out.indices.end(), root.indices.begin(), root.indices.end());
+        out.indices.insert(out.indices.end(), root.indexData(), root.indexData()+root.indexSize());
     }
     if (isCancelled())
         return SDL_SetError("Carga cancelada");
@@ -2829,22 +2828,8 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     p.sunDirty |= wild::render::geometry_plan::requestPages(
         view, eye, p.meshes, p.sectors, p.batches, visible, contacts,
         p.visibleSectors, p.stream, p.geometryLimit);
-    p.dispatches.clear();
-    for (auto i : p.visibleSectors) {
-        const size_t id = p.meshes.size()+i;
-        auto *resident = p.stream.records(id);
-        wild::geometry::appendSelectionBatch(p.dispatches, p.sectors[i].clusters, resident,
-                                             resident ? p.stream.count(id) : 0);
-    }
-    for (const auto &batch : p.batches) {
-        const auto &m = p.meshes[batch.mesh];
-        const bool grass = batch.first >= contacts;
-        const float displacement = grass ? Meadow::windMargin : (pulses.affects(m.name) ? 1.f : 0.f);
-        auto *resident = p.stream.records(batch.mesh);
-        wild::geometry::appendSelectionBatch(p.dispatches, m.clusters, resident,
-                                             resident ? p.stream.count(batch.mesh) : 0,
-                                             {batch.first, batch.count}, displacement);
-    }
+    wild::render::geometry_plan::prepareSelections(p.dispatches, p.visibleSectors, p.sectors, p.meshes,
+                                                   p.batches, contacts, p.stream, pulses);
     if (!p.selection.record(cmd, view, p.clusterBuffer, p.instances, p.dispatches, wild::render::selectionBudget)) {
         error = SDL_GetError();
         return false;

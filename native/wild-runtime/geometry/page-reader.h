@@ -11,6 +11,12 @@ namespace wild::geometry {
 struct Payload {
     std::vector<Meshlet> records;
     std::vector<uint8_t> indices;
+    // A complete, already packed range may be used directly until upload.
+    // File jobs and converted ranges always own their indices.
+    const uint8_t *borrowed = nullptr;
+    size_t borrowedBytes = 0;
+    const uint8_t *indexData() const { return borrowed ? borrowed : indices.data(); }
+    size_t indexSize() const { return borrowed ? borrowedBytes : indices.size(); }
 };
 
 struct PageSource {
