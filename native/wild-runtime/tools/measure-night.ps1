@@ -26,11 +26,40 @@ $game = [Diagnostics.Process]::Start($config)
 $standard = $game.StandardOutput.ReadToEndAsync()
 $errors = $game.StandardError.ReadToEndAsync()
 $measurements = [Collections.Generic.List[object]]::new()
-$direct = Test-Path -LiteralPath (Join-Path (Split-Path -Parent $exe) 'mini_racer.dll')
+$expectedModule = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $exe) 'mini_racer.dll'))
+$direct = $false
+$modulePath = $null
+$moduleObservedMs = $null
+$moduleProbeErrors = 0
+$moduleWrongPath = $null
+function Find-V8Module($Modules, [string]$Expected) {
+    $matched = $null; $wrong = $null
+    foreach ($module in $Modules) {
+        if ($module.ModuleName -ieq 'mini_racer.dll') {
+            $found = [IO.Path]::GetFullPath($module.FileName)
+            if ([string]::Equals($found, $Expected, [StringComparison]::OrdinalIgnoreCase)) { $matched = $found }
+            else { $wrong = $found }
+        }
+    }
+    return [pscustomobject]@{ matched = $matched; wrong = $wrong }
+}
 $child = $null
 try {
     while (!$game.WaitForExit(250)) {
         if ($watch.Elapsed.TotalSeconds -gt 200) { throw 'Campaign timeout' }
+        # Inspect only until one positive observation, at most once per 3 s.
+        if (!$child -and !$direct -and $measurements.Count % 12 -eq 0) {
+            try {
+                $game.Refresh()
+                $found = Find-V8Module $game.Modules $expectedModule
+                if ($found.wrong) { $moduleWrongPath = $found.wrong }
+                if ($found.matched) {
+                    $direct = $true
+                    $modulePath = $found.matched
+                    $moduleObservedMs = $watch.ElapsedMilliseconds
+                }
+            } catch { $moduleProbeErrors++ }
+        }
         if (!$child -and (!$direct -or $measurements.Count % 12 -eq 0)) {
             $pidGame = $game.Id
             $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId=$pidGame AND (Name='node.exe' OR Name='wild-v8.exe')" |
@@ -76,8 +105,9 @@ foreach ($row in $rows) {
 $times = @($rows | Select-Object -Skip 1 | ForEach-Object { [double]$_.frame_ns / 1e6 } | Sort-Object)
 if ($times[0] -le 0) { throw 'Discontinuous night trace' }
 $withChild = @($measurements | Where-Object workerPrivate -gt 0)
+if ($moduleWrongPath) { throw "MiniRacer loaded from unexpected path: $moduleWrongPath" }
 if ($direct -and $withChild.Count) { throw 'Unexpected child engine' }
-if (!$direct -and !$withChild.Count) { throw 'Missing campaign process samples' }
+if (!$direct -and !$withChild.Count) { throw "No verified local MiniRacer or campaign process samples (module inspection errors: $moduleProbeErrors)" }
 function Get-MaximumMiB($Values) {
     if ($Values) { [Math]::Round(($Values | Measure-Object -Maximum).Maximum / 1MB, 1) }
 }
@@ -95,6 +125,9 @@ function Get-MaximumMiB($Values) {
     over50ms = @($times | Where-Object { $_ -gt 50 }).Count
     samples = $measurements.Count
     worker = if ($direct) { 'in-process' } else { $engine.Name }
+    v8ModulePath = $modulePath
+    v8ModuleObservedMs = $moduleObservedMs
+    v8ModuleProbeErrors = $moduleProbeErrors
     workerSamples = $withChild.Count
     appMaxResidentMiB = Get-MaximumMiB $measurements.appResident
     workerMaxResidentMiB = Get-MaximumMiB $withChild.workerResident
