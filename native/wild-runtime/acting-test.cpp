@@ -535,6 +535,36 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.04,false),"stride while disabled");
         clock+=1;
     }
+    for (const char *clip : {"walk", "run"}) {
+        for (auto &a : actors) {
+            a.clip = clip;
+            a.time = .2f;
+            a.gaitSample = -1;
+            a.yaw = 3.13f;
+        }
+        check(canonical(clock), "bend on first sight");
+        const auto calls = allocation_test::calls;
+        for (auto &a : actors)
+            a.yaw = -3.12f;
+        out = show(clock + .02);
+        check(out != draw.batch(), "no neck lead across pi");
+        for (size_t i = 0; i < actors.size(); ++i) {
+            const auto &names = bank.request(actors[i].model)->asset().jointNames;
+            for (size_t j = 0; j < out->count(i); ++j) {
+                const size_t k = out->offset(i) + j;
+                const bool neck = names[j] == "Neck" || names[j] == "Head" || names[j] == "Head_top";
+                check(bool(std::memcmp(out->data()+k, draw.batch()->data()+k, 64)) == neck, "bend chain");
+            }
+        }
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        out = show(clock + .02);
+        check(!std::memcmp(original.data(),out->data(),original.size()*64), "bend on repeated frame");
+        check(calls == allocation_test::calls, "allocation on bend");
+        for (auto &a : actors)
+            a.yaw = 0;
+        check(canonical(clock + .04), "bend after discontinuity");
+        clock += 1;
+    }
     {
         std::vector<WorldActor> one{actors.front()};
         one[0].gaitSample = -1;
@@ -1047,6 +1077,47 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         actor.step.age = .30f;
         check(wild::actors::sample(data, actor, release, &planting) && release.shift == 0,
               "Water grip persisted into normal stride");
+        for (auto from : {Step::walk, Step::rest}) {
+            WorldActor x=actor;
+            x.clip="water";
+            x.load.field=true;
+            x.step={from,.05f,0,0,0};
+            const auto &src=data.clips.at(planting.stepIndex[unsigned(from)-1]);
+            const auto calls=allocation_test::calls;
+            for (int k=0;k<=300;++k) {
+                x.step.age=k*.001f;
+                x.time=std::max(0.f,x.step.age-.05f)*1.5f;
+                const bool reaching=x.step.age<stepDuration(from,Step::water);
+                wild::actors::Sample s;
+                check(wild::actors::sample(data,x,s,&planting) && s.skeletonOnly==reaching &&
+                      s.fraction>=0 && s.fraction<=1,"Invalid can approach");
+                if(!k)check(s.lowerA==planting.offset(src,0,1) && std::abs(s.fraction-.5f)<.00001f &&
+                            s.shift==0,"Can approach missed prior pose");
+                if(!reaching)check(s.shift==10,"Water grip not restored");
+                if(k%10==0) {
+                    int count=0;
+                    for(const auto &m:data.meshes)if(!m.rigged) {
+                        wild::actors::Pose pose{};
+                        wild::actors::Material material{};
+                        if(wild::actors::uniforms(data,x,s,m,pose,material))++count;
+                    }
+                    check(count==(reaching?0:6),"Can appeared before contact or lost a piece");
+                }
+            }
+            check(calls==allocation_test::calls,"Allocation during can approach");
+            x.step.age=.03f;
+            x.load.field=false;
+            check(wild::actors::sample(data,x,release,&planting) && !release.skeletonOnly,
+                  "Inactive field retained approach");
+            x.load.field=true;
+            x.recoveryExit=.3f;
+            check(wild::actors::sample(data,x,release,&planting) && !release.skeletonOnly,
+                  "Recovery inherited can approach");
+            x.recoveryExit=0;
+            x.sampleId=1;
+            check(wild::actors::sample(data,x,release,&planting) && !release.skeletonOnly,
+                  "Live owner inherited can approach");
+        }
         actor.step = {};
         auto previous = actor;
         previous.clip = "water";

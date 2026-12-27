@@ -72,6 +72,7 @@ struct Sample {
     const ActorMesh *hand = nullptr;
     Uint32 shift = 0;
     bool packedHoe = false;
+    bool skeletonOnly = false;
 };
 inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out,
                    const wild::acting::WorkerPoses *prepared = nullptr) {
@@ -140,12 +141,13 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     }
     out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
            poses.offset(*clip, hi, Uint32(b)), rows.mix, layer - float(lo), person};
+    out.skeletonOnly = rows.skeletonOnly;
     if (poses.handMesh < asset.meshes.size()) {
         out.hand = &asset.meshes[poses.handMesh];
         out.packedHoe = poses.hoeReady;
         if (poses.hoeReady && (planting || (!live && clip->name == "Dig")))
             out.shift = 5;
-        else if (rows.canGrip || reachCan || (!live && clip->name == "Water"))
+        else if (rows.canGrip || reachCan || (!live && !rows.skeletonOnly && clip->name == "Water"))
             out.shift = 10;
     }
     return true;
@@ -167,7 +169,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     const auto &clip = *s.clip;
     Uint32 attachment = 0;
     if (!mesh.rigged) {
-        if (live)
+        if (live || s.skeletonOnly)
             return false;
         auto found = std::find(clip.attachments.begin(), clip.attachments.end(), mesh.attachment);
         if (found == clip.attachments.end())

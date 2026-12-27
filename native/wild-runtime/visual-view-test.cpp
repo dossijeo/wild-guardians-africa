@@ -475,6 +475,9 @@ int main() {
         row[2]="walk";partialStep(42.05,.5,1);
         row[2]="harvest";partialStep(42.10,0,1);
         check(step().from==Step::none,"Reduced harvest entry");
+        row[2]="walk";partialStep(42.15,.42,1);
+        row[2]="water";partialStep(42.20,.02,1);
+        check(step().from==Step::none,"Reduced can entry");
         prefs.reduced=false;
         controls.open(frame,game,prefs);
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
@@ -482,6 +485,26 @@ int main() {
             row[2]="plant";
             const auto &p=world.actors();
             const auto now=43.+double(seq);
+            for (bool walking : {true,false}) {
+                double clock=now-(walking?2.5:1.75);
+                row[2]=walking?"walk":"idle";
+                partialStep(clock,.92,1);
+                row[2]="water";partialStep(clock+.05,0,0);
+                check(step().from==(walking?Step::walk:Step::rest) && step().age==0 &&
+                      p[0].load.field,"Lost starting pour");
+                world.interpolatePublished(frame,.025f);
+                partialStep(clock+.10,.05,1);
+                check(std::abs(step().age-.10f)<1e-5f,"Lost partial approach");
+                partialStep(clock+.10,.05,1);
+                check(std::abs(step().age-.10f)<1e-5f,"Duplicate advanced approach");
+                partialStep(clock+.20,.15,1);
+                partialStep(clock+.30,.25,1);
+                partialStep(clock+.35,.30,1);
+                check(step().from==Step::none,"Approach never returned to water");
+                row[2]="plant";partialStep(clock+.40,3.78,1);
+                row[2]="water";partialStep(clock+.45,0,1);
+                check(step().from==Step::none,"Plant repeated can reach");
+            }
             for (bool pickup : {false,true}) {
                 double clock=now-(pickup?.5:1.);
                 double rate=(row[1]=="youngFemale" || row[1]=="youngMale"?1.5:1.)*(pickup?3.6:1.);

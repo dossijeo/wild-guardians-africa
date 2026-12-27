@@ -9,7 +9,11 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
                                      const CratePoses &poses, CratePoses::Sample normal) noexcept {
     using Sample = CratePoses::Sample;
     const auto &cue = a.step;
-    auto from = cue.from, to = a.clip == "harvest" ? Step::harvest : workerStep(a.clip);
+    auto from = cue.from, to = a.clip == "harvest" ? Step::harvest :
+                               a.clip == "water" ? Step::water : workerStep(a.clip);
+    if (to == Step::water && (!poses.returnReady || !a.load.field ||
+        (from != Step::walk && from != Step::rest) || cue.phase < 0 || cue.age < 0))
+        return normal;
     if (to == Step::harvest && (from != Step::walk || !poses.rest || !(a.time >= 0) ||
                                 clip.times.size() != clip.frames || clip.times.front() != 0 || !(clip.duration > 0))) return normal;
     const float duration = stepDuration(from, to);
@@ -29,7 +33,8 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     if (finished && (src->times.size() != src->frames || src->times.front() != 0 ||
                      !std::isfinite(cue.phase) || cue.phase < 0 || !(src->duration > 0)))
         return normal;
-    const unsigned destination = to == Step::harvest ? poses.harvestIndex : poses.stepIndex[unsigned(to) - 1];
+    const unsigned destination = to == Step::water ? poses.waterIndex :
+                                 to == Step::harvest ? poses.harvestIndex : poses.stepIndex[unsigned(to) - 1];
     if (destination >= asset.clips.size() || &clip != &asset.clips[destination])
         return normal;
     auto wrap = [](const ActorClip &c, float t) {
@@ -54,6 +59,31 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     };
     const auto first = index(*src, cue.phase);
     const unsigned start = poses.offset(*src, 0, nearestFrame(first));
+    if (to == Step::water) {
+        // Walk down the braking layers, then reverse the three unloaded
+        // release poses. The can must never read a skeleton-only palette.
+        const float brake = from == Step::walk ? .162f : .028f;
+        const float age = cue.age;
+        if (age < .012f) {
+            float mix = first.mix + (float(first.mix >= .5f) - first.mix) * (age / .012f);
+            return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), mix, false, true};
+        }
+        if (age < brake) {
+            if (from == Step::rest)
+                return {start, poses.rest, (age - .012f) / (brake - .012f), false, true};
+            // The two middle layers carry most of the swing.
+            constexpr float knots[]{0, .16f, .5f, .84f, 1};
+            const float u = (age - .012f) / (brake - .012f);
+            const unsigned k = u < knots[1] ? 0 : u < knots[2] ? 1 : u < knots[3] ? 2 : 3;
+            return {poses.offset(*src, k, nearestFrame(first)),
+                    poses.offset(*src, k + 1, nearestFrame(first)),
+                    (u - knots[k]) / (knots[k + 1] - knots[k]), false, true};
+        }
+        float t = (age - brake) * 4 / (duration - brake);
+        unsigned k = std::min(3u, unsigned(t));
+        return {k ? poses.returnOffset(k) : poses.rest,
+                k < 3 ? poses.returnOffset(k + 1) : nearestFrame(normal), t - k, true, true};
+    }
     const auto end = nearestFrame(index(clip, cue.target));
     const float settle = to == Step::harvest ? .12f : duration - .035f;
     if (to == Step::harvest && cue.age >= settle) {

@@ -84,6 +84,7 @@ inline Step workerStep(std::string_view clip) noexcept {
 }
 inline bool travelling(Step k) noexcept { return k == Step::walk || k == Step::run; }
 inline float stepDuration(Step from, Step to) noexcept {
+    if (to == Step::water) return from == Step::walk ? .28f : .18f;
     if (to == Step::harvest) return .24f;
     if (from == Step::water) return .32f;
     if (from == Step::harvest) return .19f;
@@ -110,6 +111,20 @@ inline float releaseAge(float t) noexcept {
 inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept {
     const auto to = workerStep(a.clip);
     auto from = workerStep(p.clip);
+    // A standalone watering task starts with the same closed grip as
+    // Plant ends on. Only bridge a fresh start from a stable walk or idle.
+    if (a.clip == "water") {
+        if (p.clip == a.clip && (p.step.from == Step::walk || p.step.from == Step::rest) &&
+            a.time >= p.time && p.step.age < stepDuration(p.step.from, Step::water)) {
+            a.step = p.step;
+            a.step.age += span;
+        } else if ((from == Step::walk || from == Step::rest) && span > 0 && span <= .125f &&
+                   a.time >= 0 && a.time <= .10f && !p.load.release &&
+                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+            a.step = {from, p.time, 0, span, 0};
+        }
+        return;
+    }
     // Ordinary crop work and accelerated pickup share the same first pose.
     // Accept only a fresh start after an established walk.
     if (a.clip == "harvest") {
@@ -172,7 +187,7 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
 // in one work second. Require continuous early samples at the published rate.
 // A late join or ambiguous interval leaves the normal Harvest untouched.
 inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span) noexcept {
-    if(!worker(a) || (a.clip!="harvest" && workerStep(a.clip)==Step::none))return;
+    if(!worker(a) || (a.clip!="harvest" && a.clip!="water" && workerStep(a.clip)==Step::none))return;
     auto it=std::find_if(before.begin(),before.end(),[&](const auto& p){return p.id==a.id;});
     if(it==before.end()||!worker(*it)||it->model!=a.model||it->faceTraits!=a.faceTraits)return;
     const auto &p=*it;

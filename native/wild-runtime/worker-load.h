@@ -185,6 +185,7 @@ struct CratePoses {
         unsigned a, b;
         float mix;
         bool canGrip = false;
+        bool skeletonOnly = false;
     };
     Sample pickupSample(float time) const noexcept {
         float t = reachSteps * std::clamp((time - .4f) / 3.2f, 0.f, 1.f);

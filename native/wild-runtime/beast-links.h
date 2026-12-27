@@ -3,7 +3,7 @@
 
 namespace wild::acting {
 // Render-only. The canonical batch stays untouched for hits and physical owners.
-// Replace its upload only during a link or an active waiting pose.
+// Replace its upload only during a link, a bend or an active waiting pose.
 class BeastLinks {
     using Joint = motion::JointMatrix;
     using Batch = motion::PaletteBatch;
@@ -27,7 +27,7 @@ class BeastLinks {
         Clip clip{};
         float phase = 0;
         Inclination head{}, chest{};
-        float settle = 0, heading = 0, close = 0;
+        float settle = 0, heading = 0, close = 0, lead = 0;
     };
     struct Slot {
         uint64_t id = 0;
@@ -87,6 +87,7 @@ class BeastLinks {
         }
         const bool paused = s.still >= 0 && s.at - s.still >= .19;
         const bool arriving = s.stance == State::enter && actor.stance == State::pause;
+        const bool travelling = s.stance == State::none && actor.stance == State::none;
         Key key{clip, actor.time, inclination(s, actor, now)};
         key.heading = actor.yaw;
         if (arriving && s.last.clip == Clip::run && clip == Clip::walk)
@@ -113,6 +114,24 @@ class BeastLinks {
             key.chest = {.31f * glance.pitch, .32f * glance.yaw, .22f * glance.roll};
         }
         const auto prev = s.last.clip;
+        // Follow a sustained bend with the neck, leaving the feet on their sampled path.
+        // Never infer a curve from an attack, a scripted glance or a discontinuous heading.
+        if (travelling && prev == clip && !attack(clip)) {
+            const double dt = now - s.at;
+            const float arc = std::remainder(key.heading - s.last.heading, 6.2831853f);
+            if (dt == 0 && arc == 0)
+                key.lead = s.last.lead;
+            else if (dt > 0 && std::abs(arc) < .48f && (arc || s.last.lead)) {
+                constexpr float limit[]{0, .145f, .185f, .115f, .10f, .078f};
+                const double lag = kind == 2 ? .075 : kind >= 4 ? .145 : .10;
+                const float speed = std::clamp(float(arc / dt), -2.f, 2.f);
+                const float target = std::abs(speed) < .025f ? 0.f : speed * .5f * limit[kind];
+                const float t = float(1 - std::exp(-dt / lag));
+                key.lead = s.last.lead + t * (target - s.last.lead);
+                if (!target && std::abs(key.lead) < .0004f)
+                    key.lead = 0;
+            }
+        }
         const bool departing = paused && s.still < 0;
         const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
         const bool change = departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
@@ -140,7 +159,8 @@ class BeastLinks {
         s.seen = generation;
         if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
             s.span = 0;
-        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.chest.pitch ||
+        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.lead ||
+               key.chest.pitch ||
                key.chest.yaw || key.chest.roll;
     }
     static bool mix(motion::Transform &out, const motion::Transform &goal, double w) noexcept {
@@ -296,6 +316,9 @@ class BeastLinks {
     }
     bool follow(const animation::MotionAsset &asset, const Slot &s, size_t count, double heading,
                 double w) noexcept {
+        const float lead = s.span ? s.from.lead + float(w) * (s.last.lead - s.from.lead) : s.last.lead;
+        if (lead && !HeadChain(asset).apply(joints.data(), count, float(heading), {0, lead, -.18f * lead}))
+            return false;
         const auto &c = s.span ? s.from.chest : s.last.chest, &d = s.last.chest;
         const float pitch = c.pitch + float(w) * (d.pitch - c.pitch);
         const float yaw = c.yaw + float(w) * (d.yaw - c.yaw);
