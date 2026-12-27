@@ -900,6 +900,23 @@ async function night() {
     const beast=await subject(start,'beast');
     const initialMotion = hud.motionStats();
     if (!initialMotion.sampled || !beast.motionBytes) throw Error('Missing native motion');
+    // Exercise the display-only bridge on an already resident model, then
+    // return to the unmodified raid. These rows never reach the worker.
+    const subjectAnimal = start.actors.find(a => a.species && !a.magicImpact && !a.magicDown);
+    if (!subjectAnimal) throw Error('Missing animal for the animation probe');
+    const {id, species, x, z, heading} = subjectAnimal;
+    const walking = {id, species, x, z, heading, status:'walking', motionPhase:.36};
+    const attack = {...walking, status:'attacking', animation:'Weapon_Combo', attackId:'probe',
+                    attackDuration:1, attackRemaining:1};
+    const pose = async (delta, row) => {
+      await check({...start, actors:[row], elapsed:start.elapsed+delta},1280,720);
+      const stats = hud.motionStats();
+      if (!stats.sampled) throw Error('Animation probe missing the sampled actor');
+      return stats.linked;
+    };
+    await pose(.3, walking);
+    if (!await pose(.34, attack) || await pose(.58,{...attack, attackRemaining:.76}))
+      throw Error('Missing attack transition or retained it past contact');
     const withActors=await check(start,1280,720);
     if(window.captureGround)await window.captureGround('actors');
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];

@@ -328,6 +328,19 @@ int main() {
         grow["actors"][0]["status"]="retreating";
         sample(37.1);
         check(world.actors().at(0).stance==WorldActor::Stance::leave,"Missing departure reaction");
+        grow["actors"][0]["motionPhase"]=.64;
+        sample(37.12);
+        grow["actors"][0]["motionPhase"]=.69;
+        grow["elapsed"]=37.17;
+        check(pub.publish(2,++seq,grow.dump()) &&
+              world.projectPublished(game,frame,controls,pub,pub.read(2),2),"Gait publication");
+        world.interpolatePublished(frame,.025f);
+        const auto &moving=world.actors().at(0);
+        check(std::abs(moving.gaitSample-.665f)<.00001f && std::abs(moving.time-.02333333f)<.00001f,
+              "Wrapped phase jumped or changed canonical time");
+        world.interpolatePublished(frame,1.f);
+        check(world.actors()[0].gaitSample<0,"Wrapped sample survived target");
+        grow["actors"][0].erase("motionPhase");
         grow["actors"][0]["status"]="attacking";
         grow["actors"][0]["animation"]="Charged_Upward_Slash";
         grow["actors"][0]["attackRemaining"]=.5;

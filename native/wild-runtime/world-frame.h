@@ -68,6 +68,9 @@ struct WorldActor {
             blink = std::max(blink,.25f*fatigue+.14f*relief);
         }
     }
+    // Render-only phase for an interpolated animal loop. Leave the observed
+    // time intact for the canonical palette and for impact ownership.
+    float gaitSample = -1;
 };
 struct WorldEffect {
     std::string kind;

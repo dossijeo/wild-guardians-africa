@@ -673,6 +673,21 @@ class LiveWorld {
                 a.z += (prev->z - a.z) * tail;
             }
             a.yaw += std::remainder(prev->yaw - a.yaw, 6.2831853f) * tail;
+#ifdef WILD_NATIVE_ANIMALS
+            if (a.sampleId && a.model == prev->model && a.clip == prev->clip &&
+                a.stance == prev->stance && !a.motionId && !prev->motionId &&
+                workerSpan > 0 && (a.clip=="walk" || a.clip=="run") &&
+                (prev->gaitSample >= 0 || a.time < prev->time) &&
+                !(a.stance==WorldActor::Stance::pause && a.time==0)) {
+                const float end = float(wild::animation::actionDuration(a.model,wild::motion::actionName(a.clip)));
+                const float start = prev->gaitSample >= 0 ? prev->gaitSample : prev->time;
+                const float step = a.time - start + (a.time < start ? end : 0.f);
+                if (end>0 && start<=end && step>=0 && step<=workerSpan+.0001f) {
+                    const float t=start+step*blend;
+                    a.gaitSample=t<end ? t : t-end;
+                }
+            }
+#endif
             if (a.clip == prev->clip) {
                 if (a.time >= prev->time)
                     a.time += (prev->time - a.time) * tail;

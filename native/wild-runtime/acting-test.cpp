@@ -19,6 +19,7 @@
 #include <cstring>
 #include <iostream>
 #include <thread>
+#include "beast-links.h"
 
 using namespace wild;
 using namespace wild::acting;
@@ -439,6 +440,127 @@ static void beasts(const fs::path& path) {
     check(draw.prepare(bank,terrain,actors,{},18.16) && !close(),"missing return glance");
     for (auto &a:actors) a.stance=State::none;
     check(draw.prepare(bank,terrain,actors,{},18.16) && close(),"watch survived disabled acting");
+    // Confirmed actions only. The physical consumer keeps its original batch.
+    auto links=std::make_unique<BeastLinks>();
+    draw.clear();
+    auto show=[&](double now,bool enabled=true) {
+        check(draw.prepare(bank,terrain,actors,{},now),"link source");
+        return links->present(bank,terrain,actors,draw.batch(),{},nullptr,0,now,enabled);
+    };
+    for(auto &a:actors){a.clip="walk";a.time=.36f;a.stance=State::none;}
+    auto canonical=[&](double now,bool enabled=true) {
+        const auto *shown=show(now,enabled);
+        return shown==draw.batch();
+    };
+    check(canonical(19.),"unexpected blend on first sight");
+    std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+    for(auto &a:actors){a.clip="Weapon_Combo";a.time=0;}
+    const auto prior=allocation_test::calls;
+    const auto *out=show(19.01);
+    check(out!=draw.batch() && out->used()==original.size(),"missing attack entry");
+    for(size_t j=0;j<original.size();j++) for(int k=0;k<16;k++)
+        check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0001f,"attack entry snap");
+    check(allocation_test::calls==prior,"heap during attack link");
+    std::reverse(actors.begin(),actors.end());
+    for(auto &a:actors)a.time=.05f;
+    out=show(19.06);
+    check(out!=draw.batch(),"reordered attack");
+    for(size_t i=0;i<actors.size();i++)
+        check(out->id(i)==actors[i].sampleId && out->origin(i)==draw.batch()->origin(i) &&
+              out->offset(i)==draw.batch()->offset(i) && out->count(i)==draw.batch()->count(i),"link identity");
+    auto id=actors[1].sampleId;
+    motion::ActorPalette owner{id,draw.batch()->origin(1),original.data(),draw.batch()->count(1)};
+    check(draw.prepare(bank,terrain,actors,{},19.07,&owner,1),"link physical reference");
+    out=links->present(bank,terrain,actors,draw.batch(),{},&owner,1,19.07,true);
+    check(out!=draw.batch() && !std::memcmp(out->data()+out->offset(1),owner.data,owner.count*64),
+          "link overrode physical pose");
+    for(auto &a:actors)a.time=.15f;
+    show(19.16);
+    for(auto &a:actors)a.time=.23f;
+    check(canonical(19.24),"link changed attack contact");
+    for(auto &a:actors){a.clip="run";a.stance=State::leave;a.time=.2f;}
+    check(!canonical(19.25),"missing retreat");
+    check(canonical(19.26,false) && canonical(19.27),"stale disabled link");
+    for(auto &a:actors){a.clip="Weapon_Combo_2";a.time=.42f;}
+    check(canonical(19.29),"late attack restarted");
+    draw.clear();links->clear();
+    for(auto &a:actors){a.clip="walk";a.stance=State::pause;a.time=0;a.yaw=3.11f;}
+    check(canonical(20.),"settled too early");
+    const auto waitingCalls=allocation_test::calls;
+    bool followed[5]{};
+    for(int tick=1;tick<=140;++tick){
+        out=show(20.+tick*.04);
+        if(tick==30)std::memcpy(original.data(),out->data(),original.size()*64);
+        if(tick<31)continue;
+        for(size_t i=0;i<actors.size();++i){
+            auto resident=bank.share(actors[i].model);
+            const auto &names=resident->asset.jointNames;
+            for(size_t j=0;j<names.size();++j){
+                const auto k=out->offset(i)+j;
+                if(names[j]=="LeftFoot" || names[j]=="RightFoot")
+                    for(int axis=0;axis<16;++axis)
+                        check(std::abs(out->data()[k].v[axis]-original[k].v[axis])<.00001f,"drifting foot");
+                if(names[j]=="Spine1" && std::memcmp(&original[k],out->data()+k,64))followed[i]=true;
+            }
+        }
+    }
+    for(bool f:followed)check(f,"no chest follow");
+    check(waitingCalls==allocation_test::calls,"heap while watching");
+    std::memcpy(original.data(),out->data(),original.size()*64);
+    for(auto &a:actors){a.clip="run";a.stance=State::leave;a.time=.2f;a.yaw=-2.68f;}
+    out=show(25.64);
+    for(size_t j=0;j<original.size();j++)for(int k=0;k<16;k++)
+        check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0001f,"snap leaving wait");
+    show(25.74);show(25.84);
+    check(canonical(25.88),"stale turn");
+    double clock=28;
+    for(const char *clip:{"walk","run"}){
+        for(auto &a:actors){a.clip=clip;a.time=0;a.stance=State::none;a.gaitSample=-1;}
+        check(canonical(clock),"first stride");
+        std::memcpy(original.data(),draw.batch()->data(),original.size()*64);
+        for(auto &a:actors)a.time=float(animation::actionDuration(a.model,motion::actionName(a.clip)));
+        const auto count=allocation_test::calls;
+        for(int i=1;i<=2;++i){
+            out=show(clock+i*.01);
+            check(out!=draw.batch(),"missing stride closure");
+            for(size_t j=0;j<original.size();++j)for(int k=0;k<16;++k)
+                check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0002f,"stride seam");
+            if(i==1)for(auto &a:actors){a.gaitSample=a.time;a.time=.02f;}
+        }
+        check(count==allocation_test::calls,"heap at stride seam");
+        for(auto &a:actors){a.clip="Weapon_Combo";a.time=0;}
+        out=show(clock+.03);
+        for(size_t j=0;j<original.size();++j)for(int k=0;k<16;++k)
+            check(std::abs(original[j].v[k]-out->data()[j].v[k])<.0002f,"stride into attack");
+        check(canonical(clock+.04,false),"stride while disabled");
+        clock+=1;
+    }
+    {
+        std::vector<WorldActor> one{actors.front()};
+        one[0].gaitSample = -1;
+        one[0].clip = "walk";
+        one[0].time = .20f;
+        one[0].stance = WorldActor::Stance::none;
+        links->clear();
+        check(draw.prepare(bank, terrain, one, {}, 40.), "handoff baseline");
+        check(links->present(bank, terrain, one, draw.batch(), {}, nullptr, 0, 40., true) == draw.batch(),
+              "handoff baseline was blended");
+        one[0].clip = "Charged_Upward_Slash";
+        one[0].time = 0.f;
+        check(draw.prepare(bank, terrain, one, {}, 40.01), "handoff entry");
+        check(links->present(bank, terrain, one, draw.batch(), {}, nullptr, 0, 40.01, true) != draw.batch(),
+              "handoff blend missing");
+        motion::ActorPalette owner{};
+        owner.id = one[0].sampleId;
+        one[0].time = .03f;
+        check(draw.prepare(bank, terrain, one, {}, 40.04), "handoff blocked source");
+        check(links->present(bank, terrain, one, draw.batch(), {}, &owner, 1, 40.04, true) == draw.batch(),
+              "physical owner did not suppress presentation");
+        one[0].time = .06f;
+        check(draw.prepare(bank, terrain, one, {}, 40.07), "handoff released source");
+        check(links->present(bank, terrain, one, draw.batch(), {}, nullptr, 0, 40.07, true) == draw.batch(),
+              "physical handoff resurrected an old blend");
+    }
     draw.clear();bank.shutdown();
 }
 static void stepTest(const ActorPackage &data, const CratePoses &poses) {

@@ -3,7 +3,7 @@
 #include <cstring>
 #include "actor-view.h"
 #include "motion-bank.h"
-#include "../motion/animal-draw.h"
+#include "../beast-links.h"
 #include "../motion/campaign-exit-queue.h"
 
 namespace wild::webgpu {
@@ -11,6 +11,9 @@ namespace wild::webgpu {
 class ActorMotion {
     MotionBank bank_;
     std::unique_ptr<motion::AnimalDraw> draw_;
+    std::unique_ptr<acting::BeastLinks> links_;
+    // Borrowed until the next publication or prepare. Never used by the physics owner.
+    const motion::PaletteBatch *display_ = nullptr;
     motion::CampaignExitQueue pending_;
     struct Stamp {
         std::string id;
@@ -40,8 +43,10 @@ class ActorMotion {
         bytes.swap(staging_);
         if (!bank_.install(species, bytes.data(), split, bytes.data() + split, bytes.size() - split))
             return false;
-        if (!draw_)
+        if (!draw_) {
             draw_ = std::make_unique<motion::AnimalDraw>();
+            links_ = std::make_unique<acting::BeastLinks>();
+        }
         return true;
     }
     bool matches(const char *species, const std::vector<std::string> &joints) const {
@@ -49,9 +54,12 @@ class ActorMotion {
         return asset && asset->asset.jointNames == joints;
     }
     bool accept(ActorView &view) {
+        display_ = nullptr;
         if (view.session != session_ || view.elapsed < elapsed_) {
             if (draw_)
                 draw_->clear();
+            if (links_)
+                links_->clear();
             pending_.clear();
             consumed_.clear();
             session_ = view.session;
@@ -71,7 +79,8 @@ class ActorMotion {
         view.exits.clear();
         return true;
     }
-    template <class Height> bool prepare(const ActorView &view, Height height) {
+    template <class Height> bool prepare(const ActorView &view, Height height, bool animate) {
+        display_ = nullptr;
         if (!draw_)
             return true;
         const auto failed = pending_.process(
@@ -90,7 +99,15 @@ class ActorMotion {
             Height read;
             float heightAt(float x, float z) const { return read(x, z); }
         };
-        return draw_->prepare(bank_, Surface{height}, view.actors, view.hits, elapsed_);
+        const Surface surface{height};
+        const auto priorExits = draw_->exits.draws;
+        if (!draw_->prepare(bank_, surface, view.actors, view.hits, elapsed_)) {
+            links_->clear();
+            return false;
+        }
+        display_ = links_->present(bank_, surface, view.actors, draw_->batch(), view.hits, nullptr, 0,
+                                   elapsed_, animate && priorExits == draw_->exits.draws);
+        return true;
     }
     // Borrow one row at a time. Never modify the actor publication, which may
     // be used again when another model becomes resident.
@@ -105,9 +122,9 @@ class ActorMotion {
         return &sampled_;
     }
     bool append(const WorldActor &actor, size_t joints, std::vector<float> &out) const {
-        if (!actor.motionId || !draw_ || !draw_->batch())
+        if (!actor.motionId || !display_)
             return false;
-        const auto &batch = *draw_->batch();
+        const auto &batch = *display_;
         auto i = actor.motionIndex;
         if (i >= batch.size() || batch.id(i) != actor.motionId || batch.count(i) != joints)
             return false;
@@ -117,6 +134,7 @@ class ActorMotion {
         return true;
     }
 #ifdef WILD_WEB_PROBE
+    bool linked() const { return display_ && draw_ && display_ != draw_->batch(); }
     unsigned ends() const { return draw_ ? draw_->exits.ends : 0; }
     unsigned starts() const { return draw_ ? draw_->exits.starts : 0; }
     unsigned blends() const { return draw_ ? draw_->exits.draws : 0; }

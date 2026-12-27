@@ -8,6 +8,7 @@
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
 #include "motion/animal-draw.h"
+#include "beast-links.h"
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
 #include "motion/campaign-exit-queue.h"
 #endif
@@ -47,6 +48,7 @@ class WorldView {
     std::filesystem::path nativeMotion;
     wild::motion::AnimalBank animalBank;
     std::unique_ptr<wild::motion::AnimalDraw> animalDraw;
+    std::unique_ptr<wild::acting::BeastLinks> beastLinks;
     bool animalWarning = false, firstAnimal = false;
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
     wild::motion::CampaignExitQueue pendingExits_;
@@ -268,6 +270,7 @@ class WorldView {
         if (!directory.empty()) {
             animalBank.open(directory);
             animalDraw = std::make_unique<wild::motion::AnimalDraw>();
+            beastLinks = std::make_unique<wild::acting::BeastLinks>();
             live.enableNativeAnimals(true);
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
             if (const char *opt = SDL_getenv("WG_NATIVE_IMPACTS"); opt && std::string_view(opt) == "1") {
@@ -372,6 +375,7 @@ class WorldView {
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
         pendingExits_.clear();
 #endif
+        beastLinks.reset();
         animalDraw.reset();
         animalBank.close();
         nativeMotion.clear();
@@ -548,7 +552,7 @@ class WorldView {
         const auto &actors = live.actors();
 #endif
         const wild::motion::SampleRows *rows = nullptr;
-        const wild::motion::PaletteBatch *palettes = nullptr;
+        const wild::motion::PaletteBatch *palettes = nullptr, *display = nullptr;
 #ifdef WILD_NATIVE_ANIMALS
         if (animalDraw) {
             if (std::any_of(actors.begin(), actors.end(), [](const auto &a) { return a.sampleId != 0; })) {
@@ -558,6 +562,10 @@ class WorldView {
                 physical = impact.poses();
                 count = impact.size();
 #endif
+                bool blend = controls.allowsActing() && controls.live.raid && controls.live.speed < 5;
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+                const auto priorExits = animalDraw->exits.draws;
+#endif
                 if (!animalDraw->prepare(animalBank, *frame, actors, live.animalHits(), live.animalElapsed(),
                                          physical, count) && !animalWarning) {
                     SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Animal sampling unavailable, using baked clips for affected actors");
@@ -565,6 +573,13 @@ class WorldView {
                 }
                 rows = animalDraw->rows();
                 palettes = animalDraw->batch();
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+                // Physical exits own their entire frame, even when no hit is present.
+                blend = blend && priorExits == animalDraw->exits.draws;
+#endif
+                if (beastLinks)
+                    display = beastLinks->present(animalBank, *frame, actors, palettes, live.animalHits(),
+                                                  physical, count, live.animalElapsed(), blend);
                 if (palettes && !firstAnimal) {
                     firstAnimal = true;
                     if (SDL_getenv("WG_FRAME_TRACE"))
@@ -573,13 +588,14 @@ class WorldView {
             } else {
                 animalBank.poll();
                 animalDraw->clear();
+                if (beastLinks) beastLinks->clear();
             }
         }
 #endif
         if (!renderer.update(actors, frame->night, itemsChanged ? &frame->items : nullptr, rows))
             return false;
         itemsChanged = false;
-        if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, palettes))
+        if (!renderer.prepare(cmd, camera, w, h, card.graphics.reduced ? 0.f : elapsed, display ? display : palettes))
             return false;
 #if defined(WILD_NATIVE_IMPACTS) && !defined(WILD_CAMPAIGN_FRAMES)
         impact.accepted(palettes);

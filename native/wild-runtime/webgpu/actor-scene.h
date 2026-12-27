@@ -50,7 +50,7 @@ class ActorScene {
     std::string voiceId_, language_;
     double played_ = -1;
     size_t worldCount_ = 0, worldBones_ = 0;
-    bool dirty_ = false, reduced_ = false;
+    bool dirty_ = false, reduced_ = false, animalActing_ = false;
     bool appendGuide(float seconds) {
         const auto &m = *models_[guardianId];
         if (!std::isfinite(seconds) || seconds < 0)
@@ -108,7 +108,7 @@ class ActorScene {
 #ifdef WILD_WEB_PROBE
         physical_ = sampled_ = 0;
 #endif
-        if (!motion_.prepare(view_, heightAt))
+        if (!motion_.prepare(view_, heightAt, animalActing_))
             return false;
         for (size_t i = 0; i < view_.actors.size(); ++i) {
             const auto &source = view_.actors[i];
@@ -257,6 +257,9 @@ class ActorScene {
         if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
         reduced_ = state.value("reducedMotion", false);
+        const auto hud = state.find("hud");
+        animalActing_ = !reduced_ && speed < 5 && hud != state.end() && hud->is_object() &&
+                        hud->value("raid", false);
         dirty_ = true;
         return true;
     }
@@ -366,6 +369,8 @@ class ActorScene {
             return motion_.blends();
         case 4:
             return motion_.ends();
+        case 5:
+            return motion_.linked();
         default:
             return motion_.failures();
         }

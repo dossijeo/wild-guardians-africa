@@ -1,0 +1,427 @@
+#pragma once
+#include "motion/animal-draw.h"
+
+namespace wild::acting {
+// Render-only. The canonical batch stays untouched for hits and physical owners.
+// Replace its upload only during a link or an active waiting pose.
+class BeastLinks {
+    using Joint = motion::JointMatrix;
+    using Batch = motion::PaletteBatch;
+    enum class Clip : unsigned char { none, walk, run, slash, charge, combo, second };
+    static constexpr std::string_view names[]{"",
+                                              "Walking",
+                                              "Running",
+                                              "Right_Hand_Sword_Slash",
+                                              "Charged_Upward_Slash",
+                                              "Weapon_Combo",
+                                              "Weapon_Combo_2"};
+    static Clip identify(std::string_view name) noexcept {
+        name = motion::actionName(name);
+        for (unsigned i = 1; i < 7; i++)
+            if (names[i] == name)
+                return Clip(i);
+        return Clip::none;
+    }
+    static bool attack(Clip c) noexcept { return c >= Clip::slash; }
+    struct Key {
+        Clip clip{};
+        float phase = 0;
+        Inclination head{}, chest{};
+        float settle = 0, heading = 0, close = 0;
+    };
+    struct Slot {
+        uint64_t id = 0;
+        unsigned species = 0;
+        State stance = State::none;
+        Key last{}, from{};
+        float turn = 0;
+        double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
+        unsigned seen = 0;
+    };
+    std::array<Slot, 128> slots{};
+    unsigned generation = 0;
+    Batch staging{128, 128 * 80, 0};
+    std::array<motion::Transform, 96> local{}, target{};
+    std::array<motion::Matrix, 96> world{}, lion{};
+    std::array<Joint, 80> joints{};
+    static unsigned species(std::string_view m) noexcept {
+        return m == "lion"      ? 1
+               : m == "hyena"   ? 2
+               : m == "warthog" ? 3
+               : m == "buffalo" ? 4
+               : m == "rhino"   ? 5
+                                : 0;
+    }
+    static double duration(Clip clip, unsigned kind) noexcept {
+        // Short slash first, long preparation on a combo. Heavy animals
+        // take a little longer to transfer weight to the next support.
+        const double extra = kind == 5 ? .035 : kind == 4 ? .024 : kind == 1 ? .013 : 0.;
+        return (clip == Clip::slash ? .115 : clip == Clip::charge ? .155 : attack(clip) ? .175 : .16) + extra;
+    }
+    static Inclination inclination(Slot &s, const WorldActor &actor, double now) {
+        if (actor.stance != s.stance) {
+            s.since = now;
+            s.stance = actor.stance;
+        }
+        const bool still = s.stance == State::pause && actor.clip == "walk" && actor.time == 0;
+        if (!still)
+            s.still = -1;
+        else if (s.still < 0)
+            s.still = now;
+        if (now - s.since < 2.5)
+            return reaction(s.stance, actor.model, s.id, now - s.since);
+        return still ? watch(actor.model, s.id, now - s.still) : Inclination{};
+    }
+    bool observe(Slot &s, const WorldActor &actor, double now) noexcept {
+        const Clip clip = identify(actor.clip);
+        const auto kind = species(actor.model);
+        if (!kind || clip == Clip::none) {
+            s = {};
+            return false;
+        }
+        if (!s.id || s.species != kind || now < s.at || now - s.at > .12) {
+            s = {};
+            s.id = actor.sampleId;
+            s.species = kind;
+            s.since = now;
+        }
+        const bool paused = s.still >= 0 && s.at - s.still >= .19;
+        const bool arriving = s.stance == State::enter && actor.stance == State::pause;
+        Key key{clip, actor.time, inclination(s, actor, now)};
+        key.heading = actor.yaw;
+        if (arriving && s.last.clip == Clip::run && clip == Clip::walk)
+            s.arrivalUntil = now + .18;
+        const bool cyclic = !attack(clip) && !(actor.stance == State::pause && now < s.arrivalUntil);
+        if (cyclic && actor.gaitSample >= 0)
+            key.phase = actor.gaitSample;
+        if (cyclic && key.phase > .55f) {
+            const double end = animation::actionDuration(actor.model, names[unsigned(clip)]);
+            const double width = clip == Clip::walk ? .15 : .088;
+            const double u =
+                std::clamp(1. - (end - key.phase - (clip == Clip::run ? .025 : 0.)) / width, 0., 1.);
+            key.close = float(u * u * (3 - 2 * u));
+        }
+        if (s.still >= 0) {
+            const double age = now - s.still;
+            // Keep the arrival stop intact. Stagger the two leg adjustments by identity.
+            if (kind == 3) {
+                const double t = std::clamp((age - .25 - .013 * (s.id % 13)) / .58, 0., 1.);
+                key.settle = float(t);
+            }
+            const double lag = kind == 2 ? .09 : kind >= 4 ? .19 : .14;
+            const auto glance = watch(actor.model, s.id, age - lag);
+            key.chest = {.31f * glance.pitch, .32f * glance.yaw, .22f * glance.roll};
+        }
+        const auto prev = s.last.clip;
+        const bool departing = paused && s.still < 0;
+        const bool gait = !arriving && !attack(prev) && !attack(clip) && prev != clip;
+        const bool change = departing || prev != clip || (attack(clip) && actor.time + .025f < s.last.phase);
+        // Repeating the same attack already joins its matching endpoints.
+        if (change) {
+            s.span = 0;
+            if (prev != Clip::none &&
+                (departing || gait || (prev != clip && (attack(clip) || attack(prev))))) {
+                const auto window = duration(clip, kind);
+                // Never restart a late attack or move a contact frame.
+                if (!attack(clip) || actor.time < window * .55) {
+                    s.from = s.last;
+                    // Ease only locomotion turns. Keep attacks aimed at the actual target.
+                    s.turn = (gait || departing) && !attack(clip)
+                                 ? std::clamp(std::remainder(s.last.heading - key.heading, 6.2831853f), -.72f,
+                                              .72f)
+                                 : 0;
+                    s.span = window;
+                    s.start = now - (attack(clip) ? actor.time : 0);
+                }
+            }
+        }
+        s.at = now;
+        s.last = key;
+        s.seen = generation;
+        if (now - s.start >= s.span || (attack(clip) && actor.time >= s.span))
+            s.span = 0;
+        return s.span > 0 || key.phase != actor.time || key.close || key.settle || key.chest.pitch ||
+               key.chest.yaw || key.chest.roll;
+    }
+    static bool mix(motion::Transform &out, const motion::Transform &goal, double w) noexcept {
+        auto &a = out.v;
+        const auto &b = goal.v;
+        const bool flip = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0;
+        double norm = 0;
+        for (int j = 0; j < 10; j++) {
+            const bool rot = j >= 3 && j <= 6;
+            a[j] += ((flip && rot ? -b[j] : b[j]) - a[j]) * w;
+            if (rot)
+                norm += a[j] * a[j];
+        }
+        if (!(norm > 1.e-12))
+            return false;
+        const auto scale = 1. / std::sqrt(norm);
+        for (int j = 3; j <= 6; j++)
+            a[j] *= scale;
+        return true;
+    }
+    bool sample(const animation::MotionAsset &asset, Key key, motion::Transform *out) noexcept {
+        const auto &list = asset.clipNames;
+        size_t i = std::find(list.begin(), list.end(), names[unsigned(key.clip)]) - list.begin();
+        if (i >= asset.clips.size())
+            return false;
+        const auto &clip = asset.clips[i];
+        if (!clip.sample(std::min(double(key.phase), clip.duration()), asset.rest.data(), out,
+                         asset.rest.size()))
+            return false;
+        // The last locomotion keys do not meet frame zero. Close the local
+        // rotations before solving the lion spine and the actual ground lift.
+        if (key.close > 0) {
+            std::array<motion::Transform, 96> first, last;
+            if (!clip.sample(0., asset.rest.data(), first.data(), asset.rest.size()) ||
+                !clip.sample(clip.duration(), asset.rest.data(), last.data(), asset.rest.size()))
+                return false;
+            for (size_t j = 0; j < asset.rest.size(); ++j) {
+                // Add only the local discrepancy, preserving the underlying stride.
+                const auto &a = first[j].v, &b = last[j].v;
+                auto &v = out[j].v;
+                motion::Transform goal = out[j];
+                auto &g = goal.v;
+                for (int k : {0, 1, 2, 7, 8, 9})
+                    g[k] += a[k] - b[k];
+                const double x = a[3] * b[6] - a[6] * b[3] - a[4] * b[5] + a[5] * b[4];
+                const double y = a[4] * b[6] - a[6] * b[4] - a[5] * b[3] + a[3] * b[5];
+                const double z = a[5] * b[6] - a[6] * b[5] - a[3] * b[4] + a[4] * b[3];
+                const double w = a[6] * b[6] + a[3] * b[3] + a[4] * b[4] + a[5] * b[5];
+                g[3] = w * v[3] + x * v[6] + y * v[5] - z * v[4];
+                g[4] = w * v[4] + y * v[6] + z * v[3] - x * v[5];
+                g[5] = w * v[5] + z * v[6] + x * v[4] - y * v[3];
+                g[6] = w * v[6] - x * v[3] - y * v[4] - z * v[5];
+                if (!mix(out[j], goal, key.close))
+                    return false;
+            }
+        }
+        if (key.settle > 0) {
+            const auto rest = std::find(list.begin(), list.end(), "restpose") - list.begin();
+            std::array<motion::Transform, 96> neutral;
+            if (size_t(rest) >= asset.clips.size() ||
+                !asset.clips[rest].sample(0, asset.rest.data(), neutral.data(), asset.rest.size()))
+                return false;
+            const auto &nodes = asset.rig.nodes();
+            // The reference has raised arms. Borrow only the hip-to-hoof chains.
+            constexpr std::string_view legs[]{"LeftUpLeg",  "LeftLeg",  "LeftFoot",
+                                              "RightUpLeg", "RightLeg", "RightFoot"};
+            for (unsigned n = 0; n < 6; n++) {
+                auto it = std::find(asset.jointNames.begin(), asset.jointNames.end(), legs[n]);
+                if (it == asset.jointNames.end())
+                    return false;
+                const auto node = asset.rig.joints()[it - asset.jointNames.begin()].node;
+                size_t k = 0;
+                for (size_t j = 0; j < node; ++j)
+                    k += nodes[j].bone;
+                if (!nodes[node].bone || k >= asset.rest.size())
+                    return false;
+                float t = std::clamp((key.settle - (n >= 3 ? .39f : 0.f)) / .61f, 0.f, 1.f);
+                if (!mix(out[k], neutral[k], .84 * t * t * (3 - 2 * t)))
+                    return false;
+            }
+        }
+        if (key.clip == Clip::walk && asset.species == "lion") {
+            constexpr auto spine = animation::lionSpine;
+            animation::WalkCorrection walk{lion.data(), lion.size(), spine, nullptr};
+            const auto &nodes = asset.rig.nodes();
+            if (spine >= nodes.size() || !nodes[spine].bone ||
+                !asset.rig.evaluate({{}, {}, out, asset.rest.size()}, world.data(), world.size(),
+                                    joints.data(), asset.rig.jointCount(), &walk))
+                return false;
+            size_t k = 0;
+            for (size_t n = 0; n < spine; n++)
+                k += nodes[n].bone;
+            physics::Quaternion q{};
+            if (k >= asset.rest.size() || !motion::localRotation(lion[spine], q))
+                return false;
+            std::copy_n(q.begin(), 4, out[k].v.begin() + 3);
+        }
+        return true;
+    }
+    template <class Frame>
+    bool draw(const motion::AnimalMotion &motionData, const WorldActor &actor, const Slot &s,
+              const std::array<double, 3> &origin, size_t count, const Frame &frame,
+              const Joint *existing) noexcept {
+        const auto &asset = motionData.asset;
+        if (asset.rig.jointCount() != count || count > joints.size() || asset.jointNames.size() != count)
+            return false;
+        if (!s.span && s.last.phase == actor.time && !s.last.close && !s.last.settle) {
+            std::copy_n(existing, count, joints.data());
+            return follow(asset, s, count, actor.yaw, 1.);
+        }
+        if (asset.rig.nodeCount() > world.size() || asset.rest.size() > local.size() ||
+            asset.rest.size() != asset.rig.boneCount() ||
+            !sample(asset, s.span ? s.from : s.last, local.data()) ||
+            (s.span && !sample(asset, s.last, target.data())))
+            return false;
+        const double elapsed =
+            attack(s.last.clip) ? std::max(s.at - s.start, double(s.last.phase)) : s.at - s.start;
+        const double u = s.span ? std::clamp(elapsed / s.span, 0., 1.) : 1.;
+        const double w = u * u * (3 - 2 * u);
+        if (s.span)
+            for (size_t i = 0; i < asset.rest.size(); i++) {
+                if (!mix(local[i], target[i], w))
+                    return false;
+            }
+        motion::AnimalState state{};
+        state.x = actor.x;
+        state.z = actor.z;
+        state.heading = actor.yaw + (1 - w) * s.turn;
+        motion::Transform root{};
+        if (!motion::placeAnimal(state, origin[1], root) ||
+            !asset.rig.evaluate({root, {}, local.data(), asset.rest.size()}, world.data(), world.size(),
+                                joints.data(), count))
+            return false;
+        auto surface = [](void *ctx, double x, double z) -> double {
+            return (*static_cast<const Frame **>(ctx))->heightAt(float(x), float(z));
+        };
+        const auto *context = &frame;
+        animation::Lift lift{};
+        if (!animation::measureLift(motionData.support, joints.data(), count, origin, surface, &context,
+                                    lift))
+            return false;
+        for (size_t i = 0; i < count; i++)
+            joints[i].v[13] = float(joints[i].v[13] + lift.ground + lift.terrain);
+        const auto &a = s.span ? s.from.head : s.last.head, &b = s.last.head;
+        Inclination head{a.pitch + float(w) * (b.pitch - a.pitch), a.yaw + float(w) * (b.yaw - a.yaw),
+                         a.roll + float(w) * (b.roll - a.roll)};
+        if (head.pitch || head.yaw || head.roll) {
+            HeadChain chain(asset);
+            if (!chain.apply(joints.data(), count, float(state.heading), head))
+                return false;
+        }
+        return follow(asset, s, count, state.heading, w);
+    }
+    bool follow(const animation::MotionAsset &asset, const Slot &s, size_t count, double heading,
+                double w) noexcept {
+        const auto &c = s.span ? s.from.chest : s.last.chest, &d = s.last.chest;
+        const float pitch = c.pitch + float(w) * (d.pitch - c.pitch);
+        const float yaw = c.yaw + float(w) * (d.yaw - c.yaw);
+        const float roll = c.roll + float(w) * (d.roll - c.roll);
+        if (pitch || yaw || roll) {
+            const auto &names = asset.jointNames;
+            const auto it = std::find(names.begin(), names.end(), "Spine1");
+            if (it == names.end() || names.size() != count)
+                return false;
+            const auto &rig = asset.rig;
+            const int pivot = int(rig.joints()[it - names.begin()].node);
+            // Derive the rotation centre from the displayed palette. This also works
+            // when only the chest moves and no clip has to be sampled again.
+            const auto idx = size_t(it - names.begin());
+            const auto &b = rig.joints()[idx].inverseBind.v;
+            auto det = [](double a, double b, double c, double d, double e, double f, double g, double h,
+                          double i) {
+                return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+            };
+            const auto denom = det(b[0], b[1], b[2], b[4], b[5], b[6], b[8], b[9], b[10]);
+            if (!(std::abs(denom) > 1.e-14))
+                return false;
+            const auto px = -det(b[12], b[13], b[14], b[4], b[5], b[6], b[8], b[9], b[10]) / denom;
+            const auto py = -det(b[0], b[1], b[2], b[12], b[13], b[14], b[8], b[9], b[10]) / denom;
+            const auto pz = -det(b[0], b[1], b[2], b[4], b[5], b[6], b[12], b[13], b[14]) / denom;
+            const auto &v0 = joints[idx].v;
+            double base[3]{};
+            for (int i = 0; i < 3; i++)
+                base[i] = v0[i] * px + v0[i + 4] * py + v0[i + 8] * pz + v0[i + 12];
+            const double h = heading, ca = std::cos(h), sa = std::sin(h);
+            const double cy = std::cos(h + yaw), sy = std::sin(h + yaw);
+            const double cp = std::cos(pitch), sp = std::sin(pitch), cr = std::cos(roll), sr = std::sin(roll);
+            for (size_t j = 0; j < count; ++j) {
+                int n = int(rig.joints()[j].node);
+                while (n >= 0 && n != pivot)
+                    n = rig.nodes()[n].parent;
+                if (n < 0)
+                    continue;
+                auto &m = joints[j].v;
+                for (int k = 0; k < 16; k += 4) {
+                    double x = k == 12 ? base[0] : 0, y = k == 12 ? base[1] : 0, z = k == 12 ? base[2] : 0;
+                    double dx = m[k] - x, dy = m[k + 1] - y, dz = m[k + 2] - z;
+                    double u = dx * ca - dz * sa, v = dx * sa + dz * ca;
+                    double r = u * cr - dy * sr, t = u * sr + dy * cr, q = t * sp + v * cp;
+                    m[k] = float(x + r * cy + q * sy);
+                    m[k + 1] = float(y + t * cp - v * sp);
+                    m[k + 2] = float(z - r * sy + q * cy);
+                    if (!std::isfinite(m[k]) || !std::isfinite(m[k + 1]) || !std::isfinite(m[k + 2]))
+                        return false;
+                }
+            }
+        }
+        return true;
+    }
+
+  public:
+    void clear() noexcept {
+        for (auto &s : slots)
+            s.id = 0;
+    }
+    template <class Bank, class Frame>
+    const Batch *present(const Bank &bank, const Frame &frame,
+                         const std::vector<WorldActor> &actors, const Batch *input,
+                         const std::vector<motion::LiveHit> &hits, const motion::ActorPalette *physical,
+                         size_t count, double now, bool enabled) {
+        if (!input || !enabled || !std::isfinite(now) || now < 0 || (count && !physical) ||
+            input->size() > 128) {
+            clear();
+            return input;
+        }
+        ++generation;
+        std::array<const WorldActor *, 128> source{};
+        std::array<Slot *, 128> active{};
+        size_t next = 0;
+        bool any = false;
+        for (size_t i = 0; i < input->size(); i++) {
+            const auto id = input->id(i);
+            while (next < actors.size() && actors[next].sampleId != id)
+                ++next;
+            if (next == actors.size()) {
+                clear();
+                return input;
+            }
+            const auto &actor = actors[next++];
+            bool blocked = actor.motionId || !actor.bones.empty();
+            for (size_t j = 0; j < count; j++)
+                blocked |= physical[j].id == id;
+            for (auto &hit : hits)
+                blocked |= hit.id == id;
+            if (blocked)
+                continue;
+            Slot *free = nullptr;
+            for (auto &s : slots) {
+                if (s.id == id) {
+                    free = &s;
+                    break;
+                }
+                if (!s.id && !free)
+                    free = &s;
+            }
+            if (!free || !observe(*free, actor, now))
+                continue;
+            source[i] = &actor;
+            active[i] = free;
+            any = true;
+        }
+        for (auto &s : slots)
+            if (s.seen != generation)
+                s.id = 0;
+        if (!any)
+            return input;
+        staging.reset();
+        for (size_t i = 0; i < input->size(); i++) {
+            auto data = input->data() + input->offset(i);
+            if (source[i]) {
+                auto resident = bank.share(source[i]->model);
+                if (resident &&
+                    draw(*resident, *source[i], *active[i], input->origin(i), input->count(i), frame, data))
+                    data = joints.data();
+                else
+                    active[i]->span = 0;
+            }
+            if (!staging.appendPalette(input->id(i), input->origin(i), data, input->count(i)))
+                return input;
+        }
+        return &staging;
+    }
+};
+} // namespace wild::acting
