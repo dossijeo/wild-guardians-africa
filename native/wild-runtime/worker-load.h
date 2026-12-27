@@ -1,5 +1,5 @@
 #pragma once
-#include "worker-grip.h"
+#include "worker-stride.h"
 #include <array>
 #include <algorithm>
 #include "world-frame.h"
@@ -335,6 +335,11 @@ struct CratePoses {
                     std::memcpy(row + off, v.data() + off, 4 * 64);
                 else if (amount > 0 && !joinArm(row + off, row + off, v.data() + off, arm, amount))
                     return false;
+                // The straight path to the box cuts through the side knot.
+                // Keep both the initial reach and the closed grasp unchanged.
+                if (!side && model == "olderFemale" && amount > 0 && amount < 1)
+                    stride::passOutside(row + off, point(row + off, arm.shoulder),
+                                        .22f * amount * (1.f - amount));
             }
         }
         for (unsigned k = 0; k <= riseSteps; k++) {

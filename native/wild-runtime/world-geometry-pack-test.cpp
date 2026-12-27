@@ -24,17 +24,26 @@ int main() {
         chunk.colors.resize(grid * 3);
         chunk.mask.resize(Meadow::maskBytes, 160);
         for (size_t j = 3; j < chunk.mask.size(); j += 4) chunk.mask[j] = 0;
+        Meadow merged = meadow;
+        const Meadow layout = meadow;
         for (size_t i = 0; i < 2; ++i) {
             chunk.cx = int(i);
             check(!sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));
             auto *base = vertices.data() + i * grid;
             std::vector<wild::GroundVertex> streamed(base, base + grid);
-            Meadow full = meadow;
-            const auto part = sector_plan::build(topology, base, chunk, meadow, sector_plan::Cover::materials);
+            Meadow full = layout;
+            const auto part = sector_plan::build(topology, base, chunk, meadow);
             const auto normal = sector_plan::build(topology, streamed.data(), chunk, full);
             check(part.indices == normal.indices && part.refinement == normal.refinement);
             check(!std::memcmp(base, streamed.data(), grid * sizeof(*base)));
-            check(meadow.beds[0].empty() && !full.beds[0].empty());
+            sector_plan::mergeBeds(merged, full);
+            check(!meadow.beds[0].empty());
+            for (int k = 0; k < 3; ++k) {
+                const auto &a = meadow.beds[k], &b = merged.beds[k];
+                check(a.size() == b.size());
+                for (size_t j = 0; j < a.size(); ++j)
+                    check(a[j].x == b[j].x && a[j].z == b[j].z && a[j].plants.size() == b[j].plants.size());
+            }
             check(i || base[grid / 2].wear > .8f);
             check(ground.append(part, i * grid));
             check(!ground.append(part, 28 * grid));

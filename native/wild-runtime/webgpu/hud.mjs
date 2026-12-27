@@ -84,11 +84,11 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         fy = -Math.sin(pitch);
         fz = -Math.cos(yaw) * Math.cos(pitch);
       }
-      const response = await fetch(new URL('./ground' + biome + '.rgba', import.meta.url));
+      const response = await fetch(new URL('./ground' + biome + '.wgl', import.meta.url));
       if (!response.ok) throw Error('Ground HTTP ' + response.status);
       const data = await response.arrayBuffer();
       if (closed) return false;
-      if (data.byteLength !== 4194304) throw Error('Invalid ground texture');
+      if (data.byteLength < 4194304 || data.byteLength > 5 * 1024 * 1024) throw Error('Invalid ground texture');
       if (!(waterData instanceof Float32Array) || waterData.length > 4 * 1024 * 1024 ||
           !Number.isInteger(seed))
         throw Error('Invalid water data');

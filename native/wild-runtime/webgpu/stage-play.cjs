@@ -49,7 +49,7 @@ const graphicsNames = [
   'wild-webgpu.js',
   'wild-webgpu.wasm',
   ...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'),
-  ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'),
+  ...Array.from({length: 6}, (_, i) => 'ground' + i + '.wgl'),
   ...Array.from({length: 6}, (_, i) => 'full-biome' + i + '.rgba'),
   ...Array.from({length: 5}, (_, i) => 'full-culture' + i + '.rgba')
 ];

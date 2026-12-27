@@ -41,7 +41,18 @@ async function repair(id, {dir, root, ref, MeshoptDecoder, config}) {
     workers: [{id: 'one', profile: id, status: 'acting', x: 1, z: 2, taskId: 'a', actionRemaining: 1}],
     tasks: [{id: 'a', kind: 'repair'}],
   };
-  view.install(model);
+  if (model.clips.has('Dig')) {
+    view.install(model);
+    const packed = view.frame(state).draws[0];
+    assert.equal(packed.clip, model.clips.get('Dig'));
+    assert.equal(packed.palette.length, 32 * 16);
+    assert(!packed.tool && !packed.parts);
+    view.install({...model, meshes: model.meshes.filter(m => m.attachment !== 'Repair_Hoe_2')});
+    assert.equal(view.frame(state).pending[0].reason, 'repair');
+  }
+  const clips = new Map(model.clips);
+  clips.delete('Dig');
+  view.install({...model, clips});
   assert.equal(view.frame(state).pending[0].reason, 'repair');
   view.install(model, {repair: dig, hoe: parts});
   const draw = view.frame(state).draws[0];

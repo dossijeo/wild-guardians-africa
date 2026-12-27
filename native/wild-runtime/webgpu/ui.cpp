@@ -14,6 +14,8 @@
 #include "water-pass.h"
 #include "prop-pass.h"
 #include "ground-publication.h"
+#include "../world-visible-plan.h"
+#include <unordered_map>
 #include "../world-sun.h"
 #include "placement-plan.h"
 #include "actor-scene.h"
@@ -31,13 +33,16 @@
 
 namespace {
 constexpr unsigned panoramaSize = 2048 * 1024 * 4;
-constexpr unsigned groundBytes = 1024 * 1024 * 4;
+constexpr unsigned maxGroundPack = 5 * 1024 * 1024;
 constexpr unsigned slopeBytes = 256 * 256 * 4, envBytes = 256 * 128 * 4,
                    waterMaps = slopeBytes + 2 * envBytes;
 using wild::webgpu::GroundPublication;
 using wild::webgpu::WetTile;
 struct Screen {
     std::vector<WetTile> tiles;
+    wild::render::Meadow meadow;
+    std::vector<wild::render::WorldInstance> cover;
+    std::vector<wild::render::InstanceBatch> coverBatches;
     wild::sun::Matrix sun{};
     float lamps[48]{};
     bool placementReady = false, shadowsReady = false;
@@ -325,11 +330,9 @@ struct Screen {
     bool waterReady = false;
     unsigned waterSeed = 0;
     float low = 0, span = 0;
-    bool loadWater(const uint8_t *maps, unsigned length) {
-        wild::BedPixels bed;
-        std::vector<wild::GroundVertex> vertices;
-        if (!GroundPublication::readWater(maps + waterMaps, length, biome, bounds, tiles, bed, vertices))
-            return false;
+    bool loadWater(const uint8_t *maps, const GroundPublication &ground) {
+        const auto &bed = ground.bed;
+        const auto &vertices = ground.water;
         low = bed.low;
         span = bed.span;
         waterReady = water.init(device, format, terrainVertex, waterFragment, sky.dayView(), sky.nightView(),
@@ -339,12 +342,26 @@ struct Screen {
         return waterReady;
     }
     bool loadGround(unsigned index, float x, float z, unsigned seed, unsigned pairs, uint8_t *src,
-                    size_t size) {
-        if (!skyReady || terrainReady || size <= groundBytes) return false;
+                    size_t size, unsigned words) {
+        if (!skyReady || terrainReady || size < 24) return false;
+        const unsigned packBytes = wild::wgl::word(src + 16);
+        if (packBytes < 24 || packBytes > maxGroundPack || size <= packBytes) return false;
+        const auto *maps = src + size;
         GroundPublication ground;
+        std::vector<wild::geometry::Payload> geometry;
+        std::vector<wild::webgpu::PropMesh> meshes;
+        std::vector<wild::webgpu::PropTexture> textures;
+        const std::vector<std::string> names{"ground", "tuft", "verge"};
+        if (!wild::webgpu::propPage(src, packBytes, 0, meshes, textures, geometry, &names) ||
+            textures.size() != 1 || textures[0].bc7 || textures[0].width != 1024 || textures[0].height != 1024)
+            return false;
         try {
-            if (!ground.read(index, seed, x, z, src + groundBytes, size - groundBytes, pairs, tiles))
-                return false;
+            if (!ground.read(index, seed, x, z, src + packBytes, size - packBytes, pairs, tiles,
+                             words ? maps + waterMaps : nullptr, words)) return false;
+            meadow = std::move(ground.meadow);
+            std::unordered_map<std::string, size_t> byName;
+            for (size_t i = 0; i < names.size(); ++i) byName.emplace(names[i], i);
+            if (!meadow.bind(byName, meshes)) return false;
         } catch (const std::exception &e) {
             std::fprintf(stderr, "Terrain hierarchy: %s\n", e.what());
             return false;
@@ -356,9 +373,17 @@ struct Screen {
         sun = ground.extent.sunProjection();
         biome = index;
         waterSeed = seed;
-        terrainReady = terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(),
-                                    sky.nightView(), sky.skySampler(), src, 1024, 1024, ground.vertices,
-                                    ground.mesh, geometrySelector);
+        // Mip generation uses the owned upload's atlas as scratch after reading the WGL directory.
+        auto *atlas = src + (textures[0].pixels - src);
+        if (!terrain.init(device, format, terrainVertex, terrainFragment, sky.dayView(), sky.nightView(),
+                          sky.skySampler(), atlas, 1024, 1024, ground.vertices, ground.mesh, geometrySelector))
+            return false;
+        const wild::webgpu::PropPass::MovingPage page{
+            geometry, terrain.groundView(), terrain.groundSampler(), wild::render::Meadow::windMargin};
+        if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
+                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes,
+                            textures, nullptr, &page)) return false;
+        terrainReady = !words || loadWater(maps, ground);
         return terrainReady;
     }
     WGPUDevice device = nullptr;
@@ -416,6 +441,13 @@ struct Screen {
                              if (!scene || !vp) return true;
                              const auto *eye = scene->eyeNight;
                              const auto view = wild::render::selectionView(vp, eye[0], eye[1], eye[2], h);
+                             if (propsReady) {
+                                 cover.clear();
+                                 coverBatches.clear();
+                                 wild::render::visible_plan::gatherCover(*scene, view, meadow, current.items(),
+                                                                         scene->visual[0], cover, coverBatches);
+                                 if (!objects.updateMoving(terrain.selector(), cover, coverBatches)) return false;
+                             }
                              return terrain.select(encoder, view) && (!propsReady || objects.select(encoder, view));
                          },
                          [&](WGPURenderPassEncoder encoder) {
@@ -458,8 +490,8 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserve(unsigned n) {
     bytes = 0;
     if (screen && ((screen->terrainReady ? n > 48 * 1024 * 1024
                     : !screen->skyReady ? n != 2 * panoramaSize
-                                        : (n <= groundBytes ||
-                                           n > groundBytes + GroundPublication::maxBytes + waterMaps + 16 * 1024 * 1024))))
+                                        : (n <= 1024 * 1024 * 4 ||
+                                           n > maxGroundPack + GroundPublication::maxBytes + waterMaps + 16 * 1024 * 1024))))
         return nullptr;
     if (n < 20 || n > 100u * 1024 * 1024)
         return nullptr;
@@ -595,13 +627,13 @@ EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned 
     if (words > 4 * 1024 * 1024)
         return 0;
     const unsigned extra = words ? waterMaps + words * sizeof(float) : 0;
-    if (bytes <= extra || !screen->loadGround(index, x, z, seed, pairs, data.get(), bytes - extra))
+    if (bytes <= extra || !screen->loadGround(index, x, z, seed, pairs, data.get(), bytes - extra, words))
         return 0;
     if (!screen->vortex.init(screen->device, screen->format, vortexVertex, vortexFragment))
         return 0;
     if (!screen->defense.init(screen->device, screen->format, defenseVertex, defenseFragment))
         return 0;
-    return !words || screen->loadWater(data.get() + bytes - extra, words);
+    return 1;
 }
 EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     if (!screen || !screen->terrainReady || screen->placementReady || screen->propsReady || !upload ||

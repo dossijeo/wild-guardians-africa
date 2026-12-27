@@ -37,6 +37,18 @@ struct Meadow {
     std::vector<Bed> beds[3];
     size_t meshes[3]{};
     float reach[3]{};
+    // Resolve every mesh before changing the binding; SDL and WebGPU use
+    // the same ground, tuft and verge slots and local reach values.
+    template<class Names, class Meshes> bool bind(const Names &byName, const Meshes &source) {
+        constexpr const char *names[] = {"ground", "tuft", "verge"};
+        size_t selected[3]{}; float radii[3]{};
+        for (size_t i=0;i<3;++i) {
+            const auto it=byName.find(names[i]);
+            if(it==byName.end() || size_t(it->second)>=source.size())return false;
+            selected[i]=size_t(it->second);radii[i]=source[selected[i]].reach;
+        }
+        std::copy_n(selected,3,meshes);std::copy_n(radii,3,reach);return true;
+    }
     static constexpr float windMargin = 3.f;
     std::vector<Path> paths;
     struct Clearance {
@@ -184,7 +196,7 @@ struct Meadow {
         }
     }
     static constexpr size_t maskBytes = 35 * 35 * 4;
-    void add(const WorldChunk &c, GroundVertex *ground, bool scatterPlants = true) {
+    void add(const WorldChunk &c, GroundVertex *ground) {
         if (c.mask.size() != maskBytes)
             return;
         for (int j = 0; j <= 48; j++)
@@ -194,7 +206,6 @@ struct Meadow {
                 g.wear = m.wear;
                 g.cover = m.cover;
             }
-        if (!scatterPlants) return;
         // Exclude the water triangles at quarter-cell resolution, even where
         // the heightfield alone would be ambiguous at the shoreline.
         constexpr int N = 96;

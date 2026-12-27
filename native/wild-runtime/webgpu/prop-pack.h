@@ -1,5 +1,6 @@
 #pragma once
 #include "../world-shadow-policy.h"
+#include "../world-geometry-plan.h"
 #include "../world-geometry-pack.h"
 #include "../world-mesh-pack.h"
 #include <cstddef>
@@ -18,6 +19,7 @@ struct PropMesh {
     const void *indices;
     unsigned indexCount, texture;
     bool castsSun = true;
+    float reach = 0;
 };
 struct PropTexture {
     const uint8_t *pixels;
@@ -120,23 +122,29 @@ inline bool propPack(const uint8_t *data, size_t bytes, std::vector<PropMesh> &m
 // queue submission. No reference into this staging page may be cached.
 inline bool propPage(const uint8_t *data, size_t bytes, unsigned first,
                      std::vector<PropMesh> &meshes, std::vector<PropTexture> &textures,
-                     std::vector<geometry::Payload> &payloads) {
+                     std::vector<geometry::Payload> &payloads,
+                     const std::vector<std::string> *names = nullptr) {
     if (!data || bytes < 24 || bytes > 48u*1024*1024) return false;
     uint32_t slots, offset;
     std::memcpy(&slots, data + 8, 4);
     std::memcpy(&offset, data + 20, 4);
     std::vector<PropMesh> views;
     std::vector<PropTexture> images;
-    if (!offset || !propPack(data, bytes, views, images, first, slots, offset)) return false;
+    if (!offset || offset > bytes) return false;
+    if (names) {
+        if (names->size() != slots || !namedPackImpl(data, bytes, *names, views, images, false, offset))
+            return false;
+    } else if (!propPack(data, bytes, views, images, first, slots, offset)) return false;
     try {
         world_pack::MemoryRange memory(data + offset, bytes - offset);
         std::istream stream(&memory);
         world_pack::Reader reader(stream, memory);
         std::vector<geometry::Payload> records;
         records.reserve(slots);
-        for (const auto &mesh : views) {
+        for (auto &mesh : views) {
             records.push_back(reader.initial(static_cast<const uint8_t *>(mesh.vertices), mesh.vertexCount,
                                              static_cast<const uint8_t *>(mesh.indices), mesh.indexCount).payload);
+            if (names) mesh.reach = render::geometry_plan::meshReach(records.back().records);
         }
         if (!reader.done()) return false;
         meshes.swap(views);

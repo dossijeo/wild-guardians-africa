@@ -66,7 +66,7 @@ foreach(biome RANGE 0 5)
   set(hierarchy "${art}/world/geometry/biome${biome}.wvg")
   set(offsets "${art}/geometry-index/biome${biome}.txt")
   set(props "${CMAKE_CURRENT_BINARY_DIR}/props${biome}.wgl")
-  set(tile "${CMAKE_CURRENT_BINARY_DIR}/ground${biome}.rgba")
+  set(tile "${CMAKE_CURRENT_BINARY_DIR}/ground${biome}.wgl")
   add_custom_command(OUTPUT "${tile}" "${props}"
     COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-ground.cjs" "${pack}" "${tile}" "${props}" "${hierarchy}" "${offsets}"
     DEPENDS pack-ground.cjs wgl.cjs "${pack}" "${hierarchy}" "${offsets}" VERBATIM)

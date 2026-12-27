@@ -75,6 +75,8 @@ class TerrainPass {
     }
 
   public:
+    WGPUSampler groundSampler() const { return groundSampler_; }
+    WGPUTextureView groundView() const { return groundView_; }
     WGPUTextureView shadowView() const { return shadowView_; }
     WGPUSampler shadowSampler() const { return shadowSampler_; }
     TerrainPass() = default;

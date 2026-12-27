@@ -136,6 +136,16 @@ class GeometrySelection {
         }
         return true;
     }
+    // Dynamic pages keep their maximum command and output spans. Only the
+    // populated prefix of each span is dispatched and drawn this frame.
+    bool setInstances(size_t job, geometry::Range active, unsigned capacity) {
+        if (!props_ || job >= batches_.size() || uint64_t(active.first) + active.count > capacity)
+            return false;
+        auto &b = batches_[job];
+        b.instances = active;
+        b.draws.count = active.count ? geometry::tiles(active.count) * b.clusters.count : 0;
+        return true;
+    }
     bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) const {
         if (!pipeline_ || !encoder || !queue || !geometry::validSelectionView(view)) return false;
         for (size_t i = 0; i < batches_.size(); ++i) {
@@ -150,6 +160,7 @@ class GeometrySelection {
         wgpuComputePassEncoderSetBindGroup(pass, 0, inputs_, 0, nullptr);
         wgpuComputePassEncoderSetBindGroup(pass, 1, outputs_, 0, nullptr);
         for (size_t i = 0; i < batches_.size(); ++i) {
+            if (!batches_[i].draws.count) continue;
             wgpuComputePassEncoderSetBindGroup(pass, 2, params_[i], 0, nullptr);
             wgpuComputePassEncoderDispatchWorkgroups(pass, geometry::groupsX(batches_[i]),
                                                      geometry::tiles(batches_[i].instances.count), 1);
@@ -166,18 +177,26 @@ class GeometrySelection {
             wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
                                                        geometry::commandOffset(b, i));
     }
-    bool encodeProps(WGPURenderBundleEncoder encoder, size_t job) const {
-        if (!props_ || !encoder || job >= batches_.size())
-            return false;
+    template<class Emit> bool encodeProps(size_t job, Emit emit) const {
+        if (!props_ || job >= batches_.size()) return false;
         const auto &b = batches_[job];
         for (uint32_t i = 0; i < b.draws.count; ++i) {
             const auto r = geometry::compactRange(b, i);
-            wgpuRenderBundleEncoderSetVertexBuffer(encoder, 1, compact_, uint64_t(r.first) * 4,
-                                                   uint64_t(r.count) * 4);
-            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands_,
-                                                       geometry::commandOffset(b, i));
+            emit(compact_, uint64_t(r.first) * 4, uint64_t(r.count) * 4, commands_, geometry::commandOffset(b, i));
         }
         return true;
+    }
+    bool encodeProps(WGPURenderBundleEncoder encoder, size_t job) const {
+        return encoder && encodeProps(job, [encoder](auto ids, auto offset, auto size, auto commands, auto draw) {
+            wgpuRenderBundleEncoderSetVertexBuffer(encoder, 1, ids, offset, size);
+            wgpuRenderBundleEncoderDrawIndexedIndirect(encoder, commands, draw);
+        });
+    }
+    bool encodeProps(WGPURenderPassEncoder encoder, size_t job) const {
+        return encoder && encodeProps(job, [encoder](auto ids, auto offset, auto size, auto commands, auto draw) {
+            wgpuRenderPassEncoderSetVertexBuffer(encoder, 1, ids, offset, size);
+            wgpuRenderPassEncoderDrawIndexedIndirect(encoder, commands, draw);
+        });
     }
     void release() noexcept {
         for (auto g : params_)

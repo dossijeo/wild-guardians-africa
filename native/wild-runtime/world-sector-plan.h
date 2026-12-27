@@ -36,18 +36,16 @@ inline const char *appendWater(const float *xyz, size_t count, std::vector<Groun
     return nullptr;
 }
 
-// Cover meshes may be absent from a pack. Terrain still uses the same mask and village trails.
-enum class Cover { materials, plants };
 template <class Cancel>
 geometry::Hierarchy build(const TerrainTopology &topology, GroundVertex *vertices, const WorldChunk &chunk,
-                          Meadow &vegetation, Cancel cancelled, Cover cover = Cover::plants) {
-    vegetation.add(chunk, vertices, cover == Cover::plants);
+                          Meadow &vegetation, Cancel cancelled) {
+    vegetation.add(chunk, vertices);
     if (cancelled()) return {};
     return topology.build(vertices);
 }
 inline geometry::Hierarchy build(const TerrainTopology &topology, GroundVertex *vertices,
-                                 const WorldChunk &chunk, Meadow &vegetation, Cover cover = Cover::plants) {
-    return build(topology, vertices, chunk, vegetation, [] { return false; }, cover);
+                                 const WorldChunk &chunk, Meadow &vegetation) {
+    return build(topology, vertices, chunk, vegetation, [] { return false; });
 }
 inline void mergeBeds(Meadow &destination, Meadow &sector) {
     for (size_t kind = 0; kind < 3; ++kind) {

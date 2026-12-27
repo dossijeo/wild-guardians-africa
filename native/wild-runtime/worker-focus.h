@@ -1,5 +1,5 @@
 #pragma once
-#include "worker-grip.h"
+#include "worker-stride.h"
 
 namespace wild::acting::field {
 // The task bearing is already in actor-local +Z. Split the sightline between
@@ -34,6 +34,41 @@ inline void aim(float *row, const ActorPackage &asset, Task task, float weight, 
         twist(row + j * 16, pivot, {0, 1, 0}, share * turn);
     }
 }
+// Sweep the trailing hand around the hip and the leading hand over the
+// knee. A rigid turn of each chain preserves the wrist and elbow bends.
+inline void gatherHands(float *rows, const ActorClip &clip, std::string_view model) {
+    using namespace grip;
+    if (clip.bones.size() != 28 || clip.frames != 109 || clip.layers != 1 ||
+        clip.bones[9] != "mixamorigLeftArm" || clip.bones[10] != "mixamorigLeftForeArm" ||
+        clip.bones[11] != "mixamorigLeftHand" || clip.bones[12] != "mixamorigLeftHandMiddle4" ||
+        clip.bones[14] != "mixamorigRightArm" || clip.bones[15] != "mixamorigRightForeArm" ||
+        clip.bones[16] != "mixamorigRightHand" || clip.bones[17] != "mixamorigRightHandMiddle4")
+        return;
+    for (const auto &fit : fits) {
+        if (fit.model != model) continue;
+        const float left = model == "olderFemale" ? .16f : model == "youngFemale" ? .05f :
+                           model == "youngMale" ? .04f : 0.f;
+        const float right = model == "youngFemale" ? .18f : model == "olderFemale" ? .125f :
+                            model == "youngMale" ? .055f : 0.f;
+        const float spread = model == "youngFemale" ? -.070f : model == "olderFemale" ? -.032f : model == "olderMale" ? -.055f : -.012f;
+        for (unsigned k = 1; k < 108; ++k) {
+            const float t = std::min(1.f, float(std::min(k, 108 - k)) / 9.f);
+            const float w = t * t * (3 - 2 * t);
+            float *row = rows + k * 28 * 16;
+            if (left)
+                stride::passOutside(row + 9 * 16, point(row + 9 * 16, fit.left.shoulder), w * left);
+            float *arm = row + 14 * 16;
+            const auto pivot = point(arm, fit.right.shoulder);
+            const float c = std::cos(w * right), s = std::sin(w * right);
+            for (int j = 0; j < 4; ++j)
+                transform(arm + j * 16, pivot, pivot, [=](V v) {
+                    return V{v.x, c * v.y + s * v.z, c * v.z - s * v.y};
+                });
+            stride::passOutside(arm, pivot, w * spread);
+        }
+        return;
+    }
+}
 inline void prepare(const ActorPackage &asset, ActorUpload &upload, std::string_view model,
                     std::vector<float> &water, std::vector<float> &hoe, std::vector<float> &free,
                     std::vector<float> &harvest) {
@@ -60,6 +95,7 @@ inline void prepare(const ActorPackage &asset, ActorUpload &upload, std::string_
             harvest.resize(s.length / 4);
             std::memcpy(harvest.data(), s.data, s.length);
             data = harvest.data();
+            gatherHands(data, c, model);
             s.data = reinterpret_cast<const uint8_t *>(data);
         } else {
             auto &buffer = task == Task::pour ? water : task == Task::hoe ? hoe : free;

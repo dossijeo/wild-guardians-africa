@@ -36,6 +36,7 @@
 #include "geometry/selection.h"
 #include "geometry/stream.h"
 #include "world-geometry-plan.h"
+#include "world-visible-plan.h"
 #include "world-geometry-pack.h"
 #include "world-mesh-pack.h"
 #include <algorithm>
@@ -413,10 +414,7 @@ bool appendWGL(const std::filesystem::path &path, const std::filesystem::path &p
             m.clusters = {uint32_t(clusters.size()), uint32_t(root.records.size())};
             clusters.insert(clusters.end(), root.records.begin(), root.records.end());
             inds.insert(inds.end(), root.indexData(), root.indexData()+root.indexSize());
-            for (const auto &record : d.records) {
-                const auto &s = record.bounds;
-                m.reach = std::max(m.reach, std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z) + s.radius);
-            }
+            m.reach = wild::render::geometry_plan::meshReach(d.records);
         } catch (const std::exception &e) {
             return SDL_SetError("%s: %s", m.name.c_str(), e.what());
         }
@@ -961,13 +959,8 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         t.pixels = bed.pixels;
         textures.push_back(std::move(t));
     }
-    if (!byName.count("tuft") || !byName.count("verge"))
+    if (!meadow.bind(byName, meshes))
         return SDL_SetError("Missing village vegetation");
-    meadow.meshes[0] = ground->second;
-    meadow.meshes[1] = byName.at("tuft");
-    meadow.meshes[2] = byName.at("verge");
-    for (size_t k = 0; k < 3; ++k)
-        meadow.reach[k] = meshes[meadow.meshes[k]].reach;
     groups.resize(meshes.size());
     for (size_t slot = 0; slot < 20; ++slot) {
         const auto &instances = assets->biomeProps.slot(slot);
@@ -2718,36 +2711,14 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         return false;
     }
     V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
-    V3 forward{scene.viewForward[0], scene.viewForward[1], scene.viewForward[2]};
     auto &visible = p.visibleInstances;
-    visible.clear();
-    visible.reserve(p.instanceCapacity);
-    p.batches.clear();
     const wild::render::CropPulses pulses(p.defenseEffects);
-    for (size_t id = 0; id < p.groups.size(); id++) {
-        const bool crop = pulses.affects(p.meshes[id].name);
-        Uint32 first = Uint32(visible.size());
-        for (const auto &item : p.groups[id]) {
-            const V3 d = {item.x - eye.x, item.y - eye.y, item.z - eye.z};
-            const float radius = std::max(.5f, item.radius);
-            if (dot(d, forward) < -radius || dot(d, d) > (225 + radius) * (225 + radius))
-                continue;
-            visible.push_back(item);
-            if (crop) visible.back().pad = pulses.tag(item.x, item.z);
-        }
-        const Uint32 count = Uint32(visible.size()) - first;
-        if (count)
-            p.batches.push_back({id, first, count});
-    }
-    // Los actores conservan el contacto local sin regenerar el mapa solar.
-    const auto contactStart = visible.size();
-    wild::render::visibleActors(scene, p.worldActors, p.visibleActors, [&](const WorldActor &a) {
-        Instance disk;
-        if (wild::render::actorContact(a, a.y, disk)) visible.push_back(disk);
-    });
-    const auto contacts = Uint32(visible.size());
     const auto view = wild::render::selectionView(vp.x, eye.x, eye.y, eye.z, h);
-    p.meadow.gather(visible, p.batches, p.worldItems, eye, forward, elapsed, view);
+    const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
+        p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,
+        [](const WorldActor &actor, Instance &disk) { return wild::render::actorContact(actor, actor.y, disk); });
+    const auto contactStart = limits.contactStart;
+    const auto contacts = limits.contacts;
     p.visibleCount = Uint32(visible.size());
     if (p.visibleCount > p.instanceCapacity && !p.ensureInstanceCapacity((p.visibleCount + 4095u) & ~4095u)) {
         error = SDL_GetError();

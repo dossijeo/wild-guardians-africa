@@ -10,6 +10,7 @@
 #include "worker-boots.h"
 #include "worker-ears.h"
 #include "worker-stride.h"
+#include "worker-focus.h"
 #include "older-rest.h"
 #include "worker-step.h"
 #include "worker-seed.h"
@@ -1827,6 +1828,48 @@ static void earTest(const ActorPackage &data, ActorUpload &source) {
           "Ear seam count or duplicate repair");
     source.vertices.slices = original;
 }
+static void gatherTest(const ActorPackage &data, const ActorUpload &source, const std::string &name) {
+    using namespace grip;
+    constexpr size_t stride = 28 * 16;
+    for (size_t i = 0; i < data.clips.size(); ++i) {
+        auto c = data.clips[i];
+        if (c.name != "Harvest") continue;
+        const auto &slice = source.matrices.slices[i];
+        check(slice.length == 109 * stride * sizeof(float), "Harvest size");
+        std::vector<float> raw(109 * stride);
+        std::memcpy(raw.data(), slice.data, slice.length);
+        auto rows = raw;
+        auto rig = c;
+        rig.bones[10] = "unknown";
+        field::gatherHands(rows.data(), rig, name);
+        check(rows == raw, "Partial reach on incompatible rig");
+        field::gatherHands(rows.data(), c, name);
+        check(rows != raw, "Missing harvest reach");
+        for (const auto &fit : fits) if (fit.model == name) {
+            for (unsigned k = 0; k <= 108; ++k) {
+                for (int j = 0; j < 28; ++j) {
+                    auto offset = k * stride + j * 16;
+                    if (!k || k == 108 || j < 9 || j == 13 || j > 17)
+                        check(!std::memcmp(raw.data()+offset, rows.data()+offset, 64), "Harvest boundary");
+                }
+                for (int j : {9, 14}) {
+                    const auto &arm = j == 9 ? fit.left : fit.right;
+                    auto from = raw.data() + k * stride + 16 * j;
+                    auto to = rows.data() + k * stride + 16 * j;
+                    auto delta = point(from, arm.shoulder) - point(to, arm.shoulder);
+                    check(dot(delta, delta) < 1e-10f, "Harvest shoulder drift");
+                    auto bend = [&](const float *m) {
+                        auto e = point(m, arm.elbow);
+                        return dot(point(m, arm.shoulder) - e, point(m + 16, arm.wrist) - e);
+                    };
+                    check(std::abs(bend(from) - bend(to)) < 1e-6f, "Harvest elbow bend");
+                }
+            }
+        }
+        return;
+    }
+    check(false, "Missing Harvest");
+}
 static void strideTest(const ActorPackage &data, const ActorUpload &original, const std::string &name) {
     ActorUpload trial;
     trial.matrices = original.matrices;
@@ -1889,6 +1932,7 @@ static void idleLoop(const fs::path &path) {
     if (path.stem() == "olderMale" || path.stem() == "olderFemale")
         check(wild::acting::olderRest(data, source, rest, false, path.stem() == "olderFemale"),
               "Older worker relaxed arms");
+    gatherTest(data, source, path.stem().string());
     strideTest(data, source, path.stem().string());
     {
         ActorUpload trial;
@@ -2000,6 +2044,24 @@ static void idleLoop(const fs::path &path) {
     const auto bytes = source.matrices.bytes;
     check(wild::acting::closeWorkerIdle(data, source, closed), "Missing idle loop correction");
     check(bytes == source.matrices.bytes, "Idle palette grew");
+    {
+        WorldActor fall;
+        fall.model=path.stem().string();
+        fall.clip="fall";
+        auto *clip=wild::actors::actorClip(data,fall.model,fall.clip);
+        check(clip && clip->frames>1 && clip->bones.size()==28,"Missing worker Fall");
+        const auto last=clip->baseFloat4+(clip->frames-1)*112;
+        for(double t : {clip->duration-1.e-8,double(clip->duration),clip->duration+.02}) {
+            fall.time=float(t);
+            wild::actors::Sample pose{};
+            check(wild::actors::sample(data,fall,pose) && pose.lowerB==last && pose.fraction==1.f,
+                  "Fall wrapped to standing at the last frame");
+        }
+        fall.time=0;
+        wild::actors::Sample pose{};
+        check(wild::actors::sample(data,fall,pose) && pose.lowerA==clip->baseFloat4 && pose.fraction==0,
+              "Fall lost the entry frame");
+    }
     gripTest(data, source, path.stem().string());
     constexpr size_t stride = 28 * 16;
     for (size_t i = 0; i < data.clips.size(); ++i) {

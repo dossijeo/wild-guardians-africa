@@ -810,7 +810,7 @@ async function night() {
       i += n + 97 * 97;
     }
     // Count terrain, then static object commands and a redraw with the same bundles.
-    const selection = {indirect: 0, dispatches: 0, bundles: 0};
+    const selection = {indirect: 0, moving: 0, dispatches: 0, bundles: 0};
     const restore = [];
     function track(proto, name, key) {
       const original = proto[name];
@@ -824,6 +824,7 @@ async function night() {
     let sunlit, landscape, objectSelection;
     try {
       track(GPURenderBundleEncoder.prototype, 'drawIndexedIndirect', 'indirect');
+      track(GPURenderPassEncoder.prototype, 'drawIndexedIndirect', 'moving');
       track(GPUComputePassEncoder.prototype, 'dispatchWorkgroups', 'dispatches');
       track(GPURenderPassEncoder.prototype, 'executeBundles', 'bundles');
       if (!await hud.loadTerrain(ground)) throw Error('Terrain cancelled');
@@ -836,13 +837,16 @@ async function night() {
       if (!await hud.loadProps(ground)) throw Error('Objects cancelled');
       landscape = await check(daytime, 1280, 720);
       objectSelection = {indirect: selection.indirect - terrain.indirect,
+                         moving: selection.moving - terrain.moving,
                          dispatches: selection.dispatches - terrain.dispatches,
                          bundles: selection.bundles - terrain.bundles};
       if (objects && (!objectSelection.indirect || objectSelection.dispatches < 2 || objectSelection.bundles < 2))
         throw Error('Missing object selection ' + JSON.stringify(objectSelection));
+      if (!objectSelection.moving) throw Error('Missing cover selection');
       const firstPass = {...selection};
       await check(daytime, 1280, 720);
-      if (selection.indirect !== firstPass.indirect ||
+      if (selection.moving - firstPass.moving !== objectSelection.moving ||
+          selection.indirect !== firstPass.indirect ||
           selection.dispatches - firstPass.dispatches !== objectSelection.dispatches ||
           selection.bundles - firstPass.bundles !== objectSelection.bundles)
         throw Error('Object bundle not reused');

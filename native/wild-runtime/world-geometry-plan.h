@@ -11,6 +11,14 @@ using Batch = InstanceBatch;
 using sun::V3;
 using Groups = std::vector<std::vector<Instance>>;
 
+inline float meshReach(const std::vector<geometry::Meshlet> &records) {
+    float reach = 0;
+    for (const auto &record : records) {
+        const auto &s = record.bounds;
+        reach = std::max(reach, std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z) + s.radius);
+    }
+    return reach;
+}
 struct Sector {
     wild::geometry::PageSource source;
     wild::geometry::Range clusters;

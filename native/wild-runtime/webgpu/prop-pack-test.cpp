@@ -12,6 +12,25 @@ void check(bool x, const char *s) {
 static void checkPages(const std::filesystem::path &root) {
     using namespace wild::webgpu;
     for (unsigned biome = 0; biome < 6; ++biome) {
+        // Cover geometry shares a single atlas and is loaded before the static pages.
+        {
+            std::ifstream source(root / ("ground" + std::to_string(biome) + ".wgl"), std::ios::binary);
+            std::vector<uint8_t> data((std::istreambuf_iterator<char>(source)), {});
+            std::vector<PropMesh> meshes;
+            std::vector<PropTexture> textures;
+            std::vector<wild::geometry::Payload> geometry;
+            const std::vector<std::string> names{"ground", "tuft", "verge"};
+            auto load = [&] { return propPage(data.data(), data.size(), 0, meshes, textures, geometry, &names); };
+            check(data.size() <= (5u << 20) && load() && meshes.size() == names.size() &&
+                  geometry.size() == names.size() && textures.size() == 1, "cover page");
+            check(!textures[0].bc7 && textures[0].width == 1024 && textures[0].height == 1024,
+                  "ground atlas");
+            for (const auto &mesh : meshes)
+                check(mesh.reach > 0 && std::isfinite(mesh.reach) && !mesh.texture, "invalid cover mesh");
+            const auto *prior = geometry.front().records.data();
+            data.pop_back();
+            check(!load() && geometry.front().records.data() == prior, "short cover page accepted");
+        }
         std::ifstream input(root / ("props" + std::to_string(biome) + ".wgl"), std::ios::binary);
         unsigned first = 0, pages = 0;
         size_t borrowed = 0;

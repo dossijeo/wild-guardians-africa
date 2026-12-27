@@ -90,7 +90,10 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     // action boundary must not wrap it back to the first planting pose.
     const bool fieldPlant = prepared && prepared->canReady && entity.load.field &&
                             !entity.recoveryExit && !live && clip->name == "Plant";
-    time = clip->loop && !fieldPlant ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+    // Legacy worker banks defaulted Fall to a loop. A positive remainder
+    // below half a float step can still round to exactly the duration.
+    const bool holdFall = person && !live && !entity.sampleId && clip->name == "Fall";
+    time = clip->loop && !fieldPlant && !holdFall ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
     const bool landing = person && !live && !entity.sampleId && entity.recoveryExit > 0 &&
                          clip->name == "Idle" && clip->layers == 1 && clip->loop && clip->frames == 115 &&
                          clip->bones.size() == 28 && clip->times.front() == 0;

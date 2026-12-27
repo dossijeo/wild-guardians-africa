@@ -1,3 +1,4 @@
+import {hasPackedRepair} from './verify-worker-bank.mjs';
 import {createPoseResolver} from './actor-poses.mjs';
 import {samplePalette} from './actor-sampler.mjs';
 import {createPhysicsProjection} from './actor-physics.mjs';
@@ -30,7 +31,8 @@ export function createActorView(config) {
         throw Error('Invalid repair materials');
       if (rig) physics.register(model.id, rig);
       else physics.release(model.id);
-      models.set(model.id, {model, repair, rig, hoe});
+      const packedRepair = !(repair && hoe) && hasPackedRepair(model);
+      models.set(model.id, {model, repair, rig, hoe, packedRepair});
     },
     release(id) {
       models.delete(id);
@@ -74,7 +76,7 @@ export function createActorView(config) {
           y = hit[2];
           z = hit[3];
           yaw = 0;
-        } else if (pose.name === 'Dig') {
+        } else if (pose.name === 'Dig' && !entry.packedRepair) {
           clip = model.clips.get('Walk_Skip');
           if (!repair || !clip || !hoe) {
             pending.push({actorId: actor.id, species: type, reason: 'repair'});

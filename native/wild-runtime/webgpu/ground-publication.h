@@ -9,8 +9,8 @@ struct WetTile {
     std::vector<float> heights, water;
 };
 
-// Decode the initial resident publication one sector at a time. Only heights
-// survive after upload, for picking, placement and camera clearance.
+// Decode one sector at a time. Retain heights for picking and placement,
+// and meadow cells for per-view instance gathering.
 struct GroundPublication {
     static constexpr unsigned grid = render::TerrainTopology::grid;
     static constexpr unsigned floatsBytes = (2 + 4 * grid) * sizeof(float);
@@ -20,10 +20,13 @@ struct GroundPublication {
     GroundExtent extent;
     std::vector<GroundVertex> vertices;
     render::ResidentGround mesh;
+    render::Meadow meadow;
+    std::vector<GroundVertex> water;
+    BedPixels bed;
     float focusY = 0;
 
     bool read(unsigned biome, uint32_t seed, float x, float z, const uint8_t *src, size_t size,
-              unsigned pairs, std::vector<WetTile> &chunks) {
+              unsigned pairs, std::vector<WetTile> &chunks, const uint8_t *payload, unsigned length) {
         if (biome >= 6 || !std::isfinite(x) || !std::isfinite(z) || !pairs || pairs > maxPairs ||
             size <= pairs * pairBytes)
             return false;
@@ -35,7 +38,6 @@ struct GroundPublication {
         std::memcpy(centers.data(), src + size, pairs * pairBytes);
         for (float v : centers)
             if (!std::isfinite(v)) return false;
-        render::Meadow meadow;
         meadow.layout(seed, biome, pairs > 1 ? centers[0] : x, pairs > 1 ? centers[1] : z, [&](auto visit) {
             for (unsigned i = 1; i < pairs; ++i)
                 visit(centers[2 * i], centers[2 * i + 1]);
@@ -44,6 +46,30 @@ struct GroundPublication {
         float nearest = GroundExtent::farthest;
         vertices.reserve(count * grid);
         chunks.resize(count);
+        constexpr unsigned samples = 97 * 97;
+        struct TriangleRange { unsigned first, count; };
+        std::array<TriangleRange, 25> ranges{};
+        size_t total = 0;
+        for (unsigned at = 0; at < length;) {
+            if (length - at < 2 + samples) return false;
+            float head[2];
+            std::memcpy(head, payload + at * sizeof(float), sizeof(head));
+            at += 2;
+            for (float n : head)
+                if (!std::isfinite(n) || n < 0 || n > length || n != std::trunc(n)) return false;
+            const unsigned id = unsigned(head[0]), n = unsigned(head[1]);
+            if (id >= count || !n || n % 9 || n > length - at - samples || !chunks[id].water.empty() ||
+                n / 3 + total > 1000000)
+                return false;
+            auto &chunk = chunks[id];
+            ranges[id] = {at, n};
+            total += n / 3;
+            chunk.water.resize(samples);
+            std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
+            at += n + samples;
+        }
+        water.reserve(total);
+
         WorldChunk chunk;
         chunk.colors.resize(3 * grid);
         chunk.mask.resize(render::Meadow::maskBytes);
@@ -68,43 +94,27 @@ struct GroundPublication {
                     }
                 }))
                 return false;
-            // The resident web pack currently contains the ground atlas but no blade meshes.
-            if (!mesh.append(render::sector_plan::build(topology, vertices.data() + base, chunk, meadow,
-                                                        render::sector_plan::Cover::materials),
-                             base))
+            // The shared shoreline exclusion uses world coordinates before scattering.
+            const auto range = ranges[i];
+            chunk.water.resize(range.count);
+            if (range.count) {
+                std::memcpy(chunk.water.data(), payload + range.first * sizeof(float), range.count * sizeof(float));
+                for (unsigned j = 0; j < range.count; j += 3) {
+                    chunk.water[j] += chunk.cx * 48;
+                    chunk.water[j + 2] += chunk.cz * 48;
+                }
+                if (render::sector_plan::appendWater(chunk.water.data(), range.count, water)) return false;
+            }
+            if (!mesh.append(render::sector_plan::build(topology, vertices.data() + base, chunk, meadow), base))
                 return false;
-            chunks[i] = {chunk.cx, chunk.cz, std::move(chunk.heights), {}};
+            chunks[i].cx = chunk.cx;
+            chunks[i].cz = chunk.cz;
+            chunks[i].heights = std::move(chunk.heights);
         }
         mesh.finish();
-        return nearest <= 1;
-    }
-
-    static bool readWater(const uint8_t *payload, unsigned length, unsigned biome, const float *bounds,
-                          std::vector<WetTile> &chunks, BedPixels &bed, std::vector<GroundVertex> &vertices) {
-        constexpr unsigned samples = 97 * 97;
-        const auto count = chunks.size();
-        float triangle[9];
-        for (unsigned at = 0; at < length;) {
-            if (length - at < 2 + samples) return false;
-            float head[2];
-            std::memcpy(head, payload + at * sizeof(float), sizeof(head));
-            at += 2;
-            for (float n : head)
-                if (!std::isfinite(n) || n < 0 || n > length || n != std::trunc(n)) return false;
-            const unsigned id = unsigned(head[0]), n = unsigned(head[1]);
-            if (id >= count || !n || n % 9 || n > length - at - samples || !chunks[id].water.empty() ||
-                n / 3 + vertices.size() > 1000000)
-                return false;
-            auto &chunk = chunks[id];
-            for (unsigned j = 0; j < n; j += 9) {
-                std::memcpy(triangle, payload + (at + j) * sizeof(float), sizeof(triangle));
-                if (render::sector_plan::appendWater(triangle, 9, vertices, chunk.cx * 48, chunk.cz * 48))
-                    return false;
-            }
-            chunk.water.resize(samples);
-            std::memcpy(chunk.water.data(), payload + (at + n) * sizeof(float), samples * sizeof(float));
-            at += n + samples;
-        }
+        if (nearest > 1) return false;
+        if (!length) return true;
+        const auto *bounds = extent.bounds;
         auto sample = [&](const WetTile &tile, unsigned i, unsigned j, float &h, float &s) {
             s = tile.water[j * 97 + i];
             if (biome == 2)
