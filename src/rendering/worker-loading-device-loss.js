@@ -53,13 +53,13 @@ export function createGardenSmokeTrace(device){
   resized(size){
    if(++this.resizes===1)this.firstSize=size;
   },
-  rendered(){
+  rendered(submitted){
    this.returned++;
    if(queue.length>=4)return;
    const index=queue.length;
    queue.push('pending');
    try{
-    const work=device.queue.onSubmittedWorkDone();
+    const work=submitted??device.queue.onSubmittedWorkDone();
     work.then(()=>{queue[index]='resolved';},()=>{queue[index]='rejected';});
    }catch{queue[index]='unavailable';}
   }

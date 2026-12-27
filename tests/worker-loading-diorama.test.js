@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {gardenFrameRelease} from '../src/rendering/worker-loading-frame-release.js';
 import {WorkerLoadingDiorama} from '../src/rendering/worker-loading-diorama.js';
 import {Vector3} from 'three';
 import {LoadingPlants} from '../src/rendering/loading-plants.js';
@@ -29,3 +30,51 @@ test('a gesture at the edge uses the approved loading garden planting region',()
 test('a failure before the game installs its error handler is reported on the next frame',()=>{const f=fixture();delete f.world.onError;f.worker.onerror({message:'device failed'});assert.throws(()=>f.diorama.render(.1,.5),/device failed/);f.diorama.dispose();});
 test('readiness requires the worker visible-ready acknowledgement and cancellation rejects pending work',async()=>{const f=fixture();let resolved=false;f.diorama.visibleReady.then(()=>{resolved=true;});f.worker.onmessage({data:{kind:'ready'}});await Promise.resolve();assert.equal(resolved,false);f.worker.onmessage({data:{kind:'visible-ready'}});await f.diorama.visibleReady;assert.equal(resolved,true);f.diorama.dispose();const other=fixture();const pending=other.diorama.visibleReady;other.diorama.dispose();await assert.rejects(pending,{name:'AbortError'});});
 test('a device-loss message rejects pending visibility and reaches the loading error handler only once',async()=>{const f=fixture(),errors=[];f.world.onError=error=>errors.push(error.message);const pending=f.diorama.visibleReady;f.worker.onmessage({data:{kind:'error',message:'WebGPU loading device lost: adapter removed'}});await assert.rejects(pending,/adapter removed/);f.worker.onmessage({data:{kind:'error',message:'secondary failure'}});assert.deepEqual(errors,['WebGPU loading device lost: adapter removed']);assert.throws(()=>f.diorama.render(.1,.5),/adapter removed/);f.diorama.dispose();});
+
+test('fallback garden coalesces behind two outstanding frames and keeps the latest input',async()=>{
+ const f=fixture(),queue=[],observed=[];
+ const device={adapterInfo:{isFallbackAdapter:true},queue:{onSubmittedWorkDone(){
+  let resolve;const promise=new Promise(done=>{resolve=done;});
+  queue.push({promise,resolve});return promise;
+ }}};
+ const release=gardenFrameRelease(device,()=>f.worker.onmessage({data:{kind:'frame'}}),{
+  rendered(work){observed.push(work);}
+ });
+ f.diorama.show({biome:'sabana',day:1,time:0});
+ f.worker.onmessage({data:{kind:'ready'}});
+ f.diorama.render(.1,.1);release();
+ f.diorama.render(.1,.2);release();
+ for(let i=0;i<5;i++)f.diorama.render(.1,.3+i*.1);
+ assert.equal(f.messages.length,3); // Initialize and the two submitted frames.
+ assert.equal(queue.length,2);
+ assert.deepEqual(observed,queue.map(item=>item.promise));
+ queue[0].resolve();await Promise.resolve();
+ assert.equal(f.messages.length,4);
+ assert.ok(f.messages[3].elapsed>f.messages[2].elapsed+.3);
+ release();
+ f.diorama.render(.1,.9);
+ assert.equal(f.messages.length,4);
+ f.diorama.dispose();
+ queue[1].resolve();queue[2].resolve();await Promise.resolve();
+ assert.equal(f.messages.length,4);
+});
+test('hardware garden never probes the queue to acknowledge frames',()=>{
+ for(const device of [{},{adapterInfo:{isFallbackAdapter:false}},{get adapterInfo(){throw Error('gone');}}]){
+  let count=0;
+  const release=gardenFrameRelease(device,()=>count++);
+  for(let i=0;i<8;i++)release();
+  assert.equal(count,8);
+ }
+});
+test('a settled first frame releases immediately and rejected work does not stall the client',async()=>{
+ let count=0,fail;
+ const device={adapterInfo:{isFallbackAdapter:true},queue:{onSubmittedWorkDone(){
+  return count===1?new Promise((_,reject)=>{fail=reject;}):Promise.resolve();
+ }}};
+ const release=gardenFrameRelease(device,()=>count++);
+ release();await Promise.resolve();
+ release();assert.equal(count,2);
+ release();assert.equal(count,2);
+ fail(Error('lost'));await Promise.resolve();
+ assert.equal(count,3);
+});
