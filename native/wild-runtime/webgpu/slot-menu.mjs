@@ -1,3 +1,4 @@
+import {freshSite} from './fresh-site.mjs';
 import {menuInput} from './menu-input.mjs';
 import {biomes, cultures} from './site-ids.mjs';
 
@@ -25,7 +26,15 @@ function chooseFile() {
 }
 // Use the already loaded sky and HUD atlas before opening a terrain session.
 // Only small summaries cross into the native menu. It owns focus, paging and confirmation.
-export function slotMenu({module, canvas, store, english = false, onError = console.error}) {
+export function slotMenu(options) {
+  return openMenu(options, false);
+}
+export function newCampaignMenu(options) {
+  return openMenu(options, true);
+}
+function openMenu({module, canvas, store, english = false, onError = console.error}, fresh) {
+  const request = new AbortController();
+  let activeImage = '', loading = null, selectorOpened = false;
   const oldTouch = canvas.style.touchAction, oldTab = canvas.getAttribute('tabindex');
   canvas.style.touchAction = 'none';
   canvas.tabIndex = 0;
@@ -38,11 +47,11 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
     if (!module._wildSlotDraw(canvas.width, canvas.height)) throw Error('Slot menu draw failed');
   }
   function refresh() {
-    if (closed || frame) return;
+    if (closed || frame || loading) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       try {
-        paint();
+        if (!loading) paint();
       } catch (e) {
         finish(null, e);
       }
@@ -51,6 +60,9 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
   function finish(id = null, error) {
     if (closed) return;
     closed = true;
+    request.abort();
+    loading?.abort();
+    if (selectorOpened) module._wildSelectorClose();
     canvas.removeEventListener('blur', blur);
     input.close();
     if (frame) cancelAnimationFrame(frame);
@@ -64,9 +76,55 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
     else
       resolve(id);
   }
+  function stage(bytes) {
+    const ptr = module._wildSlotBuffer(bytes.length);
+    if (!ptr) throw Error('Cannot reserve menu input');
+    module.HEAPU8.set(bytes, ptr);
+    return bytes.length;
+  }
+  async function resource(name, signal) {
+    const response = await fetch(new URL(name, import.meta.url), {signal});
+    if (!response.ok) throw Error('Menu image unavailable ' + response.status);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  async function preview(image) {
+    if (image === activeImage) return refresh();
+    const task = loading = new AbortController();
+    try {
+      const data = await resource('./' + image + '.rgba', task.signal);
+      if (task.signal.aborted) return;
+      if (!module._wildPreview(stage(data))) throw Error('Invalid zoom image');
+      activeImage = image;
+    } catch (e) {
+      if (task.signal.aborted) return;
+      onError(e);
+      module._wildSlotError();
+    } finally {
+      if (loading === task) {
+        loading = null;
+        refresh();
+      }
+    }
+  }
   async function update(command) {
     busy = true;
     try {
+      if (fresh) {
+        if (!command) {
+          const atlas = await resource('./selector.wgu', request.signal);
+          if (closed) return;
+          if (!module._wildSelector(stage(atlas), +english)) throw Error('Invalid selector atlas');
+          selectorOpened = true;
+          paint();
+        } else {
+          if (command.action !== 'start' && command.action !== 'random')
+            throw Error('Invalid campaign action');
+          const snapshot =
+              await freshSite(command.biome, command.culture, command.action === 'start', request.signal);
+          if (!closed) finish({snapshot, generateVillage: command.action === 'random'});
+        }
+        return;
+      }
       let failed = false, rows = [];
       try {
         if (command?.action === 'erase')
@@ -105,10 +163,7 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
       }
       if (closed) return;
       const bytes = new TextEncoder().encode(JSON.stringify(rows));
-      const ptr = module._wildSlotBuffer(bytes.length);
-      if (!ptr) throw Error('Cannot reserve slot summaries');
-      module.HEAPU8.set(bytes, ptr);
-      if (!module._wildSlots(bytes.length, +english, +failed)) throw Error('Invalid slot summaries');
+      if (!module._wildSlots(stage(bytes), +english, +failed)) throw Error('Invalid slot summaries');
       paint();
     } finally {
       busy = false;
@@ -116,13 +171,25 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
   }
   const input = menuInput(canvas, (kind, x = 0, y = 0) => {
     if (closed || busy) return;
+    if (loading) {
+      if (kind !== 'Escape') return;
+      loading.abort();
+      loading = null;
+    }
     try {
       const ptr = module._wildSlotInput(events.indexOf(kind), x, y);
       if (ptr) {
         const command = JSON.parse(module.UTF8ToString(ptr));
+        if (command.action === 'zoom') return void preview(command.image).catch(e => finish(null, e));
         if (command.action === 'load') return finish(command.id);
         if (command.action === 'back') return finish();
-        update(command).catch(e => finish(null, e));
+        update(command).catch(e => {
+          if (closed) return;
+          if (!fresh) return finish(null, e);
+          onError(e);
+          module._wildSlotError();
+          refresh();
+        });
       } else
         refresh();
     } catch (error) {
@@ -132,7 +199,9 @@ export function slotMenu({module, canvas, store, english = false, onError = cons
   const blur = () => input.cancel();
   canvas.addEventListener('blur', blur);
   canvas.focus({preventScroll: true});
-  const ready = update();
+  const ready = update().catch(e => {
+    if (!closed) throw e;
+  });
   ready.catch(error => finish(null, error));
   return {
     ready,

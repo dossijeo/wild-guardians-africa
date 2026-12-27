@@ -21,6 +21,9 @@ class UiPass {
     WGPUBindGroup groups_[4]{};
     std::uint64_t capacity_ = 0;
     unsigned atlasWidth_ = 0, atlasHeight_ = 0, depthWidth_ = 0, depthHeight_ = 0;
+    WGPUTexture page_ = nullptr;
+    WGPUBindGroup pageGroup_ = nullptr;
+    unsigned pageWidth_ = 0, pageHeight_ = 0;
     static constexpr std::uint64_t maxVertexBytes = 0x7ffffffcu;
     static bool error(const char *text) noexcept {
         std::fprintf(stderr, "WebGPU UI: %s\n", text);
@@ -51,16 +54,20 @@ class UiPass {
         d.usage = usage | WGPUBufferUsage_CopyDst;
         return wgpuDeviceCreateBuffer(device_, &d);
     }
-    bool group(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
+    WGPUBindGroup makeGroup(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
         const auto layout = wgpuRenderPipelineGetBindGroupLayout(pipeline_, index);
         if (!layout)
-            return false;
+            return nullptr;
         WGPUBindGroupDescriptor d{};
         d.layout = layout;
         d.entries = entries;
         d.entryCount = count;
-        groups_[index] = wgpuDeviceCreateBindGroup(device_, &d);
+        auto result = wgpuDeviceCreateBindGroup(device_, &d);
         wgpuBindGroupLayoutRelease(layout);
+        return result;
+    }
+    bool group(unsigned index, const WGPUBindGroupEntry *entries, std::size_t count) {
+        groups_[index] = makeGroup(index, entries, count);
         return groups_[index] != nullptr;
     }
     bool ensureDepth(unsigned w, unsigned h) {
@@ -183,10 +190,61 @@ class UiPass {
         }
         return true;
     }
+    // Optional short-lived atlas on the same pipeline, depth surface and vertex buffer.
+    void closePage() {
+        if (pageGroup_)
+            wgpuBindGroupRelease(pageGroup_);
+        if (page_)
+            wgpuTextureRelease(page_);
+        pageGroup_ = nullptr;
+        page_ = nullptr;
+        pageWidth_ = pageHeight_ = 0;
+    }
+    bool writePage(unsigned x, unsigned y, unsigned w, unsigned h, const uint8_t *pixels) {
+        if (!page_ || !pixels || !w || !h || w > pageWidth_ || h > pageHeight_ || x > pageWidth_ - w ||
+            y > pageHeight_ - h)
+            return false;
+        WGPUImageCopyTexture dest{};
+        dest.texture = page_;
+        dest.origin = {x, y, 0};
+        dest.aspect = WGPUTextureAspect_All;
+        WGPUTextureDataLayout layout{};
+        layout.bytesPerRow = 4 * w;
+        layout.rowsPerImage = h;
+        const WGPUExtent3D size{w, h, 1};
+        wgpuQueueWriteTexture(queue_, &dest, pixels, size_t(w) * h * 4, &layout, &size);
+        return true;
+    }
+    bool openPage(unsigned w, unsigned h, unsigned spareRows, const uint8_t *pixels) {
+        if (!pipeline_ || page_ || !pixels || !w || !h || w > 4096 || h > 4096 || spareRows > 4096 - h)
+            return false;
+        pageWidth_ = w;
+        pageHeight_ = h + spareRows;
+        page_ = texture(device_, WGPUTextureFormat_RGBA8Unorm, w, pageHeight_,
+                        WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst);
+        if (!page_)
+            return false;
+        auto view = wgpuTextureCreateView(page_, nullptr);
+        if (!view) {
+            closePage();
+            return false;
+        }
+        WGPUBindGroupEntry tex[2]{};
+        tex[0].textureView = view;
+        tex[1].binding = 1;
+        tex[1].sampler = sampler_;
+        pageGroup_ = makeGroup(2, tex, 2);
+        wgpuTextureViewRelease(view);
+        if (!pageGroup_ || !writePage(0, 0, w, h, pixels)) {
+            closePage();
+            return false;
+        }
+        return true;
+    }
     // Record world and UI in order into a single render pass and submission.
     template <class Background>
     bool draw(WGPUTextureView target, unsigned width, unsigned height, const UiVertex *vertices,
-              std::size_t count, Background &&background) {
+              std::size_t count, Background &&background, bool page = false) {
         if (!device_ || !target || !width || !height || width > 8192 || height > 8192 ||
             (count && !vertices) || count > std::numeric_limits<std::uint32_t>::max() ||
             count > maxVertexBytes / sizeof(UiVertex))
@@ -194,7 +252,10 @@ class UiPass {
         const auto bytes = static_cast<std::uint64_t>(count) * sizeof(UiVertex);
         if (!ensureDepth(width, height) || (bytes && !ensureVertices(bytes)))
             return error("draw resources unavailable");
-        const float params[4] = {float(width), float(height), float(atlasWidth_), float(atlasHeight_)};
+        if (page && !pageGroup_)
+            return false;
+        const float params[4] = {float(width), float(height), float(page ? pageWidth_ : atlasWidth_),
+                                 float(page ? pageHeight_ : atlasHeight_)};
         wgpuQueueWriteBuffer(queue_, uniform_, 0, params, sizeof(params));
         if (bytes)
             wgpuQueueWriteBuffer(queue_, vertices_, 0, vertices, static_cast<std::size_t>(bytes));
@@ -229,7 +290,8 @@ class UiPass {
         }
         wgpuRenderPassEncoderSetPipeline(pass, pipeline_);
         for (unsigned i = 0; i < 4; i++)
-            wgpuRenderPassEncoderSetBindGroup(pass, i, groups_[i], 0, nullptr);
+            wgpuRenderPassEncoderSetBindGroup(pass, i, (page && i == 2) ? pageGroup_ : groups_[i], 0,
+                                              nullptr);
         if (bytes) {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 0, vertices_, 0, bytes);
             wgpuRenderPassEncoderDraw(pass, static_cast<std::uint32_t>(count), 1, 0, 0);
@@ -245,6 +307,7 @@ class UiPass {
         return true;
     }
     void release() noexcept {
+        closePage();
         for (auto &group : groups_) {
             if (group)
                 wgpuBindGroupRelease(group);

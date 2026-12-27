@@ -207,7 +207,12 @@ struct WildMenu {
             title = tr("Error", "Error");
         else if (screen == "busy")
             title = tr("Preparando", "Preparing");
-        ui.text(title, cx, py + std::max(ph * .095f, 16.f + 19.f * scale), 38.f * scale, pw * .88f,
+        // Leave the zoom hit area and a matching left margin clear on portrait screens.
+        const bool selectable = screen == "biome" || screen == "culture";
+        const float titleWidth = selectable ? std::max(1.f, std::min(pw * .88f, 780.f) -
+                                                               2.f * (std::min(42.f, ph * .12f) + 6.f))
+                                            : pw * .88f;
+        ui.text(title, cx, py + std::max(ph * .095f, 16.f + 19.f * scale), 38.f * scale, titleWidth,
                 0xfff4d2ff, true);
         if (screen == "credits") {
             line(ui, tr("Tipografías del juego", "Game typefaces"), cx, py + ph * .235f, 19.f * scale,

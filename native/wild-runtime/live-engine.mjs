@@ -81,10 +81,12 @@ function referenceActors(s){
  }
  return result;
 }
-async function begin(snapshot){
+async function begin(snapshot,generateVillage=false){
  if(authority)throw Error('A session already exists');
  const wasm=await loadSpatial();
- const state=JSON.parse(snapshot);
+ let state=JSON.parse(snapshot);
+ if(generateVillage && (state.workerNativeAuthorityCheckpoint || !state.initialPreparation))
+  throw Error('Expected a new terrain template');
  if(Object.hasOwn(state,'villageBonds')){
   village.reset(state.villageBonds);
   delete state.villageBonds;
@@ -104,7 +106,13 @@ async function begin(snapshot){
   initial=result.initial;
   const fresh=JSON.parse(initial.snapshot);
   const a=fresh.villages[0],b=state.villages[0];
-  if(a.x!==b.x||a.z!==b.z||!b.buildings.length||a.buildings.length!==b.buildings.length)
+  // Random terrain has no preselected settlement. Publish the layout resolved
+  // by navigation, never the template's empty village at the origin.
+  if(generateVillage){
+   if(state.villages.length!==1||b.x!==0||b.z!==0||b.center||b.buildings.length||!a.buildings.length)
+    throw Error('Invalid terrain template');
+   state=fresh;
+  }else if(a.x!==b.x||a.z!==b.z||!b.buildings.length||a.buildings.length!==b.buildings.length)
    throw Error('Terrain and settlement do not match');
  }
  const {chunkKeys,snapshot:text,...options}=initial;
@@ -225,7 +233,7 @@ async function submit(input){
  tutorialRecords=[];tutorialResult=null;
  if(action==='start'){
   if(input.tutorial!==undefined&&(!input.tutorial||typeof input.tutorial!=='object'||Array.isArray(input.tutorial)||input.tutorial.enabled!==true||!Array.isArray(input.tutorial.seen)||!['es','en'].includes(input.tutorial.language)))throw Error('Invalid tutorial start');
-  await begin(input.snapshot);
+  await begin(input.snapshot,input.generateVillage===true);
   musicEvents=input.musicEvents===1;
   nativeAnimals=input.nativeAnimals===1;
   localPhysics=input.localPhysics===1?[]:null;

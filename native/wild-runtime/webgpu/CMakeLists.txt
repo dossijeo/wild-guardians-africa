@@ -38,6 +38,19 @@ set(hud "${CMAKE_CURRENT_BINARY_DIR}/hud.wgu")
 add_custom_command(OUTPUT "${hud}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${hud}"
   DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
+set(selector "${CMAKE_CURRENT_BINARY_DIR}/selector.wgu")
+foreach(kind biome culture)
+  set(last 4)
+  if(kind STREQUAL "biome")
+    set(last 5)
+  endif()
+  foreach(i RANGE 0 ${last})
+    list(APPEND previews "${CMAKE_CURRENT_BINARY_DIR}/full-${kind}${i}.rgba")
+  endforeach()
+endforeach()
+add_custom_command(OUTPUT "${selector}" ${previews}
+  COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-hud.cjs" "${WILD_UI_ATLAS}" "${selector}" --selector
+  DEPENDS pack-hud.cjs "${WILD_UI_ATLAS}" VERBATIM)
 foreach(biome RANGE 0 5)
   set(pack "${art}/world/biome${biome}.wgl")
   set(props "${CMAKE_CURRENT_BINARY_DIR}/props${biome}.wgl")
@@ -66,7 +79,7 @@ set(WILD_ACTIONS_DIR "${WILD_RULES_DIR}/.." CACHE PATH "Native build containing 
 if(NOT EXISTS "${WILD_ACTIONS_DIR}/actions-data.h")
   message(FATAL_ERROR "Generate actions-data.h in the native build before configuring the actor pass")
 endif()
-add_executable(wild-webgpu ui.cpp session.cpp "${catalog}" ${pages} "${hud}" ${tiles})
+add_executable(wild-webgpu ui.cpp session.cpp "${catalog}" ${pages} "${hud}" "${selector}" ${previews} ${tiles})
 # Only the standalone stage needs a second copy of the large WGA files.
 set(actor_files)
 foreach(model youngMale youngFemale olderMale olderFemale buffalo hyena lion rhino warthog guardian)
@@ -97,9 +110,10 @@ add_custom_target(wild-webgpu-tutorial
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${art}/tutorial" "${CMAKE_CURRENT_BINARY_DIR}/tutorial"
   VERBATIM)
 set(site_header "${WILD_RULES_DIR}/world-sites.h")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${site_header}" pack-sites.cjs)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${site_header}" "${WILD_RULES_DIR}/campaign-templates.h" pack-sites.cjs)
 execute_process(COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/pack-sites.cjs" "${site_header}"
-                "${CMAKE_CURRENT_BINARY_DIR}/site-ids.mjs" COMMAND_ERROR_IS_FATAL ANY)
+                "${CMAKE_CURRENT_BINARY_DIR}/site-ids.mjs" "${WILD_RULES_DIR}/campaign-templates.h" COMMAND_ERROR_IS_FATAL ANY)
+configure_file(fresh-site.mjs fresh-site.mjs COPYONLY)
 configure_file(menu-input.mjs menu-input.mjs COPYONLY)
 configure_file(slot-menu.mjs slot-menu.mjs COPYONLY)
 configure_file(campaign-store.mjs campaign-store.mjs COPYONLY)

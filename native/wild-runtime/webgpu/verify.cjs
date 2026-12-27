@@ -12,9 +12,9 @@ files.set('/actors/guardian.wgf',path.join(actors,'guardian.wgf'));
 for (const id of ['youngMale','youngFemale','olderMale','olderFemale','buffalo','hyena','lion','rhino','warthog','guardian'])
   files.set('/actors/'+id+'.wga',path.join(actors,id+'.wga'));
 for (const name of fs.readdirSync(graphics))
-  if (/^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
+  if (/^(?:site-[01]-[0-5]-[0-4]\.json|full-(?:biome[0-5]|culture[0-4])\.rgba)$/.test(name) || /^placed\d+\.wgl$/.test(name)) files.set('/' + name, path.join(graphics, name));
 for (const f
-         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
+         of [...Array.from({length: 6}, (_, i) => 'props' + i + '.wgl'), ...Array.from({length: 6}, (_, i) => 'ground' + i + '.rgba'), 'index.html', 'hud.mjs', 'campaign-playback.mjs', 'tutorial-input.mjs', 'tutorial-voice.mjs', 'guide-audio.mjs', 'campaign-channel.mjs','campaign-session.mjs','campaign-store.mjs','menu-input.mjs','slot-menu.mjs','site-ids.mjs','fresh-site.mjs','selector.wgu', 'actor-stream.mjs', 'placement-stream.mjs', 'hud.wgu',
              'sky-day.rgba', 'sky-night.rgba', 'water-slope.rgba', 'environment-day.rgba',
              'environment-night.rgba', 'wild-webgpu.js', 'wild-webgpu.wasm'])
   files.set('/' + f, path.join(graphics, f));
@@ -54,6 +54,71 @@ const server = http.createServer((req, res) => {
       {'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length':fs.statSync(file).size, 'Cache-Control': 'no-store'});
   fs.createReadStream(file).pipe(res);
 });
+async function selectSite({en, random}) {
+  const wait=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const show=async label=>{await wait();await window.captureGround(label+(en?'-en':'-es'));};
+  const menu=window.newCampaign({english:en});
+  const key=window.tutorialKeys;
+  try {
+    await menu.ready;
+    menu.resize(1280,720);
+    await wait();
+    if(random){
+      // Desert / Ethiopian, with a different seed each time.
+      await key({x:900,y:412});
+      await key({x:710,y:613});
+      await key({x:775,y:412});
+      await show('random');
+      await key({x:610,y:613});
+    }else{
+      await show('biomes');
+      if(en) {
+        menu.resize(390,844);
+        await show('biosmall');
+        menu.resize(1280,720);
+        await wait();
+        await key(['ArrowRight','ArrowLeft']);
+        await key(['v']);
+        await window.waitArt('full-biome0');
+        await show('zoom');
+        await key(['Escape','Enter']);
+        await show('cultures');
+        menu.resize(390,844);
+        await show('cultsmall');
+        menu.resize(1280,720);
+        await wait();
+        await key({x:1000,y:109});
+        await window.waitArt('full-culture0');
+        await show('portraitzoom');
+        await key(['Escape','Enter']);
+      }else{
+        await key({x:380,y:240});
+        await key({x:710,y:613});
+        await key({x:380,y:240});
+        await show('cultures');
+        await key({x:850,y:613});
+      }
+    }
+    const choice=await Promise.race([menu.selection,new Promise((_,reject)=>
+      setTimeout(()=>reject(Error('New campaign selection timed out')),5000))]);
+    if(!choice || choice.generateVillage!==random)throw Error('Incorrect selection type');
+    const data=JSON.parse(choice.snapshot);
+    if(data.biome!==(random?'desierto':'sabana') || data.culture!==(random?'etiope':'mapungubwe') ||
+       data.slotId?.length!==36 || data.elapsed!==0) throw Error('Wrong choice '+data.biome+'/'+data.culture);
+    return choice;
+  }finally{menu.close();}
+}
+async function startRandom(choice) {
+  let session;
+  try{
+    session=window.openCampaign({...choice,english:true,width:1280,height:720,back(){},tutorial:false});
+    const first=await session.ready;
+    if(first.day!==1||first.elapsed!==0||first.note)throw Error('Random terrain not ready');
+    await new Promise(resolve=>setTimeout(resolve,300));
+    await window.captureGround('randomworld-en');
+    console.log('Random village',first.day,first.money);
+  }finally{session?.close();await window.presentation.finish();}
+}
 // Advance the campaign only after a gesture on each reading.
 async function tutorial({snapshot, en}) {
   const {hud, check} = window.presentation;
@@ -847,7 +912,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -896,7 +961,17 @@ async function run() {
         if (!Array.isArray(keys)) return page.locator('#wild').click({position:keys});
         for(const key of keys) await page.keyboard.press(key);
       });
-      let other;
+      await page.exposeFunction('waitArt',async name=>{
+        await page.waitForFunction(asset=>performance.getEntriesByType('resource').some(
+          r=>r.name.endsWith('/'+asset+'.rgba')&&r.responseEnd>0),name,{timeout:5000});
+      });
+      const random=await page.evaluate(selectSite,{en:true,random:true});
+      await page.evaluate(startRandom,random);
+      console.log('Random desert campaign started');
+      await page.reload();
+      const landed=await page.waitForSelector('output[data-status]');
+      if(await landed.getAttribute('data-status')!=='pass') throw Error(await landed.textContent());
+      let other,previous;
       for(const en of [true,false]) {
         await page.evaluate(()=>{
           document.querySelector('#wild').addEventListener('click',()=>{
@@ -904,7 +979,14 @@ async function run() {
           },{once:true});
         });
         await page.locator('#wild').click({position:{x:150,y:120}});
-        const {copy,...sample}=await page.evaluate(tutorial,{snapshot,en});
+        const chosen=await page.evaluate(selectSite,{en,random:false});
+        const expected=JSON.parse(snapshot), selected=JSON.parse(chosen.snapshot);
+        if(previous===selected.slotId || expected.slotId===selected.slotId)throw Error('Campaign identity reused');
+        previous=selected.slotId;
+        expected.slotId=selected.slotId;
+        expected.savedAt=selected.savedAt;
+        require('node:assert/strict').deepEqual(selected,expected);
+        const {copy,...sample}=await page.evaluate(tutorial,{snapshot:chosen.snapshot,en});
         console.log('tutorial',sample);
         if(sample.first===other) throw Error('Tutorial translation missing');
         other=sample.first;

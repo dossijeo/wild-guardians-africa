@@ -8,6 +8,13 @@ struct SlotMenu {
     WildMenu menu;
     std::string result;
 
+    std::string preview;
+    void start(bool english) {
+        menu = WildMenu{};
+        menu.english = english;
+        menu.show("biome", "biome0");
+        preview.clear();
+    }
     bool open(const uint8_t *data, size_t size, bool english, bool failed) {
         const auto rows = nlohmann::json::parse(data, data + size, nullptr, false);
         if (!rows.is_array())
@@ -64,12 +71,25 @@ struct SlotMenu {
             if (key == 8)
                 e.key.mod = SDL_KMOD_SHIFT;
         }
+        const bool wasBiome = menu.screen == "biome", wasCulture = menu.screen == "culture";
         menu.event(e);
+        if (menu.screen == "preview" && (wasBiome || wasCulture)) {
+            preview = wasBiome ? "full-biome" + std::to_string(menu.biome)
+                               : "full-culture" + std::to_string(menu.culture);
+            result = nlohmann::json({{"action", "zoom"}, {"image", preview}}).dump();
+            return result.c_str();
+        }
+        if (menu.screen != "preview")
+            preview.clear();
         if (menu.screen == "home")
             menu.action = "back";
         if (menu.action.empty())
             return nullptr;
-        result = nlohmann::json({{"action", menu.action}, {"id", menu.slotId}}).dump();
+        result = nlohmann::json({{"action", menu.action},
+                                 {"id", menu.slotId},
+                                 {"biome", menu.biome},
+                                 {"culture", menu.culture}})
+                     .dump();
         menu.action.clear();
         return result.c_str();
     }

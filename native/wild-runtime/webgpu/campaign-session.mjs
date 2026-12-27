@@ -9,6 +9,7 @@ export function campaignSession({
   canvas,
   hud,
   snapshot,
+  generateVillage = false,
   english = false,
   store,
   slotId,
@@ -24,7 +25,7 @@ export function campaignSession({
   onError = console.error
 }) {
   const restoring = slotId !== undefined;
-  if (restoring && (!store || snapshot !== undefined)) throw TypeError('Expected store and slot only');
+  if (restoring && (!store || snapshot !== undefined || generateVillage)) throw TypeError('Expected store and slot only');
   if ((!restoring && (typeof snapshot !== 'string' || !snapshot)) || typeof back !== 'function')
     throw TypeError('Expected campaign snapshot and exit handler');
   const channel = campaignChannel();
@@ -106,6 +107,7 @@ export function campaignSession({
       checkOpen();
     }
     const input = {action: 'start', snapshot};
+    if (generateVillage) input.generateVillage = true;
     if (tutorial) input.tutorial = {enabled: true, seen, language: english ? 'en' : 'es'};
     const pending = channel.send(input);
     // postMessage clones synchronously; do not retain a potentially large save.

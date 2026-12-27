@@ -148,6 +148,7 @@ struct Screen {
         return shadowsReady;
     }
     WildUI ui;
+    std::unique_ptr<WildUI> selector;
     wild::webgpu::SlotMenu slots;
     wild::webgpu::UiPass pass;
     wild::webgpu::SkyPass sky;
@@ -429,7 +430,7 @@ struct Screen {
         return surface != nullptr;
     }
     bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n, const wild::WorldScene *scene = nullptr,
-                const float *vp = nullptr) {
+                const float *vp = nullptr, bool page = false) {
         if (!w || !h || w > 8192 || h > 8192)
             return false;
         if (w != width || h != height) {
@@ -451,19 +452,24 @@ struct Screen {
         if (!next.texture)
             return false;
         auto target = wgpuTextureCreateView(next.texture, nullptr);
-        bool drawn = target && pass.draw(target, w, h, v, n, [&](WGPURenderPassEncoder encoder) {
-            return !scene || !skyReady ||
-                   (sky.encode(encoder, *scene) &&
-                    (!vp || (terrain.encode(encoder, *scene, vp) &&
-                             (!propsReady || objects.encode(encoder, *scene, vp)) &&
-                             actors.encode(
-                                 encoder, *scene, vp, [&](float x, float z) { return heightAt(x, z); },
-                                 guideViewport.w > 0, guideTime) &&
-                             (!waterReady || water.encode(encoder, *scene, vp)) &&
-                             (!defense.count() || defense.encode(encoder, *scene, vp)) &&
-                             vortex.encode(encoder, vortexActor(), vp, float(w), float(h)) &&
-                             encodePortrait(encoder, vp, float(w), float(h)))));
-        });
+        bool drawn = target &&
+                     pass.draw(
+                         target, w, h, v, n,
+                         [&](WGPURenderPassEncoder encoder) {
+                             return !scene || !skyReady ||
+                                    (sky.encode(encoder, *scene) &&
+                                     (!vp || (terrain.encode(encoder, *scene, vp) &&
+                                              (!propsReady || objects.encode(encoder, *scene, vp)) &&
+                                              actors.encode(
+                                                  encoder, *scene, vp,
+                                                  [&](float x, float z) { return heightAt(x, z); },
+                                                  guideViewport.w > 0, guideTime) &&
+                                              (!waterReady || water.encode(encoder, *scene, vp)) &&
+                                              (!defense.count() || defense.encode(encoder, *scene, vp)) &&
+                                              vortex.encode(encoder, vortexActor(), vp, float(w), float(h)) &&
+                                              encodePortrait(encoder, vp, float(w), float(h)))));
+                         },
+                         page);
         if (target)
             wgpuTextureViewRelease(target);
         wgpuTextureRelease(next.texture);
@@ -533,11 +539,41 @@ EMSCRIPTEN_KEEPALIVE int wildSky() {
     return screen->skyReady;
 }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildSlotBuffer(unsigned size) {
-    if (!screen || screen->terrainReady || !size || size > 4 * 1024 * 1024)
+    if (!screen || screen->terrainReady || !size || size > 8 * 1024 * 1024)
         return nullptr;
     if (screen->staging.size() < size)
         screen->staging.resize(size);
     return screen->staging.data();
+}
+EMSCRIPTEN_KEEPALIVE int wildSelector(unsigned size, int english) {
+    if (!screen || screen->terrainReady || screen->selector || !size || size > screen->staging.size())
+        return 0;
+    auto ui = std::make_unique<WildUI>();
+    const char *names[] = {"white", "primary", "panel", "zoom", "biome0", "culture0"};
+    auto rgba = ui->parseAtlas(screen->staging.data(), size, names, [](const char *, auto...) {});
+    if (!rgba || ui->width < 724 || !screen->pass.openPage(ui->width, ui->height, 544, rgba))
+        return 0;
+    ui->height += 544;
+    screen->selector = std::move(ui);
+    screen->slots.start(english);
+    return 1;
+}
+EMSCRIPTEN_KEEPALIVE void wildSelectorClose() {
+    if (!screen || !screen->selector)
+        return;
+    screen->pass.closePage();
+    screen->selector.reset();
+    std::vector<uint8_t>().swap(screen->staging);
+}
+EMSCRIPTEN_KEEPALIVE int wildPreview(unsigned size) {
+    if (!screen || !screen->selector || size != 720 * 540 * 4 || size > screen->staging.size())
+        return 0;
+    const auto &name = screen->slots.preview;
+    auto &ui = *screen->selector;
+    if (name.empty() || !screen->pass.writePage(2, ui.height - 542, 720, 540, screen->staging.data()))
+        return 0;
+    ui.entries[name] = {2, ui.height - 542, 720, 540, 0, 0, 0};
+    return 1;
 }
 EMSCRIPTEN_KEEPALIVE int wildSlots(unsigned size, int english, int failed) {
     return screen && !screen->terrainReady && size && size <= screen->staging.size() &&
@@ -549,22 +585,29 @@ EMSCRIPTEN_KEEPALIVE const char *wildSlotInput(unsigned key, float x, float y) {
 EMSCRIPTEN_KEEPALIVE void wildSlotError() {
     if (screen) {
         auto &menu = screen->slots.menu;
+        if (screen->selector) {
+            if (menu.screen == "preview")
+                screen->slots.input(4, 0, 0);
+            menu.showError(menu.english ? "Could not load selection" : "No se pudo cargar la selección");
+            return;
+        }
         menu.showError(menu.english ? "Could not update saves" : "No se pudieron actualizar las partidas");
     }
 }
 EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {
-    if (!screen || !screen->skyReady || screen->terrainReady || width < 128 || width > 8192 ||
-        height < 64 || height > 8192)
+    if (!screen || !screen->skyReady || screen->terrainReady || width < 128 || width > 8192 || height < 64 ||
+        height > 8192)
         return 0;
     wild::WorldScene scene{};
     if (!wild::setWorldView(scene, -.47f, .20f, -.86f, width, height))
         return 0;
     auto &menu = screen->slots.menu;
-    auto &ui = screen->ui;
+    auto &ui = screen->selector ? *screen->selector : screen->ui;
     menu.resize(width, height);
     ui.begin();
     menu.draw(ui, 0);
-    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene);
+    return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, nullptr,
+                          bool(screen->selector));
 }
 EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned seed, unsigned words) {
     if (!screen || !upload)
