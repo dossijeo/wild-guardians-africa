@@ -36,6 +36,55 @@ int main(int argc, char **argv) {
         wild::webgpu::ActorView v;
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
         {
+            wild::webgpu::ActorView restView;
+            J view = {{"elapsed", 15.}, {"hud", {{"raid", false}}}, {"gesture", nullptr},
+                      {"actors", J::array({J::array({"worker-1", "olderMale", "idle", 1, 2, 0, .4})})},
+                      {"rests", {{"worker-1", J::array({.08, -.04})}}}};
+            check(restView.build(view, {}, height), "rest publication");
+            check(std::abs(restView.actors[0].restTurn - .08f) < 1e-6f &&
+                  std::abs(restView.actors[0].restTilt + .04f) < 1e-6f, "published rest pose dropped");
+            view["hud"]["raid"] = true;
+            view["elapsed"] = 15.05;
+            check(restView.build(view, {}, height, true), "raid rest publication");
+            check(restView.actors[0].restTurn == 0 && restView.actors[0].restTilt == 0,
+                  "rest pose survived raid");
+        }
+        {
+            wild::webgpu::ActorView people;
+            J pair = {{"elapsed", 15.9}, {"hud", {{"raid", false}}},
+                      {"actors", J::array({J::array({"worker-1", "youngMale", "idle", 1, 2, 0, 0}),
+                                           J::array({"worker-2", "olderMale", "idle", 1, 3.5, 3.14, 0})})},
+                      {"exchange", {{"from", "worker-1"}, {"to", "worker-2"}, {"at", 15.}, {"affinity", .9}}}};
+            check(people.build(pair, {}, height) && people.actors[0].smile > .1f &&
+                  people.actors[1].mouth > 0 && people.actors[1].gazeY > 0 &&
+                  people.actors[0].gazeY < 0, "missing social reply or eye contact");
+            check(people.build(pair, {}, height, true, 5) && !people.actors[0].smile, "fast reply");
+            check(people.build(pair, {}, height, true, 1, true) && !people.actors[0].smile, "paused reply");
+            pair["hiring"] = true;
+            check(people.build(pair, {}, height) && !people.actors[0].smile, "reply while hiring");
+            pair.erase("hiring");
+            pair["village"] = J::array({J::array({"bless", 1, 3, 0, .65}), J::array({"repair", 1, 3, 0, .75})});
+            check(people.build(pair, {}, height) && people.effects.size() == 2 &&
+                  people.effects.back().kind == "village-repair", "village effects dropped");
+            pair["elapsed"] = 16.25;
+            pair.erase("village");
+            check(people.build(pair, {}, height) && people.effects.empty() &&
+                  people.actors[0].gazeY < -.2f && !people.actors[1].smile, "repair priority");
+            pair["village"] = J::array({J::array({"arrival", nullptr, 3, 0, .65})});
+            check(!people.build(pair, {}, height) && people.actors[0].gazeY < -.2f, "invalid cue committed");
+            pair.erase("village");
+            pair.erase("exchange");
+            pair["impactOwners"] = {{"session", "next"}, {"rows", J::array()}};
+            check(people.build(pair, {}, height) && !people.actors[0].gazeY, "observer crossed sessions");
+            pair["actors"][0][2] = "water";
+            pair["village"] = J::array({J::array({"splash", 1, 2, .14, .55})});
+            check(people.build(pair, {}, height), "water cue");
+            const auto response = people.actors[0].gazeY;
+            pair["reducedMotion"] = true;
+            check(people.build(pair, {}, height) && response < people.actors[0].gazeY,
+                  "splash ignored reduced motion");
+        }
+        {
             wild::webgpu::ActorView frames;
             J frame = {{"elapsed", 1.}, {"hud", {{"raid", false}}},
                        {"actors", J::array({J::array({"worker-1", "youngMale", "idle", 1, 2, 0, 0})})}};

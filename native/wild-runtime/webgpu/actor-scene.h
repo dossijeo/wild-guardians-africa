@@ -248,11 +248,11 @@ class ActorScene {
         binary_.resize(n);
         return binary_.data();
     }
-    template <class Height> bool publish(const uint8_t *src, size_t size, unsigned bytes, Height height, int speed) {
+    template <class Height> bool publish(const uint8_t *src, size_t size, unsigned bytes, Height height, int speed, bool paused) {
         if (bytes != binary_.size())
             return false;
         const auto state = nlohmann::json::parse(src, src + size, nullptr, false);
-        const bool ok = state.is_object() && view_.build(state, binary_, height, !dirty_ && speed < 5);
+        const bool ok = state.is_object() && view_.build(state, binary_, height, !dirty_, speed, paused);
         binary_.clear();
         if (!ok || !motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;

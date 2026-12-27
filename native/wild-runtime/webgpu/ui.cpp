@@ -723,7 +723,7 @@ EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     if (!screen || !screen->terrainReady || !size || size > screen->staging.size())
         return 0;
     if (!screen->actors.publish(screen->staging.data(), size, bytes,
-                                [](float x, float z) { return screen->heightAt(x, z); }, screen->speed))
+                                [](float x, float z) { return screen->heightAt(x, z); }, screen->speed, screen->paused))
         return 0;
     screen->defenseDirty = true;
     return 1;

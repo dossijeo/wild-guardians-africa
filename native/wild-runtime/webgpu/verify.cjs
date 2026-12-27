@@ -957,7 +957,7 @@ async function night() {
       return {meshes,beams,vortex:true,targets};
     }
     async function compareSpell(label, frame, binary) {
-      const empty = {...frame,gesture:null,defense:{...frame.defense,effects:[]}};
+      const empty = {...frame,gesture:null,village:undefined,defense:{...frame.defense,effects:[]}};
       await check(empty,1280,720,false,binary);
       if(hud.defenseVertices()) throw Error('Residual defense geometry');
       const kind=label==='pulse'?'attack':label;
@@ -1110,6 +1110,20 @@ async function night() {
       row[6] = time;
       return subject({...moved, placed, actors:[row]}, label);
     }
+    // Drive only the renderer from the resident worker. The second sample
+    // changes neck pose alone. The third adds a confirmed-style contact.
+    const idle = farmer.slice();
+    idle[2] = 'idle';
+    idle[6] = 0;
+    const quiet = {...moved, actors:[idle], village:undefined, exchange:undefined, rests:undefined};
+    const neutralRest = await subject(quiet, 'village-quiet');
+    const beforeCue = hud.defenseVertices();
+    const resting = await subject({...quiet, rests:{[idle[0]]:[.12,-.05]}}, 'village-rest');
+    if (resting.meshes !== neutralRest.meshes || resting.with === neutralRest.with)
+      throw Error('Published rest did not move the worker');
+    const cue = [['repair', idle[3], idle[4], .22, .75]];
+    await subject({...quiet, village:cue}, 'village-repair');
+    if (hud.defenseVertices() <= beforeCue) throw Error('Village effect missing in the world pass');
     const ready = await preview('idle', 0, 'tool-ready');
     const dig = await preview('Dig', 0, 'tool-dig');
     const swing = await preview('Dig', 1.15, 'tool-swing');
@@ -1222,7 +1236,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

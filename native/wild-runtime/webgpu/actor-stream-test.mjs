@@ -357,3 +357,19 @@ test('only the current published mood reaches the worker sampler', () => {
   assert.equal(calls[1].state.emotions, undefined);
   s.close();
 });
+
+test('only active village cues from the last publication reach the view', () => {
+  const {s, calls} = fixture();
+  const village = [['repair', 2, 4, .12, .75]];
+  const rests = {'worker-1': [.08, -.04]};
+  const exchange = {from:'worker-1', to:'worker-2', at:2, affinity:.9};
+  s.publish({actors:[], elapsed:2, village:[['bless', 2, 4, 0, 1.1]]});
+  s.publish({actors:[], elapsed:2.1, village, rests, exchange, pauses:['user'], villageBonds:['private']});
+  s.present();
+  s.publish({actors:[], elapsed:2.2});
+  s.present();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].state, {actors:[], elapsed:2.1, village, rests, exchange, paused:true});
+  assert.deepEqual(calls[1].state, {actors:[], elapsed:2.2});
+  s.close();
+});

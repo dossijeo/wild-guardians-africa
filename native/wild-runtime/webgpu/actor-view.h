@@ -2,7 +2,7 @@
 #include "actor-catalog.h"
 #include "../guardian-summon.h"
 #include "../world-frame.h"
-#include "../village-acting.h"
+#include "../village-scene.h"
 #include "../defense-view.h"
 #include "../motion/live-hit.h"
 #include "../motion/live-animal.h"
@@ -24,7 +24,39 @@ inline bool canonicalAnimalId(const std::string &id) noexcept {
     const auto parsed = std::from_chars(begin, end, value);
     return parsed.ec == std::errc{} && parsed.ptr == end && value != 0;
 }
+// Check optional stage directions before changing the observer or contact
+// history. Invalid packets leave the last accepted view in place.
+inline bool validVillage(const nlohmann::json &state, double elapsed) {
+    auto number = [](const auto &v) { return v.is_number() && std::isfinite(v.template get<float>()); };
+    if (const auto i = state.find("village"); i != state.end()) {
+        if (!i->is_array() || i->size() > 24)
+            return false;
+        for (const auto &row : *i) {
+            if (!row.is_array() || row.size() != 5 || !row[0].is_string() ||
+                row[0].get_ref<const std::string &>().size() > 24 ||
+                !number(row[1]) || !number(row[2]) || !number(row[3]) || !number(row[4]) ||
+                row[3] < 0 || row[4] <= 0)
+                return false;
+        }
+    }
+    if (const auto i = state.find("rests"); i != state.end()) {
+        if (!i->is_object())
+            return false;
+        for (const auto &r : *i)
+            if (!r.is_array() || r.size() != 2 || !number(r[0]) || !number(r[1]) ||
+                std::abs(r[0].get<float>()) > 1 || std::abs(r[1].get<float>()) > 1)
+                return false;
+    }
+    if (const auto i = state.find("exchange"); i != state.end()) {
+        if (!i->is_object() || !i->at("from").is_string() || !i->at("to").is_string() ||
+            !number(i->at("at")) || i->at("at") < 0 || i->at("at") > elapsed ||
+            (i->contains("affinity") && !number(i->at("affinity"))))
+            return false;
+    }
+    return true;
+}
 struct ActorView {
+    acting::VillageScene village;
     double elapsed = 0;
     std::string session;
     std::vector<motion::LiveHit> hits, nextHits;
@@ -35,7 +67,7 @@ struct ActorView {
     std::vector<wild::campaign::ExitView> exits;
     template <class Height>
     bool build(const nlohmann::json &state, const std::vector<uint8_t> &binary, Height heightAt,
-               bool previousDrawn = false) {
+               bool previousDrawn = false, int speed = 1, bool paused = false) {
         try {
             if (!state.is_object() || !state.contains("actors") || !state.contains("elapsed") ||
                 !state.at("elapsed").is_number())
@@ -44,7 +76,7 @@ struct ActorView {
             const double elapsed = state.at("elapsed").get<double>();
             if (!rows.is_array() || !std::isfinite(elapsed) || elapsed < 0)
                 return false;
-            if (rows.size() > 10000)
+            if (rows.size() > 10000 || !validVillage(state, elapsed))
                 return false;
             std::size_t paletteBytes = 0;
             std::vector<wild::campaign::ExitView> newExits;
@@ -163,11 +195,12 @@ struct ActorView {
             const auto published = state.find("effects");
             if (published != state.end() && !readDefenseEffects(*published, heightAt, nextEffects))
                 return false;
+            const bool enabled = !state.value("reducedMotion", false);
             const auto gesture = state.find("gesture");
             if (gesture != state.end()) {
                 WorldActor actor;
                 WorldEffect cast;
-                if (!readGuardianSummon(*gesture, elapsed, heightAt, true, actor, cast))
+                if (!readGuardianSummon(*gesture, elapsed, heightAt, enabled && speed < 5, actor, cast))
                     return false;
                 if (!actor.id.empty()) {
                     if (std::binary_search(ids.begin(), ids.end(), actor.id))
@@ -185,11 +218,13 @@ struct ActorView {
                 return false;
             if (hud != state.end() && hud->is_object()) {
                 const bool raid = hud->value("raid", true);
-                const bool active = !state.value("hiring", false) && !state.value("reducedMotion", false);
+                const bool hiring = state.value("hiring", false);
+                paused = paused || state.value("paused", false);
+                const bool active = !hiring && enabled && speed < 5;
                 const bool bridge = active && !raid && previousDrawn && span >= 0 && span <= .25 && sessionId == session;
                 const bool field = active && !raid && (gesture == state.end() || gesture->is_null());
                 for (auto &row : next) {
-                    if (!acting::worker(row))
+                    if (speed >= 5 || !acting::worker(row))
                         continue;
                     if (bridge)
                         acting::projectWorkerTransition(row, actors, float(span));
@@ -212,6 +247,12 @@ struct ActorView {
                     }
                     acting::applyMood(row, value[0], value[1], value[2], value[3], raid, elapsed, active);
                 }
+                if (sessionId != session || span < 0)
+                    village = {};
+                village.present(state, elapsed, {raid, hiring, paused, enabled, speed},
+                                bridge && span > 0 && !paused, actors, next, nextEffects, heightAt);
+            } else {
+                village = {};
             }
             effects.swap(nextEffects);
             actors.swap(next);

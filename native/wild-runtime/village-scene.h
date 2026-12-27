@@ -1,0 +1,201 @@
+#pragma once
+#include "village-acting.h"
+#include <json.hpp>
+
+namespace wild::acting {
+// A confirmed publication drives both renderers. Only the current observer,
+// the gesture clock and contact ownership persist between publications.
+class VillageScene {
+    using Json = nlohmann::json;
+    std::string observer;
+    double lastGesture = -1, nextGlance = 0;
+    double noticedAt = -10;
+    float noticeResponse = 1;
+    wild::acting::ContactOwners contactOwners;
+    wild::acting::Notice noticed = wild::acting::Notice::arrival;
+    float noticedX = 0, noticedZ = 0;
+    static void lookAt(WorldActor &p, float x, float z, float age, float elevation) {
+        const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
+        const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
+        const float angle = std::atan2(x-p.x, z-p.z);
+        const float bearing = std::remainder(angle-p.yaw, 6.2831853f);
+        p.glance = look * std::clamp(bearing, -.56f, .56f);
+        // Eyes acquire the target before the head, then relax as it catches up.
+        const float focus = smooth((age-.025f)/.115f)*smooth((1.56f-age)/.38f);
+        p.gazeX = focus * std::clamp((bearing-p.glance*.82f)*2.8f,-1.f,1.f);
+        p.lift = look * elevation;
+        p.gazeY = focus * (elevation-.65f*p.lift)*4.f;
+        if (elevation > .15f) p.mouth = (.18f+.34f*p.curiosity())*look*smooth((1.18f-age)/.55f);
+        // Shoulders follow the head rather than starting on the same frame.
+        const float follow = smooth((age-.31f)/.44f)*smooth((1.65f-age)/.46f);
+        p.torsoTurn = follow * std::clamp(bearing*.28f, -.16f, .16f)*(.58f+.42f*p.energy());
+        p.torsoTilt = follow * elevation * .23f;
+    }
+
+  public:
+    struct Options {
+        bool raid, hiring, paused, enabled;
+        int speed;
+    };
+    template <class Height>
+    void present(const Json &j, double elapsed, Options h, bool continuousActing,
+                 const std::vector<WorldActor> &before, std::vector<WorldActor> &after,
+                 std::vector<WorldEffect> &effects, Height heightAt) {
+        // Select at most one listener while projecting the existing rows. A cast
+        // never changes listeners if work or flight takes over mid-gesture.
+        const Json none;
+        const auto &gesture = j.contains("gesture") ? j.at("gesture") : none;
+        const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && !gesture.is_null() &&
+                                  (gesture.at("kind") == "growth" || gesture.at("kind") == "multiply");
+        const double started = agricultural ? gesture.at("at").get<double>() : -1;
+        const double age = elapsed - started;
+        const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;
+        if (castLook) nextGlance = started + 3.5;
+        // A neighbour can notice an arrival or a completed job, never the request.
+        // Keep the point after the flecks expire so the head can settle naturally.
+        bool localLook = false;
+        if (gesture.is_null() && !h.raid && !h.hiring && !h.paused && h.speed<5 &&
+            elapsed >= nextGlance && elapsed >= noticedAt+3.5 && j.contains("village")) {
+            for (const auto &row : j.at("village")) {
+                if (row.at(0) != "arrival" && row.at(0) != "repair" && row.at(0) != "bless") continue;
+                const double delay = row.at(3);
+                if (delay < 0 || delay >= .25) continue;
+                using namespace wild::acting;
+                const auto kind = row.at(0)=="repair" ? Notice::repair :
+                                  row.at(0)=="bless" ? Notice::blessing : Notice::arrival;
+                const float x=row.at(1), z=row.at(2);
+                if (localLook && !preferNotice(kind,elapsed-delay,x,z,noticed,noticedAt,noticedX,noticedZ))
+                    continue;
+                noticed=kind;
+                noticedAt=elapsed-delay;
+                noticedX=x;
+                noticedZ=z;
+                localLook=true;
+            }
+        }
+        const bool local = gesture.is_null() && !h.raid && h.speed<5 && !h.hiring && elapsed >= noticedAt && elapsed < noticedAt+1.1;
+        if (localLook || (!local && (!agricultural || age >= 1.65)) || started != lastGesture) observer.clear();
+        const bool choose = castLook || localLook;
+        lastGesture = started;
+        const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
+        const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
+        const float rangeSq = localLook ? 25.f : 49.f;
+        float best = rangeSq;
+        size_t observerIndex = after.size();
+        const auto exchange = j.find("exchange");
+        const auto rests = j.find("rests");
+        const bool social = exchange != j.end() && gesture.is_null() && !h.raid && !local &&
+                            !h.hiring && !h.paused && h.speed < 5;
+        const size_t absent = observerIndex;
+        size_t speaker = absent, listener = absent;
+        for (size_t i = 0; i < after.size(); ++i) {
+            auto &actor = after[i];
+            if (!worker(actor) || actor.clip != "idle")
+                continue;
+            if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null()) {
+                const auto pose = rests->find(actor.id);
+                if (pose != rests->end()) {
+                    actor.restTurn = pose->at(0);
+                    actor.restTilt = pose->at(1);
+                }
+            }
+            if (social) {
+                if (actor.id == exchange->at("from")) speaker = i;
+                if (actor.id == exchange->at("to")) listener = i;
+            }
+            if (choose || !observer.empty()) {
+                if (choose) {
+                    const float dx = actor.x - tx, dz = actor.z - tz, d = dx*dx + dz*dz;
+                    const bool neighbour = d > .64f && dx*std::sin(actor.yaw)+dz*std::cos(actor.yaw) < 0;
+                    const float interest = localLook ? actor.sociability() : actor.curiosity();
+                    const float score = d/(1.f+.55f*interest);
+                    if (d < rangeSq && (!localLook || neighbour) &&
+                        (score < best || (score==best && actor.id<observer))) {
+                        best = score;
+                        observer = actor.id;
+                    }
+                }
+                if (actor.id == observer) observerIndex = i;
+            }
+        }
+        const bool acting = h.enabled && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
+        if (localLook && observerIndex<after.size()) {
+            const auto &p=after[observerIndex];
+            noticeResponse=1.f;
+            if (noticed==wild::acting::Notice::blessing) {
+                // Capture intensity once. Repeating the same snapshot keeps the same reaction.
+                const auto beat=uint32_t(std::fmod(std::max(0.,noticedAt)*10.,65536.));
+                const auto variation=(beat*2654435761u ^ p.faceTraits)>>24;
+                noticeResponse=.76f+.24f*float(variation)/255.f;
+            } else if (noticed==wild::acting::Notice::arrival && continuousActing) {
+                for (const auto &prev:before) {
+                    if (prev.id!=p.id || prev.faceTraits!=p.faceTraits || prev.model!=p.model) continue;
+                    if (prev.load.field || prev.clip=="carry") noticeResponse=.72f+.18f*p.energy();
+                    break;
+                }
+            }
+        }
+        if (observerIndex >= after.size()) observer.clear();
+        else if (local) lookAt(after[observerIndex], noticedX, noticedZ, float(elapsed-noticedAt)*1.5f, .04f);
+        if (local && acting && observerIndex < after.size())
+            wild::acting::acknowledge(after[observerIndex], noticed, float(elapsed-noticedAt),noticeResponse);
+        if (speaker < after.size() && listener < after.size() && speaker != listener) {
+            auto &a = after[speaker], &b = after[listener];
+            const double exchangeStart = exchange->at("at").get<double>();
+            const float t = float(elapsed-exchangeStart);
+            const float familiarity = std::clamp(exchange->value("affinity",0.f),0.f,1.f);
+            lookAt(a, b.x, b.z, t, .055f);
+            const float delay = std::max(.26f,.60f-.30f*b.sociability()-.15f*familiarity);
+            // Fit even a hesitant reply inside the reserved 2.1 seconds.
+            lookAt(b, a.x, a.z, (t-delay)*(1.65f/(2.05f-delay)), -.07f);
+            auto warmth = [familiarity](const WorldActor &p) {
+                const float base = .32f+.66f*p.sociability();
+                return base + (1-base)*.76f*familiarity;
+            };
+            const float moodA=a.smile, moodB=b.smile;
+            a.smile = std::clamp(a.lift/.055f,0.f,1.f)*warmth(a);
+            b.smile = std::clamp(-b.lift/.07f,0.f,1.f)*warmth(b);
+            // Brief recognition nod, after the eyes have met. Never alter the root.
+            const float phase = std::clamp((t-delay-.33f)/.52f,0.f,1.f);
+            const float nod = std::sin(3.14159265f*phase);
+            b.lift -= .13f*familiarity*nod*nod;
+            if (!acting) {
+                a.mouth = std::max(a.mouth,.18f*a.smile);
+                b.mouth = std::max(b.mouth,.12f*b.smile);
+            } else {
+                // Yield to a nearby spontaneous blink. Compare centres once in
+                // exchange time so the weight stays fixed through the gesture.
+                float room = 1.f;
+                if (familiarity>.35f && t-delay>.49f && t-delay<.72f) {
+                    const double centre = exchangeStart + delay + .575;
+                    const float gap = float(wild::acting::blinkPhase(a.faceTraits,centre-.100,true));
+                    room -= wild::acting::beat(gap,-.72f,-.48f,.48f,.72f);
+                }
+                wild::acting::reply(a,b,t,delay,familiarity,room);
+            }
+            // Speech follows the exchange, independently of the resting smile.
+            a.smile=wild::acting::greetingSmile(moodA,a.smile);
+            b.smile=wild::acting::greetingSmile(moodB,b.smile);
+        }
+        if (observerIndex < after.size() && agricultural && after.back().id == "summoned-guardian") {
+            const auto &spirit = after.back();
+            lookAt(after[observerIndex], spirit.x, spirit.z, spirit.time, .22f);
+        }
+        // Put optional contacts after gameplay overlays and casts in the bounded draw list.
+        if (j.contains("village")) {
+            for (const auto &row : j.at("village")) {
+                if (effects.size() >= 128) break;
+                WorldEffect e;
+                e.kind = "village-" + row.at(0).get<std::string>();
+                e.x = row.at(1); e.z = row.at(2);
+                e.age = row.at(3); e.duration = row.at(4);
+                e.y = heightAt(e.x, e.z);
+                if (acting && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
+                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,elapsed-e.age,&contactOwners);
+                if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
+                    effects.push_back(std::move(e));
+            }
+        }
+    }
+};
+} // namespace wild::acting
