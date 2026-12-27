@@ -233,6 +233,7 @@ struct Screen {
     TutorialPanelRect guideViewport;
     double guideLast = -1;
     wild::render::GuideTravel travel;
+    wild::render::CameraFocus guideFocus;
     float cameraDistance = 38;
 #ifdef WILD_WEB_PROBE
     unsigned beamVertices = 0;
@@ -943,7 +944,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
     if (screen->terrainReady) {
         const auto *focus = screen->focus;
         auto &actors = screen->actors;
-        actors.flight.reset();
         const auto &goal = actors.tutorial.goal;
         float distance = 38;
 #ifdef WILD_WEB_PROBE
@@ -977,22 +977,24 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 screen->defenseDirty = true;
         }
         auto &travel = screen->travel;
-        const bool hidden = screen->reveal.moving() || actors.summoned() || width < 320 || height < 240 ||
-                            (screen->player && actors.actions.modal());
         const double now = emscripten_get_now();
         const float delta = screen->guideLast < 0 ? 0.f : float((now - screen->guideLast) * .001);
         screen->guideLast = now;
-        travel.update(goal ? goal->sequence : 0, hidden, delta, actors.reducedMotion());
-        if (goal && !hidden) {
-            const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
-            if (screen->manualSequence != goal->sequence) {
-                wild::render::focusCamera(cam, cam.x, cam.z, float(goal->x), float(goal->z),
-                                          actors.reducedMotion() ? wild::render::focusDuration : travel.age);
+        // TutorialHud accepts a goal only for an active build or plant tool.
+        const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
+            screen->player && actors.actions.modal(), actors.summoned(), goal.has_value()},
+            delta, actors.reducedMotion());
+        const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
+        if (cue) {
+            if (cue->started)
+                screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced);
+            if (screen->manualSequence != travel.sequence) {
+                screen->guideFocus.advance(cam, std::isfinite(delta) ? delta : 0.f);
                 if (!wild::liftCamera(cam, ground)) return 0;
             }
-            actors.flight = travel.pose(*goal, cam, width, height, actors.tutorial.origin(width, height),
-                                        ground);
         }
+        actors.flight = travel.flight(cue, cam, cue ? actors.tutorial.origin(width, height)
+                                                    : TutorialPanelRect{}, ground);
         if (screen->reveal.moving())
             cam = worldRevealCamera(cam, screen->reveal.progress());
         screen->drawnCamera = cam;

@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 27 de diciembre de 2026
 
+**263 · Vuelo del guía y apoyo de los pies.** SDL_GPU y WebGPU comparten en C++ la decisión de mostrar al guía en vuelo, el inicio de cada recorrido y la interpolación de cámara desde un origen fijo. Ocultar el objetivo suspende la trayectoria, sin reiniciar la pose al volver ni recuperar el control de una cámara intervenida por el jugador. El panel, la entrada y el reloj de presentación siguen proporcionando los datos de cada entorno.
+
+Animación 128–129 ajusta el recorrido longitudinal del paso al preparar marcha y transporte. Se elimina el segundo margen de 25 mm al andar y se conserva la altura de trabajo en el golpe de azada y el vertido. Se obtuvieron 46 capturas D3D12 de perfil de la granjera joven en llano, en marcha, con caja, durante la parada y al sembrar. La prueba visual no mide el deslizamiento continuo ni garantiza contacto exacto del pie.
+
+Windows pasó 24 pruebas. Las 36 vistas de seis biomas coincidieron con las anteriores y con las del paquete. En dos órbitas de 360 cuadros sin presentación se midieron 1,374 y 1,381 ms de p99. La noche 8 a 5× en 1280 × 720 dio 599 intervalos, p99 de 39,77 ms y máximo de 42,83 ms. También se verificaron 431 recursos, diez actos en ambos idiomas y tres laboratorios.
+
+Pasaron 83 pruebas de JavaScript. En Edge se verificaron el tutorial en español e inglés, el vuelo hasta el lugar recomendado y la cancelación manual. Se llegó al día 9 con reapertura tanto con BC7 como con RGBA. De 90 capturas de la prueba con BC7, 51 coincidieron con las anteriores. Entre las diferencias revisadas se aprecian cambios de sombras, de hora de juego y de altura de los granjeros. El paquete web de 293 archivos pasó la apertura de partida nueva con salto de la cinemática, siembra, contratación, guardado con miniatura y reapertura sin repetir el vídeo.
+
 **262 · Miniaturas en Continuar.** El menú de Windows y el de WebGPU comparten la presentación, el recorte central y una fila reutilizable del atlas para cuatro vistas de 256 × 144. Al guardar se toma la escena sin HUD. Los guardados anteriores y las partidas con imagen ausente o dañada mantienen su entrada de texto.
 
 En SDL_GPU la copia reducida se recoge al recibir la señal de GPU y se codifica en segundo plano. La escritura necesita una confirmación del guardado. Si la imagen llega después de abrir el selector, se vuelven a consultar solo las filas sin foto. Un borrado durante la compresión descarta el PNG. En WebGPU solo se divide el envío del cuadro de guardado para leer el mundo antes de superponer la interfaz. IndexedDB conserva la imagen y la partida en la misma transacción y puede guardar sin imagen si falta espacio.

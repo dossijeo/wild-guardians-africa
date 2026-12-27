@@ -80,6 +80,55 @@ int main() {
         auto focused = cam;
         wild::render::focusCamera(focused, 0, 0, 4, 2, wild::render::focusDuration / 2);
         CHECK(focused.x == 2 && focused.z == 1);
+        // One target can be suspended by several independent HUD conditions.
+        // None of them should restart focus or leave a stale actor/marker.
+        struct Point { float x, y, z; std::uint64_t sequence; };
+        std::optional<Point> goal{{4, 0, 2, 12}};
+        wild::render::GuideTravel session;
+        wild::render::GuideDisplay display{size.first, size.second, false, false, false, true};
+        auto cue = session.prepare(goal, display, .03f, false);
+        CHECK(cue && cue->started);
+        const auto trip = [&] {
+            return session.flight(cue, cam, Origin{0, 0, 88, 88}, [](float, float) { return 0.f; });
+        };
+        CHECK(trip() && trip()->time == session.seconds());
+        for (int i = 0; i < 6; ++i) {
+            auto blocked = display;
+            if (i == 0) blocked.revealing = true;
+            if (i == 1) blocked.modal = true;
+            if (i == 2) blocked.casting = true;
+            if (i == 3) blocked.toolActive = false;
+            if (i == 4) blocked.width = 319;
+            if (i == 5) blocked.height = 239;
+            cue = session.prepare(goal, blocked, .5f, false);
+            CHECK(!trip() && session.age == .03f);
+            cue = session.prepare(goal, display, 0, false);
+            CHECK(cue && !cue->started && trip());
+        }
+        goal->sequence++;
+        display.modal = true;
+        CHECK(!session.prepare(goal, display, 0, false));
+        display.modal = false;
+        cue = session.prepare(goal, display, 0, true);
+        CHECK(cue && cue->started && trip()->weight == 1 && trip()->time == 0);
+        goal.reset();
+        cue = session.prepare(goal, display, 0, false);
+        CHECK(!trip() && !session.sequence);
+
+        // A camera reconstructed each draw follows the same path as a persistent one.
+        wild::render::CameraFocus move;
+        WorldCamera fixed{};
+        move.start(fixed, 4, 2, false);
+        for (int i = 0; i < 3; ++i) {
+            fixed.x = 100;
+            move.advance(fixed, .1f);
+        }
+        CHECK(move.moving() && fixed.x == 2 && fixed.z == 1);
+        move.cancel();
+        CHECK(!move.moving());
+        move.start(fixed, 7, 3, true);
+        move.advance(fixed, 0);
+        CHECK(!move.moving() && fixed.x == 7 && fixed.z == 3);
         wild::GuideFlight flight{};
         std::vector<WorldEffect> marks;
         travel.marker(marks, flight, cam, size.first, size.second, 0);

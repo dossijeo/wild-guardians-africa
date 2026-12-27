@@ -159,6 +159,9 @@ struct SeedBed {
         unsigned a = std::min(steps - 1, unsigned(frame));
         return {start + a * row, start + (a + 1) * row, frame - a};
     }
+    static float alignment(float t) noexcept {
+        return CratePoses::ease(t / .235f) * (1 - CratePoses::ease((t - release) / (end - release)));
+    }
     // A confirmed initial task faces its plant exactly. Require one
     // unambiguous stage-one crop on that bearing, never the nearest object.
     bool place(WorldActor &a, const std::vector<WorldItem> &items) const noexcept {
@@ -188,8 +191,7 @@ struct SeedBed {
         float y = target->y - .012f - .025f - edge.y;
         if (std::abs(y - a.y) > .075f)
             return false;
-        float w =
-            CratePoses::ease(a.time / .235f) * (1 - CratePoses::ease((a.time - release) / (end - release)));
+        const float w = alignment(a.time);
         a.x += w * (target->x - s * radius - a.x);
         a.z += w * (target->z - c * radius - a.z);
         a.y += w * (y - a.y);

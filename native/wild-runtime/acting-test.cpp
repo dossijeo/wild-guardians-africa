@@ -1355,6 +1355,33 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     WorkerPoses shared;
     check(shared.build(model, data, source, strideRows) && prior == strideRows.data() &&
               shared.rest == poses.rest && shared.stepReady, "Shared stride packing failed");
+    {
+        const auto carry = std::find_if(data.clips.begin(),data.clips.end(),
+                                        [](const auto &c){ return c.name=="Carry_Crate"; });
+        check(carry!=data.clips.end(),"Missing crate");
+        const auto &slice=source.matrices.slices[carry-data.clips.begin()];
+        std::vector<float> box(slice.length/sizeof(float));
+        std::memcpy(box.data(),slice.data,slice.length);
+        const auto before=box, walk=strideRows;
+        const auto calls=allocation_test::calls;
+        check(!stride::transfer(data,box,strideRows) && strideRows==walk && box==before,"Invalid gait layout");
+        check(stride::transfer(data,strideRows,box) && calls==allocation_test::calls,"Stride transfer allocation");
+        for(unsigned k=0;k<88;++k){
+            const auto dz=strideRows[k*448+14]-walk[k*448+14];
+            check(std::abs(dz)<.023f && (k!=0 || dz>.004f),"Unexpected skip travel");
+            if(k==87)check(std::abs(dz-(strideRows[14]-walk[14]))<1e-6f,"Open gait loop");
+            for(unsigned n=0;n<37*16;++n){
+                auto p=k*37*16+n;
+                check(std::abs(box[p]-before[p]-(n%16==14 ? .5f*dz : 0.f))<1e-6f,"Crate lost hand contact");
+            }
+            for(unsigned l=0;l<5;++l)for(unsigned n=0;n<448;++n){
+                auto p=(88*l+k)*448+n;
+                const float delta=n%16==14 ? (1.f-.25f*l)*dz : 0.f;
+                check(std::abs(strideRows[p]-walk[p]-delta)<1e-6f,"Distorted stance or packed pose");
+            }
+        }
+        std::copy(walk.begin(),walk.end(),strideRows.begin());
+    }
     WorldActor worker{};
     worker.model = model;
     worker.clip = "walk";
@@ -2193,6 +2220,33 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                       "Changed incompatible Run rig");
             }
         }
+        // A shared terrain bias remains on the actor. Only the second
+        // clearance is released on standing poses. Check the actual uniform.
+        {
+            WorldActor x{"worker-1",model,"idle",0,.025f,0,0,0};
+            const auto body=std::find_if(data.meshes.begin(),data.meshes.end(),[](auto &m){return m.rigged;});
+            check(body!=data.meshes.end(),"No body mesh");
+            const auto at=[&](const char *name,float t,bool portrait=false){
+                x.clip=name;x.time=t;
+                wild::actors::Sample sample;
+                wild::actors::Pose p{};
+                wild::actors::Material material{};
+                check(wild::actors::sample(data,x,sample,&planting) &&
+                      wild::actors::uniforms(data,x,sample,*body,p,material,-1,-1,false,portrait),
+                      "Missing support pose");
+                return p.placement[1];
+            };
+            for(auto name:{"walk","run","idle","alert","carry","harvest"})
+                check(at(name,.25f)==x.y,"Extra standing clearance");
+            check(at("water",0)==x.y && at("water",.3f)==.05f && at("Dig",.2f)==.05f &&
+                  at("fall",0)==x.y && at("fall",.35f)==.05f && at("getup",0)==.05f,
+                  "Changed work or downed contact");
+            check(at("idle",.4f,true)==.05f,"Portrait moved");
+            x.motionId=13;
+            check(at("idle",.4f)==.05f,"Live pose moved");
+            x.motionId=0;x.scale=.5f;
+            check(at("idle",.4f)==.05f,"Scaled fallback moved");
+        }
         for (auto from : {Step::walk, Step::run}) {
             WorldActor x{"worker-1",model,"plant",0,.025f,0,0,0};
             x.load.field=true;
@@ -2209,6 +2263,8 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                 wild::actors::Sample sample;
                 check(projected.clip=="Dig" && wild::actors::sample(data,projected,sample,&planting) &&
                       sample.fraction>=0 && sample.fraction<=1, "Missing initial stroke");
+                check(std::abs(sample.stanceLift-.025f*SeedBed::alignment(k*.001f))<.000001f,
+                      "Sow placement out of phase");
                 if(!k)check(sample.lowerA==planting.offset(src,0,1) && sample.shift==0 &&
                             std::abs(sample.fraction-.5f)<.00001f, "Sowing lost the last stride");
                 if(k!=200)check(sample.skeletonOnly==(k<200), "Hoe appeared before the grasp");

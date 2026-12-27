@@ -56,8 +56,9 @@ struct Preparation {
         wild::acting::stride::prepare(model, data, source, stridePalette);
         wild::acting::grip::freeHands(model, data, source, freeHandPalette);
         wild::acting::field::prepare(data, source, model, toolPalette, hoePalette, freeHandPalette, harvestPalette);
-        if (wild::acting::grip::prepare(model, data, source, gripPalette))
-            poses.build(model, data, source, stridePalette);
+        if (wild::acting::grip::prepare(model, data, source, gripPalette) &&
+            poses.build(model, data, source, stridePalette))
+            wild::acting::stride::transfer(data, stridePalette, gripPalette);
         if (poses.hoeReady && poses.seed.prepare(model, data, source, poses, stridePalette, hoePalette) &&
             poses.prepareReach(model, data, source, hoePalette, hoeReachPalette))
             wild::acting::stride::hemClearance(model, data, hoeReachPalette);

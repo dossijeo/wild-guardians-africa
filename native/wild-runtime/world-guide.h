@@ -31,6 +31,40 @@ inline void focusCamera(WorldCamera &cam, float fromX, float fromZ, float tx, fl
     cam.z = fromZ + (tz - fromZ)*u;
 }
 
+// A focus has one fixed origin. Hosts with a persistent camera stop sampling
+// when it settles; a reconstructed view can sample the same endpoint again.
+struct CameraFocus {
+    float x = 0, z = 0, destX = 0, destZ = 0, age = focusDuration;
+
+    void start(const WorldCamera &cam, float tx, float tz, bool reduced) {
+        x = cam.x;
+        z = cam.z;
+        destX = tx;
+        destZ = tz;
+        age = reduced ? focusDuration : 0.f;
+    }
+    void advance(WorldCamera &cam, float dt) {
+        age = std::min(focusDuration, age + std::clamp(dt, 0.f, .1f));
+        if (age == focusDuration) {
+            cam.x = destX;
+            cam.z = destZ;
+        } else {
+            focusCamera(cam, x, z, destX, destZ, age);
+        }
+    }
+    bool moving() const { return age < focusDuration; }
+    void cancel() { age = focusDuration; }
+};
+
+struct GuideDisplay {
+    int width, height;
+    bool revealing, modal, casting, toolActive;
+
+    bool hidden() const {
+        return revealing || modal || casting || !toolActive || width < 320 || height < 240;
+    }
+};
+
 struct GuideTravel {
     std::uint64_t sequence = 0;
     float age = 0;
@@ -52,6 +86,27 @@ struct GuideTravel {
         if (start) { sequence = target; age = 0; }
         age += std::clamp(dt, 0.f, .06f);
         return start;
+    }
+    // Decide visibility and focus before camera input. Resolve the pose only
+    // afterwards, using the final camera and the same frame's target.
+    struct Cue {
+        bool started;
+        float x, y, z;
+        int width, height;
+    };
+    template<class Target>
+    std::optional<Cue> prepare(const std::optional<Target> &goal, GuideDisplay display, float dt,
+                               bool reduceMotion) {
+        const bool hidden = display.hidden();
+        const bool start = update(goal ? goal->sequence : 0, hidden, dt, reduceMotion);
+        if (!goal || !goal->sequence || hidden) return {};
+        return Cue{start, float(goal->x), float(goal->y), float(goal->z), display.width, display.height};
+    }
+    template<class Rect, class Height>
+    std::optional<GuideFlight> flight(const std::optional<Cue> &cue, const WorldCamera &cam,
+                                     const Rect &origin, Height ground) const {
+        if (!cue) return {};
+        return pose(*cue, cam, cue->width, cue->height, origin, ground);
     }
     template<class Target, class Rect, class Height>
     GuideFlight pose(const Target &target, const WorldCamera &cam, int w, int h, const Rect &origin,

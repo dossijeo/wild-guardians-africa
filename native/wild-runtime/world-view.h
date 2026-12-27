@@ -547,9 +547,12 @@ class WorldView {
                                               hiringReading->id == "basic.hiring"
                                           ? hiringReading->text : noInstruction);
         const auto goal = live.guideTarget();
-        const bool hidden = reveal.moving() || card.active || controls.bloqueaReloj() || controls.guideTool().empty();
-        if (travel.update(goal ? goal->sequence : 0, hidden, dt, card.graphics.reduced)) {
-            controls.focusCenter(float(goal->x), float(goal->z), false);
+        const auto &published = live.actors();
+        const auto cue = travel.prepare(goal, {pixelWidth, pixelHeight, reveal.moving(),
+            card.active || controls.bloqueaReloj() || controls.live.outcome, !published.empty() && published.back().model == "guardian",
+            !controls.guideTool().empty()}, dt, card.graphics.reduced);
+        if (cue && cue->started) {
+            controls.focusCenter(cue->x, cue->z, false);
             if (SDL_getenv("WG_FRAME_TRACE"))
                 SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
         }
@@ -558,15 +561,12 @@ class WorldView {
         elapsed += dt;
         const auto camera = worldRevealCamera(controls.camera, reveal.progress());
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
-        std::optional<wild::GuideFlight> flight;
         tutorial.panel().resize(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale);
         const auto guide = tutorial.panel().guardian();
         renderer.tutorialPortrait(guide.x, guide.y, showReading() ? guide.w : 0.f,
                                   travel.seconds());
-        if (goal && !hidden) {
-            flight = travel.pose(*goal, camera, pixelWidth, pixelHeight, guide, ground);
-            renderer.tutorialFlight(*flight);
-        }
+        const auto flight = travel.flight(cue, camera, guide, ground);
+        if (flight) renderer.tutorialFlight(*flight);
         renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
             travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));
         if (narrator && showReading() && !card.graphics.reduced) {

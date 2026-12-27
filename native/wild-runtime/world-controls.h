@@ -53,9 +53,8 @@ class WorldControls {
     int width = 1280, height = 720, mouse = 0, armed = -1, focus = 0;
     float lastX = 0, lastY = 0;
     bool arrows[4] = {}, rotateKeys[2] = {}, english = false, showFocus = false;
-    bool reducedMotion = false, traveling = false;
-    float travelX = 0, travelZ = 0, travelAge = 0;
-    float travelDestX = 0, travelDestZ = 0;
+    bool reducedMotion = false;
+    wild::render::CameraFocus cameraFocus;
     int page = 0, tool = 0, liveArmed = -1, liveFocus = 0, hoverCard = -1;
     bool wallStarted = false, pointerAim = false, standaloneHiring = false;
     float cursorX = 0, cursorY = 0;
@@ -90,7 +89,7 @@ class WorldControls {
             back = true;
     }
     void pan(float dx, float dy) {
-        if (dx != 0 || dy != 0) traveling = false;
+        if (dx != 0 || dy != 0) cameraFocus.cancel();
         wild::panCamera(camera, homeX, homeZ, dx, dy);
     }
     void orbit(float dx, float dy) { wild::orbitCamera(camera, dx, dy); }
@@ -109,13 +108,13 @@ class WorldControls {
             return;
         }
         if (touchCount() == 1) {
-            traveling = false;
+            cameraFocus.cancel();
             wild::touchOrbit(camera, x - touches[i].x, y - touches[i].y, height);
         } else {
             int j = 1 - i;
             float ox = touches[i].x - touches[j].x, oy = touches[i].y - touches[j].y;
             float nx = x - touches[j].x, ny = y - touches[j].y;
-            if (x != touches[i].x || y != touches[i].y) traveling = false;
+            if (x != touches[i].x || y != touches[i].y) cameraFocus.cancel();
             wild::pinchCamera(camera, homeX, homeZ, width, height, touches[j].x, touches[j].y,
                               ox, oy, nx, ny);
         }
@@ -336,7 +335,7 @@ class WorldControls {
         game = &campaign;
         english = prefs.english;
         reducedMotion = prefs.reduced;
-        traveling = false;
+        cameraFocus.cancel();
         homeX = frame.x;
         homeZ = frame.z;
         // The canyon runs along the river. Its village origin is at one end of the
@@ -383,7 +382,7 @@ class WorldControls {
         }
     }
     void recenter() {
-        traveling = false;
+        cameraFocus.cancel();
         camera.x = homeX;
         camera.z = homeZ;
         const bool canyon = game && game->biome == 4 && world && !world->items.empty();
@@ -400,15 +399,9 @@ class WorldControls {
             homeX = x;
             homeZ = z;
         }
-        travelDestX = x;
-        travelDestZ = z;
-        travelX = camera.x;
-        travelZ = camera.z;
-        travelAge = 0;
-        traveling = !reducedMotion;
-        if (!traveling) {
-            camera.x = x;
-            camera.z = z;
+        cameraFocus.start(camera, x, z, reducedMotion);
+        if (reducedMotion) {
+            cameraFocus.advance(camera, 0);
             correctHeight();
         }
     }
@@ -563,12 +556,8 @@ class WorldControls {
         if (!std::isfinite(dt) || dt <= 0)
             return;
         dt = std::min(dt, .1f);
-        if (traveling) {
-            travelAge = std::min(wild::render::focusDuration, travelAge + dt);
-            wild::render::focusCamera(camera, travelX, travelZ, travelDestX, travelDestZ, travelAge);
-            if (travelAge >= wild::render::focusDuration)
-                traveling = false;
-        }
+        if (cameraFocus.moving())
+            cameraFocus.advance(camera, dt);
         float step = dt * camera.distance * .55f;
         pan((arrows[0] - arrows[1]) * step / .0017f / camera.distance,
             (arrows[3] - arrows[2]) * step / .0017f / camera.distance);

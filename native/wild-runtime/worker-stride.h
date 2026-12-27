@@ -120,6 +120,37 @@ inline bool prepare(std::string_view model, const ActorPackage &asset, ActorUplo
     slice.data = reinterpret_cast<const uint8_t *>(scratch.data());
     return true;
 }
+// Four supports per 2.875 s skip. Let the body catch up as the planted
+// boot rolls back, then ease it back over the next support. Translate the
+// crate and its contents with the hands. Leave the packed rest rows alone.
+inline bool transfer(const ActorPackage &asset, std::vector<float> &walk, std::vector<float> &carry) {
+    constexpr unsigned frames = 88, body = 28, loaded = 37;
+    if (walk.size() != frames * 5 * body * 16 || carry.size() != frames * loaded * 16) return false;
+    const auto find = [&](std::string_view name) {
+        return std::find_if(asset.clips.begin(), asset.clips.end(), [&](const auto &c){ return c.name == name; });
+    };
+    const auto w = find("Walk_Skip"), c = find("Carry_Crate");
+    if (w == asset.clips.end() || c == asset.clips.end() || !w->loop || !c->loop ||
+        w->duration != 2.875 || c->duration != w->duration || w->times.size() != frames ||
+        c->times != w->times || w->bones.size() != body || w->bones != c->bones ||
+        w->bones[20] != "mixamorigLeftFoot" || w->bones[25] != "mixamorigRightFoot" ||
+        !(std::abs(w->times.back() - w->duration) < .00001)) return false;
+    for (unsigned k = 0; k < frames - 1; ++k)
+        if (!(std::abs(w->times[k] - double(k)/30) < .00001)) return false;
+    for (unsigned k = 0; k < frames; ++k) {
+        const double a = k == frames-1 ? 0. : w->times[k] * (8. * 3.141592653589793 / 2.875);
+        // Fit the roll and return to the sole motion at .72 m per clip
+        // second. Limit travel under load to keep the crate steady.
+        const double s = std::sin(a), c = std::cos(a);
+        const float dz = float(.006*s + .013*c - .004*s*c - .008*(c*c - s*s));
+        for (unsigned l = 0; l < 4; ++l)
+            for (unsigned j = 0; j < body; ++j)
+                walk[((l * frames + k) * body + j) * 16 + 14] += dz * (1.f - .25f*l);
+        for (unsigned j = 0; j < loaded; ++j)
+            carry[(k * loaded + j) * 16 + 14] += .5f * dz;
+    }
+    return true;
+}
 // The lifted heels fold through the older woman's skirt. Ease the knee
 // during flight only. The weaker recovery layers already clear the hem.
 // Reuse the writable Run copy after the last layer has been prepared.

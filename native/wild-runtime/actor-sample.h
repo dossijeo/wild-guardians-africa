@@ -69,6 +69,7 @@ struct Sample {
     Uint32 lowerA = 0, lowerB = 0, upperA = 0, upperB = 0;
     float fraction = 0, layer = 0;
     bool person = false;
+    float stanceLift = .025f;
     const ActorMesh *hand = nullptr;
     Uint32 shift = 0;
     bool packedHoe = false;
@@ -161,6 +162,24 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     }
     out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
            poses.offset(*clip, hi, Uint32(b)), rows.mix, layer - float(lo), person};
+    // The scene already places the root 25 mm above the terrain. Retain the
+    // extra clearance only while the hands or a downed body need that height.
+    if (person && prepared && prepared->stepReady && !live && !entity.sampleId && entity.scale == 1.f) {
+        const float t = float(time), left = float(clip->duration - time);
+        const auto ease = Poses::ease;
+        float hold = 0;
+        if (clip->name == "Fall") hold = ease(t / .18f);
+        else if (clip->name == "Worker_GetUp") hold = ease(left / .24f);
+        else if (clip->name == "Water") hold = ease(std::min(t, left) / .16f);
+        else if (clip->name == "Dig" || (fieldPlant && entity.load.furrow)) {
+            // SeedBed::project converts the first .60 s into .40 s of Dig.
+            if (entity.load.furrow)
+                hold = wild::acting::SeedBed::alignment(clip->name == "Dig" ? 1.5f*t : t);
+            else
+                hold = ease(std::min(t, left) / .15f);
+        }
+        out.stanceLift = .025f * hold;
+    }
     out.skeletonOnly = rows.skeletonOnly;
     if (poses.handMesh < asset.meshes.size()) {
         out.hand = &asset.meshes[poses.handMesh];
@@ -199,7 +218,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     Pose pose{};
     std::copy(mesh.bind.begin(), mesh.bind.end(), pose.bind);
     pose.placement[0] = entity.x;
-    pose.placement[1] = entity.y + (s.person ? .025f : 0.f);
+    pose.placement[1] = entity.y + (s.person ? (portrait ? .025f : s.stanceLift) : 0.f);
     pose.placement[2] = entity.z;
     pose.placement[3] = entity.scale;
     const float attention = std::clamp(std::abs(entity.glance) * 3.f + std::abs(entity.lift) * 5.f, 0.f, 1.f),
