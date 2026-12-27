@@ -36,7 +36,7 @@ struct WorldActor {
     bool castActing = false; // Confirmed summoned Guardian, independent of the speaking guide.
     // Presentation only. Never feed into work clocks, movement or ownership.
     struct LoadCue {
-        bool pickup = false, carry = false;
+        bool pickup = false, carry = false, field = false;
         float planted = 0, rise = 1;
         float release = 0, lastPhase = 0;
     } load{};

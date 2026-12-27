@@ -6,12 +6,16 @@
 #include "older-rest.h"
 #include "worker-load.h"
 #include "worker-stride.h"
+#include "worker-tools.h"
 #include "older-lids.h"
 
 namespace wild::actors {
 // Scratch owns the corrected slices until the upload has consumed them.
 struct Preparation {
     std::vector<float> restPalette, waterPalette, lidDeltas, idlePalette, gripPalette, stridePalette, freeHandPalette;
+    // The source borrows the adjusted vertices and matrices until upload completes.
+    wild::acting::watering::Binding fingers;
+    std::vector<float> toolPalette;
     wild::acting::CratePoses poses;
     wild::acting::LashChart lashes;
     std::vector<uint8_t> earUV, bootWeights;
@@ -37,6 +41,8 @@ struct Preparation {
         if (model == "olderMale" || model == "olderFemale" || model == "youngMale" || model == "youngFemale")
             wild::acting::closeWorkerIdle(data, source, idlePalette);
 
+        if (wild::acting::waterElbow(model, data, source, toolPalette, fingers))
+            poses.canMesh = fingers.index;
         wild::acting::stride::prepare(model, data, source, stridePalette);
         wild::acting::grip::freeHands(model, data, source, freeHandPalette);
         if (wild::acting::grip::prepare(model, data, source, gripPalette))

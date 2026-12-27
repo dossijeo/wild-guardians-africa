@@ -9,6 +9,7 @@
 #include "worker-stride.h"
 #include "older-rest.h"
 #include "worker-step.h"
+#include "worker-tools.h"
 #include "actor-sample.h"
 #include "older-lids.h"
 #include <chrono>
@@ -333,6 +334,31 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
         }
     }
 }
+static void canTest(const ActorPackage &data, const ActorUpload &source, const CratePoses &poses,
+                    const std::vector<float> &rows, const std::string &) {
+    check(poses.canReady,"Water preparation missing");
+    const auto &walk=data.clips[poses.stepIndex[1]];
+    auto row=[&](unsigned frame) {
+        const auto offset=poses.canOffset(frame)-walk.baseFloat4;
+        check((offset+112)*4<=rows.size(),"Can pose escaped palette");
+        return rows.data()+4*offset;
+    };
+    for(size_t i=0;i<data.clips.size();++i) {
+        const auto *clip=source.matrices.slices[i].data;
+        if(data.clips[i].name=="Plant") {
+            check(!std::memcmp(row(96),clip+96*28*64,28*64),"Reach start popped");
+            for(unsigned k=96;k<=114;k++) {
+                check(!std::memcmp(row(k)+18*16,clip+(28*k+18)*64,10*64),"Reach moved feet");
+                if(k==96)continue;
+                const auto *a=row(k-1)+15*16, *b=row(k)+15*16;
+                auto mid=[&](unsigned off){return (grip::col(a+off)+grip::col(b+off))*.5f;};
+                check(grip::dot(mid(0),grip::cross(mid(4),mid(8)))>.94f,"Forearm collapsed");
+            }
+        }
+        if(data.clips[i].name=="Water")
+            for(int j:{9,14})check(!std::memcmp(row(114)+j*16,clip+j*64,4*64),"Can handoff popped");
+    }
+}
 static void loadTest(const ActorPackage &data, ActorUpload &source, const std::string &model) {
     auto original = source.matrices.slices;
     auto bytes = source.matrices.bytes;
@@ -340,6 +366,7 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     std::vector<float> rows;
     check(poses.build(model, data, source, rows), "Worker load poses missing");
     stepTest(data, poses);
+    canTest(data, source, poses, rows, model);
     check(bytes == source.matrices.bytes, "Load palette grew");
     for (size_t i = 0; i < data.clips.size(); ++i) {
         auto &clip = data.clips[i];
@@ -508,6 +535,60 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                         check(grip::dot(d, d) < 1e-10f && std::abs(arm.target.x) > .237f, "Wrist off rail");
                     }
                 }
+        }
+    }
+    std::vector<float> leftWater, rightWater;
+    if (model=="olderMale" || model=="olderFemale")
+        check(olderRest(data,source,leftWater,true,model=="olderFemale"),"Missing left arm");
+    const auto withLeft=source.matrices.slices;
+    auto vertices = source.vertices.slices;
+    watering::Binding fingers;
+    check(waterElbow(model,data,source,rightWater,fingers),"Missing water grip");
+    const auto &raw = vertices.at(fingers.index);
+    check(raw.length == fingers.bytes.size(), "Hand mesh grew");
+    size_t curled = 0;
+    for (size_t j=0; j<raw.length; j+=60) {
+        const auto *a = raw.data+j, *b = fingers.bytes.data()+j;
+        check(!std::memcmp(a,b,32) && !std::memcmp(a+56,b+56,4), "Water modified geometry");
+        float diff[28]{};
+        for (int k=0;k<4;k++) {
+            uint16_t x,y;
+            float u,v;
+            std::memcpy(&x,a+32+2*k,2);
+            std::memcpy(&y,b+32+2*k,2);
+            std::memcpy(&u,a+40+4*k,4);
+            std::memcpy(&v,b+40+4*k,4);
+            unsigned normal=y&1023u, alt=y>>10;
+            check(x<28 && normal<28 && alt<28 && v>=0, "Invalid joint");
+            if (normal!=alt) {
+                check((normal==16 || normal==17) && (alt==16 || alt==17), "Changed unrelated joint");
+                if (alt==17 && v>.5f) ++curled;
+            }
+            diff[x]+=u;
+            diff[normal]-=v;
+        }
+        for (float v : diff) check(std::abs(v)<1e-6f, "Grip leaked into ordinary clips");
+    }
+    check(curled>20, "No fingers on handle");
+    source.vertices.slices = vertices;
+    for(size_t i=0;i<data.clips.size();++i) {
+        if(data.clips[i].name!="Water")continue;
+        for(unsigned k=0;k<104;k++){
+            const auto *a=withLeft[i].data+k*34*64;
+            const auto *b=source.matrices.slices[i].data+k*34*64;
+            check(!std::memcmp(a,b,14*64) && !std::memcmp(a+18*64,b+18*64,16*64),
+                  "Water changed tool or body");
+            float joint[64];
+            std::memcpy(joint,b+14*64,sizeof joint);
+            const auto &fit=*std::find_if(std::begin(grip::fits),std::end(grip::fits),
+                                          [&](const auto &v){return v.model==model;});
+            const auto &r=fit.right;
+            const auto seam=grip::point(joint+16,r.wrist)-grip::point(joint+32,r.wrist);
+            check(grip::dot(seam,seam)<1.e-8f,"Water wrist split");
+            check(grip::point(joint,r.elbow).y < grip::point(joint,r.shoulder).y,"Inverted water elbow");
+            float trace=0;
+            for(int col:{0,4,8})trace+=grip::dot(grip::col(joint+32+col),grip::col(joint+48+col));
+            check(trace<1.6f && trace>-.3f,"Open or reversed water grip");
         }
     }
     loadTest(data, source, model);

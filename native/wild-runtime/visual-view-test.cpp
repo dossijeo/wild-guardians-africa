@@ -439,6 +439,34 @@ int main() {
         row[2]="idle";
         partialStep(41.75,0,.01f);
         check(step().from==Step::none,"Reduced motion kept step");
+        row[2]="plant";
+        partialStep(42.,1.12,1);
+        check(!world.actors()[0].load.field && !world.actors()[0].gazeY,"Reduced work gesture");
+        prefs.reduced=false;
+        controls.open(frame,game,prefs);
+        for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            row[1]=model;
+            row[2]="plant";
+            const auto &p=world.actors();
+            const auto now=43.+double(seq);
+            partialStep(now,1.12,1);
+            check(p[0].load.field && p[0].gazeY<-.2f && !p[0].mouth,"Seed focus");
+            partialStep(now+.05,3.54,1);
+            check(p[0].gazeX<-.2f && p[0].time==3.54f,"Can anticipation");
+            row[2]="water";
+            partialStep(now+.1,.57,1);
+            check(p[0].gazeX<-.15f && p[0].gazeY<-.18f && !p[0].mouth,"Lost pour");
+            row[2]="Dig";
+            partialStep(now+.15,1.0,1);
+            const auto wind=p[0].mouth;
+            partialStep(now+.20,1.57,1);
+            check(p[0].mouth>wind+.06f && p[0].gazeY<-.2f,"Hoe contact");
+            partialStep(now+.25,2.2,1);
+            check(!p[0].mouth && !p[0].gazeY,"Hoe did not settle");
+            row[2]="harvest";
+            partialStep(now+.30,1.58,1);
+            check(p[0].mouth>.1f && p[0].smile<-.12f,"Missing harvest pull");
+        }
         world.shutdown();
         SDL_Quit();
         std::cout << "PASS: skipped, duplicate and session views without effects\n";

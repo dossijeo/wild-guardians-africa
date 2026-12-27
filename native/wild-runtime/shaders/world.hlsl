@@ -196,23 +196,27 @@ ActorOut actorVS(ActorIn v, uint vertex:SV_VertexID){
     }
  }
  float4x4 local;
- if(actorOffsets.z!=0){
+ float4 position=float4(v.p,1), normal=float4(v.n,0);
+ if(actorOffsets.z==1u){
   local=actorSample(actorOffsets.w);
  }else{
+  // Ordinary rig in bits 0..9, alternate finger weights in 10..15.
+  uint4 joints=(v.joints>>actorOffsets.z)&1023u;
   float4x4 skin=(float4x4)0;
   [unroll] for(uint j=0;j<4;j++){
-   skin+=actorSample(v.joints[j])*v.weights[j];
+   skin+=actorSample(joints[j])*v.weights[j];
   }
-  // El shader emite directamente a la raíz del actor: la matriz de nodo y
-  // su inversa canónica de Three se cancelan, queda skin * bind.
-  local=mul(skin,actorBind);
+  // Apply bind to the two vectors instead of multiplying two matrices per vertex.
+  local=skin;
+  position=mul(actorBind,position);
+  normal=mul(actorBind,normal);
  }
- float3 p=mul(local,float4(v.p,1)).xyz*actorPlacement.w;
- float3 n=mul((float3x3)local,v.n);
+ float3 p=mul(local,position).xyz*actorPlacement.w;
+ float3 n=mul(local,normal).xyz;
  if(actorOffsets2.z!=0 || actorOffsets2.w!=0){
     float4 mask=0,body=0;
     [unroll] for(uint k=0;k<4;k++){
-        uint id=v.joints[k];
+        uint id=v.joints[k]&1023u;
         uint bit=1u<<(id&31u);
         body[k]=(upperBody&bit)!=0 ? 1 : ((lowerSpine&bit)!=0 ? .45 : 0);
         mask[k]=id==lookJoints.x ? .45 : ((id==lookJoints.y || id==lookJoints.z || id==lookJoints.w) ? 1 : 0);

@@ -171,11 +171,61 @@ inline void acknowledge(WorldActor &p, Notice kind,float age) noexcept {
     }
 }
 
+inline bool fieldTask(const WorldActor &p) noexcept {
+    return worker(p) && (p.clip == "plant" || p.clip == "water" || p.clip == "harvest" || p.clip == "Dig");
+}
+
 inline float workEffort(const WorldActor &p) noexcept {
+    if (p.load.field) {
+        const float t=p.time;
+        // The blade tops out near 1.0, hits at 1.57 and settles at 1.67.
+        if (p.clip=="Dig")
+            return std::max(.43f*beat(t,.16f,.74f,.85f,1.21f),
+                            beat(t,1.19f,1.51f,1.59f,2.06f));
+        if (p.clip=="harvest") {
+            if (p.load.pickup) return beat(t,.65f,2.55f,3.04f,3.60f);
+            return std::max(beat(t,.76f,1.46f,1.59f,1.92f),
+                            .58f*beat(t,2.24f,2.65f,2.81f,3.33f));
+        }
+    }
     return .5f+.5f*std::sin(p.time*(3.f+2.f*p.energy())+(p.faceTraits&255)*.025f);
 }
 inline float effortSmile(const WorldActor &p,float effort) noexcept {
     return -(.29f-.14f*p.energy())*effort;
+}
+
+// Look follows the active hand before the confirmed village contact.
+// The eye and lip fields are already evaluated. Never trigger a new
+// eyelid or mouth vertex stream for sowing or watering.
+inline void followWork(WorldActor &p, float effort) noexcept {
+    if (!p.load.field) return;
+    const bool older=p.model=="olderMale" || p.model=="olderFemale";
+    const float t=p.time, focus=.31f+.22f*p.curiosity();
+    const float lead=.07f*(older?1.f:.55f)+.04f*p.energy();
+    const float look=t+lead;
+    if (p.clip=="plant") {
+        const float sow=beat(look,.34f,.98f,1.32f,2.02f);
+        const float smooth=beat(t,1.47f,1.92f,2.59f,3.14f);
+        const float reach=beat(t,3.14f,3.54f,3.59f,3.8f);
+        p.gazeY=-focus*(sow+.62f*smooth+.52f*reach);
+        p.gazeX=-.18f*sow+.09f*smooth-.24f*reach;
+        p.smile=.15f*beat(t,1.28f,1.71f,2.04f,2.47f)-.09f*reach;
+    } else if (p.clip=="water") {
+        const float tip=beat(look,.18f,.61f,.93f,1.37f);
+        const float stream=beat(t,.54f,1.24f,2.61f,3.13f);
+        const float level=beat(t,2.65f,2.99f,3.06f,3.38f);
+        p.gazeX=-.24f*tip-.10f*stream-.17f*level;
+        p.gazeY=-focus*(.78f*tip+.65f*stream+.46f*level);
+        p.smile=.15f*stream-.105f*tip-.08f*level;
+    } else if (p.clip=="Dig") {
+        const float aim=beat(look,.34f,1.13f,1.65f,2.13f);
+        p.gazeY=-focus*aim;
+        p.gazeX=-.075f*aim;
+    } else if (p.clip=="harvest") {
+        const float pull=p.load.pickup?effort:beat(look,.43f,1.15f,1.59f,2.36f);
+        p.gazeY=-focus*pull;
+        p.gazeX=p.load.pickup?0.f:-.16f*beat(look,.25f,.76f,.86f,1.38f);
+    }
 }
 
 // One responsive face per published contact. No IK, gaze targeting of the

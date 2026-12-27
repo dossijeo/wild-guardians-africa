@@ -148,6 +148,104 @@ static void profile(const fs::path &directory, const std::string &model) {
                   prepared.poses.rise + wild::acting::CratePoses::riseSteps *
                                             wild::acting::CratePoses::loaded,
           model + ": carry rise offsets");
+  // The hand's alternate joints are selected only for an actual watering
+  // pose or the late field-Plant reach. Do not select them for all meshes.
+  require(prepared.poses.canReady, model + ": watering preparation missing");
+  const auto *water = actorClip(asset, model, "Water");
+  const auto *plant = actorClip(asset, model, "Plant");
+  require(water && plant && plant->times.size() > 101 &&
+              water->attachments.size() == 6,
+          model + ": watering clip layout");
+  auto selectedHand = [&](const Sample &s, bool active) {
+    size_t selected = 0;
+    for (const auto &mesh : asset.meshes)
+      if (mesh.rigged) {
+        Pose p{};
+        Material m{};
+        require(uniforms(asset, actor, s, mesh, p, m, prepared.lashSkin,
+                         prepared.lashLids),
+                model + ": rigged watering mesh hidden");
+        require(p.offsets[2] == 0 || p.offsets[2] == 10,
+                model + ": invalid rigged index selection");
+        selected += p.offsets[2] == 10;
+      }
+    require(selected == (active ? 1u : 0u),
+            model + ": watering hand selection");
+  };
+  auto accessoryCount = [&](const Sample &s) {
+    size_t count = 0;
+    for (const auto &mesh : asset.meshes) {
+      if (mesh.rigged ||
+          std::find(water->attachments.begin(), water->attachments.end(),
+                    mesh.attachment) == water->attachments.end())
+        continue;
+      Pose p{};
+      Material m{};
+      if (uniforms(asset, actor, s, mesh, p, m, prepared.lashSkin,
+                   prepared.lashLids)) {
+        const auto at = std::find(water->attachments.begin(),
+                                  water->attachments.end(), mesh.attachment);
+        require(p.offsets[2] == 1 &&
+                    p.offsets[3] == water->bones.size() +
+                                        size_t(at - water->attachments.begin()),
+                model + ": watering accessory offset");
+        ++count;
+      }
+    }
+    return count;
+  };
+  actor.step = {};
+  actor.load = {};
+  actor.recoveryExit = 0;
+  actor.clip = "Water";
+  actor.time = 0;
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              sample.clip == water && sample.canGrip &&
+              sample.lowerA == water->baseFloat4 &&
+              sample.lowerB ==
+                  water->baseFloat4 +
+                      (water->bones.size() + water->attachments.size()) * 4,
+          model + ": watering pose/offset");
+  selectedHand(sample, true);
+  require(accessoryCount(sample) > 0, model + ": watering accessory absent");
+  actor.clip = "Plant";
+  actor.time = float((plant->times[100] + plant->times[101]) * .5);
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              !sample.canGrip &&
+              sample.lowerA == prepared.poses.offset(*plant, 0, 100),
+          model + ": ordinary planting changed");
+  selectedHand(sample, false);
+  require(accessoryCount(sample) == 0,
+          model + ": watering accessory during ordinary Plant");
+  actor.load.field = true;
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              sample.canGrip &&
+              sample.lowerA == prepared.poses.canOffset(100) &&
+              sample.lowerB == prepared.poses.canOffset(101),
+          model + ": field watering reach offsets");
+  selectedHand(sample, true);
+  require(accessoryCount(sample) == 0,
+          model + ": watering accessory prematurely visible during Plant");
+  actor.time = float(plant->duration);
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              sample.canGrip && sample.lowerB == prepared.poses.canOffset(114) &&
+              sample.fraction > .9999f,
+          model + ": field planting wrapped before watering");
+  actor.time = float((plant->times[94] + plant->times[95]) * .5);
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              !sample.canGrip &&
+              sample.lowerA == prepared.poses.offset(*plant, 0, 94),
+          model + ": early Plant reach started too soon");
+  selectedHand(sample, false);
+  actor.clip = "idle";
+  actor.time = 0;
+  actor.load = {};
+  require(wild::actors::sample(asset, actor, sample, &prepared.poses) &&
+              !sample.canGrip,
+          model + ": watering grip survived idle");
+  selectedHand(sample, false);
+  require(accessoryCount(sample) == 0,
+          model + ": watering accessory visible in idle");
   std::cout << model
             << ": 11 clips, Dig accessories, poses and expressions OK\n";
 }

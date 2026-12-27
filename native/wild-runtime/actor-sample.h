@@ -68,6 +68,7 @@ struct Sample {
     Uint32 lowerA = 0, lowerB = 0, upperA = 0, upperB = 0;
     float fraction = 0, layer = 0;
     bool person = false;
+    const ActorMesh *canGrip = nullptr;
 };
 inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &out,
                    const wild::acting::CratePoses *prepared = nullptr) {
@@ -81,7 +82,11 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         return false;
     const bool person = personModel(entity.model);
     double time = entity.clip == "idle" && !person ? 0. : double(entity.time);
-    time = clip->loop ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+    // The last field Plant sample leads into Water. Float rounding near the
+    // action boundary must not wrap it back to the first planting pose.
+    const bool fieldPlant = prepared && prepared->canReady && entity.load.field &&
+                            !entity.recoveryExit && !live && clip->name == "Plant";
+    time = clip->loop && !fieldPlant ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
     if (clip->name == "Idle" && entity.recoveryExit > 0) {
         const double x = entity.recoveryExit;
         time *= 1 - x * x * (3 - 2 * x);
@@ -108,6 +113,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const auto &poses = prepared ? *prepared : plain;
     Poses::Sample rows{poses.offset(*clip, lo, Uint32(a)), poses.offset(*clip, lo, Uint32(b)),
                        float(std::clamp((time - clip->times[a]) / span, 0., 1.))};
+    const bool reachCan = fieldPlant && a >= Poses::canStart;
     if (poses.rest && person && !live && !entity.recoveryExit) {
         const auto &cue = entity.step;
         if (unsigned(cue.from) > unsigned(WorldActor::Step::box))
@@ -116,11 +122,15 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
                         entity.load.planted, entity.load.release, entity.load.lastPhase})
             if (!std::isfinite(v)) return false;
         rows = poses.select(entity, rows);
+        if (reachCan)
+            rows = {poses.canOffset(Uint32(a)), poses.canOffset(Uint32(b)), rows.mix};
         if (cue.from != WorldActor::Step::none)
             rows = wild::acting::stepSample(entity, asset, *clip, poses, rows);
     }
     out = {&asset, &entity, clip, rows.a, rows.b, poses.offset(*clip, hi, Uint32(a)),
            poses.offset(*clip, hi, Uint32(b)), rows.mix, layer - float(lo), person};
+    if (poses.canMesh < asset.meshes.size() && (reachCan || (!live && clip->name == "Water")))
+        out.canGrip = &asset.meshes[poses.canMesh];
     return true;
 }
 // The sample borrows both inputs. Live palettes use the same material and bind transform.
@@ -177,7 +187,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     pose.timing[2] = s.layer;
     pose.offsets[0] = s.lowerA;
     pose.offsets[1] = s.lowerB;
-    pose.offsets[2] = mesh.rigged ? 0 : 1;
+    pose.offsets[2] = !mesh.rigged ? 1u : (&mesh == s.canGrip ? 10u : 0u);
     pose.offsets[3] = attachment;
     const float spanY = asset.eyeY - asset.mouthY;
     if (s.person && mesh.rigged && entity.faceTraits && asset.mouthY > 0 && spanY > .09f && spanY < .3f) {

@@ -187,11 +187,17 @@ struct ActorView {
             // publications only, never two worker messages waiting for a frame.
             const double span = elapsed - this->elapsed;
             const auto hud = state.find("hud");
-            if (previousDrawn && span >= 0 && span <= .25 && sessionId == session &&
-                !state.value("hiring", false) && !state.value("reducedMotion", false) &&
+            if (!state.value("hiring", false) && !state.value("reducedMotion", false) &&
                 hud != state.end() && hud->is_object() && !hud->value("raid", true)) {
-                for (auto &row : next)
-                    acting::projectWorkerTransition(row, actors, float(span));
+                const bool bridge = previousDrawn && span >= 0 && span <= .25 && sessionId == session;
+                for (auto &row : next) {
+                    if (bridge)
+                        acting::projectWorkerTransition(row, actors, float(span));
+                    if ((gesture == state.end() || gesture->is_null()) && acting::fieldTask(row)) {
+                        row.load.field = true;
+                        acting::followWork(row, acting::workEffort(row));
+                    }
+                }
             }
             effects.swap(nextEffects);
             actors.swap(next);

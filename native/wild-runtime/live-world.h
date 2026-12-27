@@ -500,8 +500,13 @@ class LiveWorld {
                 if (h.speed < 5 && actor.id.rfind("worker-",0) == 0 && actor.bones.empty() &&
                     actor.clip != "fall" && actor.clip != "getup" && actor.recoveryExit == 0)
                     actor.blink = blinkAt(actor.faceTraits,elapsed);
+                if (controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gap>=0 && gap<=.25f)
+                    wild::acting::projectWorkerTransition(actor,before,workerSpan);
                 if (actor.faceTraits && h.speed < 5 && actor.recoveryExit == 0) {
+                    actor.load.field = controls.allowsActing() && !h.raid && !h.hiring && gesture.is_null() &&
+                        wild::acting::fieldTask(actor);
                     const float effort = wild::acting::workEffort(actor);
+                    wild::acting::followWork(actor,effort);
                     if (h.raid && actor.clip == "run") {
                         actor.mouth = .36f+.20f*effort;
                         actor.smile = -.55f;
@@ -543,8 +548,6 @@ class LiveWorld {
                     }
                     if (actor.id == observer) observerIndex = after.size();
                 }
-                if (controls.allowsActing() && !h.raid && h.speed<5 && !h.hiring && gap>=0 && gap<=.25f)
-                    wild::acting::projectWorkerTransition(actor,before,workerSpan);
                 after.push_back(std::move(actor));
             }
         }

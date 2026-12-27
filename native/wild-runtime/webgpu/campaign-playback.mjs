@@ -66,7 +66,10 @@ export function campaignPlayback(module, send, publish, onError, player) {
       update(state);
       if (applied < seconds && !blocked) {
         if (ack.inputStopReason !== 'loop-residue' || !applied || seconds - applied > 1e-9)
-          throw Error('Unexplained partial advance');
+          throw Error('Unexplained partial advance '+JSON.stringify({
+            requestId,seconds,ack,remaining:seconds-applied,day:state.day,
+            elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note
+          }));
         module._wildClockResume(clock);
       }
       schedule();

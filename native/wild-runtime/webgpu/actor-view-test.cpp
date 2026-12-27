@@ -58,7 +58,11 @@ int main(int argc, char **argv) {
             frame["hud"]["raid"] = false;
             update("harvest", .1);
             check(update("harvest", .37).load.pickup, "missed crate cadence");
+            check(update("plant", 3.64, false).load.field, "missed late planting on first frame");
+            check(update("water", .72).gazeY < 0, "eyes did not follow watering");
             frame["hiring"] = true;
+            check(!update("plant", 3.64).load.field, "hiring kept planting reach");
+            update("harvest", .37);
             check(!update("harvest", .64).load.pickup, "hiring kept pickup");
         }
         J state = {

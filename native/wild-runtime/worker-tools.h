@@ -1,0 +1,221 @@
+#pragma once
+#include "worker-grip.h"
+namespace wild::acting {
+namespace watering {
+using namespace grip;
+struct Hold {
+  V direction, wrist, pole;
+  float pitch, yaw, roll, hinge, curl;
+};
+// Bind positions measured in the handle frame. Same order as grip::fits.
+inline constexpr Hold holds[] = {
+    {{0.05563f, 0.58914f, 0.80611f},
+     {-0.04208f, 0.21162f, -0.09071f},
+     {-1.95442f, -1.00000f, -0.79226f},
+     0.20819f,
+     0.14391f,
+     -1.21783f,
+     0.07526f,
+     1.52772f},
+    {{-0.17363f, 0.50629f, 0.84470f},
+     {-0.02518f, 0.21822f, -0.09950f},
+     {-1.19784f, -1.00000f, -0.59369f},
+     0.19477f,
+     0.03459f,
+     -1.08286f,
+     0.08982f,
+     1.83432f},
+    {{-0.45904f, 0.11948f, 0.88035f},
+     {0.02328f, 0.25215f, -0.10019f},
+     {-2.67361f, -1.00000f, -1.43214f},
+     0.57746f,
+     0.53464f,
+     -1.19917f,
+     0.09099f,
+     1.94822f},
+    {{-0.06508f, 0.16472f, 0.98419f},
+     {-0.03065f, 0.24477f, -0.09526f},
+     {-0.67330f, -1.00000f, -1.87437f},
+     0.61391f,
+     0.15823f,
+     -1.04929f,
+     0.08482f,
+     1.46433f},
+};
+static_assert(std::size(holds) == std::size(fits));
+inline V unit(V v) { return v * (1.f / std::sqrt(dot(v, v))); }
+inline V local(const float *h, V v) {
+  return {dot(v, col(h)), dot(v, col(h + 4)), dot(v, col(h + 8))};
+}
+inline bool pour(float *row, const float *rest, const Arm &arm, const Hold &g) {
+  // Tilt around the top of the handle, then solve the two arm segments
+  // back from the wrist. The six can matrices are never rewritten.
+  auto upper = row + 14 * 16, lower = upper + 16, hand = lower + 16,
+       fingers = hand + 16, h = row + 33 * 16;
+  V s = point(upper, arm.shoulder), e = point(upper, arm.elbow),
+    f = point(lower, arm.elbow);
+  V a = e - s, b = point(lower, arm.wrist) - f;
+  const V pivot{0, .233f, -.016f};
+  const float t = h[6] / .647f;
+  float frame[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+  twist(frame, pivot, {1, 0, 0}, -g.pitch * t);
+  twist(frame, pivot, {0, 1, 0}, g.yaw * t);
+  V w = point(h, point(frame, g.wrist));
+  V delta = w - s + e - f;
+  float length = std::sqrt(dot(delta, delta));
+  if (!(length > .01f))
+    return false;
+  V n = delta * (1 / length);
+  float along = (dot(a, a) - dot(b, b) + dot(delta, delta)) / (2 * length);
+  float radius = dot(a, a) - along * along;
+  if (!(radius >= -.0008f))
+    return false;
+  V radial = g.pole - n * dot(n, g.pole);
+  if (!(dot(radial, radial) > 1.e-6f))
+    return false;
+  V u = n * along + unit(radial) * std::sqrt(std::max(0.f, radius));
+  V d = unit(g.direction), x = unit(cross({0, 1, 0}, d)), z = cross(d, x);
+  const auto world = [&](V v) { return axis(h, axis(frame, v)); };
+  std::memcpy(hand, rest + 16 * 16, 64);
+  transform(hand, point(hand, arm.wrist), w, [&](V v) {
+    V q = local(rest + 33 * 16, v);
+    return world(x * q.x - d * q.y + z * q.z);
+  });
+  twist(hand, w, world(d), g.roll);
+  // Water originally applies the palm transform to both joints.
+  // Reuse the terminal joint to flex around the knuckle line.
+  std::memcpy(fingers, hand, 64);
+  auto relative = [&](V v) {
+    return axis(hand, local(rest + 16 * 16, axis(rest + 33 * 16, v)));
+  };
+  const V knuckle = relative({0, 0, 1});
+  if (!(dot(knuckle, knuckle) > .95f))
+    return false;
+  twist(fingers, w + relative({0, -g.hinge, 0}), knuckle, g.curl);
+  std::memcpy(lower, hand, 64);
+  if (!swing(lower, w, w, axis(hand, arm.wrist - arm.elbow), delta - u))
+    return false;
+  std::memcpy(upper, lower, 64);
+  return swing(upper, point(lower, arm.shoulder), s,
+               axis(lower, arm.elbow - arm.shoulder), u);
+}
+// The ordinary rig stays in the low ten bits. Only the hand mesh selects
+// the alternate joints in the upper six bits during the watering gesture.
+struct Binding {
+  std::vector<uint8_t> bytes;
+  size_t index = SIZE_MAX;
+  bool prepare(const ActorPackage &asset, ActorUpload &source,
+               const float *rest, const Arm &arm, const Hold &g) {
+    for (size_t i = 0;
+         i < asset.meshes.size() && i < source.vertices.slices.size(); ++i) {
+      const auto &mesh = asset.meshes[i];
+      if (!mesh.rigged || mesh.vertices < 10000)
+        continue;
+      auto &slice = source.vertices.slices[i];
+      if (!slice.data || slice.length != 60ull * mesh.vertices)
+        return false;
+      bytes.assign(slice.data, slice.data + slice.length);
+      size_t closed = 0;
+      for (size_t k = 0; k < bytes.size(); k += 60) {
+        auto p = bytes.data() + k;
+        uint16_t ids[4];
+        std::memcpy(ids, p + 32, 8);
+        bool active = false;
+        for (auto &id : ids) {
+          if (id >= 28)
+            return false;
+          active |= id == 16 || id == 17;
+          id |= uint16_t(id << 10);
+        }
+        if (active) {
+          V v;
+          std::memcpy(&v, p, 12);
+          V q = local(
+              rest + 33 * 16,
+              axis(rest + 16 * 16, point(mesh.bind.data(), v) - arm.wrist));
+          float mix = std::clamp((-g.hinge - q.y + .026f) / .052f, 0.f, 1.f);
+          mix = mix * mix * (3 - 2 * mix);
+          // Taper into the thumb web, leaving the opposing thumb on the palm.
+          float web = std::clamp((q.z + .65f * q.y + .047f) / .041f, 0.f, 1.f);
+          mix *= 1 - web * web * (3 - 2 * web);
+          float weights[4];
+          std::memcpy(weights, p + 40, 16);
+          // Split only into an unused lane. Both halves keep the
+          // same ordinary joint, so other clips keep their weights.
+          bool split[4]{};
+          for (int lane = 0; lane < 4; lane++) {
+            if (split[lane])
+              continue;
+            unsigned bone = ids[lane] & 1023;
+            if ((bone != 16 && bone != 17) || !weights[lane])
+              continue;
+            ids[lane] = uint16_t(bone | ((mix > .5f ? 17 : 16) << 10));
+            if (mix > .95f)
+              ++closed;
+            if (mix <= 0 || mix >= 1)
+              continue;
+            for (int free = 0; free < 4; free++)
+              if (weights[free] == 0) {
+                ids[lane] = uint16_t(bone | (16 << 10));
+                ids[free] = uint16_t(bone | (17 << 10));
+                split[free] = true;
+                weights[free] = weights[lane] * mix;
+                weights[lane] -= weights[free];
+                break;
+              }
+          }
+          std::memcpy(p + 40, weights, 16);
+        }
+        std::memcpy(p + 32, ids, 8);
+      }
+      if (closed < 20)
+        continue;
+      index = i;
+      slice.data = bytes.data();
+      return true;
+    }
+    return false;
+  }
+};
+} // namespace watering
+inline bool waterElbow(std::string_view model, const ActorPackage &asset,
+                       ActorUpload &source, std::vector<float> &storage,
+                       watering::Binding &binding) {
+  using namespace grip;
+  const auto fit =
+      std::find_if(std::begin(fits), std::end(fits),
+                   [&](const auto &f) { return f.model == model; });
+  if (fit == std::end(fits))
+    return false;
+  const auto &arm = fit->right;
+  for (size_t i = 0;
+       i < asset.clips.size() && i < source.matrices.slices.size(); i++) {
+    const auto &clip = asset.clips[i];
+    if (clip.name != "Water")
+      continue;
+    auto &slice = source.matrices.slices[i];
+    constexpr unsigned stride = 34 * 16;
+    if (clip.frames != 104 || clip.layers != 1 || clip.bones.size() != 28 ||
+        clip.attachments.size() != 6 || clip.bones[14] != "mixamorigRightArm" ||
+        clip.bones[15] != "mixamorigRightForeArm" ||
+        clip.bones[16] != "mixamorigRightHand" ||
+        clip.bones[17] != "mixamorigRightHandMiddle4" ||
+        clip.attachments[2] != "Can_Nozzle_geometry_3" || !slice.data ||
+        slice.length != 104 * stride * 4 || !storage.empty())
+      return false;
+    storage.resize(104 * stride);
+    std::memcpy(storage.data(), slice.data, slice.length);
+    const auto &hold = watering::holds[fit - std::begin(fits)];
+    std::array<float, stride> rest;
+    std::memcpy(rest.data(), slice.data, sizeof rest);
+    for (unsigned k = 0; k < 104; ++k)
+      if (!watering::pour(storage.data() + k * stride, rest.data(), arm, hold))
+        return false;
+    if (!binding.prepare(asset, source, rest.data(), arm, hold))
+      return false;
+    slice.data = reinterpret_cast<const uint8_t *>(storage.data());
+    return true;
+  }
+  return false;
+}
+} // namespace wild::acting

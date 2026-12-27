@@ -12,7 +12,9 @@ struct CratePoses {
     static constexpr unsigned skeleton = 28 * 4, loaded = 37 * 4, reachSteps = 24, riseSteps = 8,
                               releaseSteps = 12;
     static constexpr unsigned capacity = 87 * skeleton;
-    static_assert((reachSteps + 1) * skeleton + (riseSteps + 1) * loaded + (releaseSteps + 3) * skeleton <=
+    static constexpr unsigned canSteps = 18, plantFrames = 115, canStart = plantFrames - 1 - canSteps;
+    static_assert((reachSteps + 1) * skeleton + (riseSteps + 1) * loaded +
+                      (releaseSteps + 4 + canSteps) * skeleton <=
                   capacity);
     unsigned rest = 0, reach = 0, rise = 0, carryBase = 0;
     // Validate the five compatible clips once, before the upload.
@@ -20,6 +22,93 @@ struct CratePoses {
     std::array<unsigned, 5> stepIndex{};
     unsigned passingOffset(bool leftFree) const noexcept {
         return rise + (riseSteps + 1) * loaded + (releaseSteps + 1 + unsigned(leftFree)) * skeleton;
+    }
+    size_t canMesh = SIZE_MAX;
+    bool canReady = false;
+    unsigned canOffset(unsigned frame) const noexcept {
+        return passingOffset(true) + (1 + frame - canStart) * skeleton;
+    }
+    // A straight matrix blend collapses the older man's forearm near the
+    // half turn. Swing the elbow-to-wrist vector first, then roll about it.
+    static bool turnSleeve(float *m, const float *end, const grip::Arm &arm, grip::V elbow, float weight,
+                           float &last) {
+        using namespace grip;
+        const V axisBind = arm.wrist - arm.elbow;
+        const V a = axis(m, axisBind), b = axis(end, axisBind);
+        V toward = a * (1 - weight) + b * weight;
+        toward.z += .06f * weight * (1 - weight);
+        const V origin = point(m, arm.elbow);
+        float final[16];
+        std::memcpy(final, m, 64);
+        if (!swing(final, origin, origin, a, b) || !swing(m, origin, elbow, a, toward))
+            return false;
+        const V n = b * (1.f / std::sqrt(dot(b, b)));
+        auto radial = [&](const float *p) { return col(p) - n * dot(col(p), n); };
+        const V x = radial(final), y = radial(end);
+        if (!(dot(x, x) > .001f && dot(y, y) > .001f))
+            return false;
+        float angle = std::atan2(dot(n, cross(x, y)), dot(x, y));
+        angle = last + std::remainder(angle - last, 6.283185307f);
+        last = angle;
+        twist(m, elbow, toward, angle * weight);
+        return true;
+    }
+    static bool prepareCan(float *out, const uint8_t *plant, const uint8_t *water, const grip::Fit &fit) {
+        using namespace grip;
+        std::array<float, skeleton * 4> end{};
+        std::memcpy(end.data(), water, sizeof end);
+        float roll = 0;
+        for (unsigned k = 0; k <= canSteps; k++) {
+            float *row = out + k * skeleton * 4;
+            std::memcpy(row, plant + (canStart + k) * skeleton * 16, skeleton * 16);
+            if (!k)
+                continue;
+            for (unsigned side = 0; side < 2; side++) {
+                const auto &arm = side ? fit.right : fit.left;
+                const auto off = (side ? 14 : 9) * 16;
+                auto m = row + off;
+                const auto target = end.data() + off;
+                if (k == canSteps) {
+                    std::memcpy(m, target, 4 * 64);
+                    continue;
+                }
+                const float t = ease(float(k) / canSteps);
+                const V oldElbow = point(m, arm.elbow), oldWrist = point(m + 16, arm.wrist);
+                const V naturalElbow = oldElbow * (1 - t) + point(target, arm.elbow) * t;
+                const V naturalWrist = oldWrist * (1 - t) + point(target + 16, arm.wrist) * t;
+                const V seam = point(m + 16, arm.elbow) * (1 - t) + point(target + 16, arm.elbow) * t;
+                if (!join(m, m, target, arm.shoulder, t))
+                    return false;
+                const auto elbow = seam + (point(m, arm.elbow) - naturalElbow);
+                if (side) {
+                    if (!turnSleeve(m + 16, target + 16, arm, elbow, t, roll))
+                        return false;
+                } else {
+                    if (!join(m + 16, m + 16, target + 16, arm.elbow, t))
+                        return false;
+                    transform(m + 16, seam, elbow, [](V v) { return v; });
+                }
+                const auto wrist = point(m + 16, arm.wrist);
+                for (int j : {32, 48}) {
+                    if (side && j == 48) {
+                        // Close only in the final six samples. Express the final
+                        // finger pose relative to the moving palm during the reach.
+                        float bent[16];
+                        std::memcpy(bent, target + 48, sizeof bent);
+                        transform(bent, col(target + 44), col(m + 44), [&](V v) {
+                            return axis(m + 32, V{dot(v,col(target+32)),dot(v,col(target+36)),dot(v,col(target+40))});
+                        });
+                        if (!join(m + 48, m + 32, bent, arm.wrist, ease((float(k)-12.f)/6.f)))
+                            return false;
+                        continue;
+                    }
+                    if (!join(m + j, m + j, target + j, arm.wrist, t))
+                        return false;
+                    transform(m + j, naturalWrist, wrist, [](V v) { return v; });
+                }
+            }
+        }
+        return true;
     }
     static float ease(float x) {
         x = std::clamp(x, 0.f, 1.f);
@@ -259,13 +348,20 @@ struct CratePoses {
         reach = rest + skeleton;
         rise = reach + (reachSteps + 1) * skeleton;
         dst.data = reinterpret_cast<const uint8_t *>(storage.data());
-        size_t run = count, alert = count;
+        size_t run = count, alert = count, plant = count, water = count;
         for (size_t i = 0; i < count; ++i) {
+            if (asset.clips[i].name == "Plant")
+                plant = i;
+            if (asset.clips[i].name == "Water")
+                water = i;
             if (asset.clips[i].name == "Run")
                 run = i;
             if (asset.clips[i].name == "Alert")
                 alert = i;
         }
+        if (plant < count && water < count && valid(plant, plantFrames, 1, skeleton) && valid(water, 104, 1, 34 * 4))
+            canReady = prepareCan(passing + 2 * skeleton * 4, source.matrices.slices[plant].data,
+                                  source.matrices.slices[water].data, *fit);
         if (run < count && alert < count && valid(run, 21, 5, skeleton) && valid(alert, 123, 1, skeleton)) {
             stepIndex = {unsigned(idle), unsigned(walk), unsigned(run), unsigned(alert), unsigned(carry)};
             stepReady = std::all_of(stepIndex.begin(), stepIndex.end(), [&](unsigned i) {
