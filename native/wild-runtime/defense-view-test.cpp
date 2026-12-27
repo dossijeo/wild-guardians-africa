@@ -41,6 +41,12 @@ int main(int argc, char **argv) {
     }
     check(readDefenseEffects(json::array(), height, out));
     check(out.empty() && out.capacity() == capacity);
+    // A paused dawn can stay on the last representable instant of a blessing cycle.
+    const double almost = std::nextafter(3., 0.);
+    check(readDefenseEffects(json::array({json::array({"blessing", 1, 2, .75, almost, 3}),
+                                         json::array({"shield", 1, 2, 1, 3, 3}),
+                                         json::array({"attack", 1, 2, 1, 4, 3})}), height, out));
+    check(out.size() == 1 && out[0].kind == "blessing" && out[0].age == std::nextafter(3.f, 0.f));
     if (argc > 1) {
         std::ifstream input(argv[1]);
         check(bool(input));

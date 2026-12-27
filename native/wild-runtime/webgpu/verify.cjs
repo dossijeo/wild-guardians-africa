@@ -543,14 +543,35 @@ async function eraseSaved(id) {
     await window.presentation.finish();
   }finally{menu.close();store.close();}
 }
+async function resumeAwakening({slotId,day,target,elapsed}){
+  const {campaignStore}=await import('./campaign-store.mjs');
+  const store=campaignStore();
+  let session;
+  try{
+    session=window.openCampaign({store,slotId,width:1280,height:720,
+      back(){throw Error('Unexpected back');},onError:e=>{throw e;}});
+    const first=await session.ready;
+    if(first.day!==day || first.elapsed!==elapsed || first.energy!==0 || first.defense.canBless ||
+       !first.defense.effects.some(e=>e[0]==='blessing' && Math.hypot(e[1]-target[1],e[2]-target[2])<.001))
+      throw Error('Blessing lost after reload');
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(!window.presentation.hud.defenseVertices())throw Error('Missing restored blessing geometry');
+    session.close();
+    return {day,target:target[0],draws:await window.presentation.finish()};
+  }finally{
+    session?.close();
+    await store.erase(slotId);
+    store.close();
+  }
+}
 // Restore an actual night under a new storage key. Only clicks may select spells or targets.
-async function nightControls() {
+async function nightControls(earned) {
   const {campaignStore}=await import('./campaign-store.mjs');
   const store=campaignStore(), {hud}=window.presentation;
-  const snapshot=await (await fetch('/raid-motion.json')).json();
+  const snapshot=earned ?? await (await fetch('/raid-motion.json')).json();
   snapshot.slotId=crypto.randomUUID();
   const slot=await store.save(JSON.stringify(snapshot));
-  let failure, latest, last, session;
+  let failure, latest, last, session, saved;
   const repaint=async()=>{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(failure)throw failure;
@@ -576,18 +597,69 @@ async function nightControls() {
   };
   try {
     session=window.openCampaign({
-      store,slotId:slot.id,width:1280,height:720,
+      store,slotId:slot.id,width:1280,height:720,onSaved:row=>{saved=row;},
       back(){throw Error('Unexpected back');},onError:e=>{failure=e;},
       onState(s,command){latest=s;last=command;}
     });
     const first=await session.ready;
-    if(!first.raid || !first.defense.enabled[3] || !first.defense.enabled[0])
+    if(!earned && (!first.raid || !first.defense.enabled[3] || !first.defense.enabled[0]))
       throw Error('Expected attack and shield during a raid');
     await window.tutorialKeys(['p']);
     await wait(()=>session.playback.paused && !session.playback.busy);
     await hud.settleActors();
     await repaint();
     const before=session.count, elapsed=latest.elapsed;
+    if(earned){
+      const candidates=latest.defense.blessings, initialVertices=hud.defenseVertices();
+      if(latest.energy!==100 || !latest.defense.canBless || !candidates.length)
+        throw Error('Expected an earned awakening and an eligible target');
+      // Find a visible target with the same ground picker as the player.
+      await item(23);
+      let point;
+      for(let y=175;y<=600&&!point;y+=10)for(let x=240;x<=1040;x+=10){
+        if(hud.guideHit(x,y)!==6)continue;
+        const p=hud.groundPick(x,y,1280,720);
+        if(p && candidates.some(row=>Math.hypot(row[1]-p.x,row[2]-p.z)<.32)){
+          point={x,y};break;
+        }
+      }
+      if(!point)throw Error('No visible blessing target');
+      await aim(point.x,point.y);
+      await click(point.x,point.y);
+      if(!hud.panelOpen())throw Error('Missing blessing confirmation');
+      if(window.captureGround)await window.captureGround('bless-confirm');
+      await window.tutorialKeys(['Enter']);
+      await repaint();
+      if(hud.panelOpen() || session.count!==before || !latest.defense.canBless)
+        throw Error('Default selection should cancel without spending');
+      await item(23);
+      await click(point.x,point.y);
+      await item(131);
+      await wait(()=>!session.playback.busy && session.count>before);
+      const target=candidates.find(row=>row[0]===last?.targetId);
+      if(last?.action!=='bless'||!target||latest.note||session.count!==before+1||
+         latest.energy!==0 || latest.defense.canBless || latest.elapsed!==elapsed ||
+         !latest.defense.effects.some(e=>e[0]==='blessing' && Math.hypot(e[1]-target[1],e[2]-target[2])<.001))
+        throw Error('Unconfirmed blessing '+JSON.stringify([last,latest.note,latest.energy]));
+      await item(23);
+      if(hud.targeting()||session.count!==before+1)throw Error('Charge spent twice');
+      const added=hud.defenseVertices()-initialVertices;
+      if(added<=0)throw Error('Missing persistent blessing geometry at '+elapsed);
+      if(window.captureGround)await window.captureGround('bless-spent');
+      await item(10);
+      await item(18);
+      await wait(()=>!!saved);
+      const checkpoint=JSON.parse(await store.load(saved.id));
+      if(checkpoint.awakenings.progress!==0 || !checkpoint.workerNativeAuthorityCheckpoint ||
+         ![...checkpoint.plants,...checkpoint.structures].some(v=>v.id===target[0] && v.blessing))
+        throw Error('Missing blessing in checkpoint');
+      session.close();
+      const draws=await window.presentation.finish();
+      // Keep just the new copy for the subsequent page reload.
+      const copy={slotId:saved.id,day:first.day,target:target.slice(0,3),elapsed,added,draws};
+      saved=null;
+      return copy;
+    }
     await item(22);
     const focus=latest.defense.beasts.find(row=>row[4]);
     if(!focus)throw Error('No eligible threat');
@@ -639,6 +711,7 @@ async function nightControls() {
     return {day:first.day,target:focus[0],ring,canBless,draws};
   }finally{
     session?.close();
+    if(saved)await store.erase(saved.id);
     await store.erase(slot.id);
     store.close();
   }
@@ -1029,7 +1102,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});
@@ -1083,6 +1156,19 @@ async function run() {
         await page.waitForFunction(asset=>performance.getEntriesByType('resource').some(
           r=>r.name.endsWith('/'+asset+'.rgba')&&r.responseEnd>0),name,{timeout:5000});
       });
+      if(process.env.WILD_AWAKENING_SAVE){
+        const earned=JSON.parse(fs.readFileSync(process.env.WILD_AWAKENING_SAVE,'utf8'));
+        const reload=async()=>{
+          await page.reload();
+          const ready=await page.waitForSelector('output[data-status]');
+          if(await ready.getAttribute('data-status')!=='pass') throw Error(await ready.textContent());
+        };
+        const copy=await page.evaluate(nightControls,earned);
+        console.log('awakening',copy);
+        await reload();
+        console.log('restored blessing',await page.evaluate(resumeAwakening,copy));
+        await reload();
+      }
       console.log('nightControls',await page.evaluate(nightControls));
       await page.reload();
       const afterNight=await page.waitForSelector('output[data-status]');

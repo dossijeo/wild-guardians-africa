@@ -39,9 +39,15 @@ bool readDefenseEffects(const nlohmann::json &effects, Height heightAt, std::vec
     out.reserve(std::min(limit, effects.size()));
     out.clear();
     for (const auto &row : effects) {
-        const float age = row[4].get<float>(), duration = row[5].get<float>();
-        if (age >= duration)
+        // The last instant of a cycle can round up to its end in float.
+        // Test expiry on the published clock, then keep the GPU phase in [0, duration).
+        const double elapsed = row[4].get<double>(), end = row[5].get<double>();
+        if (elapsed >= end)
             continue;
+        const float duration = static_cast<float>(end);
+        float age = static_cast<float>(elapsed);
+        if (age >= duration)
+            age = std::nextafter(duration, 0.f);
         const float x = row[1].get<float>(), z = row[2].get<float>(), y = heightAt(x, z);
         if (!std::isfinite(y))
             continue;
