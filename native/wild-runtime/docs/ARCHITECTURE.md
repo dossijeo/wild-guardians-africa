@@ -57,23 +57,21 @@ Desde este directorio, con Node 20, arte ya preparado y dependencias de desarrol
 
 Para reparación, instalar las cuatro piezas de `readHoe` junto a `openRepair`. La transformación de cada pieza es la matriz de herramienta por la matriz local, antes de colocar al actor en el mundo. Los índices remiten a los materiales y texturas del WGA. `sampleFaceVertex` permite comprobar en CPU los desplazamientos de posición y normal anteriores a la deformación esquelética del guardián. El dibujo de la aplicación sigue su ruta habitual.
 
-### Ensayo de reparación en D3D12
+### Banco único de granjeros con azada
 
-Desde el directorio de este componente, con Node y el decodificador Meshopt instalado en la raíz web, ejecutar `node actors/build-repair.mjs <raíz-web> <directorio-de-WGA-originales> <directorio-nuevo>`. El destino debe ser inexistente y su carpeta padre debe existir. Conservar los paquetes originales para comparar. El generador lee las cuatro previews GLB, comprueba sus hashes y añade a cada copia la geometría de la azada y las 70 muestras de Dig. Compara los datos anteriores y contrasta las matrices de los huesos y de cada pieza con las calculadas desde el GLB. Esta ampliación funciona sin Three.js. La conversión de base aún lo utiliza.
+La conversión normal genera un WGA por granjero en `world/actors` para SDL3 y WebGPU. Incorpora las cuatro piezas de la azada y las 70 muestras de Dig al banco con sus expresiones. Antes de reemplazar el archivo comprueba las matrices contra la previsualización, los diez clips existentes, las mallas y los canales faciales. Los archivos ya enlazados en otras compilaciones conservan sus bytes. Regenerar los recursos al actualizar un paquete de diez clips.
 
-Como alternativa al comando manual, ejecutar `cmake --build <build> --config Release --target wild-repair-packs`. Usa los WGA de referencia de esa misma compilación y deja cuatro paquetes en `<build>/repair-packs/Release`. El objetivo es opcional y conserva los originales. Usar la salida solo si termina correctamente.
-
-Preparar una copia aislada de `wild-world-render-test.exe` con SDL3.dll y sus recursos de mundo. Sustituir solo en esa copia los cuatro ficheros de `world/actors` por los recién generados. Ejecutar el control con `WG_DIG_CAPTURE_DIR` apuntando a una carpeta vacía existente. Antes de dibujar comprueba que existe Dig con sus cuatro piezas, para que la sustitución por Harvest de los paquetes antiguos no enmascare un error. Guarda PNG del inicio, mitad del movimiento y reposo por perfil. Comprobar visualmente el agarre de la azada y su desaparición en reposo. El control automático detecta cambios de píxeles entre poses. Sin la variable se ejecuta la prueba habitual del mundo.
+`wild-worker-bank-test` comprueba la selección de los once clips, los accesorios y las transiciones de los cuatro perfiles. Para revisar el dibujo en D3D12, apuntar `WG_DIG_CAPTURE_DIR` a un directorio vacío y ejecutar `wild-world-render-test`. Guarda dos poses de reparación y una de reposo por personaje.
 
 ### Variante de partida con Wild Actors
 
 La opción de compilación `--wild-actors` selecciona la proyección de `actors/live-projection.mjs`. Las filas de movimiento y las matrices para los impactos conservan el protocolo de la sesión. La primera pose física de cada especie espera la lectura y la preparación en CPU de su esqueleto. La simulación no consulta la GPU. El proceso de partida aún utiliza Three.js para la física y un único decodificador Meshopt para las dos rutas.
 
-Desde el directorio del componente, con `wild-native` y `wild-repair-packs` compilados en Release, usar dos directorios nuevos y separados. Deben existir las carpetas padre. Para generar la variante estándar de referencia basta con compilar el juego normalmente.
+Desde el directorio del componente, con `wild-native` compilado en Release, usar dos directorios nuevos y separados. Deben existir las carpetas padre. Para generar la variante estándar de referencia basta con compilar el juego normalmente.
 
 ```text
 node convert-live.cjs <web> <motor-nuevo> --wild-actors
-node stage-wild-actors.cjs <build>/bin/Release <build>/repair-packs/Release <motor-nuevo> <copia-nueva>
+node stage-wild-actors.cjs <build>/bin/Release <motor-nuevo> <copia-nueva>
 node actors/compare-live.cjs <build>/bin/Release/engine <copia-nueva>/engine <web>/tests/fixtures/sabana714-d5-center-moving-approach.json.gz
 ```
 

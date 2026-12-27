@@ -1051,6 +1051,22 @@ async function night() {
     if(moved.elapsed<=morning.elapsed)throw Error('Worker time stalled');
     if(!moved.actors.length)throw Error('Missing second worker pose');
     await subject(moved,'worker-next');
+    // Keep the worker, camera and lighting fixed. These poses only reach the renderer.
+    const farmer = moved.actors.find(a => Array.isArray(a) && a[0].startsWith('worker-'));
+    if (!farmer) throw Error('Missing hired worker row');
+    function preview(clip, time, label) {
+      const row = farmer.slice();
+      row[2] = clip;
+      row[6] = time;
+      return subject({...moved, actors:[row]}, label);
+    }
+    const ready = await preview('idle', 0, 'tool-ready');
+    const dig = await preview('Dig', 0, 'tool-dig');
+    const swing = await preview('Dig', 1.15, 'tool-swing');
+    const rest = await preview('idle', 0, 'tool-rest');
+    if (dig.meshes !== ready.meshes+4 || swing.meshes !== dig.meshes ||
+        dig.with === swing.with || rest.meshes !== ready.meshes)
+      throw Error('Dig must animate with four extra draws and release the hoe at rest');
     await send({action:'close'});
     const reopenedCommands=seq;
     // A separate raid exercises the shield without changing the saved strike trajectory.
@@ -1094,7 +1110,7 @@ async function night() {
       placement,
       live: {before, dawn, cropsOff, hidden, full},
       impact,
-      actors: {beast, workerView, raidChanged: withActors.lower!==initialPixels.lower},
+      actors: {beast, workerView, hoeDraws:dig.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],
@@ -1136,7 +1152,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-rest', 'water', 'water3', 'objects', 'village', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

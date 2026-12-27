@@ -1,32 +1,11 @@
-// Standalone offline builder. Only writes to a new directory.
-// node actors/build-repair.mjs <web source> <existing world/actors> <new directory>
+import {verifyWorkerBank} from './verify-worker-bank.mjs';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {mkdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {join, resolve} from 'node:path';
 import {openActorModel, openRepair, readHoe, samplePalette} from './index.mjs';
 import {packRepair} from './pack-repair.mjs';
 import {checkRepairPack} from './check-repair-pack.mjs';
 import {multiply} from './actor-rig.mjs';
 
-if (process.argv.length !== 5)
-  throw Error('Expected web root, base actor directory and new output directory');
-const root = realpathSync(process.argv[2]),
-  base = realpathSync(process.argv[3]),
-  dir = resolve(process.argv[4]);
-const decoder = createRequire(join(root, 'package.json'))('meshoptimizer/decoder.cjs');
-const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const actions = json(join(root, 'public/content/worker-actions.json'));
-const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
-mkdirSync(dir);
-for (const id of ['youngMale', 'youngFemale', 'olderMale', 'olderFemale']) {
-  const folder = join(root, 'public/content/character-preview', id),
-    pkg = json(join(folder, 'package.json'));
-  const bytes = readFileSync(join(base, id + '.wga'));
-  const preview = readFileSync(join(folder, 'preview.glb'));
-  assert.equal(pkg.id, id);
-  assert.equal(digest(preview), pkg.preview.sha256);
+export async function validatedRepair(id, bytes, preview, decoder, actions) {
   const extended = await packRepair(bytes, preview, decoder);
   const check = checkRepairPack(bytes, extended);
   assert.equal(check.id, id);
@@ -73,15 +52,6 @@ for (const id of ['youngMale', 'youngFemale', 'olderMale', 'olderFemale']) {
     }
   }
   assert(error <= 1e-6, id + ' palette mismatch ' + error);
-  writeFileSync(join(dir, id + '.wga'), extended, {flag: 'wx'});
-  console.log(
-    id,
-    'frames',
-    clip.frames,
-    'max error',
-    error,
-    'growth',
-    extended.length - bytes.length,
-    'bytes',
-  );
+  verifyWorkerBank(id, extended);
+  return extended;
 }

@@ -2263,13 +2263,6 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
                 return false;
             }
         }
-        if (a.clip == "Dig" && selected->name == "Harvest") {
-            static bool reported = false;
-            if (!reported) {
-                std::fprintf(stderr, "Aviso: Dig usa temporalmente la animación Harvest.\n");
-                reported = true;
-            }
-        }
     }
     if (items && !impl->setItems(*items)) {
         error = SDL_GetError();

@@ -59,8 +59,6 @@ inline const ActorClip *actorClip(const ActorPackage &asset, const std::string &
         return find("Alert");
     if (requested == "attack")
         return find("Charged_Upward_Slash");
-    if (requested == "Dig")
-        return find("Harvest");
     return nullptr;
 }
 struct Sample {

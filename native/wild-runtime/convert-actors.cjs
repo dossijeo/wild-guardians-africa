@@ -11,8 +11,8 @@ const {pathToFileURL} = require('node:url');
 const {workers, animals, clipPaths, readClip} = require('./actors-clips.cjs');
 
 const args = process.argv.slice(2), inputsOnly = args[0] === '--inputs';
-if ((!inputsOnly && args.length !== 2) || (inputsOnly && args.length !== 2)) {
-  throw Error('Usage: convert-actors.cjs --inputs root | root output-directory');
+if (args.length !== 2) {
+  throw Error('Usage: convert-actors.cjs (--inputs root | root output-directory)');
 }
 const root = path.resolve(args[inputsOnly ? 1 : 0]);
 const output = inputsOnly ? null : path.resolve(args[1]);
@@ -46,6 +46,10 @@ const plans = [...workers, ...animals].map(plan);
 add(require.resolve('./bake-guardian.cjs'));
 plans.push({id:'guardian',glb:add(path.join(publicRoot,'content/guardian/guardian.glb')),
   hands:add(path.join(root,'src/rendering/guardian-hand-emitters.js'))});
+const actionsFile = add(path.join(publicRoot, 'content/worker-actions.json'));
+for (const name of fs.readdirSync(path.join(__dirname, 'actors')))
+  if (name.endsWith('.mjs')) add(path.join(__dirname, 'actors', name));
+add(createRequire(path.join(root, 'package.json')).resolve('meshoptimizer/decoder.cjs'));
 if (inputsOnly) {
   process.stdout.write(JSON.stringify([...inputs]) + '\n');
 } else {
@@ -54,6 +58,9 @@ if (inputsOnly) {
 
 async function main() {
   const requireRoot = createRequire(path.join(root, 'package.json'));
+  const repair = await import('./actors/validated-repair.mjs');
+  const decoder = requireRoot('meshoptimizer/decoder.cjs');
+  const actions = json(actionsFile);
   const sharp = requireRoot('sharp');
   sharp.concurrency(1);
   const load = spec => import(pathToFileURL(requireRoot.resolve(spec)).href);
@@ -212,7 +219,18 @@ async function main() {
     const metadata = Buffer.from(JSON.stringify(descriptors),'utf8');
     const start = Math.ceil((16 + metadata.length)/16)*16;
     const header = Buffer.alloc(start); header.write('WGA1',0,'ascii'); header.writeUInt32LE(1,4); header.writeUInt32LE(metadata.length,8); header.writeUInt32LE(start,12); metadata.copy(header,16);
-    fs.writeFileSync(path.join(output,p.id+'.wga'),Buffer.concat([header,...parts]));
-    process.stdout.write(JSON.stringify({id:p.id,meshes:descriptors.meshes.length,clips:clips.length,bytes:start+length})+'\n');
+    let result = Buffer.concat([header,...parts]);
+    const includeHoe = workers.includes(p.id);
+    if (includeHoe) result = await repair.validatedRepair(p.id, result, bytes, decoder, actions);
+    // Staged games can hard-link the previous file. Replace the entry, never truncate it.
+    const dest = path.join(output, p.id + '.wga');
+    const tmp = dest + '.' + process.pid + '.tmp';
+    const fd = fs.openSync(tmp, 'wx');
+    try {
+      try { fs.writeFileSync(fd, result); } finally { fs.closeSync(fd); }
+      fs.renameSync(tmp, dest);
+    } finally { fs.rmSync(tmp, {force:true}); }
+    process.stdout.write(JSON.stringify({id:p.id,meshes:descriptors.meshes.length+(includeHoe?4:0),
+      clips:clips.length+(includeHoe?1:0),bytes:result.length})+'\n');
   }
 }

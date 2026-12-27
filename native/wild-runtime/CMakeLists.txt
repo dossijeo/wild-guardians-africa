@@ -141,26 +141,7 @@ include(guardian-face.cmake)
 include(tutorial.cmake)
 include(validation-stage.cmake)
 
-# Opt-in validation-only repair packages. Never installed into the normal game.
 file(GLOB WILD_ACTOR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/actors/*.mjs")
-set(WILD_REPAIR_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/repair-packs/$<CONFIG>")
-set(WILD_REPAIR_OUTPUTS)
-set(WILD_REPAIR_INPUTS "${WILD_ASSET_ROOT}/public/content/worker-actions.json")
-foreach(profile youngMale youngFemale olderMale olderFemale)
-  list(APPEND WILD_REPAIR_OUTPUTS "${WILD_REPAIR_OUTPUT_DIR}/${profile}.wga")
-  list(APPEND WILD_REPAIR_INPUTS
-    "${WILD_ASSET_ROOT}/public/content/character-preview/${profile}/preview.glb"
-    "${WILD_ASSET_ROOT}/public/content/character-preview/${profile}/package.json"
-    "${WILD_RUNTIME_DIR}/world/actors/${profile}.wga")
-endforeach()
-add_custom_command(OUTPUT ${WILD_REPAIR_OUTPUTS}
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
-    "${CMAKE_CURRENT_SOURCE_DIR}/actors/build-repair.mjs" "${WILD_ASSET_ROOT}"
-    "${WILD_RUNTIME_DIR}/world/actors" "${WILD_REPAIR_OUTPUT_DIR}"
-  DEPENDS convert-actors ${WILD_REPAIR_INPUTS} ${WILD_ACTOR_SOURCES}
-    "${CMAKE_CURRENT_SOURCE_DIR}/stage-repair.mjs"
-  VERBATIM)
-add_custom_target(wild-repair-packs DEPENDS ${WILD_REPAIR_OUTPUTS})
 
 # Offline animation resources for native validation. Keep them out of the game
 # until the runtime consumes them instead of receiving individual bone matrices.
@@ -323,6 +304,18 @@ if(BUILD_TESTING)
   add_test(NAME wild-raid-motion-test COMMAND wild-world-render-test --raid-motion
     "${WILD_MOTION_DIR}" "${raid_snapshot}")
   set_tests_properties(wild-raid-motion-test PROPERTIES RESOURCE_LOCK wild-native-gpu TIMEOUT 60)
+  add_executable(wild-worker-bank-test worker-bank-test.cpp)
+  enable_native_animals(wild-worker-bank-test)
+  target_include_directories(wild-worker-bank-test PRIVATE "${WILD_JSON_DIR}")
+  target_link_libraries(wild-worker-bank-test PRIVATE SDL3::SDL3-shared Threads::Threads)
+  add_dependencies(wild-worker-bank-test convert-actors wild-sdl)
+  set_target_properties(wild-worker-bank-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
+  if(MSVC)
+    target_compile_options(wild-worker-bank-test PRIVATE /utf-8)
+  elseif(MINGW)
+    target_link_options(wild-worker-bank-test PRIVATE -static-libgcc -static-libstdc++)
+  endif()
+  add_test(NAME wild-worker-bank-test COMMAND wild-worker-bank-test "${WILD_RUNTIME_DIR}/world/actors")
   add_executable(wild-acting-test acting-test.cpp)
   enable_native_animals(wild-acting-test)
   target_include_directories(wild-acting-test PRIVATE "${WILD_JSON_DIR}")
