@@ -185,8 +185,27 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
 
 // Harvest and pickup share a clip name. Only the latter advances all 3.6 s
 // in one work second. Require continuous early samples at the published rate.
+// Follow the bend with the eyes only. Reuse the publication that owns the
+// stride, leaving root orientation, planted feet and hand contacts alone.
+inline void followPath(WorldActor &a,const WorldActor &p,float span,float travelSq) noexcept {
+    if (p.clip!=a.clip || (a.clip!="carry" && a.clip!="walk" && a.clip!="run")) return;
+    if (span==0) {
+        if (travelSq==0 && p.yaw==a.yaw && p.time==a.time) a.gazeX=p.gazeX;
+        return;
+    }
+    if (!(span>0 && span<=.125f) || (!p.gazeX && a.yaw==p.yaw)) return;
+    const float arc=std::remainder(a.yaw-p.yaw,6.2831853f);
+    if (!std::isfinite(arc) || std::abs(arc)>2.94f) return;
+    const float gain=a.clip=="carry" ? .22f : .27f;
+    const float goal=travelSq<1.e-8f ? 0.f : std::clamp(gain*arc/span,-.62f,.62f);
+    const float lag=goal ? .078f-.03f*a.energy() : .092f;
+    a.gazeX=p.gazeX+(goal-p.gazeX)*(1.f-std::exp(-span/lag));
+    if (std::abs(a.gazeX)<.002f) a.gazeX=0;
+}
+
 // A late join or ambiguous interval leaves the normal Harvest untouched.
-inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span) noexcept {
+inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span,
+                                    bool pathLook=true) noexcept {
     if(!worker(a) || (a.clip!="harvest" && a.clip!="water" && workerStep(a.clip)==Step::none))return;
     auto it=std::find_if(before.begin(),before.end(),[&](const auto& p){return p.id==a.id;});
     if(it==before.end()||!worker(*it)||it->model!=a.model||it->faceTraits!=a.faceTraits)return;
@@ -194,6 +213,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     float dx=p.x-a.x,dz=p.z-a.z;
     if(dx*dx+dz*dz>1.f)return;
     projectStep(a,p,span);
+    if (pathLook) followPath(a,p,span,dx*dx+dz*dz);
     if(span==0){
         if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0)a.load=p.load;
         return;
@@ -224,6 +244,11 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
 }
 inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail) noexcept {
     if(a.model!=p.model||a.faceTraits!=p.faceTraits)return;
+    if(a.load.carry && p.clip=="harvest" && p.load.pickup) {
+        a.gazeY+=(p.gazeY-a.gazeY)*tail;
+        a.smile+=(p.smile-a.smile)*tail;
+        if (a.mouth>0) a.mouth+=(p.mouth-a.mouth)*tail;
+    }
     if(a.load.carry&&(a.load.planted>0||p.load.planted>0||a.load.rise<1)){
         const bool picking=p.clip=="harvest"&&p.load.pickup;
         a.load.planted+=((picking?1.f:p.load.planted)-a.load.planted)*tail;
@@ -308,6 +333,17 @@ inline float hoePhase(float time) noexcept {
     return hoePhaseAtFrame(time * 30.f, stroke);
 }
 inline float workEffort(const WorldActor &p) noexcept {
+    if (p.load.carry && p.clip=="carry") {
+        // Four weight transfers per Carry_Crate loop. Settle as the carrier
+        // plants both feet, independently of the last sampled stride.
+        const float phase=p.time*(4.f/2.875f);
+        const float step=beat(phase-std::floor(phase),.32f,.64f,.78f,.99f);
+        const float walk=.32f+.29f*step;
+        const float hold=.23f+.06f*(1.f-p.energy());
+        const float effort=walk+(hold-walk)*p.load.planted;
+        const float rise=p.load.rise;
+        return .93f+(effort-.93f)*(rise*rise*(3.f-2.f*rise));
+    }
     if (p.load.field) {
         const float t=p.time;
         if (p.clip=="Dig") {
@@ -330,6 +366,10 @@ inline float effortSmile(const WorldActor &p,float effort) noexcept {
 // The eye and lip fields are already evaluated. Never trigger a new
 // eyelid or mouth vertex stream for sowing or watering.
 inline void followWork(WorldActor &p, float effort) noexcept {
+    if (p.load.carry && p.clip=="carry" && p.load.rise<1.f) {
+        const float u=p.load.rise;
+        p.gazeY=-.48f*(1.f-u*u*(3.f-2.f*u));
+    }
     if (!p.load.field) return;
     const bool older=p.model=="olderMale" || p.model=="olderFemale";
     const float t=p.time;
@@ -365,14 +405,20 @@ inline void followWork(WorldActor &p, float effort) noexcept {
     } else if (p.clip=="harvest") {
         const float pull=p.load.pickup?effort:beat(look,.43f,1.15f,1.59f,2.36f);
         p.gazeY=-ground*beat(look,.12f,.48f,3.18f,3.65f)*(.84f+.16f*pull);
+        if (p.load.pickup) p.gazeY=std::min(p.gazeY,-.48f*beat(t,.8f,1.3f,3.61f,4.f));
         p.gazeX=p.load.pickup?0.f:-.16f*beat(look,.25f,.76f,.86f,1.38f);
     }
 }
 
-inline void expressWork(WorldActor &actor, bool raid) noexcept {
-    const float effort = workEffort(actor);
+inline void expressWork(WorldActor &actor, bool raid, double elapsed = -1.) noexcept {
+    // Run wraps every two thirds of a second. Keep the same breathing
+    // rate and individual phase through successive strides.
+    // With acting disabled, hold the midpoint without adding motion.
+    const bool fleeing = raid && actor.clip=="run";
+    const float effort = !fleeing ? workEffort(actor) : elapsed<0 ? .5f :
+        float(.5+.5*std::sin(elapsed*(3.+2.*actor.energy())+(actor.faceTraits&255)*.025));
     followWork(actor,effort);
-    if (raid && actor.clip == "run") {
+    if (fleeing) {
         actor.mouth = .36f+.20f*effort;
         actor.smile = -.55f;
     } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {

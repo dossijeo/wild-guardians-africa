@@ -63,6 +63,15 @@ int main(int argc, char **argv) {
         check(wild::guidePalette(expected, *idle, p.pointing.get(), &file, &*cue, launch.time, nullptr) &&
                   wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch) &&
                   composed == expected, "speech popped on takeoff");
+        launch.tilt = .72f;
+        check(wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch),
+              "tilted takeoff rejected");
+        for (size_t i=0; i<composed.size(); i+=4) {
+            check(composed[i] == expected[i] && composed[i+3] == expected[i+3] &&
+                  std::abs(std::hypot(composed[i+1],composed[i+2]) -
+                           std::hypot(expected[i+1],expected[i+2])) < .00001f, "takeoff stretched the rig");
+        }
+        launch.tilt = 0;
         launch.weight = .5f;
         file.sample(expected, launch.time, cue->clip, cue->gestureTime, cue->gestureWeight, false, true,
                     cue->explanation, cue->phrase, .5f);

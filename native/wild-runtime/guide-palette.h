@@ -12,7 +12,7 @@ inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const
                          float seconds, const GuideFlight *flight) {
     bones.clear();
     const float clock = flight ? flight->time : seconds;
-    if ((flight && !std::isfinite(flight->weight)) || !std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
+    if ((flight && (!std::isfinite(flight->weight) || !std::isfinite(flight->tilt))) || !std::isfinite(clock) || clock < 0 || !clip.frames || clip.bones.empty())
         return false;
     const bool spoken = voice && cue && cue->gestureWeight > 0;
     if (spoken) {
@@ -40,6 +40,16 @@ inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const
         // A phase just below the seam can round up to the frame count.
         pointing->sample(bones, clip.bones.size(), float(phase) < clip.frames ? float(phase) : 0.f,
                          aim, weight, true);
+    }
+    // Face the viewer on takeoff, then stand upright before pointing.
+    // Rotate the root of the existing column-major palette, including translation.
+    if (flight->tilt != 0 && weight == 0) {
+        const float c = std::cos(flight->tilt), s = std::sin(flight->tilt);
+        for (size_t i = 0; i < bones.size(); i += 4) {
+            const float y = bones[i + 1], z = bones[i + 2];
+            bones[i + 1] = c*y + s*z;
+            bones[i + 2] = c*z - s*y;
+        }
     }
     return true;
 }

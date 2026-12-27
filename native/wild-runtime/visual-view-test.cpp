@@ -389,17 +389,24 @@ int main() {
         check(world.actors()[0].load.pickup,"Missed crate cadence");
         for(int i=2;i<=13;++i)partialStep(39.1+.05*i,.27*i,1);
         check(world.actors()[0].load.pickup,"Lost pickup");
+        check(world.actors()[0].gazeY<-.32f,"Dropped gaze before taking crate");
         row[2]="carry";
         partialStep(39.8,1.3,0);
         check(world.actors()[0].load.planted==1&&world.actors()[0].load.rise==0,"Pickup did not meet the crate");
         world.interpolatePublished(frame,1);
+        const float taking=world.actors()[0].mouth;
+        check(world.actors()[0].gazeY<-.24f,"Crate lost attention on lift");
         for(int i=1;i<=5;++i)partialStep(39.8+.05*i,1.3,1);
         check(world.actors()[0].load.planted==1 && world.actors()[0].load.rise==1,"Gate held an airborne foot");
+        check(world.actors()[0].mouth<taking*.65f && !world.actors()[0].gazeY,"Gate froze lifting effort");
         for(int i=1;i<=5;++i){
             row[3]=2.1+.08*i;
+            row[5]=.08*i;
             partialStep(40.05+.05*i,1.3+.075*i,1);
         }
         check(!world.actors()[0].load.planted,"Walk failed to resume");
+        check(world.actors()[0].gazeX>.2f,"Carrier did not look into bend");
+        row[5]=0;
         row[2]="idle";
         partialStep(40.35,0,1);
         check(world.actors()[0].load.release>0,"Release missing");
@@ -413,7 +420,8 @@ int main() {
         prefs.reduced=true;
         controls.open(frame,game,prefs);
         partialStep(40.55,.1,.01f);
-        check(!world.actors()[0].load.planted,"Reduced motion retained a transition");
+        check(!world.actors()[0].load.planted && !world.actors()[0].gazeX && !world.actors()[0].gazeY,
+              "Reduced motion retained a transition");
         prefs.reduced=false;
         controls.open(frame,game,prefs);
         using Step = WorldActor::Step;
@@ -478,6 +486,14 @@ int main() {
         row[2]="walk";partialStep(42.15,.42,1);
         row[2]="water";partialStep(42.20,.02,1);
         check(step().from==Step::none,"Reduced can entry");
+        grow["raid"]=true;
+        row[2]="run";
+        partialStep(42.4,2./3.-.002,1);
+        const float held=world.actors()[0].mouth;
+        partialStep(42.404,.002,1);
+        check(std::abs(held-.46f)<1e-5f && held==world.actors()[0].mouth,
+              "Reduced raid expression moved with legs");
+        grow["raid"]=false;
         prefs.reduced=false;
         controls.open(frame,game,prefs);
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
@@ -569,6 +585,17 @@ int main() {
             const auto mid=world.actors()[0].mouth;
             world.interpolatePublished(frame,1);
             check(mid>exertion.mouth && mid<world.actors()[0].mouth,"Raid breath skipped");
+            // The stride wraps at 2/3 s. Breath belongs to the confirmed
+            // scene clock and must not restart with the legs.
+            partialStep(now+.685,2./3.-.002,1);
+            const float exhale=world.actors()[0].mouth;
+            partialStep(now+.689,.002,1);
+            const float inhale=world.actors()[0].mouth;
+            check(std::abs(inhale-exhale)<.0021f,"Raid breath reset with stride");
+            hud.paused=true;
+            partialStep(now+.689,.002,1);
+            check(inhale==world.actors()[0].mouth,"Paused raid breath drift");
+            hud.paused=false;
             grow["raid"]=false;
             row[2]="water";
             partialStep(now+.10,.57,1);
@@ -590,6 +617,21 @@ int main() {
         grow["exchange"]={{"from","worker-1"},{"to","worker-2"},{"at",790.}};
         sample(790.55);
         check(world.actors()[0].lift>0,"No greeting before notice");
+        auto pausePair=[&](double at) {
+            const auto pose = world.actors();
+            hud.paused=true;
+            for (int repeat=0;repeat<2;++repeat) {
+                sample(at);
+                for (int k=0;k<2;++k) {
+                    const auto &a=pose[k], &b=world.actors()[k];
+                    check(a.glance==b.glance && a.lift==b.lift && a.gazeX==b.gazeX && a.gazeY==b.gazeY &&
+                          a.torsoTurn==b.torsoTurn && a.torsoTilt==b.torsoTilt && a.smile==b.smile &&
+                          a.blink==b.blink && a.mouth==b.mouth,"Paused pair lost its expression");
+                }
+            }
+            hud.paused=false;
+        };
+        pausePair(790.55);
         grow["village"]=J::array({J::array({"arrival",40,40,0,.65}),J::array({"repair",2,1,0,.65})});
         sample(790.6);
         check(world.actors()[0].lift>0,"Unseen notice interrupted conversation");
@@ -600,10 +642,23 @@ int main() {
         grow.erase("village");
         sample(790.81);
         check(std::abs(world.actors()[0].glance-.5f*turn)<.005f,"Did not settle toward repair");
+        pausePair(790.81);
+        hud.paused=true;
+        grow["exchange"]["at"]=789.95;
+        sample(790.81);
+        check(!world.actors()[1].glance,"Replaced exchange started while paused");
+        grow["exchange"]["at"]=790.;
+        hud.paused=false;
         sample(791.09);
         check(world.actors()[0].gazeY<-.3f && !world.actors()[1].lift,"Visible repair lost priority");
         sample(791.85);
         check(!world.actors()[1].lift && !world.actors()[1].glance,"Replayed reply after repair");
+        hud.paused=true;
+        grow["exchange"]["at"]=793.;
+        sample(793.6);
+        sample(793.6);
+        check(!world.actors()[0].glance && !world.actors()[1].glance,"New greeting during pause");
+        hud.paused=false;
         grow.erase("exchange");
         grow["village"]=J::array({J::array({"repair",40,40,0,.65}),J::array({"bless",2,5,0,.65})});
         sample(795.);

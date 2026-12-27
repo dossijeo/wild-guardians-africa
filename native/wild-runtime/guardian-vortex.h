@@ -12,11 +12,14 @@ inline GuardianVortex guardianVortex(const WorldActor &a, const float *vp, bool 
     const bool continuous = a.clip == "Tutorial_Idle";
     const float span = portrait ? .96f : .95166f * a.scale;
     const float radius = portrait ? .32f : continuous ? a.scale / 4.08f : 1.f;
+    // Limit screen-sized motes on the small guide during takeoff. Large
+    // motes at close range can otherwise cover the entire face.
+    const float moteScale = portrait ? std::min(1.f, width / 235.f) : std::min(1.f, radius);
     GuardianVortex u{{},
                      {a.x, a.y, a.z, a.time},
                      {.479f, .847f, .617f, continuous ? .7f : a.time},
                      {span, -span * .5f, radius, portrait ? 1.f : 0.f},
-                     {1.f / width, 1.f / height, portrait ? std::min(1.f, width / 235.f) : 1.f, 0}};
+                     {1.f / width, 1.f / height, moteScale, 0}};
     if (!continuous) {
         struct Tint {
             float x, y, z;

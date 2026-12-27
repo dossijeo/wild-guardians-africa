@@ -1,10 +1,12 @@
 #pragma once
+#include "world-scene.h"
 #include <algorithm>
 #include <cmath>
 namespace wild {
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
     float targetX, targetY, targetZ;
+    float tilt = 0;
 };
 template <class Vec> Vec guideAim(const GuideFlight &f) {
     const float c = std::cos(f.yaw), s = std::sin(f.yaw);
@@ -20,32 +22,64 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
                 ez = cam.z + cam.distance * cp * cy;
     const float angle = std::atan2(ex - tx, ez - tz);
     const float rightX = std::cos(angle), rightZ = -std::sin(angle);
-    const float endX = tx - 2.55f * rightX, endZ = tz - 2.55f * rightZ;
-    const float endY = std::max(ty, heightAt(endX, endZ)) + 2.54f;
+    // Fit the whole gesture, not only its centre. Scale the gap, height
+    // and arc together so that the hand still aims at the unchanged target.
+    // The target may be off centre during a camera pan.
+    const float tanY = std::tan(worldHalfFov);
+    const float tanX = tanY * std::max(1, w) / std::max(1, h);
+    const float along = (tx - cam.x) * sy + (tz - cam.z) * cy;
+    const float targetDepth = cam.distance - along * cp - (ty - cam.y) * sp;
+    const float targetUp = (ty - cam.y) * cp - along * sp;
+    const float targetSide = (tx - cam.x) * cy - (tz - cam.z) * sy;
+    constexpr float size = 4.08f, gap = 2.55f, lift = 2.54f, arc = 1.65f;
+    // Allow the portrait half-height plus room for the halo and head motion.
+    constexpr float radius = .60f * size;
+    const float headroom = targetDepth * tanY - targetUp;
+    const float lateral = targetDepth * tanX - std::abs(targetSide);
+    const float top = lift * (cp + sp * tanY) + radius * std::sqrt(1 + tanY * tanY);
+    const float edge = gap + lift * sp * tanX + radius * std::sqrt(1 + tanX * tanX);
+    // Keep an off-screen guide at a legible size when the player looks away.
+    const float fit = std::clamp(std::min(headroom / top, lateral / edge), .10f, 1.f);
+    const float endX = tx - gap * fit * rightX, endZ = tz - gap * fit * rightZ;
+    const float endY = std::max(ty, heightAt(endX, endZ)) + lift * fit;
     auto smooth = [](float v) {
         v = std::clamp(v, 0.f, 1.f);
         return v * v * (3 - 2 * v);
     };
     const float u = reduced ? 1.f : smooth(age / .85f);
     const float depth = std::min(cam.distance * .42f, 9.f);
-    const float pixel = 2 * depth * std::tan(.34906585f) / std::max(1, h);
+    const float pixel = 2 * depth * tanY / std::max(1, h);
     const float side = (portrait.x + .5f * portrait.w - .5f * w) * pixel;
     const float up = (.5f * h - portrait.y - .5f * portrait.h) * pixel;
     const float startX = ex - depth * sy * cp + side * cy - up * sy * sp;
     const float startY = ey - depth * sp + up * cp;
     const float startZ = ez - depth * cy * cp - side * sy - up * cy * sp;
     const float x = startX + (endX - startX) * u, z = startZ + (endZ - startZ) * u;
-    const float y = startY + (endY - startY) * u + 1.65f * 4 * u * (1 - u);
-    const float scale = portrait.h * pixel / 1.12f * (1 - u) + 4.08f * u;
+    // Bound the parabolic rise by the clearance of the straight line
+    // at both ends. The minimum of lerp(a,b,u)/(4*u*(1-u)) is
+    // (sqrt(a)+sqrt(b))²/4. This avoids clipping the trajectory mid-flight.
+    const float rise = cp + sp * tanY;
+    const float initial = portrait.h * pixel / 1.12f;
+    const float startRoom = depth * tanY - up - initial * .60f / std::cos(worldHalfFov);
+    const float endRoom = headroom - (endY - ty) * rise - fit * radius / std::cos(worldHalfFov);
+    const float sum = std::sqrt(std::max(0.f, startRoom)) + std::sqrt(std::max(0.f, endRoom));
+    const float peak = std::min(arc * fit, .25f * sum * sum / rise);
+    const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
+    const float scale = initial * (1 - u) + size * fit * u;
+    // Start parallel to the portrait plane, including from steep overhead views.
+    // Turn toward the viewer before the arm starts to reach.
+    const float align = reduced ? 0.f : 1 - smooth(age / .3f);
+    const float yaw = std::atan2(ex - x, ez - z);
     return {x,
             y,
             z,
-            std::atan2(ex - x, ez - z),
+            yaw + align * std::remainder(cam.yaw - yaw, 6.2831853f),
             scale,
             reduced ? 0.f : elapsed,
             reduced ? 1.f : smooth((age - .3f) / .6f),
             tx,
             ty,
-            tz};
+            tz,
+            pitch * align};
 }
 } // namespace wild

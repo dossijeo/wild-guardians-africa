@@ -822,6 +822,7 @@ struct WorldRenderer::Impl {
     struct ActorTrace {
         bool enabled = false;
         bool split = false, firstReady = false;
+        unsigned pendingPolls = 0;
         Uint64 begin = 0, pipelineEnd = 0, readBegin = 0, readEnd = 0;
         Uint64 extraBegin = 0, extraEnd = 0, submitBegin = 0, submitEnd = 0;
         Uint64 readyObserved = 0, workerEnd = 0;
@@ -2121,16 +2122,32 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 // from this frame, so a burst never queues obsolete poses or extra file reads.
 void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
     const auto now = SDL_GetTicks();
-    // Read staged only after the worker has finished. Keep the future valid
-    // while the copy is in flight so that a second upload cannot overtake it.
-    if (loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
-        (!staged || SDL_QueryGPUFence(gpu, staged->uploadFence))) {
+    // The future synchronizes access to staged and the transfer slot.
+    const bool finished = loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    const bool wanted = finished &&
+        (((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
+         std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; }));
+    const bool copying = finished && staged && !SDL_QueryGPUFence(gpu, staged->uploadFence);
+#ifdef WILD_VALIDATION_PROFILE_ONLY
+    // Report once even if the fence is never observed. This is diagnostic
+    // only: no number of polls authorizes publication.
+    if (copying && wanted && actorTrace.enabled && ++actorTrace.pendingPolls == 64)
+        std::fprintf(stderr, "WG_ACTOR_PENDING model=%s polls=%u submit_end_ns=%llu observed_ns=%llu\n",
+                     loadingModel.c_str(), actorTrace.pendingPolls,
+                     static_cast<unsigned long long>(actorTrace.submitEnd),
+                     static_cast<unsigned long long>(SDL_GetTicksNS()));
+#endif
+    if (finished && (!copying || !wanted)) {
         try {
             loading.get();
         } catch (const std::exception &e) {
             loadError = e.what();
             staged.reset();
         }
+        // An obsolete upload must not block a replacement indefinitely.
+        // SDL defers destruction. Never remap its still-in-flight transfer.
+        if (copying)
+            staged.reset();
         if (staged) {
             SDL_ReleaseGPUFence(gpu, staged->uploadFence);
             staged->uploadFence = nullptr;
@@ -2150,9 +2167,6 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         }
         if (!staged || actorUpload.capacity > UploadSlot::limit)
             actorUpload.release(gpu);
-        const bool wanted =
-            ((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
-            std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; });
 #ifdef WILD_VALIDATION_PROFILE_ONLY
         bool published = false;
 #endif

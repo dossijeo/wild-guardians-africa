@@ -5,12 +5,12 @@
 
 namespace wild::acting {
 // A confirmed publication drives both renderers. Only the current observer,
-// the gesture clock and contact ownership persist between publications.
+// gesture clocks and contact ownership persist between publications.
 class VillageScene {
     using Json = nlohmann::json;
     std::string observer;
     double lastGesture = -1, nextGlance = 0;
-    double noticedAt = -10;
+    double noticedAt = -10, shownExchange = -1;
     float noticeResponse = 1;
     wild::acting::ContactOwners contactOwners;
     wild::acting::Notice noticed = wild::acting::Notice::arrival;
@@ -59,9 +59,9 @@ class VillageScene {
         for (auto &row : after) {
             if (!worker(row)) continue;
             row.blink = blinkAt(row.faceTraits, elapsed);
-            if (bridge) projectWorkerTransition(row, before, span);
+            if (bridge) projectWorkerTransition(row, before, span, !casting && (!h.paused || span==0));
             row.load.field = active && !h.raid && !casting && fieldTask(row);
-            expressWork(row, h.raid);
+            expressWork(row, h.raid, active ? elapsed : -1.);
             if (emotions == j.end()) continue;
             const auto mood = emotions->find(row.id);
             if (mood == emotions->end()) continue;
@@ -143,10 +143,14 @@ class VillageScene {
         constexpr float settle = .22f;
         const float noticeAge = float(elapsed - noticedAt);
         const bool yielding = local && h.enabled && noticeAge < settle;
-        const bool social = exchange != j.end() && gesture.is_null() && !h.raid &&
-                            !h.hiring && !h.paused && h.speed < 5 &&
-                            (local ? yielding && exchange->at("at").get<double>() < noticedAt
-                                   : exchange->at("at").get<double>() > noticedAt);
+        // A paused republication can retain an already projected pair, never start one.
+        const bool eligible = exchange != j.end() && gesture.is_null() && !h.raid &&
+                              !h.hiring && h.speed < 5 &&
+                              (!h.paused || (shownExchange >= 0 && window.previousShown && window.gap == 0));
+        const double exchangeStart = eligible ? exchange->at("at").get<double>() : -1;
+        const bool social = eligible && (!h.paused || exchangeStart == shownExchange) &&
+                            (local ? yielding && exchangeStart < noticedAt : exchangeStart > noticedAt);
+        shownExchange = -1;
         const auto *from = social ? &exchange->at("from").get_ref<const std::string &>() : nullptr;
         const auto *to = social ? &exchange->at("to").get_ref<const std::string &>() : nullptr;
         const size_t absent = observerIndex;
@@ -204,7 +208,7 @@ class VillageScene {
         if (speaker < after.size() && listener < after.size() && speaker != listener &&
             (!yielding || speaker == observerIndex || listener == observerIndex)) {
             auto &a = after[speaker], &b = after[listener];
-            const double exchangeStart = exchange->at("at").get<double>();
+            shownExchange = exchangeStart;
             const float t = float((yielding ? noticedAt : elapsed)-exchangeStart);
             // Keep the new target as the endpoint. Save only the channels
             // the greeting can write, never copy either actor or its bones.
