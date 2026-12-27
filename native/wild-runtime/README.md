@@ -4,7 +4,7 @@ Consulta el [estado y el plan de migración](docs/STATUS.md) y el [protocolo par
 
 La fase 8 recupera los panoramas de día y noche de la Beta 3 WebGPU. Al girar la cámara cambian las nubes y las estrellas visibles. El agua refleja el entorno, las orillas siguen el relieve y la lava de Volcanes tiene su propia animación. Se mantienen los controles para amurallar el poblado, lanzar magias y defenderlo durante las incursiones.
 
-La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la ventana, el mundo y la interfaz. Ejecuta las reglas de Beta 3 y el motor espacial WebAssembly en un proceso local de Node.js incluido en el paquete. No hace falta navegador, WebView2, servidor ni instalar Node.js.
+La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la ventana, el mundo y la interfaz. La variante integrada de campaña ejecuta las reglas en V8 dentro de la aplicación y usa WebAssembly para el motor espacial. La variante clásica incluye un proceso local de Node.js. Ninguna requiere instalar Node.js para jugar. La compilación todavía lo utiliza para preparar recursos y reglas.
 
 ## Abrir el menú
 
@@ -104,7 +104,14 @@ El jardín reutiliza las cinco mallas de maíz de `wild-labs.wgl`. Los conversor
 
 Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida, FFmpeg y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
 
-Para distribuir el motor usa un ejecutable Node.js x64 con su licencia completa de la misma versión. Indica los archivos con `-DWILD_NODE_RUNTIME` y `-DWILD_NODE_LICENSE`. Por defecto se copia el ejecutable de compilación y se busca `node-license.txt` junto a `json.hpp`. FFmpeg solo convierte medios al compilar. CMake descarga la cabecera y licencia de nlohmann/json 3.12.0 y verifica sus hashes. Para compilar sin red, indica una carpeta con `json.hpp` y `json-license.txt` mediante `-DWILD_JSON_DIR`.
+Con `WILD_V8_ROOT` y la campaña integrada configurados, los controles de sesión, contratación, riego y cosecha se ejecutan en `campaign-controls/<configuración>`. CTest abre los ejecutables directamente. Los datos de partida se descomprimen durante la compilación. En una configuración Ninja se puede comprobar también el grafo de dependencias con estas órdenes.
+
+```powershell
+cmake --build <directorio> --target wild-live-test wild-live-control-test
+ctest --test-dir <directorio> -R '^wild-(live(-control|-water|-harvest|-late-harvest)?|v8-graph)-test$' --output-on-failure
+```
+
+Para distribuir la variante clásica usa un ejecutable Node.js x64 con su licencia completa de la misma versión. Indica los archivos con `-DWILD_NODE_RUNTIME` y `-DWILD_NODE_LICENSE`. Por defecto se copia el ejecutable de compilación y se busca `node-license.txt` junto a `json.hpp`. FFmpeg solo convierte medios al compilar. CMake descarga la cabecera y licencia de nlohmann/json 3.12.0 y verifica sus hashes. Para compilar sin red, indica una carpeta con `json.hpp` y `json-license.txt` mediante `-DWILD_JSON_DIR`.
 
 Desde la raíz del repositorio en PowerShell, con CMake, Ninja, Node y Clang en PATH, indica dónde descomprimiste el SDK. En un árbol parcial asigna a `$assets` la raíz del repositorio completo que contiene `public`, `src`, `content` y `node_modules`, incluido `src/world/wild-engine/spatial-savanna.wasm`.
 

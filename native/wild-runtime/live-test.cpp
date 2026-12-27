@@ -37,6 +37,10 @@ static Json run(LivePipe &host, const Json &command) {
     auto j = Json::parse(text);
     if (j.contains("error"))
         throw std::runtime_error(j.at("error").get<std::string>());
+#ifdef WILD_V8_HOST
+    // Preserve frame sequence across the handoff to SessionOwner.
+    host.decodeFrame(j);
+#endif
     return j;
 }
 static void test() {

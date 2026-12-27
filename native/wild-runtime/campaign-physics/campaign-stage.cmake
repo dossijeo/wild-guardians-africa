@@ -76,6 +76,33 @@ if(WILD_CAMPAIGN_WASM_DIR)
     add_executable(wild-v8 EXCLUDE_FROM_ALL campaign-physics/shell/v8-runner.cpp)
     target_link_libraries(wild-v8 PRIVATE wild-v8-session)
     if(BUILD_TESTING)
+      # Same layout and transport as the embedded app, without duplicating
+      # unrelated graphics, music or movies in the test directory.
+      set(control_root "${CMAKE_BINARY_DIR}/campaign-controls/$<CONFIG>")
+      set(shell_root "${WILD_SHELL_CAMPAIGN_DIR}")
+      add_custom_target(wild-v8-control-assets
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${control_root}/engine/content"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:SDL3::SDL3-shared>" "${v8lib}/mini_racer.dll" "${control_root}/"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${shell_root}/wild-rules.js" "${shell_root}/wild-embedded.js" "${shell_root}/icudtl.dat"
+                "${shell_root}/wild-campaign-physics.js" "${shell_root}/wild-campaign-physics.wasm"
+                "${shell_root}/spatial-savanna.wasm" "${control_root}/engine/"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${shell_root}/content/destruction.json" "${shell_root}/content/worker-center-templates.json"
+                "${control_root}/engine/content/"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${shell_root}/motion-packs" "${control_root}/motion-packs"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${WILD_RUNTIME_DIR}/defense" "${control_root}/defense"
+        DEPENDS wild-shell-campaign convert-defense VERBATIM)
+      foreach(control IN LISTS embedded_controls)
+        set_target_properties(${control} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${control_root}")
+        target_compile_definitions(${control} PRIVATE WILD_V8_HOST=1 WILD_CAMPAIGN_FRAMES=1 WILD_SESSION_THREAD_CLOCK=1)
+        target_include_directories(${control} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+        target_link_libraries(${control} PRIVATE wild-v8-session)
+        target_link_options(${control} PRIVATE -static)
+        add_dependencies(${control} wild-v8-control-assets)
+      endforeach()
+      enable_native_animals(wild-live-control-test)
       add_executable(wild-v8-session-test EXCLUDE_FROM_ALL campaign-physics/shell/v8-session-test.cpp)
       target_link_libraries(wild-v8-session-test PRIVATE wild-v8-session)
       target_link_options(wild-v8-session-test PRIVATE -municode -static)

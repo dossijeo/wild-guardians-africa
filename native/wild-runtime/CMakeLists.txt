@@ -135,6 +135,14 @@ include(loading.cmake)
 include(opening.cmake)
 include(ambient.cmake)
 include(world.cmake)
+function(wild_unpack_fixture compressed snapshot)
+  add_custom_command(OUTPUT "${snapshot}"
+    COMMAND "${NODE_EXECUTABLE}" -e
+      "const fs=require('node:fs');fs.writeFileSync(process.argv[2],require('node:zlib').gunzipSync(fs.readFileSync(process.argv[1])))"
+      "${compressed}" "${snapshot}"
+    DEPENDS "${compressed}"
+    VERBATIM)
+endfunction()
 include(live.cmake)
 include(session-tests.cmake)
 include(guardian-face.cmake)
@@ -293,12 +301,7 @@ if(BUILD_TESTING)
   target_include_directories(wild-campaign-animal-test PRIVATE "${WILD_JSON_DIR}")
   set(raid_source "${WILD_ASSET_ROOT}/tests/fixtures/sabana712-blessed-millet.json.gz")
   set(raid_snapshot "${CMAKE_CURRENT_BINARY_DIR}/raid-motion.json")
-  add_custom_command(OUTPUT "${raid_snapshot}"
-    COMMAND "${NODE_EXECUTABLE}" -e
-      "const fs=require('node:fs');fs.writeFileSync(process.argv[2],require('node:zlib').gunzipSync(fs.readFileSync(process.argv[1])))"
-      "${raid_source}" "${raid_snapshot}"
-    DEPENDS "${raid_source}"
-    VERBATIM)
+  wild_unpack_fixture("${raid_source}" "${raid_snapshot}")
   target_sources(wild-world-render-test PRIVATE "${raid_snapshot}")
   add_dependencies(wild-world-render-test wild-motion-packs)
   add_test(NAME wild-raid-motion-test COMMAND wild-world-render-test --raid-motion
@@ -497,7 +500,7 @@ if(WILD_V8_ROOT AND TARGET wild-campaign-app)
     # points and scripts which run a control or its private engine directly.
     foreach(_test IN LISTS _wild_tests)
       if(_test IN_LIST _wild_legacy_targets OR
-         _test MATCHES "^wild-(native-smoke|raid-(compare|impact|motion|music)|world-reveal-render|live-(water|harvest|late-harvest))" OR
+         _test MATCHES "^wild-(native-smoke|raid-(compare|impact|motion|music)|world-reveal-render)" OR
          _test MATCHES "^wild-(advance-receipt|farm-cues|defense-cues|village-contacts|defense)-test$")
         set_property(TEST "${_test}" APPEND PROPERTY FIXTURES_REQUIRED wild_legacy_build)
       endif()

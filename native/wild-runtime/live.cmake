@@ -147,12 +147,20 @@ if(BUILD_TESTING)
     add_test(NAME wild-${name}-test COMMAND wild-${name}-test)
     set_tests_properties(wild-${name}-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy" TIMEOUT 20)
   endforeach()
+  # These controls exercise the selected application host. Keep their runtime
+  # separate from bin/engine, which belongs to the explicit comparison build.
+  set(embedded_controls)
+  if(WILD_V8_ROOT)
+    set(embedded_controls wild-live-test wild-live-control-test)
+  endif()
   foreach(name IN ITEMS live async-live-pipe live-control live-thread-control visual-view)
     add_executable(wild-${name}-test ${name}-test.cpp)
     target_include_directories(wild-${name}-test PRIVATE "${WILD_JSON_DIR}")
     target_link_libraries(wild-${name}-test PRIVATE wild-profile SDL3::SDL3-shared Threads::Threads)
     set_target_properties(wild-${name}-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${WILD_RUNTIME_DIR}")
-    add_dependencies(wild-${name}-test wild-sdl wild-live)
+    if(NOT wild-${name}-test IN_LIST embedded_controls)
+      add_dependencies(wild-${name}-test wild-sdl wild-live)
+    endif()
     if(MSVC)
       target_compile_options(wild-${name}-test PRIVATE /utf-8)
     endif()
@@ -279,18 +287,20 @@ if(BUILD_TESTING)
   target_link_libraries(wild-live-control-test PRIVATE wild-terrain)
   add_dependencies(wild-live-control-test convert-defense)
   set_tests_properties(wild-live-control-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0")
-  add_test(NAME wild-live-water-test COMMAND "${NODE_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
-    "${WILD_ASSET_ROOT}/tests/fixtures/manglares712-mid-water.json.gz")
-  set_tests_properties(wild-live-water-test PROPERTIES ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT 60)
-  add_test(NAME wild-live-harvest-test COMMAND "${NODE_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
-    "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-d3-before-paid-harvest.json.gz" --harvest)
-  add_test(NAME wild-live-late-harvest-test COMMAND "${NODE_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/live-water-test.cjs" "$<TARGET_FILE:wild-live-control-test>"
-    "${WILD_ASSET_ROOT}/tests/fixtures/sabana714-mid-harvest.json.gz" --late-harvest)
-  set_tests_properties(wild-live-harvest-test wild-live-late-harvest-test PROPERTIES
-    ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT 75)
+  # Decompress once at build time. CTest invokes the SDL executable directly,
+  # including on systems where Node is absent from the test environment.
+  function(wild_live_field_test mode fixture timeout)
+    set(file "live-${mode}.json")
+    set(snapshot "${CMAKE_CURRENT_BINARY_DIR}/${file}")
+    wild_unpack_fixture("${WILD_ASSET_ROOT}/tests/fixtures/${fixture}.json.gz" "${snapshot}")
+    target_sources(wild-live-control-test PRIVATE "${snapshot}")
+    add_test(NAME wild-live-${mode}-test COMMAND wild-live-control-test "--${mode}" "${file}")
+    set_tests_properties(wild-live-${mode}-test PROPERTIES
+      ENVIRONMENT "SDL_AUDIO_DRIVER=dummy;WG_NATIVE_TUTORIAL=0" TIMEOUT ${timeout})
+  endfunction()
+  wild_live_field_test(water manglares712-mid-water 60)
+  wild_live_field_test(harvest sabana714-d3-before-paid-harvest 75)
+  wild_live_field_test(late-harvest sabana714-mid-harvest 75)
   add_test(NAME wild-water-audio-projection-test COMMAND "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/water-audio-test.cjs" "${WILD_ASSET_ROOT}")
   add_test(NAME wild-sow-audio-projection-test COMMAND "${NODE_EXECUTABLE}"

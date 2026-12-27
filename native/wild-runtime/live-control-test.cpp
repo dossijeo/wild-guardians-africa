@@ -7,6 +7,7 @@
 #include "live-world.h"
 #include <cstdio>
 #include <random>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
@@ -26,6 +27,9 @@ static void exercise(const std::filesystem::path &path) {
     auto &h = controls.live;
     LiveWorld world;
     world.open(game, frame, profile, false, 0, h);
+#ifdef WILD_CAMPAIGN_FRAMES
+    world.enableNativeAnimals(true);
+#endif
     check(h.available, "No starting village");
     auto submit = [&](const char *action) {
         controls.action = action;
@@ -74,9 +78,11 @@ static void exercise(const std::filesystem::path &path) {
     world.close();
     world.shutdown();
 }
-static void fieldAudio(const std::filesystem::path &path, const std::string &mode) {
+static void fieldAudio(const std::filesystem::path &path, const std::string &mode, std::istream &input) {
+    check(mode == "--water" || mode == "--harvest" || mode == "--late-harvest", "Invalid field mode");
     Profile profile{path};
-    const std::string snapshot{std::istreambuf_iterator<char>(std::cin), {}};
+    const std::string snapshot{std::istreambuf_iterator<char>(input), {}};
+    check(!input.bad() && !snapshot.empty(), "Missing field snapshot");
     Campaign game = profile.saveCopy(snapshot);
     WorldFrame frame = generateWorld(game);
     populateWorld(frame, game);
@@ -85,6 +91,9 @@ static void fieldAudio(const std::filesystem::path &path, const std::string &mod
     auto &h = controls.live;
     LiveWorld world;
     world.open(game, frame, profile, false, 1, h);
+#ifdef WILD_CAMPAIGN_FRAMES
+    world.enableNativeAnimals(true);
+#endif
     check(h.available, "Restored watering campaign unavailable");
     controls.action = "play";
     world.command(controls, game);
@@ -99,7 +108,12 @@ static void fieldAudio(const std::filesystem::path &path, const std::string &mod
     auto voices = [&](size_t expected) {
         const auto limit = SDL_GetTicks() + 3000;
         while (world.waterStats().voices != expected) {
-            check(SDL_GetTicks() < limit, "Water voice timeout");
+            if (SDL_GetTicks() >= limit) {
+                const auto stats = world.waterStats();
+                std::cerr << "Expected " << expected << " voices at " << game.time << ", heard "
+                          << stats.voices << " can=" << stats.canStarted << " soil=" << stats.soilStarted << "\n";
+                throw std::runtime_error("Water voice timeout");
+            }
             SDL_Delay(1);
         }
     };
@@ -118,7 +132,10 @@ static void fieldAudio(const std::filesystem::path &path, const std::string &mod
         // A new harvest creates an already carried crate. Picking up a loose crate is a separate task.
         const auto balance = game.money;
         bool active = false, carried = false;
-        for (int i = 0; i < (late ? 35 : 450); ++i) {
+        // A threaded session advances on its own clock. Each publication
+        // covers a variable fraction of a second, even with a fixed UI dt.
+        const auto until = game.time + (late ? 3.5 : 45.);
+        while (game.time < until) {
             step(.1f);
             const auto stats = world.waterStats();
             active |= stats.active > 0;
@@ -150,9 +167,13 @@ static void fieldAudio(const std::filesystem::path &path, const std::string &mod
     controls.camera.x = worker.at("x").get<float>() + 24.f;
     controls.camera.z = worker.at("z").get<float>();
     bool paused = false;
-    for (int i = 0; i < 35; ++i) {
+    const auto until = game.time + 3.5;
+    while (game.time < until) {
         step(.1f);
-        if (!paused && world.waterStats().active) {
+        // Watering may start a publication before the first soil contact.
+        // Keep pumping confirmed events until both have reached the mixer.
+        const auto current = world.waterStats();
+        if (!paused && current.active && current.soilStarted) {
             voices(2);
             const auto heard = world.waterStats();
             check(std::abs(heard.lastCanGain - .175f) < .0001f &&
@@ -191,10 +212,16 @@ int main(int argc, char **argv) {
                           ("wild-controls-" + std::to_string(std::random_device{}()));
         check(std::filesystem::create_directory(path), "Temporary profile creation");
         try {
-            if (argc == 2)
-                fieldAudio(path, argv[1]);
-            else
+            if (argc == 1)
                 exercise(path);
+            else if (argc == 2)
+                fieldAudio(path, argv[1], std::cin);
+            else if (argc == 3) {
+                std::ifstream input(argv[2], std::ios::binary);
+                check(input.is_open(), "Cannot open field snapshot");
+                fieldAudio(path, argv[1], input);
+            } else
+                throw std::runtime_error("Invalid control arguments");
         } catch (...) {
             std::filesystem::remove_all(path);
             throw;
