@@ -284,6 +284,69 @@ static void beasts(const fs::path& path) {
 }
 static void stepTest(const ActorPackage &data, const CratePoses &poses) {
     check(poses.stepReady,"Missing gait anchors");
+    check(poses.returnReady && poses.returnOffset(3)+CratePoses::skeleton<=
+          poses.rest+(88-SeedBed::steps-1)*CratePoses::skeleton,"Pour rows overlap seed");
+    for (bool pickup : {false,true}) {
+        const auto &walk=data.clips.at(poses.stepIndex[unsigned(Step::walk)-1]);
+        const auto &crop=data.clips.at(poses.harvestIndex);
+        WorldActor x;
+        x.clip="harvest";
+        x.step={Step::walk,.05f,.1f,0,0};
+        x.load.pickup=pickup;
+        const CratePoses::Sample normal{777,778,.6f};
+        auto first=stepSample(x,data,crop,poses,normal);
+        check(first.a==poses.offset(walk,0,1) && std::abs(first.mix-.5f)<.0001f,"Missed step into harvest");
+        check(stepSample(x,data,walk,poses,normal).a==777,"Wrong harvest destination");
+        const auto calls=allocation_test::calls;
+        for(int j=0;j<=250;j++){
+            x.step.age=j*.001f;
+            x.time=std::max(0.f,x.step.age-.05f)*(pickup?5.4f:1.5f);
+            auto s=stepSample(x,data,crop,poses,normal);
+            check(!s.canGrip && s.mix>=0 && s.mix<=1,"Invalid harvest entry");
+            if(j==200 && pickup)check(s.a>=poses.reach && s.b<poses.rise,"Lost pickup handoff");
+            if(j>=240)check(s.a==777,"Delayed harvest contact");
+        }
+        check(allocation_test::calls==calls,"Harvest entry allocation");
+        x.step.age=.03f;
+        x.recoveryExit=1;
+        check(stepSample(x,data,crop,poses,normal).a==777,"Recovery mixed into harvest");
+    }
+    for(auto source:{Step::harvest,Step::water}){
+        const auto &work=data.clips.at(source==Step::water?poses.waterIndex:poses.harvestIndex);
+        for(auto target:{Step::rest,Step::walk}){
+            const auto &dst=data.clips[poses.stepIndex[unsigned(target)-1]];
+            WorldActor x;x.clip=target==Step::walk?"walk":"idle";
+            x.time=.14f;
+            x.step={source,float((work.times[work.frames-4]+work.times[work.frames-3])*.5),.12f,0,0};
+            const CratePoses::Sample normal{poses.offset(dst,0,4),poses.offset(dst,0,5),.2f};
+            auto first=stepSample(x,data,dst,poses,normal);
+            check(first.a==poses.offset(work,0,work.frames-4) && std::abs(first.mix-.5f)<.0001f,"Missed last work sample");
+            const auto calls=allocation_test::calls;
+            for(int j=0;j<=330;j++){
+                x.step.age=.001f*j;
+                auto sample=stepSample(x,data,dst,poses,normal);
+                check(sample.mix>=0 && sample.mix<=1,"Invalid work transition");
+                if(j<140)check(sample.canGrip==(source==Step::water),"Wrong hand during release");
+                if(j>=240)check(!sample.canGrip,"Water grip survived the release");
+                if(x.step.age>=stepDuration(source,target))
+                    check(sample.a==normal.a && sample.b==normal.b && sample.mix==normal.mix,"Worker clock shifted");
+            }
+            check(calls==allocation_test::calls,"Heap during work transition");
+            if(source==Step::water && target==Step::rest){
+                WorldActor y=x;y.clip="walk";
+                const auto &walk=data.clips[poses.stepIndex[unsigned(Step::walk)-1]];
+                for(float age:{.006f,.03f,.083f,.12f,.18f,.22f}){
+                    x.step.age=age;y.step.age=resumedPour(age);
+                    const auto prev=stepSample(x,data,dst,poses,normal);
+                    const auto next=stepSample(y,data,walk,poses,normal);
+                    check(prev.a==next.a && prev.b==next.b && std::abs(prev.mix-next.mix)<.00001f,
+                          "Rest interrupted release");
+                }
+            }
+            x.step.age=0;x.motionId=4;
+            check(stepSample(x,data,dst,poses,normal).a==normal.a,"Physical work exit");
+        }
+    }
     WorldActor a;
     const char *names[] = {"idle","walk","run","alert","carry"};
     for (unsigned from = 0; from < 5; ++from) {
@@ -337,6 +400,18 @@ static void stepTest(const ActorPackage &data, const CratePoses &poses) {
 static void canTest(const ActorPackage &data, const ActorUpload &source, const CratePoses &poses,
                     const std::vector<float> &rows, const std::string &) {
     check(poses.canReady,"Water preparation missing");
+    {
+        float palm[16]={1,0,0,0,0,1,0,0,0,0,1,0,.4f,.2f,.7f,1}, bent[16], part[16];
+        const grip::V knuckle{.42f,.11f,.68f};
+        std::memcpy(bent,palm,64);
+        grip::twist(bent,knuckle,{1,.5f,-.2f},1.95f);
+        for(float t:{0.f,.25f,.5f,.75f,1.f}){
+            check(CratePoses::openFingers(part,palm,bent,t),"Finger rotation");
+            float expected[16];std::memcpy(expected,palm,64);
+            grip::twist(expected,knuckle,{1,.5f,-.2f},1.95f*t);
+            for(int j=0;j<16;++j)check(std::abs(part[j]-expected[j])<.00001f,"Moving knuckle");
+        }
+    }
     const auto &walk=data.clips[poses.stepIndex[1]];
     auto row=[&](unsigned frame) {
         const auto offset=poses.canOffset(frame)-walk.baseFloat4;
@@ -549,7 +624,7 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
     const auto &profile=*std::find_if(std::begin(grip::fits),std::end(grip::fits),
                                       [&](const auto &v){return v.model==model;});
     std::vector<uint8_t> corrected(raw.data,raw.data+raw.length);
-    int cuffs=0;
+    int cuffs=0, legs[2]{};
     for(size_t j=0;j<raw.length;j+=60){
         auto v=corrected.data()+j;
         watering::sleeveWeights(v,body,profile);
@@ -588,6 +663,27 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         }
     }
     check(cuffs>0,"No sleeve correction");
+    if(model=="olderMale"){
+        for(size_t j=0;j<raw.length;j+=60){
+            auto v=corrected.data()+j;
+            uint16_t ids[4];std::memcpy(ids,v+32,8);
+            float prev[4],now[4];std::memcpy(prev,v+40,16);
+            watering::trouserWeights(v,body,ids);
+            if(!std::memcmp(v+40,prev,16))continue;
+            grip::V p;std::memcpy(&p,v,12);p=grip::point(body.bind.data(),p);
+            check(p.y>.21f && p.y<.33f,"Trouser correction outside cuff");
+            std::memcpy(now,v+40,16);
+            float sum=0;
+            for(int k=0;k<4;++k){
+                sum+=now[k];
+                check(now[k]>=0 && (now[k]==prev[k] ||
+                      ((now[k]>prev[k])==((ids[k]>=23)==(p.x<0)))),"Wrong leg");
+            }
+            check(std::abs(sum-1)<.0001f,"Invalid trouser weights");
+            ++legs[p.x<0];
+        }
+        check(legs[0]>50 && legs[1]>50,"Missing trouser correction");
+    }
     raw.data=corrected.data();
     check(raw.length == fingers.bytes.size(), "Hand mesh grew");
     size_t curled = 0, leftCurled = 0;
@@ -622,15 +718,36 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
     check(ready==(dig!=data.clips.end()), "Unexpected hoe layout");
     if (ready) {
         constexpr size_t stride=32*16;
-        CratePoses planting;
+        WorkerPoses planting;
         SeedBed bed;
         std::vector<float> work;
         const auto before=source.matrices.slices;
         check(planting.build(model,data,source,work) &&
               bed.prepare(model,data,source,planting,work,hoe),"Plant handoff unavailable");
         source.matrices.slices=before;
+        planting.handMesh = fingers.index;
+        planting.hoeReady = true;
+        WorldActor actor{};
+        actor.model = model;
+        actor.faceTraits = 1;
+        actor.clip = "walk";
+        actor.time = .15f;
+        actor.step = {Step::water, 3.36f, .22f, .05f, 0};
+        wild::actors::Sample release{};
+        check(wild::actors::sample(data, actor, release, &planting) &&
+              release.shift == 10 && release.hand == &body && release.clip->name == "Walk_Skip" &&
+              release.clip->attachments.empty(), "Water release lost the hand or retained the tool");
+        actor.step.age = .30f;
+        check(wild::actors::sample(data, actor, release, &planting) && release.shift == 0,
+              "Water grip persisted into normal stride");
+        actor.step = {};
+        auto previous = actor;
+        previous.clip = "water";
+        previous.time = 3.36f;
+        projectWorkerTransition(actor, {previous}, .2f);
+        check(actor.step.from == Step::none, "Stale publication bridged a task");
         const auto offset=bed.start-(planting.rest-352*112);
-        check(bed.start>=planting.canOffset(114)+112 && (offset+13*112)*4==work.size(),"Plant overlap");
+        check(bed.start>=planting.returnOffset(planting.returnRows)+112 && (offset+13*112)*4==work.size(),"Plant overlap");
         check(!std::memcmp(work.data()+offset*4,hoe.data()+12*stride,28*64),"Hoe release popped");
         const auto *last=work.data()+work.size()-28*16;
         for (size_t n=0;n<data.clips.size();n++) if(data.clips[n].name=="Plant") {

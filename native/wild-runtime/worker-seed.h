@@ -5,8 +5,8 @@ namespace wild::acting {
 struct SeedBed {
     static constexpr unsigned steps = 12, row = CratePoses::skeleton;
     static constexpr float release = .60f, end = 1.f;
-    static_assert((CratePoses::reachSteps + 1 + CratePoses::releaseSteps + 4 + CratePoses::canSteps + steps +
-                   1) * row +
+    static_assert((CratePoses::reachSteps + 1 + CratePoses::releaseSteps + 4 + CratePoses::canSteps +
+                   CratePoses::returnRows + steps + 1) * row +
                       (CratePoses::riseSteps + 1) * CratePoses::loaded <=
                   CratePoses::capacity);
     unsigned start = 0;

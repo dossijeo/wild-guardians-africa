@@ -60,7 +60,18 @@ int main(int argc, char **argv) {
             check(update("harvest", .37).load.pickup, "missed crate cadence");
             check(update("plant", 3.64, false).load.field, "missed late planting on first frame");
             check(update("water", .72).gazeY < 0, "eyes did not follow watering");
+            check(update("idle", 0).step.from == Step::none, "early watering exit kept hand grip");
+            update("water", 3.36);
+            check(update("idle", .1).step.from == Step::water, "missing watering exit");
+            check(update("walk", .075).step.from == Step::water, "idle interrupted hand release");
+            update("water", 3.36);
+            check(update("walk", .075, false).step.from == Step::none, "unseen water handoff");
+            check(update("harvest", .1).step.from == Step::walk, "missing harvest entry");
+            update("harvest", 3.56);
+            check(update("walk", .075).step.from == Step::harvest, "missing harvest exit");
+            update("water", 3.36);
             frame["hiring"] = true;
+            check(update("walk", .075).step.from == Step::none, "hiring kept water grip");
             check(!update("plant", 3.64).load.field, "hiring kept planting reach");
             update("harvest", .37);
             check(!update("harvest", .64).load.pickup, "hiring kept pickup");

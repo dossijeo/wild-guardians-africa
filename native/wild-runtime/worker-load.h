@@ -12,18 +12,22 @@ struct CratePoses {
     static constexpr unsigned skeleton = 28 * 4, loaded = 37 * 4, reachSteps = 24, riseSteps = 8,
                               releaseSteps = 12;
     static constexpr unsigned capacity = 87 * skeleton;
-    static constexpr unsigned canSteps = 18, plantFrames = 115, canStart = plantFrames - 1 - canSteps;
+    static constexpr unsigned returnRows = 3, canSteps = 18, plantFrames = 115, canStart = plantFrames - 1 - canSteps;
     static_assert((reachSteps + 1) * skeleton + (riseSteps + 1) * loaded +
-                      (releaseSteps + 4 + canSteps) * skeleton <=
+                      (releaseSteps + 4 + canSteps + returnRows) * skeleton <=
                   capacity);
     unsigned rest = 0, reach = 0, rise = 0, carryBase = 0;
-    // Validate the five compatible clips once, before the upload.
+    // Resolve locomotion, load and optional work clips once at upload.
     bool stepReady = false;
     std::array<unsigned, 5> stepIndex{};
+    unsigned harvestIndex = UINT32_MAX, waterIndex = UINT32_MAX;
     unsigned passingOffset(bool leftFree) const noexcept {
         return rise + (riseSteps + 1) * loaded + (releaseSteps + 1 + unsigned(leftFree)) * skeleton;
     }
-    bool canReady = false;
+    bool canReady = false, returnReady = false;
+    unsigned returnOffset(unsigned n) const noexcept {
+        return canOffset(plantFrames - 1) + n * skeleton;
+    }
     unsigned canOffset(unsigned frame) const noexcept {
         return passingOffset(true) + (1 + frame - canStart) * skeleton;
     }
@@ -52,15 +56,39 @@ struct CratePoses {
         twist(m, elbow, toward, angle * weight);
         return true;
     }
-    static bool prepareCan(float *out, const uint8_t *plant, const uint8_t *water, const grip::Fit &fit) {
+    // Interpolate around the knuckle line, not the wrist. The relative
+    // transform encoded by Water is a hinge rotation with no axial travel.
+    static bool openFingers(float *dst, const float *palm, const float *closed, float fraction) {
+        using namespace grip;
+        V n{};
+        float trace = 0;
+        for (int k : {0, 4, 8}) {
+            n = n + cross(col(palm + k), col(closed + k));
+            trace += dot(col(palm + k), col(closed + k));
+        }
+        std::memcpy(dst, palm, 64);
+        const float cosine = std::clamp(.5f * (trace - 1.f), -1.f, 1.f);
+        if (cosine > .99999f || fraction == 0)
+            return true;
+        const float sine = .5f * std::sqrt(dot(n, n));
+        if (!(sine > .0001f))
+            return false;
+        n = n * (.5f / sine);
+        const V p = col(palm + 12), delta = col(closed + 12) - p;
+        const V hinge = p + (delta + cross(n, delta) * (sine / (1 - cosine))) * .5f;
+        twist(dst, hinge, n, fraction * std::atan2(sine, cosine));
+        return true;
+    }
+    static bool prepareCan(float *out, const uint8_t *plant, const uint8_t *water, const grip::Fit &fit,
+                           bool returning = false) {
         using namespace grip;
         std::array<float, skeleton * 4> end{};
         std::memcpy(end.data(), water, sizeof end);
         float roll = 0;
-        for (unsigned k = 0; k <= canSteps; k++) {
+        for (unsigned k = 0; k < (returning ? returnRows : canSteps + 1); k++) {
             float *row = out + k * skeleton * 4;
-            std::memcpy(row, plant + (canStart + k) * skeleton * 16, skeleton * 16);
-            if (!k)
+            std::memcpy(row, plant + (returning ? 0 : canStart + k) * skeleton * 16, skeleton * 16);
+            if (!k && !returning)
                 continue;
             for (unsigned side = 0; side < 2; side++) {
                 const auto &arm = side ? fit.right : fit.left;
@@ -71,7 +99,7 @@ struct CratePoses {
                     std::memcpy(m, target, 4 * 64);
                     continue;
                 }
-                const float t = ease(float(k) / canSteps);
+                const float t = returning ? (k + 1) * .25f : ease(float(k) / canSteps);
                 const V oldElbow = point(m, arm.elbow), oldWrist = point(m + 16, arm.wrist);
                 const V naturalElbow = oldElbow * (1 - t) + point(target, arm.elbow) * t;
                 const V naturalWrist = oldWrist * (1 - t) + point(target + 16, arm.wrist) * t;
@@ -89,15 +117,20 @@ struct CratePoses {
                 }
                 const auto wrist = point(m + 16, arm.wrist);
                 for (int j : {32, 48}) {
+                    if (returning && !side && j == 48) {
+                        std::memcpy(m + 48, m + 32, 64);
+                        continue;
+                    }
                     if (side && j == 48) {
-                        // Close only in the final six samples. Express the final
+                        // Close late on approach and reopen with the release. Express the final
                         // finger pose relative to the moving palm during the reach.
                         float bent[16];
                         std::memcpy(bent, target + 48, sizeof bent);
                         transform(bent, col(target + 44), col(m + 44), [&](V v) {
                             return axis(m + 32, V{dot(v,col(target+32)),dot(v,col(target+36)),dot(v,col(target+40))});
                         });
-                        if (!join(m + 48, m + 32, bent, arm.wrist, ease((float(k)-12.f)/6.f)))
+                        const float curl = returning ? t : ease((float(k)-12.f)/6.f);
+                        if (!openFingers(m + 48, m + 32, bent, curl))
                             return false;
                         continue;
                     }
@@ -151,7 +184,14 @@ struct CratePoses {
     struct Sample {
         unsigned a, b;
         float mix;
+        bool canGrip = false;
     };
+    Sample pickupSample(float time) const noexcept {
+        float t = reachSteps * std::clamp((time - .4f) / 3.2f, 0.f, 1.f);
+        unsigned part = std::min(reachSteps - 1, unsigned(t));
+        unsigned first = reach + part * skeleton;
+        return {first, first + skeleton, t - part};
+    }
     Sample select(const WorldActor &a, Sample normal) const noexcept {
         if (!rest)
             return normal;
@@ -160,8 +200,7 @@ struct CratePoses {
             return Sample{first + part * step, first + (part + 1) * step, t - part};
         };
         if (a.clip == "harvest" && a.load.pickup && a.time > .4f)
-            return pair(reach, skeleton, reachSteps,
-                        reachSteps * std::clamp((a.time - .4f) / 3.2f, 0.f, 1.f));
+            return pickupSample(a.time);
         const auto standing = rise + riseSteps * loaded;
         if (a.clip == "carry" && a.load.planted > 0) {
             float step = riseSteps * ease(a.load.rise);
@@ -361,7 +400,15 @@ struct CratePoses {
         if (plant < count && water < count && valid(plant, plantFrames, 1, skeleton) && valid(water, 104, 1, 34 * 4))
             canReady = prepareCan(passing + 2 * skeleton * 4, source.matrices.slices[plant].data,
                                   source.matrices.slices[water].data, *fit);
+        // Three unused rows between the can reach and the seed handoff.
+        // Swing back to the relaxed elbows before starting the next step.
+        if (canReady)
+            returnReady = prepareCan(passing + (3 + canSteps) * skeleton * 4, last,
+                                     source.matrices.slices[water].data + 103 * 34 * 64, *fit, true);
         if (run < count && alert < count && valid(run, 21, 5, skeleton) && valid(alert, 123, 1, skeleton)) {
+            harvestIndex = unsigned(harvest);
+            if (returnReady)
+                waterIndex = unsigned(water);
             stepIndex = {unsigned(idle), unsigned(walk), unsigned(run), unsigned(alert), unsigned(carry)};
             stepReady = std::all_of(stepIndex.begin(), stepIndex.end(), [&](unsigned i) {
                 const auto &c = asset.clips[i];

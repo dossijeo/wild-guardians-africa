@@ -9,15 +9,28 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
                                      const CratePoses &poses, CratePoses::Sample normal) noexcept {
     using Sample = CratePoses::Sample;
     const auto &cue = a.step;
-    auto from = cue.from, to = workerStep(a.clip);
+    auto from = cue.from, to = a.clip == "harvest" ? Step::harvest : workerStep(a.clip);
+    if (to == Step::harvest && (from != Step::walk || !poses.rest || !(a.time >= 0) ||
+                                clip.times.size() != clip.frames || clip.times.front() != 0 || !(clip.duration > 0))) return normal;
     const float duration = stepDuration(from, to);
     if (from == Step::none || to == Step::none || to == Step::box || cue.age >= duration || a.recoveryExit ||
         a.motionId || a.sampleId || !a.bones.empty())
         return normal;
-    if (!poses.stepReady || (from == Step::box && !travelling(to)))
+    if (!poses.stepReady || unsigned(from) > unsigned(Step::water) || (from == Step::box && !travelling(to)))
         return normal;
-    const auto *src = &asset.clips[poses.stepIndex[unsigned(from) - 1]];
-    if (&clip != &asset.clips[poses.stepIndex[unsigned(to) - 1]])
+    const bool finished = from == Step::water || from == Step::harvest;
+    if (finished && to != Step::walk && to != Step::rest)
+        return normal;
+    const unsigned source = from == Step::water ? poses.waterIndex :
+                            from == Step::harvest ? poses.harvestIndex : poses.stepIndex[unsigned(from) - 1];
+    if (source >= asset.clips.size() || (from == Step::water && !poses.returnReady))
+        return normal;
+    const auto *src = &asset.clips[source];
+    if (finished && (src->times.size() != src->frames || src->times.front() != 0 ||
+                     !std::isfinite(cue.phase) || cue.phase < 0 || !(src->duration > 0)))
+        return normal;
+    const unsigned destination = to == Step::harvest ? poses.harvestIndex : poses.stepIndex[unsigned(to) - 1];
+    if (destination >= asset.clips.size() || &clip != &asset.clips[destination])
         return normal;
     auto wrap = [](const ActorClip &c, float t) {
         if (t < 0)
@@ -25,7 +38,10 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
         return std::fmod(t, float(c.duration));
     };
     auto index = [&](const ActorClip &c, float time) {
-        float t = wrap(c, time);
+        // Match the source sampler even at the short terminal key of Water.
+        double t = finished && &c == src ? (c.loop ? std::fmod(double(time), c.duration)
+                                                   : std::min(double(time), c.times.back()))
+                                         : wrap(c, time);
         const auto i =
             std::min(unsigned(std::upper_bound(c.times.begin(), c.times.end(), t) - c.times.begin() - 1),
                      c.frames - 2);
@@ -39,7 +55,15 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
     const auto first = index(*src, cue.phase);
     const unsigned start = poses.offset(*src, 0, nearestFrame(first));
     const auto end = nearestFrame(index(clip, cue.target));
-    const float settle = duration - .035f;
+    const float settle = to == Step::harvest ? .12f : duration - .035f;
+    if (to == Step::harvest && cue.age >= settle) {
+        const float u = (cue.age - settle) / (duration - settle);
+        const float t = float(clip.times[end]);
+        const float visual = t + (a.time - t) * (1 - (1-u)*(1-u)*(1-u));
+        if (a.load.pickup && visual > .4f) return poses.pickupSample(visual);
+        auto s = index(clip, visual);
+        return {poses.offset(clip, 0, s.a), poses.offset(clip, 0, s.b), s.mix};
+    }
     if (cue.age >= settle) {
         // Rejoin the true sample pair, including at the short last frame of Walk_Skip.
         float t = float(clip.times[end]);
@@ -56,7 +80,7 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
         if (from == Step::box && cue.planted > 0)
             return {start, hold, cue.planted};
         float mix = first.mix + (float(first.mix >= .5f) - first.mix) * (cue.age / .012f);
-        return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), mix};
+        return {poses.offset(*src, 0, first.a), poses.offset(*src, 0, first.b), mix, from == Step::water};
     }
     const float u = (cue.age - .012f) / (settle - .012f);
     unsigned prev = start;
@@ -97,6 +121,21 @@ inline CratePoses::Sample stepSample(const WorldActor &a, const ActorPackage &as
             return {prev, prev + CratePoses::skeleton, x - n};
         prev += CratePoses::skeleton;
         last = .63f;
+    } else if (finished) {
+        // Use the ordinary shoulder line before resuming the first swing.
+        // Only the skeleton survives. No attachment is drawn in the new clip.
+        if (from == Step::water) {
+            const float width = to == Step::walk ? .52f : .80f;
+            if (segment(width * .29f, poses.returnOffset(3)) ||
+                segment(width * .50f, poses.returnOffset(2)) ||
+                segment(width * .71f, poses.returnOffset(1)) || segment(width, poses.rest)) {
+                result.canGrip = true;
+                return result;
+            }
+        } else if (segment(to == Step::walk ? .28f : .54f, poses.rest)) {
+            result.mix = CratePoses::ease(result.mix);
+            return result;
+        }
     } else if (travelling(from)) {
         const float width = travelling(to) ? .46f : to == Step::watch ? .42f : .84f;
         for (unsigned l = 1; l <= 3; l++)

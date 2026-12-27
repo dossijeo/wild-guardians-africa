@@ -40,10 +40,20 @@ inline Step workerStep(std::string_view clip) noexcept {
 }
 inline bool travelling(Step k) noexcept { return k == Step::walk || k == Step::run; }
 inline float stepDuration(Step from, Step to) noexcept {
+    if (to == Step::harvest) return .24f;
+    if (from == Step::water) return .32f;
+    if (from == Step::harvest) return .19f;
     if (from == Step::box) return .30f;
     if (from == Step::watch || to == Step::watch) return .21f;
     if (travelling(from) && travelling(to)) return .21f;
     return to == Step::run ? .14f : .17f;
+}
+// Resume the same roll even if the worker rested for one publication.
+inline float resumedPour(float age) noexcept {
+    constexpr float first=.012f, span=.32f-.035f-first;
+    if (age<=first) return age;
+    const float u=std::min(.80f,(age-first)/span);
+    return first+span*u*(.52f/.80f);
 }
 // Resume the same grip and hand descent after even a single idle publication.
 inline float releaseAge(float t) noexcept {
@@ -54,7 +64,28 @@ inline float releaseAge(float t) noexcept {
 // Use the last displayed actor, including an unfinished publication.
 // The target clock is only an anchor. The last segment rejoins live phase.
 inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept {
-    const auto to = workerStep(a.clip), from = workerStep(p.clip);
+    const auto to = workerStep(a.clip);
+    auto from = workerStep(p.clip);
+    // Ordinary crop work and accelerated pickup share the same first pose.
+    // Accept only a fresh start after an established walk.
+    if (a.clip == "harvest") {
+        if (p.clip == a.clip && p.step.from == Step::walk && a.time >= p.time &&
+            p.step.age < stepDuration(Step::walk, Step::harvest)) {
+            a.step = p.step;
+            a.step.age += span;
+        } else if (from == Step::walk && span > 0 && span <= .125f && a.time >= 0 && a.time <= .28f &&
+                   (p.step.from == Step::none || p.step.age >= stepDuration(p.step.from, from))) {
+            a.step = {from, p.time, .1f, span, 0};
+        }
+        return;
+    }
+    // The publication has no completion flag. Stay within one update of the
+    // final pose and skip accelerated crate pickups. Work still owns contacts.
+    if ((to == Step::walk || to == Step::rest) && !p.load.pickup && span>0 && span<=.125f) {
+        const float window = 1.5f * span + .04f;
+        if (p.clip=="water" && p.time>=3.4f-window && p.time<=3.4f) from=Step::water;
+        if (p.clip=="harvest" && p.time>=3.6f-window && p.time<=3.6f) from=Step::harvest;
+    }
     if (to == Step::none || to == Step::box || from == Step::none ||
         (from == Step::box && !travelling(to)))
         return;
@@ -66,6 +97,12 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     }
     if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
+    if (from==Step::rest && to==Step::walk && p.step.from==Step::water &&
+        p.step.age < .012f+.80f*(.32f-.035f-.012f)) {
+        const float age=span+resumedPour(p.step.age);
+        a.step={Step::water,p.step.phase,a.time+rate*(stepDuration(Step::water,to)-.035f-age),age,0};
+        return;
+    }
     const bool dropping = from==Step::rest && travelling(to) && p.load.release>0 && p.load.release<.86f;
     const auto source = dropping ? Step::box : from;
     const float age = span + (dropping ? releaseAge(p.load.release) : 0.f);
@@ -75,6 +112,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
 inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (a.step.from == Step::none) return;
     const float start = p.clip == a.clip ? p.step.age :
+        a.step.from==Step::water && p.clip=="idle" && p.step.from==Step::water ? resumedPour(p.step.age) :
         a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
     a.step.age += (start - a.step.age)*tail;
     if (p.clip != a.clip) {

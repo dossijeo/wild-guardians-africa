@@ -405,6 +405,23 @@ int main() {
         controls.open(frame,game,prefs);
         using Step = WorldActor::Step;
         const auto step = [&]{ return world.actors()[0].step; };
+        row[2]="water";partialStep(40.61,3.36,1);
+        row[2]="walk";partialStep(40.66,1.7,0);
+        check(step().from==Step::water && step().age==0 && step().phase==3.36f,"Lost pour exit");
+        world.interpolatePublished(frame,.025f);
+        check(std::abs(step().age-.025f)<1.e-5f,"Pour exit ran ahead");
+        row[2]="harvest";partialStep(40.71,3.55,1);
+        row[2]="idle";partialStep(40.76,.2,0);
+        check(step().from==Step::harvest && step().age==0,"Missed completed harvest");
+        row[2]="water";partialStep(40.81,1.3,1);
+        row[2]="walk";partialStep(40.86,.27,1);
+        check(step().from==Step::none,"Cancelled pour kept the tool pose");
+        row[2]="water";partialStep(40.89,3.39,1);
+        row[2]="idle";partialStep(40.92,.1,1);
+        check(step().from==Step::water,"Lost release at rest");
+        row[2]="walk";partialStep(40.95,.25,0);
+        check(step().from==Step::water && std::abs(step().age-.0237f)<1.e-5f,"Restarted pour on departure");
+        world.interpolatePublished(frame,1);
         row[2]="idle";
         partialStep(41.,1.,1);
         row[2]="walk";
@@ -442,6 +459,9 @@ int main() {
         row[2]="plant";
         partialStep(42.,1.12,1);
         check(!world.actors()[0].load.field && !world.actors()[0].gazeY,"Reduced work gesture");
+        row[2]="walk";partialStep(42.05,.5,1);
+        row[2]="harvest";partialStep(42.10,0,1);
+        check(step().from==Step::none,"Reduced harvest entry");
         prefs.reduced=false;
         controls.open(frame,game,prefs);
         for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
@@ -449,6 +469,23 @@ int main() {
             row[2]="plant";
             const auto &p=world.actors();
             const auto now=43.+double(seq);
+            for (bool pickup : {false,true}) {
+                double clock=now-(pickup?.5:1.);
+                double rate=(row[1]=="youngFemale" || row[1]=="youngMale"?1.5:1.)*(pickup?3.6:1.);
+                row[2]="walk";partialStep(clock,2.85,1);
+                row[2]="harvest";partialStep(clock+.05,0,0);
+                check(step().from==Step::walk && step().age==0,"Lost last stride");
+                world.interpolatePublished(frame,1);
+                partialStep(clock+.10,.05*rate,1);
+                check(std::abs(step().age-.10f)<1e-5f && p[0].load.pickup==pickup,"Wrong crop rate");
+                partialStep(clock+.10,.05*rate,1);
+                check(std::abs(step().age-.10f)<1e-5f,"Repeated harvest advanced");
+                partialStep(clock+.20,.15*rate,1);
+                partialStep(clock+.25,.20*rate,1);
+                partialStep(clock+.30,.25*rate,1);
+                check(step().from==Step::none && p[0].load.pickup==pickup,"Harvest handoff persisted");
+            }
+            row[2]="plant";
             partialStep(now,1.12,1);
             check(p[0].load.field && p[0].gazeY<-.2f && !p[0].mouth,"Seed focus");
             partialStep(now+.05,3.54,1);

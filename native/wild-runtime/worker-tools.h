@@ -131,6 +131,34 @@ inline void sleeveWeights(uint8_t *p, const ActorMesh &mesh, const Fit &fit) noe
     w[fore] += move;
     std::memcpy(p + 40, w, 16);
 }
+// Keep the rolled trouser legs independent below the shared inseam.
+// Work on the same transient vertex copy as the hand and sleeve adjustments.
+inline void trouserWeights(uint8_t *p, const ActorMesh &mesh, const uint16_t *ids) noexcept {
+    V pos;
+    std::memcpy(&pos, p, 12);
+    pos = point(mesh.bind.data(), pos);
+    if (pos.y < .20f || pos.y >= .39f)
+        return;
+    float weights[4], side[2]{};
+    std::memcpy(weights, p + 40, 16);
+    for (int k = 0; k < 4; ++k) {
+        if (!weights[k])
+            continue;
+        if (ids[k] < 18 || ids[k] >= 28)
+            return;
+        side[ids[k] >= 23] += weights[k];
+    }
+    const bool own = pos.x < 0;
+    const float limit = 3.2f * std::max(0.f, pos.y - .255f) +
+                        4.5f * std::max(0.f, .05f - std::abs(pos.x));
+    if (side[own] <= .5f || side[!own] <= limit)
+        return;
+    const float gain = (side[own] + side[!own] - limit) / side[own];
+    const float fade = limit / side[!own];
+    for (int k = 0; k < 4; ++k)
+        weights[k] *= (ids[k] >= 23) == own ? gain : fade;
+    std::memcpy(p + 40, weights, 16);
+}
 struct Binding {
     std::vector<uint8_t> bytes;
     size_t index = SIZE_MAX;
@@ -146,12 +174,16 @@ struct Binding {
             if (!slice.data || slice.length != 60ull * mesh.vertices)
                 return false;
             bytes.assign(slice.data, slice.data + slice.length);
+            const bool trousers = fit.model == "olderMale" && mesh.name == "Mesh0001" &&
+                                  mesh.vertices == 16169;
             size_t closed = 0, leftClosed = 0;
             for (size_t k = 0; k < bytes.size(); k += 60) {
                 auto p = bytes.data() + k;
                 uint16_t ids[4];
                 std::memcpy(ids, p + 32, 8);
                 sleeveWeights(p, mesh, fit);
+                if (trousers)
+                    trouserWeights(p, mesh, ids);
                 unsigned first = 0;
                 for (auto &id : ids) {
                     if (id >= 28)

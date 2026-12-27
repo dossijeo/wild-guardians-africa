@@ -41,7 +41,7 @@ struct WorldActor {
         float release = 0, lastPhase = 0;
     } load{};
     // Keep visual phase selection independent of the authoritative clocks.
-    enum class Step : uint8_t { none, rest, walk, run, watch, box };
+    enum class Step : uint8_t { none, rest, walk, run, watch, box, harvest, water };
     struct StepCue {
         Step from = Step::none;
         float phase = 0, target = 0, age = 0, planted = 0;

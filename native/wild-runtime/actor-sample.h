@@ -121,7 +121,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const bool reachCan = fieldPlant && a >= Poses::canStart;
     if (poses.rest && person && !live && !entity.recoveryExit) {
         const auto &cue = entity.step;
-        if (unsigned(cue.from) > unsigned(WorldActor::Step::box))
+        if (unsigned(cue.from) > unsigned(WorldActor::Step::water))
             return false;
         for (float v : {cue.age, cue.phase, cue.target, cue.planted, entity.load.rise,
                         entity.load.planted, entity.load.release, entity.load.lastPhase})
@@ -141,7 +141,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
         out.packedHoe = poses.hoeReady;
         if (poses.hoeReady && (planting || (!live && clip->name == "Dig")))
             out.shift = 5;
-        else if (reachCan || (!live && clip->name == "Water"))
+        else if (rows.canGrip || reachCan || (!live && clip->name == "Water"))
             out.shift = 10;
     }
     return true;
