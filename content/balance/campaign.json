@@ -1,0 +1,18 @@
+{
+  "schema": "wg-campaign/1",
+  "wall": {"unit": 2.18, "collapse_fraction_remaining": 0.2, "collapse_seconds": 1.4},
+  "center": {"first_placement_radius": 32},
+  "worker": {"radius": 0.28, "recovery_exit_seconds": 0.24},
+  "shield": {"radius": 1.95},
+  "guardian": {"release": 0.14, "impact": 0.24, "gesture_end": 1.74},
+  "awakening": {
+    "maximum": 100, "radius": 2.05, "growth": 0.2, "harvest": 0.2,
+    "overlapCap": 0.35, "waterTolerance": 0.2, "plantHitPoints": 2,
+    "wallReduction": 0.25, "neighborReduction": 0.1, "diminishing": 0.08
+  },
+  "farm_power": {
+    "growth": 180, "multiply": 132, "plantGrowthCap": 15,
+    "plantMultiplyCap": 11, "referenceGrowth": 15
+  },
+  "strike_clips": ["Right_Hand_Sword_Slash", "Charged_Upward_Slash", "Weapon_Combo", "Weapon_Combo_2"]
+}

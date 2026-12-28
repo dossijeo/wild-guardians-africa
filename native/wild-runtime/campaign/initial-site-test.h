@@ -25,13 +25,12 @@ inline void randomStarts() {
     using Json=nlohmann::json;
     const auto templates=Json::parse(campaignTemplates);
     int checked=0;
-    for (int biome=0;biome<6;++biome) for (int culture=0;culture<5;++culture) {
+    const auto open=[&](int biome,int culture,std::uint64_t seed,bool repeat) {
         const auto label=std::to_string(biome)+"/"+std::to_string(culture);
         const auto reference=worldSites[biome][culture];
         auto fresh=templates.at(biome).at(culture);
-        const auto seed=1798440000000ULL+biome*1237+culture*71;
         fresh["seed"]=std::to_string(seed);
-        fresh["rng"]=std::uint32_t(seed);
+        fresh["rng"]=std::uint32_t(seed)?std::uint32_t(seed):918271u;
         fresh["slotId"]="random-test";
         const auto text=fresh.dump();
         try {
@@ -46,7 +45,8 @@ inline void randomStarts() {
                 if (!cancelled) throw std::runtime_error("Ignored cancellation");
             }
             const auto snapshot=resolveSite(text,reference);
-            if (!culture && resolveSite(text,reference)!=snapshot) throw std::runtime_error("Unstable seed");
+            if (repeat && resolveSite(text,reference)!=snapshot)
+                throw std::runtime_error("Unstable initial settlement");
             if (spatial_body_count()) throw std::runtime_error("Probe leaked into play");
             const auto game=Json::parse(snapshot);
             auto actual=game;
@@ -70,7 +70,11 @@ inline void randomStarts() {
         } catch (const std::exception &error) {
             throw std::runtime_error("Random "+label+" seed "+std::to_string(seed)+": "+error.what());
         }
-    }
-    std::cout << "Random sites: " << checked << " settlements with planting and four hires, six deterministic repeats\n";
+    };
+    for (int biome=0;biome<6;++biome) for (int culture=0;culture<5;++culture)
+        open(biome,culture,1798440000000ULL+biome*1237+culture*71,culture==0);
+    for (auto seed:{0ULL,4294967295ULL,4294967296ULL,4294967300ULL})
+        open(0,0,seed,false);
+    std::cout << "Random sites: " << checked << " settlements with planting and four hires including seed boundaries\n";
 }
 } // namespace wild::campaign::test

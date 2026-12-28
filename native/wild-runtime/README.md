@@ -41,7 +41,7 @@ Antes de pulsar **Jugar**, el reloj y el saldo corresponden al instante del guar
 | Consultar la partida | Información | Tab hasta Información e Intro |
 | Cerrar la ficha o salir del mundo | Volver | Esc |
 
-Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La compilación ejecuta la búsqueda original de ubicaciones sobre dos semillas por pareja, con el motor WebAssembly del repositorio. Al abrir el EXE, el generador de terreno C++ nativo usa la semilla elegida. Dos visitas nuevas al mismo poblado comparten terreno y tienen ranuras independientes. Las partidas de la fase anterior sin asentamiento se abren como terreno libre.
+Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La compilación combina las semillas, posiciones y orientaciones de `content/manifests/site-previews.json` con las geometrías de `public/content/villages.json`. El generador de terreno C++ usa la semilla elegida. Dos visitas nuevas al mismo poblado comparten terreno y tienen ranuras independientes. La opción de terreno al azar busca un asentamiento al iniciar la sesión.
 
 ## Jugar en el poblado
 
@@ -104,7 +104,16 @@ El jardín reutiliza las cinco mallas de maíz de `wild-labs.wgl`. Los conversor
 
 Se necesitan CMake 3.21 o posterior, Python 3.8 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida, FFmpeg y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
 
-Al configurar la compilación local, CMake ejecuta `tools/generate_balance.py` para crear `generated/balance.json` a partir de `content/balance/balance_confirmado.json` y `content/balance/player_revisions.json`. Si hay varios intérpretes de Python, puedes seleccionar uno con `-DPython3_EXECUTABLE=<ruta>`. Antes de compilar el núcleo para WebAssembly, genera `wild-engine-data` en la compilación local y apunta `WILD_ENGINE_DATA` al directorio que contiene las cabeceras y ese mismo JSON. Los conversores de campaña todavía usan Node.
+La compilación completa y la de datos usan el mismo destino `wild-engine-data`. CMake ejecuta `tools/generate_balance.py` con los datos de `content/balance/`. Las herramientas de `campaign/` generan las plantillas, los emplazamientos, los contornos de los centros y las tablas de reglas. También se comprueba la altura de los trabajadores frente a las puertas. Si hay varios intérpretes de Python, puedes seleccionar uno con `-DPython3_EXECUTABLE=<ruta>`.
+
+Para generar solo los datos desde la raíz del repositorio bastan CMake, Ninja, Python y los recursos de `public/`. Usa un directorio de compilación independiente. Si los recursos están en otro árbol, sustituye `$PWD` por la ruta de su raíz.
+
+```powershell
+cmake -S native/wild-runtime -B build/campaign-data -G Ninja -DWILD_CAMPAIGN_DATA_ONLY=ON "-DWILD_ASSET_ROOT=$PWD"
+cmake --build build/campaign-data --target wild-engine-data
+```
+
+Los resultados quedan en `generated/`. Para compilar el núcleo WebAssembly, `campaign-physics` toma estas tablas de `WILD_GENERATED_DIR/generated` y requiere también las cabeceras de movimiento en `WILD_GENERATED_DIR`. La preparación de animaciones, el empaquetado web y las pruebas de referencia siguen usando Node.
 
 Con `WILD_V8_ROOT` y la campaña integrada configurados, los controles de sesión, contratación, riego y cosecha se ejecutan en `campaign-controls/<configuración>`. CTest abre los ejecutables directamente. Los datos de partida se descomprimen durante la compilación. En una configuración Ninja se puede comprobar también el grafo de dependencias con estas órdenes.
 

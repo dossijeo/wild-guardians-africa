@@ -1,0 +1,54 @@
+namespace pressure {
+inline constexpr double dayMinimum=$day_minimum, dayChance=$day_chance;
+struct Range {int first,count;};
+inline constexpr Range ranges[]={$ranges};
+inline constexpr const char *formations[]={$formations};
+struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context; double resilience,stun; double durations[4];};
+inline constexpr const char *strikes[] = {$strikes};
+inline constexpr double wallThreshold=$wall_threshold, wallSeconds=$wall_seconds;
+inline constexpr double centerThreshold=$center_threshold, collapseSeconds=$center_seconds;
+inline constexpr double magicDamage=$magic_damage, magicRelease=$magic_release, magicImpact=$magic_impact;
+inline constexpr Animal animals[] = {$animals};
+struct Tier {double min,max; unsigned unlocked;};
+inline constexpr Tier tiers[] = {$tiers};
+inline constexpr char identity[] = $identity, signature[] = $signature;
+inline constexpr int version = $version;
+inline constexpr int activeWaveLimit = $wave_limit;
+inline constexpr int introCountStart = $intro;
+inline constexpr int introCountRise = $rise;
+inline constexpr int hitPressureSteps = $hit_steps;
+inline constexpr double emaAlpha = $ema;
+inline constexpr double referenceSpacing = $spacing;
+inline constexpr double peripheralWeight = $peripheral;
+inline constexpr double qMeanMultiplier = $mean;
+inline constexpr double countPower = $count_power;
+inline constexpr double half = $half;
+inline constexpr double count[2] = {$count};
+inline constexpr double hits[2] = {$hits};
+inline constexpr double structure[2] = {$structure};
+} // namespace pressure
+struct Blessing { double maximum, radius, growth, harvest, overlapCap, waterTolerance, plantHitPoints, wallReduction, neighborReduction; };
+inline constexpr Blessing blessing{$blessing};
+inline constexpr double diminishing = $diminishing;
+inline constexpr int centerPrice = $center_price;
+inline constexpr int centerHealth = $center_health;
+inline constexpr double firstCenterRadius = $center_radius;
+inline constexpr int cropHealth = $crop_health;
+struct Crop { const char *species; int cost, waters; double tolerance; int value; };
+inline constexpr Crop crops[] = {$crops};
+struct GatePost { double left,right,nearZ,farZ; };
+struct WallMaterial { const char *id; int price, hp; double gateScale; int gateHp; GatePost posts[2]; };
+inline constexpr WallMaterial wallMaterials[] = {$walls};
+inline constexpr double wallUnit = $wall_unit;
+struct FarmPower { double growth, multiply, growthCap, multiplyCap, referenceGrowth; };
+inline constexpr FarmPower farmPower{$farm_power};
+inline constexpr double spellSeconds[] = {$durations};
+inline constexpr double shieldRadius=$shield_radius, shieldCooldown=$shield_cooldown;
+inline constexpr double gestureEnd = $gesture_end;
+inline constexpr Terms terms{$terms};
+inline constexpr double workerRadius = $worker_radius;
+inline constexpr double exitSeconds = $exit_seconds;
+inline constexpr WorkerClips workers[] = {
+$workers
+};
+inline constexpr char lessonData[] = $lessons;

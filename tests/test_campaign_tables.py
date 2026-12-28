@@ -1,0 +1,73 @@
+"""Standalone checks for the campaign table compiler."""
+import json
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = runpy.run_path(str(ROOT / "native/wild-runtime/campaign/tables.py"))
+DATA = ROOT / "content"
+
+
+class Tables(unittest.TestCase):
+    def setUp(self):
+        self.balance = TOOLS["load"](DATA / "balance/balance_confirmado.json")
+        self.raids = self.balance["raids"]
+        self.species = self.balance["animals"]
+        self.raids["max_animals"] = None
+        for species in self.species:
+            species["max_per_raid"] = None
+
+    def groups(self):
+        formations, ranges = TOOLS["day_groups"](self.raids, self.species)
+        groups = json.loads("[" + formations + "]")
+        spans = json.loads("[" + ranges.replace("{", "[").replace("}", "]") + "]")
+        return [groups[start:start + count] for start, count in spans]
+
+    def test_daytime(self):
+        groups = self.groups()
+        self.assertEqual(list(map(len, groups)), [9, 15, 18, 23])
+        self.assertEqual(groups[0], ["3", "11", "02", "011", "002", "0001", "00001", "000000", "0000000"])
+        for budget, band in enumerate(groups, 7):
+            self.assertEqual(len(set(band)), len(band))
+            for group in band:
+                cost = sum(self.species[int(i)]["threat_cost"] for i in group)
+                self.assertLessEqual(cost, budget)
+                self.assertGreaterEqual(cost, 0.75 * budget)
+
+    def test_limits(self):
+        self.raids["max_animals"] = 4
+        self.species[0]["max_per_raid"] = 0
+        for band in self.groups():
+            self.assertTrue(band)
+            for group in band:
+                self.assertLessEqual(len(group), 4)
+                self.assertNotIn("0", group)
+        self.raids["max_animals"] = 1
+        self.raids["day_threat"] = [30, 30]
+        with self.assertRaises(ValueError):
+            self.groups()
+
+    def test_invalid_budget(self):
+        self.species[1]["threat_cost"] = 0
+        with self.assertRaises(ValueError):
+            self.groups()
+
+    def test_missing_translation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            catalog = Path(directory) / "messages.tsv"
+            catalog.write_text("Uno\tOne\n", encoding="utf-8")
+            guide = {"steps": {"first": "a"}, "messages": {"a": {"text": "Dos"}}}
+            with self.assertRaises(KeyError):
+                TOOLS["lessons"](guide, catalog)
+
+    def test_posts(self):
+        self.assertEqual(TOOLS["posts"]([[[-2, 1], [-1, 0]], [[2, 0], [1, 1]]]),
+                         "{{-2,-1,0,1},{1,2,0,1}}")
+        with self.assertRaises(ValueError):
+            TOOLS["posts"]([[[0, 0], [0, 1]], [[2, 0], [1, 1]]])
+
+
+if __name__ == "__main__":
+    unittest.main()

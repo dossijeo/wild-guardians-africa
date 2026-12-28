@@ -12,30 +12,7 @@ if(MINGW)
   set_property(SOURCE "${engine}/spatial-savanna.cpp" "${engine}/spatial-route-planner.cpp"
     APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-O3;-ffp-contract=off>")
 endif()
-file(READ "${WILD_BALANCE_JSON}" rules)
-string(JSON count LENGTH "${rules}" crops)
-math(EXPR last "${count} - 1")
-set(crops "")
-foreach(i RANGE 0 ${last})
-  string(JSON name GET "${rules}" crops ${i} id)
-  string(JSON duration GET "${rules}" crops ${i} growth_seconds)
-  if(NOT name MATCHES "^[a-z]+$" OR NOT duration GREATER 0)
-    message(FATAL_ERROR "Invalid crop in ${WILD_BALANCE_JSON}")
-  endif()
-  string(APPEND crops "    {\"${name}\", ${duration}},\n")
-endforeach()
-file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/crop-rules.inc" CONTENT "${crops}")
-set(sites "${CMAKE_CURRENT_BINARY_DIR}/generated/world-sites.h")
-add_custom_command(OUTPUT "${sites}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-sites.cjs" "${WILD_ASSET_ROOT}" "${sites}" "${WILD_BALANCE_JSON}"
-  DEPENDS convert-sites.cjs campaign/build-data.cjs "${WILD_BALANCE_JSON}" "${WILD_ASSET_ROOT}/src/world/wild-engine/spatial-savanna.wasm"
-  DEPFILE "${sites}.d" VERBATIM)
 target_sources(wild-profile PRIVATE "${sites}")
-set(center "${CMAKE_CURRENT_BINARY_DIR}/generated/world-center-geometry.h")
-add_custom_command(OUTPUT "${center}"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-centers.cjs"
-    "${WILD_ASSET_ROOT}/src/world/center-geometries.js" "${center}"
-  DEPENDS convert-centers.cjs "${WILD_ASSET_ROOT}/src/world/center-geometries.js" VERBATIM)
 target_sources(wild-spatial PRIVATE world-terrain-state.cpp "${center}")
 set_source_files_properties(world-terrain-state.cpp PROPERTIES INCLUDE_DIRECTORIES "${WILD_JSON_DIR};${CMAKE_CURRENT_BINARY_DIR}/generated")
 add_library(wild-terrain STATIC world-terrain.cpp world-items.cpp "${center}")
