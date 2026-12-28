@@ -289,17 +289,59 @@ double Foundation::route(Point from,Point to) const {
     return std::isfinite(reach(from,to)) ? reach(to,from) : unavailable;
 }
 
+static bool reachInputs(const Point *points,int count) {
+    auto *dst=spatial_overlay_reach_input_ptr(count);
+    if (!dst) return false;
+    for (int i=0;i<count;++i) {
+        *dst++=float(points[i][0]); *dst++=float(points[i][1]);
+    }
+    return true;
+}
+
+// A group of alternatives shares the same proposed obstacles. Flood from
+// the common endpoint twice, intersect the results and keep caller order.
+bool Foundation::firstConnected(Point from,const std::vector<Point> &choices,Point &out) const {
+    // A clear primary address usually wins. A single route can stop at
+    // that address without exploring every surrounding alternative.
+    auto single=[&](Point p) {
+        if (!clear(p) || !std::isfinite(route(p,from))) return false;
+        out=p;
+        return true;
+    };
+    if (!choices.empty() && single(choices.front())) return true;
+    for (size_t first=1;first<choices.size();first+=256) {
+        const int count=int(std::min<size_t>(256,choices.size()-first));
+        if (!reachInputs(choices.data()+first,count)) return false;
+        std::array<bool,256> outward{};
+        for (int reverse:{0,1}) {
+            const auto hits=spatial_overlay_reach_batch(float(from[0]),float(from[1]),count,0,0,
+                int(removed.size()),0,reverse,48,int(polygons.size()),0);
+            if (hits<0) {
+                // A combined bounding rectangle can exceed the search grid
+                // even though individual destinations are in range.
+                for (int i=0;i<count;++i) if (single(choices[first+i])) return true;
+                break;
+            }
+            if (!hits) break;
+            const auto *seen=spatial_overlay_reach_result_ptr();
+            for (int i=0;i<count;++i) {
+                if (!reverse) outward[i]=seen[i]==1;
+                else if (outward[i] && seen[i]==1 && clear(choices[first+i])) {
+                    out=choices[first+i];
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 bool Foundation::reachesAll(Point from,const std::vector<Point> &destinations) const {
     // Share each flood across the whole field. Check the return journey too,
     // since gates and portals may only be passable in one direction.
     for (size_t first=0;first<destinations.size();first+=256) {
         const int count=int(std::min<size_t>(256,destinations.size()-first));
-        auto *dst=spatial_overlay_reach_input_ptr(count);
-        if (!dst) return false;
-        for (int i=0;i<count;++i) {
-            const auto &p=destinations[first+i];
-            *dst++=float(p[0]); *dst++=float(p[1]);
-        }
+        if (!reachInputs(destinations.data()+first,count)) return false;
         for (int reverse:{0,1})
             if (spatial_overlay_reach_batch(float(from[0]),float(from[1]),count,0,0,int(removed.size()),
                                             0,reverse,48,int(polygons.size()),0)!=count) return false;

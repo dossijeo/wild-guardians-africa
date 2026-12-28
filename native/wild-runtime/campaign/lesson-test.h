@@ -73,6 +73,12 @@ inline void lessonControl(Json game) {
         game["_commandEvents"]=Json::array({Json{{"type","SpellActivated"},{"kind","growth"},{"benefited",true}}});
         update({{"action","tutorialUpdate"},{"narrating","magic.growth"}});
         expect("magic.growth");
+        const auto pending=game;
+        for (auto action:{"previewVillage","save","previewVillage"}) {
+            update({{"action",action}});
+            expect("magic.growth");
+            check(profile.empty() && game==pending,"query acknowledged narration");
+        }
         start(game);
         expect("magic.multiply");
         check(profile==Json::array({"magic.growth"}),"lost completion during narration");

@@ -98,6 +98,26 @@ class StartData(unittest.TestCase):
         self.assertNotEqual(build().returncode, 0)
         self.assertFalse(self.output.exists())
 
+    def test_independent_layout(self):
+        packs = []
+        for record in self.ids["cultures"]:
+            key = record["id"]
+            unit = {"key": key, "kind": "house", "min": [-1, 0, -.5], "max": [0, 1, .5],
+                    "hull": [[-1, -.5], [0, -.5], [0, .5]]}
+            packs.append({"id": "saheliano" if key == "saheliana" else key, "units": [unit]})
+        for name, data in [("selector", self.ids), ("packs", packs[::-1]), ("shapes", self.shapes)]:
+            (self.root / name).write_text(json.dumps(data), encoding="utf-8")
+        subprocess.run([sys.executable, "-I", self.script, "selector", self.output,
+                        "--footprints", "shapes", "--villages", "packs"], check=True, cwd=self.root)
+        designs = self.output.read_text(encoding="utf-8").split("worldVillageDesigns[]", 1)[1]
+        rows = re.findall(r'\{"([a-z-]+)", R"WG\((.*?)\)WG"\}', designs)
+        self.assertEqual(len(rows), len(packs))
+        for key, raw in rows:
+            unit, = json.loads(raw)
+            self.assertEqual((unit["key"], unit["x"], unit["z"]), (key, -8, 0))
+            self.assertNotIn("yaw", unit)
+            self.assertEqual(unit["footprint"][0], {"x": -16, "z": -8})
+
     def test_invalid_start(self):
         for amount in (-1, True, 2.5, 2**53):
             self.generate("--balance", {"initial_money": amount}, invalid=True)

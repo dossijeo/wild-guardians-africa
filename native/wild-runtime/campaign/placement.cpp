@@ -1,4 +1,5 @@
 #include "placement.h"
+#include "dry-placement.h"
 #include "entity-state.h"
 #include "shift.h"
 #include "identity.h"
@@ -85,17 +86,12 @@ std::optional<Candidate> chooseCenter(const Json &game,Point request) {
         };
         auto plot=shape(request);
         if (!plot.dry()) {
-            // Search nearby dry ground only when the requested footprint is wet.
-            const double limit=.2*std::max(plot.high[0]-plot.low[0],plot.high[1]-plot.low[1]);
-            bool found=false;
-            for (int ring=1;ring<=8 && !found;++ring) for (int angle=0;angle<32;++angle) {
-                const double r=limit*ring/8, a=angle*3.14159265358979323846/16;
-                auto candidate=shape({request[0]+r*std::cos(a),request[1]+r*std::sin(a)});
-                if (candidate.dry() && valid(candidate)) {
-                    plot=std::move(candidate); found=true; break;
-                }
-            }
-            if (!found) continue;
+            if (!nearbyDrySite(request,plot.low,plot.high,[&](Point p) {
+                auto candidate=shape(p);
+                if (!candidate.dry() || !valid(candidate)) return false;
+                plot=std::move(candidate);
+                return true;
+            })) continue;
         } else if (!valid(plot)) continue;
         if (!inLessonRange(game,plot.at)) continue;
         auto entry=location(v.contains("entry")?v.at("entry"):v);

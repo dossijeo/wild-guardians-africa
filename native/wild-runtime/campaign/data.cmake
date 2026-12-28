@@ -32,8 +32,8 @@ set(center "${CMAKE_CURRENT_BINARY_DIR}/generated/world-center-geometry.h")
 set(footprints "${CMAKE_CURRENT_SOURCE_DIR}/../../content/manifests/center-footprints.json")
 add_custom_command(OUTPUT "${center}"
   COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/campaign/start-data.py"
-    "${WILD_ASSET_ROOT}/public/content/selector.json" "${center}" --footprints "${footprints}"
-  DEPENDS campaign/start-data.py "${footprints}" "${WILD_ASSET_ROOT}/public/content/selector.json" VERBATIM)
+    "${WILD_ASSET_ROOT}/public/content/selector.json" "${center}" --footprints "${footprints}" --villages "${villages}"
+  DEPENDS campaign/start-data.py "${footprints}" "${villages}" "${WILD_ASSET_ROOT}/public/content/selector.json" VERBATIM)
 
 add_custom_target(wild-engine-data DEPENDS "${TEMPLATES}" "${WILD_HIRING_DATA}" "${sites}" "${center}"
     "${WILD_BALANCE_JSON}" "${CMAKE_CURRENT_BINARY_DIR}/generated/crop-rules.inc")

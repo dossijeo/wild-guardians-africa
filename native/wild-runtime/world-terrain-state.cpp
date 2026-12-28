@@ -119,6 +119,15 @@ const Json &centerGeometry() {
     static const Json geometry = Json::parse(worldCenterGeometry);
     return geometry;
 }
+const Json &villageDesigns() {
+    static const Json designs = [] {
+        Json result = Json::object();
+        for (const auto &design : worldVillageDesigns)
+            result[design.culture] = Json::parse(design.buildings);
+        return result;
+    }();
+    return designs;
+}
 std::vector<Point> centerFootprint(const Json &center, const Json &village, const Json &state) {
     const std::string culture =
         center.value("culture", village.value("culture", state.value("culture", std::string())));

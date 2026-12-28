@@ -1,5 +1,6 @@
 #include "expansion.h"
 #include "placement.h"
+#include "dry-placement.h"
 #include "farm-access.h"
 #include "shift.h"
 #include "view.h"
@@ -57,15 +58,12 @@ void translate(Json &p,Point delta) {
 }
 
 // Input supplies a location, never arbitrary collision geometry or prices.
-Json layout(const Json &first,Point at,std::uint64_t id) {
-    const auto from=location(first);
-    const Point delta{at[0]-from[0],at[1]-from[1]};
-    auto buildings=first.at("buildings");
+Json layout(const std::string &culture,Json buildings,Point at,std::uint64_t id) {
     for (auto &b:buildings) {
-        translate(b,delta);
-        for (auto &p:b.at("footprint")) translate(p,delta);
+        translate(b,at);
+        for (auto &p:b.at("footprint")) translate(p,at);
     }
-    return {{"id","village-"+std::to_string(id)},{"culture",first.at("culture")},
+    return {{"id","village-"+std::to_string(id)},{"culture",culture},
             {"x",at[0]},{"z",at[1]},{"buildings",std::move(buildings)}};
 }
 
@@ -88,23 +86,61 @@ bool occupied(const Json &game,const Plot &plot) {
     return false;
 }
 
-bool prepareSite(const Json &game,const Json &v,terrain::World &map,Foundation &site) {
-    std::set<std::tuple<int,int,int>> unique;
-    for (auto &b:v.at("buildings")) {
+std::optional<Point> prepareSite(const Json &game,const Json &design,Point request,
+                                 terrain::World &map,Foundation &site) {
+    std::vector<Plot> shapes;
+    Point low{},high{};
+    for (const auto &b:design) {
         spatial::Polygon hull;
-        for (auto &p:b.at("footprint")) hull.push_back(location(p));
-        Plot plot(location(b),std::move(hull));
-        if (plot.hull.size()<3 || !map.covers(plot.low[0],plot.low[1]) ||
-            !map.covers(plot.high[0],plot.high[1]) || occupied(game,plot)) return false;
-        for (int z=map.coordinate(plot.low[1]-4);z<=map.coordinate(plot.high[1]+4);++z)
-            for (int x=map.coordinate(plot.low[0]-4);x<=map.coordinate(plot.high[0]+4);++x)
-                map.load(x,z);
-        if (!plot.dry() || !plot.buildable(Plot::Foundation::FollowGround)) return false;
-        for (auto p:plot.remove)
-            if (unique.emplace(p.group,p.gx,p.gz).second) site.removed.push_back(p);
-        if (b.at("kind")!="Zona común") site.polygons.push_back(std::move(plot.hull));
+        for (const auto &p:b.at("footprint")) hull.push_back(location(p));
+        if (hull.size()<3) return {};
+        const auto &shape=shapes.emplace_back(location(b),std::move(hull));
+        if (shapes.size()==1) { low=shape.low; high=shape.high; }
+        for (int i=0;i<2;++i) {
+            low[i]=std::min(low[i],shape.low[i]);
+            high[i]=std::max(high[i],shape.high[i]);
+        }
     }
-    return site.overlay();
+    if (shapes.empty()) return {};
+    auto placed=[&](size_t i,Point at) {
+        const auto &shape=shapes[i];
+        auto hull=shape.hull;
+        for (auto &p:hull) { p[0]+=at[0]; p[1]+=at[1]; }
+        return Plot({shape.at[0]+at[0],shape.at[1]+at[1]},std::move(hull));
+    };
+    auto covered=[&](Point p) {
+        return map.covers(p[0]+low[0],p[1]+low[1]) && map.covers(p[0]+high[0],p[1]+high[1]);
+    };
+    if (!covered(request)) return {};
+    size_t wet=0;
+    while (wet<shapes.size() && placed(wet,request).dry()) ++wet;
+    const double margin=4.+(wet==shapes.size()?0:drySearchRadius(low,high));
+    for (int z=map.coordinate(request[1]+low[1]-margin);z<=map.coordinate(request[1]+high[1]+margin);++z)
+        for (int x=map.coordinate(request[0]+low[0]-margin);x<=map.coordinate(request[0]+high[0]+margin);++x)
+            map.load(x,z);
+    auto accept=[&](Point p) {
+        if (!covered(p)) return false;
+        Foundation proposal;
+        std::set<std::tuple<int,int,int>> unique;
+        for (size_t j=0;j<shapes.size();++j) {
+            // Reject a flooded bank at the offending building first. Keep
+            // the installed polygon order identical to the saved layout.
+            const size_t i=(wet+j)%shapes.size();
+            auto plot=placed(i,p);
+            if ((wet<shapes.size() && !plot.dry()) || occupied(game,plot)) return false;
+            if (!plot.buildable(Plot::Foundation::FollowGround)) return false;
+            for (auto prop:plot.remove)
+                if (unique.emplace(prop.group,prop.gx,prop.gz).second) proposal.removed.push_back(prop);
+        }
+        for (size_t i=0;i<shapes.size();++i)
+            if (design[i].at("kind")!="Zona común") proposal.polygons.push_back(placed(i,p).hull);
+        if (!proposal.overlay()) return false;
+        site=std::move(proposal);
+        request=p;
+        return true;
+    };
+    if (wet==shapes.size() ? !accept(request) : !nearbyDrySite(request,low,high,accept)) return {};
+    return request;
 }
 
 bool connect(Json &draft,Foundation &site) {
@@ -116,15 +152,15 @@ bool connect(Json &draft,Foundation &site) {
         if (s.at("kind")!="center" || s.at("status")!="intact") continue;
         const auto service=centerEntrance(draft,s);
         if (!added.contains("entry")) {
-            for (int r=0;r<=20 && !added.contains("entry");r+=2) {
-                for (int i=0;i<(r?16:1);++i) {
-                    const double a=i*6.283185307179586/16;
-                    const Point p{origin[0]+r*std::cos(a),origin[1]+r*std::sin(a)};
-                    if (!site.clear(p) || !std::isfinite(site.route(p,service))) continue;
-                    added["entry"]={{"x",p[0]},{"z",p[1]}};
-                    break;
-                }
+            std::vector<Point> choices{origin};
+            choices.reserve(161);
+            for (int r=2;r<=20;r+=2) for (int i=0;i<16;++i) {
+                const double a=i*6.283185307179586/16;
+                choices.push_back({origin[0]+r*std::cos(a),origin[1]+r*std::sin(a)});
             }
+            Point entry;
+            if (site.firstConnected(service,choices,entry))
+                added["entry"]={{"x",entry[0]},{"z",entry[1]}};
         }
         double best=std::numeric_limits<double>::infinity();
         const Json *home=nullptr;
@@ -169,10 +205,14 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
     neighborhood(at);
     const auto next=game.at("nextId").get<std::uint64_t>();
     if (next>=std::numeric_limits<std::int64_t>::max()) return result;
-    auto v=layout(villages.front(),at,next);
-    for (const auto &row:villages) if (row.at("id")==v.at("id")) return result;
+    const auto &culture=game.at("culture").get_ref<const std::string &>();
     Foundation site;
-    if (!prepareSite(game,v,map,site)) return result;
+    const auto &design=terrain::villageDesigns().at(culture);
+    const auto chosen=prepareSite(game,design,at,map,site);
+    if (!chosen) return result;
+    const auto [x,z]=*chosen;
+    auto v=layout(culture,design,*chosen,next);
+    for (const auto &row:villages) if (row.at("id")==v.at("id")) return result;
     Json draft=game;
     draft.at("villages").push_back(std::move(v));
     if (!connect(draft,site)) return result;
@@ -191,7 +231,7 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
         for (auto p:site.removed)
             draft.at("suppressed").push_back("spatial:"+std::to_string(p.group)+":"+std::to_string(p.gx)+":"+std::to_string(p.gz));
         workforce::publishEvent(draft,{{"type","VillageFounded"},{"targetId",added.at("id")},
-            {"culture",added.at("culture")},{"x",at[0]},{"z",at[1]},{"presentation",{{"x",at[0]},{"z",at[1]}}}});
+            {"culture",added.at("culture")},{"x",x},{"z",z},{"presentation",{{"x",x},{"z",z}}}});
     }
     if (!site.apply(preview)) { result.erase("site"); return result; }
     if (!preview) game.swap(draft);

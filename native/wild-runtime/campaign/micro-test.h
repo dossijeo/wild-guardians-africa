@@ -41,6 +41,9 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     forged["amount"]=5;
     require(!micro::validInput(forged) && run.send(forged).at("note")=="rejected","Client set award");
     auto saved=run.save();
+    const auto quote=run.send({{"action","previewVillage"},{"culture",game.at("culture")},{"x",108},{"z",24}});
+    require(quote.at("note")=="rejected" && quote.at("microevent")==saved.at("wildMicro").at("ticket") &&
+            run.save().at("wildMicro")==saved.at("wildMicro"),"Preview altered pending microevent");
     if (out) (*out)["ticket"]=saved;
     require(run.start(saved).at("microevent").at("remainingMicros")==6000000,"Lost ticket on restore");
     require(run.send(hit).at("note")=="rejected","Unknown visibility on restore");

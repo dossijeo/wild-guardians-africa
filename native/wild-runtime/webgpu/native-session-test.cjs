@@ -344,6 +344,55 @@ module.exports = async function verifyNative(page, dir) {
   const expansion = process.env.WILD_EXPANSION_SAVES;
   if (expansion) {
     const load = suffix => fs.readFileSync(path.join(expansion, 'expansion-'+suffix+'.json'), 'utf8');
+    if (process.env.WILD_TERRAIN_ACCESS) {
+      // Use the Windows fixtures as an independent reference for the WebAssembly build.
+      const cases = JSON.parse(load('terrain'));
+      if (!cases.length) throw Error('Missing terrain controls');
+      for (const sample of cases) {
+        const result = await page.evaluate(async ({snapshot,x,z,plan}) => {
+          const {campaignChannel} = await import('./campaign-channel.mjs');
+          const {culture,biome} = snapshot;
+          const check = (ok,reason) => { if (!ok) throw Error(biome+'/'+culture+': '+reason); };
+          const same = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)<1e-7;
+          const channel = campaignChannel();
+          let live, saved, money;
+          try {
+            const ask = action => channel.send({action,culture,x,z});
+            const {state} = await channel.send({action:'start',snapshot:JSON.stringify(snapshot)});
+            const {state:quote} = await ask('previewVillage');
+            check(quote.money===state.money && quote.expansion.valid===plan.valid,'preview');
+            const sale = await ask('foundVillage');
+            check(sale.state.expansion.valid===plan.valid,'purchase');
+            money = sale.state.money;
+            saved = (await channel.send({action:'save'})).state.save;
+            const villages = JSON.parse(saved).villages;
+            if (!plan.valid) {
+              check(!sale.ground && sale.state.note==='rejected' && money===state.money &&
+                villages.length===snapshot.villages.length,'rejected site changed settlement');
+              return {biome,culture,rejected:true};
+            }
+            const site = villages.at(-1);
+            check(quote.expansion.cost===plan.cost && state.money-money===plan.cost &&
+              villages.length===snapshot.villages.length+1,'cost or size');
+            check(same(quote.expansion.site,plan.site) && same(site,plan.site) &&
+              same(site.entry,plan.site.entry),'wrong site or entrance');
+            live = sale.ground;
+            check(live?.villages.length===villages.length,'live terrain');
+          } finally { await channel.send({action:'close'}); }
+          const reload = campaignChannel();
+          try {
+            const {state,ground} = await reload.send({action:'start',snapshot:saved});
+            check(state.money===money && live.villages.length===ground.villages.length,'reload');
+            for (const key of ['tiles','masks','waterData','props']) {
+              const a=live[key], b=ground[key];
+              check(a.length===b.length && a.every((v,i)=>v===b[i]),'reload changed '+key);
+            }
+            return {biome,culture,money,shift:Math.hypot(plan.site.x-x,plan.site.z-z)};
+          } finally { await reload.send({action:'close'}); }
+        }, sample);
+        console.log('Terrain access',JSON.stringify(result));
+      }
+    }
     if (process.env.WILD_REMOTE_CREW) {
       const hire = await page.evaluate(async snapshot => {
         const {campaignChannel} = await import('./campaign-channel.mjs');

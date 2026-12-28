@@ -1,4 +1,4 @@
-"""Compile the empty campaign record and center hulls without running a game."""
+"""Compile the campaign templates, center hulls and village designs without running a game."""
 import argparse
 import json
 import math
@@ -112,20 +112,37 @@ def preview(record, site, units):
     return record
 
 
+def models_by_culture(packs):
+    models = {pack["id"]: pack["units"] for pack in packs}
+    if len(models) != len(packs):
+        raise ValueError("Duplicate village pack")
+    return {("saheliana" if key == "saheliano" else key): units for key, units in models.items()}
+
+
+def village_designs(cultures, packs):
+    models = models_by_culture(packs)
+    # Store local coordinates. A foundation never inherits the bends of a
+    # river, orientation or changes to the buildings at a previous site.
+    rows = []
+    for culture in cultures:
+        units = buildings({"origin": (0, 0), "biome": None}, models[culture])
+        rows.append("{" + json.dumps(culture) + ", " + literal(units) + "}")
+    return ("static constexpr struct { const char *culture, *buildings; } "
+            "worldVillageDesigns[] = {\n" + ",\n".join(rows) + "\n};\n").encode("utf-8")
+
+
 def site_header(matrix, manifest, packs):
     sites = {(site["biome"], site["culture"]): site for site in manifest["sites"]}
     if manifest["schema"] != "wg-site-previews/1" or len(sites) != 30 or len(manifest["sites"]) != 30:
         raise ValueError("Expected one preview per selector combination")
-    models = {pack["id"]: pack["units"] for pack in packs}
-    if len(models) != len(packs):
-        raise ValueError("Duplicate village pack")
+    models = models_by_culture(packs)
     rows = []
     for row in matrix:
         literals = []
         for record in row:
             culture = record["culture"]
             site = sites[record["biome"], culture]
-            units = models["saheliano" if culture == "saheliana" else culture]
+            units = models[culture]
             literals.append(literal(preview(record, site, units)))
         rows.append("{\n" + ",\n".join(literals) + "\n}")
     body = "#pragma once\nstatic constexpr const char* worldSites[6][5] = {\n"
@@ -155,8 +172,11 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--balance", type=Path)
     source.add_argument("--footprints", type=Path)
+    parser.add_argument("--villages", type=Path)
     parser.add_argument("--previews", nargs=2, type=Path, metavar=("SITES", "VILLAGES"))
     args = parser.parse_args()
+    if args.villages and not args.footprints:
+        parser.error("--villages requires --footprints")
     if args.previews and not args.balance:
         parser.error("--previews requires --balance")
     selector = load(args.selector)
@@ -173,6 +193,8 @@ def main():
             output = header("campaignTemplates", matrix)
     else:
         output = header("worldCenterGeometry", centers(load(args.footprints), cultures))
+        if args.villages:
+            output += village_designs(cultures, load(args.villages))
     args.destination.parent.mkdir(parents=True, exist_ok=True)
     args.destination.write_bytes(output)
 

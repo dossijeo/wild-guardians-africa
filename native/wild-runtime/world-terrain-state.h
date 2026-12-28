@@ -47,6 +47,7 @@ struct Site {
 };
 std::vector<Site> reconstructSettlements(const nlohmann::json &state,std::size_t limit=std::size_t(-1));
 const nlohmann::json &centerGeometry();
+const nlohmann::json &villageDesigns();
 std::vector<Point> centerFootprint(const nlohmann::json &center, const nlohmann::json &village,
                                    const nlohmann::json &state);
 } // namespace wild::terrain

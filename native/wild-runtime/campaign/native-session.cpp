@@ -338,9 +338,9 @@ struct NativeSession::State {
         }
         auto actors=arrivals.visibleRows(game);
         wave.project(game,actors);
-        director.reconcile(game,note.empty() && action!="start" && action!="save" && action!="advance" &&
-            action!="tutorialUpdate" && action!="tutorialGuide" && action!="previewVillage" &&
-            action!="microSchedule" && action!="microSettle" && action!="microDisable");
+        if (action!="save" && action!="tutorialGuide" && action!="previewVillage")
+            director.reconcile(game,note.empty() && action!="start" && action!="advance" &&
+                action!="tutorialUpdate" && action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
         if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket"))
             reply["microevent"]=game.at("wildMicro").at("ticket");

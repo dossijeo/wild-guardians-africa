@@ -37,6 +37,7 @@ struct Foundation {
     bool overlay() const;
     bool clear(Point at) const;
     double route(Point from,Point to) const;
+    bool firstConnected(Point from,const std::vector<Point> &choices,Point &out) const;
     bool reachesAll(Point from,const std::vector<Point> &destinations) const;
     bool apply(bool inspectOnly) const;
 };

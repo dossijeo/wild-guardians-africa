@@ -189,7 +189,7 @@ class Tutorial {
         }
         publishEvent(game,{{"type","TutorialMessageStarted"},{"messageId",reading}});
     }
-    Json presentation(Json &game,const Json &voice) const {
+    Json presentation(const Json &game,const Json &voice) const {
         if (hidden(game)) return nullptr;
         if (!last.is_null() && last.at("id")==voice) return last;
         const auto &t=game.at("tutorial");
@@ -207,7 +207,7 @@ class Tutorial {
             (workforce::present(game,"nightPlan") && game.at("nightPlan").value("done",false) &&
              !game.at("nightPlan").at("group").empty()))) variant="after-raid";
         if (!reading && (has(t.at("dismissed"),id+":"+variant) ||
-            (!end && variant.empty() && has(today(game),id) && (last.is_null() || last.at("id")!=id)))) return nullptr;
+            (!end && variant.empty() && has(t.at("shownToday").at("ids"),id) && (last.is_null() || last.at("id")!=id)))) return nullptr;
         const auto key=variant.empty()?id:id+":"+variant;
         Json result=catalog().at("messages").at(key);
         if (english) result.at("text")=catalog().at("english").at(key);
@@ -290,7 +290,10 @@ class Tutorial {
         const Json voice = input.value("narrating",Json(nullptr));
         value = nullptr;
         records.clear();
-        if (action!="advance" && action!="save" && action!="tutorialUpdate" && action!="tutorialPresent") farm.reset();
+        // A hover has no narration receipt. Like a save, it must not
+        // acknowledge a completed action or select the next reminder.
+        const bool inspect=action=="save" || action=="previewVillage";
+        if (!inspect && action!="advance" && action!="tutorialUpdate" && action!="tutorialPresent") farm.reset();
         if (action=="tutorialDismiss") value = dismiss(game,input,voice);
         else if (action=="tutorialSkip") {
             auto &t = game.at("tutorial");
@@ -306,7 +309,7 @@ class Tutorial {
             last = presentation(game,voice);
             if (!last.is_null()) append(today(game),last.at("id"));
             value = last;
-        } else if (action!="save") update(game,voice);
+        } else if (!inspect) update(game,voice);
         auto message = presentation(game,voice);
         return {{"presentation",std::move(message)},{"hiringNarration",nullptr},
                 {"profileRecords",records},{"value",value}};

@@ -13,6 +13,7 @@
 #include "native-slot.h"
 #include "initial-site-test.h"
 #include "expansion-test.h"
+#include "expansion-access-test.h"
 #include "collapse-test.h"
 #include "../scene-publication.h"
 #include "../motion/campaign-animal.h"
@@ -1411,6 +1412,10 @@ static void harvestGroup() {
 
 int main(int argc,char **argv) try {
     harvestGroup();
+    if (argc==2 && std::string(argv[1])=="--terrain-access") {
+        test::expansionTerrain<FarmReplay>();
+        return 0;
+    }
     if (argc==3 && std::string(argv[1])=="--export-saves") {
         const auto dir=std::filesystem::u8path(argv[2]);
         if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
@@ -1430,6 +1435,13 @@ int main(int argc,char **argv) try {
         if (argc==4) {
             const auto dir=std::filesystem::u8path(argv[3]);
             if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
+            Json cases=Json::array();
+            test::expansionTerrain<FarmReplay>(&cases);
+            std::ofstream terrain;
+            terrain.exceptions(std::ios::badbit|std::ios::failbit);
+            terrain.open(dir/"expansion-terrain.json",std::ios::binary);
+            terrain<<cases.dump();
+            terrain.close();
             for (auto it=snapshots.begin();it!=snapshots.end();++it) exportSave(dir,it.key().c_str(),it.value());
         }
         return 0;
@@ -1616,6 +1628,7 @@ int main(int argc,char **argv) try {
         test::microControl<FarmReplay>(cases.front().at("snapshot"),out);
         ending(cases.front().at("snapshot"));
         test::expansionControl<FarmReplay>(cases.front().at("snapshot"));
+        test::expansionTerrain<FarmReplay>();
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
