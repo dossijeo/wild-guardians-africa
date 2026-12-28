@@ -51,8 +51,7 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-test('Windows smoke checks WebGL only after capturing the world and still requires it', async () => {
-  async function run({worldFails = false, webgl = true} = {}) {
+async function runDesktopSmoke({worldFails = false, webgl = true, prefix} = {}) {
     const calls = [], localStorage = new Map();
     const world = {width: 960, height: 720, toDataURL() { calls.push('capture'); return 'png'; }};
     const stage = {getAttribute: () => worldFails ? 'true' : 'false'};
@@ -60,9 +59,11 @@ test('Windows smoke checks WebGL only after capturing the world and still requir
     let report, clock = 0;
     const context = {
       window: {
-        desktopMenuQa: async () => ({
-          menu: {id: 'home'}, start: async () => { calls.push('start'); }
-        }),
+        __desktopSmokeMenuPrefix: !!prefix,
+        desktopMenuQa: async () => {
+          if (prefix) prefix(context.window.__desktopSmokeWatchUI);
+          return {menu: {id: 'home'}, start: async () => { calls.push('start'); }};
+        },
         __TAURI_INTERNALS__: {invoke: async (name, args) => {
           if (name === 'desktop_smoke_fixture') return null;
           assert.equal(name, 'desktop_smoke_report');
@@ -72,7 +73,10 @@ test('Windows smoke checks WebGL only after capturing the world and still requir
       location: {href: 'http://tauri.localhost/'}, navigator: {}, isSecureContext: true,
       performance: {timeOrigin: 10000, now: () => ++clock},
       console: {error() {}}, addEventListener() {}, clearTimeout() {},
-      setTimeout(callback, ms) { if (ms === 1000) callback(); },
+      setTimeout(callback, ms) {
+        if (ms === 1000) callback();
+        if (ms === 25) { clock += ms; callback(); }
+      },
       requestAnimationFrame: callback => callback(),
       document: {
         querySelector: key => key === '#stage' ? stage : key === '#world' ? world :
@@ -92,17 +96,42 @@ test('Windows smoke checks WebGL only after capturing the world and still requir
     await runInNewContext(source.replace("await import(new URL('runtime/glb-legacy.js', location.href))",
       '({decodeWebGlb: async bytes => bytes})'), context);
     return {calls, report};
-  }
+}
 
-  const failed = await run({worldFails: true});
+test('menu diagnostic observes only the first submission and exits before starting a game', async () => {
+  for (const status of ['resolved', 'rejected', 'timeout', 'unavailable', 'lost', 'unobserved']) {
+    const {calls, report} = await runDesktopSmoke({prefix(watch) {
+      if (status === 'unobserved') return;
+      const pending = new Promise(() => {});
+      const device = {lost: status === 'lost' ? Promise.resolve({}) : pending};
+      const {firstFrame} = watch(device, 'menu');
+      const work = status === 'resolved' ? Promise.resolve() :
+        status === 'rejected' ? Promise.reject(Error('queue failed')) :
+        status === 'unavailable' ? undefined : pending;
+      for (const submission of [work, Promise.resolve()]) {
+        assert.equal(firstFrame('totem'), false);
+        firstFrame('submitted', submission);
+      }
+    }});
+    assert.deepEqual(calls, []);
+    assert.equal(report.ok, false);
+    assert.equal(report.checks.menuPrefix.status, status);
+    assert.equal(report.checks.menuPrefix.omitted, status === 'unobserved' ? 0 : 2);
+    assert.equal(report.checks.uiDevices?.[0].totemAt, undefined);
+    assert.equal(report.checks.entryTiming.startRequestedAt, undefined);
+  }
+});
+
+test('Windows smoke checks WebGL only after capturing the world and still requires it', async () => {
+  const failed = await runDesktopSmoke({worldFails: true});
   assert.deepEqual(failed.calls, ['start']);
   assert.equal(failed.report.ok, false);
   assert.match(failed.report.errors[0], /world failed/);
-  const missing = await run({webgl: false});
+  const missing = await runDesktopSmoke({webgl: false});
   assert.deepEqual(missing.calls, ['start', 'capture', 'webgl2']);
   assert.equal(missing.report.ok, false);
   assert.match(missing.report.errors[0], /WebGL 2 unavailable/);
-  const success = await run();
+  const success = await runDesktopSmoke();
   assert.equal(success.report.ok, true);
   assert.equal(success.report.checks.webgl2, true);
   const {menuReadyAt, startRequestedAt, startReturnedAt, webglProbeAt} = success.report.checks.entryTiming;
@@ -203,6 +232,14 @@ test('software menu coalesces idle redraws but still presents input and transiti
   context.softwareQueue.onSubmittedWorkDone=()=>{throw Error('queue unavailable');};
   context.dirty=true;context.draw(361);context.draw(401);
   assert.equal(frames,7);
+  let draws=0;
+  context.totem.draw=()=>draws++;
+  context.firstFrame=phase=>phase!=='totem';
+  context.dirty=true;context.draw(441);context.draw(481);
+  assert.equal(draws,0);
+  assert.equal(frames,9);
+  context.firstFrame=null;context.draw(521);
+  assert.equal(draws,1);
  }
 });
 
@@ -271,6 +308,8 @@ test('CI functional tolerance is explicit and finite; local/default and malforme
  assert.match(rust,/arg == "--smoke-report"[\s\S]*WG_DESKTOP_SMOKE_CI[\s\S]*__desktopSmokeWorldTimeoutMs = 420000/);
  const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
  assert.match(workflow,/WG_DESKTOP_SMOKE_CI: '1'/);
+ assert.match(rust,/arg == "--smoke-report"[\s\S]*arg == "--smoke-menu-prefix"[\s\S]*__desktopSmokeMenuPrefix = true/);
+ assert.match(workflow,/if: failure\(\) && steps\.desktop-smoke\.outcome == 'failure'[\s\S]*desktop-menu-prefix\.json[\s\S]*--smoke-menu-prefix/);
  assert.match(workflow,/\$process\.WaitForExit\(540000\)[^\n]*WebView2 smoke timed out/);
  assert.match(workflow,/\$process\.WaitForExit\(540000\)[^\n]*Menu exit/);
  assert.match(workflow,/WaitForExit\(1080000\)/);

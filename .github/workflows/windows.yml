@@ -85,6 +85,7 @@ jobs:
           if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $flags) { throw 'WebView2 QA policy mismatch' }
           "WebView2 functional tests request SwiftShader for $name only. Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
+        id: desktop-smoke
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'desktop-smoke.json'
@@ -133,6 +134,24 @@ jobs:
             throw 'WebView2 smoke failed'
           }
           if ($result.checks.world.webGpuActive -ne $true) { throw 'No WebGPU worker frame in the installed game' }
+      - name: Diagnose the first menu submission without drawing the totem
+        if: failure() && steps.desktop-smoke.outcome == 'failure'
+        shell: pwsh
+        run: |
+          $strict = Join-Path $env:RUNNER_TEMP 'desktop-smoke.json'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not (Test-Path -LiteralPath $strict)) { return }
+          $original = Get-Content -Raw -LiteralPath $strict | ConvertFrom-Json
+          if (-not ($original.checks.uiDevices | Where-Object { $_.owner -eq 'menu' -and $_.lostAt })) { return }
+          $report = Join-Path $env:RUNNER_TEMP 'desktop-menu-prefix.json'
+          $binary = $env:WG_NSIS_QA_EXE
+          $arguments = '--smoke-report "{0}" --smoke-menu-prefix' -f $report
+          $process = Start-Process -FilePath $binary -WorkingDirectory (Split-Path $binary) -ArgumentList $arguments -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(100000)) { Stop-Process -Id $process.Id; throw 'Menu diagnostic timed out' }
+          # This probe exits before navigation and never counts as a successful smoke.
+          $diagnostic = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
+          $evidence = $diagnostic.checks | Select-Object menuPrefix,uiDevices | ConvertTo-Json -Compress -Depth 6
+          Write-Host "Menu diagnostic (no totem draw, no navigation): $evidence"
+          "Menu diagnostic (no totem draw, no navigation): $evidence" >> $env:GITHUB_STEP_SUMMARY
       - name: Check genuine native minimization and restoration
         shell: pwsh
         run: |

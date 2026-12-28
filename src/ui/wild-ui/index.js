@@ -113,9 +113,11 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);
    firstFrame?.('background');
    renderer.render(background.scene,background.camera);
-   firstFrame?.('totem');
-   totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
-   firstFrame?.('totemReturned');
+   const omitTotem=firstFrame?.('totem')===false;
+   if(!omitTotem){
+    totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
+    firstFrame?.('totemReturned');
+   }
    renderer.autoClear=false;
    try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
    if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
@@ -130,7 +132,7 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
     }
    }
    firstFrame?.('submitted',pendingFrame);
-   firstFrame=null;
+   if(!omitTotem)firstFrame=null;
   }
   frame=requestAnimationFrame(draw);
  }

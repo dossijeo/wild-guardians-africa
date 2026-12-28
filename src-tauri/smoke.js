@@ -11,6 +11,10 @@
   // overlay. Correlate callbacks across realms without acquiring a device.
   const at = () => Math.round(performance.timeOrigin + performance.now());
   const uiDevices = [];
+  // Separate menu-only process. Keep the totem loaded but omit its draw
+  // across all RAFs so a later frame cannot race the first queue callback.
+  const prefix = window.__desktopSmokeMenuPrefix === true
+    ? (report.checks.menuPrefix = {omitted: 0}) : null;
   window.__desktopSmokeWatchUI = (device, owner) => {
     try {
       if (uiDevices.length >= 8 || !device?.lost?.then) return;
@@ -26,6 +30,10 @@
       // Observe the first menu frame only. Queue completion can accompany
       // device loss and is not evidence that the image was presented.
       dispose.firstFrame = (phase, work) => {
+        if (prefix && owner === 'menu' && phase === 'totem') {
+          prefix.omitted++;
+          return false;
+        }
         entry[phase + 'At'] ??= at();
         if (phase !== 'submitted' || entry.queue) return;
         const settled = status => { entry.queue = status; entry.queueAt = at(); };
@@ -133,7 +141,8 @@
     }
     const sky = report.errors.join('\n').match(/Sky worker failed \[parent=((?:webgpu-world-worker|worker-loading-diorama-render)-[\w-]+\.js) panorama=/);
     if (error && sky) report.checks.skyAssetProbe = await probeSkyAsset(sky[1]);
-    report.ok = !error && report.errors.length === 0;
+    // A diagnostic cannot certify a playable world.
+    report.ok = !report.checks.menuPrefix && !error && report.errors.length === 0;
     await window.__TAURI_INTERNALS__.invoke('desktop_smoke_report', {report});
   }
   // In worker mode #world receives gestures. The picture comes from a
@@ -241,6 +250,18 @@
     const navigation = await window.desktopMenuQa();
     const entryTiming = report.checks.entryTiming = {menuReadyAt: at()};
     report.checks.menu = navigation.menu.src || navigation.menu.id;
+    if (prefix) {
+      const menu = uiDevices.find(entry => entry.owner === 'menu');
+      const deadline = performance.now() + 10000;
+      while (menu && !menu.lostAt && (!menu.queue || menu.queue === 'pending') && performance.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      if (!menu) prefix.status = 'unobserved';
+      else if (menu.lostAt) prefix.status = 'lost';
+      else if (!menu.queue || menu.queue === 'pending') prefix.status = 'timeout';
+      else prefix.status = menu.queue;
+      return finish();
+    }
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');
     if (fixture) localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
     entryTiming.startRequestedAt = at();

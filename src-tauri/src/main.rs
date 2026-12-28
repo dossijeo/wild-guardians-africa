@@ -37,6 +37,9 @@ fn main() {
                 if std::env::args().any(|arg| arg == "--smoke-visual") {
                     let _ = webview.eval("window.__desktopSmokeVisualCapture = true;");
                 }
+                if std::env::args().any(|arg| arg == "--smoke-menu-prefix") {
+                    let _ = webview.eval("window.__desktopSmokeMenuPrefix = true;");
+                }
                 if std::env::args().any(|arg| arg == "--smoke-pthreads") {
                     let _ = webview.eval(include_str!("../pthread-smoke.js"));
                 } else {
