@@ -212,6 +212,7 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     plan["done"]=true;
     dawn::exposure(game,facts);
     event=game.at("sequence");
+    focus=numericId(center->at("id").get_ref<const std::string &>());
     starts.swap(incoming);
     workforce::publishEvent(game,{{"type",continuing?"RaidWaveSpawned":"RaidSpawned"},{"raidFacts",std::move(facts)}});
     bodies.swap(formation.bodies);
@@ -275,7 +276,7 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
         throw std::invalid_argument("Unresolved wave entry");
     auto &animals=game.at("raid").at("animals");
     Json *target=nullptr;
-    for (auto &s:game.at("structures")) if (s.at("kind")=="center" && s.at("status")=="intact") {
+    for (auto &s:game.at("structures")) if (s.at("kind")=="center" && number(s.at("id"))==focus) {
         target=&s;
         break;
     }
@@ -286,17 +287,19 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
         for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
         moving=true;
     }
+    auto retire=[&](Json &a,const char *reason) {
+        a["targetId"]=nullptr;
+        a["status"]="retreating";
+        workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",a.at("id")},{"species",a.at("species")},
+                                      {"hitsRemaining",a.at("hitsRemaining")},{"reason",reason}});
+    };
     for (size_t i=0;i<starts.size();++i) {
         auto &a=animals[first+i];
         if (!bodies[i] || a.at("status")!="walking" || a.at("hitApplied")!=true) continue;
         const bool retreat=a.at("hitsRemaining")==0;
         spatial::continueAnimal(starts[i],number(a.at("attackId")),retreat);
-        if (retreat) {
-            a["targetId"]=nullptr;
-            a["status"]="retreating";
-            workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",a.at("id")},{"species",a.at("species")},
-                                          {"hitsRemaining",0},{"reason","budget-exhausted"}});
-        } else if (spatial::animalPose(starts[i].actor).arrived) beginHit(game,a,starts[i].actor);
+        if (retreat) retire(a,"budget-exhausted");
+        else if (spatial::animalPose(starts[i].actor).arrived) beginHit(game,a,starts[i].actor);
         else throw std::logic_error("Repeat strike lost contact");
     }
     const double from=game.at("elapsed"),end=from+seconds;
@@ -308,9 +311,24 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
             const auto pose=spatial::animalPose(starts[i].actor);
             if (pose.until>now) at=std::min(at,pose.until);
         }
-        spatial::advanceAnimals(at);
+        const bool collapsing=center.at("status")=="collapsing";
+        const double left=center.at("collapseRemaining");
+        if (collapsing && left<=.12) {
+            // The final terrain mutation and its route proof cover at most
+            // 20 ms. Earlier motion keeps its ordinary integration interval.
+            at=std::min(at,now+std::min(.02,left));
+        }
+        const bool ruined=collapsing && at-now>=left-1e-9;
+        spatial::advanceAnimals(at,ruined?focus:0);
+        if (collapsing) center["collapseRemaining"]=ruined?0.:left-(at-now);
+        if (ruined) {
+            center["status"]="ruined";
+            center["hp"]=0;
+        }
         game.at("time")=std::min(600.,game.at("time").get<double>()+(at-now));
         game.at("elapsed")=now=at;
+        if (ruined) workforce::publishEvent(game,{{"type","StructureRuined"},{"targetId",center.at("id")},
+            {"structureKind","center"},{"presentation",{{"x",center.at("x")},{"z",center.at("z")}}}});
         bool impact=false;
         for (size_t i=0;i<starts.size();++i) {
             if (!bodies[i]) continue;
@@ -331,24 +349,64 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
             if (a.at("status")=="attacking") {
                 a["attackRemaining"]=pose.until-now;
                 if (now==pose.until) {
-                    hitCenter(game,a,center,actor);
-                    impact=true;
+                    if (center.at("status")=="intact") {
+                        hitCenter(game,a,center,actor);
+                        impact=true;
+                    } else {
+                        // Another animal delivered the decisive blow at this
+                        // same instant. Release the strike without charging it.
+                        spatial::finishAnimalStrike(actor,number(a.at("attackId")));
+                        a["status"]="walking";
+                        a["hitApplied"]=true;
+                    }
                 }
-            } else if (pose.arrived) beginHit(game,a,actor);
+            } else if (pose.arrived && center.at("status")=="intact") beginHit(game,a,actor);
             else a["status"]=pose.running?"entering":"walking";
         }
-        if (std::none_of(bodies.begin(),bodies.end(),[](auto id){return id!=0;})) {
+        if (impact && center.at("status")=="collapsing") {
+            // Transfer every outstanding approach and swing at this boundary.
+            // Rebuilding the target list next frame could redirect an existing
+            // strike to a different center without walking to it.
+            for (size_t i=0;i<starts.size();++i) {
+                auto &a=animals[first+i];
+                if (!bodies[i] || a.at("status")=="retreating") continue;
+                if (a.at("status")=="walking" && a.at("hitApplied")==true)
+                    spatial::continueAnimal(starts[i],number(a.at("attackId")),true);
+                else spatial::withdrawAnimal(starts[i]);
+                retire(a,"center-lost");
+            }
+        }
+        if (center.at("status")!="collapsing" &&
+            std::none_of(bodies.begin(),bodies.end(),[](auto id){return id!=0;})) {
             bodies.clear();
             starts.clear();
             moving=false;
             auto &raid=game.at("raid");
-            if (!raid.contains("waves") || raid.at("waveIndex").get<size_t>()+1>=raid.at("waves").size()) {
+            const bool lost=!activeCenter(game);
+            if (lost || !raid.contains("waves") || raid.at("waveIndex").get<size_t>()+1>=raid.at("waves").size()) {
                 raid=nullptr;
                 workforce::publishEvent(game,{{"type","RaidEnded"}});
+                if (center.at("status")=="ruined") {
+                    spatial::WorkerPlan retired;
+                    for (const auto &t:game.at("tasks")) retired.removeTask(number(t.at("id")));
+                    if (!retired.apply()) throw std::runtime_error("Old work orders still active");
+                    dawn::reassignFarm(game);
+                    for (auto &worker:game.at("workers")) {
+                        if (worker.at("centerId")!=center.at("id")) continue;
+                        if (const auto *next=nearestCenter(game,worker.at("x"),worker.at("z")))
+                            worker["centerId"]=next->at("id");
+                        else worker["displacedDay"]=game.at("day");
+                    }
+                }
+                if (lost && workforce::coins(game.at("ledger"))<workforce::model::centerPrice) {
+                    game["result"]="defeat";
+                    workforce::publishEvent(game,{{"type","GameOver"}});
+                    dawn::retire(game);
+                }
             }
             return now<end?now-from:seconds;
         }
-        if (impact && now<end) return now-from;
+        if ((impact || ruined) && now<end) return now-from;
     }
     return seconds;
 }

@@ -18,6 +18,9 @@ struct TutorialLayout {
     TutorialPanelRect origin;
     bool reading;
     TutorialPanelRect portrait() const { return reading ? origin : TutorialPanelRect{}; }
+    // A voice can finish after the panel has yielded to a target or modal.
+    // Keep playback independent from the gesture and face on the portrait.
+    bool animateSpeech(bool reducedMotion) const { return reading && !reducedMotion; }
 };
 
 class TutorialPanel {

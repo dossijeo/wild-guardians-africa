@@ -83,6 +83,19 @@ for (let variant=0;variant<16;variant++) {
   send(g,[1,1,1,1]);
   assert.equal(new Set(g.workers.map(w=>w.personId)).size,g.workers.length);
 }
+// A daily shift can be paid while the last center lies in ruins. This
+// is a village wait, not an additional contract at a missing building.
+{
+  const g = newGame({seed:321,slotId:'test'});
+  g.day=2;
+  g.initialPreparation=false;
+  g.pauses.push('hiring');
+  g.structures.push({id:'structure-1',kind:'center',status:'ruined',x:3,z:2,hp:0,maxHp:600});
+  send(g,[1,1,1,1],{center:''});
+  assert.equal(g.workers.length,4);
+  assert.ok(g.workers.every(w=>w.status==='waiting' && w.centerId===null));
+  send(g,[1,0,0,0],{extra:true,reject:true});
+}
 const shifts = expected.length;
 const workers = require('./public/content/worker-actions.json');
 const poses = createPoseResolver({

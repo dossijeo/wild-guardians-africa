@@ -41,7 +41,8 @@ class Arrivals {
         for (const auto &row : bodies) spatial_body_remove(double(row.second));
     }
     void restore(const Json &worker, std::uint64_t &nextBody) {
-        if (worker.at("status") == "home" || worker.at("status") == "gone") return;
+        if (worker.at("status") == "home" || worker.at("status") == "gone" ||
+            (worker.at("status") == "waiting" && !present(worker,"centerId"))) return;
         const auto &id = worker.at("id").get_ref<const std::string &>();
         if (waiting.count(id)) throw std::invalid_argument("Duplicate queued worker");
         const bool queued = worker.value("nativeRouteAdmission","") == "pending-farm-arrival-resources";

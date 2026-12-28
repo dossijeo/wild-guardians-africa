@@ -213,6 +213,14 @@ void WorkRoutes::resume(Json &game) {
     for (auto &w:game.at("workers")) {
         const auto &status=w.at("status");
         if (status=="home" || status=="gone") continue;
+        if (status=="waiting" && !present(w,"centerId")) {
+            const auto &door=entrance(game,w);
+            if (present(w,"taskId") || present(w,"crateId") || present(w,"nativeRouteAdmission") ||
+                w.at("x")!=door.at("x") || w.at("z")!=door.at("z") || activeCenter(game) ||
+                w.at("contractDay")!=game.at("day") || !w.at("centerId").is_null())
+                throw std::invalid_argument("Invalid village wait");
+            continue;
+        }
         if (status=="acting") {
             currentJob(game,w);
             const double seconds=w.at("actionRemaining");

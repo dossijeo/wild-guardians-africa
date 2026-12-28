@@ -3303,6 +3303,20 @@ EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_strike(int center,int polygon
 EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_wave(int center,int polygon,double end){
   return stageCenterRuinResources(center,polygon,0,0,0,0,0,0,0,end,true);
 }
+// The native session owns the resident polygon. Resolve that exact owner
+// instead of reconstructing a second copy of the authored footprint.
+int spatial_remove_work_center(int center,double end,int wave){
+  if(center<=0)return -1;
+  int id=0;
+  for(const auto& item:polygonIndex().byId)if(item.second.workCenter==center){
+    if(id)return -2;
+    id=item.first;
+  }
+  if(!id)return -2;
+  if(!wave)return spatial_remove_polygon(id);
+  worldProposalFloatInput=polygonIndex().byId.at(id).xy;
+  return spatial_center_ruin_stage_wave(center,id,end);
+}
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,false);}
 EMSCRIPTEN_KEEPALIVE int spatial_shield_contacts_stage_resources(int kind,int count,double x,double z,double radius){
   if(kind!=3&&kind!=4)return -1;

@@ -75,9 +75,11 @@ struct NativeSession::State {
 
     bool hire(const Json &input, bool extra) {
         const auto *center = activeCenter(game);
-        if (!center) return false;
+        // Daily contracts can start at the village while the center is in
+        // ruins. Additional hiring still requires an operational destination.
+        if (extra && !center) return false;
         const auto id = identity + "-" + std::to_string(sequence + 1);
-        workforce::HireOrder order{id,readCrew(input),extra,center->at("id")};
+        workforce::HireOrder order{id,readCrew(input),extra,center ? center->at("id").get<std::string>() : std::string{}};
         Json draft = game;
         if (workforce::hire(draft,order,workforce::model::terms) != workforce::HireResult::accepted)
             return false;
@@ -132,7 +134,8 @@ struct NativeSession::State {
                 if (plan.is_null() || plan.at("done")==true) continue;
                 const double at=plan.at("at");
                 if (!std::isfinite(at)) throw std::invalid_argument("Invalid raid time");
-                if (at<=now && plan.contains("group") && plan.at("group").empty()) plan["done"]=true;
+                if (at<=now && (!activeCenter(game) || (plan.contains("group") && plan.at("group").empty())))
+                    plan["done"]=true;
                 else if (at<=now) {
                     placement.prepareMotion(game);
                     // Admission owns a complete physical cohort. Until the last
@@ -175,8 +178,26 @@ struct NativeSession::State {
             const auto &tool=input.at("toolKind").get_ref<const std::string &>();
             extra["guide"]={{"toolKind",tool},{"sequence",sequence+1},{"target",placement.guide(game,tool)}};
         } else if (action=="recommended" || action=="center" || action=="plant") {
+            const bool rebuilding=action!="plant" && !activeCenter(game) && !game.at("structures").empty();
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
-            else routes.changed();
+            else {
+                if (rebuilding) {
+                    dawn::reassignFarm(game);
+                    for (auto &worker:game.at("workers")) {
+                        if (worker.at("status")=="waiting" && !workforce::present(worker,"centerId")) {
+                            // Daily hires have not crossed the gate. Use the same
+                            // ordered admission as the crew that fled the raid.
+                            worker["status"]="home";
+                        } else if (!workforce::present(worker,"displacedDay") ||
+                                   worker.at("displacedDay")!=game.at("day")) continue;
+                        worker.erase("displacedDay");
+                        worker["centerId"]=activeCenter(game)->at("id");
+                        worker["seekingShelter"]=true;
+                    }
+                    routes.leaveShelter(game,arrivals,nextBody);
+                }
+                routes.changed();
+            }
         } else if (action=="growth" || action=="multiply") {
             note=workforce::power::cast(game,action,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty() && !game.at("spells").back().at("power").at("benefited").get<bool>())

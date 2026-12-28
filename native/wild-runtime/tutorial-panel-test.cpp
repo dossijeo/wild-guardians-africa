@@ -68,8 +68,10 @@ int main(int argc, char **argv) {
             TutorialPanel panel(p);
             const auto view = panel.prepare(size.first, size.second, 0, false);
             CHECK(view.reading && view.portrait().w == panel.guardian().w);
+            CHECK(view.animateSpeech(false) && !view.animateSpeech(true));
             const auto hidden = panel.prepare(size.first, size.second, 0, true);
             CHECK(!hidden.reading && hidden.portrait().w == 0);
+            CHECK(!hidden.animateSpeech(false) && !hidden.animateSpeech(true));
             CHECK(hidden.origin.x == view.origin.x && hidden.origin.y == view.origin.y);
             ui.begin();
             panel.draw(ui);

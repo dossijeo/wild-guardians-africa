@@ -1,5 +1,6 @@
 #include "placement.h"
 #include "shift.h"
+#include "identity.h"
 #include "view.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include <limits>
@@ -93,12 +94,13 @@ std::optional<Candidate> chooseCenter(const Json &game,Point request) {
 }
 } // namespace
 
-void Placement::install(const Polygon &polygon,bool center) {
+void Placement::install(const Polygon &polygon,std::uint64_t center) {
+    if (center>std::numeric_limits<int>::max()) throw std::invalid_argument("Invalid center owner");
     const auto n=int(polygon.size());
     auto *target=spatial_polygon_input_ptr(n);
     if (!target) throw std::invalid_argument("Invalid building polygon");
     for (auto point : polygon) { *target++=float(point[0]); *target++=float(point[1]); }
-    const auto id=center ? spatial_install_work_center_polygon(n,++centers) : spatial_add_polygon(n,0);
+    const auto id=center ? spatial_install_work_center_polygon(n,int(center)) : spatial_add_polygon(n,0);
     if (id<=0) throw std::runtime_error("Building registration failed");
 }
 
@@ -109,13 +111,14 @@ void Placement::prepare(const Json &game) {
             if (building.at("kind")=="Zona común") continue;
             Polygon polygon;
             for (const auto &p : building.at("footprint")) polygon.push_back(location(p));
-            install(polygon,false);
+            install(polygon,0);
         }
     }
     for (const auto &s : game.at("structures")) {
         if (s.at("status")=="ruined") continue;
         if (s.at("kind")!="center") throw std::invalid_argument("Unsupported obstacle");
-        install(terrain::centerFootprint(s,game.at("villages").front(),game),true);
+        install(terrain::centerFootprint(s,game.at("villages").front(),game),
+                numericId(s.at("id").get_ref<const std::string &>()));
     }
     if (spatial_build_nav(float(model::workerRadius),1)<=0)
         throw std::runtime_error("Worker navigation unavailable");
@@ -268,7 +271,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
             {"targetId",id},{"presentation",{{"x",x},{"z",z}}}});
         if (step=="center") step="plant";
         commitProps(draft,plan->plot);
-        install(plan->plot.hull,true);
+        install(plan->plot.hull,next);
     }
     game.swap(draft);
     return true;

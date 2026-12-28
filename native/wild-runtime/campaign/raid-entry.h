@@ -8,7 +8,7 @@ namespace wild::campaign::raids {
 class Wave {
     std::vector<std::uint64_t> bodies;
     std::vector<spatial::AnimalStart> starts;
-    std::uint64_t event=0;
+    std::uint64_t event=0, focus=0;
     size_t first=0;
     bool moving=false;
   public:

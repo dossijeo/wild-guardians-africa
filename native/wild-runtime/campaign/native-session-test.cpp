@@ -1,5 +1,6 @@
 #include "session-probe.h"
 #include "initial-site-test.h"
+#include "collapse-test.h"
 #include "../guardian-summon.h"
 #include "preparation-clock-test.h"
 #include "world-sites.h"
@@ -1002,6 +1003,9 @@ static void mixedWave(Json scene) {
     throw std::runtime_error("Unfinished second wave");
 }
 int main(int argc,char **argv) try {
+    test::occupiedBoundary(Json::parse(worldSites[0][0]));
+    test::collapse(Json::parse(worldSites[0][0]),false,false);
+    test::collapse(Json::parse(worldSites[0][0]),true,true);
     test::randomStarts();
     std::set<std::string> sessions;
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {

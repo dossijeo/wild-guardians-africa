@@ -92,8 +92,8 @@ class ActorScene {
         std::optional<GuardianFaceFrame> face;
         std::optional<GuardianGestureSample> cue;
         if (speech_ && played_ >= 0) {
-            cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, reduced_);
-            face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, reduced_);
+            cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
+            face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, false);
         }
         if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
                                         cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
@@ -196,7 +196,9 @@ class ActorScene {
         voiceId_.assign(reinterpret_cast<const char *>(id), length);
         language_ = english ? "en" : "es";
     }
-    void played(double seconds) { played_ = std::isfinite(seconds) ? seconds : -1; }
+    void played(const TutorialLayout &layout, double seconds) {
+        played_ = layout.animateSpeech(reduced_) && std::isfinite(seconds) ? seconds : -1;
+    }
     const WorldActor *portrait() const { return !flight && guiding() ? &guide_ : nullptr; }
     size_t visibleCount() const { return visible_.size(); }
     const WorldActor *visibleActor(size_t i) const {

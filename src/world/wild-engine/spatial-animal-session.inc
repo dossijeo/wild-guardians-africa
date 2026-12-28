@@ -2,6 +2,9 @@
 #include <stdexcept>
 #include <string>
 
+extern "C" int spatial_remove_work_center(int,double,int);
+extern "C" int spatial_center_ruin_consume(double,double,double);
+
 namespace wild::spatial {
 namespace {
 void requireAnimalStep(int result,const char *step) {
@@ -75,10 +78,44 @@ AnimalPose animalPose(uint64_t actor) {
     return {pose[0],pose[1],pose[4],pose[3],end,pose[15]==1,pose[6]==1};
 }
 
-void advanceAnimals(double at) {
+void advanceAnimals(double at,std::uint64_t ruinedCenter) {
+    auto &s=state();
+    const bool wave=ruinedCenter && !s.liveAnimalWaveBodies.empty();
+    // The last substep is reserved against the still-live routes. Remove
+    // the footprint at the committed pose, before publishing that clock.
+    if (wave) requireAnimalStep(spatial_remove_work_center(int(ruinedCenter),at,1),"Reserve center ruin");
+    const auto session=s.session;
+    const auto ticket=s.barrierProposal.ticket;
     const auto result=nav_intent_execution_advance(at);
     if (result<0) requireAnimalStep(result,"Animal step");
+    if (wave) requireAnimalStep(spatial_center_ruin_consume(session,ticket,at),"Commit center ruin");
+    else if (ruinedCenter) {
+        if (spatial_body_count()) throw std::logic_error("Unexpected occupant at center ruin");
+        requireAnimalStep(spatial_remove_work_center(int(ruinedCenter),at,0),"Remove empty center");
+    }
     publishAnimalClock();
+}
+
+void withdrawAnimal(const AnimalStart &a) {
+    auto &s=state();
+    const auto pose=animalPose(a.actor);
+    const auto &intent=s.activeIntents.at(a.actor);
+    // Use the same handover as an interrupted attack. The old route owns
+    // the actor until the transfer accepts its body, heading and gait.
+    const auto &strike=intent.animalStrike;
+    const double revoked=strike?
+        nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,strike->header[17],strike->attackId,1,a.exitX,a.exitZ):
+        nav_animal_guardian_interrupt(s.session,a.actor,a.body,intent.slot,intent.generation,
+                                    intent.assignmentSequence,pose.running,1,a.exitX,a.exitZ);
+    if (!(revoked>0)) throw std::runtime_error("Lost interrupted approach");
+    const auto prior=lazy_selected_context();
+    if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing withdrawal profile");
+    const int result=nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,revoked,
+                                                    a.exitX,a.exitZ,pose.yaw,s.guardianSource(a.actor)->phase);
+    spatial_select_nav_profile_index(prior);
+    requireAnimalStep(result,"Interrupted retreat");
+    publishAnimalClock();
+    acquireAnimalRoute(a.actor);
 }
 
 double beginAnimalStrike(uint64_t actor,uint64_t attack,int clip,double duration) {

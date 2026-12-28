@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**290 · Derrumbe y reconstrucción del centro en la campaña C++ experimental.** El motor conserva las reservas de quienes se retiran al quitar el obstáculo. En la prueba con cinco rutas ocupadas, las cinco seguían vigentes tras el derrumbe y se liberaron al salir. Dos partidas dirigidas con daño inicial comprobaron la derrota y la reconstrucción en el emplazamiento original. El derrumbe duró 3,2 s.
+
+Los controles de cpp294a detectaron diferencias con las reglas de contratación y reparación. Se conservó la oferta de reparación de muros de la referencia. Al amanecer se contrata incluso si se perdió el centro. Los granjeros esperan dentro de la aldea hasta que se reconstruye. Se comprobó el saldo tras reabrir antes de contratar, con los cuatro esperando y después de reconstruir. Sin cultivos, la primera comprobación a los 15 s solo vio a tres. A los 32,75 s los cuatro estaban visibles, sin solapes en las muestras cada 250 ms. Windows sigue usando V8 en partida.
+
+El panel común decide cuándo animar la voz del guía. SDL_GPU y WebGPU admiten gestos y animación facial de voz durante la lectura con movimiento normal. La reproducción de audio sigue independiente. No se reprodujo una voz solapada con el vuelo en partida.
+
+cpp294d/c pasó 42 pruebas, 666 planes de incursión y 114 transacciones de contratación. Las 36 imágenes D3D12 coincidieron con cpp293d y WRS. En los 599 intervalos a ×5 el percentil 99 fue 38,40 ms y el máximo 44,21 ms. Edge 159 llegó al día 9 con reapertura en BC7 y RGBA. Coincidieron 30 de 30 controles visuales BC7, 68 de 94 capturas en total y 19 de 92 entre formatos. Se corrigió la ruta del comparador privado de cpp294q y cpp294r verificó el paquete web de 293 archivos.
+
 **289 · Pases de actores y continuidad de la campaña.** SDL_GPU y WebGPU comparten la selección de capas opacas y translúcidas por modelo y tipo de pose. La validación del WGA registra las capas disponibles una vez. Los diez modelos actuales permiten omitir el recorrido translúcido. Las pruebas incluyen un modelo mixto, el orden de las capas y el rechazo de una pose sin mallas compatibles.
 
 La referencia de Edge se detuvo el día 9 al pedir 0,1400000000372529 s y recibir 0,14 s. Se reprodujo el fallo en el reloj común. Ahora conserva en la cola las fracciones de hasta un nanosegundo que quedarían tras avanzar en pasos de 20 ms. Los recibos siguen siendo estrictos. Se comprobó el caso exacto en WebAssembly y la conservación del tiempo tras pausa, reintento y cambio de velocidad en C++.

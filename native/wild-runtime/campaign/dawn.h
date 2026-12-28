@@ -151,13 +151,17 @@ inline void applyWeather(Json &game) {
                                                          {"targets",affected},{"day",game.at("day")}});
 }
 
-inline void beginShift(Json &game) {
+inline void reassignFarm(Json &game) {
     for (auto &p:game.at("plants")) if (p.at("alive")==true) {
         const auto *center=nearestCenter(game,p.at("x"),p.at("z"));
         p["centerId"]=center?center->at("id"):Json(nullptr);
     }
-    game["hiringPaidDay"]=nullptr;
     workforce::rebuildTasks(game);
+}
+
+inline void beginShift(Json &game) {
+    game["hiringPaidDay"]=nullptr;
+    reassignFarm(game);
     game.at("pauses").push_back("hiring");
 }
 

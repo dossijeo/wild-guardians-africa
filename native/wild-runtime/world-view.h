@@ -570,7 +570,7 @@ class WorldView {
         if (flight) renderer.tutorialFlight(*flight);
         renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
             travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));
-        if (narrator && layout.reading && !card.graphics.reduced) {
+        if (narrator && layout.animateSpeech(card.graphics.reduced)) {
             if (const auto *bank = renderer.tutorialGestures())
                 if (auto sample = narrator->gesture(*bank, travel.seconds(), false))
                     renderer.tutorialGesture(*sample);
