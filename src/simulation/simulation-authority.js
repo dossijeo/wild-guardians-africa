@@ -3194,7 +3194,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
     try{
       for(const actor of affected.actors){
         if(!validate())return {status:'stale'};
-        await stopNativeStructureActors({controller:{signal}},{status:'ready',actors:[actor]});
+        await stopNativeStructureActors({controller:{signal},resources:nativeResourcePreparation},{status:'ready',actors:[actor]});
       }
     }catch(error){if(signal.aborted)return {status:'control-failed',error:String(error?.message??error)};throw error;}
     if(!validate())return {status:'stale'};
