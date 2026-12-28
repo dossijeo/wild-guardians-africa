@@ -9,6 +9,10 @@ enum Action : unsigned { idle, walk, run, plant, water, harvest, carry, alert, f
 struct Clip { double duration; bool loop; };
 struct WorkerClips { const char *profile; double speed; bool bonus; Clip clips[count]; };
 #include "hiring-data.inc"
+// The lightweight quotation header is also used by clients without campaign data.
+static_assert(ends[0]==calendar::maleEnd && ends[2]==calendar::maleEnd &&
+              ends[1]==calendar::femaleEnd && ends[3]==calendar::femaleEnd,
+              "Update the shared hiring schedule and invoice denominator");
 
 inline const Crop &cropSpec(const Json &species) {
     for (const auto &row:crops) if (species==row.species) return row;

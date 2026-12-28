@@ -85,6 +85,24 @@ int main() {
     c.action = "extra";
     c.crew = {1, 0, 2, 1};
     CHECK(submit(A::controls(session, id++, c), (J{{"action", "extra"}, {"crew", J::array({1, 0, 2, 1})}})));
+    c.targetId = "stale-crop";
+    CHECK(submit(A::controls(session, id++, c), (J{{"action", "extra"}, {"crew", J::array({1, 0, 2, 1})}})));
+    c.extraCenterId = std::string(8192, 'x');
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.extraCenterId = std::string(1, char(0xff));
+    CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+    c.extraCenterId = "center-2";
+    CHECK(submit(A::controls(session, id++, c),
+                 (J{{"action", "extra"}, {"crew", J::array({1, 0, 2, 1})}, {"targetId", "center-2"}})));
+    c.action = "hire";
+    CHECK(submit(A::controls(session, id++, c), (J{{"action", "hire"}, {"crew", J::array({1, 0, 2, 1})}})));
+    c.live.hiring = true;
+    c.update(0);
+    c.live.hiring = false;
+    c.update(0);
+    CHECK(c.extraCenterId.empty());
+    c.action = "continuePostgame";
+    CHECK(submit(A::controls(session, id++, c), J{{"action", "continuePostgame"}}));
     c.action = "shield";
     CHECK(submit(A::controls(session, id++, c), (J{{"action", "shield"}, {"x", 1.25}, {"z", -3.5}})));
     c.action = "wall";
@@ -95,12 +113,17 @@ int main() {
         A::controls(session, id++, c),
         (J{{"action", "wall"}, {"startX", -2}, {"startZ", 4}, {"x", 1.25}, {"z", -3.5}, {"material", 4}})));
     c.targetId = "target-19";
-    for (const char *x : {"attack", "growth", "multiply", "bless", "repair"}) {
+    for (const char *x : {"attack", "growth", "multiply", "bless", "repair", "removeWall", "harvest"}) {
         c.action = x;
         J expected={{"action",x},{"targetId","target-19"}};
         if (c.action=="attack") expected["attackView"]=J::array({c.camera.x,c.camera.y,c.camera.z,c.camera.yaw,
             c.camera.pitch,c.camera.distance,1280,720});
         CHECK(submit(A::controls(session, id++, c), expected));
+    }
+    c.targetId.clear();
+    for (const char *x : {"harvest", "removeWall"}) {
+        c.action = x;
+        CHECK(A::controls(session, id, c).error == A::Error::invalidData);
     }
     for (const char *x : {"play", "pause", "speed", "dance", ""}) {
         c.action = x;

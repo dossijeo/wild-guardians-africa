@@ -89,7 +89,7 @@ class Director {
             for (auto &p:game.at(wall?"structures":"plants"))
                 if (shown(p.at("id")) && eligible(p,wall)) (wall?wood:crops).push_back(&p);
         const auto &biome=game.at("biome").get_ref<const std::string &>();
-        const bool night=game.at("time")>=300,tired=m.at("ignored")>=3;
+        const bool night=game.at("time")>=workforce::model::calendar::daySeconds,tired=m.at("ignored")>=3;
         auto &wait=m.at("wait"),&penalty=m.at("penalty"),&negative=m.at("negative");
         std::vector<std::pair<const Definition *,double>> pool;
         double total=0;

@@ -44,10 +44,23 @@ class SessionCommandAdapter {
         Error error;
         Json value;
     };
+
+  private:
+    static Payload checkedPayload(Json payload) {
+        try {
+            if (payload.dump().size() > 8192)
+                return {Error::invalidData, {}};
+        } catch (const Json::exception &) {
+            return {Error::invalidData, {}};
+        }
+        return {Error::none, std::move(payload)};
+    }
+
+  public:
     // LiveWorld consumes its action once per input event. No transport identity
     // is required to validate and freeze the payload for its existing pipe.
     template <class Controls> static Payload controlPayload(const std::string &action, const Controls &c) {
-        if (action == "recommended" || action == "save")
+        if (action == "recommended" || action == "save" || action == "continuePostgame")
             return {Error::none, Json{{"action", action}}};
         if (action == "plant") {
             if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ) || c.crop < 0 || c.crop >= 8)
@@ -59,7 +72,10 @@ class SessionCommandAdapter {
             for (const auto n : c.crew)
                 if (n < 0)
                     return {Error::invalidData, {}};
-            return {Error::none, Json{{"action", action}, {"crew", c.crew}}};
+            Json payload = {{"action", action}, {"crew", c.crew}};
+            if (action == "extra" && !c.extraCenterId.empty())
+                payload["targetId"] = c.extraCenterId;
+            return checkedPayload(std::move(payload));
         }
         if (action == "center" || action == "shield") {
             if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ))
@@ -77,18 +93,13 @@ class SessionCommandAdapter {
                                       {"z", c.pointZ},
                                       {"material", c.material}}};
         }
-        if (action == "attack" || action == "growth" || action == "multiply" || action == "bless" || action == "repair") {
+        if (action == "attack" || action == "growth" || action == "multiply" || action == "bless" ||
+            action == "repair" || action == "harvest" || action == "removeWall") {
             if (c.targetId.empty())
                 return {Error::invalidData, {}};
             Json payload = {{"action", action}, {"targetId", c.targetId}};
             if (action == "attack") c.appendAttackView(payload);
-            try {
-                if (payload.dump().size() > 8192)
-                    return {Error::invalidData, {}};
-            } catch (const Json::exception &) {
-                return {Error::invalidData, {}};
-            }
-            return {Error::none, std::move(payload)};
+            return checkedPayload(std::move(payload));
         }
         return {Error::unsupported, {}};
     }

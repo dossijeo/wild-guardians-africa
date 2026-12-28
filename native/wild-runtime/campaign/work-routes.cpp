@@ -699,7 +699,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     time=simtime::seconds(now+delta);
     for (double end:ends) if (now+delta==simtime::ticks(end)) changed();
     const double seconds=simtime::seconds(delta);
-    if (now<300*simtime::second && grow(game,seconds,fertility)) changed();
+    if (now<model::calendar::daySeconds*simtime::second && grow(game,seconds,fertility)) changed();
     moveGates(game,delta);
     for (auto &w:workers)
         if (w.at("status")=="idle" && available(w) && onDuty(game,w) && leisure::tick(game,w,delta)) changed();

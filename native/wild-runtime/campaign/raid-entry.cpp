@@ -691,7 +691,8 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
     while (current<end) {
         Tick at=std::min(end,current+100'000);
         const auto dayTime=ticks(game.at("time"));
-        if (dayTime<600*second) at=std::min(at,current+(600*second-dayTime));
+        constexpr Tick cycle=workforce::model::calendar::cycleSeconds*second;
+        if (dayTime<cycle) at=std::min(at,current+(cycle-dayTime));
         bool protectedStep=false;
         if (const auto *spell=shield::active(game)) {
             protectedStep=true;
@@ -728,7 +729,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
         workforce::Encounters encounters(game);
         spatial::advanceAnimals(now,ruined?focus:0);
         if (flight) flight->routes.flightStep(game,flight->arrivals,step);
-        game.at("time")=seconds(std::min(600*second,ticks(game.at("time"))+dt));
+        game.at("time")=seconds(std::min(cycle,ticks(game.at("time"))+dt));
         current=at;
         game.at("elapsed")=now;
         workforce::power::elapse(game,step);
@@ -799,7 +800,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             // A granted approach or strike may finish normally after dawn.
             // A stationary request that never acquired a route has no attack
             // to settle. Return the body to its own exit without a debit.
-            if (pose.pending && game.at("time")>=600) {
+            if (pose.pending && game.at("time")>=workforce::model::calendar::cycleSeconds) {
                 spatial::withdrawAnimal(starts[i]);
                 starts[i].crop=0;
                 retire(a,"unclaimed-at-dawn");

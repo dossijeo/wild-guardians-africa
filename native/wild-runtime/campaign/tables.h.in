@@ -1,4 +1,20 @@
+namespace calendar {
+inline constexpr int cycleSeconds=$cycle, daySeconds=$day, victoryNights=$victory;
+inline constexpr int maleEnd=$male_end, femaleEnd=$female_end;
+inline constexpr double minutesPerSecond=$pace;
+inline constexpr double dayStartMinutes=$morning, daySpanMinutes=$daylight_span;
+inline constexpr double nightStart=$night_start, nightSpan=$night_span;
+inline constexpr double eventChance=$event_chance, negativeChance=$negative, speciesChance=$specific;
+inline constexpr int minPlants=$group_size;
+inline constexpr double severityEdges[]={.05,$levels};
+} // namespace calendar
+inline constexpr std::int64_t harvestNumerator=$harvest_n, harvestDenominator=$harvest_d;
+inline constexpr std::int64_t harvestUnits=100LL*harvestDenominator;
 namespace pressure {
+inline constexpr int firstScaledNight=$intro_end, baseCount=$base, countSpan=$span;
+inline constexpr int firstNight=$first, lastNight=$last;
+inline constexpr double dayWeight=$day_weight, valueWeight=$value_weight;
+inline constexpr double valueScale=$value_scale, logDenominator=$log_base;
 inline constexpr double dayMinimum=$day_minimum, dayChance=$day_chance;
 struct Range {int first,count;};
 inline constexpr Range ranges[]={$ranges};

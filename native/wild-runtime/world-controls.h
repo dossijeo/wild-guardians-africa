@@ -134,6 +134,9 @@ class WorldControls {
     LiveHud live;
     std::string action;
     std::string targetId;
+    // A reinforcement destination belongs to the hiring sheet, independently
+    // of the most recent spell, crop or repair selection.
+    std::string extraCenterId;
     int material = 0;
     float startX = 0, startZ = 0;
     float pointX = 0, pointZ = 0;
@@ -301,6 +304,7 @@ class WorldControls {
         if (page == 3 && !live.hiring) {
             page = 0;
             crew = {};
+            extraCenterId.clear();
             feedback.clear();
         }
     }
@@ -352,6 +356,7 @@ class WorldControls {
         wallStarted = false;
         pointerAim = false;
         targetId.clear();
+        extraCenterId.clear();
         material = 0;
         startX = startZ = 0;
         live = LiveHud{};
@@ -541,6 +546,7 @@ class WorldControls {
             page = 0;
             tool = 0;
             crew = {};
+            extraCenterId.clear();
             cancelPointer();
             wasHiring = live.hiring;
         }
@@ -965,6 +971,7 @@ class WorldControls {
                 cancelPointer();
                 page = 3;
                 crew = {};
+                extraCenterId.clear();
             }
             return;
         }

@@ -3,6 +3,7 @@
 #include "shift.h"
 
 namespace wild::campaign::raids {
+namespace calendar=workforce::model::calendar;
 // Daytime raids use a different roster policy. The build ranks all legal
 // formations with the source balance table in the same order as the game.
 inline void planDayAttack(Json &game) {
@@ -26,9 +27,9 @@ inline void planDayAttack(Json &game) {
 
 inline Json selectEvent(const Json &game,Draws &random) {
     if (workforce::present(game,"eventPlan")) return game.at("eventPlan");
-    if (random.next()>=.2) return nullptr;
+    if (random.next()>=calendar::eventChance) return nullptr;
 
-    const bool specific=random.next()<.6;
+    const bool specific=random.next()<calendar::speciesChance;
     std::vector<std::pair<std::string,int>> groups;
     if (specific) {
         // Preserve the order in which species first appeared in the fields.
@@ -39,13 +40,13 @@ inline Json selectEvent(const Json &game,Draws &random) {
             if (it==groups.end()) groups.emplace_back(species,1);
             else ++it->second;
         }
-        groups.erase(std::remove_if(groups.begin(),groups.end(),[](const auto &g){return g.second<5;}),groups.end());
+        groups.erase(std::remove_if(groups.begin(),groups.end(),[](const auto &g){return g.second<calendar::minPlants;}),groups.end());
         if (groups.empty()) return nullptr;
     }
-    const bool negative=random.next()<.6;
+    const bool negative=random.next()<calendar::negativeChance;
     const int severity=random.index(3);
     static constexpr const char *loss[]={"frost","plague"},*gain[]={"favorable","fertile","season"};
-    static constexpr double intervals[]={.05,.1,.2,.3};
+    constexpr auto &intervals=calendar::severityEdges;
     const char *kind=negative?loss[random.index(specific?2:1)]:gain[random.index(3)];
     Json crop=nullptr;
     if (specific) crop=groups[random.index(int(groups.size()))].first;

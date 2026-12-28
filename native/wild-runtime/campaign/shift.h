@@ -1,5 +1,5 @@
 #pragma once
-#include "hiring.h"
+#include "worker-view.h"
 #include "campaign-draws.h"
 
 namespace wild::campaign::workforce {
@@ -194,7 +194,8 @@ inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
         rebuildTasks(draft);
         // Consume one campaign draw, exactly once, also after loading a save.
         Draws random{draft.at("rng").get<std::uint32_t>()};
-        draft.at("dayPlan") = {{"at",(115. + random.next()*420.) / 2.4}, {"done",false}};
+        const double minutes=model::calendar::dayStartMinutes + random.next()*model::calendar::daySpanMinutes;
+        draft.at("dayPlan") = {{"at",minutes/model::calendar::minutesPerSecond}, {"done",false}};
         draft.at("rng") = random.state;
         auto &step = draft.at("tutorial").at("step");
         if (step == "hire") step = "observe";

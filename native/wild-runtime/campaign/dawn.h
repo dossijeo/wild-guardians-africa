@@ -177,7 +177,7 @@ inline bool continuePostgame(Json &game) {
 }
 
 inline void closeNight(Json &game) {
-    if (game.at("time")!=600 || workforce::present(game,"raid") || workforce::present(game,"result"))
+    if (game.at("time")!=model::calendar::cycleSeconds || workforce::present(game,"raid") || workforce::present(game,"result"))
         throw std::logic_error("Night still active");
     auto &workers=game.at("workers");
     for (const auto &w:workers) if (w.at("status")!="home" && w.at("status")!="gone" &&
@@ -204,7 +204,7 @@ inline void closeNight(Json &game) {
         workforce::publishEvent(game,{{"type","GameOver"}});
         return;
     }
-    if (game.at("completedNights")>=100 && !game.value("postgame",false)) {
+    if (game.at("completedNights")>=model::calendar::victoryNights && !game.value("postgame",false)) {
         game["result"]="victory";
         workforce::publishEvent(game,{{"type","CampaignWon"}});
         return;

@@ -375,6 +375,51 @@ module.exports = async function verifyNative(page, dir) {
         } finally {await next.send({action:'close'});}
       },load('crew'));
       console.log('Native remote hire',JSON.stringify(hire));
+      // Exercise the WebAssembly HUD, not just the native channel above.
+      // An untargeted hire must still use the original center and cost the same.
+      const sheet = await page.evaluate(async ({snapshot,paid}) => {
+        const hud = window.presentation.hud;
+        let failure;
+        const session = window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+          back(){throw Error('Closed reinforcement sheet');},onError:e=>{failure=e;}});
+        try {
+          const start = await session.ready, player = session.playback;
+          if (!start.extra || !player.control(11)) throw Error('Cannot pause before hiring');
+          await hud.settlePlacement();
+          const draw = async () => {
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            if (failure) throw failure;
+          };
+          await draw();
+          for (const id of [15,70]) {
+            if (hud.panelInput(id)) throw Error('Premature order from reinforcement sheet');
+            await draw();
+          }
+          const order = hud.panelInput(80);
+          if (order?.action !== 'extra' || 'targetId' in order || JSON.stringify(order.crew) !== '[1,0,0,0]')
+            throw Error('Wrong reinforcement payload '+JSON.stringify(order));
+          const hired = await player.issue(order);
+          if (hired?.note || hired?.workers !== 5 || start.money-hired.money !== paid)
+            throw Error('Wrong charge from reinforcement sheet');
+          hud.extraAccepted();
+          await draw();
+          if (hud.panelInput(80)) throw Error('Stale confirmation after hiring');
+          hud.panelInput(10);
+          await draw();
+          const save = hud.panelInput(18);
+          if (save?.action !== 'save') throw Error('Missing HUD save order');
+          const state = JSON.parse((await player.issue(save)).save);
+          const center = state.structures.find(s=>s.kind==='center' && s.status==='intact');
+          if (!center || state.workers.at(-1).centerId !== center.id || state.workers.length !== 5 ||
+              Number(state.ledger.balance.n)/Number(state.ledger.balance.d) !== hired.money)
+            throw Error('Default reinforcement changed when saving');
+          return {center:center.id,paid,workers:hired.workers};
+        } finally {session.close();}
+      },{snapshot:load('crew'),paid:hire.paid});
+      console.log('Native HUD hire',JSON.stringify(sheet));
+      await page.evaluate(()=>window.presentation.finish());
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
     }
     const result = await page.evaluate(async ({initial, expected}) => {
       const {campaignChannel} = await import('./campaign-channel.mjs');

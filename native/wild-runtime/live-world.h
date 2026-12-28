@@ -842,11 +842,14 @@ class LiveWorld {
         try {
             if (stopped) {
                 if (action == "continuePostgame" && h.outcome == 1 && !pipe->busy()) {
+                    auto prepared = SessionCommandAdapter::controlPayload(action, controls);
+                    if (prepared.error != SessionCommandAdapter::Error::none)
+                        return;
                     h.busy = true;
                     if (testing)
-                        testing->queue({{"action", "continuePostgame"}});
+                        testing->queue(std::move(prepared.value));
                     else
-                        send({{"action", "continuePostgame"}});
+                        send(std::move(prepared.value));
                 }
                 return;
             }

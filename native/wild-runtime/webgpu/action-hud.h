@@ -1,5 +1,6 @@
 #pragma once
 #include "../hud-defense.h"
+#include "../session-command-adapter.h"
 #include <json.hpp>
 
 namespace wild::webgpu {
@@ -102,25 +103,15 @@ class ActionHud {
             return "{\"action\":\"back\"}";
         if (c.action.empty())
             return nullptr;
-        nlohmann::json out = {{"action", c.action}};
-        if (c.action == "extra")
-            out["crew"] = c.crew;
-        if (c.action == "center" || c.action == "plant" || c.action == "wall" || c.action == "shield") {
-            out["x"] = c.pointX;
-            out["z"] = c.pointZ;
+        // Local playback controls never enter the campaign command queue.
+        if (c.action == "pause" || c.action == "speed" || c.action == "play") {
+            command = nlohmann::json{{"action", c.action}}.dump();
+            return command.c_str();
         }
-        if (c.action == "plant")
-            out["crop"] = c.crop;
-        if (c.action == "wall") {
-            out["startX"] = c.startX;
-            out["startZ"] = c.startZ;
-            out["material"] = c.material;
-        }
-        if (c.action == "attack" || c.action == "growth" || c.action == "multiply" ||
-            c.action == "bless" || c.action == "repair")
-            out["targetId"] = c.targetId;
-        if (c.action == "attack") c.appendAttackView(out);
-        command = out.dump();
+        auto out = SessionCommandAdapter::controlPayload(c.action, c);
+        if (out.error != SessionCommandAdapter::Error::none)
+            return nullptr;
+        command = out.value.dump();
         return command.c_str();
     }
 };

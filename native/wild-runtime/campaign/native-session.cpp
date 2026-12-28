@@ -153,15 +153,17 @@ struct NativeSession::State {
         Tick left=requested;
         for (;;) {
             const Tick now=ticks(game.at("time"));
-            if (now>=600*second) {
+            constexpr Tick endDay=workforce::model::calendar::daySeconds*second;
+            constexpr Tick endCycle=workforce::model::calendar::cycleSeconds*second;
+            if (now>=endCycle) {
                 dawn::closeNight(game);
                 routes.plotsChanged();
                 return requested-left;
             }
-            if (now>=300*second) raids::startNight(game);
+            if (now>=endDay) raids::startNight(game);
             auto &day=game.at("dayPlan");
             if (!day.is_null() && !day.at("done").get<bool>() && ticks(day.at("at"))<=now) raids::planDayAttack(game);
-            Tick edge=now<300*second?300*second:600*second;
+            Tick edge=now<endDay?endDay:endCycle;
             for (auto key:{"dayPlan","nightPlan"}) {
                 auto &plan=game.at(key);
                 if (plan.is_null() || plan.at("done")==true) continue;

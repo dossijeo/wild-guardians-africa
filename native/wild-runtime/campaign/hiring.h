@@ -55,7 +55,7 @@ inline HireResult plan(const Json &game, const HireOrder &order, Terms terms, Ro
         (!order.additional && paid)) return HireResult::duplicate;
     const double time = order.additional ? game.at("time").get<double>() : 0.;
     if (order.additional) {
-        if (!paid || present(game,"raid") || present(game,"result") || time >= 300) return HireResult::unavailable;
+        if (!paid || present(game,"raid") || present(game,"result") || time >= *std::max_element(ends.begin(),ends.end())) return HireResult::unavailable;
         for (const auto &p : pauses)
             if (p != "menu" && p != "tutorial-action") return HireResult::unavailable;
     } else if (!contains(pauses, "hiring")) return HireResult::unavailable;

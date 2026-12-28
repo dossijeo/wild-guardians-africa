@@ -19,9 +19,11 @@ inline void reap(Json &game,Json &worker,Json &plant,Fertility &index) {
     const auto &sources=index.neighbors(plant);
     const auto percent=std::lround(100.*Fertility::bonus(sources.size(),model::blessing.harvest));
     const auto passive=std::int64_t(crop.value)*percent/100;
-    const auto amount=micro::picked(game,plant,std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus))+500*passive);
-    const auto divisor=std::gcd(amount,500);
-    const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(500/divisor)}};
+    constexpr auto unit=model::harvestUnits;
+    const auto multiplier=profile.bonus ? model::harvestNumerator : model::harvestDenominator;
+    const auto amount=micro::picked(game,plant,crop.value*multiplier*(100+int(bonus))+unit*passive);
+    const auto divisor=std::gcd(amount,unit);
+    const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(unit/divisor)}};
     auto &next=game.at("nextId");
     const auto id="crate-"+std::to_string(next.get<std::uint64_t>());
     next=next.get<std::uint64_t>()+1;

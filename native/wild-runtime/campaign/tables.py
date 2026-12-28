@@ -1,6 +1,7 @@
 """Compile immutable campaign tables. No game session or JavaScript runtime."""
 import argparse
 from decimal import Decimal
+from fractions import Fraction
 import json
 import math
 from pathlib import Path
@@ -175,7 +176,8 @@ def pressure(balance, tuning, candidate, active, actions, attack):
         require(len(pair) == 2 and sum(pair) <= 1, "Invalid pressure scale")
         factors.append(pair)
     require(0 <= raids["day_probability"] <= 1, "Invalid daytime chance")
-    return dict(day_minimum=minimum, day_chance=number(raids["day_probability"], zero=True),
+    return dict(**calendar(balance, candidate, active), **harvest_ratio(balance),
+                day_minimum=minimum, day_chance=number(raids["day_probability"], zero=True),
                 ranges=ranges, formations=formations, strikes=",".join(map(identifier, strikes)),
                 animals=",".join(kinds), tiers=",".join(tiers), identity=identifier(active["id"]),
                 signature=js(js([half, *factors])), version=number(active["version"], integer=True),
@@ -186,6 +188,65 @@ def pressure(balance, tuning, candidate, active, actions, attack):
                 spacing=number(reference["spacing"]), peripheral=number(reference["peripheralWeight"]),
                 mean=number(candidate["q"]["meanMultiplier"]), count_power=number(pop["pressurePower"]),
                 half=half, count=js(factors[0])[1:-1], hits=js(factors[1])[1:-1], structure=js(factors[2])[1:-1])
+
+
+def calendar(balance, candidate, active):
+    def minutes(stamp):
+        hour, minute = map(int, stamp.split(":"))
+        require(0 <= hour < 24 and 0 <= minute < 60, "Invalid clock reading")
+        return hour * 60 + minute
+
+    clock = balance["clock"]
+    cycle = number(clock["cycle_seconds_at_1x"], integer=True)
+    day = number(clock["day_seconds"], integer=True)
+    start = minutes(clock["dawn"])
+    pace = 1440 / cycle
+
+    def offset(stamp):
+        return (minutes(stamp) - start) % 1440
+
+    require(day + clock["night_seconds"] == cycle and offset(clock["night_start"]) * cycle == day * 1440,
+            "Inconsistent day and night boundaries")
+    wages = balance["workers"]
+    shifts = [offset(wages[k + "_shift_end"]) * cycle / 1440 for k in ("male", "female")]
+    require(all(t.is_integer() and 0 < t <= day for t in shifts), "Invalid shift limits")
+    raids = balance["raids"]
+    morning, afternoon = map(offset, raids["day_window"])
+    evening, night = map(offset, raids["night_window"])
+    require(0 <= morning < afternoon <= day * pace <= evening < night <= 1440,
+            "Raid window crosses the wrong half of the day")
+    events = balance["events"]
+    for key in ("probability", "negative_probability", "species_specific_probability"):
+        require(0 <= number(events[key], zero=True) <= 1, "Invalid event probability")
+    levels = events["positive_magnitudes"]
+    require(len(levels) == 3 and .05 <= levels[0] < levels[1] < levels[2] == events["negative_magnitude_max"],
+            "Unexpected severity intervals")
+    pressure, pop = candidate["pressure"], candidate["population"]
+    require(pressure["lastNight"] > pressure["firstNight"] and pressure["logDenominator"] > 1 and
+            math.isclose(pressure["dayWeight"] + pressure["valueWeight"], 1), "Invalid pressure curve")
+    # Night launches have always used the first full second within the window.
+    return dict(cycle=cycle, day=day, male_end=int(shifts[0]), female_end=int(shifts[1]),
+                victory=number(balance["postgame"]["after_completed_nights"], integer=True),
+                pace=pace, morning=morning, daylight_span=afternoon-morning,
+                night_start=(evening * cycle + 1439) // 1440, night_span=(night-evening) * cycle / 1440,
+                event_chance=events["probability"], negative=events["negative_probability"],
+                specific=events["species_specific_probability"], levels=js(levels)[1:-1],
+                group_size=number(events["min_plants_for_species_event"], integer=True),
+                intro_end=active["firstScaledNight"], base=number(pop["base"], integer=True),
+                span=number(pop["span"], integer=True), day_weight=number(pressure["dayWeight"]),
+                value_weight=number(pressure["valueWeight"]), value_scale=number(pressure["valueScale"]),
+                log_base=number(pressure["logDenominator"]),
+                first=number(pressure["firstNight"], integer=True), last=number(pressure["lastNight"], integer=True))
+
+
+def harvest_ratio(balance):
+    ratio = Fraction(str(number(balance["workers"]["male_harvest_multiplier"])))
+    # Exact per-crate amounts include the weather bonus and passive blessing.
+    # Reject data that would overflow a 64-bit ledger before fraction reduction.
+    top = max(crop["base_harvest_value"] for crop in balance["crops"])
+    require(ratio.denominator * 100 <= 2147483647 and
+            max(ratio.numerator, ratio.denominator) * top * 300 < 2**63, "Harvest multiplier too large")
+    return dict(harvest_n=ratio.numerator, harvest_d=ratio.denominator)
 
 
 def compile_data(balance, gates, content, translations):

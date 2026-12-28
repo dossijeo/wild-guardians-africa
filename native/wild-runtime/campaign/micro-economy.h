@@ -85,6 +85,7 @@ inline std::int64_t picked(Json &game,Json &plant,std::int64_t amount) {
     if (loss<=0) return amount;
     m["settled"]=used+loss;
     workforce::publishEvent(game,{{"type","MicroeventLoss"},{"targetId",plant.at("id")},{"delta",-loss}});
-    return ((amount+499)/500-loss)*500;
+    constexpr auto unit=workforce::model::harvestUnits;
+    return (amount/unit + (amount%unit!=0) - loss)*unit;
 }
 } // namespace wild::campaign::micro

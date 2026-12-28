@@ -62,6 +62,28 @@ class Tables(unittest.TestCase):
             with self.assertRaises(KeyError):
                 TOOLS["lessons"](guide, catalog)
 
+    def test_schedule(self):
+        candidate = TOOLS["load"](DATA / "balance/raid_pressure_candidate.json")
+        active = TOOLS["load"](DATA / "balance/raid_pressure_v1.json")
+        calendar = TOOLS["calendar"](self.balance, candidate, active)
+        self.assertEqual((calendar["male_end"], calendar["female_end"]), (250, 300))
+        self.assertEqual((calendar["morning"], calendar["daylight_span"]), (115, 420))
+        self.assertEqual((calendar["night_start"], calendar["night_span"]), (323, 225))
+        self.balance["raids"]["night_window"] = ["20:05", "04:05"]
+        changed = TOOLS["calendar"](self.balance, candidate, active)
+        self.assertEqual((changed["night_start"], changed["night_span"]), (325, 200))
+        self.balance["clock"]["day_seconds"] += 1
+        with self.assertRaises(ValueError):
+            TOOLS["calendar"](self.balance, candidate, active)
+
+    def test_harvest_ratio(self):
+        self.assertEqual(TOOLS["harvest_ratio"](self.balance), {"harvest_n": 6, "harvest_d": 5})
+        self.balance["workers"]["male_harvest_multiplier"] = 1.125
+        self.assertEqual(TOOLS["harvest_ratio"](self.balance), {"harvest_n": 9, "harvest_d": 8})
+        self.balance["workers"]["male_harvest_multiplier"] = 10**17
+        with self.assertRaises(ValueError):
+            TOOLS["harvest_ratio"](self.balance)
+
     def test_posts(self):
         self.assertEqual(TOOLS["posts"]([[[-2, 1], [-1, 0]], [[2, 0], [1, 1]]]),
                          "{{-2,-1,0,1},{1,2,0,1}}")

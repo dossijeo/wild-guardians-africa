@@ -164,7 +164,7 @@ inline Night prepare(const Json &game) {
         }
         return {prior,memory,random.state};
     }
-    const double at=323+random.next()*225;
+    const double at=workforce::model::calendar::nightStart + random.next()*workforce::model::calendar::nightSpan;
     const auto value=attraction(game.at("plants"));
     Json plan={{"pressureVersion",1},{"night",day},{"at",at},{"attraction",value},{"group",Json::array()},
                {"actors",Json::array()},{"waves",Json::array()},{"done",false}};
@@ -185,7 +185,9 @@ inline Night prepare(const Json &game) {
     if (memory.is_null() || memory.at("lastDay")!=day)
         memory={{"version",1},{"lastDay",day},{"sample",value},{"ema",ema}};
     const auto effective=std::max(value,ema);
-    const double p=std::clamp(.45*(day-1)/99+.55*std::log1p(effective/1000)/std::log(26.),0.,1.);
+    const double p=std::clamp(
+        recipe::dayWeight*(day-recipe::firstNight)/(recipe::lastNight-recipe::firstNight) +
+        recipe::valueWeight*std::log1p(effective/recipe::valueScale)/std::log(recipe::logDenominator),0.,1.);
     const bool intro=day<=int(kinds);
     Json facts={{"night",day},{"observedValue",value},{"capturedValue",memory.at("sample")},
         {"effectiveValue",effective},{"pressure",p},{"areaCap",1+int(6*p)},{"introductory",intro},
@@ -201,8 +203,8 @@ inline Night prepare(const Json &game) {
         facts["composition"][a.id]=1;
         waves.push_back(Json::array({Json{{"species",a.id},{"hits",a.low}}}));
     } else {
-        const int base=std::min(positiveRoll(4+30*std::pow(p,recipe::countPower)),
-            recipe::introCountStart+recipe::introCountRise*std::min(day-6,34));
+        const int base=std::min(positiveRoll(recipe::baseCount+recipe::countSpan*std::pow(p,recipe::countPower)),
+            recipe::introCountStart+recipe::introCountRise*std::min(day-recipe::firstScaledNight,recipe::baseCount+recipe::countSpan));
         const int count=std::min(base,positiveRoll(base*factor(recipe::count,value)));
         const Composition selection(count,p,value,effective);
         facts["targetAnimals"]=count;

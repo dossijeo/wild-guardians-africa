@@ -31,7 +31,7 @@ struct Permissions {
     bool center, raid, peaceful, active;
     explicit Permissions(const Json &game)
         : center(activeCenter(game) != nullptr), raid(workforce::present(game,"raid")),
-          peaceful(!raid && game.at("time") < 300), active(!workforce::present(game,"result")) {
+          peaceful(!raid && game.at("time") < workforce::model::calendar::daySeconds), active(!workforce::present(game,"result")) {
         for (const auto &p : game.at("pauses")) if (p != "tutorial-action") active = false;
     }
     bool buildCenter() const { return active && peaceful; }
@@ -51,7 +51,7 @@ inline bool attackable(const Json &animal, double now) {
 }
 
 inline bool defenseUnlocked(const Json &game) {
-    return game.at("day") > 1 || (game.at("day") >= 1 && game.at("time") >= 300);
+    return game.at("day") > 1 || (game.at("day") >= 1 && game.at("time") >= workforce::model::calendar::daySeconds);
 }
 
 inline bool shieldReady(const Json &game,const Permissions &rules) {
