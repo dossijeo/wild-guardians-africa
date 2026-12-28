@@ -51,10 +51,11 @@ add_custom_command(OUTPUT "${exports}"
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_LIST_DIR}/spatial-exports.cjs"
           "${spatial}/spatial-savanna.wasm" "${exports}"
   DEPENDS spatial-exports.cjs "${spatial}/spatial-savanna.wasm" VERBATIM)
-add_executable(wild-spatial-simd "${exports}"
+set(spatial_sources
   "${spatial}/spatial-savanna.cpp" "${spatial}/lazy-sectors.cpp"
   "${spatial}/spatial-route-planner.cpp" "${spatial}/spatial-action-planner.cpp"
   "${spatial}/spatial-intent-state.cpp" "${spatial}/spatial-dynamic-bodies.cpp")
+add_executable(wild-spatial-simd "${exports}" ${spatial_sources})
 target_compile_features(wild-spatial-simd PRIVATE cxx_std_17)
 target_compile_options(wild-spatial-simd PRIVATE -msimd128 -ffp-contract=off)
 target_link_options(wild-spatial-simd PRIVATE --no-entry -msimd128
@@ -75,3 +76,33 @@ add_custom_target(check-route-simd
   COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_LIST_DIR}/route-simd-test.cjs"
           "$<TARGET_FILE:wild-route-simd-test>"
   DEPENDS wild-route-simd-test VERBATIM)
+
+# Separate from the JS rules worker until the browser's full campaign is verified.
+option(WILD_CPP_WORKER "Build the portable rules worker with the desktop data" OFF)
+if(WILD_CPP_WORKER)
+  set(WILD_ENGINE_DATA "${WILD_GENERATED_DIR}/generated")
+  foreach(file campaign-templates.h hiring-data.inc world-center-geometry.h crop-rules.inc)
+    if(NOT EXISTS "${WILD_ENGINE_DATA}/${file}")
+      message(FATAL_ERROR "Build wild-engine-data and wild-spatial first: missing ${file}")
+    endif()
+  endforeach()
+  find_package(Threads REQUIRED)
+  add_library(wild-spatial STATIC EXCLUDE_FROM_ALL ${spatial_sources} ../world-terrain-state.cpp)
+  include("../campaign/native.cmake")
+  add_executable(wild-native-worker EXCLUDE_FROM_ALL native-worker.cpp ../world-terrain.cpp)
+  target_link_libraries(wild-native-worker PRIVATE wild-campaign-rules)
+  foreach(target wild-spatial wild-campaign-rules wild-native-worker)
+    target_compile_features(${target} PRIVATE cxx_std_17)
+    target_include_directories(${target} PRIVATE "${WILD_JSON_DIR}" "${WILD_ENGINE_DATA}")
+    target_compile_options(${target} PRIVATE -fexceptions -msimd128 -ffp-contract=off)
+  endforeach()
+  target_link_options(wild-native-worker PRIVATE --no-entry -fexceptions -msimd128
+    -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1
+    -sSTACK_SIZE=4194304 -sINITIAL_MEMORY=67108864 -sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString)
+  set_target_properties(wild-native-worker PROPERTIES SUFFIX ".mjs"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/native-worker")
+  add_custom_command(TARGET wild-native-worker POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_LIST_DIR}/native-worker.mjs"
+            "$<TARGET_FILE_DIR:wild-native-worker>/campaign-worker.mjs" VERBATIM)
+  set_property(TARGET wild-native-worker APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/native-worker.mjs")
+endif()

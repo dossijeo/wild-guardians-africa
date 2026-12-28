@@ -39,7 +39,9 @@ template <class T> void copyBuffer(std::vector<T> &out, const T *ptr, size_t cou
     if (count)
         out.assign(ptr, ptr + count);
 }
-WorldChunk readChunk(int cx, int cz) {
+} // namespace
+
+WorldChunk readTerrainChunk(int cx, int cz) {
     WorldChunk out;
     out.cx = cx;
     out.cz = cz;
@@ -62,7 +64,6 @@ WorldChunk readChunk(int cx, int cz) {
     }
     return out;
 }
-} // namespace
 
 float WorldFrame::heightAt(float px, float pz) const {
     if (!std::isfinite(px) || !std::isfinite(pz))
@@ -114,7 +115,7 @@ WorldFrame generateWorld(const Campaign &game) {
         for (int dx = -radius; dx <= radius; dx++) {
             const int ax = cx + dx, az = cz + dz;
             map.select(ax,az);
-            frame.chunks.push_back(readChunk(ax, az));
+            frame.chunks.push_back(readTerrainChunk(ax, az));
         }
     prepareWaterBed(frame, cx, cz, radius);
     if (frame.biome == 1 || frame.biome == 2 || frame.biome == 4) {

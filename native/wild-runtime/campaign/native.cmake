@@ -1,5 +1,10 @@
 # Portable authority. Only the V8 oracle test needs an embedded JS library.
-add_library(wild-campaign-rules STATIC EXCLUDE_FROM_ALL campaign/native-session.cpp campaign/placement.cpp campaign/initial-site.cpp campaign/work-routes.cpp campaign/raid-entry.cpp)
+add_library(wild-campaign-rules STATIC EXCLUDE_FROM_ALL
+    "${CMAKE_CURRENT_LIST_DIR}/native-session.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/placement.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/initial-site.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/work-routes.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/raid-entry.cpp")
 target_compile_features(wild-campaign-rules PUBLIC cxx_std_17)
 target_link_libraries(wild-campaign-rules PUBLIC wild-spatial Threads::Threads)
 target_include_directories(wild-campaign-rules PRIVATE "${WILD_JSON_DIR}")
@@ -11,7 +16,7 @@ else()
 endif()
 
 # Standalone cross builds also request this driver explicitly with prebuilt data.
-if(NOT BUILD_TESTING AND NOT WILD_ENGINE_DATA)
+if(EMSCRIPTEN OR (NOT BUILD_TESTING AND NOT WILD_ENGINE_DATA))
   return()
 endif()
 

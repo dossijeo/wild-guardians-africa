@@ -6,15 +6,23 @@ if (!snapshot)
   throw Error(
       'usage: verify.cjs <webgpu-build> <web-campaign> <raid-motion.json> [playwright-core path] [channel]');
 const {chromium} = require(lib || 'playwright-core');
+const nativeSaves = process.env.WILD_NATIVE_SAVES;
 const files = new Map([['/raid-motion.json', snapshot]]);
 files.set('/index.html', path.join(graphics, 'index.html'));
 const actors = process.env.WILD_ACTOR_DIR || path.join(graphics, 'actors');
 const tutorialDir = process.env.WILD_TUTORIAL_SITES
   ? process.env.WILD_TUTORIAL_DIR || path.join(graphics, 'tutorial') : null;
 require('./stage-play.cjs').addRuntimeFiles((name, root, rel) => {
+  if (nativeSaves && name.startsWith('engine/') && !name.startsWith('engine/motion-packs/')) return;
   if (files.has('/' + name)) throw Error('Duplicate browser asset ' + name);
   files.set('/' + name, path.join(root, rel));
 }, graphics, simulation, actors, tutorialDir, require('../campaign-physics/web-resources.cjs').resources);
+if (nativeSaves) {
+  const worker = process.env.WILD_NATIVE_WORKER;
+  if (!worker) throw Error('Expected WILD_NATIVE_WORKER with the native campaign build');
+  for (const name of ['campaign-worker.mjs','wild-native-worker.mjs','wild-native-worker.wasm'])
+    files.set('/engine/' + name, path.join(worker, name));
+}
 for (const f of files.values()) fs.accessSync(f);
 const types = {
   '.wav': 'audio/wav',
@@ -1559,6 +1567,11 @@ async function run() {
     console.log('graphics', await result.textContent());
     if (await result.getAttribute('data-status') !== 'pass')
       throw Error('graphics: ' + await result.textContent());
+    if (nativeSaves) {
+      await require('./native-session-test.cjs')(page, nativeSaves);
+      if (errors.length) throw Error(errors.join('\n'));
+      return;
+    }
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {

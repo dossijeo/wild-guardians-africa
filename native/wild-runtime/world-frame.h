@@ -121,5 +121,7 @@ struct WorldCamera {
     float yaw = 0, pitch = .68f,
           distance = 22; // radians above horizontal, eye offset (sin yaw, cos yaw) in XZ
 };
+// Copy the selected spatial buffers while owning the terrain lock.
+WorldChunk readTerrainChunk(int cx, int cz);
 WorldFrame generateWorld(const Campaign &game);
 void populateWorld(WorldFrame &, const Campaign &);

@@ -270,7 +270,7 @@ test('campaign receipts preserve pauses and resume only certified fractional rem
   globalThis.document = new Surface();
   const running = {hiring:false, result:null, raid:false, pauses:[]};
   const residue = {inputSecondsConsumed:.05 - 5e-10, inputStopReason:'loop-residue'};
-  async function check(ack, state = running, fails = false) {
+  async function check(ack, state = running, fails = false, initial = running) {
     const confirmed = [];
     let done, resumes = 0, request;
     const finished = new Promise(resolve => { done = resolve; });
@@ -284,7 +284,7 @@ test('campaign receipts preserve pauses and resume only certified fractional rem
       return {...state, advanceAck:{requestId:command.requestId,...ack}};
     }, () => done(null), error => done(error), ()=>{});
     try {
-      player.update(running);
+      player.update(initial);
       const error = await finished;
       assert.deepEqual(request,{action:'advance',requestId:1,seconds:.05,micros:50000});
       if (fails) {
@@ -306,6 +306,19 @@ test('campaign receipts preserve pauses and resume only certified fractional rem
   try {
     await check({inputSecondsConsumed:.05,inputMicrosConsumed:50000});
     await check({inputSecondsConsumed:.03125,inputMicrosConsumed:31250},{...running,hiring:true});
+    const raid = {...running,raid:true,elapsed:42};
+    const peace = {...running,elapsed:42};
+    const entry = {inputSecondsConsumed:0,inputMicrosConsumed:0,inputStopReason:'raid-entry'};
+    const transition = {inputSecondsConsumed:.03,inputMicrosConsumed:30000,inputStopReason:'raid-transition'};
+    await check(entry,raid,false,peace);
+    await check(entry,raid,true,raid);
+    await check(entry,raid,true,{...peace,elapsed:41.999999});
+    await check(entry,raid,true);
+    await check(transition,raid);
+    await check(transition,peace,false,raid);
+    await check(transition,peace,true);
+    await check(transition,{...raid,hiring:true},true);
+    await check({...transition,inputMicrosConsumed:undefined},raid,true);
     await check(residue);
     await check(residue,{...running,raid:true},true);
     await check({inputSecondsConsumed:.05,inputMicrosConsumed:49999},running,true);

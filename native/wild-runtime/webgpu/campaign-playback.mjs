@@ -8,7 +8,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
   let paused = false, speed = 1, blocked = true, busy = false, timer = null, id = 0;
   let musicBlocked = true;
   let panel = false, issuing = false, onIdle;
-  let previous = performance.now();
+  let previous = performance.now(), peacefulElapsed, inRaid = false;
   // Start suspended. Reading the tutorial must not accumulate simulation time.
   module._wildClockFrame(clock, 0, 1, speed);
 
@@ -35,6 +35,9 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
     if (busy) throw Error('Concurrent campaign publication');
     if (!Array.isArray(state.pauses) || typeof state.hiring !== 'boolean' || !('result' in state))
       throw Error('Missing campaign pause state');
+    // Certify a zero-time entry only across adjacent views of the same tick.
+    inRaid = state.raid === true;
+    peacefulElapsed = state.raid === false && Number.isFinite(state.elapsed) ? state.elapsed : undefined;
     const wasBlocked = blocked;
     blocked = state.hiring || state.result !== null || state.pauses.length !== 0 ||
               !!state.tutorial?.presentation || !!guidedTool(state);
@@ -63,11 +66,18 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       state = await send({action: 'advance', requestId, seconds, micros});
       if (!clock) return;
       const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
+      const reason = ack?.inputStopReason;
+      const running = state.hiring === false && state.result === null &&
+        Array.isArray(state.pauses) && !state.pauses.length && typeof state.raid === 'boolean';
+      const transition = running && applied < seconds && ack?.inputMicrosConsumed !== undefined &&
+        ((reason === 'raid-transition' && applied > 0 && (state.raid || inRaid)) ||
+         (reason === 'raid-entry' && applied === 0 && state.raid &&
+          peacefulElapsed !== undefined && state.elapsed === peacefulElapsed));
       if (state.advanceUnconfirmed || ack?.requestId !== requestId || !Number.isFinite(applied) ||
           applied < 0 || applied > seconds ||
           (ack.inputMicrosConsumed !== undefined && (!Number.isSafeInteger(ack.inputMicrosConsumed) ||
             ack.inputMicrosConsumed / 1e6 !== applied)) ||
-          (ack.inputStopReason !== undefined && (ack.inputStopReason !== 'loop-residue' ||
+          (reason !== undefined && !transition && (reason !== 'loop-residue' ||
             !applied || applied >= seconds || seconds - applied > 1e-9 || state.raid !== false)))
         throw Error('Invalid advance receipt '+JSON.stringify({
           requestId,seconds,ack,unconfirmed:state.advanceUnconfirmed,day:state.day,
@@ -77,7 +87,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       busy = false;
       update(state);
       if (applied < seconds && !blocked) {
-        if (ack.inputStopReason !== 'loop-residue')
+        if (!transition && reason !== 'loop-residue')
           throw Error('Unexplained partial advance '+JSON.stringify({
             requestId,seconds,ack,remaining:seconds-applied,day:state.day,
             elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note
