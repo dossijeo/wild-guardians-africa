@@ -1,7 +1,5 @@
-// Original private xorshift32 stream. Like idle.js, return the NEW state;
-// Unity.Mathematics uses the same shifts but a different output convention.
 constexpr int idleStrollReanchorSourceKind=122;
-static double idleCycleRandom(uint32_t& rng){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return double(rng)/4294967296.;}
+using wild::spatial::idleCycleRandom;
 static std::array<double,26> idleCycleBodySourceData(const NativeIdleCycleBodySource& q){
  return {1,double(q.kind),double(q.actor),double(q.body),double(q.session),double(q.sequence),q.at,double(q.profile),double(q.workerProfile),double(q.center),double(q.bodyFlags),q.x,q.z,q.yaw,q.radius,q.runPhase,q.walkPhase,q.carryPhase,q.runRemaining,double(q.anchorKind),double(q.anchor),q.initial[0],q.initial[1],q.initial[2],q.initial[3],q.initial[4]};
 }
@@ -205,16 +203,15 @@ static NativeIdleCycleDecision chooseNativeIdleCycleNext(const IntentState& s,co
   if(status==1){next.approach=true;next.x=h[11];next.z=h[12];next.state={3,0,phase[2],phase[3],1,0};next.status=1;return next;}
  }
  if(phase[2]>1e-9){next.state=phase;next.status=1;return next;}
- if(phase[0]==1){next.state={2,0,h[15]*(1+std::floor(idleCycleRandom(rng)*2)),double(rng),phase[4],0};next.status=1;return next;}
- const bool ordinaryWalk=idleCycleRandom(rng)<1./3.;
+ if(phase[0]==1){next.state={2,0,h[15]*wild::spatial::watchCycles(rng),double(rng),phase[4],0};next.status=1;return next;}
+ const bool ordinaryWalk=wild::spatial::wantsStroll(rng);
  if(auto yield=idleGateTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(auto yield=idleCropTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(auto yield=idleDeliveryTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(ordinaryWalk&&std::hypot(q.x-h[11],q.z-h[12])<=h[13]){
   const int previous=lazy_selected_context();if(previous!=int(h[7]))spatial_select_nav_profile_index(int(h[7]));
   for(int attempt=0;attempt<12;attempt++){
-   const double angle=idleCycleRandom(rng)*(std::acos(-1.)*2),radius=std::min(2.,h[13])+idleCycleRandom(rng)*std::max(0.,h[13]-2.);
-   const double x=h[11]+std::sin(angle)*radius,z=h[12]+std::cos(angle)*radius;
+   const auto [x,z]=wild::spatial::strollPoint(rng,h[11],h[12],h[13]);
    const int count=spatial_world_route_cached(float(q.x),float(q.z),float(x),float(z));
    // Unknown terrain cannot consume the cosmetic stream or become a route.
    // The existing world/event owner may explicitly resolve this request later.
@@ -227,7 +224,7 @@ static NativeIdleCycleDecision chooseNativeIdleCycleNext(const IntentState& s,co
   }
   if(previous!=int(h[7]))spatial_select_nav_profile_index(previous);
  }
- next.state={1,0,h[14]*(2+std::floor(idleCycleRandom(rng)*3)),double(rng),phase[4],0};next.status=1;return next;
+ next.state={1,0,h[14]*wild::spatial::restCycles(rng),double(rng),phase[4],0};next.status=1;return next;
 }
 static void publishNativeIdleCycleDecision(IntentState& s,ActiveIntent& intent,NativeIdleCycleDecision next){
  if(next.status==1){next.requestedAt=s.effectiveTime;next.sequence=emitIntentChange(s,intent);}

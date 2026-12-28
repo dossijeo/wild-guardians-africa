@@ -147,6 +147,7 @@ for(const {id:profile,speed} of PROFILES) {
     // The oracle uses three legacy clocks. Submit only the current native
     // phase and its remaining integer time, sampling both at the same tick.
     const {fallRemaining,recovery,recoveryExitRemaining,...nativeWorker}=w;
+    if (w.idleState?.mode==='watch') nativeWorker.idleState={mode:'watch',elapsedMicros:Math.round(w.idleState.elapsed*1e6)};
     if (recovery) {
       const duration=WORKER_RECOVERY[profile].duration;
       const remainingMicros=Math.round((duration-recovery.elapsed)*1e6);

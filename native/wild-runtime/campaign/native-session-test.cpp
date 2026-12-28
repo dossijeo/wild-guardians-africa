@@ -7,6 +7,7 @@
 #include "manual-harvest.h"
 #include "blessing-test.h"
 #include "wall-test.h"
+#include "leisure-test.h"
 #include "encounter-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
@@ -1452,6 +1453,11 @@ int main(int argc,char **argv) try {
         test::cropAttack<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
         return 0;
     }
+    if (argc==3 && std::string(argv[2])=="--leisure") {
+        std::ifstream input(argv[1]);
+        test::leisureControl<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--removal") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
@@ -1600,6 +1606,7 @@ int main(int argc,char **argv) try {
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
         test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        test::leisureControl<FarmReplay>(cases.front().at("snapshot"),out);
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
@@ -1611,7 +1618,8 @@ int main(int argc,char **argv) try {
             const auto dir=std::filesystem::u8path(argv[3]);
             std::filesystem::create_directories(dir);
             for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact",
-                                   "gate-zarzas","gate-empalizada","gate-reforzado"}) exportSave(dir,name,controls.at(name));
+                                   "gate-zarzas","gate-empalizada","gate-reforzado",
+                                   "rest","watch","stroll","stroll-alarm","crowd"}) exportSave(dir,name,controls.at(name));
         }
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {

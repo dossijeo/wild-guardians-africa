@@ -17,6 +17,7 @@
 #include <vector>
 #include "spatial-dynamic-bodies.h"
 #include "spatial-worker-session.h"
+#include "spatial-idle-rhythm.h"
 #include "spatial-static-mutations.h"
 #include "spatial-residency-mutations.h"
 #include "spatial-prop-mutations.h"
@@ -5950,7 +5951,7 @@ int nav_intent_restore_retreat(double actorId,double startX,double startZ,
 // The caller may supply a saved remaining suffix, which is accepted only
 // after every segment passes the current native static collision check.
 static int workerPointRoute(double actorId,double startX,double startZ,
-                    double goalX,double goalZ,int savedCount,bool home){
+                    double goalX,double goalZ,int savedCount,bool home,double range=0,double anchorX=0,double anchorZ=0){
   if(!integer(actorId)||!coordinate(startX)||!coordinate(startZ)||
      !coordinate(goalX)||!coordinate(goalZ)||savedCount<0||savedCount>4096)
     return -1;
@@ -5976,7 +5977,12 @@ static int workerPointRoute(double actorId,double startX,double startZ,
     s.activeIntents.erase(actor);
   }
   if(!savedCount)s.planningCallsByActor[actor]++;
-  const int count=savedCount?savedCount:spatial_world_route_cached(
+  // A stroll is one swept segment. A route made of short connectors
+  // can be straight too, so validate the geometry, not the point count.
+  const float destination[]={float(goalX),float(goalZ)};
+  if(range>0 && (std::hypot(goalX-anchorX,goalZ-anchorZ)>range+1e-5||
+                 !wild::spatial::directWalk(startX,startZ,goalX,goalZ)))return 0;
+  const int count=range>0?1:savedCount?savedCount:spatial_world_route_cached(
     float(startX),float(startZ),float(goalX),float(goalZ));
   if(count<=0)return count<0?3:0;
   uint32_t slot=uint32_t(s.routeSlots.size());
@@ -5984,7 +5990,7 @@ static int workerPointRoute(double actorId,double startX,double startZ,
     if(!s.routeSlots[i].active){slot=i;break;}
   if(slot==s.routeSlots.size())s.routeSlots.emplace_back();
   RouteSlot& route=s.routeSlots[slot];
-  const float* points=savedCount?s.attackRouteInput.data():
+  const float* points=range>0?destination:savedCount?s.attackRouteInput.data():
     spatial_world_route_ptr();
   route.points.assign(points,points+size_t(count)*2);
   route.actor=actor;route.originX=startX;route.originZ=startZ;
@@ -6001,16 +6007,22 @@ static int workerPointRoute(double actorId,double startX,double startZ,
   emitIntentChange(s,s.activeIntents.at(actor));
   return 1;
 }
+extern "C++" bool wild::spatial::directWalk(double x,double z,double toX,double toZ){
+  return spatial_world_segment_clear(float(x),float(z),float(toX),float(toZ))==1;
+}
+
 // A free worker may walk to the farm while waiting for work. Never replace
 // a task, a prior motion or a reservation to make room for this walk.
 extern "C++" bool wild::spatial::proposeFarmWalk(uint64_t actor,double x,double z,
-                                                double doorX,double doorZ,double radius){
+                                                double doorX,double doorZ,double radius,double range){
   auto& s=state();const auto worker=s.workers.find(actor);
   if(worker==s.workers.end()||!worker->second.eligible||s.activeIntents.count(actor)||s.proposalOpen)return false;
   NativeFarmArrivalResourceRequest goal{};
   goal.targetX=doorX;goal.targetZ=doorZ;goal.radius=radius;
-  if(!farmArrivalApproachClear(goal,x,z,usesInlandWorkerProof()))return false;
-  if(workerPointRoute(double(actor),worker->second.x,worker->second.z,x,z,0,false)!=1)return false;
+  if(range>0){
+    if(std::hypot(worker->second.x-doorX,worker->second.z-doorZ)>range+1e-5)return false;
+  }else if(!farmArrivalApproachClear(goal,x,z,usesInlandWorkerProof()))return false;
+  if(workerPointRoute(double(actor),worker->second.x,worker->second.z,x,z,0,false,range,doorX,doorZ)!=1)return false;
   worker->second.eligible=false;s.entityRevision++;return true;
 }
 
@@ -6080,7 +6092,7 @@ extern "C++" bool wild::spatial::proposeDelivery(uint64_t actor,double x,double 
 // Direct C++ users can obtain the current generation in constant time.
 // The WASM caller retains its existing batched control snapshot.
 extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
-    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& blockingBody,bool flight,const std::vector<WorkerGate>& gates){
+    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& blockingBody,bool flight,const std::vector<WorkerGate>& gates,bool allowDetour){
   blockingBody=0;
   auto& s=state();
   const auto current=s.activeIntents.find(actor);
@@ -6105,7 +6117,7 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   }
   if(prepared!=1)return Reservation::invalid;
   int reserved=reserve();
-  if(!reserved && s.reservationResult[0]==1){
+  if(allowDetour && !reserved && s.reservationResult[0]==1){
     // Include idle farm arrivals. A path around a stationary colleague is
     // only a proposal: certify it again against terrain and timed traffic.
     auto& route=s.routeSlots[slot];

@@ -19,6 +19,7 @@ class WorkRoutes {
     std::unordered_set<std::string> restoredActions;
     Fertility fertility;
     void interrupt(Json &w);
+    void releaseInterrupted(Json &game);
     std::vector<spatial::WorkerGate> gates;
     std::vector<size_t> gateRows;
     bool gatesDirty=true;
@@ -29,6 +30,7 @@ class WorkRoutes {
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
     bool reserve(Json &worker,std::uint64_t body);
     void carry(Json &game,Json &worker,std::uint64_t body);
+    bool canWait(double x,double z) const;
     void approach(const Json &game,Json &worker,std::uint64_t body);
     void assign(Json &game,Arrivals &arrivals);
   public:

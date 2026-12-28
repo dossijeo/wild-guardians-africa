@@ -27,7 +27,8 @@ enum class Reservation { ready, obstructed, unavailable, invalid };
 
 // Try an unassigned walk ending within the existing farm approach zone.
 // A failed proposal does not issue a route or claim a task.
-bool proposeFarmWalk(std::uint64_t actor,double x,double z,double doorX,double doorZ,double radius);
+bool directWalk(double x,double z,double toX,double toZ);
+bool proposeFarmWalk(std::uint64_t actor,double x,double z,double doorX,double doorZ,double radius,double range=0);
 
 // Bend only the unreserved first leg. The caller must still acquire the
 // complete timetable, or retry with the ordinary path.
@@ -40,7 +41,7 @@ bool proposeDelivery(std::uint64_t actor,double x,double z);
 // clearance policy. A declined plan is still owned by the caller.
 Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double radius,
                                bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &blockingBody,
-                               bool flight=false,const std::vector<WorkerGate>& gates={});
+                               bool flight=false,const std::vector<WorkerGate>& gates={},bool allowDetour=true);
 
 // Apply changed worker, destination and job facts at one simulation boundary.
 // The native planner keeps the same ordered batch and atomic claim as WASM.

@@ -78,7 +78,8 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
         const auto &state = w.at("idleState");
         const auto &mode = state.at("mode");
         action = mode == "watch" ? alert : mode == "walk" ? walk : idle;
-        time = action == walk ? w.value("walkPhase",0.) : state.at("elapsed").get<double>();
+        time = action == walk ? w.value("walkPhase",0.) : state.contains("elapsedMicros") ?
+            simtime::seconds(state.at("elapsedMicros")) : state.at("elapsed").get<double>();
     }
     const auto admission = w.find("nativeRouteAdmission");
     const bool waitingForPath = status == "arriving" && admission != w.end() &&

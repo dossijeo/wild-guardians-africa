@@ -1,5 +1,6 @@
 #pragma once
 #include "crop-impact.h"
+#include "../world-terrain-state.h"
 #include <iostream>
 
 namespace wild::campaign::test {
@@ -345,6 +346,52 @@ void alternateCenter(nlohmann::json game,nlohmann::json *out=nullptr) {
     if (run.send({{"action","center"},{"x",83.},{"z",12.}}).at("note")!="")
         throw std::runtime_error("No second farm site");
     auto farm=run.save();
+    // Limit only the available bearings, not the clock or the health of
+    // either goal. The same alarm must use the unobstructed center.
+    if (run.send({{"action","extra"},{"crew",{6,6,6,6}}}).at("note")!="")
+        throw std::runtime_error("Cannot hire perimeter crew");
+    auto blocked=run.save();
+    const auto &original=blocked.at("structures").front();
+    const auto hull=terrain::centerFootprint(original,blocked.at("villages").front(),blocked);
+    double x0=original.at("x"),x1=x0,z0=original.at("z"),z1=z0;
+    for (const auto &p:hull) {
+        x0=std::min(x0,double(p[0])); x1=std::max(x1,double(p[0]));
+        z0=std::min(z0,double(p[1])); z1=std::max(z1,double(p[1]));
+    }
+    x0-=1; x1+=1; z0-=1; z1+=1;
+    size_t index=0;
+    auto place=[&](double x,double z) {
+        auto &w=blocked.at("workers").at(index++);
+        w.erase("nativeRouteAdmission");
+        w.update(Json{{"status","idle"},{"x",x},{"z",z}});
+    };
+    for (int i=0;i<8;++i) {
+        const double x=x0+(x1-x0)*i/7;
+        place(x,z0); place(x,z1);
+    }
+    for (int i=1;i<=4;++i) {
+        const double z=z0+(z1-z0)*i/5;
+        place(x0,z); place(x1,z);
+    }
+    const auto alternate=blocked.at("structures").back().at("id");
+    blocked["time"]=blocked["elapsed"]=47.25;
+    blocked["dayPlan"]={{"at",47.25},{"done",false},{"group",Json::array({"warthog"})},
+        {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}};
+    run.start(blocked);
+    run.send({{"action","advance"},{"seconds",.1},{"requestId",1}});
+    const Json entry=run.save();
+    if (entry.at("time")!=47.25 || !workforce::present(entry,"raid") ||
+        entry.at("wildEncounter").at("focus")!=alternate || entry.at("ledger")!=blocked.at("ledger") ||
+        entry.at("structures").front().at("hp")!=600)
+        throw std::runtime_error("Blocked primary did not release the raid");
+    run.start(entry);
+    run.send({{"action","advance"},{"seconds",.1},{"requestId",2}});
+    const Json resumed=run.save();
+    if (resumed.at("time")!=47.35 || resumed.at("wildEncounter").at("focus")!=alternate ||
+        resumed.at("raid").at("id")!=entry.at("raid").at("id"))
+        throw std::runtime_error("Lost alternate center on load");
+    if (out) (*out)["crowd"]=blocked;
+    std::cout<<"Retarget: 24 occupied approaches, intact first center, second selected at alarm tick"<<std::endl;
     farm.at("structures").front()["hp"]=127;
     const auto second=farm.at("structures").back().at("id");
     const auto roster=Json::array({Json{{"species","warthog"},{"hits",1}}});

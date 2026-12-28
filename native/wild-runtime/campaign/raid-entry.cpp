@@ -168,7 +168,12 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
                 trial.defenses.push_back({walls::physicalSpan(s),&s});
             for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
                 trial.civilians.push_back({w.at("x"),w.at("z")});
-            if (!trial.select(group,candidate,hull,side,nextBody,attempt*.7853981633974483)) continue;
+            if (!trial.select(group,candidate,hull,side,nextBody,attempt*.7853981633974483)) {
+                // A 45-degree offset reorders the same 64 bearings. It can
+                // change which combination fits, but not a fully blocked ring.
+                if (trial.sites.empty()) break;
+                continue;
+            }
             center=&candidate;
             formation.sites.swap(trial.sites);
             formation.bodies.swap(trial.bodies);

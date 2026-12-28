@@ -11,6 +11,84 @@ module.exports = async function verifyNative(page, dir) {
   const controls = process.env.WILD_CAMPAIGN_CONTROLS;
   if (controls) {
     const load=name=>fs.readFileSync(path.join(controls,name+'.json'),'utf8');
+    if(process.env.WILD_LEISURE_SAVES) {
+      const slots=Object.fromEntries(['rest','watch','stroll','stroll-alarm','crowd'].map(name=>
+        [name,fs.readFileSync(path.join(process.env.WILD_LEISURE_SAVES,name+'.json'),'utf8')]));
+      const controls=await page.evaluate(async slots=>{
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const result={};
+        for(const [name,text] of Object.entries(slots)) {
+          const channel=campaignChannel({initialTerrain:false});
+          const send=async order=>(await channel.send(order)).state;
+          const before=JSON.parse(text), worker=before.workers[0];
+          const save=async()=>JSON.parse((await send({action:'save'})).save);
+          try {
+            const first=await send({action:'start',snapshot:text});
+            if(first.note || first.cues.length || first.raid) throw Error('Bad starting state '+name);
+            const between=await save();
+            if(between.time!==before.time || between.rng!==before.rng ||
+                JSON.stringify(between.workers[0].idleState)!==JSON.stringify(worker.idleState))
+              throw Error('Changed off-task state on reload '+name);
+            if(name==='crowd' || name==='stroll-alarm') {
+              const ack=(await send({action:'advance',requestId:1,seconds:.1})).advanceAck;
+              const after=await save();
+              if(!after.raid || after.time!==before.dayPlan.at ||
+                  ack.inputMicrosConsumed!==(name==='crowd'?0:50000))
+                throw Error('Late alarm '+name+' '+JSON.stringify(ack));
+              if(name==='crowd') {
+                if(after.wildEncounter.focus!==before.structures.at(-1).id ||
+                    after.structures[0].hp!==600 || after.workers.length!==24)
+                  throw Error('Blocked primary still targeted');
+              } else if(after.workers[0].status!=='returning'||after.workers[0].idleState)
+                throw Error('Stroll continued through alarm');
+              result[name]=after.time;
+              continue;
+            }
+            const frame=await send({action:'advance',requestId:1,seconds:.1});
+            const after=await save(), w=after.workers[0];
+            const distance=Math.hypot(w.x-worker.x,w.z-worker.z);
+            if(after.rng!==before.rng || w.runRemaining!==worker.runRemaining || w.running ||
+               frame.advanceAck.inputMicrosConsumed!==100000) throw Error('Changed stamina or campaign clock '+name);
+            if(name==='stroll') {
+              if(!(distance>0 && distance<=.108001) || worker.idleState.x!==w.idleState.x ||
+                 worker.idleState.z!==w.idleState.z) throw Error('Bad walk '+JSON.stringify([distance,w.idleState]));
+            } else if(distance || w.idleState.remainingMicros!==worker.idleState.remainingMicros-100000)
+              throw Error('Bad wait '+name);
+            result[name]=distance;
+          } finally {await channel.send({action:'close'});}
+        }
+        return result;
+      },slots);
+      console.log('Native leisure',JSON.stringify(controls));
+      for(const [name,clip] of [['rest','idle'],['watch','alert'],['stroll','walk']]) {
+        const pose=await page.evaluate(async ({snapshot,clip})=>{
+          const hud=window.presentation.hud;
+          let failure;
+          const session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+            back(){throw Error('Closed');},onError:e=>{failure=e;}});
+          window.leisureSession=session;
+          const first=await session.ready;
+          if(!session.playback.control(11)) throw Error('Could not pause leisure');
+          const w=JSON.parse(snapshot).workers[0], row=first.actors.find(a=>a[0]===w.id);
+          if(!row || row[2]!==clip || row[3]!==w.x || row[4]!==w.z)
+            throw Error('Incorrect restored pose '+clip+' '+JSON.stringify(row));
+          const assets=await hud.settleActors();
+          // Workers carry their own clips. Only wildlife loads separate motion packs.
+          if(!(assets?.models>0 && assets.bytes>0) || !hud.camera(5,w.x,w.z) || !hud.camera(3,10))
+            throw Error('Missing off-task scene '+JSON.stringify(assets));
+          await hud.settlePlacement();
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(failure) throw failure;
+          return row.slice(0,7);
+        },{snapshot:slots[name],clip});
+        console.log('Leisure pose',JSON.stringify(pose));
+        if(process.env.WILD_HUD_PNG)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+name+'.png')});
+        await page.evaluate(async()=>{window.leisureSession.close();await window.presentation.finish();});
+        await page.reload();
+        await page.locator('output[data-status="pass"]').waitFor();
+      }
+    }
     if(process.env.WILD_GATE_SAVES) for(const material of ['zarzas','empalizada','reforzado']) {
       const snapshot=fs.readFileSync(path.join(process.env.WILD_GATE_SAVES,'gate-'+material+'.json'),'utf8');
       for(const stage of ['resume','open','closed']) {

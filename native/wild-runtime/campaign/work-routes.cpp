@@ -1,5 +1,6 @@
 #include "work-routes.h"
 #include "worker-contact.h"
+#include "leisure.h"
 #include "entity-state.h"
 #include "structure-goal.h"
 #include "harvest.h"
@@ -179,7 +180,7 @@ bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
                                                  present(w,"recovering") || present(w,"incapacitated"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
-                                                 present(w,"seekingShelter") && w.at("status")=="returning",gates);
+                                                 present(w,"seekingShelter") && w.at("status")=="returning",gates,!leisure::strolling(w));
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
         if (blocker) wakeAfter.try_emplace(blocker,-1.);
@@ -208,6 +209,12 @@ void WorkRoutes::carry(Json &game,Json &w,std::uint64_t body) {
     w["deliveryApproach"]={{"crateId",w.at("crateId")},{"centerId",w.at("centerId")},{"x",point[0]},{"z",point[1]}};
 }
 
+bool WorkRoutes::canWait(double x,double z) const {
+    for (const auto &gate:gates)
+        if (gate.sweeps(x,z,model::workerRadius)) return false;
+    return true;
+}
+
 void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     const auto actor=key(w.at("id"));
     const auto *center=destination(game,w);
@@ -215,8 +222,7 @@ void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     // An idle worker may also gather by a living crop. Keep its central
     // service point open and let the spatial owner veto every destination.
     const auto tryPoint=[&](terrain::Point at,double dx,double dz) {
-        for (const auto &gate:gates)
-            if (gate.sweeps(at[0]+dx,at[1]+dz,model::workerRadius)) return false;
+        if (!canWait(at[0]+dx,at[1]+dz)) return false;
         return spatial::proposeFarmWalk(actor,at[0]+dx,at[1]+dz,at[0],at[1],model::workerRadius)
             && reserve(w,body);
     };
@@ -246,6 +252,7 @@ void WorkRoutes::resume(Json &game) {
     // Stationary work has already retired its movement slot. Keep the exclusive
     // workerId until the remaining duration completes, without a second lease.
     for (auto &w:game.at("workers")) {
+        leisure::validate(w);
         const auto &status=w.at("status");
         if (status=="home" || status=="gone") continue;
         if (status=="waiting" && !present(w,"centerId")) {
@@ -302,6 +309,12 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
             w["running"]=false;
         }
     }
+    releaseInterrupted(game);
+    if (!plan.apply()) throw std::runtime_error("Cannot release field tasks");
+    tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
+}
+
+void WorkRoutes::releaseInterrupted(Json &game) {
     // Stopping a worker can block another worker's reserved corridor.
     // Consume revocations before clearing the engine change list. Keep
     // cargo and home obligations, and return interrupted jobs to the pool.
@@ -309,6 +322,7 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
         const auto trip=trips.find(name(w.at("id")));
         if (trip==trips.end() || !spatial::workerRouteInterrupted(key(w.at("id")),trip->second.route)) continue;
         interrupt(w);
+        if (leisure::strolling(w)) leisure::settle(w);
         if (present(w,"taskId")) {
             currentJob(game,w).task->at("workerId")=nullptr;
             w["taskId"]=nullptr;
@@ -319,8 +333,6 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
         w["path"]=nullptr;
         if (present(w,"crateId")) w.erase("deliveryApproach");
     }
-    if (!plan.apply()) throw std::runtime_error("Cannot release field tasks");
-    tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
 }
 
 void WorkRoutes::releaseCrop(Json &game,Json &p,bool removed) {
@@ -426,7 +438,7 @@ void WorkRoutes::restoreFlight(Json &game,Arrivals &arrivals) {
     spatial::WorkerPlan plan;
     wakeAfter.clear();
     for (const auto &w:game.at("workers")) {
-        if (present(w,"taskId") || present(w,"crateId")) throw std::invalid_argument("Unreleased work");
+        if (present(w,"taskId") || present(w,"crateId") || present(w,"idleState")) throw std::invalid_argument("Unreleased work");
         if (w.at("status")=="home" || w.at("status")=="gone") continue;
         if (w.at("status")!="returning" || !w.value("seekingShelter",false))
             throw std::invalid_argument("Invalid evacuation");
@@ -514,6 +526,27 @@ void WorkRoutes::leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextB
 void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     dirty=false;
     wakeAfter.clear();
+    // Discretionary travel never owns a worker needed by a new shift,
+    // a task or the evacuation. Revoke at the last confirmed position.
+    std::unordered_set<Key> pending;
+    for (const auto &t:game.at("tasks"))
+        if (!present(t,"workerId")) pending.insert(key(t.at("centerId")));
+    bool stopped=false;
+    for (auto &w:game.at("workers")) {
+        if (!present(w,"idleState")) continue;
+        const bool availableNow=onDuty(game,w);
+        if (!leisure::strolling(w)) {
+            if (!availableNow) w["idleState"]=nullptr;
+            continue;
+        }
+        leisure::Anchor a;
+        if (availableNow && !pending.count(key(w.at("centerId"))) && leisure::destination(game,w,a)) continue;
+        interrupt(w);
+        leisure::settle(w);
+        if (!availableNow) w["idleState"]=nullptr;
+        stopped=true;
+    }
+    if (stopped) releaseInterrupted(game);
     spatial::WorkerPlan plan;
     std::unordered_map<Key,Json*> people,jobs;
     std::unordered_map<Key,Key> owners;
@@ -595,6 +628,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         const auto &id=name(w.at("id"));
         if (!reserve(w,arrivals.body(id))) continue;
         w["status"]="walking";
+        w["idleState"]=nullptr;
         w["taskId"]=t.at("id");
         t["workerId"]=id;
         t["blocked"]=false;
@@ -622,6 +656,14 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         const auto &id=name(w.at("id"));
         if (w.at("status")=="arriving" && people.count(key(w.at("id"))) && !trips.count(id))
             approach(game,w,arrivals.body(id));
+    }
+    for (auto &w:game.at("workers")) {
+        if (!leisure::strolling(w) || trips.count(name(w.at("id")))) continue;
+        const auto &s=w.at("idleState");
+        leisure::Anchor a;
+        if (!leisure::destination(game,w,a) || !canWait(s.at("x"),s.at("z")) ||
+            !spatial::proposeFarmWalk(key(w.at("id")),s.at("x"),s.at("z"),a.x,a.z,model::workerRadius,a.radius) ||
+            !reserve(w,arrivals.body(name(w.at("id"))))) leisure::settle(w);
     }
     if (!trips.empty() && nav_intent_execution_begin()!=1) throw std::runtime_error("Cannot begin farm motion");
     nav_intent_clear_changes();
@@ -659,6 +701,8 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     const double seconds=simtime::seconds(delta);
     if (now<300*simtime::second && grow(game,seconds,fertility)) changed();
     moveGates(game,delta);
+    for (auto &w:workers)
+        if (w.at("status")=="idle" && available(w) && onDuty(game,w) && leisure::tick(game,w,delta)) changed();
     observe(game,arrivals,seconds);
     for (auto &w:workers) if (recover(w,delta)) changed();
     const auto before=nextBody;
@@ -726,6 +770,7 @@ void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
                     w["taskId"]=nullptr;
                 }
                 if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost arrival");
+                if (leisure::strolling(w)) leisure::settle(w);
                 w["status"]="idle";
                 w["running"]=false;
             }
