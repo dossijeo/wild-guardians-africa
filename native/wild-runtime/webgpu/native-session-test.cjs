@@ -8,7 +8,7 @@ module.exports = async function verifyNative(page, dir) {
   if (process.env.WILD_HUD_PNG)
     await page.exposeFunction('captureNativeFarm', () =>
       page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG}).then(() => true));
-  const stats = await page.evaluate(async ({farm, attack, strike}) => {
+  const stats = await page.evaluate(async ({farm, attack, strike, harvest}) => {
     const {campaignChannel} = await import('./campaign-channel.mjs');
     const {campaignStore} = await import('./campaign-store.mjs');
     let channel, saved;
@@ -34,6 +34,23 @@ module.exports = async function verifyNative(page, dir) {
     if(fresh.day!==1 || !resolved.villages[0].buildings.length || resolved.seed!==JSON.parse(random).seed)
       throw Error('Unresolved new settlement');
     await close();
+    // A worker already owns this automatic job in the Windows export.
+    // Repeating the request on either side of a reload cannot add a job.
+    let cutHarvest = harvest;
+    const original = JSON.parse(harvest);
+    const task = original.tasks.find(t=>t.kind==='harvest' && t.workerId);
+    if (!task) throw Error('Missing harvest assignment');
+    for (let attempt=0;attempt<2;attempt++) {
+      await start(cutHarvest);
+      const {state:result} = await channel.send({action:'harvest',targetId:task.targetId});
+      if (result.note) throw Error('Rejected mature crop');
+      cutHarvest=(await channel.send({action:'save'})).state.save;
+      const snapshot=JSON.parse(cutHarvest);
+      if (snapshot.elapsed!==original.elapsed || JSON.stringify(snapshot.tasks)!==JSON.stringify(original.tasks) ||
+          JSON.stringify(snapshot.ledger)!==JSON.stringify(original.ledger))
+        throw Error('Duplicated or reassigned harvest after restore');
+      await close();
+    }
     // Load the Windows export, move to one microsecond before impact and
     // reopen both sides of that boundary in independent WASM sessions.
     const attackCut = JSON.parse(strike), pending = attackCut.raid.animals[0];
@@ -118,7 +135,7 @@ module.exports = async function verifyNative(page, dir) {
       return {slotId:slot.id,impact:hit.elapsed,raid:night.time,day:state.day,money:state.money,workers:latest.actors.length,
               elapsed:latest.elapsed, commands:session.count};
     } finally {session.close();}
-  }, {farm:read('gate-farm'),attack:read('night-gate'),strike:read('night-strike')});
+  }, {farm:read('gate-farm'),harvest:read('harvest'),attack:read('night-gate'),strike:read('night-strike')});
   const draws=await page.evaluate(()=>window.presentation.finish());
   if (!draws) throw Error('No farm draws');
   const {slotId, ...summary}=stats;

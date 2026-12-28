@@ -1,6 +1,7 @@
 #include "session-probe.h"
 #include "../simulation-time.h"
 #include "shield-test.h"
+#include "manual-harvest.h"
 #include "blessing-test.h"
 #include "wall-test.h"
 #include "encounter-test.h"
@@ -297,7 +298,7 @@ static void resumeWork(const std::string &scene,const Json &options,const std::f
     send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
     const auto funds=send({{"action","hire"},{"crew",{1,1,1,1}}}).at("money").get<int>();
     send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
-    bool field=false,carrier=false;
+    bool field=false,carrier=false,harvested=false;
     for (int step=0;step<1100;++step) {
         const auto frame=send({{"action","advance"},{"seconds",.25},{"requestId",step+1}});
         if (step==3) reload("approach");
@@ -306,13 +307,33 @@ static void resumeWork(const std::string &scene,const Json &options,const std::f
                 reload("action");
                 field=true;
             }
+            if (!harvested && actor[2]=="harvest") {
+                const auto save=[&]{ return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); };
+                const auto before=save();
+                const auto id=before.at("plants").front().at("id");
+                const Json order={{"action","harvest"},{"targetId",id},{"observeEvents",true}};
+                if (send({{"action","harvest"},{"targetId","unknown"}}).at("note")!="rejected")
+                    throw std::runtime_error("Missing crop accepted");
+                for (int attempt=0;attempt<2;++attempt) {
+                    const auto prior=save();
+                    const auto reply=send(order);
+                    const auto after=save();
+                    if (reply.at("note")!="" || reply.at("observedEvents").size()!=1 ||
+                        reply.at("observedEvents").front().at("type")!="HarvestRequested" ||
+                        after.at("tasks")!=before.at("tasks") || after.at("ledger")!=before.at("ledger") ||
+                        after.at("workers")!=prior.at("workers") || after.at("elapsed")!=before.at("elapsed"))
+                        throw std::runtime_error("Manual harvest disrupted an assigned task");
+                    if (!attempt) reload("harvest");
+                }
+                harvested=true;
+            }
             if (!carrier && actor[2]=="carry") {
                 reload("carry");
                 carrier=true;
             }
         }
         if (frame.at("money")>funds) {
-            if (!field || !carrier || slots.size()!=4) throw std::runtime_error("Missing field checkpoint");
+            if (!field || !carrier || !harvested || slots.size()!=5) throw std::runtime_error("Missing field checkpoint");
             reload("paid");
             const auto next=send({{"action","advance"},{"seconds",.25},{"requestId",step+2}});
             if (next.at("money")!=frame.at("money")) throw std::runtime_error("Double delivery after restore");
@@ -1348,7 +1369,42 @@ static void mixedWave(Json scene) {
     }
     throw std::runtime_error("Unfinished second wave");
 }
+static void harvestGroup() {
+    using namespace wild::campaign::workforce;
+    const auto crop=[](const char *id,double x,bool mature=true) {
+        return Json{{"id",id},{"species","mijo"},{"x",x},{"z",0},{"alive",true},
+                    {"growth",mature?duration("mijo"):0},{"centerId","center-1"},{"harvestRequested",false}};
+    };
+    Json game={{"plants",Json::array({crop("plant-1",0),crop("plant-2",1.4,false),crop("plant-3",2.8),crop("plant-4",8)})},
+        {"structures",Json::array({Json{{"id","center-1"},{"kind","center"},{"status","intact"},{"x",3},{"z",0}}})},
+        {"tasks",Json::array()},{"nextId",50},{"sequence",80},{"commandIds",Json::array()},
+        {"ledger",{{"entries",Json::object()}}},{"time",42.123456},{"elapsed",43.123456},{"pauses",Json::array()}};
+    for (const std::string mode:{"raid","pause","unowned","orphan","blessed","immature","other-payment"}) {
+        auto rejected=game;
+        auto &root=rejected["plants"][0];
+        if (mode=="raid") rejected["raid"]=Json::object();
+        if (mode=="pause") rejected["pauses"].push_back("menu");
+        if (mode=="unowned") root["centerId"]=nullptr;
+        if (mode=="orphan") root["centerId"]="lost";
+        if (mode=="blessed") root["blessing"]=Json::object();
+        if (mode=="immature") root["growth"]=0;
+        if (mode=="other-payment") rejected["ledger"]["entries"]["manual"]=1;
+        const auto before=rejected;
+        if (manualHarvest(rejected,"manual","plant-1")==ManualHarvestResult::accepted || rejected!=before)
+            throw std::runtime_error("Changed harvest state on rejection: "+mode);
+    }
+    game["plants"][1]["blessing"]=Json::object();
+    if (manualHarvest(game,"manual","plant-1")!=ManualHarvestResult::accepted ||
+        game.at("tasks").size()!=2 || game.at("tasks")[0].at("targetId")!="plant-3" ||
+        game.at("tasks")[1].at("targetId")!="plant-1")
+        throw std::runtime_error("Contiguous harvest order");
+    const auto before=game;
+    if (manualHarvest(game,"manual","plant-1")!=ManualHarvestResult::duplicate || game!=before)
+        throw std::runtime_error("Duplicate harvest");
+}
+
 int main(int argc,char **argv) try {
+    harvestGroup();
     if (argc==3 && std::string(argv[1])=="--export-saves") {
         const auto dir=std::filesystem::u8path(argv[2]);
         if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");

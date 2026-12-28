@@ -2,6 +2,7 @@
 #include "native-slot.h"
 #include "dawn.h"
 #include "repair.h"
+#include "manual-harvest.h"
 #include "farm-power.h"
 #include "shield.h"
 #include "../simulation-time.h"
@@ -224,6 +225,11 @@ struct NativeSession::State {
         } else if (action=="attack") {
             if (!wave.attack(game,input,identity+"-"+std::to_string(sequence+1),
                              {routes,arrivals})) note="rejected";
+        } else if (action=="harvest") {
+            if (!input.contains("targetId") || !input.at("targetId").is_string() ||
+                workforce::manualHarvest(game,identity+"-"+std::to_string(sequence+1),input.at("targetId")) !=
+                    workforce::ManualHarvestResult::accepted) note="rejected";
+            else routes.changed();
         } else if (action=="repair") {
             note=workforce::requestRepair(game,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty()) routes.changed();

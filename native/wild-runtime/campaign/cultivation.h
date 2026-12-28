@@ -74,18 +74,13 @@ inline bool grow(Json &game,double seconds,Fertility &sources) {
         if (newWater || growth==total) {
             const auto &id=p.at("id").get_ref<const std::string &>();
             const auto kind=newWater?"water":"harvest";
-            const auto &tasks=game.at("tasks");
             if (growth==total) {
                 publishEvent(game,{{"type","CropMatured"},{"targetId",id}});
                 auto &lesson=game.at("tutorial").at("step");
                 if (lesson=="observe") lesson="harvest";
                 requestHarvest(game,p);
             }
-            if (std::none_of(tasks.begin(),tasks.end(),[&](const auto &t){
-                    return t.at("targetId")==id && t.at("kind")==kind;})) {
-                enqueueTask(game,p.at("centerId"),kind,id);
-                queued=true;
-            }
+            if (enqueueFieldOnce(game,p,kind)) queued=true;
         }
     }
     return queued;

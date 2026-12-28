@@ -237,6 +237,11 @@ int main() {
             VisualPublication v;
             ResponseEffects q;
             SessionOwner<Fake> o(t, v, q, 93);
+            check(o.acceptsCommand({{"action","harvest"},{"targetId","plant-1"}}) &&
+                  !o.acceptsCommand({{"action","harvest"}}) &&
+                  !o.acceptsCommand({{"action","harvest"},{"targetId",""}}) &&
+                  !o.acceptsCommand({{"action","harvest"},{"targetId","plant-1"},{"money",100}}),
+                  "harvest command schema");
             o.paused(true);
             check(!o.command(0, {{"action", "save"}}) && !o.restorePausedBoundary(.05),
                   "transfer after command attempt");
