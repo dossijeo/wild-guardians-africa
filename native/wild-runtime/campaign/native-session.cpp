@@ -102,7 +102,11 @@ struct NativeSession::State {
     // never includes time belonging to the next decision.
     double advance(double requested) {
         if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
-        if (workforce::present(game,"raid")) return wave.advance(game,requested,nextBody);
+        if (workforce::present(game,"raid")) {
+            const auto used=wave.advance(game,requested,nextBody);
+            if (!workforce::present(game,"raid")) routes.leaveShelter(game,arrivals,nextBody);
+            return used;
+        }
         if (!game.at("workers").empty()) placement.prepareMotion(game);
         double left=requested;
         for (;;) {
@@ -125,6 +129,12 @@ struct NativeSession::State {
                 if (at<=now && plan.contains("group") && plan.at("group").empty()) plan["done"]=true;
                 else if (at<=now) {
                     placement.prepareMotion(game);
+                    // Admission owns a complete physical cohort. Until the last
+                    // worker crosses the gate the clock belongs to the civilians.
+                    if (routes.seekShelter(game)) {
+                        edge=std::min(edge,now+.1);
+                        break;
+                    }
                     if (wave.enter(game,&plan==&day,nextBody)) return requested-left;
                     edge=now;
                     break;

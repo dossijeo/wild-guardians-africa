@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**284 · Refugio diurno en la sesión C++ experimental.** Al sonar la alarma, los granjeros terminan el tramo en curso o entregan la caja pendiente y usan las rutas reservadas del motor para volver a la aldea. En tres ensayos con alarma a 55, 178,5 y 181,25 segundos, los cuatro salieron del refugio tras la retirada. En cada partida se verificó un único abono por la caja, su importe y el saldo. El último ensayo reabrió la partida en pausa justo al vender y comprobó que el reloj y la entrega quedaban intactos.
+
+El animal espera a que pase el último granjero. En estos recorridos entró entre 21,1 y 21,35 segundos después del aviso. Falta resolver la convivencia de animales y civiles en el terreno, las heridas y el destino de las cajas si se pierde el centro. Windows mantiene V8 para jugar.
+
+Pasaron dos puntos de control de V8, 42 pruebas y 651 comprobaciones de poses. Las 36 imágenes coincidieron tanto con la referencia como con el paquete WRS. En D3D12 la partida de la noche 8 al día 9 a ×5 registró 599 intervalos, percentil 99 de 39,43 ms y máximo de 43,71 ms.
+
 **283 · Hilo de carga de actores por dispositivo SDL.** Los dispositivos que requieren mantener el mismo hilo para subir actores pueden proporcionar uno al inicializar el renderizador. El propietario libera primero el renderizador, después cierra el hilo y por último destruye el dispositivo. Windows conserva la carga asíncrona habitual. Ambos caminos esperan la señal de GPU antes de publicar cada modelo.
 
 Las lecturas de campaña siguen admitiendo que una nueva petición reemplace a la que espera. La cola de subidas rechaza una segunda petición en espera. Al cancelar o cerrar, el consumidor recibe el descarte de la pendiente y la que se está ejecutando puede terminar. Se probaron también la identidad del hilo, los errores y la reentrada.

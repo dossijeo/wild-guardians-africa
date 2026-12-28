@@ -31,7 +31,7 @@ const Json &entrance(const Json &game,const Json &w) {
 }
 
 bool onDuty(const Json &game,const Json &w) {
-    if (w.at("contractDay")!=game.at("day")) return false;
+    if (w.at("contractDay")!=game.at("day") || present(w,"seekingShelter")) return false;
     for (size_t i=0;i<names.size();++i)
         if (w.at("profile")==names[i]) return game.at("time")<ends[i];
     throw std::invalid_argument("Unknown shift");
@@ -134,7 +134,8 @@ bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
-                                                 present(w,"recovering"),present(w,"crateId"),w.at("runRemaining"),route,blocker);
+                                                 present(w,"recovering"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
+                                                 present(w,"seekingShelter") && w.at("status")=="returning");
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
         if (blocker) {
@@ -221,6 +222,39 @@ void WorkRoutes::resume(Json &game) {
         } else if (status!="idle" && status!="arriving" && status!="returning")
             throw std::invalid_argument("Unsupported worker checkpoint");
     }
+}
+
+// Shared with normal shift returns. Do not cancel a route mid-segment or
+// turn a crate into a second pickup while its carrier is still outside.
+bool WorkRoutes::seekShelter(Json &game) {
+    bool outside=false;
+    for (auto &w:game.at("workers")) {
+        if (w.at("status")=="home" || w.at("status")=="gone") continue;
+        outside=true;
+        if (onDuty(game,w)) {
+            w["seekingShelter"]=true;
+            changed();
+        }
+    }
+    return outside;
+}
+
+void WorkRoutes::leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody) {
+    bool waiting=false;
+    for (auto &w:game.at("workers")) {
+        if (!w.erase("seekingShelter") || !onDuty(game,w) || w.at("status")!="home") continue;
+        if (!destination(game,w)) continue;
+        const auto &door=entrance(game,w);
+        w["x"]=door.at("x");
+        w["z"]=door.at("z");
+        w["status"]="arriving";
+        arrivals.request(w);
+        w["nativeRouteAdmission"]="pending-farm-arrival-resources";
+        waiting=true;
+    }
+    if (!waiting) return;
+    arrivals.admit(game.at("workers"),nextBody);
+    changed();
 }
 
 void WorkRoutes::assign(Json &game,Arrivals &arrivals) {

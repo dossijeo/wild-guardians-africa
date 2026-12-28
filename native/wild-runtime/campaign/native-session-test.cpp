@@ -543,6 +543,107 @@ static void firstNight(const std::string &scene,const Json &options) {
     }
     throw std::runtime_error("Missed the first night");
 }
+// Force only the planned alarm and, in the delivery case, a paused checkpoint.
+// Use real work, cargo, attack, retreat and re-admission paths.
+static void dayAlarm(const Json &scene,const Json &order,double alarm,bool afterSale=false) {
+    std::unique_ptr<NativeSession> engine;
+    auto send=[&](const Json &input) {
+        const auto bytes=engine->submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad refuge frame");
+        return Json::parse(frame.json());
+    };
+    auto start=[&](const Json &snapshot) {
+        engine=std::make_unique<NativeSession>("engine",".");
+        return send({{"action","start"},{"snapshot",snapshot.dump()}});
+    };
+    start(scene);
+    auto hire=send(order);
+    auto state=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
+    engine.reset();
+    state["dayPlan"]={{"at",alarm},{"done",false},{"group",Json::array({"warthog"})}};
+    start(state);
+    auto saved=[&] { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); };
+    auto balance=[](const Json &ledger) { return std::stoll(ledger.at("balance").at("n").get<std::string>()); };
+    const auto &original=state.at("ledger");
+    double at=0,birth=0,ended=0,gap=1000;
+    int delivered=0;
+    bool ran=false;
+    std::set<std::string> seen,returned;
+    for (int tick=0;tick<1210;++tick) {
+        const auto frame=send({{"action","advance"},{"seconds",.25},{"requestId",tick+1}});
+        const double consumed=frame.at("advanceAck").at("inputSecondsConsumed");
+        if (!(consumed>=0 && consumed<=.25) || std::abs(frame.at("elapsed").get<double>()-at-consumed)>1e-8 ||
+            frame.at("workers")!=hire.at("workers")) throw std::runtime_error("Lost contract or time");
+        at=frame.at("elapsed");
+        const auto &actors=frame.at("actors");
+        if (spatial_body_count()!=int(actors.size())) throw std::runtime_error("Invisible refuge body");
+        for (const auto &cue:frame.at("cues")) if (cue=="eco_crop_sold") {
+            ++delivered;
+            if (!afterSale || delivered!=1) continue;
+            // Keep the actual cargo, ledger and positions at the sale boundary.
+            auto checkpoint=saved();
+            alarm=checkpoint.at("time");
+            checkpoint.at("dayPlan")["at"]=alarm;
+            checkpoint.at("pauses").push_back("hiring");
+            engine.reset();
+            start(checkpoint);
+            const auto reply=send({{"action","advance"},{"seconds",.25},{"requestId",10000}});
+            if (reply.at("advanceAck").at("inputSecondsConsumed")!=0 || reply.at("elapsed")!=at ||
+                !reply.at("cues").empty()) throw std::runtime_error("Paused sale advanced");
+            const auto paused=saved();
+            for (auto key:{"ledger","crates","workers","dayPlan"})
+                if (paused.at(key)!=checkpoint.at(key)) throw std::runtime_error("Paused sale mutated");
+            checkpoint.at("pauses").erase(checkpoint.at("pauses").end()-1);
+            engine.reset();
+            start(checkpoint);
+        }
+        if (frame.at("raid")==true) {
+            if (birth==0) birth=at;
+            if (actors.size()!=1 || !actors.front().is_object() || ended) throw std::runtime_error("Lost raid membership");
+            continue;
+        }
+        if (birth && !ended) ended=at;
+        for (size_t i=0;i<actors.size();++i) {
+            const auto &a=actors[i];
+            (ended?returned:seen).insert(a[0].get<std::string>());
+            if (at>alarm && !birth && a[2]=="run") ran=true;
+            for (size_t j=0;j<i;++j) {
+                const auto &b=actors[j];
+                gap=std::min(gap,std::hypot(a[3].get<double>()-b[3].get<double>(),a[4].get<double>()-b[4].get<double>()));
+            }
+        }
+        if (at>=260) break;
+    }
+    if (returned.size()!=4) {
+        std::cerr << "Seen: " << Json(seen) << " returned: " << Json(returned) << " at " << at << "\n";
+        const auto snapshot=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
+        for (const auto &w:snapshot.at("workers")) std::cerr << w.at("id") << " " << w.at("status") << " " << w.at("x") << " " << w.at("z") << " " << w.value("nativeRouteAdmission","") << "\n";
+    }
+    const auto final=saved();
+    const auto &ledger=final.at("ledger");
+    const auto &entries=ledger.at("entries");
+    int paid=0;
+    for (const auto &crate:final.at("crates")) {
+        const auto key="deliver:"+crate.at("id").get<std::string>();
+        if (crate.at("delivered")!=true || original.at("entries").contains(key)) continue;
+        const auto &value=crate.at("value");
+        const auto n=std::stoll(value.at("n").get<std::string>()),d=std::stoll(value.at("d").get<std::string>());
+        if (n<=0 || d<=0 || !crate.at("carrierId").is_null()) throw std::runtime_error("Invalid delivered crate");
+        const auto income=n/d+(n%d!=0);
+        if (entries.at(key).at("n")!=std::to_string(income) || entries.at(key).at("d")!="1" ||
+            balance(ledger)!=balance(original)+income) throw std::runtime_error("Incorrect shelter income");
+        ++paid;
+    }
+    if (paid!=1 || entries.size()!=original.at("entries").size()+1) throw std::runtime_error("Unexpected sale count");
+    if (!ran || birth<alarm || birth>=300 || ended<=birth || seen!=returned || seen.size()!=4 || gap<.55999 || delivered!=1)
+        throw std::runtime_error("Incomplete refuge at "+std::to_string(alarm)+" entry="+std::to_string(birth)+
+            " exit="+std::to_string(ended)+" roster="+std::to_string(returned.size())+" gap="+std::to_string(gap)+
+            " paid="+std::to_string(delivered));
+    std::cout << "Day alert " << alarm << " entry=" << birth << " retired=" << ended << " gap=" << gap
+              << " workers=" << returned.size() << " delivered=" << delivered << '\n';
+}
+
 // Reuse a resolved center from the campaign reference. No preauthored
 // positions, collider radii, paths or engine bodies are injected.
 static void mixedWave(Json scene) {
@@ -731,6 +832,8 @@ int main(int argc,char **argv) try {
             throw std::runtime_error("Incomplete reference replay");
         encounterClock(cases.front().at("snapshot"));
         ending(cases.front().at("snapshot"));
+        for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
+        dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
         recoverCrate(cases.front().at("snapshot"));

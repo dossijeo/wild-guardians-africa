@@ -26,6 +26,8 @@ class WorkRoutes {
     WorkRoutes(const WorkRoutes &)=delete;
     WorkRoutes &operator=(const WorkRoutes &)=delete;
     void resume(Json &game);
+    bool seekShelter(Json &game);
+    void leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody);
     void changed() { dirty=true; }
     void advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
 };

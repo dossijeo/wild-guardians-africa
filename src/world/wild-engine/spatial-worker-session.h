@@ -20,7 +20,8 @@ bool proposeDelivery(std::uint64_t actor,double x,double z);
 // Bind a planned worker to its physical body using the selected biome's
 // clearance policy. A declined plan is still owned by the caller.
 Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double radius,
-                               bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &movingBlocker);
+                               bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &movingBlocker,
+                               bool flight=false);
 
 // Apply changed worker, destination and job facts at one simulation boundary.
 // The native planner keeps the same ordered batch and atomic claim as WASM.

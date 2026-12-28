@@ -5971,16 +5971,17 @@ extern "C++" bool wild::spatial::proposeDelivery(uint64_t actor,double x,double 
 // Direct C++ users can obtain the current generation in constant time.
 // The WASM caller retains its existing batched control snapshot.
 extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
-    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& movingBlocker){
+    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& movingBlocker,bool flight){
   movingBlocker=0;
   auto& s=state();
   const auto current=s.activeIntents.find(actor);
   if(current==s.activeIntents.end()||current->second.animal||current->second.requiresResources||
      current->second.state!=PlanningState::RouteActive)return Reservation::invalid;
+  if(flight&&(!current->second.home||carrying))return Reservation::invalid;
   const auto slot=current->second.slot;
   const auto prepare=[&](){
     return prepareActiveMotion(double(s.session),slot,s.activeIntents.at(actor).generation,
-        radius,(recovering?16:0)|(carrying?8:0),remaining,usesInlandWorkerProof());
+        radius,(recovering?16:0)|(carrying?8:0)|(flight?2:0),remaining,usesInlandWorkerProof());
   };
   const auto reserve=[&](){
     s.routeSlots[slot].coordinatedWorker=true;
@@ -5994,8 +5995,8 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   }
   if(prepared!=1)return Reservation::invalid;
   int reserved=reserve();
-  if(!reserved && s.reservationResult[0]==1 && (carrying||s.activeIntents.at(actor).task||s.activeIntents.at(actor).home)){
-    // Keep the task destination. A path around a stationary colleague is
+  if(!reserved && s.reservationResult[0]==1){
+    // Include idle farm arrivals. A path around a stationary colleague is
     // only a proposal: certify it again against terrain and timed traffic.
     auto& route=s.routeSlots[slot];
     auto& path=route.points;
