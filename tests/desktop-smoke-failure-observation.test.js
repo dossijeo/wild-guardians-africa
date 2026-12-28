@@ -7,7 +7,8 @@ import {menuStartupFailure} from '../src/app/menu-startup-failure.js';
 const source = await readFile(new URL('../src-tauri/smoke.js', import.meta.url), 'utf8');
 
 test('desktop model preflight resolves external buffers against the final GLB URL',async()=>{
- const loop=source.slice(source.indexOf('    for (const model of models)'),source.indexOf('    const canvas = document.createElement'));
+ const start=source.indexOf('    for (const model of models)');
+ const loop=source.slice(start,source.indexOf('\n    }',start)+6);
  const models=[{runtime:'models/beast.glb'}],report={checks:{models:[]}};
  const url='http://tauri.localhost/content/animals/beast.glb';
  const decoded=new Uint8Array([0x67,0x6c,0x54,0x46]).buffer;
@@ -48,6 +49,64 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  replacement.visibility='visible';
  assert.equal((await run([active,replacement])).worldPng,'replacement');
  assert.equal((await run([])).worldPng,'input');
+});
+
+test('Windows smoke checks WebGL only after capturing the world and still requires it', async () => {
+  async function run({worldFails = false, webgl = true} = {}) {
+    const calls = [], localStorage = new Map();
+    const world = {width: 960, height: 720, toDataURL() { calls.push('capture'); return 'png'; }};
+    const stage = {getAttribute: () => worldFails ? 'true' : 'false'};
+    const alert = {getAttribute: () => 'world failed'};
+    let report, clock = 0;
+    const context = {
+      window: {
+        desktopMenuQa: async () => ({
+          menu: {id: 'home'}, start: async () => { calls.push('start'); }
+        }),
+        __TAURI_INTERNALS__: {invoke: async (name, args) => {
+          if (name === 'desktop_smoke_fixture') return null;
+          assert.equal(name, 'desktop_smoke_report');
+          report = args.report;
+        }}
+      },
+      location: {href: 'http://tauri.localhost/'}, navigator: {}, isSecureContext: true,
+      performance: {timeOrigin: 10000, now: () => ++clock},
+      console: {error() {}}, addEventListener() {}, clearTimeout() {},
+      setTimeout(callback, ms) { if (ms === 1000) callback(); },
+      requestAnimationFrame: callback => callback(),
+      document: {
+        querySelector: key => key === '#stage' ? stage : key === '#world' ? world :
+          worldFails && key.includes('dismiss-error') ? alert : null,
+        querySelectorAll: () => [],
+        createElement: () => ({getContext(type) { calls.push(type); return webgl ? {} : null; }})
+      },
+      URL, Blob,
+      Worker: class { set onmessage(callback) { callback({data: 42}); } terminate() {} },
+      AudioContext: class { async decodeAudioData() { return {duration: 1}; } async close() {} },
+      localStorage: {setItem: localStorage.set.bind(localStorage), getItem: localStorage.get.bind(localStorage),
+        removeItem: localStorage.delete.bind(localStorage)},
+      fetch: async url => ({ok: true, url, arrayBuffer: async () => new Uint8Array([103,108,84,70]).buffer,
+        json: async () => ({records: [{source: 'model.glb', runtime: 'model.glb'}],
+          items: [{audio: {url: 'sound.wav'}}]})})
+    };
+    await runInNewContext(source.replace("await import(new URL('runtime/glb-legacy.js', location.href))",
+      '({decodeWebGlb: async bytes => bytes})'), context);
+    return {calls, report};
+  }
+
+  const failed = await run({worldFails: true});
+  assert.deepEqual(failed.calls, ['start']);
+  assert.equal(failed.report.ok, false);
+  assert.match(failed.report.errors[0], /world failed/);
+  const missing = await run({webgl: false});
+  assert.deepEqual(missing.calls, ['start', 'capture', 'webgl2']);
+  assert.equal(missing.report.ok, false);
+  assert.match(missing.report.errors[0], /WebGL 2 unavailable/);
+  const success = await run();
+  assert.equal(success.report.ok, true);
+  assert.equal(success.report.checks.webgl2, true);
+  const {menuReadyAt, startRequestedAt, startReturnedAt, webglProbeAt} = success.report.checks.entryTiming;
+  assert.ok(menuReadyAt < startRequestedAt && startRequestedAt < startReturnedAt && startReturnedAt < webglProbeAt);
 });
 
 async function failedPreflight({query, watch, focused = true, visualRequested=false, visual=null, worldTimeout, gpu, readAsset, failure='Original preflight failure'} = {}) {

@@ -9,11 +9,11 @@
   report.checks.loadingBudget = {worldTimeoutMs, policy: worldTimeoutMs === 420000 ? 'ci-functional' : 'local-smoke'};
   // This device already belongs to the menu and stays with the loading
   // overlay. Correlate callbacks across realms without acquiring a device.
+  const at = () => Math.round(performance.timeOrigin + performance.now());
   const uiDevices = [];
   window.__desktopSmokeWatchUI = (device, owner) => {
     try {
       if (uiDevices.length >= 8 || !device?.lost?.then) return;
-      const at = () => Math.round(performance.timeOrigin + performance.now());
       const entry = {owner, generation: uiDevices.length + 1, observedAt: at()};
       uiDevices.push(entry);
       report.checks.uiDevices = uiDevices;
@@ -210,9 +210,6 @@
       if (new DataView(decoded).getUint32(0, true) !== 0x46546c67) throw Error('Invalid decoded GLB');
       report.checks.models.push(model.runtime);
     }
-    const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2');
-    if (!gl) throw Error('WebGL 2 unavailable');
-    report.checks.webgl2 = true; gl.getExtension('WEBGL_lose_context')?.loseContext();
     const blob = URL.createObjectURL(new Blob(['postMessage(42)'], {type: 'text/javascript'}));
     const worker = new Worker(blob);
     await new Promise((resolve, reject) => {worker.onmessage = event => event.data === 42 ? resolve() : reject(Error('Worker reply')); worker.onerror = reject;});
@@ -229,11 +226,14 @@
     if (localStorage.getItem('wild-guardians:desktop-smoke') !== 'roundtrip') throw Error('Storage failed');
     localStorage.removeItem('wild-guardians:desktop-smoke'); report.checks.storage = true;
     const navigation = await window.desktopMenuQa();
+    const entryTiming = report.checks.entryTiming = {menuReadyAt: at()};
     report.checks.menu = navigation.menu.src || navigation.menu.id;
     const fixture = await window.__TAURI_INTERNALS__.invoke('desktop_smoke_fixture');
     if (fixture) localStorage.setItem('wild-guardians:slot:'+fixture.slotId,fixture.snapshot);
+    entryTiming.startRequestedAt = at();
     await navigation.start(fixture);
     worldStartedAt = performance.now();
+    entryTiming.startReturnedAt = Math.round(performance.timeOrigin + worldStartedAt);
     const worldEnd = worldStartedAt + worldTimeoutMs;
     while (document.querySelector('#stage')?.getAttribute('aria-busy') !== 'false' && performance.now() < worldEnd) {
       const failure = document.querySelector('#wild-ui[data-focus="dismiss-error"]');
@@ -258,6 +258,11 @@
     report.worldPng = world.toDataURL('image/png');
     if (fixture) report.checks.visibility = await checkVisibility(fixture);
     report.checks.saveKeys = Object.keys(localStorage).filter(key => key.startsWith('wild-guardians:'));
+    // Keep the smoke-only WebGL context out of WebGPU startup and visibility
+    // measurements. Reporting exits the process, so no forced loss is needed.
+    entryTiming.webglProbeAt = at();
+    if (!document.createElement('canvas').getContext('webgl2')) throw Error('WebGL 2 unavailable');
+    report.checks.webgl2 = true;
     await finish();
   } catch (error) { await finish(error); }
 })();
