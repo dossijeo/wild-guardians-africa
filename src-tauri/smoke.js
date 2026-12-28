@@ -22,7 +22,20 @@
         entry.reason = info?.reason === 'destroyed' ? 'destroyed' : 'unknown';
       };
       device.lost.then(lost, lost);
-      return () => { entry.disposeAt ??= at(); };
+      const dispose = () => { entry.disposeAt ??= at(); };
+      // Observe the first menu frame only. Queue completion can accompany
+      // device loss and is not evidence that the image was presented.
+      dispose.firstFrame = (phase, work) => {
+        entry[phase + 'At'] ??= at();
+        if (phase !== 'submitted' || entry.queue) return;
+        const settled = status => { entry.queue = status; entry.queueAt = at(); };
+        try {
+          entry.queue = 'pending';
+          (work ?? device.queue.onSubmittedWorkDone()).then(
+            () => settled('resolved'), () => settled('rejected'));
+        } catch { entry.queue = 'unavailable'; }
+      };
+      return dispose;
     } catch { /* Optional evidence cannot interrupt loading. */ }
   };
   const consoleError = console.error;

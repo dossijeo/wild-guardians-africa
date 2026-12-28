@@ -147,6 +147,65 @@ test('desktop smoke correlates UI loss and cleanup without exposing browser mess
  assert.deepEqual(Array.from(report.errors),['Error: Original preflight failure']);
 });
 
+test('menu smoke records a single queue prefix independently of loss and cleanup',async()=>{
+ const report=await failedPreflight({watch:async trace=>{
+  let settle,lose;
+  const work=new Promise(resolve=>{settle=resolve;});
+  const dispose=trace({lost:new Promise(resolve=>{lose=resolve;})},'menu');
+  dispose.firstFrame('background');
+  dispose.firstFrame('totem');
+  dispose.firstFrame('submitted',work);
+  lose({reason:'unknown'});
+  await Promise.resolve();
+  settle();
+  await Promise.resolve();
+  dispose();
+ }});
+ const [menu]=report.checks.uiDevices;
+ assert.equal(menu.backgroundAt,11234);
+ assert.equal(menu.totemAt,11234);
+ assert.equal(menu.submittedAt,11234);
+ assert.equal(menu.queue,'resolved');
+ assert.equal(menu.queueAt,11234);
+ assert.equal(menu.reason,'unknown');
+ assert.equal(menu.disposeAt,11234);
+});
+
+test('software menu coalesces idle redraws but still presents input and transitions',async()=>{
+ const ui=await readFile(new URL('../src/ui/wild-ui/index.js',import.meta.url),'utf8');
+ const draw=ui.slice(ui.indexOf(' function draw(now){'),ui.indexOf(' function resume(){'));
+ for(const software of [true,false]){
+  let frames=0,travelling=false;
+  const settle=[];
+  const context={
+   stopped:()=>false,suspended:false,document:{hidden:false},view:{},menu:{style:{},screen:'home'},
+   dirty:true,last:0,needsLayout:false,entered:0,items:[],frame:0,journey:{sample:()=>({moving:travelling,opacity:1})},
+   canvas:{dataset:{},getAttribute(){},setAttribute(){}},input:{state:()=>({})},background:{update(){}},
+   renderer:{render(){}},totem:{draw(){}},ui:{draw(){frames++;}},requestAnimationFrame(){},
+   softwareQueue:software?{onSubmittedWorkDone:()=>new Promise((resolve,reject)=>settle.push({resolve,reject}))}:null,
+   pendingFrame:null,transitioning:false,firstFrame:null
+  };
+  runInNewContext(draw,context);
+  context.draw(1);context.draw(41);context.draw(81);
+  assert.equal(frames,software?1:3);
+  context.dirty=true;context.draw(121);
+  assert.equal(frames,software?2:4);
+  if(!software){assert.equal(settle.length,0);continue;}
+  settle[0].resolve();await Promise.resolve();
+  context.draw(161);assert.equal(frames,2);
+  settle[1].reject(Error('lost'));await Promise.resolve();
+  travelling=true;context.draw(201);
+  travelling=false;context.draw(241);context.draw(281);
+  assert.equal(frames,4);
+  assert.equal(context.canvas.dataset.screen,'home');
+  settle.at(-1).resolve();await Promise.resolve();
+  context.draw(321);assert.equal(frames,5);
+  context.softwareQueue.onSubmittedWorkDone=()=>{throw Error('queue unavailable');};
+  context.dirty=true;context.draw(361);context.draw(401);
+  assert.equal(frames,7);
+ }
+});
+
 test('packaged sky failure probes only named local scripts and preserves the failure',async()=>{
  for(const parent of ['webgpu-world-worker-Ab12.js','worker-loading-diorama-render-D_3-.js','../other.js']){
   const failure='Sky worker failed [parent='+parent+' panorama=0] Event', requests=[];
