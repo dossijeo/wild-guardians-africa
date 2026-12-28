@@ -63,7 +63,19 @@ function preflight(app, assets, engine, runner, pkg, hash) {
   }
   return inventory;
 }
+function copyRuntime(assets, output, plan) {
+  for (const name of runtimeAssets) {
+    fs.cpSync(path.join(assets, name), path.join(output, name), {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+      filter: file => selected(name,file) && (!plan || plan.include(file))
+    });
+  }
+  if (plan) plan.finish();
+}
 module.exports = {
+  copyRuntime,
   runtimeAssets,
   selected,
   checkAssets,

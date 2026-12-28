@@ -10,6 +10,11 @@ else()
   target_sources(wild-campaign-rules PRIVATE "${WILD_HIRING_DATA}")
 endif()
 
+# Standalone cross builds also request this driver explicitly with prebuilt data.
+if(NOT BUILD_TESTING AND NOT WILD_ENGINE_DATA)
+  return()
+endif()
+
 add_executable(wild-native-session-test EXCLUDE_FROM_ALL campaign/native-session-test.cpp)
 target_include_directories(wild-native-session-test PRIVATE "${WILD_JSON_DIR}")
 target_link_libraries(wild-native-session-test PRIVATE wild-campaign-rules)

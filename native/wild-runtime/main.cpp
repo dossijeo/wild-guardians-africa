@@ -1154,6 +1154,21 @@ int main(int argc, char **argv) {
                 std::fprintf(stderr, "ERROR smoke-night: invalid campaign or incomplete night\n");
                 return 1;
             }
+#ifdef WILD_CPP_HOST
+            if (outcome == NightSmoke::Result::reload) {
+                bool damaged = false;
+                const auto slots = app.profile.list(damaged);
+                if (damaged || slots.size() != 2) return 1;
+                const auto &original = app.wildMenu.slotId;
+                const bool first = slots.front().id == original;
+                if (first == (slots.back().id == original)) return 1;
+                const auto &copy = first ? slots.back() : slots.front();
+                app.world.close();
+                app.loading.begin(app.profile, LoadingScreen::Source::Slot, Preferences{}, copy.id, {}, false);
+                app.audio();
+                std::printf("NIGHT_SLOTS import=1 copy=1\n");
+            }
+#endif
             if (outcome == NightSmoke::Result::passed)
                 return app.waitIdle() ? 0 : 1;
         }

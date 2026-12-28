@@ -9,10 +9,16 @@
 #include "campaign-physics/frame-session.h"
 #endif
 
-#ifdef WILD_V8_HOST
+#if defined(WILD_V8_HOST) || defined(WILD_CPP_HOST)
 #include "campaign-physics/local-transport.h"
+#ifdef WILD_CPP_HOST
+#include "campaign/native-session.h"
+using CampaignHost = wild::campaign::NativeSession;
+#else
 #include "campaign-physics/shell/v8-session.h"
-class LivePipe : public wild::campaign::LocalTransport<wild::campaign::V8Session> {
+using CampaignHost = wild::campaign::V8Session;
+#endif
+class LivePipe : public wild::campaign::LocalTransport<CampaignHost> {
     Uint64 openNs = 0;
   public:
     static constexpr bool useCampaignFrames() noexcept { return true; }

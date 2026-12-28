@@ -2,6 +2,10 @@
 #define NOMINMAX
 #endif
 #include "profile.h"
+#ifdef WILD_CPP_HOST
+#include "campaign/native-slot.h"
+#include "campaign/initial-site.h"
+#endif
 #include "campaign-templates.h"
 #include "world-sites.h"
 #include <windows.h>
@@ -91,6 +95,9 @@ const Json &templates() {
 }
 Campaign decode(std::string data) {
     const Json j = parse(data);
+#ifdef WILD_CPP_HOST
+    require(wild::campaign::nativeSlot(j));
+#endif
     Campaign c;
     require(j.at("saveVersion") == 1 &&
             j.at("terrainVersion") == templates().at(0).at(0).at("terrainVersion"));
@@ -209,7 +216,12 @@ std::unique_ptr<PendingCampaign> Profile::prepareStart(int biome, int culture, b
         state["seed"] = std::to_string(stamp);
         state["rng"] = uint32_t(stamp) ? uint32_t(stamp) : 918271u;
     }
-    auto pending = std::make_unique<PendingCampaign>(decode(state.dump()));
+    auto text = state.dump();
+#ifdef WILD_CPP_HOST
+    if (!village)
+        text = wild::campaign::resolveSite(text, worldSites[biome][culture]);
+#endif
+    auto pending = std::make_unique<PendingCampaign>(decode(std::move(text)));
     pending->stage(slot(root, pending->preview().id));
     return pending;
 }
@@ -220,7 +232,11 @@ Campaign Profile::saveCopy(const std::string &snapshot) const {
     // The engine assigns a fresh UUID. Its bootstrap compares serialized
     // spatial state, so even sorting the keys breaks a valid checkpoint.
     const auto state = parse(snapshot);
+#ifdef WILD_CPP_HOST
+    require(state.value("wildSession", 0) == 1);
+#else
     require(state.at("workerNativeAuthorityCheckpoint").is_object());
+#endif
     PendingCampaign pending(decode(snapshot));
     const auto dest=slot(root,pending.preview().id);
     require(!fs::exists(dest));

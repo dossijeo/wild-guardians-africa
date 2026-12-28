@@ -1,10 +1,31 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**303 · Guardar durante una incursión y jugar con la sesión C++ en Windows.** La aplicación de prueba `wild-campaign-cpp` usa la misma `NativeSession` que Android. Reutiliza el hilo de campaña, el reloj entero, la presentación SDL y el planificador espacial nativo. El paquete de prueba solo necesita el ejecutable, SDL3 y los datos del juego. Node se usa durante la construcción. La aplicación de referencia `wild-campaign-app` sigue usando V8 y la versión de navegador conserva sus reglas en JavaScript.
+
+Al entrar en una incursión se guarda el estado inicial de la alarma. La sesión registra los intervalos consumidos en microsegundos y las órdenes aceptadas de ataque y escudo. Al abrir la ranura reconstruye los cuerpos y las reservas, coteja el resultado con el estado guardado y omite los efectos ya emitidos. Se comprobó la doble reanudación durante la entrada, un golpe pendiente, el ataque del guardián, el escudo y una huida con cuatro trabajadores y una caja. Las 468 comparaciones con los recorridos continuos coincidieron y hubo una sola venta. Queda medir el coste de restaurar oleadas largas y verificar los muros cuando se integren.
+
+Para reproducir la prueba en una compilación Release de Windows con los recursos de juego, desde este directorio con `$build` como directorio de compilación y `$qa` como directorio existente para las dos salidas nuevas, ejecuta
+
+```powershell
+cmake --build $build --config Release --target wild-campaign-cpp wild-native-session-test
+& "$build/wild-native-session-test.exe" --export-saves "$qa/saves"
+node campaign-physics/stage-cpp.cjs "$build/campaign-cpp/Release/wild-campaign-cpp.exe" "$build/bin/Release" "$qa/game"
+$tutorial = $env:WG_NATIVE_TUTORIAL
+try {
+    $env:WG_NATIVE_TUTORIAL = "0"
+    & "$qa/game/wild-campaign-cpp.exe" --smoke-night "$qa/saves/night-strike.json"
+} finally {
+    $env:WG_NATIVE_TUTORIAL = $tutorial
+}
+```
+
+El ensayo con D3D12 importó una partida de la primera noche con el facóquero preparando su primer golpe. El ensayo guardó una segunda ranura con el atajo S, cerró la sesión y abrió esa copia en el mismo proceso. La partida continuó a ×5 hasta la contratación del día 2. El tutorial se desactivó para este recorrido y se probó por separado la transición del vídeo a la introducción. El perfil privado del paquete se mantiene aislado de las partidas personales.
+
 **302 · Núcleo común y pruebas de reanudación.** Las [mediciones de rutas](HIGHWAY.md) cubren la optimización por pares y la selección de instrucciones para Windows, ARM64 y WebAssembly. El navegador pide solo el planificador compatible. En Windows se compararon 721 publicaciones de movimiento en 180 segundos entre la referencia y SIMD, con cuatro salidas y sin solapamientos. La versión WebGPU llegó al día 9 en Edge. Android físico queda pendiente de medición.
 
 Para regenerar los guardados del núcleo común, ejecuta `wild-native-session-test.exe --export-saves CARPETA_NUEVA`. Se construyen y reabren cinco momentos de la primera jornada, desde la apertura hasta la venta, incluida la caja en tránsito. Otros dos cubren el segundo amanecer con Despertar listo y después de gastarlo. Solo para ese control se prepara el último avance de la noche con 99 puntos. Los archivos proceden de la sesión nativa, sin importar guardados del antiguo anfitrión.
 
-La campaña de escritorio usa aún V8 y la web conserva reglas en JavaScript. Los guardados inéditos de esas versiones se conservan para comparar mientras existan esas pruebas. Queda fuera del cambio de núcleo mantener compatibilidad con ellos. Las prioridades de la sesión C++ común son cerrar los muros y reanudar incursiones activas sin repetir sucesos, pagos ni daño. En el HUD el botón Guardar ya envía la orden durante una incursión. Los emuladores Android 10 y API 37 confirmaron la activación del nuevo botón de Despertar por toque y la continuación de la partida.
+En la revisión 302 la campaña de escritorio usaba V8 y la web conservaba las reglas en JavaScript. Los guardados inéditos de esas versiones se conservan para comparar mientras existan esas pruebas. Queda fuera del cambio de núcleo mantener compatibilidad con ellos. En el HUD el botón Guardar ya envía la orden durante una incursión. Los emuladores Android 10 y API 37 confirmaron la activación del nuevo botón de Despertar por toque y la continuación de la partida.
 
 **301 · Activar Despertar.** Con la carga al 100 % y un cultivo disponible, el medidor se convierte en un botón violeta con borde dorado. Al pulsarlo baja y se oscurece sin cambiar su zona de interacción. En vertical estrecho lleva el texto «Activar» junto al contador. Hay que elegir el cultivo y confirmar para gastar la carga. En Edge se comprobó el botón a 390 × 844, 1280 × 720 y 1680 × 720, además de cancelar, confirmar y reabrir la partida del día 8. La presentación nueva queda pendiente de comprobar en Android.
 

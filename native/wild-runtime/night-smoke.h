@@ -4,8 +4,11 @@
 // Opt-in full application test. Read only the published HUD and campaign.
 // All inputs use normal WorldView controls. No simulation delta is injected.
 struct NightSmoke {
-    enum class Result { pending, failed, passed };
+    enum class Result { pending, failed, passed, reload };
     bool playSent = false;
+#ifdef WILD_CPP_HOST
+    bool requestedSave = false, reopened = false;
+#endif
     int startDay = 0, nights = 0;
     unsigned frames = 0, updates = 0;
     double initial = 0, latest = 0;
@@ -64,6 +67,22 @@ struct NightSmoke {
             }
             return Result::pending;
         }
+#ifdef WILD_CPP_HOST
+        // Exercise the real save command and profile publication during a live raid.
+        if (!requestedSave) {
+            if (!hud.raid || hud.paused || hud.hiring) return Result::failed;
+            requestedSave = true;
+            key(SDLK_S);
+            return Result::pending;
+        }
+        if (!reopened) {
+            if (!hud.saveConfirmation) return Result::failed;
+            reopened = true;
+            playSent = false;
+            lastProgressNs = 0;
+            return Result::reload;
+        }
+#endif
         if (!startDay) {
             if (!hud.raid || hud.hiring || hud.paused)
                 return Result::failed;

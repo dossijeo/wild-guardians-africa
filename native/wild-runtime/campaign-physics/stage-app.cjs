@@ -1,7 +1,7 @@
 'use strict';
 // A separate playable tree. No mutable game or profile files are shared with the reference.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
-const {runtimeAssets,selected,preflight}=require('./preflight-embedded.cjs');
+const {copyRuntime,preflight}=require('./preflight-embedded.cjs');
 const args = process.argv.slice(2);
 const embedded = args[5] === '--embedded';
 const checkOnly = embedded && args[6] === '--preflight';
@@ -54,15 +54,7 @@ function copy(file, name) {
 }
 const wrs = require('../resources/stage.cjs');
 const plan = embedded && process.env.WILD_STAGE_WRS === '1' ? wrs.planner(assets, output) : null;
-for (const name of runtimeAssets) {
-  fs.cpSync(path.join(assets, name), path.join(output, name), {
-    recursive: true,
-    errorOnExist: true,
-    force: false,
-    filter: file => selected(name,file) && (!plan || plan.include(file))
-  });
-}
-if (plan) plan.finish();
+copyRuntime(assets, output, plan);
 for (const entry of manifest.files) {
   const dst = copy(path.join(engine, entry.path), path.join('engine', entry.path));
   if (hash(dst) !== entry.sha256) throw Error('Copy mismatch: ' + entry.path);

@@ -1,4 +1,7 @@
 #pragma once
+#ifdef WILD_CPP_HOST
+#include "campaign/native-slot.h"
+#endif
 #include "scene-publication.h"
 #include "world-controls.h"
 #include "hud-defense.h"
@@ -791,8 +794,12 @@ class LiveWorld {
         tutorialEnabled = tutorialFlag ? std::string(tutorialFlag) == "1" : fresh || savedTutorial;
         countVillageUnits(frame);
         h = {};
+#ifdef WILD_CPP_HOST
+        h.available = units > 0 && wild::campaign::nativeSlot(s);
+#else
         h.available = units > 0 && s.at("result").is_null() && s["workerPhysicsCheckpoint"].is_null() &&
                       (!s["workerNativeAuthorityCheckpoint"].is_null() || s.at("elapsed") == 0);
+#endif
         // Initial static preview. Actual pose clocks come with the first publication.
         auto add = [&](const auto &a, bool animal) {
             if (a.at("status") == "home" || a.at("status") == "gone")
