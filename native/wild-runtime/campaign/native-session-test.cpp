@@ -14,6 +14,7 @@
 #include "guardian-origin.h"
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <set>
 #include <map>
 
@@ -226,7 +227,17 @@ static void recoverCrate(Json scene) {
     }
     std::cout << "Recovered crate once for 14 coins with a replacement collector; cutoff checked on approach, pickup and delivery\n";
 }
-static void resumeWork(const std::string &scene,const Json &options) {
+// Export only snapshots produced and reopened by the native authority.
+// Use a fresh QA directory, never a player's profile or a V8 save as input.
+static void exportSave(const std::filesystem::path &dir,const char *name,const Json &game) {
+    if (!nativeSlot(game) || game.at("wildSession")!=1) throw std::runtime_error("Invalid exported save");
+    std::ofstream file;
+    file.exceptions(std::ios::badbit|std::ios::failbit);
+    file.open(dir/(std::string(name)+".json"),std::ios::binary);
+    file<<game.dump();
+    file.close();
+}
+static void resumeWork(const std::string &scene,const Json &options,const std::filesystem::path &dir={}) {
     std::unique_ptr<NativeSession> engine;
     auto send=[&](const Json &input) {
         const auto bytes=engine->submit(input.dump());
@@ -273,6 +284,7 @@ static void resumeWork(const std::string &scene,const Json &options) {
             const auto &p=positions.at(w[0].get<std::string>());
             if (w[3]!=p.first || w[4]!=p.second) throw std::runtime_error("Restore moved worker");
         }
+        if (!dir.empty()) exportSave(dir,where,copy);
         std::cout << "Reload " << where << " elapsed=" << restored.at("elapsed") << " bodies=" << positions.size() << '\n';
     };
     start(scene);
@@ -1292,6 +1304,17 @@ static void mixedWave(Json scene) {
     throw std::runtime_error("Unfinished second wave");
 }
 int main(int argc,char **argv) try {
+    if (argc==3 && std::string(argv[1])=="--export-saves") {
+        const auto dir=std::filesystem::u8path(argv[2]);
+        if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
+        const std::string scene=worldSites[0][0];
+        const Json options{{"enabled",true},{"language","es"},{"seen",Json::array()}};
+        resumeWork(scene,options,dir);
+        const auto charges=test::chargeAtDawn<FarmReplay>(firstNight(scene,options));
+        exportSave(dir,"awakening-ready",charges.first);
+        exportSave(dir,"awakening-spent",charges.second);
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);

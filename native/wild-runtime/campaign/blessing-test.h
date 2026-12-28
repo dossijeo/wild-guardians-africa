@@ -3,12 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <utility>
 
 namespace wild::campaign::test {
 // Replay the last tick of a normal night twice. The first run is untouched.
 // For the boundary replay only, start one point short and let the recorded
 // harvest, defense and settlement supply the final point.
-template<class Replay> void chargeAtDawn(nlohmann::json before) {
+template<class Replay> auto chargeAtDawn(nlohmann::json before) {
     using Json=nlohmann::json;
     const auto &p=before.at("plants").front();
     const Json seed={{"action","plant"},{"crop",0},{"x",p.at("x")},{"z",p.at("z")}};
@@ -46,6 +47,7 @@ template<class Replay> void chargeAtDawn(nlohmann::json before) {
         final.at("plants")!=saved.at("plants") || final.at("ledger")!=ready.at("ledger"))
         throw std::runtime_error("Repeated awakening after reopening");
     std::cout<<"Awakening at dawn: 99 -> 100, saved ready, one cast, saved spent, no replay\n";
+    return std::make_pair(ready,saved);
 }
 
 template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann::json &order) {
