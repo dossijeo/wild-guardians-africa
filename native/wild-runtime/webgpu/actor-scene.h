@@ -212,7 +212,7 @@ class ActorScene {
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
     bool summoned() const {
-        return castSource_.get(view_.actors) != nullptr;
+        return castSource_.present();
     }
     const WorldActor *guardian() const {
         return models_[guardianId] ? castSource_.get(view_.actors) : nullptr;
@@ -246,8 +246,7 @@ class ActorScene {
         castSource_ = {};
         if (!motion_.accept(view_) || !actions.apply(state, height) || !tutorial.apply(state, state.value("english", false)))
             return false;
-        // ActorView rejects guardians in ordinary rows and appends the summon last.
-        if (!view_.actors.empty()) castSource_.observe(view_.actors.back(), view_.actors.size()-1);
+        castSource_ = wild::render::CastSource::published(view_.actors);
         demand_ = {};
         for (const auto &actor : view_.actors)
             if (!demand_.add(actorIndex(actor.model))) return false;

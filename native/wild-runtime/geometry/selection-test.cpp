@@ -32,8 +32,11 @@ void verifyStreaming(SDL_GPUDevice *gpu) {
     }
     const auto &sizes = assets[0].source.directory.prefixes;
     const auto fixed = 2*sizes[1].bytes, budget = fixed + sizes[2].bytes;
+    BackgroundJob<void> lane;
     Stream stream;
-    auto open = [&] { stream.open(gpu, assets, std::array<Asset, 0>{}, fixed); };
+    auto open = [&](BackgroundJob<void> *worker = nullptr) {
+        stream.open(gpu, assets, std::array<Asset, 0>{}, fixed, worker);
+    };
     auto focus = [&](size_t i) {
         const auto start = SDL_GetTicks();
         do {
@@ -61,6 +64,46 @@ void verifyStreaming(SDL_GPUDevice *gpu) {
     stream.want(1,100.f);
     stream.update(budget);
     stream.clear(); // cancel or retire a request during scene change
+    auto threadId = [&] {
+        std::thread::id id;
+        lane.dispatch(std::packaged_task<void()>([&] { id = std::this_thread::get_id(); })).get();
+        return id;
+    };
+    const auto recordingThread = threadId();
+    for (size_t i : {0,1,0,1,0}) {
+        open(&lane);
+        focus(i);
+        check(stream.pages(i) == 2 && !stream.statistics().errors, "device worker reload");
+        check(threadId() == recordingThread, "worker available between transfers");
+        stream.want(1-i, 100.f);
+        stream.update(budget);
+        check(stream.statistics().pending, "scene change with pending transfer");
+        stream.clear();
+        check(!stream.statistics().pending && !stream.statistics().reservedBytes,
+              "closed scene retains no transfer");
+    }
+    // Discard a queued request before the device worker can record it.
+    open(&lane);
+    std::promise<void> entered, resume;
+    auto blocked = lane.dispatch(std::packaged_task<void()>([&] {
+        entered.set_value();
+        resume.get_future().wait();
+    }));
+    entered.get_future().wait();
+    stream.want(0,100.f);
+    stream.update(budget);
+    lane.cancel();
+    resume.set_value();
+    blocked.get();
+    focus(0);
+    check(stream.statistics().errors == 1 && stream.pages(0) == 1 && !stream.statistics().reservedBytes,
+          "discarded worker request keeps root");
+    stream.clear();
+    lane.shutdown();
+    open(&lane);
+    focus(0);
+    check(stream.statistics().errors == 1 && stream.pages(0) == 1 && !stream.statistics().reservedBytes,
+          "stopped worker rejects new request");
     assets[0].source.generated.resize(3);
     open();
     focus(0);

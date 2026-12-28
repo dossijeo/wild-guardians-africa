@@ -429,7 +429,10 @@ void composition() {
             rows[i].z = -float(i);
             cast.observe(rows[i], i);
         }
+        const auto published = CastSource::published(rows);
         rows.reserve(40);
+        check(published.get(rows) == &rows[4], "publication and visible cast agree before guide append");
+        check(!CastSource::published({rows[0]}).present(), "guide alone cannot interrupt flight");
         check(cast.get(rows) == &rows[4], "first caster survives guide and reallocation");
         cast = {};
         cast.observe(rows[0], 0);

@@ -2,9 +2,8 @@
 #include "page-reader.h"
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_timer.h>
-#include <condition_variable>
-#include <mutex>
-#include <thread>
+#include "../background-job.h"
+#include <memory>
 
 namespace wild::geometry {
 
@@ -21,9 +20,11 @@ class Stream {
     std::vector<Slot> slots;
     std::vector<Demand> demands;
     Residency planner;
-    std::thread worker;
-    std::mutex mutex;
-    std::condition_variable wake;
+    // A borrowed device thread must be free between requests. A permanent
+    // loop would prevent a second scene from ever closing its own stream.
+    std::unique_ptr<BackgroundJob<void>> local;
+    BackgroundJob<void> *worker = nullptr;
+    std::future<void> completion;
     struct Request { size_t slot; uint32_t count; };
     Request request{};
     struct Replacement {
@@ -36,26 +37,18 @@ class Stream {
         if (item.indices) SDL_ReleaseGPUBuffer(device, item.indices);
         item = {};
     }
-    bool stop = false, queued = false, done = false;
     Uint64 pressureUntil = 0;
 
-    void run() {
-        std::unique_lock lock(mutex);
-        while (true) {
-            wake.wait(lock, [&]{ return stop || queued; });
-            if (stop) return;
-            const auto job = request;
-            queued = false;
-            lock.unlock();
-            // Acquire, record and submit the private copy on this thread.
-            // Publish only after submission, before any consumer can submit.
-            Replacement item;
-            try { upload(slots[job.slot].source->load(job.count), item); }
-            catch (const std::exception &) { item.readFailed = true; }
-            lock.lock();
-            ready = item;
-            done = true;
+    // get() synchronizes the replacement before publication or disposal.
+    // The render path polls first. Only scene retirement waits for I/O.
+    void finish() {
+        try { completion.get(); }
+        catch (...) {
+            discard(ready);
+            ready.readFailed = true;
         }
+        stats.reservedBytes = 0;
+        stats.pending = false;
     }
 
     void drop(size_t i) {
@@ -132,21 +125,19 @@ class Stream {
     Stream &operator=(const Stream &) = delete;
     ~Stream() { clear(); }
     void clear() {
-        if (worker.joinable()) {
-            { std::lock_guard lock(mutex); stop = true; }
-            wake.notify_one();
-            worker.join();
-        }
+        if (completion.valid()) finish();
+        worker = nullptr;
+        local.reset();
         for (size_t i = 0; i < slots.size(); ++i) drop(i);
         slots.clear();
         demands.clear();
         stats = {};
         pressureUntil = 0;
         discard(ready);
-        queued = done = stop = false;
     }
     template<class Resources, class Sectors>
-    void open(SDL_GPUDevice *gpu, const Resources &assets, const Sectors &sectors, uint64_t fixedBytes) {
+    void open(SDL_GPUDevice *gpu, const Resources &assets, const Sectors &sectors, uint64_t fixedBytes,
+              BackgroundJob<void> *lane = nullptr) {
         clear();
         device = gpu;
         stats.fixedBytes = fixedBytes;
@@ -158,7 +149,8 @@ class Stream {
         };
         for (const auto &asset : assets) include(asset);
         for (const auto &sector : sectors) include(sector);
-        worker = std::thread([this]{ run(); });
+        if (!lane) local = std::make_unique<BackgroundJob<void>>();
+        worker = lane ? lane : local.get();
     }
     void shadowWork(uint64_t drawn, uint64_t source) {
         stats.shadowTriangles += drawn;
@@ -204,17 +196,11 @@ class Stream {
         };
         makeRoom(0, slots.size());
         if (stats.pending) {
-            Replacement item;
-            Request job;
-            {
-                std::unique_lock lock(mutex, std::try_to_lock);
-                if (!lock || !done) return;
-                item = ready;
-                ready = {};
-                stats.reservedBytes = 0;
-                job = request;
-                done = stats.pending = false;
-            }
+            if (completion.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+            finish();
+            const auto job = request;
+            Replacement item = ready;
+            ready = {};
             const auto &a = demands[job.slot];
             if (item.records) {
                 ++stats.loads;
@@ -238,13 +224,19 @@ class Stream {
             if (a.target == a.current || slots[i].failed) continue;
             // Reserve room for the replacement while the old cut is in use.
             makeRoom(a.size(a.target), i);
-            stats.reservedBytes = a.size(a.target);
-            {
-                std::lock_guard lock(mutex);
-                request = {i, a.target};
-                queued = stats.pending = true;
+            request = {i, a.target};
+            try {
+                completion = worker->dispatch(std::packaged_task<void()>(
+                    [this, source = slots[i].source, count = a.target] {
+                        upload(source->load(count), ready);
+                    }));
+                stats.reservedBytes = a.size(a.target);
+                stats.pending = true;
+            } catch (const std::exception &) {
+                // Refused work has no in-flight transfer and keeps the base cut.
+                slots[i].failed = true;
+                ++stats.errors;
             }
-            wake.notify_one();
             break;
         }
     }

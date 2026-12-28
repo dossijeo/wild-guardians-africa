@@ -1,5 +1,6 @@
 #pragma once
 #include "defense-effects.h"
+#include "cast-source.h"
 #include "actor-sample.h"
 #include <algorithm>
 #include <cmath>
@@ -10,7 +11,7 @@
 inline void appendGuardianBeams(std::vector<DefenseVertex> &verts, const WorldActor &actor,
                                 const ActorPackage &package, const std::vector<WorldEffect> &effects,
                                 float cameraDistance) {
-    if (actor.model != "guardian" || actor.id == "tutorial-guide")
+    if (!wild::render::CastSource::eligible(actor))
         return;
     const auto *clip = wild::actors::actorClip(package, actor.model, actor.clip);
     if (!clip || clip->emit.empty() || !clip->frames || clip->emit.size() < clip->frames ||

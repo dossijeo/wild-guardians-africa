@@ -1,5 +1,6 @@
 #pragma once
 #include "world-scene.h"
+#include "cast-source.h"
 #include "actor-catalog.h"
 #include "world-prop-instances.h"
 #include "guardian-vortex.h"
@@ -10,18 +11,6 @@
 #include <cstring>
 
 namespace wild::render {
-// A guide can be appended after publication and reallocate the array.
-// Record a slot, never a pointer into mutable pose storage.
-struct CastSource {
-    size_t index = SIZE_MAX;
-    void observe(const WorldActor &a, size_t i) {
-        if (index == SIZE_MAX && a.model == "guardian" && a.id != "tutorial-guide") index = i;
-    }
-    const WorldActor *get(const std::vector<WorldActor> &rows) const {
-        return index < rows.size() ? &rows[index] : nullptr;
-    }
-};
-
 // A brief spell takes priority over a restored raid, then workers. Keep
 // publication order for requests of equal priority.
 struct ActorRequest {

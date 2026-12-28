@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**292 · Invocación y carga de geometría.** La cámara, las marcas de invocación y los haces en SDL_GPU y WebGPU identifican al primer guardián invocado por la misma regla en C++. Se comprobó que el guía solo no interrumpe el vuelo y que añadir actores después del guardián conserva el emisor.
+
+El dispositivo SDL puede conservar por separado los hilos de carga de actores y de geometría entre escenas. Cada petición de geometría devuelve el hilo al terminar. El dibujo consulta el resultado sin esperar y el cierre espera antes de soltar las páginas. El control de D3D12 y Vulkan en Windows pasó cinco recargas por API, cierre con trabajo pendiente, cancelación de una petición en cola, hilo detenido y página dañada. Queda por probar esta variante en Android.
+
+cpp296 pasó 42 pruebas, 651 controles de poses y 84 pruebas web. D3D12 conservó las 36 imágenes frente a cpp295a y al paquete WRS. En la misma noche a ×5 hubo 599 intervalos, percentil 99 de 39,88 ms, máximo de 43,98 ms y pico privado de 729,6 MiB. Edge 159 llegó al día 9 con reapertura en BC7 y RGBA. Coincidieron 30 de 30 controles visuales BC7, 69 de 94 capturas en total y 19 de 92 entre formatos. El paquete web de producción de 293 archivos completó dos aperturas y dos cierres.
+
 **291 · Geometría de efectos compartida.** SDL_GPU y WebGPU preparan en C++ los efectos del terreno, las marcas de amenaza y los haces del guardián en ese orden. Un cambio de mano, zoom o marcador reutiliza el terreno ya proyectado. La prueba comprueba que esas actualizaciones hacen cero consultas de altura, que un cambio de terreno vuelve a consultarlo y que se retira la última capa al desaparecer. SDL conserva la copia por envío para admitir la cancelación del búfer de comandos.
 
 La campaña C++ experimental distingue una ranura inicial de un guardado propio. Se comprobaron los 30 emplazamientos iniciales y el rechazo de versiones incompatibles, campos incompletos y estados de combate. El selector de producción de Windows sigue usando V8.

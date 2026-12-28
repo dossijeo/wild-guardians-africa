@@ -7,6 +7,7 @@
 #include "world-reveal.h"
 #include "world-ambient.h"
 #include "world-renderer.h"
+#include "cast-source.h"
 #include "slot-photo.h"
 #include "live-world.h"
 #ifdef WILD_NATIVE_ANIMALS
@@ -552,7 +553,7 @@ class WorldView {
         const auto layout = tutorial.panel().prepare(pixelWidth, pixelHeight, controls.playbackLeft() * space.scale,
                                                      reveal.moving() || modal);
         const auto cue = travel.prepare(goal, {pixelWidth, pixelHeight, reveal.moving(),
-            modal || layout.reading, !published.empty() && published.back().model == "guardian",
+            modal || layout.reading, wild::render::CastSource::published(published).present(),
             !controls.guideTool().empty()}, dt, card.graphics.reduced);
         if (cue && cue->started) {
             controls.focusCenter(cue->x, cue->z, false);

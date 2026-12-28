@@ -28,9 +28,11 @@ class WorldRenderer {
     ~WorldRenderer();
     WorldRenderer(const WorldRenderer &) = delete;
     WorldRenderer &operator=(const WorldRenderer &) = delete;
-    // Devices requiring stable upload thread identity supply one exclusive worker.
-    // Release the renderer before stopping that worker and destroying the device.
-    bool init(SDL_GPUDevice *, SDL_GPUTextureFormat, BackgroundJob<void> *uploads = nullptr);
+    // A device can supply distinct, dedicated actor and geometry workers to
+    // retain recording thread identity across scenes. Release the renderer
+    // before stopping either worker and destroying the device.
+    bool init(SDL_GPUDevice *, SDL_GPUTextureFormat, BackgroundJob<void> *uploads = nullptr,
+              BackgroundJob<void> *geometryUploads = nullptr);
     // Total world geometry bytes, excluding textures, instances and compute scratch.
     // A lower request is clamped to the non-evictable base.
     void geometryBudget(uint64_t bytes);

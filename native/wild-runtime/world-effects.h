@@ -64,7 +64,7 @@ class EffectMesh {
     bool prepare(const Terrain &surface, const std::vector<ThreatMarker> &markers,
                  const WorldActor *guardian, const ActorPackage *asset, const WorldCamera &camera) {
         const bool casting = guardian && asset && !items_.empty() &&
-                             guardian->model == "guardian" && guardian->id != "tutorial-guide";
+                             CastSource::eligible(*guardian);
         std::array<float, 7> pose{};
         if (casting) pose = {guardian->x, guardian->y, guardian->z, guardian->yaw,
                              guardian->scale, guardian->time, camera.distance};

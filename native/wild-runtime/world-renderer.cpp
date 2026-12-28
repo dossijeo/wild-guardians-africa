@@ -750,7 +750,7 @@ struct WorldRenderer::Impl {
     void prepareSun(bool initial);
     void drawSun(SDL_GPURenderPass *, const std::vector<Batch> &);
     bool updateSun(SDL_GPUCommandBuffer *);
-    BackgroundJob<void> *uploads = nullptr;
+    BackgroundJob<void> *uploads = nullptr, *geometryUploads = nullptr;
     std::future<void> loading;
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     // One worker at a time; the main thread reads only after future::get().
@@ -1018,7 +1018,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         return SDL_SetError("Recursos del mundo demasiado grandes");
     try {
         stream.open(gpu, meshes, sectors, vertexData.size() + indexData.size() + groundBytes + groundIndexBytes +
-                    waterBytes + clusterBytes);
+                    waterBytes + clusterBytes, geometryUploads);
         prepareSun(true);
     } catch (const std::exception &e) {
         return SDL_SetError("Geometry streaming unavailable: %s", e.what());
@@ -1449,15 +1449,21 @@ wild::geometry::StreamStats WorldRenderer::geometryStats() const {
     return result;
 }
 WorldRenderer::~WorldRenderer() { release(); }
-bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format, BackgroundJob<void> *uploads) {
+bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format, BackgroundJob<void> *uploads,
+                         BackgroundJob<void> *geometryUploads) {
     if (impl)
         return true;
     if (!gpu) {
         error = "Dispositivo gráfico no disponible";
         return false;
     }
+    if (uploads && uploads == geometryUploads) {
+        error = "Geometry streaming requires a dedicated thread";
+        return false;
+    }
     auto p = std::make_unique<Impl>();
     p->uploads = uploads;
+    p->geometryUploads = geometryUploads;
     p->gpu = gpu;
     p->format = format;
     if (!p->pipelines() || !p->defenseInit()) {
