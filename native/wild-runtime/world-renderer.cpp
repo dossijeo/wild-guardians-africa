@@ -4,6 +4,7 @@
 #define NOMINMAX
 #endif
 #include "world-renderer.h"
+#include "background-job.h"
 #include "slot-photo.h"
 #include "resources/layout.h"
 #include "sky-pipeline.h"
@@ -749,6 +750,7 @@ struct WorldRenderer::Impl {
     void prepareSun(bool initial);
     void drawSun(SDL_GPURenderPass *, const std::vector<Batch> &);
     bool updateSun(SDL_GPUCommandBuffer *);
+    BackgroundJob<void> *uploads = nullptr;
     std::future<void> loading;
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     // One worker at a time; the main thread reads only after future::get().
@@ -1448,7 +1450,7 @@ wild::geometry::StreamStats WorldRenderer::geometryStats() const {
     return result;
 }
 WorldRenderer::~WorldRenderer() { release(); }
-bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
+bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format, BackgroundJob<void> *uploads) {
     if (impl)
         return true;
     if (!gpu) {
@@ -1456,6 +1458,7 @@ bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format) {
         return false;
     }
     auto p = std::make_unique<Impl>();
+    p->uploads = uploads;
     p->gpu = gpu;
     p->format = format;
     if (!p->pipelines() || !p->defenseInit()) {
@@ -2207,7 +2210,7 @@ void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) 
         actorTrace.enabled = actorTrace.split || (actorTraceFlag && std::strcmp(actorTraceFlag, "1") == 0 && frameTraceFlag && *frameTraceFlag);
 #endif
         try {
-            loading = std::async(std::launch::async, [this] {
+            auto load = [this] {
 #ifdef WILD_VALIDATION_PROFILE_ONLY
                 struct FinishActorTrace {
                     ActorTrace &trace;
@@ -2217,7 +2220,9 @@ void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) 
 #endif
                 if (!loadActor(loadingModel, loadError) || cancelled)
                     staged.reset();
-            });
+            };
+            loading = uploads ? uploads->dispatch(std::packaged_task<void()>(std::move(load)))
+                              : std::async(std::launch::async, std::move(load));
         } catch (const std::exception &e) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor task %s: %s", loadingModel.c_str(), e.what());
             retryAt[request.id] = now + 5000;

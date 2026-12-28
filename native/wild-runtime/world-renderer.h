@@ -20,13 +20,17 @@ class GuardianFaceUnit;
 struct GuardianFaceFrame;
 #endif
 
+template <class Draft> class BackgroundJob;
+
 class WorldRenderer {
   public:
     WorldRenderer();
     ~WorldRenderer();
     WorldRenderer(const WorldRenderer &) = delete;
     WorldRenderer &operator=(const WorldRenderer &) = delete;
-    bool init(SDL_GPUDevice *, SDL_GPUTextureFormat);
+    // Devices requiring stable upload thread identity supply one exclusive worker.
+    // Release the renderer before stopping that worker and destroying the device.
+    bool init(SDL_GPUDevice *, SDL_GPUTextureFormat, BackgroundJob<void> *uploads = nullptr);
     // Total world geometry bytes, excluding textures, instances and compute scratch.
     // A lower request is clamped to the non-evictable base.
     void geometryBudget(uint64_t bytes);
