@@ -2,7 +2,9 @@
 #include "native-slot.h"
 #include "initial-site-test.h"
 #include "collapse-test.h"
-#include "../guardian-summon.h"
+#include "../scene-publication.h"
+#include "../motion/campaign-animal.h"
+#include "../motion/live-hit.h"
 #include "preparation-clock-test.h"
 #include "world-sites.h"
 #include "../world-terrain-state.h"
@@ -568,6 +570,139 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+// Start from a real hiring checkpoint. Only the roster and attack time are
+// fixed here. The authority owns all positions, contacts and attack deadlines.
+static void guardianAttack(Json scene,const std::string &species,int casts,int boundary) {
+    FarmReplay replay;
+    scene["pauses"]=Json::array();
+    scene["time"]=scene["elapsed"]=322.875;
+    const auto incoming=Json::array({Json{{"species",species},{"hits",4}}});
+    scene["nightPlan"]={{"at",323.},{"group",Json::array({species})},{"done",false},{"actors",incoming}};
+    const auto initial=replay.start(scene);
+    auto hp=[](const Json &v) {return v.at("placed").at("structures").front().at("hp").get<double>();};
+    const auto full=hp(initial);
+    int request=0;
+    auto step=[&](double dt) {
+        const auto v=replay.send({{"action","advance"},{"requestId",++request},{"seconds",dt}});
+        if (!(v.at("advanceAck").at("inputSecondsConsumed")>0)) throw std::runtime_error("Stalled guardian raid");
+        return v;
+    };
+    auto view=step(.25);
+    const auto &beasts=view.at("defense").at("beasts");
+    if (beasts.size()!=1 || !beasts.front()[4].get<bool>()) throw std::runtime_error("Missing cast target");
+    const auto id=beasts.front()[0];
+    const Json cast={{"action","attack"},{"targetId",id}};
+    auto target=[&](const Json &v)->const Json &{
+        for (const auto &row:v.at("actors")) if (row.at("id")==id) return row;
+        throw std::runtime_error("Guardian lost target");
+    };
+    // Exercise the motion and scene readers with the actual response. The
+    // target receives its cue immediately, the ground flash only at contact.
+    std::vector<WorldEffect> effects;
+    auto project=[&](const Json &v,bool contact) {
+        wild::motion::CampaignAnimal animal{};
+        wild::motion::LiveHit hit{};
+        if (wild::motion::readCampaignAnimal(target(v),animal)!=wild::motion::AnimalRead::ready ||
+            !wild::motion::readLiveHit(target(v),animal.state.id,hit))
+            throw std::runtime_error("Invalid guardian impact for motion");
+        const double now=v.at("elapsed");
+        const wild::render::ScenePublication scene{v,v.at("placed"),&v.at("defense").at("effects"),
+            now,{true,false,false,true,1},{0,0,false}};
+        std::vector<WorldActor> actors;
+        if (!scene.present(nullptr,{},actors,effects,[](float,float){return 3.f;}) ||
+            actors.empty() || actors.front().clip!="Spell_Attack" || !actors.front().castActing ||
+            effects.empty() || effects.back().kind!="cast-attack" ||
+            effects.back().toX!=float(hit.hit.point[0]) || effects.back().toY!=float(hit.hit.point[1]) ||
+            effects.back().toZ!=float(hit.hit.point[2]) || (now>=hit.hit.at)!=contact)
+            throw std::runtime_error("Guardian beam missed the published impact");
+        const auto flashes=std::count_if(effects.begin(),effects.end(),[&](const auto &effect) {
+            return effect.kind=="attack" && effect.x==float(hit.hit.point[0]) &&
+                   effect.z==float(hit.hit.point[2]) && effect.y==3.f && effect.age<1e-5f;
+        });
+        if (flashes!=int(contact)) throw std::runtime_error("Invalid guardian contact flash");
+    };
+    if (replay.send({{"action","attack"},{"targetId","animal-0"}}).at("note")!="rejected")
+        throw std::runtime_error("Accepted unknown target");
+    if (boundary) {
+        for (int n=0;n<240 && target(view).at("status")!="attacking";++n) view=step(.125);
+        const double left=target(view).at("attackRemaining");
+        if (boundary==2) view=step(left);
+        else if (left>.03) view=step(left-.02);
+    }
+    const auto before=hp(view);
+    if ((before<full)!=(boundary==2)) throw std::runtime_error("Wrong pre-cast damage");
+    for (int n=0;n<casts;++n) {
+        const auto castHp=hp(view);
+        const auto at=view.at("elapsed").get<double>();
+        const auto x=target(view).at("x"),z=target(view).at("z");
+        view=replay.send(cast);
+        if (view.at("note")!="" || view.at("gesture").at("kind")!="attack" ||
+            view.at("defense").at("enabled")[3]!=false || view.at("cues").size()!=2)
+            throw std::runtime_error("Missing guardian gesture or cues");
+        const auto &hit=target(view).at("magicImpact");
+        if (hit.at("health")!=28*(casts-1-n) || hit.at("at")!=at || hit.at("impactAt")!=at+.24)
+            throw std::runtime_error("Wrong guardian hit");
+        project(view,false);
+        if (replay.send(cast).at("note")!="rejected") throw std::runtime_error("Duplicate cast");
+        view=step(.24);
+        project(view,true);
+        project(view,true);
+        if (target(view).at("x")!=x || target(view).at("z")!=z || hp(view)!=castHp ||
+            view.at("defense").at("effects").empty()) throw std::runtime_error("Impact moved before contact");
+        if (n+1<casts) {
+            for (int i=0;i<12 && view.at("defense").at("enabled")[3]==false;++i) view=step(.125);
+            if (view.at("defense").at("enabled")[3]!=true) throw std::runtime_error("Stuck guardian gesture");
+        }
+    }
+    const auto retired=hp(view);
+    for (int i=0;i<240 && view.at("raid")==true;++i) view=step(.125);
+    if (view.at("raid")==true || hp(view)!=retired || (species=="hyena" && retired!=before) || spatial_body_count())
+        throw std::runtime_error("Ghost strike or unreleased animal");
+    std::cout<<"Guardian "<<species<<" boundary="<<boundary<<" casts="<<casts<<" center "<<full<<" -> "<<retired<<"\n";
+}
+
+// A second beast brings down the center before the first can recover.
+// Neither its old swing nor the revoked approach may resume on the ruins.
+static void guardianRuin(Json scene) {
+    FarmReplay replay;
+    scene["pauses"]=Json::array();
+    scene["time"]=scene["elapsed"]=322.875;
+    scene.at("structures").front()["hp"]=127;
+    scene["nightPlan"]={{"at",323.},{"group",Json::array({"warthog","hyena"})},{"done",false}};
+    replay.start(scene);
+    bool stunned=false,ruined=false;
+    for (int i=0;i<500;++i) {
+        auto view=replay.send({{"action","advance"},{"requestId",i+1},{"seconds",.1}});
+        const auto &actors=view.at("actors");
+        const auto &center=view.at("placed").at("structures").front();
+        if (center.at("status")=="ruined") ruined=true;
+        if (view.at("raid")==false && stunned && ruined) {
+            if (spatial_body_count()) throw std::runtime_error("Live body after interrupted collapse");
+            std::cout<<"Guardian released both animals after center loss during stun\n";
+            return;
+        }
+        if (stunned || actors.size()!=2) continue;
+        for (size_t j=0;j<2;++j) {
+            const auto &a=actors[j];
+            if (a.at("status")!="attacking" || a.at("attackRemaining")>.2) continue;
+            const auto cmd=replay.send({{"action","attack"},{"targetId",actors[1-j].at("id")}});
+            if (cmd.at("note")!="") throw std::runtime_error("Cannot interrupt second beast");
+            stunned=true;
+            break;
+        }
+    }
+    throw std::runtime_error("Incomplete interrupted collapse");
+}
+
+static void guardianAttacks(const Json &scene) {
+    for (int boundary:{0,1,2}) guardianAttack(scene,"hyena",2,boundary);
+    guardianAttack(scene,"warthog",3,0);
+    guardianAttack(scene,"lion",4,0);
+    guardianAttack(scene,"buffalo",5,0);
+    guardianAttack(scene,"rhino",6,0);
+    guardianRuin(scene);
+}
+
 static void farmPowers(Json scene,const Json &order) {
     FarmReplay replay;
     for (int i=0;i<4;++i) {
@@ -591,11 +726,13 @@ static void farmPowers(Json scene,const Json &order) {
     if (replay.send(growth).at("note")!="rejected") throw std::runtime_error("Power during hiring");
     const auto funds=replay.send(order).at("money").get<int>();
     scene=replay.save();
-    for (auto action:{"wall","shield","attack","bless"}) {
+    for (auto action:{"wall","shield","bless"}) {
         const auto frame=replay.send({{"action",action},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
         if (frame.at("note")!="feature-unavailable" || frame.at("money")!=funds)
             throw std::runtime_error("Unavailable command broke live session");
     }
+    if (replay.send({{"action","attack"},{"targetId",id}}).at("note")!="rejected")
+        throw std::runtime_error("Attack with no raid");
     const auto still=replay.save();
     for (auto field:{"ledger","commandIds","plants","tasks","structures","spells"})
         if (still.at(field)!=scene.at(field)) throw std::runtime_error("Unavailable command changed campaign");
@@ -1099,6 +1236,7 @@ int main(int argc,char **argv) try {
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
+        guardianAttacks(row.at("snapshot"));
         for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
         repairAlarm(row.at("snapshot"),row.at("command"));
         dayAlarm(row.at("snapshot"),row.at("command"),178.5,false,true);
@@ -1220,6 +1358,7 @@ int main(int argc,char **argv) try {
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
+        guardianAttacks(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
         recoverCrate(cases.front().at("snapshot"));

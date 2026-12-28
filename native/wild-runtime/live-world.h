@@ -1,12 +1,9 @@
 #pragma once
-#include "guardian-summon.h"
+#include "scene-publication.h"
 #include "world-controls.h"
 #include "hud-defense.h"
-#include "defense-view.h"
 #include "world-scene.h"
 #include "gameplay-music-inbox.h"
-#include "village-scene.h"
-#include "actor-publication.h"
 #include "world-items-json.h"
 #include "live-pipe.h"
 #include "async-start.h"
@@ -160,22 +157,6 @@ class LiveWorld {
             SDL_Log("WG_TUTORIAL confirmed=%s lang=%s", next->id.c_str(), next->language.c_str());
         tutorialFlow.apply(reading, std::move(next));
     }
-    void defense(LiveHud &h, const WorldFrame &frame, const Json &d) {
-        wild::readHudDefense(h, d, [&](float x, float z) { return frame.heightAt(x, z); });
-        if (!readDefenseEffects(d.at("effects"), [&](float x, float z) { return frame.heightAt(x, z); }, effects))
-            throw std::runtime_error("Invalid campaign effects");
-    }
-    void summon(const Json &gesture, const WorldFrame &frame, bool castActing) {
-        WorldActor spirit;
-        WorldEffect cast;
-        if (!readGuardianSummon(gesture, elapsed, [&](float x, float z) { return frame.heightAt(x,z); },
-                                castActing, spirit, cast))
-            throw std::runtime_error("Invalid guardian gesture");
-        if (spirit.id.empty())
-            return;
-        after.push_back(std::move(spirit));
-        effects.push_back(std::move(cast));
-    }
     void applyAudioEffects(const Json &j, const WorldCamera &camera) {
         if (j.contains("cues"))
             for (const auto &cue : j.at("cues")) {
@@ -302,7 +283,9 @@ class LiveWorld {
         h.extra = j.at("extra");
         const bool previousRaid = h.raid;
         h.raid = j.at("raid");
-        defense(h, frame, j.at("defense"));
+        const auto &defense = j.at("defense");
+        const auto heightAt = [&](float x, float z) { return frame.heightAt(x, z); };
+        wild::readHudDefense(h, defense, heightAt);
         if (!visualOnly && previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
             SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
                     game.day, game.time, h.beasts.size(), h.speed,
@@ -354,7 +337,7 @@ class LiveWorld {
         if (gap < 0) villageScene = {};
         before = visible;
         after.clear();
-        const auto &gesture = j.at("gesture");
+        if (!j.contains("gesture")) throw std::runtime_error("Missing campaign gesture");
         for (const auto &a : j.at("actors")) {
             WorldActor actor;
 #ifdef WILD_NATIVE_ANIMALS
@@ -366,7 +349,7 @@ class LiveWorld {
 #endif
             if (!wild::render::actorRow(a, actor))
                 throw std::runtime_error("Invalid actor row");
-            actor.y = frame.heightAt(actor.x, actor.z) + .025f;
+            actor.y = wild::render::actorSurfaceY(heightAt(actor.x, actor.z));
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
             // The navigation owner may shorten a physical displacement. Use
             // the accepted XZ and only the vertical origin from the solver.
@@ -408,15 +391,12 @@ class LiveWorld {
         if (impactPlayback)
             impactPlayback->accept(j, animalHits_, frame);
 #endif
-        summon(gesture, frame, controls.allowsActing() && h.speed < 5);
-        villageScene.present(j, elapsed, {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed},
-                             interval, before, after, effects,
-                             [&](float x, float z) { return frame.heightAt(x, z); });
-        blend = (h.hiring || h.paused) ? 1 : 0;
-        // Loose cargo uses the actor palette independently of its former carrier.
         const auto &placed = j.at("placed");
-        if (!wild::render::groundCrates(placed, after, [&](float x, float z) { return frame.heightAt(x,z); }))
-            throw std::runtime_error("Invalid loose crate");
+        const wild::render::ScenePublication scene{j, placed, &defense.at("effects"), elapsed,
+            {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed}, interval};
+        if (!scene.present(&villageScene, before, after, effects, heightAt))
+            throw std::runtime_error("Invalid campaign effect, gesture or loose crate");
+        blend = (h.hiring || h.paused) ? 1 : 0;
         if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
             for (const auto &s : placed.at("structures"))
                 if (s.at("kind") == "center" && s.at("status") == "intact") {
@@ -505,7 +485,7 @@ class LiveWorld {
             }
             const auto y = frame.heightAt(a.x, a.z);
             if (std::isfinite(y))
-                a.y = y + .025f;
+                a.y = wild::render::actorSurfaceY(y);
         }
     }
     bool pollPaused(Campaign &game, WorldFrame &frame, WorldControls &controls, bool info, float dt) {
@@ -824,7 +804,7 @@ class LiveWorld {
             actor.x = a.at("x");
             actor.z = a.at("z");
             actor.yaw = a.value("heading", 0.f);
-            actor.y = frame.heightAt(actor.x, actor.z) + .025f;
+            actor.y = wild::render::actorSurfaceY(frame.heightAt(actor.x, actor.z));
             if (std::isfinite(actor.y))
                 after.push_back(actor);
         };

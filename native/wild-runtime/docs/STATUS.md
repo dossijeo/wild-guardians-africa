@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**294 · Ataque del guardián y composición de escena.** SDL_GPU y WebGPU comparten la proyección de efectos, la aparición del guardián, las reacciones de la aldea y la colocación final de cajas en el suelo. La altura de los actores sobre el terreno también se calcula en común. El haz y el destello de contacto conservan sus propios tiempos. El contacto se comprueba a los 240 ms, incluida una segunda presentación del mismo estado.
+
+La campaña C++ experimental permite interrumpir una aproximación o un golpe. Con la hiena, el centro conserva 600 puntos si la magia llega antes del ataque y 575 si el daño ya se ha aplicado. El control de las cinco especies cubrió de dos a seis lanzamientos y la retirada tras perder el centro durante el aturdimiento. La prueba usa el origen de reserva. Quedan la selección espacial del origen y la validación de puntería en partida. Windows y WebGPU mantienen la campaña jugable de referencia.
+
+cpp298a/h/c/i/q completó 42 pruebas CTest, 85 de Node y 651 comprobaciones de poses. Las dos comparaciones de Windows dieron 36 de 36 imágenes idénticas. En la partida empaquetada a 720p el percentil 99 fue 41,30 ms frente a 39,43 ms en la tanda anterior, con máximo 44,72 ms y ningún intervalo superior a 50 ms de 599. En Edge 159 coincidieron las 30 vistas controladas BC7 con cpp297k. Las dos rutas BC7 y RGBA alcanzaron el día 9 con reapertura. El paquete web de 293 archivos pasó apertura, guardado, miniatura y continuación.
+
 **293 · Alarma y cajas de cosecha.** En la campaña C++ experimental los animales entran a la hora fijada mientras los trabajadores huyen. Las tareas se interrumpen en la posición confirmada. Si queda espacio, el primer tramo de la huida puede incluir un rodeo. La caja se queda en el punto de interrupción y se puede recoger después de la incursión en el mismo turno.
 
 En los tres recorridos dirigidos de cpp297a la alarma y la entrada coincidieron a los 55, 178,5 y 181,25 segundos. Huyeron los cuatro trabajadores. La separación mínima entre ellos en las muestras fue de 0,573 m. Al interrumpir el porte se recuperó la caja original y se registró una sola venta. También se comprobó su persistencia al reabrir tras el derrumbe y la cancelación sin cobro de la reparación en camino, en curso y restaurada. La partida de Windows sigue usando V8.

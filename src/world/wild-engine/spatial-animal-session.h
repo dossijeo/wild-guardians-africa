@@ -22,6 +22,8 @@ struct StructureGoal {
 void beginAnimalRoutes(std::uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals);
 AnimalPose animalPose(std::uint64_t actor);
 void advanceAnimals(double at,std::uint64_t ruinedCenter=0);
+void interruptAnimal(const AnimalStart &animal,bool retreat);
+void resumeAnimal(const AnimalStart &animal,double yaw,std::uint64_t center);
 void withdrawAnimal(const AnimalStart &animal);
 double beginAnimalStrike(std::uint64_t actor,std::uint64_t attack,int clip,double duration);
 void finishAnimalStrike(std::uint64_t actor,std::uint64_t attack);

@@ -201,6 +201,9 @@ struct NativeSession::State {
             note=workforce::power::cast(game,action,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty() && !game.at("spells").back().at("power").at("benefited").get<bool>())
                 extra["spentPower"]=action;
+        } else if (action=="attack") {
+            if (!wave.attack(game,input.value("targetId",std::string{}),identity+"-"+std::to_string(sequence+1),
+                             {routes,arrivals})) note="rejected";
         } else if (action=="repair") {
             note=workforce::requestRepair(game,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty()) routes.changed();
@@ -240,7 +243,7 @@ struct NativeSession::State {
                 }
                 extra["save"]=copy.dump();
             }
-        } else if (action=="wall" || action=="shield" || action=="attack" || action=="bless") {
+        } else if (action=="wall" || action=="shield" || action=="bless") {
             // These are valid controller messages. Declining an unavailable
             // action must not tear down the transport or lose an unsaved day.
             note="feature-unavailable";

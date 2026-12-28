@@ -49,23 +49,35 @@ inline bool attackable(const Json &animal, double now) {
     return now - (present(hit,"impactAt") ? hit.at("impactAt") : hit.at("at")).get<double>() >= .5;
 }
 
+inline bool defenseUnlocked(const Json &game) {
+    return game.at("day") > 1 || (game.at("day") >= 1 && game.at("time") >= 300);
+}
+
+inline bool attackReady(const Json &game,const Permissions &rules) {
+    if (!rules.defend() || !rules.raid || !defenseUnlocked(game)) return false;
+    if (workforce::present(game,"guardianAttackStartedAt") &&
+        game.at("elapsed").get<double>()-game.at("guardianAttackStartedAt").get<double>() <
+            workforce::model::gestureEnd-1e-9) return false;
+    for (const auto &spell:game.at("spells"))
+        if (spell.at("kind")=="shield" && spell.at("remaining")==workforce::model::spellSeconds[0]) return false;
+    return true;
+}
+
 inline Json defenseView(const Json &game, const Permissions &rules) {
     using workforce::present;
     using namespace workforce::model;
     const double now = game.at("elapsed");
-    const bool defense = game.at("day") > 1 || (game.at("day") >= 1 && game.at("time") >= 300);
+    const bool defense = defenseUnlocked(game);
     const bool crops = game.at("day") >= 1;
     const double cooldown = game.at("cooldowns").value("shield",0.);
     const bool canBless = rules.defend() && present(game,"awakenings") &&
         game.at("awakenings").value("enabled",true) && game.at("awakenings").value("progress",0.) >= 100;
-    const bool gesture = present(game,"guardianAttackStartedAt") &&
-        now - game.at("guardianAttackStartedAt").get<double>() < gestureEnd - 1e-9;
     Json out;
     for (auto key : {"effects","beasts","crops","blessings","repairs","capacity","cost"}) out[key] = Json::array();
     auto target = [&](const char *group, const Json &v, double radius, bool eligible = true) {
         out.at(group).push_back(Json::array({v.at("id"),v.at("x"),v.at("z"),radius,eligible}));
     };
-    bool freshShield = false, canHit = false;
+    bool canHit = false;
     const char *names[] = {"shield","growth","multiply","attack"};
     for (const auto &effect : game.at("spells")) {
         const double left = effect.at("remaining");
@@ -75,7 +87,6 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         while (i < std::size(names) && kind != names[i]) ++i;
         if (i == std::size(names)) throw std::invalid_argument("Unknown spell");
         const auto seconds = spellSeconds[i];
-        if (!i && left == seconds) freshShield = true;
         out.at("effects").push_back(Json::array({kind,effect.at("x"),effect.at("z"),effect.at("radius"),
                                                 seconds-left,seconds}));
     }
@@ -121,7 +132,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
     out["unlocked"] = Json::array({defense,crops,crops,defense});
     out["enabled"] = Json::array({defense && rules.defend() && cooldown <= 0,
         crops && rules.work(),crops && rules.work(),
-        defense && rules.defend() && rules.raid && !freshShield && !gesture && canHit});
+        canHit && attackReady(game,rules)});
     out["cooldown"] = cooldown;
     out["canBless"] = canBless;
     out["canRepair"] = rules.work();

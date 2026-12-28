@@ -1,10 +1,7 @@
 #pragma once
 #include "actor-catalog.h"
-#include "../guardian-summon.h"
+#include "../scene-publication.h"
 #include "../world-frame.h"
-#include "../village-scene.h"
-#include "../defense-view.h"
-#include "../actor-publication.h"
 #include "../animal-publication.h"
 #include "../campaign-physics/palette-view.h"
 #include "../campaign-physics/exit-view.h"
@@ -140,7 +137,7 @@ struct ActorView {
                     a.yaw = 0;
                     a.bones = std::move(p->bones);
                 } else {
-                    a.y = heightAt(a.x, a.z) + .025f;
+                    a.y = render::actorSurfaceY(heightAt(a.x, a.z));
                     if (!std::isfinite(a.y))
                         continue;
                 }
@@ -149,41 +146,22 @@ struct ActorView {
             std::sort(ids.begin(), ids.end());
             if (std::adjacent_find(ids.begin(), ids.end()) != ids.end())
                 return false;
-            nextEffects.clear();
-            const auto published = state.find("effects");
-            if (published != state.end() && !readDefenseEffects(*published, heightAt, nextEffects))
-                return false;
-            const auto gesture = state.find("gesture");
-            if (gesture != state.end()) {
-                WorldActor actor;
-                WorldEffect cast;
-                if (!readGuardianSummon(*gesture, elapsed, heightAt, enabled && speed < 5, actor, cast))
-                    return false;
-                if (!actor.id.empty()) {
-                    if (std::binary_search(ids.begin(), ids.end(), actor.id))
-                        return false;
-                    next.push_back(std::move(actor));
-                    nextEffects.push_back(std::move(cast));
-                }
-            }
             // The browser coalesces updates before rendering. Bridge two displayed
             // publications only, never two worker messages waiting for a frame.
             const double span = elapsed - this->elapsed;
             const auto emotions = state.find("emotions");
             if (emotions != state.end() && !emotions->is_object())
                 return false;
-            if (hud != state.end() && hud->is_object()) {
-                const bool raid = hud->value("raid", true);
-                const bool hiring = state.value("hiring", false);
-                paused = paused || state.value("paused", false);
-                if (sessionId != session || span < 0)
-                    village = {};
-                village.present(state, elapsed, {raid, hiring, paused, enabled, speed},
-                                {span, 0, previousDrawn && sessionId == session}, actors, next, nextEffects, heightAt);
-            } else {
+            const bool hasVillage = hud != state.end() && hud->is_object();
+            if (!hasVillage || sessionId != session || span < 0)
                 village = {};
-            }
-            if (!wild::render::groundCrates(state, next, heightAt)) return false;
+            const auto published = state.find("effects");
+            const render::ScenePublication scene{state, state, published == state.end() ? nullptr : &*published,
+                elapsed, {hasVillage && hud->value("raid", true), hasVillage && state.value("hiring", false),
+                          paused || (hasVillage && state.value("paused", false)), enabled, speed},
+                {span, 0, previousDrawn && sessionId == session}};
+            if (!scene.present(hasVillage ? &village : nullptr, actors, next, nextEffects, heightAt))
+                return false;
             animateAnimals = animate;
             effects.swap(nextEffects);
             actors.swap(next);

@@ -9,6 +9,7 @@
 #include "../../../src/world/wild-engine/spatial-dynamic-bodies.h"
 
 extern "C" {
+float spatial_surface_anywhere(float,float);
 int spatial_build_nav_profile(int,float,int);
 int spatial_select_nav_profile_index(int);
 int spatial_animal_attack_segment_clear(double,double,double,double,double);
@@ -275,6 +276,55 @@ void hitCenter(Json &game,Json &animal,Json &center,std::uint64_t actor) {
 }
 } // namespace
 
+void Wave::begin(Json &game,const Json &center,std::optional<Flight> flight) {
+    if (moving) return;
+    spatial::beginAnimalRoutes(event,centerGoal(center),starts);
+    auto &animals=game.at("raid").at("animals");
+    for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
+    moving=true;
+    if (flight) flight->routes.flightStep(game,flight->arrivals,0);
+}
+
+bool Wave::attack(Json &game,const std::string &id,const std::string &command,Flight flight) {
+    if (id.empty() || !attackReady(game,Permissions(game)) ||
+        workforce::contains(game.at("commandIds"),command)) return false;
+    auto &animals=game.at("raid").at("animals");
+    const double now=game.at("elapsed");
+    for (size_t i=0;i<starts.size();++i) {
+        auto &a=animals.at(first+i);
+        if (!bodies[i] || a.at("id")!=id || !attackable(a,now)) continue;
+        const auto &species=definition(a.at("species"));
+        const double health=std::max(0.,a.value("magicHealth",species.resilience)-recipe::magicDamage);
+        const double x=a.at("x"),z=a.at("z"),ground=spatial_surface_anywhere(float(x),float(z));
+        if (!std::isfinite(ground)) return false;
+        const double y=ground+species.body,impact=now+recipe::magicImpact;
+        const Json point={{"x",x},{"y",y},{"z",z}};
+        const Json origin={{"x",x-2},{"y",y+1},{"z",z+2}};
+        const Json direction={{"x",2./3},{"y",-1./3},{"z",-2./3}};
+        // A command may arrive with the very first publication of a wave.
+        // Establish route ownership before the cast, without advancing time.
+        begin(game,*activeCenter(game),flight);
+        spatial::interruptAnimal(starts[i],health==0);
+        const Json hit={{"at",now},{"impactAt",impact},{"point",point},{"direction",direction},
+                        {"intensity",1},{"ground",ground},{"health",health},{"origin",origin}};
+        a.update(Json{{"magicHealth",health},{"magicImpact",hit},{"status",health==0?"retreating":"waiting"},
+                      {"magicStunUntil",now+std::max(species.stun,recipe::magicImpact)},
+                      {"attackId",nullptr},{"attackRemaining",0},{"hitApplied",false},{"targetId",nullptr}});
+        game["guardianAttackStartedAt"]=now;
+        game.at("commandIds").push_back(command);
+        workforce::publishEvent(game,{{"type","GuardianMagicHit"},{"targetId",id},{"species",a.at("species")},
+            {"damage",recipe::magicDamage},{"health",health},{"presentation",{{"x",x},{"y",y},{"z",z},
+                {"elapsed",now},{"cueAt",impact},{"direction",direction},{"origin",origin}}}});
+        if (!health) workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",id},
+            {"species",a.at("species")},{"hitsRemaining",a.at("hitsRemaining")},{"reason","magic-resilience-exhausted"}});
+        workforce::publishEvent(game,{{"type","SpellActivated"},{"kind","attack"},{"targetId",id},{"commandId",command},
+            {"x",x},{"z",z},{"presentation",{{"elapsed",now},{"cueAt",now+recipe::magicRelease},
+                {"origin",origin},{"contact",point}}}});
+        return true;
+    }
+    return false;
+}
+
 double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
                      std::optional<Flight> flight) {
     if (seconds==0) return 0;
@@ -288,12 +338,7 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
     }
     if (!target || animals.size()!=first+starts.size()) throw std::invalid_argument("Unresolved animal targets");
     auto &center=*target;
-    if (!moving) {
-        spatial::beginAnimalRoutes(event,centerGoal(center),starts);
-        for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
-        moving=true;
-        if (flight) flight->routes.flightStep(game,flight->arrivals,0);
-    }
+    begin(game,center,flight);
     auto retire=[&](Json &a,const char *reason) {
         a["targetId"]=nullptr;
         a["status"]="retreating";
@@ -315,6 +360,11 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
         double at=std::min(end,now+.1);
         for (size_t i=0;i<starts.size();++i) {
             if (!bodies[i]) continue;
+            const auto &animal=animals[first+i];
+            if (animal.contains("magicStunUntil")) {
+                at=std::min(at,animal.at("magicStunUntil").get<double>());
+                continue;
+            }
             const auto pose=spatial::animalPose(starts[i].actor);
             if (pose.until>now) at=std::min(at,pose.until);
         }
@@ -341,6 +391,16 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
         for (size_t i=0;i<starts.size();++i) {
             if (!bodies[i]) continue;
             auto &a=animals[first+i];
+            if (a.contains("magicStunUntil")) {
+                if (now<a.at("magicStunUntil").get<double>()) continue;
+                a.erase("magicStunUntil");
+                const bool leave=a.at("status")=="retreating" || center.at("status")!="intact";
+                spatial::resumeAnimal(starts[i],a.at("heading"),leave?0:focus);
+                if (!leave) {
+                    a["status"]="walking";
+                    a["targetId"]=center.at("id");
+                } else if (a.at("status")!="retreating") retire(a,"center-lost");
+            }
             const auto actor=starts[i].actor;
             const auto pose=spatial::animalPose(actor);
             a["x"]=pose.x;
@@ -378,6 +438,10 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
             for (size_t i=0;i<starts.size();++i) {
                 auto &a=animals[first+i];
                 if (!bodies[i] || a.at("status")=="retreating") continue;
+                if (a.contains("magicStunUntil")) {
+                    retire(a,"center-lost");
+                    continue;
+                }
                 if (a.at("status")=="walking" && a.at("hitApplied")==true)
                     spatial::continueAnimal(starts[i],number(a.at("attackId")),true);
                 else spatial::withdrawAnimal(starts[i]);
@@ -443,6 +507,10 @@ void Wave::project(const Json &game,Json &actors) const {
         actors.push_back({{"id",a.at("id")},{"species",a.at("species")},{"status",a.at("status")},
                           {"x",body.x},{"z",body.z},{"heading",a.at("heading")},{"motionPhase",a.at("motionPhase")},
                           {"path",nullptr}});
+        if (a.contains("magicImpact")) {
+            actors.back()["radius"]=a.at("radius");
+            actors.back()["magicImpact"]=a.at("magicImpact");
+        }
         if (a.at("status")=="attacking") for (auto key:{"animation","attackId","attackDuration","attackRemaining"})
             actors.back()[key]=a.at(key);
     }

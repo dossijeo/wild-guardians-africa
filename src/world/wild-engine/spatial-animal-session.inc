@@ -98,26 +98,53 @@ void advanceAnimals(double at,std::uint64_t ruinedCenter) {
     publishAnimalClock();
 }
 
-void withdrawAnimal(const AnimalStart &a) {
+void interruptAnimal(const AnimalStart &a,bool retreat) {
     auto &s=state();
-    const auto pose=animalPose(a.actor);
-    const auto &intent=s.activeIntents.at(a.actor);
-    // Use the same handover as an interrupted attack. The old route owns
-    // the actor until the transfer accepts its body, heading and gait.
-    const auto &strike=intent.animalStrike;
-    const double revoked=strike?
-        nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,strike->header[17],strike->attackId,1,a.exitX,a.exitZ):
-        nav_animal_guardian_interrupt(s.session,a.actor,a.body,intent.slot,intent.generation,
-                                    intent.assignmentSequence,pose.running,1,a.exitX,a.exitZ);
+    double revoked=0;
+    if (const auto *end=finishedAnimalStrikeFor(s,a.actor)) {
+        revoked=nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,end->ticket,end->attack,
+                                                     retreat,a.exitX,a.exitZ);
+    } else {
+        const auto pose=animalPose(a.actor);
+        const auto &intent=s.activeIntents.at(a.actor);
+        const auto &strike=intent.animalStrike;
+        revoked=strike?
+            nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,strike->header[17],strike->attackId,
+                                                retreat,a.exitX,a.exitZ):
+            nav_animal_guardian_interrupt(s.session,a.actor,a.body,intent.slot,intent.generation,
+                                          intent.assignmentSequence,pose.running,retreat,a.exitX,a.exitZ);
+    }
     if (!(revoked>0)) throw std::runtime_error("Lost interrupted approach");
+    publishAnimalClock();
+}
+
+// During the stun the engine keeps the physical disc and gait but has no
+// active route. Resume at the live clock, never at the old strike deadline.
+void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
+    auto &s=state();
+    auto &held=s.guardianInterrupts.at(a.actor);
+    if (!nav_animal_guardian_interrupt_current(s.session,a.actor,a.body,held.revocation))
+        throw std::logic_error("Lost stunned body");
+    // The target may have fallen while a different animal was stunned.
+    if (!center && !held.exit) held.exit=std::array<double,2>{a.exitX,a.exitZ};
+    if (center) s.attackRouteInput={float(a.x),float(a.z)};
     const auto prior=lazy_selected_context();
-    if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing withdrawal profile");
-    const int result=nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,revoked,
-                                                    a.exitX,a.exitZ,pose.yaw,s.guardianSource(a.actor)->phase);
+    if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
+    const int result=center?
+        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,center,center,1,
+                                         a.x,a.z,yaw,held.phase,0):
+        nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,held.revocation,
+                                        a.exitX,a.exitZ,yaw,held.phase);
     spatial_select_nav_profile_index(prior);
-    requireAnimalStep(result,"Interrupted retreat");
+    requireAnimalStep(result,"Interrupted route");
     publishAnimalClock();
     acquireAnimalRoute(a.actor);
+}
+
+void withdrawAnimal(const AnimalStart &a) {
+    const auto yaw=animalPose(a.actor).yaw;
+    interruptAnimal(a,true);
+    resumeAnimal(a,yaw,0);
 }
 
 double beginAnimalStrike(uint64_t actor,uint64_t attack,int clip,double duration) {

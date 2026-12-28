@@ -7,6 +7,10 @@
 // Accepted campaign poses, before surface placement or a physical owner.
 // Transport, publication lifetimes and error reporting stay with the host.
 namespace wild::render {
+// Only terrain-bound origins have this clearance. Physical poses and the
+// airborne guardian supply their own height.
+inline float actorSurfaceY(float ground) { return ground + .025f; }
+
 // A dropped crate uses the carrier's existing rigid meshes. Publish it
 // after village acting so that it cannot be mistaken for another worker.
 template<class Height>
@@ -24,7 +28,7 @@ bool groundCrates(const nlohmann::json &state, std::vector<WorldActor> &out, Hei
         box.x = row.at("x");
         box.z = row.at("z");
         if (!std::isfinite(box.x) || !std::isfinite(box.z)) return false;
-        box.y = heightAt(box.x, box.z) + .025f;
+        box.y = actorSurfaceY(heightAt(box.x, box.z));
         if (std::isfinite(box.y)) out.push_back(std::move(box));
     }
     return true;
@@ -60,7 +64,7 @@ inline bool actorRow(const nlohmann::json &row, WorldActor &a) {
             a.temperament = row[9].get<uint32_t>();
         }
     }
-    return !a.id.empty() && !a.clip.empty() && a.time >= 0 && actors::actorIndex(a.model) >= 0 &&
-           a.model != actors::actorNames[actors::guardianId];
+    return !a.id.empty() && a.id != "summoned-guardian" && !a.clip.empty() && a.time >= 0 &&
+           actors::actorIndex(a.model) >= 0 && a.model != actors::actorNames[actors::guardianId];
 }
 } // namespace wild::render

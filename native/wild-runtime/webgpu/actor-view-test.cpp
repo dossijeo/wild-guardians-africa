@@ -179,6 +179,19 @@ int main(int argc, char **argv) {
         check(v.build(cast, bytes, height) && v.actors.size() == 4 && v.actors.back().model == "guardian" &&
                   v.effects.back().kind == "cast-attack",
               "gesture missing");
+        auto impact = cast;
+        impact["effects"] = J::array({J::array({"attack", 5, 8, 1.35, .01, .75})});
+        impact["crates"] = J::array({J{{"id", "crate-1"}, {"x", 4}, {"z", 8}}});
+        for (int speed : {1, 5}) {
+            check(v.build(impact, bytes, height, true, speed, true) && v.actors.size() == 5 &&
+                      v.actors[3].castActing == (speed < 5) && v.actors[4].clip == "ground-crate" &&
+                      v.effects.size() == 2 && v.effects[0].kind == "attack" && v.effects[1].kind == "cast-attack",
+                  "paused impact and loose cargo order");
+        }
+        impact["reducedMotion"] = true;
+        check(v.build(impact, bytes, height) && !v.actors[3].castActing && v.effects.size() == 2,
+              "reduced motion changed impact");
+        check(v.build(cast, bytes, height) && v.effects.size() == 1, "stale impact");
         auto invalid = cast;
         invalid["gesture"]["contact"]["x"] = "bad";
         check(!v.build(invalid, bytes, height) && v.actors.size() == 4 &&
@@ -187,6 +200,8 @@ int main(int argc, char **argv) {
         invalid = cast;
         invalid["actors"][0][0] = "summoned-guardian";
         check(!v.build(invalid, bytes, height), "duplicate summon");
+        invalid.erase("gesture");
+        check(!v.build(invalid, bytes, height), "ordinary actor occupied guardian identity");
         invalid = state;
         invalid["actors"][0][1] = "guardian";
         check(!v.build(invalid, bytes, height), "ordinary row used guardian model");

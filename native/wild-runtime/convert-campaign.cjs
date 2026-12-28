@@ -52,13 +52,18 @@ if (process.argv[4]) {
   assert.deepEqual(ids,['warthog','hyena','buffalo','lion','rhino']);
   assert.equal(recipe.referenceConeRadians,Math.PI/2);
   assert.equal(weights.length,ids.length);
+  const magic=BALANCE.spells.find(v=>v.id==='attack');
+  const timing=api.exports.GUARDIAN_ATTACK_TIMING;
+  assert.ok([magic.damage,timing.release,timing.impact].every(v=>Number.isFinite(v)&&v>0));
   const kinds = BALANCE.animals.map(({id,hit_budget_min,hit_budget_max,structure_hit_damage},i)=>{
     const spec = raidSpeciesPressure(id,0);
     const profile = api.exports.ANIMAL_SPATIAL_PROFILES[id];
+    const {resilience,stun}=magic.profiles[id];
+    assert.ok([resilience,stun].every(v=>Number.isFinite(v)&&v>0));
     const clips=api.exports.raidStrikeClips.map(name=>api.exports.ANIMAL_ACTIONS.animals[id].clips[name].duration);
     assert.ok(clips.length===4 && clips.every(v=>Number.isFinite(v)&&v>0));
     return '{'+[JSON.stringify(id),hit_budget_min,hit_budget_max,structure_hit_damage,
-      spec.cropDamage,spec.attackRadius,weights[i],profile.radius,profile.index,'{'+clips.join(',')+'}'].join(',')+'}';
+      spec.cropDamage,spec.attackRadius,weights[i],profile.radius,profile.index,resilience,stun,'{'+clips.join(',')+'}'].join(',')+'}';
   });
   const tiers = BALANCE.threat_tiers.map(tier=>{
     const mask=tier.unlocked_species.reduce((bits,id)=>{
@@ -88,9 +93,10 @@ if (process.argv[4]) {
     'struct Range {int first,count;};',
     'inline constexpr Range ranges[]={'+ranges.join(',')+'};',
     'inline constexpr const char *formations[]={'+formations.join(',')+'};',
-    'struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context; double durations[4];};',
+    'struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context; double resilience,stun; double durations[4];};',
     'inline constexpr const char *strikes[] = {'+api.exports.raidStrikeClips.map(id=>JSON.stringify(id)).join(',')+'};',
     'inline constexpr double centerThreshold='+api.exports.collapseThreshold({kind:'center',maxHp:1})+', collapseSeconds='+api.exports.CENTER_COLLAPSE_SECONDS+';',
+    'inline constexpr double magicDamage='+magic.damage+', magicRelease='+timing.release+', magicImpact='+timing.impact+';',
     'inline constexpr Animal animals[] = {'+kinds.join(',')+'};',
     'struct Tier {double min,max; unsigned unlocked;};',
     'inline constexpr Tier tiers[] = {'+tiers.join(',')+'};',
