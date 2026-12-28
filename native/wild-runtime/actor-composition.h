@@ -99,19 +99,44 @@ bool actorContact(const WorldActor &a, const Surface &surface, WorldInstance &di
     disk = {a.x, ground, a.z, 1, a.yaw, actors::contactRadius(a.model) * a.scale, 1, 0};
     return true;
 }
-inline bool prepareGuide(WorldActor &guide, const ActorPackage &asset, GuardianVoicePose *voice,
-                         const GuardianGestureSample *cue, float seconds, const GuideFlight *flight) {
-    const auto *clip = actors::actorClip(asset, "guardian", "Tutorial_Idle");
-    if (!clip || !guidePalette(guide.bones, *clip, asset.pointing.get(), voice, cue, seconds, flight, &guide.glance))
-        return false;
-    guide.x = flight ? flight->x : 0;
-    guide.y = flight ? flight->y : 0;
-    guide.z = flight ? flight->z : 0;
-    guide.yaw = flight ? flight->yaw : 0;
-    guide.scale = flight ? flight->scale : 1;
-    guide.time = flight ? flight->time : seconds;
-    return true;
-}
+// A guide can enter a single layer. A pending package is normal during
+// streaming. Once resident, even an idle portrait must have a usable clip.
+// The plan borrows the package and flight for this preparation only.
+struct GuidePlan {
+    const ActorClip *clip = nullptr;
+    const GuardianRig *pointing = nullptr;
+    const GuideFlight *flight = nullptr;
+    float seconds = 0;
+
+    bool begin(WorldActor &previous, bool portrait, const ActorPackage *asset, float clock,
+               const GuideFlight *travel) {
+        *this = {};
+        previous.bones.clear();
+        previous.glance = 0;
+        if ((!portrait && !travel) || !asset) return true;
+        const auto *idle = actors::actorClip(*asset, "guardian", "Tutorial_Idle");
+        const float time = travel ? travel->time : clock;
+        if (!idle || !idle->frames || idle->bones.empty() || !std::isfinite(time) || time < 0 ||
+            !std::isfinite(idle->rate) || idle->rate <= 0 || !std::isfinite(idle->duration) || idle->duration <= 0)
+            return false;
+        clip = idle;
+        pointing = asset->pointing.get();
+        flight = travel;
+        seconds = time;
+        return true;
+    }
+    bool prepare(WorldActor &guide, GuardianVoicePose *voice, const GuardianGestureSample *cue) const {
+        if (!clip || !guidePalette(guide.bones, *clip, pointing, voice, cue, seconds, flight, &guide.glance))
+            return false;
+        guide.x = flight ? flight->x : 0;
+        guide.y = flight ? flight->y : 0;
+        guide.z = flight ? flight->z : 0;
+        guide.yaw = flight ? flight->yaw : 0;
+        guide.scale = flight ? flight->scale : 1;
+        guide.time = seconds;
+        return true;
+    }
+};
 
 struct ActorDraw {
     unsigned model = 0, mesh = 0;

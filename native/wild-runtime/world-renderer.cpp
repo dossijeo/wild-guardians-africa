@@ -720,6 +720,7 @@ struct WorldRenderer::Impl {
     std::vector<wild::render::PreparedActor> actorSamples;
     WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
     SDL_GPUViewport guideViewport{};
+    bool portraitReady = false;
     std::optional<WorldRenderer::GuideFlight> flight;
     std::vector<float> pointingPalette;
     std::optional<GuardianGestureSample> speech;
@@ -1364,6 +1365,7 @@ void WorldRenderer::Impl::clearScene() {
     visibleActors.clear();
     std::vector<wild::render::PreparedActor>().swap(actorSamples);
     guideViewport = {};
+    portraitReady = false;
     guide.bones.clear();
     speech.reset();
     flight.reset();
@@ -2239,6 +2241,7 @@ void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) 
 }
 void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
     if (!impl) return;
+    impl->portraitReady = false;
     impl->guideViewport = {x,y,size,size,0.f,.0001f};
     impl->guide.time = seconds;
     impl->speech.reset();
@@ -2277,6 +2280,7 @@ void WorldRenderer::tutorialFace(const GuardianFaceFrame &frame) {
 void WorldRenderer::tutorialFlight(const GuideFlight &f) {
     if (!impl)
         return;
+    impl->portraitReady = false;
     impl->guideViewport = {};
     impl->flight = f;
 }
@@ -2373,24 +2377,27 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         return false;
     }
     visible.resize(countVisible);
-    impl->guide.bones.clear();
-    if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {
-        if (const auto &found = impl->actorAssets[wild::actors::guardianId]) {
-            const auto &asset = found->data;
-            auto *rig = found->voiceRig.get();
-            WorldActor *guide = &impl->guide;
-            if (impl->flight) {
-                impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0,
-                                             0, 0, 1, 0, std::move(impl->pointingPalette)});
-                guide = &impl->worldActors.back();
-            }
-            if (!wild::render::prepareGuide(*guide, asset, rig ? &rig->pose : nullptr,
-                                            impl->speech ? &*impl->speech : nullptr, impl->guide.time,
-                                            impl->flight ? &*impl->flight : nullptr)) {
-                error = "Invalid Guardian tutorial pose";
-                return false;
-            }
+    const auto &found = impl->actorAssets[wild::actors::guardianId];
+    wild::render::GuidePlan plan;
+    impl->portraitReady = false;
+    if (!plan.begin(impl->guide, impl->guideViewport.w > 0, found ? &found->data : nullptr,
+                    impl->guide.time, impl->flight ? &*impl->flight : nullptr)) {
+        error = "Invalid Guardian tutorial clip or clock";
+        return false;
+    }
+    if (plan.clip) {
+        auto *rig = found->voiceRig.get();
+        WorldActor *guide = &impl->guide;
+        if (plan.flight) {
+            visible.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0,
+                               0, 0, 1, 0, std::move(impl->pointingPalette)});
+            guide = &visible.back();
         }
+        if (!plan.prepare(*guide, rig ? &rig->pose : nullptr, impl->speech ? &*impl->speech : nullptr)) {
+            error = "Invalid Guardian tutorial pose";
+            return false;
+        }
+        impl->portraitReady = !plan.flight;
     }
     impl->night = night;
     error.clear();
@@ -2844,9 +2851,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         bool portrait() { return p.drawActors(cmd, pass, true); }
         void endPortrait() {} // Last draw on this offscreen pass.
     } commands{p, cmd, pass, vp, scene, contacts, float(w) / displayWidth};
-    const auto &guide = p.actorAssets[wild::actors::guardianId];
-    const auto *portrait = p.guideViewport.w > 0 && guide &&
-        actorClip(guide->data, "guardian", p.guide.clip) ? &p.guide : nullptr;
+    const auto *portrait = p.portraitReady ? &p.guide : nullptr;
     const wild::render::Layers layers{true, true, p.visibleCount != 0, p.waterCount != 0,
         p.defenseCount != 0, portrait, float(displayWidth), float(displayHeight),
         p.guideViewport.w, p.guideViewport.h};

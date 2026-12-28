@@ -85,18 +85,16 @@ class ActorScene {
                 }
             });
     }
-    bool appendGuide(float seconds) {
+    bool appendGuide(const wild::render::GuidePlan &plan) {
         const auto &m = *models_[guardianId];
-        if (!std::isfinite(seconds) || seconds < 0)
-            return false;
+        const float seconds = plan.seconds;
         std::optional<GuardianFaceFrame> face;
         std::optional<GuardianGestureSample> cue;
         if (speech_ && played_ >= 0) {
             cue = speech_->gestures.sample(voiceId_, language_, seconds, played_, true, false);
             face = bank_.voices.sample(voiceId_, language_, played_, seconds, true, false, false, false);
         }
-        if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
-                                        cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
+        if (!plan.prepare(guide_, speech_ ? &speech_->rig : nullptr, cue ? &*cue : nullptr))
             return false;
         wild::render::ActorPalettes palettes{{ActorPass::paletteLimit, worldFloats_}};
         Uint32 offset;
@@ -323,10 +321,12 @@ class ActorScene {
         } else {
             draws_.resize(worldCount_);
         }
-        guide_.bones.clear();
         guidePasses_ = {};
         if (!ranges_.empty() && ranges_.back().source == view_.actors.size()) ranges_.pop_back();
-        if ((flight || showGuide) && models_[guardianId] && !appendGuide(seconds))
+        const auto &guardian = models_[guardianId];
+        wild::render::GuidePlan plan;
+        if (!plan.begin(guide_, showGuide, guardian ? &guardian->package : nullptr, seconds,
+                        flight ? &*flight : nullptr) || (plan.clip && !appendGuide(plan)))
             return false;
         if (flying())
             ranges_.push_back({guide_.x, guide_.y, guide_.z, guide_.scale, view_.actors.size(),

@@ -131,6 +131,27 @@ static void guardianSockets(const fs::path &path) {
         WorldActor guide;
         guide.model = "guardian";
         guide.clip = "Tutorial_Idle";
+        wild::render::GuidePlan plan;
+        guide.bones.assign(16, 1.f);
+        guide.glance = .5f;
+        check(plan.begin(guide, false, &asset, 0, nullptr) && !plan.clip &&
+              guide.bones.empty() && guide.glance == 0, "Hidden guide retained pose");
+        check(plan.begin(guide, true, nullptr, 0, nullptr) && !plan.clip, "Pending guide rejected");
+        ActorPackage missing;
+        check(!plan.begin(guide, true, &missing, 0, nullptr) &&
+              !plan.begin(guide, true, &asset, -1, nullptr) &&
+              !plan.begin(guide, true, &asset, NAN, nullptr), "Invalid guide accepted");
+        const auto frames = it->frames;
+        it->frames = 0;
+        check(!plan.begin(guide, true, &asset, 0, nullptr), "Empty idle accepted");
+        it->frames = frames;
+        GuideFlight launch{0,1,0,0,2.4f,6.42f,1,2,0,3};
+        check(plan.begin(guide, true, &asset, 0, &launch) && plan.flight == &launch &&
+              plan.prepare(guide, nullptr, nullptr) && !guide.bones.empty() &&
+              guide.time == launch.time && guide.scale == launch.scale, "Flight without voice");
+        check(plan.begin(guide, true, &asset, .2f, nullptr) && plan.clip == &clip && !plan.flight &&
+              plan.prepare(guide, nullptr, nullptr) && guide.bones.empty() && !guide.glance &&
+              guide.time == .2f && guide.scale == 1, "Silent portrait after flight");
         wild::actors::Sample sample;
         guide.time = float((clip.times.back() + clip.duration) * .5);
         check(wild::actors::sample(asset, guide, sample), "Idle seam sample rejected");
