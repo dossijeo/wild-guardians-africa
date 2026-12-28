@@ -2043,6 +2043,16 @@ function prepareClockEvents(s,nav){
   if(s.dayPlan&&!s.dayPlan.done&&s.time>=s.dayPlan.at){s.dayPlan.done=s.postgame||spawnRaid(s,s.dayPlan,nav,true)!==false;}
   if(s.nightPlan&&!s.nightPlan.done&&s.time>=s.nightPlan.at&&(!s.dayPlan||activeRaidEntryPlan(s)!==s.dayPlan)){s.nightPlan.done=!s.nightPlan.group?.length||spawnRaid(s,s.nightPlan,nav)!==false;}
 }
+// Use integer microseconds for canonical session packets and calendar steps.
+// Older saves and exact spatial endpoints can lie between two ticks.
+// Preserve those cuts verbatim: rounding a partial receipt can lose a pause.
+export function addClockTime(value,delta){
+  const before=Math.round(value*1e6),change=Math.round(delta*1e6);
+  if(before/1e6===value&&change/1e6===delta&&Number.isSafeInteger(before+change))
+    return (before+change)/1e6;
+  return value+delta;
+}
+
 export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=null,solidWallRuin=null,nightHomeEndpoint=null,onInputCommitted=null,onInputBudgetComplete=null,onInputBudgetIncomplete=null}={}) {
   if(!Number.isFinite(seconds)||seconds<0)throw new Error('Paso temporal inválido');
   if(!Number.isFinite(clockRate)||clockRate<=0||clockRate>1000000)throw TypeError('Invalid native game clock rate');
@@ -2076,25 +2086,26 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
     const previousTime=s.time;
     const clockEdges=clockBoundaries(s);
     const boundaries=clockEdges.filter(t=>t>s.time+1e-9).map(t=>t-s.time);
-    const step=Math.min(left,.1,...boundaries,firstSpellExpiry(s.spells));left-=step;
+    const step=Math.min(left,.1,...boundaries,firstSpellExpiry(s.spells));left=addClockTime(left,-step);
     inputGrowthEnded=!!onInputBudgetIncomplete&&s.spells.length===1&&
       s.spells[0].kind==='growth'&&s.spells[0].remaining>0&&s.spells[0].remaining===step;
-    const unroundedTime=Math.min(600,s.time+step),nextTime=clockEdges.find(boundary=>Math.abs(unroundedTime-boundary)<1e-9)??unroundedTime;
+    const unroundedTime=Math.min(600,addClockTime(s.time,step)),nextTime=clockEdges.find(boundary=>Math.abs(unroundedTime-boundary)<1e-9)??unroundedTime;
     if(s.workers.some(w=>(nativeExecution===1||w.nativeRouteAdmission==='pending-farm-arrival-resources')&&nextTime>=profile(w).end&&!nativeReturnBoundarySupported(s,w,nav.intentTaskPlanner)))throw Error('Native task game cohort reached an unsupported return boundary');
 
+    const arrival=addClockTime(s.elapsed,step);
     if(nativeExecution===1){
-      nav.nativeFarmBirthContact?.prepare(s,s.elapsed+step);
-      nav.intentTaskPlanner.prepareHomeEncounterImpact?.(s,s.elapsed+step,nav);
-      nav.intentTaskPlanner.prepareCenterEncounterStep?.(s,s.elapsed+step);
-      nav.intentTaskPlanner.prepareEncounterExhaustion?.(s,s.elapsed+step,nav);
-      nav.intentTaskPlanner.advanceNativeGameExecution(s.elapsed+step,{rate:clockRate});
+      nav.nativeFarmBirthContact?.prepare(s,arrival);
+      nav.intentTaskPlanner.prepareHomeEncounterImpact?.(s,arrival,nav);
+      nav.intentTaskPlanner.prepareCenterEncounterStep?.(s,arrival);
+      nav.intentTaskPlanner.prepareEncounterExhaustion?.(s,arrival,nav);
+      nav.intentTaskPlanner.advanceNativeGameExecution(arrival,{rate:clockRate});
     }
-    s.elapsed+=step;
+    s.elapsed=arrival;
     s.time=nextTime;
     if(nativeExecution===1||s.workers.some(w=>w.nativeRouteAdmission==='pending-farm-arrival-resources'||w.nativeRouteAdmission==='pending-idle-resources'||w.nativeRouteAdmission==='pending-stroll-resources'))expireNativeWorkerContracts(s,nav);
     for(const kind of Object.keys(s.cooldowns)) {
       if(kind!=='shield'&&kind!=='attack'){s.cooldowns[kind]=0;continue;}
-      const remaining=s.cooldowns[kind]-step;
+      const remaining=addClockTime(s.cooldowns[kind],-step);
       s.cooldowns[kind]=remaining>1e-9?remaining:0;
     }
     for(const structure of s.structures)if(structure.status==='collapsing') {
@@ -2198,8 +2209,8 @@ export function advanceReal(s,seconds,nav,options={}) {
     // Reserve mutations against the very same spell boundary that tick uses.
     const step=sheltered?firstSpellExpiry(s.spells,span):span;
     const real=step===span?budget:step/speed;
-    substepTail=budget-real;
-    left-=real;
+    substepTail=addClockTime(budget,-real);
+    left=addClockTime(left,-real);
     const start=onClockSegment?s.elapsed:0;
     const pendingRuin=result=>({...result,remainingSeconds:remainingBeforeSubstep,
       ...(continuedSubstep&&budget<remainingBeforeSubstep-1e-9?{pendingRuinRecovery:{

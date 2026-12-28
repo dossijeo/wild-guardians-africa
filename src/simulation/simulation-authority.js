@@ -57,7 +57,7 @@ import {serializeConfirmedState,serializeConfirmedPresentationState,prepareConfi
 import {encodePhysicsCheckpoint} from './physics-checkpoint-codec.js';
 import {pausedAuthorityQuiescent} from './paused-authority-quiescence.js';
 import {sameConfirmedRecoveryState} from './authority-recovery-publication.js';
-import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,canCertifyLoopResidue,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
+import {addClockTime,prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,canCertifyLoopResidue,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
@@ -5645,7 +5645,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{presentatio
        ...(presentation==='none'?{onInputShieldComplete:continued=>{
          inputReceipt.shieldEntries=continued?2:1;
        }}:{}),
-       onInputCommitted:amount=>{inputReceipt.seconds+=amount;},
+       onInputCommitted:amount=>{inputReceipt.seconds=addClockTime(inputReceipt.seconds,amount);},
        onInputComplete:()=>{
         inputReceipt.finalTickComplete=true;
         if(inputReceipt.allTicksComplete)inputReceipt.complete=true;

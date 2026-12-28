@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {newGame} from '../src/simulation/game.js';
+import {newGame,addClockTime} from '../src/simulation/game.js';
 import {serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {createSimulationAuthority} from '../src/simulation/simulation-authority.js';
@@ -89,4 +89,14 @@ test('legacy and requested receipt produce identical confirmed gameplay',async()
    assert.deepEqual(JSON.parse(a.snapshot),JSON.parse(b.snapshot));assert.deepEqual(a.events,b.events);
   }
  }finally{legacy.close();tracked.close()}
+});
+
+test('integer packet subtraction retains real sub-microsecond cuts',()=>{
+ let left=.14;
+ for(let i=0;i<7;i++)left=addClockTime(left,-.02);
+ assert.equal(left,0);
+ assert.equal(addClockTime(.14,.02),.16);
+ const real=.1400000000372529;
+ assert.equal(addClockTime(real,-.14),real-.14);
+ assert.equal(addClockTime(.14,-.139999),.000001);
 });
