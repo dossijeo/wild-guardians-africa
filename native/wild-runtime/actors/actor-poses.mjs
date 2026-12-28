@@ -56,9 +56,13 @@ export function createPoseResolver({workers, animals, recoveries, speeds, exitSe
         !worker.recovery && !worker.fallRemaining
           ? Math.min(1, Math.max(0, (worker.recoveryExitRemaining ?? 0) / exitSeconds))
           : 0;
+      // Preserve the last phase while a field task is active. Negative
+      // remainders are out-of-task seeks and retain the bank's loop.
+      const field = (name === 'Plant' || name === 'Water' || name === 'Harvest') &&
+        worker.actionRemaining >= 0;
       return {
         name,
-        time: spec.loop ? time % spec.duration : Math.min(time, spec.duration),
+        time: spec.loop && !field ? time % spec.duration : Math.min(time, spec.duration),
         loop: spec.loop,
         recoveryExit,
       };

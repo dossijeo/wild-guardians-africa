@@ -1,0 +1,80 @@
+#pragma once
+#include "cultivation.h"
+#include <numeric>
+
+namespace wild::campaign::workforce {
+// Until the power and event effects have owners, reject modified crops
+// instead of silently turning their bonuses into the base price.
+inline void reap(Json &game,Json &worker,Json &plant) {
+    if (!plant.at("alive").get<bool>() || !plant.value("harvestRequested",false) ||
+        plant.at("growth").get<double>()<duration(plant.at("species")) ||
+        present(worker,"crateId") || present(plant,"multiplyPower") ||
+        present(plant,"multiplyHarvest") || present(plant,"harvestBonus") || present(plant,"blessing"))
+        throw std::logic_error("Invalid ordinary harvest");
+    const auto &profile=model::library(worker.at("profile").get_ref<const std::string &>());
+    const auto &crop=model::cropSpec(plant.at("species"));
+    const std::int64_t amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5);
+    const auto divisor=std::gcd(amount,5);
+    const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(5/divisor)}};
+    auto &next=game.at("nextId");
+    const auto id="crate-"+std::to_string(next.get<std::uint64_t>());
+    next=next.get<std::uint64_t>()+1;
+    game.at("crates").push_back({{"id",id},{"sourcePlantId",plant.at("id")},{"species",plant.at("species")},
+        {"x",worker.at("x")},{"z",worker.at("z")},{"value",value},{"profile",worker.at("profile")},
+        {"carrierId",worker.at("id")},{"centerId",worker.at("centerId")},{"delivered",false},{"multiplyPower",nullptr}});
+    plant["alive"]=false;
+    plant["harvestRequested"]=false;
+    plant["multiplyHarvest"]=false;
+    worker["crateId"]=id;
+    worker["status"]="carrying";
+    publishEvent(game,{{"type","CropPicked"},{"targetId",plant.at("id")},{"workerId",worker.at("id")},{"crateId",id}});
+}
+
+inline std::int64_t positiveInteger(const Json &v) {
+    const auto &s=v.get_ref<const std::string &>();
+    std::int64_t result=0;
+    const auto end=s.data()+s.size();
+    const auto parsed=std::from_chars(s.data(),end,result);
+    if (parsed.ec!=std::errc{} || parsed.ptr!=end || result<=0)
+        throw std::invalid_argument("Invalid harvest amount");
+    return result;
+}
+
+inline Json &cargo(Json &game,const Json &w) {
+    for (auto &row:game.at("crates"))
+        if (row.at("id")==w.at("crateId") && row.at("carrierId")==w.at("id") && !row.at("delivered").get<bool>()) return row;
+    throw std::logic_error("Lost cargo");
+}
+
+inline void deliver(Json &game,Json &w,Json &crate) {
+    if (w.at("crateId")!=crate.at("id") || w.at("id")!=crate.at("carrierId") ||
+        w.at("centerId")!=crate.at("centerId") || crate.at("delivered")==true)
+        throw std::logic_error("Invalid delivery");
+    const auto &id=crate.at("id").get_ref<const std::string &>();
+    const auto &value=crate.at("value");
+    const auto amount=positiveInteger(value.at("n")),units=positiveInteger(value.at("d"));
+    // Only the final posted transaction rounds up to whole coins.
+    const auto income=amount/units+(amount%units!=0);
+    post(game.at("ledger"),"deliver:"+id,income);
+    if (auto *today=dailyRecord(game)) {
+        today->at("deliveryIds").push_back(id);
+        (*today)["delivered"]=today->at("delivered").get<std::int64_t>()+income;
+        (*today)["seedBasis"]=today->at("seedBasis").get<std::int64_t>()+model::cropSpec(crate.at("species")).cost;
+    }
+    crate["multiplyIncome"]={{"n","0"},{"d","1"}};
+    crate["delivered"]=true;
+    crate["carrierId"]=nullptr;
+    w["crateId"]=nullptr;
+    w["status"]="idle";
+    w["deliveryApproach"]=nullptr;
+    w["running"]=false;
+    publishEvent(game,{{"type","CrateDelivered"},{"workerId",w.at("id")},{"targetId",id},{"species",crate.at("species")},
+                       {"multiplyIncome",crate.at("multiplyIncome")}});
+    auto &t=game.at("tutorial");
+    const bool complete=t.at("step")=="observe" || t.at("step")=="harvest";
+    if (complete && !t.value("harvestCompleted",false) && !t.value("basicSkipped",false))
+        publishEvent(game,{{"type","TutorialCompleted"},{"workerId",w.at("id")},{"targetId",id}});
+    t["harvestCompleted"]=true;
+    if (complete) t["step"]="done";
+}
+} // namespace wild::campaign::workforce

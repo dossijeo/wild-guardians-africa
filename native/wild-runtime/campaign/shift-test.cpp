@@ -1,4 +1,4 @@
-#include "cultivation.h"
+#include "harvest.h"
 #include "view.h"
 #include <iostream>
 
@@ -11,6 +11,26 @@ int main() try {
         auto &game = row.at("game");
         if (row.contains("defense")) {
             std::cout << wild::campaign::defenseView(game,wild::campaign::Permissions(game)).dump() << '\n';
+            continue;
+        }
+        if (row.contains("delivery")) {
+            auto &w=game.at("workers").front();
+            const auto before=coins(game.at("ledger"));
+            reap(game,w,game.at("plants").front());
+            auto &crate=cargo(game,w);
+            const auto value=crate.at("value");
+            if (coins(game.at("ledger"))!=before) throw std::logic_error("Payment before arrival");
+            auto other=w;
+            other["id"]="worker-999";
+            bool rejected=false;
+            try { deliver(game,other,crate); } catch (const std::logic_error &) { rejected=true; }
+            if (!rejected || coins(game.at("ledger"))!=before) throw std::logic_error("Foreign delivery");
+            deliver(game,w,crate);
+            const Json paid=game;
+            rejected=false;
+            try { deliver(game,w,crate); } catch (const std::logic_error &) { rejected=true; }
+            if (!rejected || paid!=game) throw std::logic_error("Duplicate settlement");
+            std::cout << Json{{"ledger",game.at("ledger")},{"value",value}}.dump() << '\n';
             continue;
         }
         if (row.contains("interval")) {

@@ -17,10 +17,7 @@ inline bool grow(Json &game,double seconds) {
         if (today) (*today)["opportunity"]=today->at("opportunity").get<double>()+seconds/total;
         if (schedule.empty() || schedule.front().at("status")=="due") continue;
         const double before=growth;
-        const auto spec=std::find_if(std::begin(model::crops),std::end(model::crops),
-            [&](const auto &row){return p.at("species")==row.species;});
-        if (spec==std::end(model::crops)) throw std::invalid_argument("Unknown crop species");
-        const double tolerance=spec->tolerance*(1.+p.value("toleranceBonus",0.));
+        const double tolerance=model::cropSpec(p.at("species")).tolerance*(1.+p.value("toleranceBonus",0.));
         bool newWater=false;
         for (double left=seconds;left>1e-9;) {
             double dt=left;

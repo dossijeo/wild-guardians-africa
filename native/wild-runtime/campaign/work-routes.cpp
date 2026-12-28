@@ -1,5 +1,6 @@
 #include "work-routes.h"
-#include "cultivation.h"
+#include "harvest.h"
+#include "../../../src/world/wild-engine/spatial-site.h"
 #include "placement.h"
 
 extern "C" {
@@ -40,50 +41,72 @@ bool available(const Json &game,const Json &w) {
     throw std::invalid_argument("Unknown shift");
 }
 
-struct WaterJob {
+struct FieldJob {
     Json::iterator task;
-    Json &plant;
+    Json &target;
 };
-WaterJob watering(Json &game,const Json &w) {
+FieldJob currentJob(Json &game,const Json &w) {
     auto &tasks=game.at("tasks");
     auto t=std::find_if(tasks.begin(),tasks.end(),[&](const auto &job){return job.at("id")==w.at("taskId");});
-    if (t==tasks.end() || t->at("workerId")!=w.at("id") || (t->at("kind")!="initial" && t->at("kind")!="water"))
-        throw std::logic_error("Lost watering job");
-    for (auto &p:game.at("plants"))
-        if (p.at("id")==t->at("targetId") && p.at("alive")==true && !present(p,"blessing")) return {t,p};
-    throw std::logic_error("Lost watering target");
+    if (t==tasks.end() || t->at("workerId")!=w.at("id")) throw std::logic_error("Lost field job");
+    if (t->at("kind")=="crate") {
+        for (auto &row:game.at("crates"))
+            if (row.at("id")==t->at("targetId") && !present(row,"carrierId") && !present(row,"delivered"))
+                return {t,row};
+    } else {
+        for (auto &p:game.at("plants"))
+            if (p.at("id")==t->at("targetId") && p.at("alive")==true && !present(p,"blessing")) return {t,p};
+    }
+    throw std::logic_error("Lost field target");
 }
 
-void beginWatering(Json &game,Json &w) {
-    // The intent owns the destination and checks arrival against the
-    // reserved body and current terrain before releasing its corridor.
+void beginWork(Json &game,Json &w) {
     if (nav_intent_action_active(double(key(w.at("id"))))!=1) throw std::logic_error("Incomplete service route");
-    const auto [task,plant]=watering(game,w);
+    const auto [task,target]=currentJob(game,w);
+    const auto &kind=task->at("kind");
     const auto &clips=model::library(name(w.at("profile")));
-    w["heading"]=std::atan2(plant.at("x").get<double>()-w.at("x").get<double>(),
-                            plant.at("z").get<double>()-w.at("z").get<double>());
+    const bool irrigation=kind=="initial" || kind=="water";
+    if (irrigation)
+        w["heading"]=std::atan2(target.at("x").get<double>()-w.at("x").get<double>(),
+                                target.at("z").get<double>()-w.at("z").get<double>());
     w["running"]=false;
     w["status"]="acting";
-    w["actionRemaining"]=(task->at("kind")=="initial"?model::initialSeconds:model::wateringSeconds)/clips.speed;
+    w["actionRemaining"]=(kind=="initial"?model::initialSeconds:kind=="water"?model::wateringSeconds:
+                         kind=="harvest"?model::harvestSeconds:model::pickupSeconds)/clips.speed;
 }
 
-bool water(Json &game,Json &w,double seconds) {
+bool work(Json &game,Json &w,double seconds) {
     const auto left=std::max(0.,w.at("actionRemaining").get<double>()-seconds);
     w["actionRemaining"]=left;
     if (left>1e-9) return false;
-    auto [task,plant]=watering(game,w);
-    if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost watering intent");
-    for (auto &slot:plant.at("water")) if (slot.at("status")=="due") {
-        slot["status"]="manual";
-        slot["wait"]=0;
-        plant["toleranceBonus"]=0;
-        publishEvent(game,{{"type","WaterSatisfied"},{"workerId",w.at("id")},{"targetId",plant.at("id")}});
-        break;
+    auto [task,target]=currentJob(game,w);
+    if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost field intent");
+    if (task->at("kind")=="harvest") {
+        reap(game,w,target);
+    } else if (task->at("kind")=="crate") {
+        target["carrierId"]=w.at("id");
+        target["centerId"]=w.at("centerId");
+        w["crateId"]=target.at("id");
+        w["status"]="carrying";
+    } else {
+        for (auto &slot:target.at("water")) if (slot.at("status")=="due") {
+            slot["status"]="manual";
+            slot["wait"]=0;
+            target["toleranceBonus"]=0;
+            publishEvent(game,{{"type","WaterSatisfied"},{"workerId",w.at("id")},{"targetId",target.at("id")}});
+            break;
+        }
+        w["status"]="idle";
     }
     game.at("tasks").erase(task);
     w["taskId"]=nullptr;
-    w["status"]="idle";
     return true;
+}
+
+const Json *destination(const Json &game,const Json &worker) {
+    for (const auto &s:game.at("structures"))
+        if (s.at("id")==worker.at("centerId") && s.at("kind")=="center" && s.at("status")=="intact") return &s;
+    return nullptr;
 }
 
 } // namespace
@@ -96,7 +119,7 @@ bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
-                                                 present(w,"recovering"),w.at("runRemaining"),route,blocker);
+                                                 present(w,"recovering"),present(w,"crateId"),w.at("runRemaining"),route,blocker);
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
         if (blocker) {
@@ -112,13 +135,26 @@ bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     return true;
 }
 
+void WorkRoutes::carry(Json &game,Json &w,std::uint64_t body) {
+    const auto *center=destination(game,w);
+    if (!center) return;
+    const auto &crate=cargo(game,w);
+    const Json *source=&crate;
+    if (present(crate,"sourcePlantId"))
+        for (const auto &p:game.at("plants"))
+            if (p.at("id")==crate.at("sourcePlantId")) { source=&p; break; }
+    const auto hull=terrain::centerFootprint(*center,game.at("villages").front(),game);
+    terrain::Point point;
+    if (!spatial::servicePoint(hull,{source->at("x"),source->at("z")},.6,point))
+        point=centerEntrance(game,*center);
+    if (!spatial::proposeDelivery(key(w.at("id")),point[0],point[1]) || !reserve(w,body)) return;
+    w["deliveryApproach"]={{"crateId",w.at("crateId")},{"centerId",w.at("centerId")},{"x",point[0]},{"z",point[1]}};
+}
+
 void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     const auto actor=key(w.at("id"));
-    const auto &centers=game.at("structures");
-    const auto center=std::find_if(centers.begin(),centers.end(),[&](const auto &s){
-        return s.at("id")==w.at("centerId") && s.at("status")=="intact";
-    });
-    if (center==centers.end()) return;
+    const auto *center=destination(game,w);
+    if (!center) return;
     // An idle worker may also gather by a living crop. Keep its central
     // service point open and let the spatial owner veto every destination.
     const auto tryPoint=[&](terrain::Point at,double dx,double dz) {
@@ -152,24 +188,37 @@ void WorkRoutes::assign(Json &game,const Arrivals &arrivals) {
     std::unordered_map<Key,Json*> people,jobs;
     for (auto &t:game.at("tasks")) {
         if (present(t,"workerId")) continue;
-        if (t.at("kind")!="initial" && t.at("kind")!="water") continue;
+        const bool collection=t.at("kind")=="harvest" || t.at("kind")=="crate";
+        if (!collection && t.at("kind")!="initial" && t.at("kind")!="water") continue;
         const auto id=key(t.at("id"));
         jobs.emplace(id,&t);
-        plan.irrigation(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
+        if (collection) plan.collection(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
+        else plan.irrigation(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
     }
+    std::vector<Json*> carriers;
     for (auto &w:game.at("workers")) {
-        if (!arrivals.body(name(w.at("id"))) || trips.count(name(w.at("id"))) || !available(game,w)) continue;
+        if (!arrivals.body(name(w.at("id"))) || trips.count(name(w.at("id")))) continue;
+        if (w.at("status")=="carrying") {
+            const auto actor=key(w.at("id"));
+            plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor),false);
+            carriers.push_back(&w);
+            continue;
+        }
+        if (!available(game,w)) continue;
         const auto id=key(w.at("id"));
         people.emplace(id,&w);
         plan.worker(id,key(w.at("centerId")),w.at("x"),w.at("z"),rank(id));
     }
-    if (people.empty()) return;
+    if (people.empty() && carriers.empty()) return;
     for (const auto &p:game.at("plants")) {
         plan.crop(key(p.at("id")),p.at("x"),p.at("z"),p.at("alive"),p.at("species")=="platano");
     }
+    for (const auto &row:game.at("crates"))
+        plan.crate(key(row.at("id")),row.at("x"),row.at("z"),!present(row,"carrierId") && !present(row,"delivered"));
     std::vector<spatial::WorkerPlan::Assignment> selected;
     if (!plan.commit(selected)) throw std::runtime_error("Invalid worker plan");
 
+    for (auto *w:carriers) carry(game,*w,arrivals.body(name(w->at("id"))));
     for (auto [task,actor]:selected) {
         auto &w=*people.at(actor);
         auto &t=*jobs.at(task);
@@ -216,7 +265,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
     if (grow(game,seconds)) changed();
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
-            if (water(game,w,seconds)) changed();
+            if (work(game,w,seconds)) changed();
             continue;
         }
         const auto &id=name(w.at("id"));
@@ -236,8 +285,20 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
         w["carryPhase"]=trip.carry+pose.carry;
         w["runRemaining"]=pose.remaining;
         w["running"]=pose.running;
+        if (present(w,"crateId")) {
+            auto &crate=cargo(game,w);
+            crate["x"]=pose.x; crate["z"]=pose.z;
+        }
         if (pose.arrived) {
-            if (present(w,"taskId")) beginWatering(game,w);
+            if (present(w,"crateId")) {
+                const auto &target=w.at("deliveryApproach");
+                if (!destination(game,w) || target.at("crateId")!=w.at("crateId") ||
+                    target.at("centerId")!=w.at("centerId") ||
+                    pose.x!=float(target.at("x").get<double>()) || pose.z!=float(target.at("z").get<double>()) ||
+                    nav_intent_finish(double(key(w.at("id"))))!=1)
+                    throw std::logic_error("Unconfirmed delivery");
+                deliver(game,w,cargo(game,w));
+            } else if (present(w,"taskId")) beginWork(game,w);
             else {
                 if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost arrival");
                 w["status"]="idle";

@@ -11,6 +11,8 @@ using Polygon = std::vector<Point>;
 struct Removal { std::int32_t group,gx,gz; };
 double distance(Point,Point);
 double clearance(const Polygon &,Point);
+// Approach the closest edge from outside. Reject sources inside the footprint.
+bool servicePoint(const Polygon &,Point source,double gap,Point &result);
 
 // Shared by the crop planner, construction tools and tutorial guide. Queries
 // use the resident world, never a renderer copy. A proposal does not mutate it.

@@ -98,10 +98,11 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     // action boundary must not wrap it back to the first planting pose.
     const bool fieldPlant = prepared && prepared->canReady && entity.load.field &&
                             !entity.recoveryExit && !live && clip->name == "Plant";
-    // Legacy worker banks defaulted Fall to a loop. A positive remainder
-    // below half a float step can still round to exactly the duration.
-    const bool holdFall = person && !live && !entity.sampleId && clip->name == "Fall";
-    time = clip->loop && !fieldPlant && !holdFall ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
+    // Float conversion can still round an active task to its final key.
+    // The WGA loop is for preview playback, not a second job or fall.
+    const bool holdEnd = person && !live && !entity.sampleId &&
+        (clip->name == "Fall" || clip->name == "Plant" || clip->name == "Water" || clip->name == "Harvest");
+    time = clip->loop && !fieldPlant && !holdEnd ? std::fmod(time, clip->duration) : std::min(time, clip->times.back());
     const bool landing = person && !live && !entity.sampleId && entity.recoveryExit > 0 &&
                          clip->name == "Idle" && clip->layers == 1 && clip->loop && clip->frames == 115 &&
                          clip->bones.size() == 28 && clip->times.front() == 0;

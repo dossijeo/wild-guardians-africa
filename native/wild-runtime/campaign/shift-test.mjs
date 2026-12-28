@@ -13,7 +13,8 @@ const require = createRequire(resolve(root, 'package.json'));
 const build = require('esbuild').buildSync({
   stdin:{contents:`
     export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
-    export {newGame,hire,hireAdditional} from './src/simulation/game.js';
+    export {transact} from './src/simulation/money.js';
+    export {newGame,hire,hireAdditional,prepareHarvestConsequence} from './src/simulation/game.js';
     export {PROFILES} from './src/simulation/workforce.js';
     export {BALANCE} from './src/simulation/balance.js';
     export {createPlant,advancePlant,waterPlant} from './src/simulation/crops.js';
@@ -22,7 +23,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {defenseView,newGame,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {defenseView,newGame,transact,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -81,13 +82,14 @@ for (let variant=0;variant<16;variant++) {
   assert.equal(new Set(g.workers.map(w=>w.personId)).size,g.workers.length);
 }
 const shifts = expected.length;
+const workers = require('./public/content/worker-actions.json');
 const poses = createPoseResolver({
-  workers:require('./public/content/worker-actions.json'), recoveries:WORKER_RECOVERY,
+  workers, recoveries:WORKER_RECOVERY,
   exitSeconds:RECOVERY_EXIT_SECONDS, speeds:Object.fromEntries(PROFILES.map(p=>[p.id,p.speed]))
 });
 const clips = {Idle:'idle',Walk_Skip:'walk',Run:'run',Plant:'plant',Water:'water',Harvest:'harvest',
   Carry_Crate:'carry',Alert:'alert',Fall:'fall',Worker_GetUp:'getup',Dig:'Dig'};
-for(const {id:profile} of PROFILES) {
+for(const {id:profile,speed} of PROFILES) {
   const cases = [
     {status:'idle'}, {status:'idle',idleState:{mode:'watch',elapsed:2}},
     {status:'waiting',idleState:{mode:'walk',elapsed:1},walkPhase:1.75},
@@ -101,6 +103,25 @@ for(const {id:profile} of PROFILES) {
     ...['initial','water','harvest','repair','crate'].flatMap(kind=>[.5,2.1,4.2].map(actionRemaining=>
       ({status:'acting',taskId:'task-2',actionRemaining,kind})))
   ];
+  // A fresh job can start at the same place and on the same actor as
+  // a completed one. Neither producer should need the previous frame.
+  const actions=workers[profile].actions;
+  const edge=(kind,remaining,name,time) => {
+    const row={status:'acting',taskId:'task-2',actionRemaining:remaining/speed};
+    const value=poses.worker({...row,profile},{kind},0);
+    assert.equal(value.name,name);
+    assert.ok(Math.abs(value.time-time)<1e-10,profile+' '+kind+' clock '+value.time+' expected '+time);
+    cases.push({...row,kind});
+  };
+  edge('initial',7.2,'Plant',0);
+  edge('initial',7.2-3.79999998,'Plant',actions.Plant.duration);
+  edge('initial',3.39999999,'Water',1e-8);
+  edge('initial',0,'Water',3.4);
+  for (const [kind,length,name] of [['harvest',3.6,'Harvest'],['crate',1,'Harvest'],['water',3.4,'Water']]) {
+    edge(kind,length,name,0);
+    edge(kind,1e-12,name,actions[name].duration);
+    edge(kind,0,name,actions[name].duration);
+  }
   for (const {kind,...pose} of cases) {
     const w={id:'worker-2',personId:'person-1',x:3,z:-2,heading:1,profile,...pose};
     const task={id:'task-2',kind},elapsed=17.25;
@@ -151,6 +172,20 @@ for(const spec of BALANCE.crops) for(const policy of ['dry','late','prompt']) {
     expected.push(JSON.stringify(g.plants));
   }
 }
+const beforeDelivery=expected.length;
+for(const spec of BALANCE.crops) for(const {id:profile} of PROFILES) {
+  const g=newGame({seed:321,slotId:'test'});
+  const p=createPlant('plant-2',spec.id,1,1,'structure-1');
+  p.growth=spec.growth_seconds; p.harvestRequested=true;
+  for (const slot of p.water) slot.status='manual';
+  const w={id:'worker-3',status:'acting',profile,x:1,z:1,centerId:p.centerId,taskId:'task-4',crateId:null};
+  const t={id:w.taskId,kind:'harvest',workerId:w.id,targetId:p.id,centerId:p.centerId};
+  g.workers.push(w);g.plants.push(p);g.tasks.push(t);g.nextId=5;
+  requests.push(JSON.stringify({game:g,delivery:true}));
+  const {crate}=prepareHarvestConsequence(g,w,t,p);
+  assert.ok(transact(g.ledger,'deliver:'+crate.id,crate.value));
+  expected.push(JSON.stringify({ledger:g.ledger,value:crate.value}));
+}
 const result=spawnSync(program,[],{input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024});
 if(result.error)throw result.error;
 assert.equal(result.status,0,result.stderr);
@@ -163,4 +198,4 @@ for (let i=0;i<native.length;i++) {
   for(const key of new Set([...Object.keys(a.game),...Object.keys(b.game)]))
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
-console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(native.length-beforeGrowth)+' crop intervals matched');
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforeDelivery-beforeGrowth)+' crop intervals and '+(native.length-beforeDelivery)+' deliveries matched');

@@ -134,13 +134,18 @@ inline Json *dailyRecord(Json &game) {
     return &today;
 }
 
-inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
-    auto &ledger=draft.at("ledger");
+inline void post(Json &ledger,const std::string &id,std::int64_t amount) {
     const auto balance=coins(ledger);
-    if (cost<0 || cost>balance || ledger.at("entries").contains(id) || contains(draft.at("commandIds"),id))
-        throw std::logic_error("Invalid campaign debit");
-    ledger.at("balance")={{"n",std::to_string(balance-cost)},{"d","1"}};
-    ledger.at("entries")[id]={{"n",std::to_string(-cost)},{"d","1"}};
+    if (id.empty() || ledger.at("entries").contains(id) || amount < -balance ||
+        amount > std::numeric_limits<std::int64_t>::max()-balance)
+        throw std::logic_error("Invalid campaign transaction");
+    ledger.at("balance")={{"n",std::to_string(balance+amount)},{"d","1"}};
+    ledger.at("entries")[id]={{"n",std::to_string(amount)},{"d","1"}};
+}
+
+inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
+    if (cost<0 || contains(draft.at("commandIds"),id)) throw std::logic_error("Invalid campaign debit");
+    post(draft.at("ledger"),id,-cost);
     draft.at("commandIds").push_back(id);
 }
 

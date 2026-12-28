@@ -5960,26 +5960,51 @@ extern "C++" bool wild::spatial::proposeFarmWalk(uint64_t actor,double x,double 
   worker->second.eligible=false;s.entityRevision++;return true;
 }
 
+extern "C++" bool wild::spatial::proposeDelivery(uint64_t actor,double x,double z){
+  auto& s=state();const auto worker=s.workers.find(actor);
+  if(worker==s.workers.end()||worker->second.eligible||s.activeIntents.count(actor)||s.proposalOpen)return false;
+  return workerPointRoute(double(actor),worker->second.x,worker->second.z,x,z,0,false)==1;
+}
+
 // Direct C++ users can obtain the current generation in constant time.
 // The WASM caller retains its existing batched control snapshot.
 extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
-    uint64_t actor,uint64_t body,double radius,bool recovering,double remaining,WorkerRoute& result,uint64_t& movingBlocker){
+    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& movingBlocker){
   movingBlocker=0;
   auto& s=state();
   const auto current=s.activeIntents.find(actor);
   if(current==s.activeIntents.end()||current->second.animal||current->second.requiresResources||
      current->second.state!=PlanningState::RouteActive)return Reservation::invalid;
   const auto slot=current->second.slot;
-  const int prepared=prepareActiveMotion(double(s.session),slot,current->second.generation,
-      radius,recovering?16:0,remaining,usesInlandWorkerProof());
+  const auto prepare=[&](){
+    return prepareActiveMotion(double(s.session),slot,s.activeIntents.at(actor).generation,
+        radius,(recovering?16:0)|(carrying?8:0),remaining,usesInlandWorkerProof());
+  };
+  const auto reserve=[&](){
+    s.routeSlots[slot].coordinatedWorker=true;
+    return nav_intent_route_reserve(double(s.session),slot,s.activeIntents.at(actor).generation,double(body));
+  };
+  const int prepared=prepare();
   if(prepared==-7){
     if(s.timingRejection==1)return Reservation::obstructed;
     if(s.timingRejection==2)return Reservation::unavailable;
   }
   if(prepared!=1)return Reservation::invalid;
+  int reserved=reserve();
+  if(!reserved && s.reservationResult[0]==1 && (carrying||s.activeIntents.at(actor).task)){
+    // Keep the task destination. A path around a stationary colleague is
+    // only a proposal: certify it again against terrain and timed traffic.
+    auto& route=s.routeSlots[slot];
+    auto& path=route.points;
+    const auto count=spatialBodyDetourFrom(body,route.originX,route.originZ,
+        path[path.size()-2],path.back(),-1,path.data(),int(path.size()/2));
+    if(count>0 && count<=4096){
+      const auto* points=spatial_bodies_result_ptr();
+      path.assign(points,points+size_t(count)*2);
+      if(prepare()==1)reserved=reserve();
+    }
+  }
   const auto generation=s.activeIntents.at(actor).generation;
-  s.routeSlots[slot].coordinatedWorker=true;
-  const int reserved=nav_intent_route_reserve(double(s.session),slot,generation,double(body));
   if(reserved<0)return Reservation::invalid;
   if(!reserved){
     if(s.reservationResult[0]==2)movingBlocker=uint64_t(s.reservationResult[2]);

@@ -37,11 +37,15 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     auto first=send({{"action","hire"},{"crew",{1,1,1,1}}});
     const auto &door=first.at("actors").at(0);
     send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
+    const auto funds=first.at("money").get<std::int64_t>();
+    Json picker;
+    int payment=0;
+    double carried=0,paid=0,carryTravel=0;
     double firstSecond=0,firstGrowth=0,firstTravel=0,interpolated=1e9;
     Json previous=first.at("actors"),departed=Json::object();
     bool walked=false,planted=false,watered=false;
     double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
-    for (int i=1;i<=720;++i) {
+    for (int i=1;i<=960;++i) {
         auto view=tick();
         const auto &people=view.at("actors");
         if (people.empty() || people[0][0]!=door[0] || view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
@@ -83,16 +87,77 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
             firstGrowth=i*.25;
             firstTravel=travel;
         }
-        if (firstGrowth && departed.size()==4 && (label!="0/0" || i==720)) {
+        const auto balance=view.at("money").get<std::int64_t>();
+        for (const auto &row:people) {
+            if (row.at(2)=="harvest") {
+                if (balance!=funds || !firstGrowth) throw std::runtime_error("Early harvest: "+label);
+                picker=row.at(0);
+            }
+            if (row.at(2)!="carry") continue;
+            if (row.at(0)!=picker || balance!=funds || !view.at("placed").at("plants").empty())
+                throw std::runtime_error("Wrong cargo: "+label);
+            if (!carried) {
+                carried=i*.25;
+                const auto &profile=row.at(1);
+                payment=(profile=="youngMale" || profile=="olderMale") ? 14 : 11;
+            }
+            carryTravel=std::max(carryTravel,std::hypot(row.at(3).get<double>()-at.at(0).get<double>(),
+                                                        row.at(4).get<double>()-at.at(2).get<double>()));
+        }
+        if (balance!=funds) {
+            if (!carried || carryTravel<=.25 || balance!=funds+payment)
+                throw std::runtime_error("Premature or duplicate payment: "+label);
+            if (!paid) {
+                paid=i*.25;
+                std::cout << "Paid " << label << " picked=" << carried << " received=" << paid
+                          << " carrier=" << picker << " amount=" << payment << " distance=" << carryTravel << '\n';
+            }
+        } else if (paid) throw std::runtime_error("Lost payment");
+        if (firstGrowth && departed.size()==4 && (firstGrowth>84 || (paid && i*.25>=paid+2))) {
             std::cout << "Water " << label << " seconds=" << firstGrowth << " metres=" << firstTravel
                       << " firstSecond=" << firstSecond << " separation=" << nearest << " swept=" << interpolated << " departures=" << departed.dump() << '\n';
             return;
         }
     }
     throw std::runtime_error("Incomplete shift "+label+" metres="+std::to_string(travel)+
-        " growth="+std::to_string(firstGrowth)+" departures="+departed.dump()+" poses="+previous.dump());
+        " growth="+std::to_string(firstGrowth)+" departures="+departed.dump()+" carried="+std::to_string(carried)+" poses="+previous.dump());
 }
 
+// Restore an unclaimed box on the ground. Its original value is preserved
+// even when a different person picks it up.
+static void recoverCrate(Json scene) {
+    auto &source=scene.at("plants").front();
+    source["alive"]=false;
+    auto &next=scene.at("nextId");
+    const auto id="crate-"+std::to_string(next.get<std::uint64_t>());
+    next=next.get<std::uint64_t>()+1;
+    scene.at("crates").push_back({{"id",id},{"x",source.at("x")},{"z",source.at("z")},
+        {"species",source.at("species")},{"sourcePlantId",source.at("id")},{"centerId",source.at("centerId")},
+        {"value",{{"n","66"},{"d","5"}}},{"delivered",false},{"carrierId",nullptr}});
+    NativeSession engine("engine",".");
+    auto send=[&](const Json &input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad recovery frame");
+        return Json::parse(frame.json());
+    };
+    send({{"action","start"},{"snapshot",scene.dump()}});
+    const auto first=send({{"action","hire"},{"crew",{0,1,0,0}}});
+    const auto funds=first.at("money").get<int>();
+    bool picked=false,carried=false,settled=false;
+    for (int i=0;i<240;++i) {
+        auto view=send({{"action","advance"},{"seconds",.25}});
+        const auto &pose=view.at("actors").at(0);
+        if (pose.at(1)!="youngFemale") throw std::logic_error("Unexpected crate collector");
+        picked|=pose[2]=="harvest";
+        carried|=picked && pose[2]=="carry";
+        const auto delta=view.at("money").get<int>()-funds;
+        if (delta==14 && carried && pose[2]=="idle") settled=true;
+        if (delta!=(settled?14:0)) throw std::runtime_error("Incorrect crate payment");
+    }
+    if (!settled) throw std::runtime_error("Stranded cargo");
+    std::cout << "Recovered crate once for 14 coins with a replacement collector\n";
+}
 int main(int argc,char **argv) try {
     std::set<std::string> sessions;
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
@@ -177,6 +242,7 @@ int main(int argc,char **argv) try {
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
             cases.at(1).at("command").at("action")!="extra")
             throw std::runtime_error("Incomplete reference replay");
+        recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {
             test::SessionProbe session({{"action","start"},{"snapshot",row.at("snapshot").dump()}});
             test::verifyHire(session.send(row.at("command")),row.at("reply"));

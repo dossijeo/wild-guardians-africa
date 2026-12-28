@@ -1,11 +1,17 @@
 // Host C++ access to the planner. Game code never needs a row width, field
 // offset, change sequence, or a borrowed pointer to the spatial registry.
 namespace wild::spatial {
-void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tieBreak){
-  rows.push_back({1,1,double(id),double(center),x,z,1,0,0,tieBreak});
+void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tieBreak,bool available){
+  rows.push_back({1,1,double(id),double(center),x,z,available?1.:0.,0,0,tieBreak});
 }
 void WorkerPlan::crop(uint64_t id,double x,double z,bool active,bool large){
   rows.push_back({1,2,double(id),large?2.:1.,x,z,active?1.:0.});
+}
+void WorkerPlan::crate(uint64_t id,double x,double z,bool available){
+  rows.push_back({1,2,double(id),0,x,z,available?1.:0.,0,0,1});
+}
+void WorkerPlan::collection(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
+  rows.push_back({1,3,double(id),double(center),0,0,0,double(target),order,tieBreak});
 }
 void WorkerPlan::irrigation(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
   rows.push_back({1,3,double(id),double(center),1,0,0,double(target),order,tieBreak});

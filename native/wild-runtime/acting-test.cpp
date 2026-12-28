@@ -2959,6 +2959,23 @@ static void idleLoop(const fs::path &path) {
     {
         WorldActor fall;
         fall.model=path.stem().string();
+        for (auto action : {"plant", "water", "harvest"}) {
+            WorldActor worker;
+            worker.model=fall.model;
+            worker.clip=action;
+            worker.load.field=true;
+            const auto *clip=wild::actors::actorClip(data,worker.model,worker.clip);
+            check(clip && clip->frames>1,"Missing worker field action");
+            const auto stride=4*(clip->bones.size()+clip->attachments.size());
+            wild::actors::Sample pose{};
+            worker.time=clip->duration;
+            check(wild::actors::sample(data,worker,pose) &&
+                  pose.lowerB==clip->baseFloat4+(clip->frames-1)*stride && pose.fraction==1.f,
+                  "Field task wrapped to its first pose");
+            worker.time=0;
+            check(wild::actors::sample(data,worker,pose) &&
+                  pose.lowerA==clip->baseFloat4 && pose.fraction==0,"Field task lost its start");
+        }
         fall.clip="fall";
         auto *clip=wild::actors::actorClip(data,fall.model,fall.clip);
         check(clip && clip->frames>1 && clip->bones.size()==28,"Missing worker Fall");

@@ -15,6 +15,7 @@ class WorkRoutes {
     bool dirty=true;
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
     bool reserve(Json &worker,std::uint64_t body);
+    void carry(Json &game,Json &worker,std::uint64_t body);
     void approach(const Json &game,Json &worker,std::uint64_t body);
     void assign(Json &game,const Arrivals &arrivals);
   public:

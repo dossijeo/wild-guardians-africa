@@ -5,7 +5,7 @@ double distance(Point a,Point b) { return std::hypot(a[0]-b[0],a[1]-b[1]); }
 
 // Check dynamic polygon buffers and permanent hulls with the same edge test.
 template<bool Measure,class Vertex>
-static double polygonDistance(size_t count,Vertex vertex,Point v) {
+static double polygonDistance(size_t count,Vertex vertex,Point v,Point *nearest=nullptr) {
     bool found=false;
     double best=std::numeric_limits<double>::infinity();
     for (size_t i=0,j=count-1;i<count;j=i++) {
@@ -15,7 +15,11 @@ static double polygonDistance(size_t count,Vertex vertex,Point v) {
         if constexpr (Measure) {
             const double x=b[0]-a[0], z=b[1]-a[1], length=x*x+z*z;
             const double t=length ? std::clamp(((v[0]-a[0])*x+(v[1]-a[1])*z)/length,0.,1.) : 0.;
-            best=std::min(best,std::hypot(v[0]-a[0]-t*x,v[1]-a[1]-t*z));
+            const double d=std::hypot(v[0]-a[0]-t*x,v[1]-a[1]-t*z);
+            if (d<best) {
+                best=d;
+                if (nearest) *nearest={a[0]+t*x,a[1]+t*z};
+            }
         }
     }
     return found ? 0. : best;
@@ -27,6 +31,15 @@ static bool inside(const Polygon &p,Point v) {
 
 double clearance(const Polygon &p,Point v) {
     return polygonDistance<true>(p.size(),[&](size_t i){return p[i];},v);
+}
+
+bool servicePoint(const Polygon &p,Point source,double gap,Point &result) {
+    if (p.size()<3 || !std::isfinite(gap) || gap<0) return false;
+    Point edge{};
+    const auto d=polygonDistance<true>(p.size(),[&](size_t i){return p[i];},source,&edge);
+    if (!std::isfinite(d) || d<1e-9) return false;
+    result={edge[0]+(source[0]-edge[0])*gap/d,edge[1]+(source[1]-edge[1])*gap/d};
+    return true;
 }
 
 static bool overlaps(const Polygon &left,const Polygon &right) {

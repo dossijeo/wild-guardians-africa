@@ -3,11 +3,16 @@
 
 namespace wild::campaign::workforce::model {
 inline constexpr double plantingSeconds=3.8, wateringSeconds=3.4;
-inline constexpr double initialSeconds=7.2;
+inline constexpr double initialSeconds=7.2, harvestSeconds=3.6, pickupSeconds=1.;
 enum Action : unsigned { idle, walk, run, plant, water, harvest, carry, alert, fall, getUp, dig, count };
 struct Clip { double duration; bool loop; };
-struct WorkerClips { const char *profile; double speed; Clip clips[count]; };
+struct WorkerClips { const char *profile; double speed; bool bonus; Clip clips[count]; };
 #include "hiring-data.inc"
+
+inline const Crop &cropSpec(const Json &species) {
+    for (const auto &row:crops) if (species==row.species) return row;
+    throw std::invalid_argument("Unknown crop species");
+}
 
 inline const WorkerClips &library(const std::string &profile) {
     for (auto &row : workers) if (row.profile == profile) return row;
@@ -62,7 +67,7 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
         } else {
             action = kind == "water" ? water : kind == "harvest" || kind == "crate" ? harvest :
                      kind == "repair" ? dig : idle;
-            const double seconds = kind == "crate" ? 1. : action == water ? wateringSeconds : action == harvest ? 3.6 :
+            const double seconds = kind == "crate" ? pickupSeconds : action == water ? wateringSeconds : action == harvest ? harvestSeconds :
                                    action == dig ? 3.8 : data.clips[idle].duration;
             time = std::max(0.,seconds - left) * data.clips[action].duration / seconds;
         }
@@ -80,7 +85,10 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
         time = action == carry ? w.value("carryPhase",0.) : elapsed;
     }
     const auto &clip = data.clips[action];
-    time = clip.loop ? std::fmod(time,clip.duration) : std::min(time,clip.duration);
+    // A field action completes once per task. The next task supplies its own clock.
+    const bool field = (action == plant || action == water || action == harvest) &&
+                       w.at("actionRemaining").get<double>() >= 0;
+    time = clip.loop && !field ? std::fmod(time,clip.duration) : std::min(time,clip.duration);
     const auto &person = (present(w,"personId") ? w.at("personId") : w.at("id")).get_ref<const std::string &>();
     double yaw = (down || recovering) && present(w,"downHeading") ? w.at("downHeading").get<double>() :
                  w.value("heading",0.);

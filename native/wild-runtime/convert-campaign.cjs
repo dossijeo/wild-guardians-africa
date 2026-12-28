@@ -35,17 +35,17 @@ if (process.argv[4]) {
   assert.ok(prices.length && prices.every(n=>Number.isSafeInteger(n)&&n>0));
   const spellSeconds = ['shield','growth','multiply','attack'].map(id=>api.exports.BALANCE.spells.find(v=>v.id===id).duration_seconds);
   assert.ok(spellSeconds.every(n=>Number.isFinite(n)&&n>=0));
-  const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters,derived_tolerance_seconds})=>{
-    assert.ok(typeof id==='string' && [plant_cost,total_waters].every(n=>Number.isSafeInteger(n)&&n>0));
+  const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters,derived_tolerance_seconds,base_harvest_value})=>{
+    assert.ok(typeof id==='string' && [plant_cost,total_waters,base_harvest_value].every(n=>Number.isSafeInteger(n)&&n>0));
     assert.ok(Number.isFinite(derived_tolerance_seconds) && derived_tolerance_seconds>=0);
-    return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+','+derived_tolerance_seconds+'}';
+    return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+','+derived_tolerance_seconds+','+base_harvest_value+'}';
   });
   const rows = [
     'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
     'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',
     'inline constexpr double firstCenterRadius = '+api.exports.FIRST_CENTER_RADIUS+';',
     'inline constexpr int cropHealth = '+api.exports.BALANCE.raids.crop_hit_points+';',
-    'struct Crop { const char *species; int cost, waters; double tolerance; };',
+    'struct Crop { const char *species; int cost, waters; double tolerance; int value; };',
     'inline constexpr Crop crops[] = {' + goods.join(', ') + '};',
     'inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
     'inline constexpr double spellSeconds[] = {' + spellSeconds.join(', ') + '};',
@@ -54,14 +54,14 @@ if (process.argv[4]) {
     'inline constexpr double workerRadius = ' + api.exports.WORKER_SPATIAL_PROFILE.radius + ';',
     'inline constexpr double exitSeconds = ' + RECOVERY_EXIT_SECONDS + ';',
     'inline constexpr WorkerClips workers[] = {'];
-  for (const {id,speed} of PROFILES) {
+  for (const {id,speed,male} of PROFILES) {
     assert.match(id,/^[a-zA-Z]+$/);
     const clips = names.map(name=>{
       const spec = name==='Worker_GetUp' ? WORKER_RECOVERY[id] : workers[id].actions[name];
       assert.ok(Number.isFinite(spec.duration) && spec.duration>0);
       return '{' + spec.duration + ', ' + (name!=='Worker_GetUp' && !!spec.loop) + '}';
     });
-    rows.push('    {"'+id+'", '+speed+', {'+clips.join(', ')+'}},');
+    rows.push('    {"'+id+'", '+speed+', '+Boolean(male)+', {'+clips.join(', ')+'}},');
   }
   const {BASIC_MESSAGES: steps,TUTORIAL_MESSAGES: messages,translate} = api.exports;
   const english = {};
