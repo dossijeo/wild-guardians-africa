@@ -112,9 +112,9 @@ static void checkSunPlanContract() {
     geometry::ShadowRegion pending{};
     prepareSun(true, sun, meshes, groups, pages, pending);
     check(pending.empty() && meshes[0].previousCasters.size() == 1 && meshes[1].footprints.size() == 1);
-    check(meshes[0].sunRanges.size() == 1 && meshes[0].sunRanges[0].first == 0 &&
-          meshes[0].sunRanges[0].count == 3);
-    check(meshes[2].previousCasters.empty() && meshes[2].sunRanges.empty());
+    check(meshes[0].shadow.size() == 1 && meshes[0].shadow[0].first == 0 &&
+          meshes[0].shadow[0].count == 3);
+    check(meshes[2].previousCasters.empty() && meshes[2].shadow.empty());
     prepareSun(false, sun, meshes, groups, pages, pending);
     check(pending.empty());
     const auto old = groups[0][0];

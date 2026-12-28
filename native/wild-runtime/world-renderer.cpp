@@ -2471,8 +2471,7 @@ void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Bat
     uint64_t source = 0, actual = 0;
     for (size_t i = 0; i < meshes.size(); ++i)
         source += uint64_t(groups[i].size()) * meshes[i].icount;
-    for (const auto &batch : draw) {
-        const auto &m = meshes[batch.mesh];
+    wild::render::geometry_plan::drawCasters(meshes, draw, [&](const Mesh &m, const Batch &batch) {
         auto *pages = stream.indices(batch.mesh);
         SDL_GPUBufferBinding vb[] = {{vertices, m.voffset},
                                      {instances, batch.first * Uint32(sizeof(Instance))}};
@@ -2481,11 +2480,10 @@ void WorldRenderer::Impl::drawSun(SDL_GPURenderPass *pass, const std::vector<Bat
         SDL_BindGPUVertexBuffers(pass, 0, vb, 2);
         SDL_BindGPUIndexBuffer(pass, &ib, indexSize(m.vcount));
         SDL_BindGPUFragmentSamplers(pass, 0, &tex, 1);
-        for (const auto &r : m.sunRanges) {
-            SDL_DrawGPUIndexedPrimitives(pass, r.count, batch.count, r.first, 0, 0);
-            actual += uint64_t(batch.count) * r.count;
-        }
-    }
+    }, [&](const auto &r, const Batch &batch) {
+        SDL_DrawGPUIndexedPrimitives(pass, r.count, batch.count, r.first, 0, 0);
+        actual += uint64_t(batch.count) * r.count;
+    });
     stream.shadowWork(actual/3, source/3);
 }
 
@@ -2496,8 +2494,10 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
         sunDirty = false;
         return true;
     }
-    std::vector<Instance> all;
-    std::vector<Batch> draw;
+    // The light pass finishes recording before the camera rebuilds both
+    // arrays. Reuse their capacity and keep the initial async upload separate.
+    auto &all = visibleInstances;
+    auto &draw = batches;
     wild::render::geometry_plan::casters(meshes, groups, plan, all, draw);
     if (!all.empty()) {
         void *mapped = SDL_MapGPUTransferBuffer(gpu, instanceTransfer, true);

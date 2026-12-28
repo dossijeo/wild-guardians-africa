@@ -110,7 +110,7 @@ struct Mesh : ShadowCasters {
     bool shadowCutChanged(uint32_t available) const {
         return std::min(shadowPages, available) != std::min(shadowPages, cutPages);
     }
-    std::vector<wild::geometry::Range> sunRanges;
+    std::vector<wild::geometry::Range> shadow;
 };
 
 // The page provider owns transfers and
@@ -136,7 +136,7 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
             if (m.cutPages != count || resized) {
                 records.clear();
                 geometry.materialize(count, records, [](wild::geometry::Range){});
-                shadowRanges(records, tolerance, m.sunRanges);
+                shadowRanges(records, tolerance, m.shadow);
                 m.cutPages = count;
             }
             return detailChanged;
@@ -144,14 +144,54 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
     }
 }
 
-inline void casters(const std::vector<Mesh> &meshes, const Groups &groups,
-                    const ShadowPass &pass,
-                    std::vector<Instance> &all, std::vector<Batch> &draw) {
-    for (size_t i = 0; i < groups.size(); ++i) {
-        if (!staticCaster(meshes[i].name)) continue;
-        const auto range = meshes[i].append(groups[i].size(), pass, all,
-            [&](size_t j) -> const Instance & { return groups[i][j]; });
+// Each upload starts a new list. A paged scene copies transforms while
+// a resident page references its persistent transform buffer by row ID.
+// Both emit only the non-empty meshes, in material order for this page.
+struct CasterGroup {
+    const ShadowCasters &bounds;
+    size_t count;
+};
+
+template<class Row, class Group, class Read>
+void shadowBatches(size_t size, const ShadowPass &pass, std::vector<Row> &rows,
+                   std::vector<Batch> &draw, Group group, Read read) {
+    rows.clear();
+    draw.clear();
+    if (pass.empty()) return;
+    for (size_t i = 0; i < size; ++i) {
+        const auto g = group(i);
+        if (!g.count) continue;
+        const auto range = g.bounds.append(g.count, pass, rows,
+            [&](size_t j) -> decltype(auto) { return read(i, j); });
         if (range.count) draw.push_back({i, range.first, range.count});
+    }
+}
+
+inline void casters(const std::vector<Mesh> &meshes, const Groups &groups,
+                    const ShadowPass &pass, std::vector<Instance> &rows, std::vector<Batch> &draw) {
+    shadowBatches(groups.size(), pass, rows, draw, [&](size_t i) {
+        return CasterGroup{meshes[i], staticCaster(meshes[i].name) ? groups[i].size() : 0};
+    }, [&](size_t i, size_t j) -> const Instance & { return groups[i][j]; });
+}
+
+template<class Draw>
+void residentCasters(const std::vector<Draw> &meshes, const ShadowPass &pass,
+                     std::vector<uint32_t> &ids, std::vector<Batch> &draw) {
+    shadowBatches(meshes.size(), pass, ids, draw, [&](size_t i) {
+        const auto &m = meshes[i];
+        return CasterGroup{m.casters, m.castsSun ? m.count : 0u};
+    }, [&](size_t i, size_t j) { return meshes[i].first + uint32_t(j); });
+}
+
+// Bind once per selected mesh, then submit every range of its current cut.
+// The backend can apply the base instance at binding or at draw time.
+template<class Draw, class Bind, class Submit>
+void drawCasters(const std::vector<Draw> &meshes, const std::vector<Batch> &draw,
+                 Bind bind, Submit submit) {
+    for (const auto &batch : draw) {
+        const auto &mesh = meshes[batch.mesh];
+        bind(mesh, batch);
+        for (const auto &range : mesh.shadow) submit(range, batch);
     }
 }
 
@@ -301,7 +341,6 @@ bool residentDraws(std::vector<Draw> &draws, std::vector<geometry::SelectionBatc
 struct PlacedDraw : FixedDraw {
     bool castsSun = true;
     ShadowCasters casters;
-    geometry::Range sunRows{};
     std::vector<geometry::Meshlet> shadowRecords;
 };
 

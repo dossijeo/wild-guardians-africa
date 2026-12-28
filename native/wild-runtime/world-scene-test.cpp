@@ -217,9 +217,9 @@ void shadowPlan() {
                 check(draw.shadow.empty() && jobs.empty() && !mesh.shadowPages, "no remaining caster");
                 return;
             }
-            check(draw.shadow.size() == 1 && mesh.sunRanges.size() == 1 &&
-                  draw.shadow[0].first == first && mesh.sunRanges[0].first == first &&
-                  draw.shadow[0].count == mesh.sunRanges[0].count, "same shadow cut");
+            check(draw.shadow.size() == 1 && mesh.shadow.size() == 1 &&
+                  draw.shadow[0].first == first && mesh.shadow[0].first == first &&
+                  draw.shadow[0].count == mesh.shadow[0].count, "same shadow cut");
         };
         bool changed;
         check(preparePlacement(projection, rows, std::array<unsigned,1>{2}, draws, resident, changed, jobs),
@@ -227,7 +227,7 @@ void shadowPlan() {
         compare(3, false, false);
         pages.available = 1;
         prepareSun(false, matrix, meshes, groups, pages, paged);
-        check(paged.overlaps(small) && paged.overlaps(large) && mesh.sunRanges.at(0).first == 0 &&
+        check(paged.overlaps(small) && paged.overlaps(large) && mesh.shadow.at(0).first == 0 &&
               mesh.shadowPages == 2, "fall back to the available root");
         pages.available = 2;
         paged = {};
@@ -326,6 +326,47 @@ void shadowPlan() {
         casters({tree,crop}, groups, plan, instances, batches);
         check(instances.size() == 1 && batches.size() == 1 && batches[0].mesh == 0,
               "only static casters in both sun passes");
+    }
+    // Damage can select a non-contiguous subset in a page whose first row
+    // is not zero. Reusing the upload for another page must retire old draws.
+    tree.shadow = {{3, 6}, {17, 3}};
+    Mesh stone;
+    stone.name = "prop:1";
+    stone.shadow = {{23, 9}};
+    stone.footprints = {{1,1,7,7}, {11,11,15,15}, {8,8,11,11}};
+    groups.push_back({{12,0,0,1,0,1,1,0}, {13,0,0,1,0,1,1,0}, {14,0,0,1,0,1,1,0}});
+    groups[0][0].x = 10;
+    std::vector<Mesh> meshes{tree, crop, stone};
+    std::vector<PlacedDraw> page(3);
+    for (size_t i = 0; i < page.size(); ++i) {
+        page[i].casters.footprints = meshes[i].footprints;
+        page[i].count = uint32_t(groups[i].size());
+        page[i].first = uint32_t(10 + i);
+        page[i].castsSun = i != 1;
+        page[i].shadow = meshes[i].shadow;
+    }
+    std::vector<Batch> batches;
+    std::vector<Instance> instances;
+    std::vector<uint32_t> ids;
+    const auto commands = [&](const auto &source) {
+        std::vector<size_t> trace;
+        drawCasters(source, batches,
+            [&](const auto &, const Batch &b) { trace.insert(trace.end(), {b.mesh, b.first, b.count}); },
+            [&](const auto &r, const Batch &) { trace.insert(trace.end(), {r.first, r.count}); });
+        return trace;
+    };
+    for (const auto &plan : {all, local, empty}) {
+        casters(meshes, groups, plan, instances, batches);
+        const auto expected = commands(meshes);
+        residentCasters(page, plan, ids, batches);
+        check(expected == commands(page) && instances.size() == ids.size(), "shadow command parity");
+        for (size_t i = 0; i < ids.size(); ++i)
+            check(instances[i].x == ids[i], "shadow instance parity");
+        if (plan.empty()) check(ids.empty() && batches.empty(), "retire previous page");
+        else if (plan.clear) check(ids == std::vector<uint32_t>{10,12,13,14}, "full page shadow IDs");
+        else check(ids == std::vector<uint32_t>{10,12,14} &&
+                   expected == std::vector<size_t>{0,0,1, 3,6, 17,3, 2,1,2, 23,9},
+                   "partial shadow cut, material bindings and base instances");
     }
 }
 void composition() {
