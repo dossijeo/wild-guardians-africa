@@ -246,11 +246,12 @@ void WorkRoutes::interrupt(Json &w) {
     }
 }
 
-void WorkRoutes::releaseJobs(Json &game,const std::string &id) {
+void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget) {
     // Release only jobs for the replaced object. All unrelated cargo and service
     // reservations keep their owner and their confirmed progress.
     auto &tasks=game.at("tasks");
     spatial::WorkerPlan plan;
+    if (removeTarget) plan.removeTarget(key(id));
     for (const auto &t:tasks) {
         if (t.at("targetId")!=id) continue;
         plan.removeTask(key(t.at("id")));
@@ -288,6 +289,23 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id) {
     tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
 }
 
+void WorkRoutes::releaseCrop(Json &game,Json &p,bool removed) {
+    const auto &id=name(p.at("id"));
+    releaseJobs(game,id,removed);
+    auto &spells=game.at("spells");
+    auto onPlant=[&](const Json &s){return present(s,"targetPlantId") && s.at("targetPlantId")==id;};
+    for (const auto &s:spells) if (onPlant(s))
+        publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",s.at("id")},{"kind",s.at("kind")},
+            {"targetPlantId",id},{"growthSecondsAdded",s.value("growthSecondsAdded",0.)},
+            {"remainingSeconds",std::max(0.,s.at("remaining").get<double>())}});
+    spells.erase(std::remove_if(spells.begin(),spells.end(),onPlant),spells.end());
+    p["harvestRequested"]=false;
+    p["multiplyHarvest"]=false;
+    p.erase("multiplyPower");
+    p.erase("microLoss");
+    plotsChanged();
+}
+
 bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &command) {
     if (id.empty() || !blessingReady(game,Permissions(game)) || contains(game.at("commandIds"),command) ||
         game.at("ledger").at("entries").contains(command)) return false;
@@ -313,23 +331,12 @@ bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &comma
     const char *kind=plant?"plant":"wall";
     Json source={{"id",id},{"kind",kind},{"x",p.at("x")},{"z",p.at("z")}};
     if (plant) {
-        releaseJobs(game,id);
-        auto &spells=game.at("spells");
-        auto onPlant=[&](const Json &s){return present(s,"targetPlantId") && s.at("targetPlantId")==id;};
-        for (const auto &s:spells) if (onPlant(s))
-            publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",s.at("id")},{"kind",s.at("kind")},
-                {"targetPlantId",id},{"growthSecondsAdded",s.value("growthSecondsAdded",0.)},
-                {"remainingSeconds",std::max(0.,s.at("remaining").get<double>())}});
-        spells.erase(std::remove_if(spells.begin(),spells.end(),onPlant),spells.end());
+        releaseCrop(game,p,false);
         const double wound=p.value("attackHits",0.)/p.value("attackHitPoints",2.);
         p["attackHits"]=wound*model::blessing.plantHitPoints;
         p["attackHitPoints"]=model::blessing.plantHitPoints;
-        p["harvestRequested"]=false;
-        p["multiplyHarvest"]=false;
-        p.erase("multiplyPower");
         source["species"]=p.at("species");
         source["growth"]=p.at("growth");
-        changed();
     }
     p["blessing"]={{"version",1},{"ordinal",ordinal},{"day",game.at("day")},{"at",game.at("elapsed")}};
     a["total"]=ordinal;

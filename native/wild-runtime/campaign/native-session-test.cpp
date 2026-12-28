@@ -1,3 +1,5 @@
+#include "micro-test.h"
+#include "crop-impact-test.h"
 #include "session-probe.h"
 #include "../simulation-time.h"
 #include "shield-test.h"
@@ -349,7 +351,7 @@ static void resumeWork(const std::string &scene,const Json &options,const std::f
 static void encounterClock(Json scene, bool atEntry=false) {
     scene.update(Json{{"time",420.},{"elapsed",420.},{"initialPreparation",false},{"hiringPaidDay",1},
         {"dayPlan",nullptr},{"pauses",Json::array()},
-        {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
+        {"nightPlan",{{"introductory",true},{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
                       {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}}}});
     if (atEntry) scene["time"]=scene["elapsed"]=420.0312499;
     test::SessionProbe session({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}},5);
@@ -686,7 +688,7 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
     scene["pauses"]=Json::array();
     scene["time"]=scene["elapsed"]=322.875;
     const auto incoming=Json::array({Json{{"species",species},{"hits",4}}});
-    scene["nightPlan"]={{"at",323.},{"group",Json::array({species})},{"done",false},{"actors",incoming}};
+    scene["nightPlan"]={{"at",323.},{"introductory",true},{"group",Json::array({species})},{"done",false},{"actors",incoming}};
     const auto initial=replay.start(scene);
     auto hp=[](const Json &v) {return v.at("placed").at("structures").front().at("hp").get<double>();};
     const auto full=hp(initial);
@@ -1191,7 +1193,7 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
                 if (std::abs(at-alarm)>1e-8 || actors.size()!=5) throw std::runtime_error("Workers postponed attack");
                 initialBeast=beast;
             } else if (actors.size()>1 && (beast.at("x")!=initialBeast.at("x") || beast.at("z")!=initialBeast.at("z"))) moved=true;
-            if (at>birth && !moved && at>birth+.5) throw std::runtime_error("Raid stalled behind workers");
+            if (at>birth && !moved && at>birth+.5) throw std::runtime_error("Raid stalled behind workers at "+std::to_string(alarm));
             for (size_t i=0;i+1<actors.size();++i) {
                 const auto &worker=actors[i];
                 if (!worker.is_array() || (worker[2]!="run" && worker[2]!="idle"))
@@ -1292,7 +1294,7 @@ static void mixedWave(Json scene) {
     const auto group=Json::array({"warthog","hyena","buffalo","lion","rhino"});
     Json incoming=Json::array();
     for (const auto &species:group) incoming.push_back({{"species",species},{"hits",1}});
-    scene.at("nightPlan")={{"at",323.},{"group",group},{"done",false},{"pressureVersion",1},
+    scene.at("nightPlan")={{"at",323.},{"group",group},{"introductory",true},{"done",false},{"pressureVersion",1},
         {"pressureFacts",Json::object()},{"actors",incoming},{"waves",Json::array({incoming,Json::array({incoming.front()})})}};
     NativeSession engine("engine",".");
     auto send=[&](const Json &input) {
@@ -1429,6 +1431,27 @@ int main(int argc,char **argv) try {
         }
         return 0;
     }
+    if (argc==3 && std::string(argv[2])=="--micro") {
+        std::ifstream input(argv[1]);
+        test::microControl<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
+    if (argc==3 && std::string(argv[2])=="--centers") {
+        std::ifstream input(argv[1]);
+        test::alternateCenter<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
+    if (argc==3 && std::string(argv[2])=="--crop") {
+        std::ifstream input(argv[1]);
+        test::cropAttack<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
+    if (argc==3 && std::string(argv[2])=="--removal") {
+        std::ifstream input(argv[1]);
+        const auto row=Json::parse(input).at(0);
+        test::wallControl<FarmReplay>(row.at("snapshot"),row.at("command"));
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
@@ -1546,7 +1569,10 @@ int main(int argc,char **argv) try {
     }
     // Replay checkpoints captured by the V8 oracle on a different architecture.
     // The target only needs a data file, never a JS runtime or a user profile.
-    if (argc==2) {
+    const bool exportControls=argc==4 && std::string(argv[2])=="--export-controls";
+    if (argc==2 || exportControls) {
+        Json controls;
+        auto *out=exportControls?&controls:nullptr;
         std::ifstream input(argv[1]);
         const auto cases = Json::parse(input);
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
@@ -1558,6 +1584,9 @@ int main(int argc,char **argv) try {
         restoredEncounter(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"),true);
+        test::alternateCenter<FarmReplay>(cases.front().at("snapshot"),out);
+        test::cropAttack<FarmReplay>(cases.front().at("snapshot"),out);
+        test::microControl<FarmReplay>(cases.front().at("snapshot"),out);
         ending(cases.front().at("snapshot"));
         test::expansionControl<FarmReplay>(cases.front().at("snapshot"));
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
@@ -1565,12 +1594,17 @@ int main(int argc,char **argv) try {
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
         test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
-        test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
+        if (exportControls) {
+            const auto dir=std::filesystem::u8path(argv[3]);
+            std::filesystem::create_directories(dir);
+            for (const char *name:{"ticket","crop","centers","wall"}) exportSave(dir,name,controls.at(name));
+        }
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {
             test::SessionProbe session({{"action","start"},{"snapshot",row.at("snapshot").dump()}});

@@ -40,6 +40,7 @@ class WorkerPlan {
     void worker(std::uint64_t id,std::uint64_t center,double x,double z,double tieBreak,bool available=true);
     void removeWorker(std::uint64_t id);
     void removeTask(std::uint64_t id);
+    void removeTarget(std::uint64_t id);
     bool apply();
     void crop(std::uint64_t id,double x,double z,bool active,bool large);
     void crate(std::uint64_t id,double x,double z,bool available);

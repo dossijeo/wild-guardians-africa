@@ -8,6 +8,87 @@ module.exports = async function verifyNative(page, dir) {
   if (process.env.WILD_HUD_PNG)
     await page.exposeFunction('captureNativeFarm', () =>
       page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG}).then(() => true));
+  const controls = process.env.WILD_CAMPAIGN_CONTROLS;
+  if (controls) {
+    const load=name=>fs.readFileSync(path.join(controls,name+'.json'),'utf8');
+    const summary=await page.evaluate(async ({ticket,wall,crop,centers})=>{
+      const {campaignChannel}=await import('./campaign-channel.mjs');
+      const results={};
+      async function open(snapshot,run) {
+        const channel=campaignChannel({initialTerrain:false});
+        const send=async order=>(await channel.send(order)).state;
+        try {
+          const first=await send({action:'start',snapshot});
+          if(first.note) throw Error('Rejected Windows save: '+first.note);
+          return await run(send,first);
+        } finally { await channel.send({action:'close'}); }
+      }
+      const claim={action:'microSettle',ticket:JSON.parse(ticket).wildMicro.ticket.id,outcome:'completed'};
+      const confirm={action:'microSchedule',speed:1,frequency:'adaptive',economy:true,losses:true,
+        moving:false,blocked:false,visible:[JSON.parse(ticket).wildMicro.ticket.targetId]};
+      const paid=await open(ticket,async(send,first)=>{
+        if(first.microevent?.id!==claim.ticket || first.microevent.remainingMicros!==6000000)
+          throw Error('Missing restored ticket');
+        await send(confirm);
+        const award=await send(claim);
+        if(award.note || award.money!==first.money+1) throw Error('Invalid ticket credit');
+        results.award=award.money-first.money;
+        return (await send({action:'save'})).save;
+      });
+      await open(paid,async(send,first)=>{
+        await send(confirm);
+        const repeat=await send(claim);
+        if(repeat.note!=='rejected'||repeat.money!==first.money) throw Error('Duplicate ticket');
+      });
+      const piece=JSON.parse(wall).structures.at(-1);
+      const remove={action:'removeWall',targetId:piece.id};
+      const cleared=await open(wall,async(send,first)=>{
+        const sale=await send(remove);
+        if(sale.note || sale.money!==first.money+10) throw Error('Incorrect bramble refund');
+        results.refund=sale.money-first.money;
+        return (await send({action:'save'})).save;
+      });
+      await open(cleared,async(send,first)=>{
+        const repeat=await send(remove);
+        const after=JSON.parse((await send({action:'save'})).save);
+        if(repeat.note!=='rejected'||repeat.money!==first.money || after.structures.some(s=>s.id===piece.id)
+           || after.awakenings.destroyed!==1) throw Error('Removed wall returned or credited twice');
+      });
+      for(const [name,source] of Object.entries({crop,centers})) {
+        const base=JSON.parse(source);
+        const next=base.structures.at(-1);
+        const done=await open(source,async(send,first)=>{
+          const restored=JSON.parse((await send({action:'save'})).save);
+          if(name==='centers' && (restored.wildEncounter.focus!==next.id || next.hp!==600 ||
+              restored.plants[0].centerId!==next.id)) throw Error('Stale center after import');
+          if(name==='crop' && (restored.raid.animals[0].targetId!==base.plants[0].id || !restored.plants[0].alive))
+            throw Error('Crop strike lost at import');
+          for(let id=1;id<=320;id++) {
+            const frame=await send({action:'advance',requestId:id,seconds:.25});
+            if(frame.money!==first.money) throw Error('Settlement changed during raid');
+            if(frame.raid) continue;
+            const saved=(await send({action:'save'})).save;
+            if(!JSON.parse(saved).raid) return saved;
+          }
+          throw Error('Stalled raid: '+name);
+        });
+        await open(done,async(send)=>{
+          const after=JSON.parse((await send({action:'save'})).save);
+          if(name==='crop') {
+            if(after.plants[0].alive!==false || after.awakenings.current.losses!==1 || after.crates.length)
+              throw Error('Crop loss not settled once');
+            results.losses=after.awakenings.current.losses;
+          } else {
+            if(after.structures[0].status!=='ruined' || after.structures.at(-1).hp!==580 ||
+               after.plants[0].centerId!==next.id) throw Error('Wrong second target or damage');
+            results.hp=after.structures.at(-1).hp;
+          }
+        });
+      }
+      return results;
+    },{ticket:load('ticket'),wall:load('wall'),crop:load('crop'),centers:load('centers')});
+    console.log('Native controls',summary);
+  }
   const expansion = process.env.WILD_EXPANSION_SAVES;
   if (expansion) {
     const load = suffix => fs.readFileSync(path.join(expansion, 'expansion-'+suffix+'.json'), 'utf8');

@@ -1,5 +1,6 @@
 #pragma once
 #include "cultivation.h"
+#include "micro-economy.h"
 #include <numeric>
 
 namespace wild::campaign::workforce {
@@ -18,7 +19,7 @@ inline void reap(Json &game,Json &worker,Json &plant,Fertility &index) {
     const auto &sources=index.neighbors(plant);
     const auto percent=std::lround(100.*Fertility::bonus(sources.size(),model::blessing.harvest));
     const auto passive=std::int64_t(crop.value)*percent/100;
-    const auto amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus))+500*passive;
+    const auto amount=micro::picked(game,plant,std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus))+500*passive);
     const auto divisor=std::gcd(amount,500);
     const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(500/divisor)}};
     auto &next=game.at("nextId");
@@ -79,6 +80,7 @@ inline void deliver(Json &game,Json &w,Json &crate) {
     if (bonus>std::numeric_limits<std::int64_t>::max()-base) throw std::invalid_argument("Invalid harvest total");
     const auto income=base+bonus;
     post(game.at("ledger"),"deliver:"+id,income);
+    micro::income(game,income);
     if (auto *today=dailyRecord(game)) {
         today->at("deliveryIds").push_back(id);
         (*today)["delivered"]=today->at("delivered").get<std::int64_t>()+income;

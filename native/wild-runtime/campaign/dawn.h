@@ -1,5 +1,6 @@
 #pragma once
 #include "shift.h"
+#include "micro-economy.h"
 #include "view.h"
 #include <cmath>
 #include <limits>
@@ -186,6 +187,7 @@ inline void closeNight(Json &game) {
     game["completedNights"]=game.at("completedNights").get<int>()+1;
     game["time"]=0.;
     game["day"]=day;
+    micro::dawn(game);
     workforce::dailyRecord(game);
     retire(game);
     game.at("tutorial")["shownToday"]={{"day",day},{"ids",Json::array()}};

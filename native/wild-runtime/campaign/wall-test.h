@@ -1,5 +1,6 @@
 #pragma once
 #include "wall-passage.h"
+#include "wall-defense.h"
 
 namespace wild::campaign::test {
 // Locate the actual spawn, then buy a perpendicular defense across the
@@ -148,7 +149,7 @@ nlohmann::json encloseCrop(Replay &run,const nlohmann::json &before,int material
 
 // Build in the real generated farm, then restore the layout on a new
 // spatial owner. All purchases go through the public controller contract.
-template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json &order) {
+template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json &order,nlohmann::json *out=nullptr) {
     using Json=nlohmann::json;
     const auto &plant=game.at("plants").front();
     const double x=plant.at("x"),z=plant.at("z");
@@ -215,6 +216,58 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
     }
     if (!reachable) throw std::runtime_error("Accessible crop rejected near wall");
 
+    // Integer attack damage with 25% or 10% protection can leave amounts
+    // spaced by 1/20 HP. Check the full economic grid for walls and gates.
+    int refundsChecked=0;
+    for (const auto &m:workforce::model::wallMaterials) for (int hp:{m.hp,m.gateHp}) {
+        Json row={{"kind","wall"},{"status","intact"},{"maxHp",hp},{"cost",m.price}};
+        for (int n=0;n<=hp*20;++n) {
+            row["hp"]=n/20.;
+            if (walls::refund(row)!=(n*m.price+20*hp-1)/(20*hp)) throw std::runtime_error("Refund rounding");
+            ++refundsChecked;
+        }
+        row["status"]="collapsing";
+        if (walls::refund(row)!=0) throw std::runtime_error("Refund on collapse");
+    }
+    std::cout<<"Refund grid: "<<refundsChecked<<" amounts"<<std::endl;
+    auto remove=[&](const Json &wall,int expected,bool blessed=false) {
+        const Json command={{"action","removeWall"},{"targetId",wall.at("id")}};
+        const auto start=run.events.size();
+        const Json frame=run.send(command);
+        if (frame.at("note")!="" || frame.at("money")!=expected) throw std::runtime_error("Wrong wall refund");
+        const auto span=walls::physicalSpan(wall);
+        const bool gate=wall.value("gate",false);
+        const auto depth=gate?walls::materialOf(wall.at("material")).gateScale:1.;
+        if (spatial::solidBarrierAt(span.at[0],span.at[1],span.width*.5,.22*depth,-span.angle,gate))
+            throw std::runtime_error("Removed defense still blocks path");
+        if (run.send(command).at("note")!="rejected") throw std::runtime_error("Repeated removal");
+        const Json removed=run.save();
+        for (auto &row:removed.at("structures")) if (row.at("id")==wall.at("id"))
+            throw std::runtime_error("Defense still present");
+        for (auto &task:removed.at("tasks")) if (task.at("targetId")==wall.at("id"))
+            throw std::runtime_error("Repair still scheduled");
+        int refunds=0,losses=0;
+        for (auto i=start;i<run.events.size();++i) {
+            const auto &event=run.events.at(i);
+            if (event.at("type")=="WallRemoved") ++refunds;
+            if (event.at("type")=="BlessingRemoved") ++losses;
+        }
+        if (refunds!=1 || losses!=int(blessed) || (blessed && removed.at("awakenings").at("destroyed")!=1))
+            throw std::runtime_error("Removal effects duplicated or missing");
+        return removed;
+    };
+    auto magic=built;
+    magic["awakenings"]["progress"]=100;
+    run.start(magic);
+    if (run.send({{"action","removeWall"},{"targetId",built.at("structures").front().at("id")}}).at("note")!="rejected")
+        throw std::runtime_error("Center removed as wall");
+    const auto &piece=magic.at("structures").back();
+    if (run.send({{"action","bless"},{"targetId",piece.at("id")}}).at("note")!="")
+        throw std::runtime_error("Blessing unavailable before removal");
+    if (out) (*out)["wall"]=run.save();
+    const auto released=remove(piece,left+spec.price,true);
+    if (run.start(released).at("money")!=left+spec.price || run.send(request).at("note")!="")
+        throw std::runtime_error("Released plot unavailable after save");
     for (bool ruin:{false,true}) {
         auto scenario=built;
         auto &target=scenario.at("structures").back();
@@ -240,6 +293,20 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
         const Json accepted=run.save();
         const auto task=accepted.at("tasks").back().at("id");
         const auto payment="repair:"+task.get<std::string>();
+        auto cancelService=[&](const Json &resume) {
+            const auto expected=left+(ruin?0:6);
+            const Json after=remove(target,expected);
+            for (const auto &w:after.at("workers")) if (w.at("taskId")==task)
+                throw std::runtime_error("Repair retained by worker");
+            for (int reload=0;reload<2;++reload) {
+                if (reload) run.start(after);
+                run.send({{"action","advance"},{"seconds",8.}});
+                const Json continued=run.save();
+                if (continued.at("ledger").at("entries").contains(payment) || run.repairCues!=cues)
+                    throw std::runtime_error("Cancelled repair paid");
+            }
+            run.start(resume);
+        };
         bool walking=false,working=false,done=false;
         for (int i=1;i<=480;++i) {
             const Json frame=run.send({{"action","advance"},{"seconds",.25},{"requestId",i}});
@@ -256,9 +323,10 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
             }
             if (frame.at("money")!=left || run.repairCues!=cues) throw std::runtime_error("Early repair charge");
             for (const auto &w:state.at("workers")) if (w.at("taskId")==task) {
-                if (!walking && w.at("status")=="walking") { walking=true; run.start(state); }
+                if (!walking && w.at("status")=="walking") { walking=true; cancelService(state); }
                 if (!working && w.at("status")=="acting") {
                     working=true;
+                    cancelService(state);
                     if (!ruin) {
                         auto alarm=state;
                         const double due=state.at("elapsed").get<double>()+.0625;
@@ -306,6 +374,39 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
         if (door.at("maxHp")!=type.gateHp || door.at("hp")!=type.gateHp) throw std::runtime_error("Door health");
         bool enclosed=false;
         const walls::Passage opening(door);
+        const auto from=opening.point(0,-.8),to=opening.point(0,.8);
+        if (spatial::lineOfEffect(from,to,0))
+            throw std::runtime_error("Worker portal leaked animal damage");
+        if (material==0) {
+            auto alert=layout;
+            alert["dayPlan"]={{"at",2.5},{"done",false},{"group",Json::array({"warthog"})},
+                {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}};
+            run.start(alert);
+            bool arrived=false,retired=false;
+            for (int n=0;n<240;++n) {
+                run.send({{"action","advance"},{"seconds",.25}});
+                const Json now=run.save();
+                if (now.at("plants").front().at("alive")!=true) throw std::runtime_error("Crop lost behind gate");
+                if (workforce::present(now,"raid")) {
+                    if (now.at("raid").at("animals").front().at("targetId")==plant.at("id"))
+                        throw std::runtime_error("Enclosed crop reserved");
+                    arrived=true;
+                } else if (arrived) { retired=true; break; }
+            }
+            if (!retired) throw std::runtime_error("Enclosed raid stalled");
+        }
+        auto partial=layout;
+        for (auto &row:partial.at("structures")) if (row.at("id")==door.at("id"))
+            row["hp"]=type.gateHp*.5+.125;
+        run.start(partial);
+        auto openedLayout=remove(door,int(workforce::coins(layout.at("ledger")))+type.price/2+1);
+        run.start(openedLayout);
+        const Json reopened=run.save();
+        for (const auto &s:reopened.at("structures")) if (s.value("gate",false))
+            throw std::runtime_error("Removed gate regenerated");
+        if (!spatial::lineOfEffect(from,to,.1) ||
+            spatial::lineOfEffect(from,to,std::min(2.,opening.span.width*.5+.15)))
+            throw std::runtime_error("Incorrect clearance after gate removal "+std::to_string(opening.span.width));
         const auto &span=opening.span;
         const double c=std::cos(span.angle),s=std::sin(span.angle);
         auto local=[&](const Json &w) {

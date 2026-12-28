@@ -3,6 +3,7 @@
 #include "dawn.h"
 #include "repair.h"
 #include "manual-harvest.h"
+#include "microevents.h"
 #include "farm-power.h"
 #include "shield.h"
 #include "../simulation-time.h"
@@ -48,6 +49,7 @@ struct NativeSession::State {
     workforce::Arrivals arrivals;
     workforce::WorkRoutes routes;
     raids::Wave wave;
+    micro::Director director;
     std::uint64_t nextBody = 1, sequence = 0;
 
     void start(const Json &input) {
@@ -65,6 +67,7 @@ struct NativeSession::State {
         workforce::power::checkCheckpoint(snapshot);
         shield::checkCheckpoint(snapshot);
         workforce::checkBlessings(snapshot);
+        micro::checkCheckpoint(snapshot);
         if (snapshot.contains("wildSession")) {
             if (!nativeSlot(snapshot))
                 throw std::invalid_argument("Unknown native campaign checkpoint");
@@ -184,7 +187,9 @@ struct NativeSession::State {
         if (sequence && action!="save") game["_commandEvents"]=nullptr;
         if (action == "start") start(input);
         else if (!sequence) throw std::logic_error("Campaign not started");
-        else if (action=="continuePostgame") {
+        else if (action=="microSchedule" || action=="microSettle" || action=="microDisable") {
+            if (!director.command(game,input)) note="rejected";
+        } else if (action=="continuePostgame") {
             if (!dawn::continuePostgame(game)) note="unavailable";
             else routes.changed();
         } else if (action=="cinematicStart" || action=="cinematicFinish") {
@@ -257,6 +262,7 @@ struct NativeSession::State {
             const bool inRaid=workforce::present(game,"raid");
             if (game.at("pauses").empty() && !workforce::present(game,"result")) {
                 consumed=advance(requested);
+                director.advance(game,consumed);
             }
             if (input.contains("requestId")) {
                 auto &ack=extra["advanceAck"];
@@ -289,6 +295,10 @@ struct NativeSession::State {
                 }
                 extra["save"]=copy.dump();
             }
+        } else if (action=="removeWall") {
+            if (!input.contains("targetId") || !input.at("targetId").is_string() ||
+                !placement.removeWall(routes,game,input.at("targetId"),identity+"-"+std::to_string(sequence+1))) note="rejected";
+            else routes.plotsChanged();
         } else if (action=="wall") {
             if (!placement.buildWall(routes,game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
             else routes.plotsChanged();
@@ -319,7 +329,12 @@ struct NativeSession::State {
         }
         auto actors=arrivals.visibleRows(game);
         wave.project(game,actors);
+        director.reconcile(game,note.empty() && action!="start" && action!="save" && action!="advance" &&
+            action!="tutorialUpdate" && action!="tutorialGuide" && action!="previewVillage" &&
+            action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
+        if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket"))
+            reply["microevent"]=game.at("wildMicro").at("ticket");
         reply.update(extra);
         reply["note"] = note;
         reply["nativeAnimals"] = 1;

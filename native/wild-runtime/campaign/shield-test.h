@@ -20,7 +20,7 @@ template<class Replay> void shieldControl(nlohmann::json scene) {
     scene["pauses"]=Json::array();
     scene["time"]=scene["elapsed"]=322.875;
     const auto incoming=Json::array({Json{{"species","warthog"},{"hits",2}}});
-    scene["nightPlan"]={{"at",323.},{"group",Json::array({"warthog"})},{"done",false},{"actors",incoming}};
+    scene["nightPlan"]={{"at",323.},{"introductory",true},{"group",Json::array({"warthog"})},{"done",false},{"actors",incoming}};
     const auto &center=scene.at("structures").front();
     const double x=center.at("x"),z=center.at("z");
     auto cast=[](double x,double z){ return Json{{"action","shield"},{"x",x},{"z",z}}; };

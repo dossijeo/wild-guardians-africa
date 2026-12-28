@@ -31,7 +31,7 @@ template<class Replay> void combatChecks(nlohmann::json scene,const nlohmann::js
         } else {
             setup["pauses"]=Json::array();
             setup["time"]=setup["elapsed"]=322.875;
-            setup["nightPlan"]={{"at",323.},{"done",false},{"group",Json::array({"warthog"})},
+            setup["nightPlan"]={{"at",323.},{"introductory",true},{"done",false},{"group",Json::array({"warthog"})},
                 {"actors",Json::array({Json{{"species","warthog"},{"hits",2}}})}};
         }
         if (mode==6) {

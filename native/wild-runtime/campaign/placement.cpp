@@ -4,6 +4,7 @@
 #include "identity.h"
 #include "view.h"
 #include "wall-passage.h"
+#include "wall-defense.h"
 #include "work-routes.h"
 #include "../../../src/world/wild-engine/spatial-barrier-draft.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
@@ -295,6 +296,31 @@ bool rebuildWall(const Json &game,const Json &target) {
     return barriers.connects(location(v.contains("entry")?v.at("entry"):v),servicePoints(game),{}) && barriers.commit(handles);
 }
 
+bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::string &id,const std::string &command) {
+    if (!Permissions(game).work() || id.empty() || workforce::contains(game.at("commandIds"),command) ||
+        game.at("ledger").at("entries").contains(command)) return false;
+    const auto &structures=game.at("structures");
+    auto it=std::find_if(structures.begin(),structures.end(),[&](const Json &s){return s.at("id")==id;});
+    if (it==structures.end() || it->at("kind")!="wall") return false;
+    const auto solid=walls::solidGoal(*it);
+    const auto refund=walls::refund(*it);
+    Json draft=game;
+    auto &buildings=draft.at("structures");
+    auto row=buildings.begin()+(it-structures.begin());
+    workforce::post(draft.at("ledger"),command,refund);
+    draft.at("commandIds").push_back(command);
+    workforce::loseBlessing(draft,*row,true);
+    workforce::publishEvent(draft,{{"type","WallRemoved"},{"targetId",id},{"refund",refund},
+        {"presentation",{{"x",row->at("x")},{"z",row->at("z")}}}});
+    buildings.erase(row);
+    // Opening the graph does not require gate placement or replanning the farm.
+    // The barrier owner removes both posts and the leaf in one mutation.
+    if (solid.barrier && !spatial::removeDefense(solid.barrier)) return false;
+    routes.releaseJobs(draft,id,true);
+    game.swap(draft);
+    return true;
+}
+
 bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &input,const std::string &command) {
     if (!Permissions(game).work() || !input.contains("material") || !input.at("material").is_number_integer() ||
         input.at("material")<0 || input.at("material")>=std::size(model::wallMaterials) ||
@@ -380,7 +406,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     std::vector<int> handles;
     if (!barriers.commit(handles)) return false;
     commitProps(draft,remove);
-    for (const auto &id:replaced) routes.releaseJobs(draft,id);
+    for (const auto &id:replaced) routes.releaseJobs(draft,id,true);
     game.swap(draft);
     return true;
 }

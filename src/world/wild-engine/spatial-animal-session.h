@@ -19,17 +19,19 @@ struct AnimalStart {
     double x,z,yaw,phase,exitX,exitZ;
     SolidGoal wall{};
     double centerX=0,centerZ=0;
+    std::uint64_t crop=0;
 };
 struct AnimalPose {
     double x,z,yaw,phase,until;
-    bool running,arrived;
+    bool running,arrived,pending=false;
 };
 struct StructureGoal {
     std::uint64_t id;
     double x,z,yaw,radius,hp,maxHp;
     bool failing=false;
 };
-void beginAnimalRoutes(std::uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals);
+void beginAnimalRoutes(std::uint64_t event,const StructureGoal &goal,std::vector<AnimalStart> &animals,bool crops=false);
+bool approachCrop(AnimalStart &animal,double yaw,std::uint64_t center,const std::vector<AnimalStart> &peers);
 void restoreAnimalBodies(std::uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals);
 AnimalPose animalPose(std::uint64_t actor);
 void advanceAnimals(double at,std::uint64_t ruinedCenter=0);

@@ -17,6 +17,8 @@ bool overlaps(const Polygon &,const Polygon &);
 double clearance(const Polygon &,Point);
 // Shorten an already clear segment to its first contact with a closed disc.
 bool stopAtDisc(Point from,Point center,double radius,Point &end);
+// Short physical rays ignore pass permissions of the selected navigation profile.
+bool lineOfEffect(Point from,Point to,double radius);
 // Approach the closest edge from outside. Reject sources inside the footprint.
 bool servicePoint(const Polygon &,Point source,double gap,Point &result);
 

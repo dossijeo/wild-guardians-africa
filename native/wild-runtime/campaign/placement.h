@@ -18,6 +18,7 @@ class Placement {
     void restoreDefenses(const nlohmann::json &game);
     void prepareMotion(const nlohmann::json &game);
     nlohmann::json guide(const nlohmann::json &game,const std::string &tool);
+    bool removeWall(workforce::WorkRoutes &routes,nlohmann::json &game,const std::string &target,const std::string &command);
     bool buildWall(workforce::WorkRoutes &routes,nlohmann::json &game,const nlohmann::json &input,const std::string &command);
     bool place(nlohmann::json &game,const nlohmann::json &input,const std::string &command);
 };

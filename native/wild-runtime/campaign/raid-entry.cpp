@@ -1,5 +1,6 @@
 #include "raid-entry.h"
 #include "entity-state.h"
+#include "crop-impact.h"
 #include "work-routes.h"
 #include "view.h"
 #include "farm-power.h"
@@ -149,23 +150,30 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     if (plan.is_null() || plan.at("done")==true || simtime::ticks(plan.at("at"))>simtime::ticks(game.at("time"))) return false;
     const auto &group=plan.at("group");
     if (!group.is_array() || group.empty() || group.size()>recipe::activeWaveLimit) return false;
-    const auto *center=activeCenter(game);
-    if (!center) return false;
-    const auto hull=terrain::centerFootprint(*center,game.at("villages").front(),game);
+    if (plan.contains("actors")) for (const auto &actor:plan.at("actors")) checkStrikeProfile(actor);
+    const Json *center=nullptr;
     Draws random{game.at("rng").get<std::uint32_t>()};
     Formation formation;
     const auto side=random.index(4);
-    for (int attempt=0;attempt<8;++attempt) {
-        Formation trial;
-        trial.barrier=shield::active(game);
-        for (const auto &s:game.at("structures")) if (walls::standing(s))
-            trial.defenses.push_back({walls::physicalSpan(s),&s});
-        for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
-            trial.civilians.push_back({w.at("x"),w.at("z")});
-        if (!trial.select(group,*center,hull,side,nextBody,attempt*.7853981633974483)) continue;
-        formation.sites.swap(trial.sites);
-        formation.bodies.swap(trial.bodies);
-        break;
+    // The alarm is due now. Exhaust bearings on each operational center
+    // before giving up, retaining a single draw for the whole formation.
+    for (const auto &candidate:game.at("structures")) {
+        if (candidate.at("kind")!="center" || candidate.at("status")!="intact") continue;
+        const auto hull=terrain::centerFootprint(candidate,game.at("villages").front(),game);
+        for (int attempt=0;attempt<8;++attempt) {
+            Formation trial;
+            trial.barrier=shield::active(game);
+            for (const auto &s:game.at("structures")) if (walls::standing(s))
+                trial.defenses.push_back({walls::physicalSpan(s),&s});
+            for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
+                trial.civilians.push_back({w.at("x"),w.at("z")});
+            if (!trial.select(group,candidate,hull,side,nextBody,attempt*.7853981633974483)) continue;
+            center=&candidate;
+            formation.sites.swap(trial.sites);
+            formation.bodies.swap(trial.bodies);
+            break;
+        }
+        if (center) break;
     }
     if (spatial_select_nav_profile_index(1)<=0) throw std::runtime_error("Worker profile unavailable after raid selection");
     if (formation.sites.empty()) return false;
@@ -245,6 +253,12 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
 namespace {
 std::uint64_t number(const Json &id) { return numericId(id.get_ref<const std::string &>()); }
 
+Json &waveCenter(Json &game,std::uint64_t focus) {
+    for (auto &row:game.at("structures"))
+        if (row.at("kind")=="center" && number(row.at("id"))==focus) return row;
+    throw std::invalid_argument("Lost wave center");
+}
+
 void beginHit(Json &game,Json &animal,std::uint64_t actor) {
     Draws random{game.at("rng").get<std::uint32_t>()};
     const double roll=random.next();
@@ -315,10 +329,27 @@ void damageStructure(Json &game,const Json &animal,Json &target) {
              {"hp",target.at("hp")},{"maxHp",target.at("maxHp")},{"criticalThreshold",threshold*2},{"firstHitThisRaid",first}}}});
 }
 
-void hitStructure(Json &game,Json &animal,Json &target,std::uint64_t actor) {
+bool registerCrops(const Json &game) {
+    spatial::WorkerPlan plan;
+    bool any=false;
+    for (const auto &p:game.at("plants")) {
+        const auto id=number(p.at("id"));
+        if (p.at("alive")==true) {
+            cropLife(p);
+            plan.crop(id,p.at("x"),p.at("z"),true,p.at("species")=="platano");
+            any=true;
+        } else plan.removeTarget(id);
+    }
+    if (!plan.apply()) throw std::runtime_error("Crop registration failed");
+    return any && cropsExposed(game.at("raid"));
+}
+
+void hitTarget(Json &game,Json &animal,Json &target,const spatial::AnimalStart &site,workforce::WorkRoutes *routes) {
+    const auto actor=site.actor;
     if (animal.at("hitApplied")==true || animal.at("hitsRemaining")<=0 || animal.at("targetId")!=target.at("id"))
         throw std::logic_error("Invalid animal hit");
     spatial::finishAnimalStrike(actor,number(animal.at("attackId")));
+    if (site.crop) spatial::interruptAnimal(site,false);
     animal["hitApplied"]=true;
     animal["hitsRemaining"]=animal.at("hitsRemaining").get<int>()-1;
     animal["status"]="walking";
@@ -333,8 +364,16 @@ void hitStructure(Json &game,Json &animal,Json &target,std::uint64_t actor) {
     Json barrier;
     if (spell && (edge || shield::distance(*spell,target.at("x"),target.at("z"))<=spell->at("radius").get<double>())) {
         for (auto k:{"id","x","z","radius"}) barrier[k]=spell->at(k);
+    } else if (site.crop) {
+        if (!routes) throw std::logic_error("Missing field owner");
+        if (!hitCrops(game,*routes,animal,target)) {
+            workforce::publishEvent(game,{{"type","AnimalLogicalMiss"},{"attackId",animal.at("attackId")},
+                {"targetId",target.at("id")},{"species",animal.at("species")},{"reason","crop-blocked"}});
+            return;
+        }
     } else damageStructure(game,animal,target);
     Json source;
+    if (site.crop) source={{"kind","plant"},{"species",target.at("species")}};
     for (auto k:{"kind","x","z","yaw","culture","gate","material","baseScaleX"})
         if (target.contains(k)) source[k]=target.at(k);
     workforce::publishEvent(game,{{"type","AnimalLogicalHit"},{"attackId",animal.at("attackId")},
@@ -348,14 +387,12 @@ void hitStructure(Json &game,Json &animal,Json &target,std::uint64_t actor) {
 void Wave::begin(Json &game,const Json &center,std::optional<Flight> flight) {
     if (moving) return;
     auto &animals=game.at("raid").at("animals");
-    if (const auto *spell=shield::active(game)) {
-        auto clipped=starts;
-        for (size_t i=0;i<starts.size();++i) clipped[i]=approach(starts[i],animals[first+i],spell);
-        spatial::beginAnimalRoutes(event,centerGoal(center),clipped);
-    } else spatial::beginAnimalRoutes(event,centerGoal(center),starts);
+    // Clip only the chosen approach. A remote shield does not remove
+    // unrelated fields from the candidate set.
+    spatial::beginAnimalRoutes(event,centerGoal(center),starts,flight && registerCrops(game));
     for (size_t i=0;i<starts.size();++i) {
         const auto id=starts[i].wall.id;
-        animals[first+i].at("targetId")=id?Json("structure-"+std::to_string(id)):center.at("id");
+        animals[first+i].at("targetId")=starts[i].crop?Json("plant-"+std::to_string(starts[i].crop)):id?Json("structure-"+std::to_string(id)):center.at("id");
     }
     moving=true;
     if (flight) flight->routes.flightStep(game,flight->arrivals,0,true);
@@ -369,7 +406,10 @@ Json Wave::orders() const {
         const auto &a=starts[i];
         if (!bodies[i]) { items.push_back(nullptr); continue; }
         Json goal={{"actor","animal-"+std::to_string(a.actor)},{"site",position({a.centerX,a.centerZ})}};
-        if (a.wall.id) {
+        if (a.crop) {
+            goal["crop"]="plant-"+std::to_string(a.crop);
+            goal["contact"]=position({a.x,a.z});
+        } else if (a.wall.id) {
             goal["obstacle"]="structure-"+std::to_string(a.wall.id);
             goal["contact"]=position({a.x,a.z});
         }
@@ -404,7 +444,7 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
     starts.resize(items.size());
     bodies.resize(items.size());
     std::vector<spatial::AnimalStart> live;
-    std::set<std::uint64_t> ids;
+    std::set<std::uint64_t> ids,claimedCrops;
     const auto now=simtime::ticks(game.at("elapsed"));
     for (size_t i=0;i<items.size();++i) {
         const auto &a=animals[first+i],&order=items[i];
@@ -412,6 +452,7 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
             if (!order.is_null() || !moving) invalid();
             continue;
         }
+        checkStrikeProfile(a);
         const auto &spec=definition(a.at("species"));
         const auto id=number(a.at("id"));
         const auto &status=a.at("status");
@@ -426,7 +467,18 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
         auto &start=starts[i];
         start={id,nextBody,spec.context,site.at("x"),site.at("z"),a.at("heading"),a.at("motionPhase"),
                exit.at("x"),exit.at("z"),{},site.at("x"),site.at("z")};
-        if (order.contains("obstacle")) {
+        if (order.contains("crop")) {
+            if (order.contains("obstacle") || !moving || !cropsExposed(raid) ||
+                (!a.contains("magicStunUntil") && order.at("crop")!=a.at("targetId"))) invalid();
+            start.crop=number(order.at("crop"));
+            if (!claimedCrops.insert(start.crop).second) invalid();
+            start.x=order.at("contact").at("x");
+            start.z=order.at("contact").at("z");
+            const auto &plants=game.at("plants");
+            auto p=std::find_if(plants.begin(),plants.end(),[&](const auto &v){return v.at("id")==order.at("crop");});
+            if (p==plants.end() || p->at("alive")!=true ||
+                !(std::hypot(start.x-p->at("x").get<double>(),start.z-p->at("z").get<double>())<=spec.body+.65)) invalid();
+        } else if (order.contains("obstacle")) {
             const auto &row=structure(order.at("obstacle"));
             if (row.at("kind")!="wall") invalid();
             start.wall=walls::solidGoal(row);
@@ -435,7 +487,7 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
         }
         if (a.contains("waitingForBreach") && !start.wall.id) invalid();
         if (status=="attacking" && (a.at("hitApplied")!=false || hits==0 ||
-            a.at("targetId")!=(start.wall.id?order.at("obstacle"):center.at("id")))) invalid();
+            a.at("targetId")!=(start.crop?order.at("crop"):start.wall.id?order.at("obstacle"):center.at("id")))) invalid();
         if (spatial_build_nav_profile(spec.context,float(spec.body),0)<=0 ||
             !spatialAdmitAnimal(nextBody,a.at("x"),a.at("z"),spec.body)) invalid();
         bodies[i]=nextBody++;
@@ -443,6 +495,7 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
     }
     if (spatial_select_nav_profile_index(1)<=0) invalid();
     if (!moving) return;
+    registerCrops(game);
     spatial::restoreAnimalBodies(event,centerGoal(center),live);
     // A footprint can outlive its final attacker.
     for (const auto &s:game.at("structures")) if (s.at("status")=="collapsing" && s.at("kind")=="wall") {
@@ -466,6 +519,9 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
         } else if (!leave) goal=approach(site,a,shield::active(game));
         spatial::resumeAnimal(goal,a.at("heading"),leave?0:focus);
         if (!strike) continue;
+        const auto checkPose=spatial::animalPose(site.actor);
+        if (!checkPose.arrived) throw std::invalid_argument("Strike without contact: "+std::to_string(site.actor)+
+            " pending="+std::to_string(checkPose.pending)+" at="+std::to_string(checkPose.until));
         const auto left=simtime::ticks(a.at("attackRemaining"));
         int clip=0;
         while (clip<4 && a.at("animation")!=recipe::strikes[clip]) ++clip;
@@ -493,7 +549,7 @@ bool Wave::attack(Json &game,const Json &input,const std::string &command,Flight
         if (!std::isfinite(ground)) return false;
         const double y=ground+species.body,impact=simtime::after(now,recipe::magicImpact);
         const Json point={{"x",x},{"y",y},{"z",z}};
-        const auto &center=*activeCenter(game);
+        const auto &center=waveCenter(game,focus);
         const auto eye=attackOrigin(game,center,input,x,ground,z,a.at("radius"));
         const double length=std::hypot(x-eye.x,y-eye.y,z-eye.z);
         const Json origin={{"x",eye.x},{"y",eye.y},{"z",eye.z}};
@@ -504,7 +560,10 @@ bool Wave::attack(Json &game,const Json &input,const std::string &command,Flight
         // A body waiting for rubble to clear already owns a stationary
         // reservation. A concurrent spell must not interrupt it twice.
         if (!a.contains("waitingForBreach")) spatial::interruptAnimal(starts[i],health==0);
-        if (!health) a.erase("waitingForBreach");
+        if (!health) {
+            a.erase("waitingForBreach");
+            starts[i].crop=0;
+        }
         const Json hit={{"at",now},{"impactAt",impact},{"point",point},{"direction",direction},
                         {"intensity",1},{"ground",ground},{"health",health},{"origin",origin}};
         a.update(Json{{"magicHealth",health},{"magicImpact",hit},{"status",health==0?"retreating":"waiting"},
@@ -532,13 +591,9 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
     if (bodies.empty() && !enter(game,game.at("raid").at("daytime"),nextBody))
         throw std::invalid_argument("Unresolved wave entry");
     auto &animals=game.at("raid").at("animals");
-    Json *target=nullptr;
-    for (auto &s:game.at("structures")) if (s.at("kind")=="center" && number(s.at("id"))==focus) {
-        target=&s;
-        break;
-    }
-    if (!target || animals.size()!=first+starts.size()) throw std::invalid_argument("Unresolved animal targets");
-    auto &center=*target;
+    if (animals.size()!=first+starts.size()) throw std::invalid_argument("Unresolved animal targets");
+    auto &center=waveCenter(game,focus);
+    begin(game,center,flight);
     std::vector<Json*> destinations(starts.size(),&center);
     std::vector<std::pair<Json*,spatial::SolidGoal>> defenses;
     auto bind=[&](size_t i,const spatial::SolidGoal &wall,bool afterBreach) {
@@ -554,14 +609,34 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             defenses.emplace_back(&*found,wall);
         }
     };
-    for (size_t i=0;i<starts.size();++i) bind(i,starts[i].wall,false);
+    auto bindCrop=[&](size_t i) {
+        auto &plants=game.at("plants");
+        auto p=std::find_if(plants.begin(),plants.end(),[&](const auto &v){return number(v.at("id"))==starts[i].crop;});
+        if (p==plants.end()) throw std::logic_error("Lost crop destination");
+        destinations[i]=&*p;
+    };
+    for (size_t i=0;i<starts.size();++i) {
+        if (starts[i].crop) bindCrop(i);
+        else bind(i,starts[i].wall,false);
+    }
+    auto viable=[&](size_t i) {
+        return starts[i].crop?destinations[i]->at("alive")==true:destinations[i]->at("status")=="intact";
+    };
     // The old strike owns no part of the next approach. Expose a new
     // defense only on a fresh sweep after the rubble has cleared.
-    auto advanceThroughBreach=[&](size_t i,const Json &a) {
+    auto advanceThroughBreach=[&](size_t i,const Json &a,bool retarget=false) {
         auto next=starts[i];
         const Point from{a.at("x"),a.at("z")};
         Point end{next.centerX,next.centerZ};
         const double radius=a.at("radius");
+        if (retarget) {
+            // The first service point was approached from the spawn. The
+            // crop may have brought the body around the opposite corner.
+            const auto hull=terrain::centerFootprint(center,game.at("villages").front(),game);
+            if (!spatial::servicePoint(hull,from,radius+.5,end)) return false;
+            next.centerX=end[0];
+            next.centerZ=end[1];
+        }
         std::vector<walls::Defense> remaining;
         for (const auto &row:game.at("structures")) if (walls::standing(row))
             remaining.push_back({walls::physicalSpan(row),&row});
@@ -587,8 +662,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
     struct Transition { Json *row; lifetime::Durability life; spatial::SolidGoal solid; };
     std::vector<Transition> pending;
     for (auto &row:game.at("structures")) if (row.at("status")=="collapsing")
-        pending.push_back({&row,lifetime::read(row),&row==target?spatial::SolidGoal{}:walls::solidGoal(row)});
-    begin(game,center,flight);
+        pending.push_back({&row,lifetime::read(row),&row==&center?spatial::SolidGoal{}:walls::solidGoal(row)});
     auto retire=[&](Json &a,const char *reason) {
         a["targetId"]=nullptr;
         a["status"]="retreating";
@@ -609,6 +683,8 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
     Tick current=from;
     while (current<end) {
         Tick at=std::min(end,current+100'000);
+        const auto dayTime=ticks(game.at("time"));
+        if (dayTime<600*second) at=std::min(at,current+(600*second-dayTime));
         bool protectedStep=false;
         if (const auto *spell=shield::active(game)) {
             protectedStep=true;
@@ -658,15 +734,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             if (solid.id) spatial::retireSolid(solid);
             workforce::publishEvent(game,{{"type","StructureRuined"},{"targetId",row->at("id")},
                 {"structureKind",row->at("kind")},{"presentation",{{"x",row->at("x")},{"z",row->at("z")}}}});
-            if (workforce::present(*row,"blessing")) {
-                auto &a=game.at("awakenings");
-                a["destroyed"]=a.value("destroyed",0)+1;
-                Json source={{"id",row->at("id")},{"kind",row->at("kind")},{"x",row->at("x")},{"z",row->at("z")}};
-                workforce::publishEvent(game,{{"type","BlessingDestroyed"},{"targetId",row->at("id")},
-                    {"kind",row->at("kind")},{"blessing",row->at("blessing")},{"removed",false},
-                    {"presentation",{{"x",row->at("x")},{"z",row->at("z")},{"elapsed",now},{"source",source}}}});
-                row->erase("blessing");
-            }
+            workforce::loseBlessing(game,*row,false);
         }
         if (completed) pending.erase(std::remove_if(pending.begin(),pending.end(),[](const auto &t){
             return !t.life.transition.pending();
@@ -686,7 +754,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                     }
                 }
                 const bool leave=a.at("status")=="retreating" || center.at("status")!="intact" ||
-                                 destinations[i]->at("status")!="intact";
+                                 !viable(i);
                 const auto next=leave?starts[i]:approach(starts[i],a,shield::active(game));
                 spatial::resumeAnimal(next,a.at("heading"),leave?0:focus);
                 if (!leave) {
@@ -707,24 +775,64 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 a["status"]="gone";
                 continue;
             }
+            // A granted approach or strike may finish normally after dawn.
+            // A stationary request that never acquired a route has no attack
+            // to settle. Return the body to its own exit without a debit.
+            if (pose.pending && game.at("time")>=600) {
+                spatial::withdrawAnimal(starts[i]);
+                starts[i].crop=0;
+                retire(a,"unclaimed-at-dawn");
+                continue;
+            }
             if (a.at("status")=="attacking") {
                 a["attackRemaining"]=seconds(ticks(pose.until)-current);
                 if (now==pose.until) {
-                    if (center.at("status")=="intact" && destinations[i]->at("status")=="intact") {
-                        hitStructure(game,a,*destinations[i],actor);
-                        if (destinations[i]->at("status")=="collapsing")
+                    if (center.at("status")=="intact" && viable(i)) {
+                        hitTarget(game,a,*destinations[i],starts[i],flight?&flight->routes:nullptr);
+                        if (!starts[i].crop && destinations[i]->at("status")=="collapsing")
                             pending.push_back({destinations[i],lifetime::read(*destinations[i]),starts[i].wall});
                         impact=true;
                     } else {
                         // Another animal delivered the decisive blow at this
                         // same instant. Release the strike without charging it.
                         spatial::finishAnimalStrike(actor,number(a.at("attackId")));
+                        if (starts[i].crop) spatial::interruptAnimal(starts[i],false);
                         a["status"]="walking";
                         a["hitApplied"]=true;
                     }
                 }
-            } else if (pose.arrived && center.at("status")=="intact" && destinations[i]->at("status")=="intact") beginHit(game,a,actor);
+            } else if (pose.arrived && center.at("status")=="intact" && viable(i)) beginHit(game,a,actor);
             else a["status"]=pose.running?"entering":"walking";
+        }
+        if (impact) for (size_t i=0;i<starts.size();++i) {
+            auto &site=starts[i];
+            auto &a=animals[first+i];
+            if (!bodies[i] || !site.crop || a.at("status")=="retreating") continue;
+            const bool struck=a.at("hitApplied")==true;
+            if (!struck && viable(i) && cropsExposed(game.at("raid"))) continue;
+            if (!struck) spatial::interruptAnimal(site,false);
+            site.crop=0;
+            site.x=site.centerX;
+            site.z=site.centerZ;
+            destinations[i]=&center;
+            a["targetId"]=nullptr;
+            if (a.contains("magicStunUntil")) continue;
+            const auto yaw=a.at("heading").get<double>();
+            bool leave=a.at("hitsRemaining")==0 || center.at("status")!="intact";
+            if (!leave && cropsExposed(game.at("raid")) &&
+                spatial::approachCrop(site,yaw,focus,starts)) {
+                bindCrop(i);
+                a["status"]="walking";
+                a.erase("approachShieldId");
+                redirect(site,a,focus,shield::active(game));
+            }
+            else {
+                if (!leave && !advanceThroughBreach(i,a,true)) leave=true;
+                spatial::resumeAnimal(leave?site:approach(site,a,shield::active(game)),yaw,leave?0:focus);
+            }
+            if (leave) retire(a,a.at("hitsRemaining")==0?"budget-exhausted":"no-reachable-target");
+            else a.update(Json{{"status","walking"},{"targetId",destinations[i]->at("id")},
+                               {"attackRemaining",0},{"attackId",nullptr},{"hitApplied",false}});
         }
         if (expired && center.at("status")=="intact") {
             for (size_t i=0;i<starts.size();++i) if (bodies[i] && animals[first+i].at("hitApplied")!=true)
@@ -737,10 +845,11 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             for (size_t i=0;i<starts.size();++i) {
                 auto &a=animals[first+i];
                 if (!bodies[i] || a.at("status")=="retreating") continue;
-                if (center.at("status")=="intact" && destinations[i]->at("status")=="intact") continue;
+                if (center.at("status")=="intact" && viable(i)) continue;
+                starts[i].crop=0;
                 const char *reason=center.at("status")=="intact"?"wall-lost":"center-lost";
                 if (center.at("status")=="intact" && a.at("hitsRemaining")>0 &&
-                    destinations[i]->at("status")=="collapsing") {
+                    !starts[i].crop && destinations[i]->at("status")=="collapsing") {
                     if (!a.contains("waitingForBreach") && !a.contains("magicStunUntil"))
                         spatial::interruptAnimal(starts[i],false);
                     a.update(Json{{"waitingForBreach",true},{"status","waiting"},{"attackRemaining",0},
@@ -764,21 +873,23 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             moving=false;
             auto &raid=game.at("raid");
             const bool lost=!activeCenter(game);
+            // A second formation can arrive before civilian work resumes.
+            // Transfer its previously orphaned work at the loss boundary.
+            if (center.at("status")=="ruined") {
+                spatial::WorkerPlan retired;
+                for (const auto &t:game.at("tasks")) retired.removeTask(number(t.at("id")));
+                if (!retired.apply()) throw std::runtime_error("Old work orders still active");
+                dawn::reassignFarm(game);
+                for (auto &worker:game.at("workers")) {
+                    if (worker.at("centerId")!=center.at("id")) continue;
+                    if (const auto *next=nearestCenter(game,worker.at("x"),worker.at("z")))
+                        worker["centerId"]=next->at("id");
+                    else worker["displacedDay"]=game.at("day");
+                }
+            }
             if (lost || !raid.contains("waves") || raid.at("waveIndex").get<size_t>()+1>=raid.at("waves").size()) {
                 raid=nullptr;
                 workforce::publishEvent(game,{{"type","RaidEnded"}});
-                if (center.at("status")=="ruined") {
-                    spatial::WorkerPlan retired;
-                    for (const auto &t:game.at("tasks")) retired.removeTask(number(t.at("id")));
-                    if (!retired.apply()) throw std::runtime_error("Old work orders still active");
-                    dawn::reassignFarm(game);
-                    for (auto &worker:game.at("workers")) {
-                        if (worker.at("centerId")!=center.at("id")) continue;
-                        if (const auto *next=nearestCenter(game,worker.at("x"),worker.at("z")))
-                            worker["centerId"]=next->at("id");
-                        else worker["displacedDay"]=game.at("day");
-                    }
-                }
                 if (!lost) {
                     for (const auto &crate:game.at("crates")) {
                         if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;

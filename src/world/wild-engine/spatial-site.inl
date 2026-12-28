@@ -111,6 +111,75 @@ bool overlaps(const Polygon &left,const Polygon &right) {
     return false;
 }
 
+// A narrow opening blocks a physical strike only when its segment crosses
+// the gap. A grazing strike on the open side of a single wall stays legal.
+static bool crossesGap(const Polygon &ray,const Polygon &a,const Polygon &b,double diameter) {
+    double gap=diameter;
+    Point from{},to{};
+    auto measure=[&](const Polygon &left,const Polygon &right) {
+        for (auto v:left) {
+            Point tip{};
+            const auto d=polygonDistance<true>(right.size(),[&](size_t i){return right[i];},v,&tip);
+            if (d<gap) { gap=d; from=v; to=tip; }
+        }
+    };
+    measure(a,b);
+    measure(b,a);
+    return gap>1e-8 && gap<diameter-1e-8 && overlaps(ray,{from,to});
+}
+
+bool lineOfEffect(Point from,Point to,double radius) {
+    const auto length=distance(from,to);
+    if (!std::isfinite(length) || length>64 || !(radius>=0 && radius<=maxIndexedRadius)) return false;
+    const auto diameter=2*radius;
+    const auto lowX=std::min(from[0],to[0])-diameter,highX=std::max(from[0],to[0])+diameter;
+    const auto lowZ=std::min(from[1],to[1])-diameter,highZ=std::max(from[1],to[1])+diameter;
+    const Polygon ray{from,to};
+    std::vector<Polygon> nearby;
+    auto scan=[&](const auto &index,auto collect) {
+        std::vector<int> seen;
+        for (int z=int(std::floor(lowZ/barrierBucketWidth));z<=int(std::floor(highZ/barrierBucketWidth));++z)
+        for (int x=int(std::floor(lowX/barrierBucketWidth));x<=int(std::floor(highX/barrierBucketWidth));++x) {
+            const auto bucket=index.buckets.find(barrierKey(x,z));
+            if (bucket==index.buckets.end()) continue;
+            for (int id:bucket->second) {
+                if (std::find(seen.begin(),seen.end(),id)!=seen.end()) continue;
+                seen.push_back(id);
+                if (!collect(index.byId.at(id))) return false;
+            }
+        }
+        return true;
+    };
+    if (!scan(polygonIndex(),[&](const PolygonObstacle &p) {
+        if (p.maxX<lowX || p.minX>highX || p.maxZ<lowZ || p.minZ>highZ) return true;
+        auto &hull=nearby.emplace_back();
+        for (size_t i=0;i<p.xy.size();i+=2) hull.push_back({p.xy[i],p.xy[i+1]});
+        return !overlaps(ray,hull);
+    })) return false;
+    if (!scan(barrierIndex(),[&](const Barrier &wall) {
+        const double x=wall.x,z=wall.z,u=barrierExtentX(wall),v=barrierExtentZ(wall);
+        if (x+u<lowX || x-u>highX || z+v<lowZ || z-v>highZ) return true;
+        const auto corner=[&](double dx,double dz)->Point {
+            return {x+dx*wall.c+dz*wall.s,z-dx*wall.s+dz*wall.c};
+        };
+        const double w=wall.halfX,h=wall.halfZ;
+        Polygon hull{corner(-w,-h),corner(w,-h),corner(w,h),corner(-w,h)};
+        if (overlaps(ray,hull)) return false;
+        for (const auto &other:nearby) if (crossesGap(ray,hull,other,diameter)) return false;
+        nearby.push_back(std::move(hull));
+        return true;
+    })) return false;
+    if (worldBiome==5) {
+        const auto steps=std::max(1,int(std::ceil(length/.25)));
+        for (int i=0;i<=steps;++i) {
+            const double t=double(i)/steps;
+            if (spatial_fluid_level_anywhere(float(from[0]+t*(to[0]-from[0])),
+                                             float(from[1]+t*(to[1]-from[1])))!=0) return false;
+        }
+    }
+    return true;
+}
+
 static bool gentle(double x,double z) {
     auto height=[&](double x,double z) {
         const double h=spatial_surface_anywhere(float(x),float(z));

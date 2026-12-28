@@ -7,6 +7,9 @@ void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tie
 void WorkerPlan::removeWorker(uint64_t id){
   rows.push_back({0,1,double(id)});
 }
+void WorkerPlan::removeTarget(uint64_t id){
+  rows.push_back({0,2,double(id)});
+}
 void WorkerPlan::removeTask(uint64_t id){
   rows.push_back({0,3,double(id)});
 }

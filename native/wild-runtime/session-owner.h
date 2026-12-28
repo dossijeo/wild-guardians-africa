@@ -1,5 +1,6 @@
 #pragma once
 #include "session-clock.h"
+#include "campaign/micro-input.h"
 #include "attack-view.h"
 #include "visual-publication.h"
 #include "response-effects.h"
@@ -549,6 +550,7 @@ template <class Transport> class SessionOwner {
         if (!j.is_object() || !j.contains("action") || !j.at("action").is_string() || j.dump().size() > 8192)
             return false;
         const auto a = j.at("action").get<std::string>();
+        if (a=="microSchedule" || a=="microDisable" || a=="microSettle") return wild::campaign::micro::validInput(j);
         if (a == "continuePostgame")
             return j.size() == 1;
         if (a == "cinematicStart" || a == "cinematicFinish")
@@ -562,7 +564,7 @@ template <class Transport> class SessionOwner {
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
             a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
             a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&
-            a != "multiply" && a != "bless" && a != "repair" && a != "harvest" && a != "tutorialGuide")
+            a != "multiply" && a != "bless" && a != "repair" && a != "harvest" && a != "removeWall" && a != "tutorialGuide")
             return false;
         if (a == "tutorialGuide" && (!j.contains("toolKind") || !j.at("toolKind").is_string() ||
                                      (j.at("toolKind") != "center" && j.at("toolKind") != "plant")))
@@ -592,7 +594,7 @@ template <class Transport> class SessionOwner {
                 j.at("material") >= 5)
                 return false;
         }
-        if (a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair" || a == "harvest") {
+        if (a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair" || a == "harvest" || a == "removeWall") {
             if (!j.contains("targetId") || !j.at("targetId").is_string() ||
                 j.at("targetId").get_ref<const std::string &>().empty())
                 return false;
@@ -615,7 +617,7 @@ template <class Transport> class SessionOwner {
                 continue;
             if (a == "wall" && (k == "startX" || k == "startZ" || k == "x" || k == "z" || k == "material"))
                 continue;
-            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair" || a == "harvest") &&
+            if ((a == "attack" || a == "growth" || a == "multiply" || a == "bless" || a == "repair" || a == "harvest" || a == "removeWall") &&
                 k == "targetId")
                 continue;
             if ((a == "tutorialDismiss" || a == "tutorialSkip") &&

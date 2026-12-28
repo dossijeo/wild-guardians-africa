@@ -16,15 +16,20 @@ void publishAnimalClock() {
     if (clock<0) requireAnimalStep(clock,"Animal clock");
     nav_intent_clear_changes();
 }
-void acquireAnimalRoute(uint64_t actor) {
+bool acquireAnimalRoute(uint64_t actor) {
     auto &s=state();
     const auto seq=s.activeIntents.at(actor).resourceRequestSequence;
-    requireAnimalStep(nav_animal_route_proposal_stage(actor,s.session,seq),"Animal route");
+    const auto staged=nav_animal_route_proposal_stage(actor,s.session,seq);
+    // A competing sweep can clear later. Keep the existing request and its
+    // stationary body until the spatial owner grants the route.
+    if (!staged) return false;
+    requireAnimalStep(staged,"Animal route");
     const auto &p=s.barrierProposal;
     requireAnimalStep(nav_animal_route_proposal_commit_bound(p.session,p.ticket,p.intents,p.at,p.clock,p.ticket),
                       "Animal route commit");
     requireAnimalStep(nav_intent_execution_begin(),"Animal execution");
     publishAnimalClock();
+    return true;
 }
 }
 
@@ -67,15 +72,57 @@ void restoreAnimalBodies(uint64_t event,const StructureGoal &goal,const std::vec
     publishAnimalClock();
 }
 
-void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals) {
+// The same crop groups, approach leases and body sweep are used at wave
+// admission and on a new decision made from a stopped body.
+static bool selectCrop(AnimalStart &a,uint64_t center,double yaw,uint64_t event,const std::vector<AnimalStart> &peers) {
+    auto &s=state();
+    SpatialBodyView origin;
+    if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost crop approach body");
+    s.attackBlockers.clear();
+    // A stunned owner has no moving spatial intent, but its committed
+    // order still holds the target while recovering.
+    s.attackReservedTargets.clear();
+    for (const auto &other:peers) if (other.actor!=a.actor && other.crop)
+        s.attackReservedTargets.push_back(double(other.crop));
+    const auto leases=int(s.attackReservedTargets.size());
+    int result;
+    if (event) {
+        result=nav_animal_plan_wave_birth_crop(a.actor,origin.x,origin.z,origin.r,1,0,leases,0,
+                                              s.session,event,a.body,center,yaw,a.phase);
+    } else {
+        const auto &held=s.guardianInterrupts.at(a.actor);
+        result=nav_animal_plan_guardian_crop(a.actor,origin.x,origin.z,origin.r,1,0,leases,0,
+                                             center,s.session,a.body,held.revocation,yaw,held.phase);
+    }
+    if (result<0) throw std::logic_error("Invalid crop approach: "+std::to_string(result));
+    if (result!=1) return false;
+    a.crop=std::uint64_t(s.attackResult[1]);
+    a.x=s.attackResult[2];
+    a.z=s.attackResult[3];
+    return true;
+}
+
+bool approachCrop(AnimalStart &a,double yaw,uint64_t center,const std::vector<AnimalStart> &peers) {
+    const auto prior=lazy_selected_context();
+    if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
+    const auto found=selectCrop(a,center,yaw,0,peers);
+    spatial_select_nav_profile_index(prior);
+    if (!found) return false;
+    publishAnimalClock();
+    acquireAnimalRoute(a.actor);
+    return true;
+}
+
+void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,std::vector<AnimalStart> &animals,bool crops) {
     if (animals.empty()) throw std::invalid_argument("Empty incoming group");
     registerCohort(event,goal,animals);
     const auto session=double(state().session);
     auto &s=state();
     const auto prior=lazy_selected_context();
     try {
-        for (const auto &a:animals) {
+        for (auto &a:animals) {
             if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
+            if (crops && !a.wall.id && selectCrop(a,goal.id,a.yaw,event,animals)) continue;
             s.attackRouteInput={float(a.x),float(a.z)};
             requireAnimalStep(nav_animal_plan_wave_structure(session,event,a.actor,a.body,goal.id,a.wall.id?a.wall.id:goal.id,
                 a.wall.barrier,1,a.x,a.z,a.yaw,a.phase),"Attack approach");
@@ -88,12 +135,25 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
     }
     spatial_select_nav_profile_index(prior);
     publishAnimalClock();
-    for (const auto &a:animals) acquireAnimalRoute(a.actor);
+    for (auto &a:animals) {
+        if (acquireAnimalRoute(a.actor) || !a.crop) continue;
+        // A selected field may be occupied by the fleeing crew. The
+        // formation already swept a separate approach to the structure.
+        interruptAnimal(a,false);
+        a.crop=0;
+        a.x=a.centerX;
+        a.z=a.centerZ;
+        resumeAnimal(a,a.yaw,goal.id);
+    }
 }
 
 AnimalPose animalPose(uint64_t actor) {
     const auto &s=state();
     const auto &intent=s.activeIntents.at(actor);
+    if (intent.requiresResources && animalRouteRequestCurrent(s,intent)) {
+        const auto &q=*intent.animalRouteRequest;
+        return {q.x,q.z,q.heading,q.phase,s.effectiveTime,false,false,true};
+    }
     const auto &route=s.routeSlots.at(intent.slot);
     if (!intent.animal || !route.animalRouteBinding || !route.hasExecution ||
         !executionBindingCoherent(s,route.reservationBody,intent.slot))
@@ -125,6 +185,11 @@ void advanceAnimals(double at,std::uint64_t ruinedCenter) {
         requireAnimalStep(spatial_remove_work_center(int(ruinedCenter),at,0),"Remove empty center");
     }
     publishAnimalClock();
+    for (const auto &[actor,body]:s.liveAnimalWaveBodies) {
+        const auto it=s.activeIntents.find(actor);
+        if (it!=s.activeIntents.end() && it->second.requiresResources && it->second.animalRouteRequest)
+            acquireAnimalRoute(actor);
+    }
 }
 
 void interruptAnimal(const AnimalStart &a,bool retreat) {
@@ -134,7 +199,11 @@ void interruptAnimal(const AnimalStart &a,bool retreat) {
         return;
     }
     double revoked=0;
-    if (const auto *end=finishedAnimalStrikeFor(s,a.actor)) {
+    const auto found=s.activeIntents.find(a.actor);
+    if (found!=s.activeIntents.end() && found->second.requiresResources && found->second.animalRouteRequest) {
+        revoked=nav_animal_guardian_interrupt_request(s.session,a.actor,a.body,found->second.resourceRequestSequence,
+                                                       retreat,a.exitX,a.exitZ,0,0);
+    } else if (const auto *end=finishedAnimalStrikeFor(s,a.actor)) {
         revoked=nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,end->ticket,end->attack,
                                                      retreat,a.exitX,a.exitZ);
     } else {
@@ -163,8 +232,19 @@ void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
     if (center) s.attackRouteInput={float(a.x),float(a.z)};
     const auto prior=lazy_selected_context();
     if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
+    int count=1;
+    if (center && a.crop) {
+        SpatialBodyView origin;
+        if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost crop owner");
+        if (std::hypot(origin.x-a.x,origin.z-a.z)>.01) {
+            count=spatial_world_route_cached(float(origin.x),float(origin.z),float(a.x),float(a.z));
+            if (count<=0) throw std::logic_error("Lost crop corridor");
+            const auto *path=spatial_world_route_ptr();
+            s.attackRouteInput.assign(path,path+size_t(count)*2);
+        }
+    }
     const int result=center?
-        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,a.wall.id?a.wall.id:center,center,1,
+        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,a.crop?a.crop:a.wall.id?a.wall.id:center,center,count,
                                          a.x,a.z,yaw,held.phase,a.wall.barrier):
         nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,held.revocation,
                                         a.exitX,a.exitZ,yaw,held.phase);
@@ -181,7 +261,8 @@ bool clearAnimalPassage(const AnimalStart &next,double x,double z,double radius)
     const auto prior=lazy_selected_context();
     if (spatial_select_nav_profile_index(next.profile)<=0) return false;
     const bool clear=spatial_animal_attack_segment_clear(x,z,next.x,next.z,radius)==1 &&
-        spatial_animal_attack_segment_clear(next.x,next.z,next.exitX,next.exitZ,radius)==1;
+        (spatial_animal_attack_segment_clear(next.x,next.z,next.exitX,next.exitZ,radius)==1 ||
+         spatial_world_animal_retreat_route(float(next.x),float(next.z),float(next.exitX),float(next.exitZ),radius)>0);
     spatial_select_nav_profile_index(prior);
     return clear;
 }

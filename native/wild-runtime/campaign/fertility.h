@@ -1,5 +1,6 @@
 #pragma once
 #include "worker-view.h"
+#include "shift.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -8,6 +9,18 @@
 #include <unordered_map>
 
 namespace wild::campaign::workforce {
+// Voluntary removal and destruction consume the same outstanding charge.
+inline void loseBlessing(Json &game,Json &row,bool removed) {
+    if (!present(row,"blessing")) return;
+    auto &a=game.at("awakenings");
+    a["destroyed"]=a.value("destroyed",0)+1;
+    Json source={{"id",row.at("id")},{"kind",row.at("kind")},{"x",row.at("x")},{"z",row.at("z")}};
+    publishEvent(game,{{"type",removed?"BlessingRemoved":"BlessingDestroyed"},{"targetId",row.at("id")},
+        {"kind",row.at("kind")},{"blessing",row.at("blessing")},{"removed",removed},
+        {"presentation",{{"x",row.at("x")},{"z",row.at("z")},{"elapsed",game.at("elapsed")},{"source",source}}}});
+    row.erase("blessing");
+}
+
 // Stationary sources. A roster change or a spent/lost charge invalidates the
 // index. Store IDs only, so neither planting nor pruning invalidates pointers.
 class Fertility {
