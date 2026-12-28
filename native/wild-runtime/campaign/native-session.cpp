@@ -1,6 +1,7 @@
 #include "native-session.h"
 #include "dawn.h"
 #include "repair.h"
+#include "farm-power.h"
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
@@ -49,6 +50,7 @@ struct NativeSession::State {
             throw std::invalid_argument("Expected a resolved campaign site");
         if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
             throw std::invalid_argument("Combat restoration unavailable");
+        workforce::power::checkCheckpoint(snapshot);
         if (snapshot.contains("wildSession")) {
             if (snapshot.at("wildSession")!=1 || snapshot.contains("workerNativeAuthorityCheckpoint"))
                 throw std::invalid_argument("Unknown native campaign checkpoint");
@@ -105,6 +107,7 @@ struct NativeSession::State {
         if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
         if (workforce::present(game,"raid")) {
             const auto used=wave.advance(game,requested,nextBody);
+            workforce::power::elapse(game,used);
             if (!workforce::present(game,"raid")) routes.leaveShelter(game,arrivals,nextBody);
             return used;
         }
@@ -172,6 +175,10 @@ struct NativeSession::State {
         } else if (action=="recommended" || action=="center" || action=="plant") {
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
             else routes.changed();
+        } else if (action=="growth" || action=="multiply") {
+            note=workforce::power::cast(game,action,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
+            if (note.empty() && !game.at("spells").back().at("power").at("benefited").get<bool>())
+                extra["spentPower"]=action;
         } else if (action=="repair") {
             note=workforce::requestRepair(game,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty()) routes.changed();
@@ -211,6 +218,10 @@ struct NativeSession::State {
                 }
                 extra["save"]=copy.dump();
             }
+        } else if (action=="wall" || action=="shield" || action=="attack" || action=="bless") {
+            // These are valid controller messages. Declining an unavailable
+            // action must not tear down the transport or lose an unsaved day.
+            note="feature-unavailable";
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
         // Present the hiring prompt before the modal hides the guide. The

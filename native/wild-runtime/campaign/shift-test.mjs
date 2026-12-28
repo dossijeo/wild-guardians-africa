@@ -13,9 +13,10 @@ const require = createRequire(resolve(root, 'package.json'));
 const build = require('esbuild').buildSync({
   stdin:{contents:`
     export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
+    export {commitAgriculturalPower,settleMultiplyPower} from './src/simulation/agricultural-power.js';
     export {transact,negate,rational} from './src/simulation/money.js';
     export {structureHealth} from './src/simulation/rules.js';
-    export {newGame,hire,hireAdditional,repairCost,prepareHarvestConsequence} from './src/simulation/game.js';
+    export {newGame,cast,hire,hireAdditional,repairCost,prepareHarvestConsequence} from './src/simulation/game.js';
     export {PROFILES} from './src/simulation/workforce.js';
     export {BALANCE} from './src/simulation/balance.js';
     export {createPlant,advancePlant,waterPlant} from './src/simulation/crops.js';
@@ -24,7 +25,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {defenseView,newGame,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -204,6 +205,43 @@ for(const spec of BALANCE.crops) for(const {id:profile} of PROFILES) {
   assert.ok(transact(g.ledger,'deliver:'+crate.id,crate.value));
   expected.push(JSON.stringify({ledger:g.ledger,value:crate.value}));
 }
+const beforePowers=expected.length;
+for(const size of [1,2,12,24,48,96]) {
+  const g=newGame({seed:321,slotId:'test'});
+  g.structures.push({id:'structure-1',kind:'center',status:'intact',x:0,z:0});
+  g.nextId=1000;
+  g.pauses=[];
+  for(let i=0;i<size;i++) {
+    const spec=BALANCE.crops[i%BALANCE.crops.length];
+    const p=createPlant('plant-'+(i+2),spec.id,1,i+1,'structure-1');
+    // Include unwetted seeds, on-time watering and a due checkpoint during the spell.
+    if(i%3!==1) waterPlant(p);
+    if(i%3===2)p.growth=p.water[1].at-5;
+    g.plants.push(p);
+  }
+  const powers=Array.from({length:size},(_,i)=>(i*7+1)%size);
+  requests.push(JSON.stringify({game:g,powers}));
+  const growth=g.plants.map((p,i)=>{
+    const value=BALANCE.crops[i%BALANCE.crops.length].base_harvest_value;
+    const boost=commitAgriculturalPower(g,p,'growth',value);
+    advancePlant(p,30,boost.intensity);
+    commitAgriculturalPower(g,p,'multiply',value);
+    return Math.round(p.growth*1e6);
+  });
+  const last=g.plants.at(-1), repeated=[];
+  const entitlement=structuredClone(last.multiplyPower);
+  assert.ok(cast(g,'repeat-multiply','multiply',last.x,last.z,{},last.id));
+  assert.equal(g.spells.at(-1).power.benefited,false);
+  assert.deepEqual(last.multiplyPower,entitlement);
+  for(let attempt=0;attempt<12;attempt++){
+    commitAgriculturalPower(g,last,'growth',BALANCE.crops[(size-1)%BALANCE.crops.length].base_harvest_value);
+    const {n,d}=last.growthPowerCommitted;
+    repeated.push(Number(BigInt(n)*1000000000n/BigInt(d)));
+  }
+  g.day=2;
+  const paid=powers.map(i=>Number(settleMultiplyPower(g,{multiplyPower:g.plants[i].multiplyPower}).n));
+  expected.push(JSON.stringify({growth,paid,repeated}));
+}
 const result=spawnSync(program,[],{input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024});
 if(result.error)throw result.error;
 assert.equal(result.status,0,result.stderr);
@@ -222,4 +260,4 @@ for (let i=0;i<native.length;i++) {
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
 console.log(health.length+' center repair prices matched');
-console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforeDelivery-beforeGrowth)+' crop intervals and '+(native.length-beforeDelivery)+' deliveries matched');
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforeDelivery-beforeGrowth)+' crop intervals and '+(beforePowers-beforeDelivery)+' deliveries and '+(native.length-beforePowers)+' agricultural power cohorts matched');

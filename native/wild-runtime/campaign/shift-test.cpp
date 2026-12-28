@@ -24,6 +24,40 @@ int main() try {
             std::cout << wild::campaign::defenseView(game,wild::campaign::Permissions(game)).dump() << '\n';
             continue;
         }
+        if (row.contains("powers")) {
+            int seq=0;
+            auto order=[&](const char *kind,const Json &p) {
+                const auto note=power::cast(game,kind,p.at("id"),"order-"+std::to_string(++seq));
+                if (!note.empty()) throw std::logic_error(std::string(kind)+": "+note);
+            };
+            auto &plants=game.at("plants");
+            for (const auto &p:plants) order("growth",p);
+            grow(game,30.);
+            power::elapse(game,30.);
+            // Exercise the last crop repeatedly, including exhaustion.
+            // A cast with no remaining share may still play its cue.
+            Json repeated=Json::array();
+            for (int attempt=0;attempt<12;++attempt) {
+                auto &target=game.at("plants").back();
+                order("growth",target);
+                repeated.push_back(std::llround(target.at("nativeGrowthCommitted").get<double>()*1e9));
+                power::elapse(game,30.);
+            }
+            Json growth=Json::array(),paid=Json::array();
+            for (const auto &p:plants) {
+                growth.push_back(std::llround(p.at("growth").get<double>()*1e6));
+                order("multiply",p);
+            }
+            power::elapse(game,15.);
+            if (!game.at("spells").empty()) throw std::logic_error("Power outlived its duration");
+            game["day"]=2;
+            for (const auto &i:row.at("powers")) {
+                Json crate{{"multiplyPower",plants.at(i.get<size_t>()).at("multiplyPower")}};
+                paid.push_back(power::settle(game,crate));
+            }
+            std::cout << Json{{"growth",growth},{"paid",paid},{"repeated",repeated}}.dump() << '\n';
+            continue;
+        }
         if (row.contains("delivery")) {
             auto &w=game.at("workers").front();
             const auto before=coins(game.at("ledger"));

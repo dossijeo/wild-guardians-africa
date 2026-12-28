@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**287 · Crecimiento y multiplicación en la sesión C++ experimental.** El crecimiento respeta los riegos pendientes y la cuota de la planta. La caja conserva el derecho del día de origen hasta la venta. Repetir la magia después de expirar activa el efecto sin conceder una segunda bonificación y la respuesta incluye un aviso. En el recorrido con mijo se ganaron 13,8462 segundos y se cobraron 10 monedas adicionales a los 167,5 segundos. Se reabrió durante el crecimiento, después de repetir la magia, con la caja en tránsito y después de cobrar.
+
+El registro nativo usa números de coma flotante. Las partidas con contabilidad agrícola racional de JS requieren conversión y se rechazan antes de iniciar la simulación. Cuatro controles cubren el registro, la planta, el hechizo y la caja. Se contrastaron seis grupos de 1 a 96 plantas con JS, con 72 repeticiones de crecimiento y la liquidación de las cajas al día siguiente. El gesto del guardián sigue pendiente en la sesión experimental.
+
+Windows mantiene V8 en partida. En cpp291a/c pasaron 42 pruebas, dos reanudaciones de referencia y 651 comprobaciones de pose. Las 36 imágenes D3D12 coincidieron con el lote anterior y con el paquete WRS. En la partida del día 8 al 9 a velocidad ×5 el percentil 99 fue 39,47 ms y el máximo 44,35 ms en 599 intervalos. La prueba WebGPU de selección y sombras pasó en Edge.
+
 **286 · Reparación de centros en la sesión C++ experimental.** El trabajador y los atacantes usan la misma geometría para llegar al centro. Dos órdenes distintas sobre el mismo edificio producen dos avisos y una sola tarea. Al terminar el trabajo se comprueba de nuevo que queden las monedas necesarias para contratar al día siguiente. Se verificaron la pose de azada al reabrir, el indicador del objetivo y una sola señal de sonido al confirmar el pago.
 
 Se reprodujo un cobro indebido al interrumpir una reparación con una incursión. En las pruebas de alarma durante el trayecto, durante el gesto y al reabrir el gesto, el pedido se canceló sin cargo y se pudo pedir otra reparación tras la retirada. También se corrigió una diferencia de una moneda al redondear daños fraccionarios. Los 2399 precios contrastados coincidieron con el libro de cuentas de JavaScript. Esta entrega cubre centros en pie. Quedan los muros y los derrumbes.

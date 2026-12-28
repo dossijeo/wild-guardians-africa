@@ -4,12 +4,11 @@
 
 namespace wild::campaign::workforce {
 // Keep the profile and fertility bonuses rational through pickup and delivery.
-// A power or blessing needs separate accounting for its contribution.
+// Keep the spell share separate until delivery, even across a saved game.
 inline void reap(Json &game,Json &worker,Json &plant) {
     if (!plant.at("alive").get<bool>() || !plant.value("harvestRequested",false) ||
         plant.at("growth").get<double>()<duration(plant.at("species")) ||
-        present(worker,"crateId") || present(plant,"multiplyPower") ||
-        present(plant,"multiplyHarvest") || present(plant,"blessing"))
+        present(worker,"crateId") || present(plant,"blessing"))
         throw std::logic_error("Invalid ordinary harvest");
     const auto &profile=model::library(worker.at("profile").get_ref<const std::string &>());
     const auto &crop=model::cropSpec(plant.at("species"));
@@ -24,6 +23,10 @@ inline void reap(Json &game,Json &worker,Json &plant) {
     game.at("crates").push_back({{"id",id},{"sourcePlantId",plant.at("id")},{"species",plant.at("species")},
         {"x",worker.at("x")},{"z",worker.at("z")},{"value",value},{"profile",worker.at("profile")},
         {"carrierId",worker.at("id")},{"centerId",worker.at("centerId")},{"delivered",false},{"multiplyPower",nullptr}});
+    if (present(plant,"multiplyPower")) {
+        game.at("crates").back()["multiplyPower"]=std::move(plant.at("multiplyPower"));
+        plant.erase("multiplyPower");
+    }
     plant["alive"]=false;
     plant["harvestRequested"]=false;
     plant["multiplyHarvest"]=false;
@@ -56,14 +59,17 @@ inline void deliver(Json &game,Json &w,Json &crate) {
     const auto &value=crate.at("value");
     const auto amount=positiveInteger(value.at("n")),units=positiveInteger(value.at("d"));
     // Only the final posted transaction rounds up to whole coins.
-    const auto income=amount/units+(amount%units!=0);
+    const auto bonus=power::settle(game,crate);
+    const auto base=amount/units+(amount%units!=0);
+    if (bonus>std::numeric_limits<std::int64_t>::max()-base) throw std::invalid_argument("Invalid harvest total");
+    const auto income=base+bonus;
     post(game.at("ledger"),"deliver:"+id,income);
     if (auto *today=dailyRecord(game)) {
         today->at("deliveryIds").push_back(id);
         (*today)["delivered"]=today->at("delivered").get<std::int64_t>()+income;
         (*today)["seedBasis"]=today->at("seedBasis").get<std::int64_t>()+model::cropSpec(crate.at("species")).cost;
     }
-    crate["multiplyIncome"]={{"n","0"},{"d","1"}};
+    crate["multiplyIncome"]={{"n",std::to_string(bonus)},{"d","1"}};
     crate["delivered"]=true;
     crate["carrierId"]=nullptr;
     w["crateId"]=nullptr;

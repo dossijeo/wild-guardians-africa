@@ -563,6 +563,93 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+static void farmPowers(Json scene,const Json &order) {
+    FarmReplay replay;
+    for (int i=0;i<4;++i) {
+        Json foreign=scene;
+        const Json amount={{"n","12"},{"d","13"}};
+        if (i==0) foreign["agriculturalPower"]={{"version",1},{"days",{{"1",Json::object()}}}};
+        if (i==1) foreign.at("plants").front()["growthPowerCommitted"]=amount;
+        if (i==2) foreign.at("spells").push_back({{"kind","growth"},{"targetPlantId","plant-1"},
+            {"power",{{"amount",amount},{"day",1}}}});
+        if (i==3) foreign.at("crates").push_back({{"multiplyPower",{{"amount",amount},{"day",1}}}});
+        try { replay.start(foreign); }
+        catch (const std::invalid_argument &e) {
+            if (std::string_view(e.what())=="Incompatible agricultural power checkpoint") continue;
+            throw;
+        }
+        throw std::runtime_error("Imported foreign farm ledger");
+    }
+    const auto id=scene.at("plants").front().at("id");
+    const Json growth{{"action","growth"},{"targetId",id}}, multiply{{"action","multiply"},{"targetId",id}};
+    replay.start(scene);
+    if (replay.send(growth).at("note")!="rejected") throw std::runtime_error("Power during hiring");
+    const auto funds=replay.send(order).at("money").get<int>();
+    scene=replay.save();
+    for (auto action:{"wall","shield","attack","bless"}) {
+        const auto frame=replay.send({{"action",action},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
+        if (frame.at("note")!="feature-unavailable" || frame.at("money")!=funds)
+            throw std::runtime_error("Unavailable command broke live session");
+    }
+    const auto still=replay.save();
+    for (auto field:{"ledger","commandIds","plants","tasks","structures","spells"})
+        if (still.at(field)!=scene.at(field)) throw std::runtime_error("Unavailable command changed campaign");
+    scene["dayPlan"]={{"at",250},{"done",true}};
+    replay.start(scene);
+    int tick=0;
+    auto advance=[&](){return replay.send({{"action","advance"},{"seconds",.25},{"requestId",++tick}});};
+    auto amount=[](const Json &f){return f.at("placed").at("plants").front().at("growth").get<double>();};
+    double initial=0;
+    while (initial==0 && tick<400) initial=amount(advance());
+    if (initial<=0 || replay.send(growth).at("note")!="" || replay.send(multiply).at("note")!="rejected")
+        throw std::runtime_error("Growth or overlap");
+    Json frame;
+    for (int i=0;i<120;++i) {
+        frame=advance();
+        if (i==59) replay.start(replay.save());
+    }
+    const double extra=amount(frame)-initial-30.;
+    if (std::abs(extra-180.*15./195.)>1e-8 || !frame.at("defense").at("effects").empty())
+        throw std::runtime_error("Growth changed after checkpoint");
+    if (replay.send(multiply).at("note")!="") throw std::runtime_error("Multiplier refused");
+    for (int i=0;i<60;++i) frame=advance();
+    if (!frame.at("defense").at("effects").empty()) throw std::runtime_error("Multiplier did not expire");
+    const auto pending=replay.save();
+    const auto repeat=replay.send(multiply);
+    if (repeat.at("note")!="" || repeat.at("spentPower")!="multiply")
+        throw std::runtime_error("Missing repeat cast feedback");
+    const auto repeated=replay.save();
+    if (repeated.at("nativePowers")!=pending.at("nativePowers") ||
+        repeated.at("plants")!=pending.at("plants") ||
+        repeated.at("spells").front().at("power").at("benefited")!=false)
+        throw std::runtime_error("Renewed multiplier on same harvest");
+    replay.start(repeated);
+    bool carried=false;
+    for (;tick<1100;) {
+        frame=advance();
+        if (!carried && frame.at("placed").at("plants").empty()) {
+            auto cargo=replay.save();
+            if (cargo.at("crates").size()!=1 || cargo.at("crates").front().at("multiplyPower").is_null() ||
+                frame.at("money")!=funds) throw std::runtime_error("Lost credit at pickup");
+            replay.start(cargo);
+            carried=true;
+        }
+        if (frame.at("money")==funds) continue;
+        const auto state=replay.save();
+        const auto &crate=state.at("crates").front();
+        const auto &value=crate.at("value");
+        const auto n=std::stoi(value.at("n").get<std::string>()),d=std::stoi(value.at("d").get<std::string>());
+        if (!carried || crate.at("multiplyIncome").at("n")!="10" || !crate.at("multiplyPowerSettled").get<bool>() ||
+            frame.at("money")!=funds+(n+d-1)/d+10 || state.at("nativePowers").at("1").at("multiply").at("paid")!=10)
+            throw std::runtime_error("Wrong multiplier settlement");
+        replay.start(state);
+        if (advance().at("money")!=frame.at("money")) throw std::runtime_error("Repaid multiplier");
+        std::cout<<"Mijo growth +"<<extra<<" s, multiplier +10 on delivery at "<<frame.at("time")<<" s\n";
+        return;
+    }
+    throw std::runtime_error("Missing empowered delivery");
+}
+
 static void repairAlarm(Json scene,const Json &order) {
     FarmReplay replay;
     replay.start(scene);
@@ -990,6 +1077,7 @@ int main(int argc,char **argv) try {
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
             cases.at(1).at("command").at("action")!="extra")
             throw std::runtime_error("Incomplete reference replay");
+        farmPowers(cases.front().at("snapshot"),cases.front().at("command"));
         repairAlarm(cases.front().at("snapshot"),cases.front().at("command"));
         repairCenter(cases.front().at("snapshot"),cases.front().at("command"));
         encounterClock(cases.front().at("snapshot"));

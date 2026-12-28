@@ -382,7 +382,12 @@ void WorkRoutes::advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,d
         const double now=time;
         double dt=std::min(.1,seconds);
         for (double end:ends) if (now<end) dt=std::min(dt,end-now);
+        for (const auto &effect:game.at("spells")) {
+            const double remaining=effect.at("remaining");
+            if (remaining>1e-9) dt=std::min(dt,remaining);
+        }
         step(game,arrivals,nextBody,dt);
+        power::elapse(game,dt);
         seconds-=dt;
     }
 }

@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {AWAKENINGS} from './src/simulation/awakening-config.js'; export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js'; export {raidStrikeClips} from './src/simulation/raids.js'; export {CENTER_COLLAPSE_SECONDS,collapseThreshold} from './src/simulation/rules.js'; export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+  stdin: { contents: "export {AGRICULTURAL_POWER} from './src/simulation/agricultural-power.js'; export {AWAKENINGS} from './src/simulation/awakening-config.js'; export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js'; export {raidStrikeClips} from './src/simulation/raids.js'; export {CENTER_COLLAPSE_SECONDS,collapseThreshold} from './src/simulation/rules.js'; export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -33,6 +33,9 @@ if (process.argv[4]) {
   const {workers, PROFILES, WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} = api.exports;
   const prices = api.exports.BALANCE.walls.map(w=>w.cost);
   assert.ok(prices.length && prices.every(n=>Number.isSafeInteger(n)&&n>0));
+  const power = api.exports.AGRICULTURAL_POWER;
+  const farm = [power.growth,power.multiply,power.plantGrowthCap,power.plantMultiplyCap,power.referenceGrowth];
+  assert.ok(power.version===1 && farm.every(v=>Number.isFinite(v) && v>0));
   const spellSeconds = ['shield','growth','multiply','attack'].map(id=>api.exports.BALANCE.spells.find(v=>v.id===id).duration_seconds);
   assert.ok(spellSeconds.every(n=>Number.isFinite(n)&&n>=0));
   const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters,derived_tolerance_seconds,base_harvest_value})=>{
@@ -111,6 +114,8 @@ if (process.argv[4]) {
     'struct Crop { const char *species; int cost, waters; double tolerance; int value; };',
     'inline constexpr Crop crops[] = {' + goods.join(', ') + '};',
     'inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
+    'struct FarmPower { double growth, multiply, growthCap, multiplyCap, referenceGrowth; };',
+    'inline constexpr FarmPower farmPower{' + farm.join(', ') + '};',
     'inline constexpr double spellSeconds[] = {' + spellSeconds.join(', ') + '};',
     'inline constexpr double gestureEnd = ' + api.exports.GUARDIAN_ATTACK_TIMING.gestureEnd + ';',
     'inline constexpr Terms terms{' + [young,older,metres].join(', ') + '};',

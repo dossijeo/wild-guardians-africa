@@ -226,7 +226,9 @@ class LiveWorld {
         if (sent == "extra" && note.empty())
             controls.extraAccepted();
         if (!note.empty()) {
-            if (sent == "save")
+            if (note == "feature-unavailable")
+                message(h, "Esta acción aún no está disponible", "This action is not available yet");
+            else if (sent == "save")
                 message(h, "No se puede guardar en este instante", "Cannot save at this moment");
             else if (sent == "hire" || sent == "extra")
                 message(h, "Revisa el equipo y el presupuesto", "Check your crew and budget");
@@ -335,8 +337,15 @@ class LiveWorld {
         period = std::clamp(gap / h.speed, .016f, .25f);
         elapsed = at;
         h.active = true;
-        if (!visualOnly)
+        if (!visualOnly) {
             applyResultEffects(controls, j, note);
+            if (auto spent = j.find("spentPower"); spent != j.end()) {
+                if (*spent == "multiply")
+                    message(h, "Esta cosecha ya tiene su bonificación", "This harvest already has its bonus");
+                else if (*spent == "growth")
+                    message(h, "Esta planta ya alcanzó el límite de crecimiento mágico", "This plant has reached its magic growth limit");
+            }
+        }
 #ifdef WILD_NATIVE_ANIMALS
         if (nativeAnimals ? (!j.contains("nativeAnimals") || j.at("nativeAnimals") != 1)
                           : j.contains("nativeAnimals"))

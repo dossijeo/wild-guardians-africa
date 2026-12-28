@@ -1,6 +1,5 @@
 #pragma once
-#include "shift.h"
-#include "worker-view.h"
+#include "farm-power.h"
 
 namespace wild::campaign::workforce {
 // Advance between the crop's own watering and desiccation boundaries.
@@ -8,6 +7,10 @@ namespace wild::campaign::workforce {
 inline bool grow(Json &game,double seconds) {
     bool queued=false;
     auto *today=dailyRecord(game);
+    std::unordered_map<std::string_view,Json*> boosts;
+    for (auto &effect:game.at("spells"))
+        if (effect.at("kind")=="growth" && effect.at("remaining")>0)
+            boosts.emplace(effect.at("targetPlantId").get_ref<const std::string &>(),&effect);
     for (auto &p:game.at("plants")) {
         if (!p.at("alive").get<bool>() || present(p,"blessing") || !present(p,"centerId")) continue;
         auto &schedule=p.at("water");
@@ -18,20 +21,33 @@ inline bool grow(Json &game,double seconds) {
         if (schedule.empty() || schedule.front().at("status")=="due") continue;
         const double before=growth;
         const double tolerance=model::cropSpec(p.at("species")).tolerance*(1.+p.value("toleranceBonus",0.));
+        Json *boost=nullptr;
+        if (!boosts.empty()) {
+            const auto found=boosts.find(p.at("id").get_ref<const std::string &>());
+            if (found!=boosts.end()) boost=found->second;
+        }
+        const double bonus=boost ? .5*std::clamp(boost->at("power").at("intensity").get<double>(),0.,1.):0.;
+        double extra=0;
         bool newWater=false;
         for (double left=seconds;left>1e-9;) {
             double dt=left;
+            bool dry=false;
             Json *next=nullptr;
             for (auto &w:schedule) {
-                if (w.at("status")=="due") dt=std::min(dt,tolerance-w.at("wait").get<double>());
+                if (w.at("status")=="due") {
+                    dry=true;
+                    dt=std::min(dt,tolerance-w.at("wait").get<double>());
+                }
                 if (!next && w.at("status")=="future") next=&w;
             }
             if (dt<=1e-9) break;
-            dt=std::min(dt,total-growth);
-            if (next) dt=std::min(dt,std::max(0.,next->at("at").get<double>()-growth));
+            const double rate=dry?1.:1.+bonus;
+            dt=std::min(dt,(total-growth)/rate);
+            if (next) dt=std::min(dt,std::max(0.,(next->at("at").get<double>()-growth)/rate));
             for (auto &w:schedule)
                 if (w.at("status")=="due") w["wait"]=w.at("wait").get<double>()+dt;
-            growth+=dt;
+            growth+=dt*rate;
+            extra+=dt*(rate-1.);
             left-=dt;
             if (next && growth>=next->at("at").get<double>()-1e-9) {
                 (*next)["status"]="due";
@@ -47,6 +63,7 @@ inline bool grow(Json &game,double seconds) {
                 break;
             }
         }
+        if (extra>0) power::recordGrowth(game,*boost,extra);
         if (today) (*today)["productive"]=today->at("productive").get<double>()+std::clamp(growth-before,0.,seconds)/total;
         p["growth"]=growth;
         if (newWater || growth==total) {
