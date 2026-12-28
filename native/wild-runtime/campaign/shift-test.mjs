@@ -13,8 +13,9 @@ const require = createRequire(resolve(root, 'package.json'));
 const build = require('esbuild').buildSync({
   stdin:{contents:`
     export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
-    export {transact} from './src/simulation/money.js';
-    export {newGame,hire,hireAdditional,prepareHarvestConsequence} from './src/simulation/game.js';
+    export {transact,negate,rational} from './src/simulation/money.js';
+    export {structureHealth} from './src/simulation/rules.js';
+    export {newGame,hire,hireAdditional,repairCost,prepareHarvestConsequence} from './src/simulation/game.js';
     export {PROFILES} from './src/simulation/workforce.js';
     export {BALANCE} from './src/simulation/balance.js';
     export {createPlant,advancePlant,waterPlant} from './src/simulation/crops.js';
@@ -23,7 +24,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {defenseView,newGame,transact,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {defenseView,newGame,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -157,7 +158,24 @@ for (let variant=0;variant<256;++variant) {
   requests.push(JSON.stringify({defense:true,game:g}));
   expected.push(JSON.stringify(defenseView(g)));
 }
-const beforeGrowth=expected.length,defenseCount=beforeGrowth-shifts-poseCount;
+const defenseCount=expected.length-shifts-poseCount;
+// Compare both sides of each whole-coin repair boundary with the ledger
+// used by the game. A fractional hit can survive a JSON round trip.
+const center={kind:'center',status:'intact',maxHp:structureHealth('center'),cost:BALANCE.work_center.cost};
+const repairIndex=expected.length, health=[], payments=[];
+for(let coin=1;coin<=center.cost;coin++) {
+  const edge=center.maxHp*coin/center.cost;
+  for(const hp of [edge-Number.EPSILON*edge,edge,edge+Number.EPSILON*edge]) {
+    if(hp>center.maxHp) continue;
+    const ledger={entries:{},balance:rational(center.cost)};
+    assert.ok(transact(ledger,'quote',negate(repairCost({...center,hp}))));
+    health.push(hp);
+    payments.push(Number(-BigInt(ledger.entries.quote.n)));
+  }
+}
+requests.push(JSON.stringify({game:{},center,health}));
+expected.push(JSON.stringify(payments));
+const beforeGrowth=expected.length;
 for(const spec of BALANCE.crops) for(const policy of ['dry','late','prompt']) {
   const g=newGame({seed:321,slotId:'test'});
   const p=createPlant('plant-2',spec.id,1,1,'structure-1');
@@ -193,9 +211,15 @@ const native = result.stdout.trim().split(/\r?\n/);
 assert.equal(native.length,expected.length);
 for (let i=0;i<native.length;i++) {
   const a=JSON.parse(native[i]), b=JSON.parse(expected[i]);
+  if(i===repairIndex){
+    assert.equal(a.length,health.length);
+    for(let j=0;j<a.length;++j) assert.equal(a[j],b[j], 'repair at HP '+health[j]);
+    continue;
+  }
   if(i>=shifts){assert.deepEqual(a,b,requests[i]);continue;}
   assert.equal(a.accepted,b.accepted,'case '+i);
   for(const key of new Set([...Object.keys(a.game),...Object.keys(b.game)]))
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
+console.log(health.length+' center repair prices matched');
 console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforeDelivery-beforeGrowth)+' crop intervals and '+(native.length-beforeDelivery)+' deliveries matched');

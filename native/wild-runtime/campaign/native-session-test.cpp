@@ -543,6 +543,166 @@ static void firstNight(const std::string &scene,const Json &options) {
     }
     throw std::runtime_error("Missed the first night");
 }
+struct FarmReplay {
+    std::unique_ptr<NativeSession> engine;
+    unsigned repairCues=0;
+    Json send(const Json &input) {
+        const auto bytes=engine->submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad farm frame");
+        auto reply=Json::parse(frame.json());
+        for (const auto &cue:reply.at("cues"))
+            if (cue=="build_repair") ++repairCues;
+        return reply;
+    }
+    Json start(const Json &snapshot) {
+        engine.reset();
+        engine=std::make_unique<NativeSession>("engine",".");
+        return send({{"action","start"},{"snapshot",snapshot.dump()}});
+    }
+    Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
+};
+
+static void repairAlarm(Json scene,const Json &order) {
+    FarmReplay replay;
+    replay.start(scene);
+    const auto funds=replay.send(order).at("money");
+    scene=replay.save();
+    scene["structures"].front()["hp"]=569;
+    const auto id=scene.at("structures").front().at("id");
+    const Json repair{{"action","repair"},{"targetId",id}};
+    auto begin=[&](double at) {
+        scene["dayPlan"]={{"at",at},{"done",false},{"group",Json::array({"warthog"})}};
+        replay.start(scene);
+        replay.send(repair);
+        return replay.save().at("tasks").back().at("id").get<std::string>();
+    };
+    auto step=[&](int i) {return replay.send({{"action","advance"},{"seconds",.25},{"requestId",i}});};
+    auto phase=[](const Json &state,const std::string &job) -> std::string {
+        for (const auto &w:state.at("workers")) if (w.at("taskId")==job) return w.at("status");
+        return {};
+    };
+    const auto reference=begin(200);
+    std::map<std::string,int> stages;
+    for (int i=1;i<=180 && stages.size()<2;++i) {
+        step(i);
+        const auto status=phase(replay.save(),reference);
+        if (!status.empty()) stages.emplace(status,i);
+    }
+    for (const std::string stage:{"walking","acting","restored"}) {
+        const auto status=stage=="restored"?"acting":stage;
+        const int alarm=stages.at(status)+1;
+        const auto job=begin(.25*alarm);
+        for (int i=1;i<alarm;++i) step(i);
+        const auto before=replay.save();
+        if (phase(before,job)!=status) throw std::runtime_error("Missed repair before alarm");
+        if (stage=="restored") replay.start(before);
+        bool attacked=false;
+        double ended=0;
+        for (int i=alarm;i<610;++i) {
+            const auto view=step(i);
+            if (view.at("money")!=funds) throw std::runtime_error("Charged interrupted repair: "+stage);
+            if (view.at("raid")==true) attacked=true;
+            else if (attacked) {
+                if (!ended) ended=view.at("elapsed");
+                if (view.at("elapsed").get<double>()>ended+30.) break;
+            }
+        }
+        const auto state=replay.save();
+        if (!ended || replay.repairCues || state.at("structures").front().at("hp")>=569 ||
+            state.at("ledger").at("entries").contains("repair:"+job) ||
+            std::any_of(state.at("tasks").begin(),state.at("tasks").end(),
+                [](const auto &t){return t.at("kind")=="repair";}) ||
+            std::any_of(state.at("events").begin(),state.at("events").end(),
+                [](const auto &e){return e.at("type")=="RepairApplied";}))
+            throw std::runtime_error("Raid retained a repair: "+stage);
+        if (replay.send(repair).at("note")!="") throw std::runtime_error("Fresh order refused after alarm");
+        std::cout<<"Cancelled repair "<<stage<<" at "<<alarm*.25<<" s, no debit, next order accepted\n";
+    }
+}
+
+static void repairCenter(Json scene,const Json &order) {
+    FarmReplay replay;
+    const Json repair{{"action","repair"},{"targetId",scene.at("structures").front().at("id")}};
+    replay.start(scene);
+    replay.send(order);
+    if (replay.send(repair).at("note")!="No necesita reparación") throw std::runtime_error("Undamaged center accepted");
+    scene=replay.save();
+    scene["structures"].front()["hp"]=569;
+    scene["dayPlan"]={{"at",250},{"done",true}};
+    // Cost 800 * 31 / 600 settles to 42, plus 30 protected for tomorrow.
+    scene["ledger"]["balance"]["n"]="71";
+    replay.start(scene);
+    if (replay.send(repair).at("note").get<std::string>().find("Mañana")!=0 || replay.save().at("tasks")!=scene.at("tasks"))
+        throw std::runtime_error("Repair spent hiring reserve");
+    scene["ledger"]["balance"]["n"]="72";
+    auto offered=[&](const Json &reply) {
+        const auto &targets=reply.at("defense").at("repairs");
+        return std::any_of(targets.begin(),targets.end(),[&](const auto &row) {
+            return row.at(0)==repair.at("targetId");
+        });
+    };
+    if (!offered(replay.start(scene))) throw std::runtime_error("Missing damaged center target");
+    if (replay.send(repair).at("note")!="" || replay.send(repair).at("note")!="")
+        throw std::runtime_error("Repair request count");
+    auto pending=replay.save();
+    if (std::count_if(pending.at("tasks").begin(),pending.at("tasks").end(),
+                      [](const auto &t){return t.at("kind")=="repair";})!=1 ||
+        std::count_if(pending.at("events").begin(),pending.at("events").end(),
+                      [](const auto &e){return e.at("type")=="RepairRequested";})!=2)
+        throw std::runtime_error("Two orders must share one repair");
+    const auto task=pending.at("tasks").back().at("id");
+    const auto payment="repair:"+task.get<std::string>();
+    bool walking=false,working=false;
+    for (int tick=1;tick<=480;++tick) {
+        const auto frame=replay.send({{"action","advance"},{"seconds",.25},{"requestId",tick}});
+        const auto state=replay.save();
+        if (state.at("ledger").at("entries").contains(payment)) {
+            if (!walking || !working || frame.at("money")!=30 || state.at("structures").front().at("hp")!=600 ||
+                state.at("ledger").at("entries").at(payment).at("n")!="-42" ||
+                state.at("awakenings").at("current").at("repairs")!=42)
+                throw std::runtime_error("Bad repair settlement");
+            if (replay.repairCues!=1 || offered(frame)) throw std::runtime_error("Missing completion feedback");
+            if (offered(replay.start(state)) || replay.repairCues!=1)
+                throw std::runtime_error("Repair replayed on restore");
+            if (replay.send(repair).at("note")!="No necesita reparación" || replay.save().at("ledger")!=state.at("ledger"))
+                throw std::runtime_error("Repeated repair charge");
+            std::cout<<"Repair: walk, dig, restored payment once at "<<frame.at("time")<<" s\n";
+            return;
+        }
+        if (replay.repairCues || offered(frame)) throw std::runtime_error("Premature repair feedback");
+        if (frame.at("money")!=72 || state.at("structures").front().at("hp")!=569)
+            throw std::runtime_error("Repair charged before completion");
+        for (const auto &w:state.at("workers")) if (w.at("taskId")==task) {
+            if (w.at("status")=="walking" && !walking) {
+                walking=true;
+                replay.start(state);
+            } else if (w.at("status")=="acting" && !working) {
+                working=true;
+                auto dig=[&](const Json &reply) {
+                    for (const auto &row:reply.at("actors"))
+                        if (row.at(0)==w.at("id") && row.at(2)=="Dig") return row;
+                    throw std::runtime_error("Repairer not using the tool");
+                };
+                const auto before=dig(frame);
+                auto spent=state;
+                spent["ledger"]["balance"]["n"]="71";
+                replay.start(spent);
+                for (int step=1;step<=30;++step)
+                    replay.send({{"action","advance"},{"seconds",.25},{"requestId",step}});
+                const auto refused=replay.save();
+                if (refused.at("ledger")!=spent.at("ledger") || refused.at("structures").front().at("hp")!=569 ||
+                    std::any_of(refused.at("tasks").begin(),refused.at("tasks").end(),
+                                [&](const auto &t){return t.at("id")==task;}))
+                    throw std::runtime_error("Missed final repair budget check");
+                if (replay.repairCues || before!=dig(replay.start(state)))
+                    throw std::runtime_error("Cancelled repair sounded or tool pose changed on restore");
+            }
+        }
+    }
+    throw std::runtime_error("Repair never completed");
+}
+
 // Force only the planned alarm and, in the delivery case, a paused checkpoint.
 // Use real work, cargo, attack, retreat and re-admission paths.
 static void dayAlarm(const Json &scene,const Json &order,double alarm,bool afterSale=false) {
@@ -830,6 +990,8 @@ int main(int argc,char **argv) try {
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
             cases.at(1).at("command").at("action")!="extra")
             throw std::runtime_error("Incomplete reference replay");
+        repairAlarm(cases.front().at("snapshot"),cases.front().at("command"));
+        repairCenter(cases.front().at("snapshot"),cases.front().at("command"));
         encounterClock(cases.front().at("snapshot"));
         ending(cases.front().at("snapshot"));
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);

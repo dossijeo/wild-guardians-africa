@@ -3,7 +3,7 @@
 
 namespace wild::campaign::workforce::model {
 inline constexpr double plantingSeconds=3.8, wateringSeconds=3.4;
-inline constexpr double initialSeconds=7.2, harvestSeconds=3.6, pickupSeconds=1.;
+inline constexpr double initialSeconds=7.2, harvestSeconds=3.6, pickupSeconds=1., repairSeconds=3.8;
 enum Action : unsigned { idle, walk, run, plant, water, harvest, carry, alert, fall, getUp, dig, count };
 struct Clip { double duration; bool loop; };
 struct WorkerClips { const char *profile; double speed; bool bonus; Clip clips[count]; };
@@ -68,7 +68,7 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
             action = kind == "water" ? water : kind == "harvest" || kind == "crate" ? harvest :
                      kind == "repair" ? dig : idle;
             const double seconds = kind == "crate" ? pickupSeconds : action == water ? wateringSeconds : action == harvest ? harvestSeconds :
-                                   action == dig ? 3.8 : data.clips[idle].duration;
+                                   action == dig ? repairSeconds : data.clips[idle].duration;
             time = std::max(0.,seconds - left) * data.clips[action].duration / seconds;
         }
     } else if ((status == "idle" || status == "waiting") && present(w,"idleState")) {

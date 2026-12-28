@@ -1,6 +1,7 @@
 #include "work-routes.h"
-#include "identity.h"
+#include "structure-goal.h"
 #include "harvest.h"
+#include "repair.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "placement.h"
 
@@ -63,7 +64,11 @@ FieldJob currentJob(Json &game,const Json &w) {
     auto &tasks=game.at("tasks");
     auto t=std::find_if(tasks.begin(),tasks.end(),[&](const auto &job){return job.at("id")==w.at("taskId");});
     if (t==tasks.end() || t->at("workerId")!=w.at("id")) throw std::logic_error("Lost field job");
-    if (t->at("kind")=="crate") {
+    if (t->at("kind")=="repair") {
+        for (auto &row:game.at("structures"))
+            if (row.at("id")==t->at("targetId") && row.at("kind")=="center" && row.at("status")=="intact")
+                return {t,row};
+    } else if (t->at("kind")=="crate") {
         for (auto &row:game.at("crates"))
             if (row.at("id")==t->at("targetId") && !present(row,"carrierId") && !present(row,"delivered"))
                 return {t,row};
@@ -80,13 +85,13 @@ void beginWork(Json &game,Json &w) {
     const auto &kind=task->at("kind");
     const auto &clips=model::library(name(w.at("profile")));
     const bool irrigation=kind=="initial" || kind=="water";
-    if (irrigation)
+    if (irrigation || kind=="repair")
         w["heading"]=std::atan2(target.at("x").get<double>()-w.at("x").get<double>(),
                                 target.at("z").get<double>()-w.at("z").get<double>());
     w["running"]=false;
     w["status"]="acting";
     w["actionRemaining"]=(kind=="initial"?model::initialSeconds:kind=="water"?model::wateringSeconds:
-                         kind=="harvest"?model::harvestSeconds:model::pickupSeconds)/clips.speed;
+                         kind=="harvest"?model::harvestSeconds:kind=="repair"?model::repairSeconds:model::pickupSeconds)/clips.speed;
 }
 
 bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &restored) {
@@ -96,7 +101,10 @@ bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &res
     auto [task,target]=currentJob(game,w);
     if (!restored.erase(name(w.at("id"))) && nav_intent_finish(double(key(w.at("id"))))!=1)
         throw std::logic_error("Lost field intent");
-    if (task->at("kind")=="harvest") {
+    if (task->at("kind")=="repair") {
+        completeRepair(game,w,*task,target);
+        w["status"]="idle";
+    } else if (task->at("kind")=="harvest") {
         reap(game,w,target);
     } else if (task->at("kind")=="crate") {
         target["carrierId"]=w.at("id");
@@ -231,6 +239,20 @@ bool WorkRoutes::seekShelter(Json &game) {
     for (auto &w:game.at("workers")) {
         if (w.at("status")=="home" || w.at("status")=="gone") continue;
         outside=true;
+        // A stationary repair can be released at the alarm. A moving body
+        // still owns its approach until the certified end of the segment.
+        if (w.at("status")=="acting") {
+            auto job=currentJob(game,w).task;
+            if (job->at("kind")=="repair") {
+                if (!restoredActions.erase(name(w.at("id"))) && nav_intent_finish(double(key(w.at("id"))))!=1)
+                    throw std::logic_error("Lost repair during alarm");
+                game.at("tasks").erase(job);
+                w["taskId"]=nullptr;
+                w["actionRemaining"]=0.;
+                w["status"]="idle";
+                changed();
+            }
+        }
         if (onDuty(game,w)) {
             w["seekingShelter"]=true;
             changed();
@@ -265,6 +287,17 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     for (auto &t:game.at("tasks")) {
         if (present(t,"workerId")) continue;
         const bool collection=t.at("kind")=="harvest" || t.at("kind")=="crate";
+        if (t.at("kind")=="repair") {
+            for (const auto &s:game.at("structures")) {
+                if (s.at("id")!=t.at("targetId") || s.at("status")!="intact" || s.at("kind")!="center") continue;
+                const auto id=key(t.at("id"));
+                jobs.emplace(id,&t);
+                plan.center(centerGoal(s));
+                plan.repair(id,key(s.at("id")),t.at("created"),rank(id));
+                break;
+            }
+            continue;
+        }
         if (!collection && t.at("kind")!="initial" && t.at("kind")!="water") continue;
         const auto id=key(t.at("id"));
         jobs.emplace(id,&t);

@@ -1,5 +1,6 @@
 #include "native-session.h"
 #include "dawn.h"
+#include "repair.h"
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
@@ -171,6 +172,9 @@ struct NativeSession::State {
         } else if (action=="recommended" || action=="center" || action=="plant") {
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
             else routes.changed();
+        } else if (action=="repair") {
+            note=workforce::requestRepair(game,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
+            if (note.empty()) routes.changed();
         } else if (action == "hire" || action == "extra") {
             if (!hire(input,action == "extra")) note = "rejected";
         } else if (action=="tutorialDismiss" || action=="tutorialPresent" || action=="tutorialUpdate" ||

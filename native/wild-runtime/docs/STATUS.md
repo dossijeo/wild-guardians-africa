@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**286 · Reparación de centros en la sesión C++ experimental.** El trabajador y los atacantes usan la misma geometría para llegar al centro. Dos órdenes distintas sobre el mismo edificio producen dos avisos y una sola tarea. Al terminar el trabajo se comprueba de nuevo que queden las monedas necesarias para contratar al día siguiente. Se verificaron la pose de azada al reabrir, el indicador del objetivo y una sola señal de sonido al confirmar el pago.
+
+Se reprodujo un cobro indebido al interrumpir una reparación con una incursión. En las pruebas de alarma durante el trayecto, durante el gesto y al reabrir el gesto, el pedido se canceló sin cargo y se pudo pedir otra reparación tras la retirada. También se corrigió una diferencia de una moneda al redondear daños fraccionarios. Los 2399 precios contrastados coincidieron con el libro de cuentas de JavaScript. Esta entrega cubre centros en pie. Quedan los muros y los derrumbes.
+
+Windows mantiene V8 para jugar. Pasaron 42 pruebas y 651 comprobaciones de poses. Las 36 imágenes coincidieron con la versión anterior y con el paquete WRS. En D3D12 a ×5 de la noche 8 al día 9 se registraron 599 intervalos, percentil 99 de 39,31 ms y máximo de 44,92 ms.
+
 **285 · Sombras de objetos colocados.** SDL_GPU y WebGPU eligen en C++ el detalle de sombra según la copia de mayor tamaño. Al quitarla, el área que se redibuja incluye también las copias inmóviles cuya silueta puede cambiar. SDL conserva la escala calculada para objetos fijos y ajusta el detalle según las páginas disponibles. WebGPU reutiliza los rangos de índices de la página mientras se mantenga el nivel de detalle.
 
 La prueba común contrasta los rangos y el área de actualización al retirar la copia grande, vaciar el grupo y volver a poblarlo. También cubre la pérdida y recuperación de detalle en SDL. En Windows pasaron 42 pruebas y 651 comprobaciones de poses. Coincidieron 36 de 36 imágenes tanto frente a la versión anterior como en el paquete WRS. La noche 8 a ×5 en D3D12 registró 599 intervalos, percentil 99 de 39,30 ms y máximo de 44,29 ms.

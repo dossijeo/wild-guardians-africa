@@ -1,6 +1,7 @@
 #include "raid-entry.h"
 #include "view.h"
-#include "identity.h"
+#include "structure-goal.h"
+#include "../../../src/world/wild-engine/spatial-worker-session.h"
 #include "dawn.h"
 #include "../world-terrain-state.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
@@ -192,6 +193,18 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     Json facts={{"id",raidId},{"day",day},{"daytime",daytime},{"elapsed",game.at("elapsed")},{"waveIndex",raid.value("waveIndex",0)},
                 {"pressureFacts",raid.value("pressureFacts",Json(nullptr))},{"exposedLiving",living},
                 {"exposedWounded",wounded},{"actors",std::move(records)}};
+    // The alarm has already returned every civilian. Discard outstanding
+    // service orders in both registries before the first physical wave.
+    if (!continuing) {
+        auto &tasks=game.at("tasks");
+        spatial::WorkerPlan retired;
+        for (const auto &t:tasks) if (t.at("kind")=="repair") {
+            if (workforce::present(t,"workerId")) throw std::logic_error("Occupied repair during raid");
+            retired.removeTask(numericId(t.at("id").get_ref<const std::string &>()));
+        }
+        if (!retired.apply()) throw std::runtime_error("Repair retirement failed");
+        tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[](const auto &t){return t.at("kind")=="repair";}),tasks.end());
+    }
     first=raid.at("animals").size()-incoming.size();
     game.at("raid")=std::move(raid);
     game.at("rng")=random.state;
@@ -269,9 +282,7 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
     if (!target || animals.size()!=first+starts.size()) throw std::invalid_argument("Unresolved animal targets");
     auto &center=*target;
     if (!moving) {
-        const auto &hull=terrain::centerGeometry().at(center.at("culture").get<std::string>());
-        spatial::beginAnimalRoutes(event,{number(center.at("id")),center.at("x"),center.at("z"),center.value("yaw",0.),
-                                   hull.at("radius"),center.at("hp"),center.at("maxHp")},starts);
+        spatial::beginAnimalRoutes(event,centerGoal(center),starts);
         for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
         moving=true;
     }

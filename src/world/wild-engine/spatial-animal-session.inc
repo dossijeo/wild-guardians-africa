@@ -29,14 +29,9 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
     if (animals.empty() || animals.size()>s.coldAnimalBodyInput.size()/2)
         throw std::invalid_argument("Invalid incoming group size");
     // Install both logical and damage facts before requesting an attack site.
-    const std::array<double,20> facts{
-        1,2,double(goal.id),4,goal.x,goal.z,1,0,goal.yaw,goal.radius,
-        1,4,double(goal.id),4,goal.hp,goal.maxHp,0,0,0,0};
-    static_assert(changeWidth==10);
-    auto changes=nav_intent_changes_ptr(2);
-    if (!changes) throw std::runtime_error("Missing structure batch");
-    std::copy(facts.begin(),facts.end(),changes);
-    requireAnimalStep(nav_intent_apply_changes(nav_intent_last_sequence()+1,2),"Structure registration");
+    WorkerPlan plan;
+    plan.center(goal);
+    if (!plan.apply()) throw std::runtime_error("Structure registration failed");
     publishAnimalClock();
     auto input=nav_animal_cold_cohort_input();
     for (const auto &a:animals) {

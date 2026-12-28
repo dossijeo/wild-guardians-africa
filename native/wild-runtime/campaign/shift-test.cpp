@@ -1,4 +1,5 @@
 #include "harvest.h"
+#include "repair.h"
 #include "view.h"
 #include <iostream>
 
@@ -9,6 +10,16 @@ int main() try {
     while (std::getline(std::cin,line)) {
         auto row = Json::parse(line);
         auto &game = row.at("game");
+        if (row.contains("health")) {
+            auto &center=row.at("center");
+            auto prices=Json::array();
+            for (const auto &hp:row.at("health")) {
+                center["hp"]=hp;
+                prices.push_back(repairPrice(center));
+            }
+            std::cout << prices.dump() << '\n';
+            continue;
+        }
         if (row.contains("defense")) {
             std::cout << wild::campaign::defenseView(game,wild::campaign::Permissions(game)).dump() << '\n';
             continue;

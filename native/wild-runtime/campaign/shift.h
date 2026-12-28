@@ -63,7 +63,13 @@ inline void rebuildTasks(Json &game) {
     std::unordered_set<std::string> assigned;
     for (const auto &task : tasks) {
         const auto id = task.at("id").get<std::string>();
-        if (!committed.count(id)) continue;
+        if (!committed.count(id)) {
+            if (task.at("kind")=="repair") {
+                kept.push_back(task);
+                kept.back()["workerId"]=nullptr;
+            }
+            continue;
+        }
         kept.push_back(task);
         if (present(task,"workerId")) owners.emplace(id,task.at("workerId").get<std::string>());
         assigned.insert(task.at("kind").get<std::string>() + "/" + task.at("targetId").get<std::string>());
