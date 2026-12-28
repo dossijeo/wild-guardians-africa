@@ -96,7 +96,7 @@ void beginWork(Json &game,Json &w) {
                          kind=="harvest"?model::harvestSeconds:kind=="repair"?model::repairSeconds:model::pickupSeconds)/clips.speed;
 }
 
-bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &restored) {
+bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &restored,Fertility &fertility) {
     const auto left=std::max(0.,w.at("actionRemaining").get<double>()-seconds);
     w["actionRemaining"]=left;
     if (left>1e-9) return false;
@@ -107,7 +107,7 @@ bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &res
         completeRepair(game,w,*task,target);
         w["status"]="idle";
     } else if (task->at("kind")=="harvest") {
-        reap(game,w,target);
+        reap(game,w,target,fertility);
     } else if (task->at("kind")=="crate") {
         target["carrierId"]=w.at("id");
         target["centerId"]=w.at("centerId");
@@ -242,6 +242,85 @@ void WorkRoutes::resume(Json &game) {
     }
 }
 
+void WorkRoutes::interrupt(Json &w) {
+    const auto &id=name(w.at("id"));
+    if (trips.erase(id) || (w.at("status")=="acting" && !restoredActions.erase(id))) {
+        if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost interrupted service");
+    }
+}
+
+bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &command) {
+    if (id.empty() || !blessingReady(game,Permissions(game)) || contains(game.at("commandIds"),command) ||
+        game.at("ledger").at("entries").contains(command)) return false;
+    auto find=[&](const char *rows)->Json* {
+        for (auto &row:game.at(rows)) if (row.at("id")==id) return &row;
+        return nullptr;
+    };
+    Json *target=find("plants");
+    const bool plant=target!=nullptr;
+    if (plant) {
+        if (target->at("alive")!=true || !(target->value("attackHitPoints",2.)>0)) return false;
+    } else {
+        target=find("structures");
+        if (!target || target->at("kind")!="wall" || target->at("status")!="intact" ||
+            target->at("hp")<=0) return false;
+    }
+    auto &p=*target;
+    if (present(p,"blessing")) return false;
+    auto &a=game.at("awakenings");
+    const int total=a.at("total").get<int>();
+    if (total==std::numeric_limits<int>::max()) return false;
+    const int ordinal=total+1;
+    const char *kind=plant?"plant":"wall";
+    Json source={{"id",id},{"kind",kind},{"x",p.at("x")},{"z",p.at("z")}};
+    if (plant) {
+        // Release only jobs for this plant. All unrelated cargo and service
+        // reservations keep their owner and their confirmed progress.
+        auto &tasks=game.at("tasks");
+        spatial::WorkerPlan plan;
+        for (const auto &t:tasks) {
+            if (t.at("targetId")!=id) continue;
+            plan.removeTask(key(t.at("id")));
+            if (!present(t,"workerId")) continue;
+            for (auto &w:game.at("workers")) {
+                if (w.at("id")!=t.at("workerId") || w.at("taskId")!=t.at("id")) continue;
+                interrupt(w);
+                for (auto field:{"taskId","taskApproach","path","destinationId","idleState"}) w[field]=nullptr;
+                w["status"]="idle";
+                w["actionRemaining"]=0.;
+                w["running"]=false;
+                wakeAfter.erase(key(w.at("id")));
+            }
+        }
+        if (!plan.apply()) throw std::runtime_error("Cannot release blessed crop");
+        tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
+        auto &spells=game.at("spells");
+        auto onPlant=[&](const Json &s){return present(s,"targetPlantId") && s.at("targetPlantId")==id;};
+        for (const auto &s:spells) if (onPlant(s))
+            publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",s.at("id")},{"kind",s.at("kind")},
+                {"targetPlantId",id},{"growthSecondsAdded",s.value("growthSecondsAdded",0.)},
+                {"remainingSeconds",std::max(0.,s.at("remaining").get<double>())}});
+        spells.erase(std::remove_if(spells.begin(),spells.end(),onPlant),spells.end());
+        const double wound=p.value("attackHits",0.)/p.value("attackHitPoints",2.);
+        p["attackHits"]=wound*model::blessing.plantHitPoints;
+        p["attackHitPoints"]=model::blessing.plantHitPoints;
+        p["harvestRequested"]=false;
+        p["multiplyHarvest"]=false;
+        p.erase("multiplyPower");
+        source["species"]=p.at("species");
+        source["growth"]=p.at("growth");
+        changed();
+    }
+    p["blessing"]={{"version",1},{"ordinal",ordinal},{"day",game.at("day")},{"at",game.at("elapsed")}};
+    a["total"]=ordinal;
+    a["progress"]=0;
+    game.at("commandIds").push_back(command);
+    publishEvent(game,{{"type","BlessingApplied"},{"commandId",command},{"targetId",id},{"kind",kind},
+        {"blessing",p.at("blessing")},{"presentation",{{"x",p.at("x")},{"z",p.at("z")},
+            {"elapsed",game.at("elapsed")},{"source",std::move(source)}}}});
+    return true;
+}
+
 // The last published pose is the cut. Discard the remaining service or
 // travel time without advancing the clock or settling a delivery.
 void WorkRoutes::seekShelter(Json &game,Arrivals &arrivals) {
@@ -254,9 +333,7 @@ void WorkRoutes::seekShelter(Json &game,Arrivals &arrivals) {
         const auto &id=name(w.at("id"));
         const auto actor=key(w.at("id"));
         const auto body=arrivals.body(id);
-        if (trips.erase(id) || (w.at("status")=="acting" && !restoredActions.erase(id))) {
-            if (nav_intent_finish(double(actor))!=1) throw std::logic_error("Lost interrupted service");
-        }
+        interrupt(w);
         if (present(w,"taskId")) {
             currentJob(game,w).task->at("workerId")=nullptr;
             w["taskId"]=nullptr;
@@ -476,7 +553,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     time=simtime::seconds(now+delta);
     for (double end:ends) if (now+delta==simtime::ticks(end)) changed();
     const double seconds=simtime::seconds(delta);
-    if (now<300*simtime::second && grow(game,seconds)) changed();
+    if (now<300*simtime::second && grow(game,seconds,fertility)) changed();
     observe(game,arrivals,seconds);
     const auto before=nextBody;
     if (dirty) leaveShelter(game,arrivals,nextBody);
@@ -489,7 +566,7 @@ void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
     spatial::WorkerPlan retired;
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
-            if (work(game,w,seconds,restoredActions)) changed();
+            if (work(game,w,seconds,restoredActions,fertility)) changed();
             continue;
         }
         const auto &id=name(w.at("id"));

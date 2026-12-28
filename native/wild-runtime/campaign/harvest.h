@@ -5,7 +5,7 @@
 namespace wild::campaign::workforce {
 // Keep the profile and fertility bonuses rational through pickup and delivery.
 // Keep the spell share separate until delivery, even across a saved game.
-inline void reap(Json &game,Json &worker,Json &plant) {
+inline void reap(Json &game,Json &worker,Json &plant,Fertility &index) {
     if (!plant.at("alive").get<bool>() || !plant.value("harvestRequested",false) ||
         plant.at("growth").get<double>()<duration(plant.at("species")) ||
         present(worker,"crateId") || present(plant,"blessing"))
@@ -14,7 +14,11 @@ inline void reap(Json &game,Json &worker,Json &plant) {
     const auto &crop=model::cropSpec(plant.at("species"));
     const auto bonus=plant.value("harvestBonus",0.);
     if (!(bonus>=0 && bonus<=100) || std::floor(bonus)!=bonus) throw std::invalid_argument("Invalid harvest bonus");
-    const auto amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus));
+    index.refresh(game);
+    const auto &sources=index.neighbors(plant);
+    const auto percent=std::lround(100.*Fertility::bonus(sources.size(),model::blessing.harvest));
+    const auto passive=std::int64_t(crop.value)*percent/100;
+    const auto amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus))+500*passive;
     const auto divisor=std::gcd(amount,500);
     const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(500/divisor)}};
     auto &next=game.at("nextId");
@@ -23,6 +27,12 @@ inline void reap(Json &game,Json &worker,Json &plant) {
     game.at("crates").push_back({{"id",id},{"sourcePlantId",plant.at("id")},{"species",plant.at("species")},
         {"x",worker.at("x")},{"z",worker.at("z")},{"value",value},{"profile",worker.at("profile")},
         {"carrierId",worker.at("id")},{"centerId",worker.at("centerId")},{"delivered",false},{"multiplyPower",nullptr}});
+    if (!sources.empty()) {
+        auto &crate=game.at("crates").back();
+        crate["blessingBonus"]={{"n",std::to_string(passive)},{"d","1"}};
+        crate["blessingPercent"]=percent;
+        crate["blessingSourceIds"]=sources;
+    }
     if (present(plant,"multiplyPower")) {
         game.at("crates").back()["multiplyPower"]=std::move(plant.at("multiplyPower"));
         plant.erase("multiplyPower");
@@ -33,6 +43,11 @@ inline void reap(Json &game,Json &worker,Json &plant) {
     worker["crateId"]=id;
     worker["status"]="carrying";
     publishEvent(game,{{"type","CropPicked"},{"targetId",plant.at("id")},{"workerId",worker.at("id")},{"crateId",id}});
+}
+
+inline void reap(Json &game,Json &worker,Json &plant) {
+    Fertility index;
+    reap(game,worker,plant,index);
 }
 
 inline std::int64_t positiveInteger(const Json &v) {

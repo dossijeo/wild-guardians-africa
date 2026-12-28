@@ -1,10 +1,12 @@
 #pragma once
 #include "farm-power.h"
+#include "fertility.h"
 
 namespace wild::campaign::workforce {
 // Advance between the crop's own watering and desiccation boundaries.
 // The first manual watering starts growth. A missed later one suspends it.
-inline bool grow(Json &game,double seconds) {
+inline bool grow(Json &game,double seconds,Fertility &sources) {
+    sources.refresh(game);
     bool queued=false;
     auto *today=dailyRecord(game);
     std::unordered_map<std::string_view,Json*> boosts;
@@ -20,7 +22,10 @@ inline bool grow(Json &game,double seconds) {
         if (today) (*today)["opportunity"]=today->at("opportunity").get<double>()+seconds/total;
         if (schedule.empty() || schedule.front().at("status")=="due") continue;
         const double before=growth;
-        const double tolerance=model::cropSpec(p.at("species")).tolerance*(1.+p.value("toleranceBonus",0.));
+        const auto count=sources.neighbors(p).size();
+        const double passive=Fertility::bonus(count,model::blessing.growth);
+        const double tolerance=model::cropSpec(p.at("species")).tolerance*
+            (1.+p.value("toleranceBonus",0.)+(count?model::blessing.waterTolerance:0.));
         Json *boost=nullptr;
         if (!boosts.empty()) {
             const auto found=boosts.find(p.at("id").get_ref<const std::string &>());
@@ -41,13 +46,13 @@ inline bool grow(Json &game,double seconds) {
                 if (!next && w.at("status")=="future") next=&w;
             }
             if (dt<=1e-9) break;
-            const double rate=dry?1.:1.+bonus;
+            const double rate=dry?1.:1.+bonus+passive;
             dt=std::min(dt,(total-growth)/rate);
             if (next) dt=std::min(dt,std::max(0.,(next->at("at").get<double>()-growth)/rate));
             for (auto &w:schedule)
                 if (w.at("status")=="due") w["wait"]=w.at("wait").get<double>()+dt;
             growth+=dt*rate;
-            extra+=dt*(rate-1.);
+            if (!dry) extra+=dt*bonus;
             left-=dt;
             if (next && growth>=next->at("at").get<double>()-1e-9) {
                 (*next)["status"]="due";
@@ -84,5 +89,9 @@ inline bool grow(Json &game,double seconds) {
         }
     }
     return queued;
+}
+inline bool grow(Json &game,double seconds) {
+    Fertility index;
+    return grow(game,seconds,index);
 }
 } // namespace wild::campaign::workforce

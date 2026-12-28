@@ -15,6 +15,9 @@ const build = require('esbuild').buildSync({
     export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
     export {commitAgriculturalPower,settleMultiplyPower} from './src/simulation/agricultural-power.js';
     export {transact,negate,rational} from './src/simulation/money.js';
+    export {awakeningState} from './src/simulation/awakenings.js';
+    export {blessingInfluence} from './src/simulation/blessing-influence.js';
+    export {bless} from './src/simulation/game.js';
     export {structureHealth} from './src/simulation/rules.js';
     export {newGame,cast,hire,hireAdditional,repairCost,prepareHarvestConsequence} from './src/simulation/game.js';
     export {PROFILES} from './src/simulation/workforce.js';
@@ -25,7 +28,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {bless,awakeningState,blessingInfluence,defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -189,6 +192,18 @@ for(let coin=1;coin<=center.cost;coin++) {
 }
 requests.push(JSON.stringify({game:{},center,health}));
 expected.push(JSON.stringify(payments));
+// One extra source just outside the radius must never affect the target.
+function surround(g,p,n) {
+  g.pauses=[];
+  g.structures.push({id:p.centerId,kind:'center',status:'intact',x:-8,z:-8});
+  const offsets=[[2.05,0],[0,-1.7],[-1.3,1],[0,1.9]];
+  for(const [i,[dx,dz]] of [...offsets.slice(0,n),[2.05000001,0]].entries()){
+    const source=createPlant('plant-'+(100-i),p.species,p.x+dx,p.z+dz,p.centerId);
+    g.plants.push(source);
+    awakeningState(g).progress=100;
+    assert.ok(bless(g,'bless-'+i,source.id));
+  }
+}
 const beforeGrowth=expected.length;
 for(const spec of BALANCE.crops) for(const policy of ['dry','late','prompt']) {
   const g=newGame({seed:321,slotId:'test'});
@@ -204,8 +219,25 @@ for(const spec of BALANCE.crops) for(const policy of ['dry','late','prompt']) {
     expected.push(JSON.stringify(g.plants));
   }
 }
+const beforePassive=expected.length;
+for(const spec of BALANCE.crops) for(const n of [0,1,2,3,4]){
+  const g=newGame({seed:321,slotId:'test'});
+  const p=createPlant('plant-2',spec.id,-.65,-2.05,'structure-1');
+  g.plants.push(p);
+  surround(g,p,n);
+  const effect=blessingInfluence(g,p);
+  assert.equal(effect.sourceIds.length,n);
+  waterPlant(p);
+  p.nextTolerancePenalty=.25;
+  for(const interval of [10,spec.growth_seconds/spec.total_waters,spec.derived_tolerance_seconds*2]){
+    requests.push(JSON.stringify({game:g,interval}));
+    advancePlant(p,interval,false,effect);
+    if(p.growth===spec.growth_seconds) p.harvestRequested=true;
+    expected.push(JSON.stringify(g.plants));
+  }
+}
 const beforeDelivery=expected.length;
-for(const spec of BALANCE.crops) for(const {id:profile} of PROFILES) {
+for(const spec of BALANCE.crops) for(const {id:profile} of PROFILES) for(const n of [-1,0,1,2,3,4]) {
   const g=newGame({seed:321,slotId:'test'});
   const p=createPlant('plant-2',spec.id,1,1,'structure-1');
   p.growth=spec.growth_seconds; p.harvestRequested=true;
@@ -213,10 +245,12 @@ for(const spec of BALANCE.crops) for(const {id:profile} of PROFILES) {
   const w={id:'worker-3',status:'acting',profile,x:1,z:1,centerId:p.centerId,taskId:'task-4',crateId:null};
   const t={id:w.taskId,kind:'harvest',workerId:w.id,targetId:p.id,centerId:p.centerId};
   g.workers.push(w);g.plants.push(p);g.tasks.push(t);g.nextId=5;
+  if(n>=0) surround(g,p,n);
   requests.push(JSON.stringify({game:g,delivery:true}));
   const {crate}=prepareHarvestConsequence(g,w,t,p);
   assert.ok(transact(g.ledger,'deliver:'+crate.id,crate.value));
-  expected.push(JSON.stringify({ledger:g.ledger,value:crate.value}));
+  const {value,blessingBonus,blessingPercent,blessingSourceIds}=crate;
+  expected.push(JSON.stringify({ledger:g.ledger,value,blessingBonus,blessingPercent,blessingSourceIds}));
 }
 const beforePowers=expected.length;
 for(const size of [1,2,12,24,48,96]) {
@@ -273,4 +307,4 @@ for (let i=0;i<native.length;i++) {
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
 console.log(health.length+' center repair prices matched');
-console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforeDelivery-beforeGrowth)+' crop intervals and '+(beforePowers-beforeDelivery)+' deliveries and '+(native.length-beforePowers)+' agricultural power cohorts matched');
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforePassive-beforeGrowth)+' crop intervals and '+(beforeDelivery-beforePassive)+' blessing intervals and '+(beforePowers-beforeDelivery)+' deliveries and '+(native.length-beforePowers)+' agricultural power cohorts matched');

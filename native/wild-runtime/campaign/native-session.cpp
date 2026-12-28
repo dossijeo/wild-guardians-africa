@@ -57,6 +57,7 @@ struct NativeSession::State {
             throw std::invalid_argument("Combat restoration unavailable");
         workforce::power::checkCheckpoint(snapshot);
         shield::checkCheckpoint(snapshot);
+        workforce::checkBlessings(snapshot);
         if (snapshot.contains("wildSession")) {
             if (!nativeSlot(snapshot))
                 throw std::invalid_argument("Unknown native campaign checkpoint");
@@ -130,7 +131,7 @@ struct NativeSession::State {
             const Tick now=ticks(game.at("time"));
             if (now>=600*second) {
                 dawn::closeNight(game);
-                routes.changed();
+                routes.plotsChanged();
                 return requested-left;
             }
             if (now>=300*second) raids::startNight(game);
@@ -197,12 +198,15 @@ struct NativeSession::State {
                     }
                     routes.leaveShelter(game,arrivals,nextBody);
                 }
-                routes.changed();
+                routes.plotsChanged();
             }
         } else if (action=="growth" || action=="multiply") {
             note=workforce::power::cast(game,action,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty() && !game.at("spells").back().at("power").at("benefited").get<bool>())
                 extra["spentPower"]=action;
+        } else if (action=="bless") {
+            if (!routes.bless(game,input.value("targetId",std::string{}),identity+"-"+std::to_string(sequence+1)))
+                note="rejected";
         } else if (action=="shield") {
             if (!shield::cast(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
         } else if (action=="attack") {
@@ -258,7 +262,7 @@ struct NativeSession::State {
                 }
                 extra["save"]=copy.dump();
             }
-        } else if (action=="wall" || action=="bless") {
+        } else if (action=="wall") {
             // These are valid controller messages. Declining an unavailable
             // action must not tear down the transport or lose an unsaved day.
             note="feature-unavailable";

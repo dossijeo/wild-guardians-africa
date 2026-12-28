@@ -1,6 +1,7 @@
 #include "session-probe.h"
 #include "../simulation-time.h"
 #include "shield-test.h"
+#include "blessing-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
 #include "collapse-test.h"
@@ -399,7 +400,7 @@ static void ending(Json scene) {
 }
 
 // Exercise the normal opening, fractional entry receipt, attacks and dawn.
-static void firstNight(const std::string &scene,const Json &options) {
+static Json firstNight(const std::string &scene,const Json &options) {
     NativeSession engine("engine",".");
     std::map<std::string,int> facts,sounds;
     int publication=0;
@@ -476,8 +477,10 @@ static void firstNight(const std::string &scene,const Json &options) {
                     after.at("placed").at("structures").at(0).at("hp")!=560)
                     throw std::runtime_error("Clock stalled after retreat");
                 std::cout << "Retired at " << at << " after " << attacks.size() << " hits, no reservations\n";
+                Json beforeDawn;
                 double through=after.at("elapsed");
                 for (int tick=0;tick<700;++tick) {
+                    if (through>=599.75) beforeDawn=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
                     const auto dawn=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
                     const double ack=dawn.at("advanceAck").at("inputSecondsConsumed");
                     through+=ack;
@@ -507,7 +510,7 @@ static void firstNight(const std::string &scene,const Json &options) {
                         throw std::runtime_error("Unexpected automatic harvest cues");
                     std::cout << "Dawn day 2 elapsed=" << next.at("elapsed") << " money=" << next.at("money")
                               << " energy=" << next.at("energy") << '\n';
-                    return;
+                    return beforeDawn;
                 }
                 throw std::runtime_error("Missed dawn");
             }
@@ -778,7 +781,9 @@ static void farmPowers(Json scene,const Json &order) {
     if (replay.send(growth).at("note")!="rejected") throw std::runtime_error("Power during hiring");
     const auto funds=replay.send(order).at("money").get<int>();
     scene=replay.save();
-    for (auto action:{"wall","bless"}) {
+    if (replay.send({{"action","bless"},{"targetId",id}}).at("note")!="rejected")
+        throw std::runtime_error("Awakening without charge");
+    for (auto action:{"wall"}) {
         const auto frame=replay.send({{"action",action},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
         if (frame.at("note")!="feature-unavailable" || frame.at("money")!=funds)
             throw std::runtime_error("Unavailable command broke live session");
@@ -1291,6 +1296,7 @@ int main(int argc,char **argv) try {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
         restoredEncounter(row.at("snapshot"));
+        test::blessingControl<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
         for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
@@ -1337,7 +1343,7 @@ int main(int argc,char **argv) try {
         if (culture==0) mixedWave(state);
         if (biome==0 && culture==0) {
             chapter(Json::parse(scene));
-            firstNight(scene,options);
+            test::chargeAtDawn<FarmReplay>(firstNight(scene,options));
             resumeWork(scene,options);
         }
         if (!returning) firstWater(scene,options,label);
@@ -1416,6 +1422,7 @@ int main(int argc,char **argv) try {
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
+        test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));

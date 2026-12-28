@@ -1,5 +1,6 @@
 #pragma once
 #include "arrival.h"
+#include "fertility.h"
 #include "../simulation-time.h"
 #include <unordered_set>
 #include "../../../src/world/wild-engine/spatial-worker-session.h"
@@ -15,6 +16,8 @@ class WorkRoutes {
     std::unordered_map<std::string,Trip> trips;
     std::unordered_map<std::uint64_t,double> wakeAfter;
     std::unordered_set<std::string> restoredActions;
+    Fertility fertility;
+    void interrupt(Json &w);
     bool dirty=true;
     void observe(Json &game,Arrivals &arrivals,double seconds);
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
@@ -28,10 +31,12 @@ class WorkRoutes {
     WorkRoutes(const WorkRoutes &)=delete;
     WorkRoutes &operator=(const WorkRoutes &)=delete;
     void resume(Json &game);
+    bool bless(Json &game,const std::string &id,const std::string &command);
     void seekShelter(Json &game,Arrivals &arrivals);
     void flightStep(Json &game,Arrivals &arrivals,double seconds);
     void leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody);
     void changed() { dirty=true; }
+    void plotsChanged() { fertility=Fertility{}; changed(); }
     void advanceMicros(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
 };
 } // namespace wild::campaign::workforce

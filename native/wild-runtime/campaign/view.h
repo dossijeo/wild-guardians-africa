@@ -58,6 +58,12 @@ inline bool shieldReady(const Json &game,const Permissions &rules) {
     return defenseUnlocked(game) && rules.defend() && game.at("cooldowns").value("shield",0.)<=0;
 }
 
+inline bool blessingReady(const Json &game,const Permissions &rules) {
+    return rules.defend() && workforce::present(game,"awakenings") &&
+        game.at("awakenings").value("enabled",true) &&
+        game.at("awakenings").value("progress",0.)>=workforce::model::blessing.maximum;
+}
+
 inline bool attackReady(const Json &game,const Permissions &rules) {
     if (!rules.defend() || !rules.raid || !defenseUnlocked(game)) return false;
     if (workforce::present(game,"guardianAttackStartedAt") &&
@@ -75,8 +81,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
     const bool defense = defenseUnlocked(game);
     const bool crops = game.at("day") >= 1;
     const double cooldown = game.at("cooldowns").value("shield",0.);
-    const bool canBless = rules.defend() && present(game,"awakenings") &&
-        game.at("awakenings").value("enabled",true) && game.at("awakenings").value("progress",0.) >= 100;
+    const bool canBless = blessingReady(game,rules);
     Json out;
     for (auto key : {"effects","beasts","crops","blessings","repairs","capacity","cost"}) out[key] = Json::array();
     auto target = [&](const char *group, const Json &v, double radius, bool eligible = true) {

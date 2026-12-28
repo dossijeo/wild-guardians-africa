@@ -75,7 +75,10 @@ int main() try {
             rejected=false;
             try { deliver(game,w,crate); } catch (const std::logic_error &) { rejected=true; }
             if (!rejected || paid!=game) throw std::logic_error("Duplicate settlement");
-            std::cout << Json{{"ledger",game.at("ledger")},{"value",value}}.dump() << '\n';
+            Json result={{"ledger",game.at("ledger")},{"value",value}};
+            for (const auto *key:{"blessingBonus","blessingPercent","blessingSourceIds"})
+                if (crate.contains(key)) result[key]=crate.at(key);
+            std::cout << result.dump() << '\n';
             continue;
         }
         if (row.contains("interval")) {

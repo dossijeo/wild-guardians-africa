@@ -52,6 +52,9 @@ if (process.argv[4]) {
   assert.deepEqual(ids,['warthog','hyena','buffalo','lion','rhino']);
   assert.equal(recipe.referenceConeRadians,Math.PI/2);
   assert.equal(weights.length,ids.length);
+  const blessing=api.exports.AWAKENINGS;
+  const passive=['maximum','radius','growth','harvest','overlapCap','waterTolerance','plantHitPoints','wallReduction','neighborReduction'];
+  assert.ok(passive.every(k=>Number.isFinite(blessing[k])&&blessing[k]>0));
   const shield=BALANCE.spells.find(v=>v.id==='shield');
   const radius=api.exports.spellRadius('shield');
   assert.ok([radius,shield.cooldown_seconds].every(v=>Number.isFinite(v)&&v>0));
@@ -116,6 +119,8 @@ if (process.argv[4]) {
   ];
   const rows = [
     ...raidData,
+    'struct Blessing { double '+passive.join(', ')+'; };',
+    'inline constexpr Blessing blessing{'+passive.map(k=>blessing[k]).join(', ')+'};',
     'inline constexpr double diminishing = '+api.exports.AWAKENINGS.diminishing+';',
     'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
     'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',

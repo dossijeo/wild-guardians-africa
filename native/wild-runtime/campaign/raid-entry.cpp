@@ -176,7 +176,7 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     int living=0,wounded=0;
     for (const auto &crop:game.at("plants")) if (crop.at("alive")==true) {
         ++living;
-        if (crop.value("attackHits",0)>0) ++wounded;
+        if (crop.value("attackHits",0.)>0) ++wounded;
     }
     if (!daytime && plan.value("introductory",false)) {
         raid["introPlantCount"]=living;
