@@ -87,7 +87,7 @@ function context(options = {}) {
     onSaved: options.onSaved,
     back() {},
     onError: e => errors.push(e),
-    tutorial: options.tutorial ?? false,
+    tutorial: options.slotId ? options.tutorial : options.tutorial ?? false,
     enterWorld: options.enterWorld,
     onState: options.onState
   });
@@ -318,6 +318,26 @@ test('a failed preview still saves the exact checkpoint and never publishes on r
   assert.deepEqual(saved, [['raw checkpoint', undefined]]);
   assert.deepEqual(c.errors, []);
   c.session.close();
+});
+
+test('native slots restore guide state unless explicitly disabled', async () => {
+  const reading = {reading:'magic.growth'};
+  for (const [native, tutorial, guide, expected] of [
+    [true, undefined, reading, true], [true, false, reading, false], [false, undefined, reading, false],
+    [true, undefined, {step:'intro'}, false], [true, undefined, {step:'done'}, false],
+    [true, undefined, {step:'observe'}, true], [true, undefined, {seen:['basic.work']}, true],
+    [true, undefined, {pending:['magic.growth']}, true]
+  ]) {
+    const snapshot = JSON.stringify({tutorial:guide});
+    const c = context({slotId: 'saved', store: {native, async load() {return snapshot;}}, tutorial});
+    await tick();
+    const start = c.worker.sent[0].command;
+    assert.equal(start.snapshot, snapshot);
+    assert.equal(!!start.tutorial?.enabled, expected);
+    c.worker.reply({...base, tutorial: {profileRecords: [], presentation: null}}, [], ground);
+    await c.session.ready;
+    c.session.close();
+  }
 });
 
 test('closing during a slot read does not send a late start', async () => {

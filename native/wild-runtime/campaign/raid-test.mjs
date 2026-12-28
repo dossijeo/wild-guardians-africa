@@ -74,6 +74,20 @@ const rejected=spawnSync(program,[],{input:JSON.stringify(missing)+'\n',encoding
 assert.equal(rejected.status,0);
 assert.equal(rejected.stdout.trim(),'null');
 console.log(verified+' night plans matched, '+waves+' multi-wave, retries stable and skipped samples rejected');
+// Reuse a committed same-night sample so the EMA crosses each tier
+// without depending on which coin totals a crop combination can express.
+const boundaries=[];
+for(const {attraction_min:cut} of BALANCE.threat_tiers) {
+  for(const delta of [-1,0,1]) {
+    const value=cut+delta;
+    if(value<0) continue;
+    for(const day of [6,51,100]) boundaries.push({
+      day,plants:[],rng:19573,raidPressureMemory:{version:1,lastDay:day,sample:value,ema:value}
+    });
+  }
+}
+run(boundaries);
+console.log(boundaries.length+' night plans matched at and around attraction thresholds');
 const calendar=[];
 for (let seed=1;seed<=256;++seed) {
   const count=seed%3===0?1:seed%3===1?150:60;

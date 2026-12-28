@@ -13,7 +13,7 @@ export function campaignSession({
   english = false,
   store,
   slotId,
-  tutorial = slotId === undefined,
+  tutorial,
   seen = [],
   width = canvas.width,
   height = canvas.height,
@@ -122,6 +122,16 @@ export function campaignSession({
     if (restoring) {
       snapshot = await store.load(slotId);
       checkOpen();
+    }
+    // Match LiveWorld::open for native slots. Don't start an introduction
+    // in a saved campaign that was played without a guide.
+    if (tutorial === undefined) {
+      tutorial = !restoring;
+      if (restoring && store.native) {
+        const t = JSON.parse(snapshot).tutorial;
+        tutorial = !!(t?.reading || t?.pending?.length || t?.seen?.length ||
+                      (t?.step && t.step !== 'intro' && t.step !== 'done'));
+      }
     }
     const input = {action: 'start', snapshot};
     if (hud.acceptMusic) input.musicEvents = 1;

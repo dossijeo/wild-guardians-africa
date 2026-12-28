@@ -61,6 +61,17 @@ int main(int argc, char **argv) {
     CHECK(atlas(ui, argv[1]));
     CHECK(ui.entries.count("panel"));
     CHECK(ui.entries.count("b65"));
+    CHECK(ui.entries.count("b39"));
+    ui.text("'", 100, 100, 18, 200);
+    CHECK(!ui.vertices.empty());
+    const auto apostrophe = ui.vertices.front();
+    for (const char *quote : {"\u2018", "\u2019"}) {
+        ui.begin();
+        ui.text(quote, 100, 100, 18, 200);
+        CHECK(!ui.vertices.empty());
+        CHECK(ui.vertices.front().u == apostrophe.u && ui.vertices.front().v == apostrophe.v);
+    }
+    ui.begin();
     for (auto size : std::vector<std::pair<int, int>>{{1280, 720}, {740, 360}, {390, 844}, {320, 320}})
         for (const auto &record : records) {
             TutorialPresentation p;

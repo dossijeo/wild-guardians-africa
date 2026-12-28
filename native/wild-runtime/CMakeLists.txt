@@ -214,8 +214,8 @@ add_custom_command(OUTPUT "${WILD_ACTIONS_HEADER}"
 set(WILD_IMPACT_HEADER "${CMAKE_CURRENT_BINARY_DIR}/impact-data.h")
 add_custom_command(OUTPUT "${WILD_IMPACT_HEADER}"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/animation/export-impact.mjs"
-    "${WILD_ASSET_ROOT}" "${WILD_IMPACT_HEADER}"
-  DEPENDS animation/export-impact.mjs "${WILD_ASSET_ROOT}/src/simulation/balance.js"
+    "${WILD_BALANCE_JSON}" "${WILD_IMPACT_HEADER}"
+  DEPENDS animation/export-impact.mjs "${WILD_BALANCE_JSON}"
   VERBATIM)
 set(WILD_RAGDOLL_HEADER "${CMAKE_CURRENT_BINARY_DIR}/ragdoll-data.h")
 add_custom_command(OUTPUT "${WILD_RAGDOLL_HEADER}"

@@ -102,7 +102,9 @@ El jardín reutiliza las cinco mallas de maíz de `wild-labs.wgl`. Los conversor
 
 ## Compilar y comprobar
 
-Se necesitan CMake 3.21 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida, FFmpeg y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
+Se necesitan CMake 3.21 o posterior, Python 3.8 o posterior, Ninja, un compilador C++17 de Windows x64, SDL3 3.4 compartida, FFmpeg y Node con las dependencias del repositorio instaladas mediante `npm ci` para la conversión. Se han usado [LLVM-MinGW UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) y [SDL3-devel-3.4.22-mingw.tar.gz](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22).
+
+Al configurar la compilación local, CMake ejecuta `tools/generate_balance.py` para crear `generated/balance.json` a partir de `content/balance/balance_confirmado.json` y `content/balance/player_revisions.json`. Si hay varios intérpretes de Python, puedes seleccionar uno con `-DPython3_EXECUTABLE=<ruta>`. Antes de compilar el núcleo para WebAssembly, genera `wild-engine-data` en la compilación local y apunta `WILD_ENGINE_DATA` al directorio que contiene las cabeceras y ese mismo JSON. Los conversores de campaña todavía usan Node.
 
 Con `WILD_V8_ROOT` y la campaña integrada configurados, los controles de sesión, contratación, riego y cosecha se ejecutan en `campaign-controls/<configuración>`. CTest abre los ejecutables directamente. Los datos de partida se descomprimen durante la compilación. En una configuración Ninja se puede comprobar también el grafo de dependencias con estas órdenes.
 

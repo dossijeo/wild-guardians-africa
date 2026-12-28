@@ -1,11 +1,8 @@
 // Offline generator: preserve the exact binary64 values from BALANCE.
-import {realpathSync, writeFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
-if (process.argv.length !== 4) throw Error('Usage: node export-impact.mjs <web-root> <header-path>');
-const root = realpathSync(process.argv[2]),
-  output = resolve(process.argv[3]);
-const {BALANCE} = await import(pathToFileURL(join(root, 'src/simulation/balance.js')).href);
+import {readFileSync, writeFileSync} from 'node:fs';
+if (process.argv.length !== 4) throw Error('Usage: node export-impact.mjs <balance.json> <header-path>');
+const [balance, output] = process.argv.slice(2);
+const BALANCE = JSON.parse(readFileSync(balance, 'utf8'));
 if (!Array.isArray(BALANCE?.spells)) throw Error('Missing BALANCE spells');
 const attacks = BALANCE.spells.filter((spell) => spell?.id === 'attack');
 if (attacks.length !== 1) throw Error('Expected exactly one attack spell');

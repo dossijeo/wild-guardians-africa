@@ -143,6 +143,7 @@ export function campaignStore({native = false} = {}) {
     db = undefined;
   }
   return {
+    native,
     async save(text, photo) {
       const {key, row} = inspect(text, native);
       const save = preview => transact('readwrite', (tx, done) => {

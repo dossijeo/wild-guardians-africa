@@ -53,6 +53,7 @@ class TutorialEffectsConsumer {
         v.text = p.at("text").get<std::string>();
         v.reading = p.value("reading", false);
         v.canSkip = p.value("canSkip", false);
+        v.narrate = p.value("narrate", true);
         if (v.id.empty() || v.text.size() > 65536)
             throw std::invalid_argument("reading fields");
         return v;

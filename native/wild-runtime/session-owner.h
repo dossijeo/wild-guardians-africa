@@ -611,6 +611,8 @@ template <class Transport> class SessionOwner {
                 continue;
             if (a == "plant" && (k == "x" || k == "z" || k == "crop"))
                 continue;
+            if (a == "extra" && k == "targetId" && it->is_string() && !it->get_ref<const std::string &>().empty())
+                continue;
             if ((a == "hire" || a == "extra") && k == "crew")
                 continue;
             if ((a == "center" || a == "shield") && (k == "x" || k == "z"))

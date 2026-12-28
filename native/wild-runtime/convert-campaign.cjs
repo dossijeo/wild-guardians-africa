@@ -1,13 +1,14 @@
 // Produce the real serializable pre-bootstrap state, not a second balance table.
 const fs = require('node:fs');
 const path = require('node:path');
-const [root, dest] = process.argv.slice(2);
-const esbuild = require(path.join(root, 'node_modules/esbuild'));
-const build = esbuild.buildSync({
-  stdin: { contents: "export {nativeGateFrames} from './src/world/gate-frames-native.js'; export {gateScale,WALL_UNIT} from './src/world/wall-layout.js'; export {AGRICULTURAL_POWER} from './src/simulation/agricultural-power.js'; export {AWAKENINGS} from './src/simulation/awakening-config.js'; export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js'; export {raidStrikeClips} from './src/simulation/raids.js'; export {CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS,collapseThreshold} from './src/simulation/rules.js'; export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES, spellRadius} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+const [root, dest, hiring, balance] = process.argv.slice(2);
+require('./campaign/build-data.cjs')(root,balance,{
+  stdin: { contents: "export {nativeGateFrames} from './src/world/gate-frames-native.js'; export {gateScale,WALL_UNIT} from './src/world/wall-layout.js'; export {AGRICULTURAL_POWER} from './src/simulation/agricultural-power.js'; export {AWAKENINGS} from './src/simulation/awakening-config.js'; export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js'; export {raidStrikeClips} from './src/simulation/raids.js'; export {CENTER_COLLAPSE_SECONDS,WALL_COLLAPSE_SECONDS,collapseThreshold} from './src/simulation/rules.js'; export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES,DEFENSES_FOLLOWUP} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES, spellRadius} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
-});
+}).then(emit).catch(error=>{ console.error(error); process.exitCode=1; });
+
+function emit(build) {
 const api = {};
 new Function('module','exports',build.outputFiles[0].text)(api,{});
 const {newGame, serialize, BIOMES, CULTURES} = api.exports;
@@ -25,7 +26,7 @@ const states = BIOMES.map(biome=>CULTURES.map(culture=>{
 }));
 fs.mkdirSync(path.dirname(dest), {recursive:true});
 fs.writeFileSync(dest, '#pragma once\nstatic constexpr char campaignTemplates[] = R"WG(' + JSON.stringify(states).match(/.{1,4096}/g).join(')WG"\nR"WG(') + ')WG";\n');
-if (process.argv[4]) {
+if (hiring) {
   const {young_wage:young, older_wage:older} = api.exports.BALANCE.workers;
   const metres = api.exports.dailyRunMetres();
   assert.ok([young,older].every(n=>Number.isSafeInteger(n) && n>0) && Number.isFinite(metres) && metres>0);
@@ -163,15 +164,19 @@ if (process.argv[4]) {
     });
     rows.push('    {"'+id+'", '+speed+', '+Boolean(male)+', {'+clips.join(', ')+'}},');
   }
-  const {BASIC_MESSAGES: steps,TUTORIAL_MESSAGES: messages,translate} = api.exports;
+  const {BASIC_MESSAGES: steps,TUTORIAL_MESSAGES,DEFENSES_FOLLOWUP,translate} = api.exports;
+  const messages = {...TUTORIAL_MESSAGES, 'mechanic.defenses:after-raid':DEFENSES_FOLLOWUP,
+    'basic.harvest:delivery':{gesture:'idle',text:'Paciencia: la cosecha aún tiene camino. La caja va al centro; cobrarás al entregarla. Si queda en el suelo, no pierde su valor: esperará a que tu equipo vuelva por ella.'},
+    'result.defeat':{gesture:'warning',text:'Faltan recursos para alimentar otro mañana.'}};
   const english = {};
   for (const [id,message] of Object.entries(messages)) english[id] = translate(message.text,'en');
   for (const id of Object.values(steps)) assert.ok(messages[id]?.text && english[id]);
   const data = JSON.stringify({steps,messages,english});
   assert.ok(!data.includes(')WG"'));
   rows.push('};','inline constexpr char lessonData[] = R"WG(' + data.match(/.{1,4096}/gu).join(')WG"\nR"WG(') + ')WG";');
-  fs.writeFileSync(process.argv[4], rows.join('\n') + '\n');
+  fs.writeFileSync(hiring, rows.join('\n') + '\n');
 }
 const escape = s=>s.replaceAll('\\','/').replaceAll(' ','\\ ');
 fs.writeFileSync(dest+'.d', escape(dest)+': '+Object.keys(build.metafile.inputs)
   .filter(s=>!s.startsWith('<')).map(s=>escape(path.resolve(root,s))).join(' ')+'\n');
+}

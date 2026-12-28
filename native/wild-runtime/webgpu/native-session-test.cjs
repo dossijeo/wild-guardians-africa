@@ -11,6 +11,65 @@ module.exports = async function verifyNative(page, dir) {
   const controls = process.env.WILD_CAMPAIGN_CONTROLS;
   if (controls) {
     const load=name=>fs.readFileSync(path.join(controls,name+'.json'),'utf8');
+    if (process.env.WILD_LESSON_SAVES) {
+      // Import actual Windows slots before and after tutorialPresent. Use the same
+      // store and default Continue path as the native worker, with audio enabled.
+      for (const language of ['es','en']) for (const resume of [false,true]) {
+        const name = 'lesson-' + (resume ? '' : 'new-') + language;
+        const text = fs.readFileSync(path.join(process.env.WILD_LESSON_SAVES, name + '.json'), 'utf8');
+        await page.evaluate(() => {
+          document.querySelector('#wild').addEventListener('click', () => {
+            window.unlocked = window.presentation.hud.enableGuide();
+          }, {once:true});
+        });
+        await page.locator('#wild').click({position:{x:150,y:120}});
+        const info = await page.evaluate(async ({text, language, resume}) => {
+          if (!await window.unlocked) throw Error('Cannot enable guide audio');
+          const {campaignStore} = await import('./campaign-store.mjs');
+          const store = campaignStore({native:true});
+          const row = await store.save(text);
+          const hud = window.presentation.hud;
+          let failure;
+          const session = window.openCampaign({store,slotId:row.id,english:language==='en',
+            width:1280,height:720,back(){throw Error('Unexpected menu');},onError:e=>{failure=e;}});
+          window.lessonTest = {session,store,id:row.id};
+          const state = await session.ready;
+          const message = state.tutorial?.presentation;
+          if (message?.id !== 'magic.growth' || !message.reading || (message.narrate===false)!==resume ||
+              state.tutorial.profileRecords.length || state.time!==JSON.parse(text).time)
+            throw Error('Wrong lesson on load '+JSON.stringify(state.tutorial));
+          const assets = await hud.settleActors();
+          await hud.settlePlacement();
+          const until = performance.now() + (resume ? 900 : 10000);
+          // This line has facial animation but no authored skeletal gesture.
+          let voice, targets = 0;
+          do {
+            if (failure) throw failure;
+            await new Promise(resolve=>requestAnimationFrame(resolve));
+            voice = hud.guideVoice();
+            targets = hud.facialTargets();
+            if (resume && (voice || hud.guideSpeaking() || targets)) throw Error('Repeated lesson voice');
+            if (!resume && voice?.seconds>.25 && targets>0) break;
+          } while (performance.now()<until);
+          if (!hud.guideVisible() || !assets.faceBytes || !hud.guardianDraws() ||
+              (!resume && (voice?.voiceId!=='magic.growth.'+language || !(voice.seconds>.25) || !targets)))
+            throw Error('Missing lesson or voice '+JSON.stringify([message,voice,hud.guideVisible(),assets,targets,hud.guardianDraws()]));
+          return {time:state.time,text:message.text,voice:voice?.voiceId??null,targets};
+        },{text,language,resume});
+        console.log('Native lesson',name,JSON.stringify(info));
+        if (process.env.WILD_HUD_PNG)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+name+'.png')});
+        await page.evaluate(async () => {
+          const {session,store,id} = window.lessonTest;
+          session.close();
+          await store.erase(id);
+          store.close();
+          await window.presentation.finish();
+        });
+        await page.reload();
+        await page.locator('output[data-status="pass"]').waitFor();
+      }
+    }
     if(process.env.WILD_LEISURE_SAVES) {
       const slots=Object.fromEntries(['rest','watch','stroll','stroll-alarm','crowd'].map(name=>
         [name,fs.readFileSync(path.join(process.env.WILD_LEISURE_SAVES,name+'.json'),'utf8')]));
@@ -285,6 +344,38 @@ module.exports = async function verifyNative(page, dir) {
   const expansion = process.env.WILD_EXPANSION_SAVES;
   if (expansion) {
     const load = suffix => fs.readFileSync(path.join(expansion, 'expansion-'+suffix+'.json'), 'utf8');
+    if (process.env.WILD_REMOTE_CREW) {
+      const hire = await page.evaluate(async snapshot => {
+        const {campaignChannel} = await import('./campaign-channel.mjs');
+        const crew = JSON.parse(snapshot), village = crew.villages[1].id;
+        const center = crew.structures.find(s=>s.kind==='center' && s.villageId===village);
+        const channel = campaignChannel({initialTerrain:false});
+        const send = async order => (await channel.send(order)).state;
+        const extra = targetId=>send({action:'extra',targetId,crew:[1,0,0,0]});
+        let saved, result;
+        try {
+          const start = await send({action:'start',snapshot});
+          const invalid = await extra('structure-99999');
+          if (start.note || invalid.note!=='rejected' || start.money!==invalid.money)
+            throw Error('Rejected reinforcement affected wages');
+          const hired = await extra(center.id);
+          saved = (await send({action:'save'})).save;
+          const state=JSON.parse(saved), worker = state.workers.at(-1);
+          if (hired.note || !(hired.money<start.money) || state.workers.length!==5 ||
+              worker.villageId!==village || worker.centerId!==center.id)
+            throw Error('Wrong reinforcement destination or wage');
+          result={village,center:center.id,paid:start.money-hired.money,money:hired.money};
+        } finally {await channel.send({action:'close'});}
+        const next=campaignChannel({initialTerrain:false});
+        try {
+          const {state}=await next.send({action:'start',snapshot:saved});
+          if (state.note || state.money!==result.money || state.workers!==5)
+            throw Error('Wrong roster after reopening');
+          return result;
+        } finally {await next.send({action:'close'});}
+      },load('crew'));
+      console.log('Native remote hire',JSON.stringify(hire));
+    }
     const result = await page.evaluate(async ({initial, expected}) => {
       const {campaignChannel} = await import('./campaign-channel.mjs');
       const reference = JSON.parse(expected);

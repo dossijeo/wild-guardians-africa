@@ -1,15 +1,16 @@
 'use strict';
 // Offline, production fresh-world sites for a native C++ build.
-// node convert-sites.cjs <repository-root> <destination-header>
+// node convert-sites.cjs <repository-root> <destination-header> <balance.json>
 const fs=require('node:fs'),path=require('node:path');
-const [rootArg,destArg]=process.argv.slice(2);
-if(!rootArg||!destArg)throw Error('Usage: convert-sites.cjs <repository-root> <destination-header>');
+const [rootArg,destArg,balance]=process.argv.slice(2);
+if(!rootArg||!destArg||!balance)throw Error('Usage: convert-sites.cjs <repository-root> <destination-header> <balance.json>');
 const root=fs.realpathSync(path.resolve(rootArg)),dest=path.resolve(destArg);
-const esbuild=require(path.join(root,'node_modules/esbuild'));
-const build=esbuild.buildSync({
+require('./campaign/build-data.cjs')(root,balance,{
  stdin:{contents:"export {prepareFreshWorkerBootstrapFromOptions} from './src/simulation/fresh-worker-bootstrap.js'; export {deserialize} from './src/persistence/snapshots.js'; export {BIOMES,CULTURES} from './src/simulation/game.js'; export {createSpatialWorld} from './src/world/wild-engine/spatial-world.js'; export {footprintsOverlap} from './src/world/footprints.js';",resolveDir:root},
  write:false,metafile:true,bundle:true,platform:'node',format:'cjs',absWorkingDir:root,define:{'import.meta.env':'{}'}
-});
+}).then(emit).catch(error=>{console.error(error.stack||error);process.exitCode=1;});
+
+function emit(build){
 const moduleAPI={exports:{}};new Function('module','exports',build.outputFiles[0].text)(moduleAPI,moduleAPI.exports);
 const {prepareFreshWorkerBootstrapFromOptions,deserialize,BIOMES,CULTURES,createSpatialWorld,footprintsOverlap}=moduleAPI.exports;
 const selectorFile=path.join(root,'public/content/selector.json'),villagesFile=path.join(root,'public/content/villages.json'),wasmFile=path.join(root,'src/world/wild-engine/spatial-savanna.wasm');
@@ -78,4 +79,5 @@ async function main(){
  fs.writeFileSync(dest+'.d',depEscape(dest)+': '+[...new Set(deps)].map(depEscape).join(' ')+'\n');
  console.log(JSON.stringify({kind:'fresh-bootstrap',checkpoint:false,combinations:choices.length,candidatesPerCombination:2,elapsedSeconds:(performance.now()-began)/1000,jsonBytes:Buffer.byteLength(JSON.stringify(states)),headerBytes:Buffer.byteLength(body),depfileBytes:fs.statSync(dest+'.d').size,waterProxy:choices.filter(x=>x.water>0).length,overlapCases:choices.filter(x=>x.overlaps.length).length}));
 }
-main().catch(error=>{console.error(error.stack||error);process.exitCode=1;});
+return main();
+}

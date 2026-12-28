@@ -1,5 +1,6 @@
 #pragma once
 #include "wall-defense.h"
+#include "farm-access.h"
 #include "../../../src/world/wild-engine/spatial-barrier-draft.h"
 
 namespace wild::campaign::walls {
@@ -63,13 +64,30 @@ inline bool closesBoundary(const Json &game,const Json &pieces) {
     return false;
 }
 
-inline bool openPassage(const Json &game,Json &pieces,Point entry,const std::vector<Point> &required,
+inline bool preservesAccess(const FarmAccess &access,const spatial::BarrierDraft &trial,
+                            const std::vector<spatial::Removal> &remove,const Passage *opening=nullptr) {
+    const auto *local=opening?&access.nearest(opening->span.at):nullptr;
+    for (const auto &group:access.groups) {
+        if (&group!=local) {
+            if (!group.targets.empty() && !trial.connects(group.entry,group.targets,remove)) return false;
+            continue;
+        }
+        auto targets=group.targets;
+        targets.push_back(opening->portal);
+        for (double sign:{-1.,1.}) targets.push_back(opening->point(0,sign*1.1*opening->scale));
+        if (!trial.connects(group.entry,targets,remove)) return false;
+    }
+    return true;
+}
+
+inline bool openPassage(const Json &game,Json &pieces,const FarmAccess &access,
                         std::vector<spatial::Removal> &remove,spatial::BarrierDraft &draft) {
     std::vector<size_t> candidates;
     for (size_t i=0;i<pieces.size();++i) candidates.push_back(i);
     auto score=[&](size_t i) {
         const auto p=physicalSpan(pieces[i]).at;
-        return spatial::distance(p,entry)+(required.empty()?0.:spatial::distance(p,required.front()));
+        const auto &local=access.nearest(p);
+        return spatial::distance(p,local.entry)+(local.targets.empty()?0.:spatial::distance(p,local.targets.front()));
     };
     std::stable_sort(candidates.begin(),candidates.end(),[&](size_t a,size_t b){return score(a)<score(b);});
     for (size_t i:candidates) {
@@ -97,10 +115,7 @@ inline bool openPassage(const Json &game,Json &pieces,Point entry,const std::vec
         spatial::BarrierDraft trial;
         opening.add(trial);
         for (size_t j=0;j<pieces.size();++j) if (i!=j) append(trial,pieces[j]);
-        auto targets=required;
-        targets.push_back(opening.portal);
-        for (double sign:{-1.,1.}) targets.push_back(opening.point(0,sign*1.1*opening.scale));
-        if (!trial.connects(entry,targets,extras)) continue;
+        if (!preservesAccess(access,trial,extras,&opening)) continue;
         gate["hp"]=gate["maxHp"]=materialOf(gate.at("material")).gateHp;
         gate["autoGate"]=true;
         pieces[i]=std::move(gate);

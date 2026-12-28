@@ -8,7 +8,28 @@ struct NightSmoke {
     bool playSent = false;
 #ifdef WILD_CPP_HOST
     bool requestedSave = false, reopened = false;
-    bool expansion = false, gate = false;
+    bool expansion = false, gate = false, lesson = false;
+    // Open either side of tutorialPresent. A reading stays visible after
+    // restore, but only the first presentation may animate from narration.
+    Result growthLesson(WorldView &view, Uint64 now) {
+        const auto &line = view.live.reading.view();
+        if (!line || line->id != "magic.growth" || !line->reading || view.renderer.assetWarning())
+            return Result::failed;
+        if (!view.showReading() || !view.narrator) return Result::pending;
+        const auto *bank = view.renderer.tutorialGestures();
+        if (!bank) return Result::pending;
+        const bool speaking = view.narrator->gesture(*bank, 0., false).has_value();
+        if (!line->narrate && speaking) return Result::failed;
+        if (!stage) {
+            if (line->narrate && !speaking) return Result::pending;
+            lastProgressNs = now;
+            ++stage;
+        }
+        if (now - lastProgressNs < (line->narrate ? 300000000ULL : 1000000000ULL)) return Result::pending;
+        if (line->narrate != speaking) return Result::failed;
+        std::printf("LESSON_OK %s speaking=%d time=%.6f\n",line->language.c_str(),int(speaking),view.card.game.time);
+        return Result::passed;
+    }
     // Open a real checkpoint taken during a gate request. Observe the
     // published scene and wait for both ends of a full passage.
     Result passage(WorldView &view) {
@@ -215,6 +236,7 @@ struct NightSmoke {
             return Result::pending;
         }
 #ifdef WILD_CPP_HOST
+        if (lesson) return growthLesson(view, now);
         if (gate) {
             if (!stage) initial = game.time;
             if (game.time > latest) {

@@ -1,15 +1,5 @@
-# These values are unchanged by player_revisions. Both the resolved campaign
-# table and the authored base are usable without a JavaScript runtime.
 function(wild_configure_encounters directory)
-  set(data "${WILD_BALANCE_JSON}")
-  if(NOT data)
-    set(data "${directory}/../../../content/balance/balance_confirmado.json")
-    if(NOT EXISTS "${data}" AND WILD_ASSET_ROOT)
-      set(data "${WILD_ASSET_ROOT}/content/balance/balance_confirmado.json")
-    endif()
-  endif()
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${data}")
-  file(READ "${data}" rules)
+  file(READ "${WILD_BALANCE_JSON}" rules)
   string(JSON probability GET "${rules}" raids worker_pass_front_attack_probability)
   string(JSON low GET "${rules}" raids worker_collision_knockback_m 0)
   string(JSON high GET "${rules}" raids worker_collision_knockback_m 1)

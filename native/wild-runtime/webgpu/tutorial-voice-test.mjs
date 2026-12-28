@@ -119,6 +119,11 @@ check(ended.length === 1 && ended[0] === en.id && !voice.observe(), 'natural end
 voice.publish(
     {hiring: true, tutorial: {presentation: state(es).tutorial.presentation, hiringNarration: null}});
 check(voice.observe() === null, 'hiring');
+const resumed = state(es), fetched = calls.length;
+resumed.tutorial.presentation.narrate = false;
+voice.publish(resumed);
+await voice.settle();
+check(calls.length === fetched && !voice.observe(), 'restored text must not restart narration');
 voice.publish({tutorial: {presentation: {id: 'missing', text: 'missing'}}});
 await voice.settle();
 check(warnings.length === 1 && !voice.observe(), 'failure silence');

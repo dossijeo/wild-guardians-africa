@@ -35,6 +35,28 @@ inline Json &account(Json &game,int day,const std::string &kind) {
     return game["nativePowers"][std::to_string(day)][kind];
 }
 
+// Eligibility is shared with the guide. Casts with no marginal benefit
+// remain legal, but the guide must never recommend them.
+inline bool availableTarget(const Json &game,const Json &p,bool boost) {
+    if (!p.at("alive").get<bool>() || present(p,"blessing") ||
+        (boost && p.at("growth")>=duration(p.at("species")))) return false;
+    const double x=p.at("x"),z=p.at("z");
+    for (const auto &other:game.at("spells")) {
+        if (other.at("remaining")<=0) continue;
+        const double distance=std::hypot(other.at("x").get<double>()-x,other.at("z").get<double>()-z);
+        if (present(other,"targetPlantId") ? other.at("targetPlantId")==p.at("id") || distance<1e-6 :
+            distance<=other.at("radius").get<double>()) return false;
+    }
+    return true;
+}
+inline constexpr double scale=1e9;
+inline double requestedPower(const Json &p,bool boost) {
+    const auto &spec=model::farmPower;
+    if (boost) return std::max(0.,std::round((spec.growthCap-p.value("nativeGrowthCommitted",0.))*scale)/scale);
+    if (present(p,"multiplyHarvest") || present(p,"multiplyPower")) return 0.;
+    return std::min<double>(model::cropSpec(p.at("species")).value,spec.multiplyCap);
+}
+
 // The marginal share of B*T/(B+T) is computed directly, avoiding a subtraction
 // of two nearly equal totals. The budget and caps come from the game data.
 inline std::string cast(Json &game,const std::string &kind,const std::string &id,const std::string &command) {
@@ -43,22 +65,13 @@ inline std::string cast(Json &game,const std::string &kind,const std::string &id
     const bool boost=kind=="growth";
     for (auto &p:game.at("plants")) {
         if (p.at("id")!=id || !p.at("alive").get<bool>()) continue;
-        if (present(p,"blessing") || (boost && p.at("growth")>=duration(p.at("species")))) return "rejected";
+        if (!availableTarget(game,p,boost)) return "rejected";
         const double x=p.at("x"),z=p.at("z");
-        for (const auto &other:game.at("spells")) {
-            if (other.at("remaining")<=0) continue;
-            const double distance=std::hypot(other.at("x").get<double>()-x,other.at("z").get<double>()-z);
-            if (present(other,"targetPlantId") ? other.at("targetPlantId")==id || distance<1e-6 :
-                distance<=other.at("radius").get<double>()) return "rejected";
-        }
         const int day=game.at("day");
         const auto &spec=model::farmPower;
         const double base=model::cropSpec(p.at("species")).value;
         const double prior=p.value("nativeGrowthCommitted",0.);
-        // Match the reference's integer nanosecond resolution for repeat casts.
-        constexpr double scale=1e9;
-        const double request=boost ? std::max(0.,std::round((spec.growthCap-prior)*scale)/scale) :
-            (present(p,"multiplyHarvest") || present(p,"multiplyPower")) ? 0. : std::min(base,spec.multiplyCap);
+        const double request=requestedPower(p,boost);
         const double budget=boost?spec.growth:spec.multiply;
         auto &a=account(game,day,kind);
         if (a.is_null()) a={{"requested",0},{"committed",0},{"consumed",0},{"paid",0}};

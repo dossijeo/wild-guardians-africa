@@ -230,6 +230,10 @@ struct WildUI {
     using Iterator = std::unordered_map<std::string, Entry>::const_iterator;
     Iterator glyph(char prefix, uint32_t cp) const {
         auto it = entries.find(std::string(1, prefix) + std::to_string(cp));
+        // Keep authored text intact for voice matching. Older atlases only
+        // include the straight apostrophe.
+        if (it == entries.end() && (cp == 0x2018 || cp == 0x2019))
+            it = entries.find(std::string(1, prefix) + "39");
         return it == entries.end() ? entries.find(std::string(1, prefix) + "63") : it;
     }
     static std::vector<uint32_t> decode(const std::string& s) {

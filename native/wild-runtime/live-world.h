@@ -153,6 +153,7 @@ class LiveWorld {
             value.text = p.at("text").get<std::string>();
             value.reading = p.value("reading", false);
             value.canSkip = p.value("canSkip", false);
+            value.narrate = p.value("narrate", true);
             if (value.id.empty() || value.text.size() > 65536)
                 throw std::runtime_error("Invalid tutorial presentation");
             next = std::move(value);

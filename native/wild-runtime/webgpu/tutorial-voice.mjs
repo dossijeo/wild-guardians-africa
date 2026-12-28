@@ -32,7 +32,7 @@ export function tutorialVoice(options = {}) {
     }
   }
   function recordFor(message, en) {
-    if (!message || typeof message.id !== 'string' || typeof message.text !== 'string' ||
+    if (!message || message.narrate === false || typeof message.id !== 'string' || typeof message.text !== 'string' ||
         (message.variant != null && typeof message.variant !== 'string'))
       return null;
     const variant = message.variant || 'default', language = en ? 'en' : 'es';

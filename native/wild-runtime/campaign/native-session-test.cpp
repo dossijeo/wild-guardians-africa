@@ -8,6 +8,7 @@
 #include "blessing-test.h"
 #include "wall-test.h"
 #include "leisure-test.h"
+#include "lesson-test.h"
 #include "encounter-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
@@ -1453,6 +1454,19 @@ int main(int argc,char **argv) try {
         test::cropAttack<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
         return 0;
     }
+    if ((argc==3 || argc==4) && std::string(argv[2])=="--lessons") {
+        std::ifstream input(argv[1]);
+        const auto row=Json::parse(input).at(0);
+        test::lessonControl(row.at("snapshot"));
+        Json lessons;
+        test::lessonSession<FarmReplay>(row.at("snapshot"),row.at("command"),argc==4?&lessons:nullptr);
+        if (argc==4) {
+            const auto dir=std::filesystem::u8path(argv[3]);
+            std::filesystem::create_directories(dir);
+            for (const auto &[name,state]:lessons.items()) exportSave(dir,name.c_str(),state);
+        }
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--leisure") {
         std::ifstream input(argv[1]);
         test::leisureControl<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
@@ -1606,6 +1620,8 @@ int main(int argc,char **argv) try {
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
         test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        test::lessonControl(cases.front().at("snapshot"));
+        test::lessonSession<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::leisureControl<FarmReplay>(cases.front().at("snapshot"),out);
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
@@ -1619,7 +1635,8 @@ int main(int argc,char **argv) try {
             std::filesystem::create_directories(dir);
             for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact",
                                    "gate-zarzas","gate-empalizada","gate-reforzado",
-                                   "rest","watch","stroll","stroll-alarm","crowd"}) exportSave(dir,name,controls.at(name));
+                                   "rest","watch","stroll","stroll-alarm","crowd",
+                                   "lesson-es","lesson-en","lesson-new-es","lesson-new-en"}) exportSave(dir,name,controls.at(name));
         }
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {

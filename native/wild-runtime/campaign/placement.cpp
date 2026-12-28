@@ -71,6 +71,11 @@ std::optional<Candidate> chooseCenter(const Json &game,Point request) {
             return Plot(p,terrain::centerFootprint({{"x",p[0]},{"z",p[1]},{"culture",culture}},v,game));
         };
         auto valid=[&](Plot &plot) {
+            // An alternative route from another village cannot authorize
+            // building over a doorway used by existing or future shifts.
+            for (const auto &home:game.at("villages"))
+                if (clearance(plot.hull,location(home.contains("entry")?home.at("entry"):home))<=model::workerRadius)
+                    return false;
             for (const auto &p : game.at("plants"))
                 if (p.at("alive")==true && clearance(plot.hull,location(p))<.4) return false;
             for (const auto &s:game.at("structures"))
@@ -190,7 +195,8 @@ void Placement::prepareMotion(const Json &game) {
     // Clearance proofs also sample the ground around the start of the path.
     // A village entrance can lie outside the planting neighborhood.
     for (const auto &v : game.at("villages")) neighborhood(location(v.contains("entry")?v.at("entry"):v));
-    if (const auto *center=activeCenter(game)) neighborhood(location(*center));
+    for (const auto &s:game.at("structures"))
+        if (s.at("kind")=="center" && s.at("status")=="intact") neighborhood(location(s));
     motionPrepared=true;
 }
 
@@ -258,19 +264,6 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     return nullptr;
 }
 
-static std::vector<Point> servicePoints(const Json &game) {
-    std::vector<Point> required;
-    for (const auto &s:game.at("structures"))
-        if (s.at("kind")=="center" && s.at("status")=="intact") required.push_back(centerEntrance(game,s));
-    for (const auto &p:game.at("plants"))
-        if (p.at("alive")==true && !workforce::present(p,"blessing")) required.push_back(location(p));
-    for (const auto &crate:game.at("crates"))
-        if (!workforce::present(crate,"carrierId") && !workforce::present(crate,"delivered")) required.push_back(location(crate));
-    for (const auto &w:game.at("workers"))
-        if (w.at("status")!="gone" && w.at("status")!="home") required.push_back(location(w));
-    return required;
-}
-
 // Recheck the footprint at the end of the gesture. A crop, another build
 // or a worker can have entered the opening since the order was issued.
 bool rebuildWall(const Json &game,const Json &target) {
@@ -292,11 +285,10 @@ bool rebuildWall(const Json &game,const Json &target) {
         if (!available(span,.22*gate.scale) || !available(gate.posts[0],gate.depths[0]) ||
             !available(gate.posts[1],gate.depths[1])) return false;
     } else if (!available(span,.22)) return false;
-    const auto &v=game.at("villages").front();
     spatial::BarrierDraft barriers;
     walls::append(barriers,target);
     std::vector<int> handles;
-    return barriers.connects(location(v.contains("entry")?v.at("entry"):v),servicePoints(game),{}) && barriers.commit(handles);
+    return walls::preservesAccess(FarmAccess(game),barriers,{}) && barriers.commit(handles);
 }
 
 bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::string &id,const std::string &command) {
@@ -341,9 +333,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
     if (spans.empty()) return false;
     prepareMotion(game);
     const auto &villages=game.at("villages");
-    const auto &v=villages.front();
-    const auto entry=location(v.contains("entry")?v.at("entry"):v);
-    const auto required=servicePoints(game);
+    const FarmAccess access(game);
 
     std::vector<spatial::Removal> remove;
     std::set<std::array<int,3>> seen;
@@ -373,12 +363,12 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         points.push_back({{"x",x},{"z",z}});
         pieces.push_back({{"kind","wall"},{"material",m.id},{"gate",false},{"baseScaleX",span.width/model::wallUnit},
                           {"x",x},{"z",z},{"yaw",-span.angle},{"maxHp",m.hp},{"hp",m.hp},{"status","intact"},
-                          {"cost",m.price},{"transitionMicros",0},{"villageId",v.at("id")},{"id",id},
+                          {"cost",m.price},{"transitionMicros",0},{"villageId",access.nearest(span.at).village},{"id",id},
                           {"created",sequence+pieces.size()}});
     }
     if (pieces.empty()) return false;
-    const bool gate=walls::closesBoundary(game,pieces) || !barriers.connects(entry,required,remove);
-    if (gate && !walls::openPassage(game,pieces,entry,required,remove,barriers)) return false;
+    const bool gate=walls::closesBoundary(game,pieces) || !walls::preservesAccess(access,barriers,remove);
+    if (gate && !walls::openPassage(game,pieces,access,remove,barriers)) return false;
     if (pieces.size()>std::numeric_limits<std::uint64_t>::max()-next ||
         pieces.size()>std::numeric_limits<std::uint64_t>::max()-sequence) return false;
     Json draft=game;

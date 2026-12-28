@@ -1,5 +1,6 @@
 #include "expansion.h"
 #include "placement.h"
+#include "farm-access.h"
 #include "shift.h"
 #include "view.h"
 #include "wall-stroke.h"
@@ -138,12 +139,12 @@ bool connect(Json &draft,Foundation &site) {
         }
         if (!home) return false;
         s["villageId"]=home->at("id");
-        std::vector<Point> crops;
-        for (const auto &crop:draft.at("plants"))
-            if (crop.at("alive")==true && crop.at("centerId")==s.at("id")) crops.push_back(location(crop));
-        if (!site.reachesAll(service,crops)) return false;
     }
-    return reachable;
+    if (!reachable) return false;
+    const FarmAccess access(draft);
+    for (const auto &group:access.groups)
+        if (!site.reachesAll(group.entry,group.targets)) return false;
+    return true;
 }
 } // namespace
 

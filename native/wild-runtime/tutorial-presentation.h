@@ -9,6 +9,7 @@ struct TutorialView {
     std::string id, variant, language, text;
     bool reading = false;
     bool canSkip = false;
+    bool narrate = true;
 };
 struct TutorialDismiss {
     std::uint64_t ticket = 0;
@@ -40,7 +41,7 @@ class TutorialPresentation {
     const std::optional<TutorialView> &view() const noexcept { return current_; }
     // A nonzero token authorizes one playback. No audio device is required for text.
     std::uint64_t beginVoice(bool audioAvailable) noexcept {
-        if (!current_ || !audioAvailable || voiceIssued_)
+        if (!current_ || !current_->narrate || !audioAvailable || voiceIssued_)
             return 0;
         voiceIssued_ = true;
         return generation_;

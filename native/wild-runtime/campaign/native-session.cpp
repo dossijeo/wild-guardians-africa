@@ -100,12 +100,17 @@ struct NativeSession::State {
     }
 
     bool hire(const Json &input, bool extra) {
-        const auto *center = activeCenter(game);
-        // Daily contracts can start at the village while the center is in
-        // ruins. Additional hiring still requires an operational destination.
-        if (extra && !center) return false;
+        // The roster validates the chosen center against its operational index.
+        // Unaddressed reinforcements retain the original first-center default.
+        std::string destination;
+        if (extra && input.contains("targetId")) {
+            if (!input.at("targetId").is_string() || input.at("targetId")=="") return false;
+            destination=input.at("targetId").get<std::string>();
+        } else if (extra) {
+            if (const auto *center=activeCenter(game)) destination=center->at("id").get<std::string>();
+        }
         const auto id = identity + "-" + std::to_string(sequence + 1);
-        workforce::HireOrder order{id,readCrew(input),extra,center ? center->at("id").get<std::string>() : std::string{}};
+        workforce::HireOrder order{id,readCrew(input),extra,std::move(destination)};
         Json draft = game;
         if (workforce::hire(draft,order,workforce::model::terms) != workforce::HireResult::accepted)
             return false;
