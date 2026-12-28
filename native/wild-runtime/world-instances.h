@@ -89,7 +89,7 @@ struct InstanceView {
 // Both transient uploads and resident pages visit the same meshes in order.
 // Report empty ranges as well, so a hidden mesh cannot retain its old draw.
 // A camera cut never removes a caster from the light's view.
-template <class Groups, class Name, class Emit, class Range>
+template <bool resident = false, class Groups, class Name, class Emit, class Range>
 uint32_t visibleGroups(const WorldScene &scene, Groups &groups, const CropPulses &pulses,
                        Name meshName, Emit emit, Range range) {
     const InstanceView view(scene);
@@ -100,8 +100,14 @@ uint32_t visibleGroups(const WorldScene &scene, Groups &groups, const CropPulses
         const bool crop = !rows.empty() && CropPulses::isCrop(meshName(id));
         for (size_t j = 0; j < rows.size(); ++j) {
             auto &row = rows[j];
-            if (!view.visible(row)) continue;
-            emit(row, crop ? pulses.tag(row.x, row.z) : row.pad, cursor++, j);
+            const bool contact = view.visible(row);
+            // The resident meshlet selector reads the entire placement. The
+            // contact sphere can leave the view before the last leaf does.
+            if (!contact && !(resident && crop)) continue;
+            const float tag = crop ? pulses.tag(row.x, row.z) : row.pad;
+            if constexpr (resident) emit(row, tag, cursor, j, contact);
+            else emit(row, tag, cursor, j);
+            if (contact) ++cursor;
         }
         range(id, first, cursor - first);
     }
@@ -205,8 +211,8 @@ class GroupedInstances {
         }
         reset(slots_.size());
     }
-    // Only touched spans need a new upload. Hidden rows acquire the current
-    // pulse (including its expiration) when they next enter the view.
+    // Only modified spans require a new upload. Contact IDs are independent
+    // of the pulse state stored on the resident transforms.
     template <class Upload>
     bool select(const WorldScene &scene, const std::vector<std::string> &names,
                 const CropPulses &pulses, VisiblePage &page, Upload upload) {
@@ -215,10 +221,10 @@ class GroupedInstances {
         page.changed = false;
         uint32_t base = 0;
         size_t lo = SIZE_MAX, hi = 0;
-        const auto cursor = visibleGroups(scene, slots_, pulses,
+        const auto cursor = visibleGroups<true>(scene, slots_, pulses,
             [&](size_t i) -> const std::string & { return names[i]; },
-            [&](WorldInstance &row, float tag, uint32_t index, size_t j) {
-                page.record(index, base + uint32_t(j));
+            [&](WorldInstance &row, float tag, uint32_t index, size_t j, bool contact) {
+                if (contact) page.record(index, base + uint32_t(j));
                 if (row.pad != tag) {
                     row.pad = tag;
                     lo = std::min(lo, j);

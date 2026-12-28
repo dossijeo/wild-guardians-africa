@@ -433,9 +433,18 @@ void composition() {
     check(selectRows(pulses) && page.changed && !writes && page.ids == std::vector<uint32_t>({1,2}) &&
           !page.ranges[0].count && page.ranges[2].first == 0, "camera filters without moving shadow rows");
     scene.eyeNight[0] = 300;
-    check(selectRows(CropPulses({})) && page.ids.empty() && !writes, "no uploads outside the view");
+    check(selectRows(pulses) && page.ids.empty() && !writes, "no uploads for camera-only changes");
+    check(selectRows(CropPulses({})) && page.ids.empty() && writes == 1 && offset == 1 && changed == 2 &&
+          next.page(3, flat, sizes) && !flat[1].pad && !flat[2].pad, "expire pulses on all resident rows");
     scene.eyeNight[0] = 0;
-    check(selectRows(CropPulses({})) && page.changed && writes == 1 && offset == 1 && changed == 2 &&
+    scene.eyeNight[2] = -1.01f;
+    check(selectRows(pulses) && page.ids.empty() && writes == 1 && offset == 1 && changed == 2 &&
+          next.page(3, flat, sizes) && near(flat[1].pad,-1) && near(flat[2].pad,-3),
+          "growth and multiply reach meshlets outside the contact plane");
+    check(selectRows(CropPulses({})) && page.ids.empty() && writes == 1 &&
+          selectRows(CropPulses({})) && !writes, "expire once before the camera returns");
+    scene.eyeNight[2] = 0;
+    check(selectRows(CropPulses({})) && page.changed && !writes &&
           !page.ranges[0].count && page.ids == std::vector<uint32_t>({1,2}) &&
           next.page(3, flat, sizes) && flat[0].z == 2 && !flat[1].pad && !flat[2].pad,
           "expired crop wave on return with stable shadow order");
