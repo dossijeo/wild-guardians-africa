@@ -8,6 +8,7 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     d.at("capacity").get_to(h.capacity);
     d.at("cost").get_to(h.cost);
     h.canCenter = d.at("canCenter");
+    h.unservedCrate = d.value("unservedCrate",false);
     h.canWall = d.at("canWall");
     h.canBless = d.at("canBless");
     h.cooldown = d.at("cooldown");

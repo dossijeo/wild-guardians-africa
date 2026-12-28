@@ -38,7 +38,7 @@ struct LiveHud {
     float cooldown = 0;
     bool canWall = false, canCenter = false, canBless = false, canRepair = false;
     std::string message;
-    bool saveConfirmation = false;
+    bool saveConfirmation = false, unservedCrate = false;
 };
 class WorldControls {
     struct Point {
@@ -1727,6 +1727,8 @@ class WorldControls {
         bool raidButton = !tool && live.raid && !live.beasts.empty();
         if (message.empty() && !tool && live.raid && !raidButton)
             message = english ? "Raid in progress" : "Incursión en curso";
+        if (!reading && message.empty() && !tool && !live.raid && live.canCenter && live.unservedCrate)
+            message = english ? "Build a center near the crate" : "Construye un centro cerca de la caja";
         if (!reading && message.empty() && !tool && !live.center)
             message = english ? "Build a center near the village" : "Construye un centro cerca del poblado";
         if (!reading && message.empty() && !tool && live.center && game->plants == 0 && game->time < 300)

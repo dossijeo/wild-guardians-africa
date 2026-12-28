@@ -40,7 +40,8 @@ void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
     check(!workforce::present(state,"raid") && state.at("structures").front().at("status")=="ruined" &&
           state.at("structures").back().at("status")=="intact","local collapse");
     for (int i=0;i<2;++i) {
-        run.start(state);
+        const auto restored=run.start(state);
+        check(restored.at("defense").value("unservedCrate",false),"missing local center hint");
         for (int j=0;j<20;++j) step();
         state=run.save();
         const auto &c=state.at("crates").front();
@@ -52,7 +53,8 @@ void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
     }
     const Json stranded=state;
     if (sample) (*sample)["stranded"]=stranded;
-    check(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("note")=="","rebuild blocked");
+    const auto built=run.send({{"action","center"},{"x",-90.},{"z",22.}});
+    check(built.at("note")=="" && !built.at("defense").contains("unservedCrate"),"rebuild or hint reset");
     state=run.save();
     const auto owner=state.at("structures").back().at("id");
     check(state.at("tasks").size()==1 && state.at("tasks").front().at("centerId")==owner &&

@@ -435,14 +435,15 @@ module.exports = async function verifyNative(page, dir) {
           } finally {await channel.send({action:'close'});}
         }
         let state=await reopen(alarm,async({first,step,save})=>{
-          check(first.raid,'inactive alarm');
+          check(first.raid && !first.defense.unservedCrate,'invalid alarm or premature hint');
           for(let i=0;i<240;i++) if(!(await step()).raid) break;
           const after=await save();
           check(!after.raid && after.structures[0].status==='ruined' &&
             after.structures.at(-1).status==='intact','wrong collapse');
           return after;
         });
-        for(let i=0;i<2;i++) state=await reopen(state,async({save,step})=>{
+        for(let i=0;i<2;i++) state=await reopen(state,async({save,step,first})=>{
+          check(first.defense.unservedCrate,'missing center hint');
           for(let k=0;k<20;k++) await step();
           const idle=await save(), drop=idle.crates[0];
           check(drop.id===box.id && !drop.delivered && !drop.carrierId && !drop.centerId &&
@@ -453,7 +454,8 @@ module.exports = async function verifyNative(page, dir) {
         check(state.time===stranded.time && state.ledger.balance.n===stranded.ledger.balance.n,
           'different time or balance from Windows');
         const rebuilt=await reopen(state,async({send,save})=>{
-          check(!(await send({action:'center',x:-90,z:22})).note,'rebuild');
+          const built=await send({action:'center',x:-90,z:22});
+          check(!built.note && !built.defense.unservedCrate,'rebuild or hint reset');
           const game=await save(), id=game.structures.at(-1).id;
           check(game.tasks.length===1 && [game.workers[0],game.tasks[0],game.crates[0]]
             .every(row=>row.centerId===id),'collector assignment');

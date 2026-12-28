@@ -179,10 +179,15 @@ inline Json workdayView(const Json &game, Json actors) {
         append("structures",s,{"x","z","yaw","kind","status","culture","material","hp","maxHp","gate","baseScaleX","gateTravel"});
     for (const auto &p : game.at("plants")) if (p.at("alive").get<bool>())
         append("plants",p,{"x","z","species","growth","alive"});
+    auto defense=defenseView(game,rules);
     for (const auto &crate : game.at("crates")) {
         if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;
         if (!placed.contains("crates")) placed["crates"]=Json::array();
         append("crates",crate,{"id","profile","x","z"});
+        // An explicit null is the spatial owner's verdict. A normal drop
+        // awaiting pickup still has a center and needs no construction hint.
+        if (rules.buildCenter() && crate.contains("centerId") && crate.at("centerId").is_null())
+            defense["unservedCrate"]=true;
     }
     const auto energy = workforce::present(game,"awakenings") ? game.at("awakenings").value("progress",0.) : 0.;
     return {{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
@@ -192,6 +197,6 @@ inline Json workdayView(const Json &game, Json actors) {
         {"wages",Json::array({terms.young,terms.older})},{"energy",int(std::clamp(energy,0.,100.))},
         {"raid",rules.raid},{"pauses",game.at("pauses")},{"workers",game.at("workers").size()},
         {"actors",std::move(actors)},{"result",game.at("result")},{"placed",std::move(placed)},
-        {"defense",defenseView(game,rules)}};
+        {"defense",std::move(defense)}};
 }
 } // namespace wild::campaign
