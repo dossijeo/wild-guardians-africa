@@ -974,31 +974,58 @@ async function night() {
     if (defer && (before.pages <= placement.pages || before.count <= placement.count ||
                   before.suns !== 2 || before.lower === shadows.lower))
       throw Error('New structures not admitted after first sun pass');
-    // Mutable pages bind the visible identifiers after the complete shadow
-    // span. Check actual API writes as well as the placement counters.
-    const writes = new Set(), views = new Set(), disks = new Set();
-    const bind = GPURenderPassEncoder.prototype.setVertexBuffer, write = GPUQueue.prototype.writeBuffer;
-    let again;
+    // Placements use the same indirect bundles as fixed props. Their contact
+    // IDs still occupy the second half of a separate light/camera buffer.
+    const writes = new Set(), disks = new Set(), bundles = new Set();
+    const pass = GPURenderPassEncoder.prototype, compute = GPUComputePassEncoder.prototype;
+    const bind = pass.setVertexBuffer, write = GPUQueue.prototype.writeBuffer;
+    const execute = pass.executeBundles, dispatch = compute.dispatchWorkgroups;
+    let again, dispatches = 0, repeated = false, stable;
     try {
-      GPURenderPassEncoder.prototype.setVertexBuffer = function(slot, buffer, offset, size) {
-        if (offset && offset === size && buffer.size === 2 * size) {
-          if (slot === 1) views.add(buffer);
-          if (slot === 0) disks.add(buffer);
-        }
+      pass.setVertexBuffer = function(slot, buffer, offset, size) {
+        if (slot === 0 && offset && offset === size && buffer.size === 2 * size) disks.add(buffer);
         return bind.apply(this, arguments);
+      };
+      pass.executeBundles = function(list) {
+        for (const bundle of list) {
+          if (repeated && !stable.has(bundle)) throw Error('Rebuilt a stationary placement bundle');
+          bundles.add(bundle);
+        }
+        return execute.apply(this, arguments);
+      };
+      compute.dispatchWorkgroups = function() {
+        ++dispatches;
+        return dispatch.apply(this, arguments);
       };
       GPUQueue.prototype.writeBuffer = function(buffer) {
         writes.add(buffer);
         return write.apply(this, arguments);
       };
-      again = await show(daytime);
+      for (let frame = 0; frame < 2; ++frame) {
+        again = await show(daytime);
+        if (!disks.size || [...disks].some(buffer => writes.has(buffer)) ||
+            // The baseline frame already executes the terrain bundle.
+            bundles.size !== objectSelection.bundles + before.pages ||
+            dispatches < objectSelection.dispatches + before.pages ||
+            (repeated && bundles.size !== stable.size) ||
+            again.uploads !== before.uploads || again.suns !== before.suns)
+          throw Error('Unstable placement selection ' + JSON.stringify({
+            disks: disks.size, bundles: bundles.size, dispatches, pages: before.pages, objectSelection
+          }));
+        objectSelection.placedBundles = bundles.size - objectSelection.bundles;
+        objectSelection.placedDispatches = dispatches - objectSelection.dispatches;
+        stable = new Set(bundles);
+        repeated = true;
+        disks.clear();
+        bundles.clear();
+        dispatches = 0;
+      }
     } finally {
-      GPURenderPassEncoder.prototype.setVertexBuffer = bind;
+      pass.setVertexBuffer = bind;
+      pass.executeBundles = execute;
+      compute.dispatchWorkgroups = dispatch;
       GPUQueue.prototype.writeBuffer = write;
     }
-    if (!views.size || [...views].some(buffer => writes.has(buffer) || !disks.has(buffer)) ||
-        again.uploads !== before.uploads || again.suns !== before.suns)
-      throw Error('Missing or rewritten placement selection ' + views.size);
     let animated = 0;
     if (nearWater) {
       const {x, z, distance} = nearWater;

@@ -140,6 +140,39 @@ void shadowPlan() {
     wild::render::shadowRanges(levels, wild::render::shadowTolerance(projection, 2.f), cut);
     check(cut.size() == 1 && cut[0].first == 3 && cut[0].count == 6, "sun enlarged instance");
     {
+        std::vector<PlacedDraw> draws(3);
+        for (auto &m : draws) {
+            m.clusters = {0, 2};
+            m.casters.reach = 1;
+            m.shadowRecords = levels;
+        }
+        draws[1].castsSun = false;
+        std::vector<Instance> rows(3, {0,0,0,1,0,1,1,0});
+        std::array<unsigned,3> counts{1,2,0};
+        std::vector<wild::geometry::SelectionBatch<void>> jobs;
+        wild::geometry::ShadowRegion pending{};
+        bool changed;
+        auto update = [&] { return preparePlacement(projection, rows, counts, draws, pending, changed, jobs); };
+        check(update() && changed && jobs.size() == 2 && draws[2].job == SIZE_MAX &&
+              draws[0].shadow.at(0).first == 0 && draws[1].shadow.empty() &&
+              jobs[1].instances.first == 1 && jobs[1].instances.count == 2, "resident placement");
+        const std::vector<std::string> names{"house", "crop:maiz", "wall"};
+        const std::vector<WorldEffect> pulse{{"growth", 0, 0, 0, 10, .755f, 2}};
+        updateMargins(draws, names, wild::render::CropPulses(pulse), jobs);
+        check(jobs[0].displacement == 0 && jobs[1].displacement == 1, "resident growth margin");
+        updateMargins(draws, names, wild::render::CropPulses({}), jobs);
+        check(jobs[1].displacement == 0, "expired crop margin");
+        rows[0].scale = 2;
+        check(update() && !changed && draws[0].shadow.at(0).first == 3, "recut without bundle change");
+        counts = {0,0,3};
+        check(update() && changed && jobs.size() == 1 && draws[2].job == 0 &&
+              draws[1].job == SIZE_MAX && draws[0].shadow.empty(), "replace placement");
+        rows.clear();
+        check(!update(), "reject truncated placement");
+        counts = {};
+        check(update() && changed && jobs.empty() && draws[2].job == SIZE_MAX, "retire last bundle");
+    }
+    {
         struct Stream {
             int buffer = 0, calls = 0;
             int *records(size_t id) { return id == 3 || id == 0 ? &buffer : nullptr; }

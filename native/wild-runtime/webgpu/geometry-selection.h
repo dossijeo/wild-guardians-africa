@@ -1,6 +1,7 @@
 #pragma once
 #include "../geometry/dispatch.h"
 #include "../world-geometry-plan.h"
+#include "../world-instances.h"
 #include "pass-resources.h"
 #include <cmath>
 #include <cstring>
@@ -154,6 +155,10 @@ class GeometrySelection {
         geometry::DispatchPlan active;
         return !active.prepare(batches_, scratch()) && active.commandBytes <= reservation_.commandBytes &&
                active.outputBytes <= reservation_.outputBytes;
+    }
+    template<class Meshes>
+    void updateMargins(const Meshes &meshes, const std::vector<std::string> &names, const render::CropPulses &pulses) {
+        render::geometry_plan::updateMargins(meshes, names, pulses, batches_);
     }
     bool record(WGPUCommandEncoder encoder, WGPUQueue queue, const geometry::View &view) {
         if (!pipeline_ || !encoder || !queue || !geometry::validSelectionView(view)) return false;

@@ -48,4 +48,27 @@ function openPack(src) {
   }
   return {data, u, table, end, entries, subset};
 }
-module.exports = {openPack};
+function geometryWriter({entries, subset}, geometry, indexFile) {
+  // The last header word points to the concatenated WVG records. Each
+  // record is copied verbatim; the common C++ reader verifies its source ID.
+  const wvg = fs.readFileSync(geometry);
+  const offsets = fs.readFileSync(indexFile, 'ascii').trim().split(/\s+/).map(Number);
+  if (offsets.length !== entries.length + 1 || offsets[0] !== 0 ||
+      offsets.at(-1) !== wvg.length || offsets.some((v,i) => !Number.isSafeInteger(v) || (i && v <= offsets[i-1])))
+    throw Error('Invalid geometry index');
+  function emit(fd, slots) {
+    const page = subset(slots);
+    const records = slots.map(mesh => {
+      const j = entries.indexOf(mesh);
+      return wvg.subarray(offsets[j],offsets[j+1]);
+    });
+    const length = records.reduce((n,r) => n+r.length, page.length);
+    if (length > 46 * 1024 * 1024) throw Error('Object page exceeds upload budget');
+    page.writeUInt32LE(length, 16);
+    page.writeUInt32LE(page.length, 20);
+    fs.writeFileSync(fd, page);
+    for (const record of records) fs.writeFileSync(fd, record);
+  }
+  return emit;
+}
+module.exports = {openPack, geometryWriter};

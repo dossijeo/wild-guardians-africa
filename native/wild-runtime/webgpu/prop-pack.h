@@ -73,8 +73,8 @@ inline bool namedPackImpl(const uint8_t *data, size_t bytes, const std::vector<s
             if (seen[slot])
                 return false;
             seen[slot] = true;
-            // Placement pages have no meshlet directory. Measure their local
-            // bounding sphere while validating the packed xyz stream.
+            // Raw WGL views use the vertex bounds. A resident WVG page
+            // replaces this estimate with conservative meshlet bounds.
             float radius2 = 0;
             for (size_t j = 0; j < row.vertices; ++j) {
                 float v[8];

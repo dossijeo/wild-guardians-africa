@@ -90,6 +90,11 @@ struct Mesh : ShadowCasters {
     float fixedScale = 0;
 };
 
+inline float largestScale(const std::vector<Instance> &rows, size_t first, size_t count, float scale = 0) {
+    for (size_t i = first; i < first + count; ++i) scale = std::max(scale, rows[i].stretch());
+    return scale;
+}
+
 // The page provider owns transfers and
 // the resource lifetime. Only the number of published pages affects the plan.
 template<class Pages>
@@ -108,9 +113,7 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         m.shadowPages = 0;
         m.shadowImportance = 0;
         if (m.previousCasters.empty() && group.empty()) continue;
-        float scale = m.fixedScale;
-        for (size_t i = m.fixed; i < group.size(); ++i)
-            scale = std::max(scale, group[i].stretch());
+        const float scale = largestScale(group, m.fixed, group.size() - m.fixed, m.fixedScale);
         const float tolerance = shadowTolerance(projection, scale);
         const auto count = stream.pages(id);
         const auto requested = geometry.required(tolerance);
@@ -183,6 +186,10 @@ bool requestPages(const geometry::View &view, const V3 &eye,
     return false;
 }
 
+inline float selectionMargin(bool cover, bool affectedCrop) {
+    return cover ? Meadow::windMargin : (affectedCrop ? 1.f : 0.f);
+}
+
 // Draw order is sector order followed by material order, even while the
 // stream replaces individual resources between frames.
 template<class Buffer, class Pages, class Pulses>
@@ -200,7 +207,7 @@ void prepareSelections(std::vector<geometry::SelectionBatch<Buffer>> &out,
         append(meshes.size() + i, sectors[i].clusters, {}, 0);
     for (const auto &batch : batches) {
         const auto &m = meshes[batch.mesh];
-        const float margin = batch.first >= contacts ? Meadow::windMargin : (pulses.affects(m.name) ? 1.f : 0.f);
+        const float margin = selectionMargin(batch.first >= contacts, batch.first < contacts && pulses.affects(m.name));
         append(batch.mesh, m.clusters, {batch.first, batch.count}, margin);
     }
 }
@@ -220,7 +227,7 @@ bool prepareCoverSelections(Meshes &meshes, const std::vector<Batch> &ranges, ui
         auto &m = meshes[r.mesh];
         if (m.job != SIZE_MAX) return false;
         m.job = geometry::appendSelectionBatch(jobs, m.clusters, static_cast<void *>(nullptr), 0,
-                                               {r.first, r.count}, Meadow::windMargin);
+                                               {r.first, r.count}, selectionMargin(true, false));
         cursor += r.count;
     }
     return cursor == rows;
@@ -261,6 +268,68 @@ bool packPage(const std::vector<geometry::Payload> &payloads, std::vector<Draw> 
     return true;
 }
 
+// Resident pages select directly from the ordered transform buffer. A change
+// of occupancy can leave a mesh empty without removing its geometry.
+template<class Draw, class Prepare>
+bool residentDraws(std::vector<Draw> &draws, std::vector<geometry::SelectionBatch<void>> &jobs, Prepare prepare) {
+    jobs.clear();
+    jobs.reserve(draws.size());
+    for (size_t i = 0; i < draws.size(); ++i) {
+        auto &draw = draws[i];
+        draw.job = SIZE_MAX;
+        draw.shadow.clear();
+        if (!draw.count) continue;
+        if (!draw.clusters.count || !prepare(i, draw)) return false;
+        draw.job = geometry::appendSelectionBatch(jobs, draw.clusters, static_cast<void *>(nullptr), 0,
+                                                   {draw.first, draw.count});
+    }
+    return true;
+}
+
+struct PlacedDraw : FixedDraw {
+    bool castsSun = true;
+    ShadowCasters casters;
+    geometry::Range sunRows{};
+    std::vector<geometry::Meshlet> shadowRecords;
+    float cutTolerance = 0;
+};
+
+// A placement edit may alter the light cut of unchanged copies. Reuse
+// indirect commands while the mesh partition itself stays the same.
+template<class Draw, class Counts>
+bool preparePlacement(const geometry::ShadowProjection &sun, const std::vector<Instance> &rows,
+                      const Counts &counts, std::vector<Draw> &draws, geometry::ShadowRegion &pending,
+                      bool &repartition, std::vector<geometry::SelectionBatch<void>> &jobs) {
+    if (counts.size() < draws.size() || rows.size() > UINT32_MAX) return false;
+    repartition = false;
+    uint32_t first = 0;
+    for (size_t i = 0; i < draws.size(); ++i) {
+        auto &m = draws[i];
+        if (counts[i] > rows.size() - first) return false;
+        repartition |= m.count != counts[i];
+        m.first = first;
+        m.count = counts[i];
+        first += m.count;
+        if (!m.castsSun) continue;
+        const float tolerance = shadowTolerance(sun, largestScale(rows, m.first, m.count));
+        m.casters.project(sun, rows, m.first, m.count, false, m.cutTolerance != tolerance, pending);
+        m.cutTolerance = tolerance;
+    }
+    return first == rows.size() && residentDraws(draws, jobs, [](size_t, auto &m) {
+        if (!m.castsSun) return true;
+        shadowRanges(m.shadowRecords, m.cutTolerance, m.shadow);
+        return !m.shadow.empty();
+    });
+}
+
+template<class Draw, class Pulses>
+void updateMargins(const std::vector<Draw> &draws, const std::vector<std::string> &names,
+                   const Pulses &pulses, std::vector<geometry::SelectionBatch<void>> &jobs) {
+    for (size_t i = 0; i < draws.size(); ++i)
+        if (draws[i].job != SIZE_MAX)
+            jobs[draws[i].job].displacement = selectionMargin(false, pulses.affects(names[i]));
+}
+
 template<class Draw>
 bool prepareFixedPage(const BiomeProps &props, unsigned first, const geometry::ShadowProjection &sun,
                       const std::vector<geometry::Payload> &payloads, std::vector<Draw> &draws,
@@ -269,16 +338,9 @@ bool prepareFixedPage(const BiomeProps &props, unsigned first, const geometry::S
     for (size_t i = 0; i < draws.size(); ++i)
         if (draws[i].count != props.slot(first + i).size()) return false;
     if (!packPage(payloads, draws, records, false)) return false;
-    jobs.clear();
-    jobs.reserve(draws.size());
-    for (size_t i = 0; i < draws.size(); ++i) {
-        auto &draw = draws[i];
-        if (!draw.count) continue;
+    return residentDraws(draws, jobs, [&](size_t i, auto &draw) {
         shadowRanges(payloads[i].records, shadowTolerance(sun, props.maxScale(first + i)), draw.shadow);
-        if (draw.shadow.empty()) return false;
-        draw.job = geometry::appendSelectionBatch(jobs, draw.clusters, static_cast<void *>(nullptr), 0,
-                                                   {draw.first, draw.count});
-    }
-    return true;
+        return !draw.shadow.empty();
+    });
 }
 } // namespace wild::render::geometry_plan

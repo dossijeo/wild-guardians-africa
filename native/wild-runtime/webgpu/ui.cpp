@@ -115,12 +115,13 @@ struct Screen {
         const auto *p = page(incoming, id);
         std::vector<wild::webgpu::PropMesh> meshes;
         std::vector<wild::webgpu::PropTexture> textures;
-        if (!p || !wild::webgpu::namedPack(src, size, p->names, meshes, textures))
+        std::vector<wild::geometry::Payload> geometry;
+        if (!p || !wild::webgpu::propPage(src, size, 0, meshes, textures, geometry, &p->names))
             return false;
         const size_t slot = objects.batchCount();
         // Keep the last complete placement visible while other pages are in flight.
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
-                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures))
+                            sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures, geometry))
             return false;
         resident.push_back({id, slot});
         propsReady = true;
@@ -144,7 +145,7 @@ struct Screen {
                 std::swap(from->grouped, to->grouped);
                 continue;
             }
-            if (!objects.update(r.batch, to->grouped, {sun.x, wild::render::shadowResolution})) return false;
+            if (!objects.update(r.batch, to->grouped, {sun.x, wild::render::shadowResolution}, terrain.selector())) return false;
             uploads++;
         }
         std::swap(current, incoming);
@@ -373,10 +374,10 @@ struct Screen {
             return false;
         if (!terrain.initContacts(format, contactVertex, contactFragment)) return false;
         const wild::webgpu::PropPass::MovingPage page{
-            geometry, terrain.groundView(), terrain.groundSampler()};
+            terrain.groundView(), terrain.groundSampler()};
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes,
-                            textures, nullptr, &page)) return false;
+                            textures, geometry, nullptr, &page)) return false;
         terrainReady = !words || loadWater(maps, ground);
         return terrainReady;
     }
@@ -683,12 +684,12 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
     const auto &sky = screen->sky;
     const auto &terrain = screen->terrain;
     const wild::webgpu::PropPass::BiomePage page{
-        rows, screen->nextProp, geometry,
+        rows, screen->nextProp,
         {screen->sun.x, wild::render::shadowResolution}, terrain.selector()};
     if (!screen->objects.append(screen->device, screen->format, propVertex, propFragment,
                                                sky.dayView(), sky.nightView(), sky.skySampler(),
                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
-                                               textures, &page))
+                                               textures, geometry, &page))
         return 0;
     screen->nextProp = end;
     if (end < 20) return 1;

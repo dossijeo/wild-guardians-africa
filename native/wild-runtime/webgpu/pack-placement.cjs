@@ -1,13 +1,17 @@
 'use strict';
-// A placement page owns one RGBA atlas and the meshes that reference it.
+// A placement page owns one atlas and the meshes that reference it.
 // Generate the lookup table together with the corresponding WGL pages.
 const fs = require('node:fs'), path = require('node:path');
-const {openPack} = require('./wgl.cjs');
+const {openPack, geometryWriter} = require('./wgl.cjs');
 const [dest, ...sources] = process.argv.slice(2);
 let index = 0;
 const names = new Set(), outputs = [], rows = [];
 for (const file of sources) {
-  const {entries, subset} = openPack(file);
+  const pack = openPack(file), {entries} = pack;
+  const name = path.basename(file, '.wgl');
+  const root = name === 'wild-labs' ? path.dirname(file) : path.dirname(path.dirname(file));
+  const emit = dest === '--outputs' ? null : geometryWriter(pack,
+      path.join(root, 'world', 'geometry', name + '.wvg'), path.join(root, 'geometry-index', name + '.txt'));
   const groups = new Map();
   for (const mesh of entries) {
     if (!/^(unit|house|crop|wall):[a-zA-Z0-9_:-]+$/.test(mesh.name) || names.has(mesh.name))
@@ -19,7 +23,10 @@ for (const file of sources) {
   for (const group of groups.values()) {
     const page = 'placed' + index + '.wgl';
     outputs.push(page);
-    if (dest !== '--outputs') fs.writeFileSync(path.join(dest, page), subset(group));
+    if (emit) {
+      const fd = fs.openSync(path.join(dest, page), 'w');
+      try { emit(fd, group); } finally { fs.closeSync(fd); }
+    }
     for (const mesh of group) rows.push('{' + JSON.stringify(mesh.name) + ', ' + index + '},');
     ++index;
   }
