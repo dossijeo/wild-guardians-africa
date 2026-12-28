@@ -455,7 +455,7 @@ int main() {
                 return v.u == float(sprite.x) / ui.width && v.v == float(sprite.y) / ui.height;
             });
         };
-        check(usesSprite("panel") && !usesSprite("notice"), "save confirmation uses dark HUD panel");
+        check(usesSprite("notice") && usesSprite("hud-rail"), "save confirmation uses carved event card");
         c.live.message.clear();
         c.live.saveConfirmation = false;
 #endif
@@ -463,7 +463,9 @@ int main() {
         auto pause = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 11; });
         auto speed = std::find_if(controls.begin(), controls.end(), [](auto &r) { return r[0] == 12; });
         check(pause != controls.end() && speed != controls.end() &&
-                  (*pause)[1] + (*pause)[3] == (*speed)[1] && (*speed)[1]+(*speed)[3]==viewportW-12 && (*speed)[2]==viewportH-54,
+                  (*pause)[1] + (*pause)[3] == (*speed)[1] &&
+                  std::abs((*speed)[1]+(*speed)[3] - viewportW + hudHeaderLayout(viewportW,viewportH).margin()) < .001f &&
+                  std::abs((*speed)[2]+(*speed)[4] - viewportH + hudHeaderLayout(viewportW,viewportH).margin()) < .001f,
               "bottom-right player has adjacent pause and speed controls");
         touchPress(11);
         check(c.action == "pause", "touch toggles playback");
@@ -687,9 +689,12 @@ int main() {
     c.back = false;
 #ifndef WORLD_UI_TEST_CAPTURE
     for (const char *id : {"hud-clock",
-                           "hud-money",
+                           "hud-rail",
+                           "hud-divider",
+                           "hud-inset",
+                           "hud-danger",
                            "hud-days",
-                           "hud-menu",
+                           "hud-options",
                            "hud-home-landscape",
                            "hud-build-landscape",
                            "hud-grow-landscape",
@@ -845,6 +850,22 @@ int main() {
     c.live.beasts = {target};
     c.live.raid = true;
     geometry("raid badge");
+    for (auto size : {std::pair{1280,720}, {725,408}, {2424,1080}, {390,844}, {740,360}}) {
+        viewportW=size.first;
+        viewportH=size.second;
+        c.resize(viewportW,viewportH);
+        geometry("responsive raid controls");
+        renderBounds();
+        if (viewportW==1280) {
+            check(c.sessionHit(1218,60)==10 && c.sessionHit(1118,666)==11 && c.sessionHit(1200,666)==12 &&
+                  c.sessionHit(140,153)==22 && c.sessionHit(794,69)==23 && c.sessionHit(1170,243)==17 &&
+                  c.sessionHit(1170,321)==13 && c.sessionHit(1170,402)==14 && c.sessionHit(1170,482)==21 &&
+                  !c.sessionHit(640,350), "reference HUD hit coordinates");
+        }
+    }
+    viewportW=1280;
+    viewportH=720;
+    c.resize(viewportW,viewportH);
     renderBounds();
     key(c, SDLK_M);
     geometry("magic");

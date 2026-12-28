@@ -180,9 +180,9 @@ class WorldControls {
     }
     bool targeting() const { return tool && !modal(); }
     float playbackLeft() const {
-        const float side=std::min(100.f,(width-178.f)*.5f);
-        const int extras=int(live.extra)+int(width-56-header().energyX()<180);
-        return width-156.f-extras*(side+7);
+        const wild::HudActions actions(width, height, live.extra);
+        if (!header().meter()) return actions.rect(actions.energyId).x;
+        return live.extra ? actions.hire().x : wild::playerRect(width, height, 11).x;
     }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
     // Presentation only; changing a page never consumes the tutorial ticket.
@@ -836,13 +836,12 @@ class WorldControls {
         }
         wild::HudActions actions(width, height, live.extra);
         for (int id : actions.column) {auto r=actions.rect(id);add(id,r.x,r.y,r.w,r.h);}
-        const float aw=actions.rect(17).w;
-        if (live.raid && !live.beasts.empty() && !tool)
-            add(22, 12, hudHeaderBottom() + 8, std::min(226.f, W - aw - 36), 58);
-        const float side=std::min(100.f,(W-178.f)*.5f);
-        const float player=wild::playerLeft(width);
+        if (live.raid && !live.beasts.empty() && !tool) {
+            auto r = actions.alert();
+            add(22,r.x,r.y,r.w,r.h);
+        }
         for (int id : {11,12}) {auto r=wild::playerRect(width,height,id);add(id,r.x,r.y,r.w,r.h);}
-        if(live.extra) add(15,player-side-7,H-54,side,44);
+        if (live.extra) {auto r=actions.hire();add(15,r.x,r.y,r.w,r.h);}
         {auto r=actions.rect(actions.energyId);add(actions.energyId,r.x,r.y,r.w,r.h);}
         if (tool) {
             const auto buttons = actions.placement(tool == 1 && !live.center);
@@ -1665,21 +1664,28 @@ class WorldControls {
             if (actions.member(i.id)) {
                 actions.draw(ui,i.id,english,live.energy,live.canBless,showFocus && liveFocus==i.id);
             } else if (i.id == 11 || i.id == 12) {
-                wild::drawPlayerPart(ui, i.id, r.x, r.y, live.paused, live.speed);
+                wild::drawPlayerPart(ui, width, height, i.id, live.paused, live.speed);
                 if (showFocus && liveFocus == i.id)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
-            } else if (i.id == 15)
-                button(i, english ? "Hire" : "Contratar", false, live.extra);
-            else if (i.id == 19 || i.id == 20)
+            } else if (i.id == 15) {
+                const float s = header().scale;
+                ui.sprite("notice", r.x, r.y+r.h/2-30*s, r.w, 65*s);
+                ui.text(english ? "Hire" : "Contratar", r.x+r.w/2, r.y+r.h/2,
+                        std::max(13.f,20*s), r.w*.82f, 0xffe6b5ff);
+                if (showFocus && liveFocus == 15)
+                    ui.sprite("focus", r.x, r.y, r.w, r.h);
+            } else if (i.id == 19 || i.id == 20)
                 actions.drawPlacementButton(ui, {r.x, r.y, r.w, r.h}, i.id == 20, tool, english,
                                             showFocus && liveFocus == i.id);
             else if (i.id == 22) {
-                ui.sprite("notice", r.x, r.y, r.w, r.h);
-                ui.sprite("hud-raid", r.x + 8, r.y + 7, 39, 42);
-                ui.text((english ? "Raid · " : "Incursión · ") + std::to_string(live.beasts.size()), r.x + 53,
-                        r.y + 18, 16, r.w - 66, 0x972d13ff, false, true);
-                ui.text(english ? "Focus on threat" : "Ver amenaza", r.x + 53, r.y + 38, 14, r.w - 66,
-                        0x3c2114ff, false, true);
+                const float s = r.w/232;
+                r.y += (r.h-68*s)*.5f;
+                ui.sprite("hud-danger", r.x, r.y, r.w, 73*s);
+                ui.sprite("hud-raid", r.x + 12*s, r.y + 13*s, 41*s, 44*s);
+                ui.text((english ? "RAID · " : "INCURSIÓN · ") + std::to_string(live.beasts.size()),
+                        r.x + 68*s, r.y + 24*s, 21*s, r.w - 89*s, 0xff7868ff, false, true);
+                ui.text(english ? "View threat" : "Ver amenaza", r.x + 68*s, r.y + 47*s,
+                        17*s, r.w - 130*s, 0xffe2b2ff, false, true);
                 if (showFocus && liveFocus == 22)
                     ui.sprite("focus", r.x, r.y, r.w, r.h);
             }
@@ -1716,18 +1722,18 @@ class WorldControls {
         if (!reading && message.empty() && !tool && live.center && game->plants == 0 && game->time < 300)
             message = english ? "Choose a crop and plant it" : "Elige un cultivo y siembra en el terreno";
         if (!message.empty()) {
-            float w = std::min(350.f, W - std::min(130.f, W * .26f) - 30), y = hudHeaderBottom() + 8 +
-                                                                               (tool         ? 52.f
-                                                                                : raidButton ? 64.f
-                                                                                             : 0.f);
-            const bool saved = live.saveConfirmation && !live.message.empty();
             if (placementHint) {
                 actions.drawHint(ui, actions.placement(false).hint, message);
-            } else if (saved) {
-                actions.drawHint(ui, {12, y, std::min(w, english ? 224.f : 266.f), 39}, message);
             } else {
-                ui.sprite("notice", 12, y, w, 46);
-                text(message, 12 + w / 2, y + 22, 15, w - 22, 0x361b11ff);
+                const auto alert = actions.alert();
+                const auto pad = header().margin();
+                const float y = tool ? actions.placement(false).hint.y :
+                                raidButton ? alert.y + alert.h + 12 : alert.y;
+                const float s = std::max(.62f, header().scale);
+                const float w = std::min((live.saveConfirmation ? 232.f : 414.f)*s,
+                                         actions.rect(17).x - pad - 8);
+                ui.sprite("notice", pad, y, w, 59*s);
+                ui.text(message, pad + w/2, y + 27*s, 18*s, w - 36*s, 0xffe2b2ff);
             }
         }
     }

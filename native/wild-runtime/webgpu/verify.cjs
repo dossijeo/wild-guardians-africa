@@ -1109,7 +1109,22 @@ async function night() {
     if (!await pose(.34, attack) || await pose(.58,{...attack, attackRemaining:.76}))
       throw Error('Missing attack transition or retained it past contact');
     const withActors=await check(start,1280,720);
-    if(window.captureGround)await window.captureGround('actors');
+    if(window.captureGround){
+      await window.captureGround('actors');
+      hud.player(true,false,1);
+      try {
+        for(const [w,h,label] of [[1280,720,'hud-raid'],[1680,720,'hud-wide'],[390,844,'hud-portrait']]){
+          await check(start,w,h);
+          await window.captureGround(label);
+        }
+        // Same raid and camera under midday light for contrast checks.
+        await check({...start,time:120},1280,720);
+        await window.captureGround('hud-daylight');
+      } finally {
+        hud.player(false,false,1);
+        await check(start,1280,720);
+      }
+    }
     const targetId = start.defense?.beasts?.find(v => v[3] > 0 && v[4])?.[0];
     if (!targetId || !start.defense.enabled[3]) throw Error('need active raid');
     let r = await send({action: 'attack', targetId}), seen = false, released = false;
@@ -1536,7 +1551,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'loose-crate', 'field-crate', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['hud-raid','hud-wide','hud-portrait','hud-daylight','daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'loose-crate', 'field-crate', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

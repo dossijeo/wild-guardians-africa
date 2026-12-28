@@ -159,7 +159,24 @@ struct WildUI {
         if (found == entries.end() || w <= 0 || h <= 0) return;
         if (id == "button" || id == "primary" || id == "focus")
             nineSlice(found->second, x, y, w, h, rgba, id == "focus");
-        else
+        else if (id == "hud-home-landscape" || id == "hud-build-landscape" ||
+                 id == "hud-grow-landscape" || id == "hud-magic-landscape") {
+            // The illustration and the carved end stay proportional. Widen only the wooden label.
+            const auto &e = found->second;
+            quadRegion(e, x, y, .38f*w, h, 0, 0, .48f*e.w, e.h, rgba);
+            quadRegion(e, x+.38f*w, y, .42f*w, h, .48f*e.w, 0, .75f*e.w, e.h, rgba);
+            quadRegion(e, x+.80f*w, y, .20f*w, h, .75f*e.w, 0, e.w, e.h, rgba);
+        } else if (id == "hud-rail" || id == "notice" || id == "energy-base" ||
+                 id == "energy-ready" || id == "energy-fill") {
+            // Fixed end caps keep the carved scrolls and rounded corners intact.
+            const auto &e = found->second;
+            const float edge = id == "hud-rail" ? 320.f : float(e.h) * .55f;
+            const float cap = std::min(w * .5f, h * edge / e.h);
+            quadRegion(e, x, y, cap, h, 0, 0, edge, e.h, rgba);
+            if (w > 2*cap)
+                quadRegion(e, x+cap, y, w-2*cap, h, edge, 0, e.w-edge, e.h, rgba);
+            quadRegion(e, x+w-cap, y, cap, h, e.w-edge, 0, e.w, e.h, rgba);
+        } else
             quad(found->second, x, y, w, h, rgba);
     }
     // Preserve the artist's aspect ratio when the shelf changes shape.

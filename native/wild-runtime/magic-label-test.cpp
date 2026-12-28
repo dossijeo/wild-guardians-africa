@@ -39,7 +39,7 @@ int main() {
                 check(it != items.end(), "magic button");
                 bool portrait = size.second > size.first * 1.08f;
                 const auto label = en ? "Powers" : "Magias";
-                float font = portrait ? 14 : 15, max = (*it)[3] * (portrait ? .86f : .58f);
+                float font = portrait ? 14 : (*it)[3]*.106f, max = (*it)[3] * (portrait ? .81f : .48f);
                 check(width(ui, label, font) <= max * 1.03f, "label shrinks");
                 ui.begin();
                 c.draw(ui);

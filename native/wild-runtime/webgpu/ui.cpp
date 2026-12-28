@@ -515,7 +515,7 @@ static int openUi(int bgra, bool front) {
     auto s = std::make_unique<Screen>();
     auto &ui = s->ui;
     s->front = front;
-    const char *names[] = {"white", "hud-clock", "hud-money", "hud-days"};
+    const char *names[] = {"white", "hud-rail", "hud-clock", "hud-inset", "hud-coin", "hud-days", "hud-options", "hud-danger", "notice"};
     const char *title[] = {"white", "logo", "full-biome0", "door-new", "door-continue"};
     auto report = [](const char *format, auto... args) {
         if constexpr (sizeof...(args) == 0)

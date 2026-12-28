@@ -27,20 +27,23 @@ int main() {
             auto l = hudHeaderLayout(wh.first, wh.second);
             Fake ui;
             drawHudHeader(ui, wh.first, wh.second, 7, 0, 1250, false);
-            check(ui.calls.size() == 6, "count");
-            check(ui.calls[0].id == "hud-clock" && ui.calls[1].id == "hud-money" &&
-                      ui.calls[2].id == "hud-days",
-                  "sprites");
-            check(ui.calls[3].id == "07:05" && ui.calls[4].id == "1,3K" && ui.calls[5].id == "Día 7",
+            check(ui.calls.size() == 10 && ui.calls[0].id == "hud-rail" &&
+                  ui.calls[1].id == "hud-clock" && ui.calls[4].id == "hud-coin" &&
+                  ui.calls[6].id == "hud-days", "shared adaptive header");
+            check(ui.calls[7].id == "07:05" && ui.calls[8].id == "1,3K" && ui.calls[9].id == "Día 7",
                   "ES text");
-            check(ui.calls[1].x == l.moneyX() && ui.calls[2].x == l.daysX() && ui.calls[0].w == l.clockW,
-                  "shared layout");
-            check(ui.calls[3].color == 0xfff4d2ff, "color");
+            check(ui.calls[3].x == l.moneyX() && ui.calls[5].x == l.daysX() &&
+                  ui.calls[0].w == wh.first - 2*l.margin(), "shared layout");
+            check(ui.calls[7].color == 0xffe6b5ff, "clock color");
             Fake en;
             drawHudHeader(en, wh.first, wh.second, 7, 600, 1250, true);
-            check(en.calls[3].id == "07:05" && en.calls[4].id == "1.3K" && en.calls[5].id == "Day 7",
+            check(en.calls[7].id == "07:05" && en.calls[8].id == "1.3K" && en.calls[9].id == "Day 7",
                   "EN text");
         }
+        const auto standard = hudHeaderLayout(1280,720), wide = hudHeaderLayout(1680,720);
+        check(standard.meter() && !hudHeaderLayout(390,844).meter() &&
+              standard.energyX() == wide.energyX() && wide.energyWidth() - standard.energyWidth() == 400 &&
+              wide.menuCenter() - standard.menuCenter() == 400, "horizontal extension");
         std::cout << "PASS HUD geometry text and locale\n";
         return 0;
     } catch (const std::exception &e) {

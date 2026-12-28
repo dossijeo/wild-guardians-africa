@@ -296,7 +296,7 @@ async function run() {
     assert.deepEqual(preview.slice(0, 2), [256, 144]);
     assert(preview[2] > 128, 'Save preview is blank');
     async function leave() {
-      await click(1165, 216);
+      await click(1170, 243);
       await click(809, 462);
       await view('home');
     }

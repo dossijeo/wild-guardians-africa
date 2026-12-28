@@ -14,8 +14,8 @@ if (atlas.toString('ascii', 0, 4) !== 'WGUI' || atlas.readUInt32LE(4) !== 1 || !
     h > 4096 || n > 10000 || first + 4 * w * h !== atlas.length)
   throw Error('Invalid Wild UI atlas');
 const names = new Set(home ? ['logo','full-biome0','white','panel','focus','button','primary',
-  'door-new','door-continue','sound-on','sound-off'] : selector ? ['white','panel','focus','button','primary','zoom',...pictures] : ['hud-clock', 'hud-money', 'hud-days', 'white', 'panel', 'forward-icon',
-  'player', 'pause-icon', 'play-icon', 'hud-menu', 'hud-home-portrait', 'hud-home-landscape',
+  'door-new','door-continue','sound-on','sound-off'] : selector ? ['white','panel','focus','button','primary','zoom',...pictures] : ['hud-rail','hud-divider','hud-inset','hud-options','hud-danger','hud-clock','hud-days', 'white', 'panel', 'forward-icon',
+  'player', 'pause-icon', 'play-icon', 'hud-home-portrait', 'hud-home-landscape',
   'hud-magic-portrait', 'hud-magic-landscape', 'energy-ready', 'energy-base', 'hud-energy',
   'energy-fill', 'focus', 'notice', 'hud-raid', 'hud-center', 'hud-coin', 'sheet-card', 'sheet-chosen',
   ...Array.from({length:8},(_,i)=>'hud-crop'+i), ...Array.from({length:4},(_,i)=>'spell'+i),

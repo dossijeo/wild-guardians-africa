@@ -105,7 +105,7 @@ async function main() {
     inputs.push(file);
     hud.push({id:"hud-"+id, file, size});
   }
-  for (const id of ["clock","money","days","menu","home_landscape","build_landscape","grow_landscape",
+  for (const id of ["clock","days","home_landscape","build_landscape","grow_landscape",
                     "home_portrait","build_portrait","grow_portrait"])
     sprite(id.replace("_","-"), assets[id].src, 384);
   sprite("energy", assets.magic_icon.src, 120);
@@ -174,24 +174,15 @@ async function main() {
   await art.panels(raw);
   for(const [id,file] of Object.entries(src.loadingFrames))await raw(id,await sharp(file).ensureAlpha().png().toBuffer());
   for (const {id,file,size} of hud) {
-    if(id.startsWith("hud-portrait"))await raw(id,await art.medal(sharp,file,null,1.12));
+    // Keep only the illustrated calendar in the recessed day counter.
+    if(id==="hud-days") {
+      const mask=svg(376,190,'<path d="M28 34L56 30 55 0 154 1 161 28 142 154 130 162 33 150Z" fill="white"/>');
+      const icon=await sharp(file).ensureAlpha().composite([{input:mask,blend:"dest-in"}]).png().toBuffer();
+      await raw(id,await sharp(icon).extract({left:28,top:0,width:133,height:164}).png().toBuffer());
+    }
+    else if(id.startsWith("hud-portrait"))await raw(id,await art.medal(sharp,file,null,1.12));
     else if(id==="hud-center"||id.startsWith("hud-crop"))await raw(id,await sharp(file).resize(224,224,{fit:"contain",background:"#00000000"}).png().toBuffer());
     else await raw(id,await sharp(file).resize(size,size,{fit:"inside",withoutEnlargement:true}).png().toBuffer());
-  }
-  // Match the layered plaque and meter in wild-ui/hud-art.js. Keep the
-  // charge separate so it can fill progressively without rebuilding the atlas.
-  for (const ready of [false,true]) {
-    const [top,mid,bottom,edge]=ready?["#71481f","#30203d","#542550","#ffcd54"]:["#664133","#35203a","#2e1927","#d7a460"];
-    await raw(ready?"energy-ready":"energy-base",Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="522" height="168" viewBox="0 0 174 56">
-      <defs>
-        <linearGradient id="frame" x2="0" y2="1"><stop stop-color="#fff5da"/><stop offset=".33" stop-color="${edge}"/><stop offset=".67" stop-color="#98501f"/><stop offset="1" stop-color="${edge}"/></linearGradient>
-        <linearGradient id="body" x2="0" y2="1"><stop stop-color="${top}"/><stop offset=".5" stop-color="${mid}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
-      </defs>
-      <rect width="174" height="56" rx="16" fill="#20141c"/>
-      <rect x="1.3" y="1.3" width="171.4" height="53.4" rx="15" fill="url(#frame)"/>
-      <rect x="2.7" y="2.7" width="168.6" height="50.6" rx="14" fill="url(#body)"/>
-      <rect x="53" y="26" width="110" height="17" rx="8" fill="#1a1025" stroke="${edge}" stroke-width="1"/>
-    </svg>`));
   }
   await raw("energy-fill",Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="324" height="45" viewBox="0 0 108 15">
     <defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#f8cbff"/><stop offset=".45" stop-color="#ba5ad9"/><stop offset="1" stop-color="#7135cc"/></linearGradient></defs>
