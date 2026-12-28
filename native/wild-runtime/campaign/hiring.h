@@ -24,6 +24,13 @@ inline bool present(const Json &object, const char *key) {
     auto field = object.find(key);
     return field != object.end() && !field->is_null() && *field != false;
 }
+
+inline const Json &entrance(const Json &game,const Json &w) {
+    for (const auto &v:game.at("villages"))
+        if (v.at("id")==w.at("villageId")) return present(v,"entry")?v.at("entry"):v;
+    throw std::logic_error("Unknown home village");
+}
+
 inline bool contains(const Json &list, const std::string &key) {
     return std::find(list.begin(), list.end(), key) != list.end();
 }

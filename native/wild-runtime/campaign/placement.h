@@ -3,6 +3,8 @@
 
 namespace wild::campaign {
 terrain::Point centerEntrance(const nlohmann::json &game,const nlohmann::json &center);
+// Resolve static service only after the current world and its defenses are installed.
+const nlohmann::json *servingCenter(const nlohmann::json &game,double x,double z);
 bool rebuildWall(const nlohmann::json &game,const nlohmann::json &target);
 namespace workforce { class WorkRoutes; }
 class Placement {

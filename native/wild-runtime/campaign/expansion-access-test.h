@@ -1,11 +1,145 @@
 #pragma once
 #include "expansion.h"
 #include "shift.h"
+#include "view.h"
 #include <cmath>
 #include "world-sites.h"
 #include <iostream>
 
 namespace wild::campaign::test {
+// Start the alarm on a real carrying frame. The prepared target order and
+// health ensure the local center falls while the distant one survives.
+template<class Replay>
+void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
+    using Json=nlohmann::json;
+    auto check=[](bool pass,const char *reason) {
+        if (!pass) throw std::runtime_error(std::string("Isolated cargo: ")+reason);
+    };
+    auto &buildings=cargo.at("structures");
+    buildings.front().swap(buildings.back());
+    buildings.front()["hp"]=127;
+    const auto &carrier=cargo.at("workers").front();
+    const auto &box=cargo.at("crates").front();
+    const auto receipt="deliver:"+box.at("id").get<std::string>();
+    cargo["dayPlan"]={{"at",cargo.at("time")},{"done",false},{"group",Json::array({"warthog"})},
+        {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}};
+    run.start(cargo);
+    auto step=[&] {run.send({{"action","advance"},{"seconds",.25}});};
+    step();
+    Json state=run.save();
+    const auto &drop=state.at("crates").front();
+    check(state.at("time")==cargo.at("time") && state.at("wildEncounter").at("focus")==buildings.front().at("id") &&
+          !workforce::present(drop,"carrierId") && drop.at("x")==carrier.at("x") && drop.at("z")==carrier.at("z"),
+          "drop at alarm");
+    if (sample) (*sample)["alarm"]=state;
+    run.start(state);
+    for (int i=0;i<240 && workforce::present(state,"raid");++i) {
+        step();
+        state=run.save();
+    }
+    check(!workforce::present(state,"raid") && state.at("structures").front().at("status")=="ruined" &&
+          state.at("structures").back().at("status")=="intact","local collapse");
+    for (int i=0;i<2;++i) {
+        run.start(state);
+        for (int j=0;j<20;++j) step();
+        state=run.save();
+        const auto &c=state.at("crates").front();
+        const auto &w=state.at("workers").front();
+        check(!workforce::present(c,"carrierId") && !workforce::present(c,"centerId") &&
+              !workforce::present(c,"delivered") && c.at("x")==carrier.at("x") && c.at("z")==carrier.at("z") &&
+              state.at("tasks").empty() && w.at("status")=="home" && w.at("displacedDay")==state.at("day") &&
+              state.at("ledger")==cargo.at("ledger"),"assigned to unreachable supplier");
+    }
+    const Json stranded=state;
+    if (sample) (*sample)["stranded"]=stranded;
+    check(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("note")=="","rebuild blocked");
+    state=run.save();
+    const auto owner=state.at("structures").back().at("id");
+    check(state.at("tasks").size()==1 && state.at("tasks").front().at("centerId")==owner &&
+          state.at("workers").front().at("centerId")==owner && state.at("crates").front().at("centerId")==owner,
+          "local pickup not restored");
+    const auto balance=workforce::coins(state.at("ledger"));
+    run.start(state);
+    for (int i=0;i<200;++i) step();
+    state=run.save();
+    const auto income=workforce::coins(state.at("ledger"))-balance;
+    if (sample) (*sample)["income"]=income;
+    check(state.at("crates").front().at("delivered")==true && income>0 &&
+          state.at("ledger").at("entries").at(receipt).at("n")==std::to_string(income),"delivery missing or repeated");
+    run.start(state);
+    step();
+    check(run.save().at("ledger")==state.at("ledger"),"replayed payment");
+
+    // Skip the rest of the night in a separate fixture with no further raid.
+    // The following payroll must not resurrect the unreachable pickup.
+    state=stranded;
+    state["time"]=599.875;
+    state["elapsed"]=60599.875;
+    state["nightPlan"]={{"at",360},{"done",true}};
+    run.start(state);
+    step();
+    check(run.save().at("day")==102,"missed dawn");
+    run.send({{"action","hire"},{"crew",{1,0,0,0}}});
+    const auto shift=run.save();
+    check(shift.at("hiringPaidDay")==102 && shift.at("tasks").empty() &&
+          !workforce::present(shift.at("crates").front(),"centerId"),"payroll reassigned stranded cargo");
+    std::cout<<"Independent farm: drop, loss, 2 reloads, replacement +"<<income<<", stranded through hiring\n";
+}
+
+// A dry plateau separated from the first village can be worked locally.
+// The seed cannot be charged until a center actually reaches the plot.
+template<class Replay>
+void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *sample) {
+    using Json=nlohmann::json;
+    auto check=[](bool ok,const char *reason) {
+        if (!ok) throw std::runtime_error(std::string("Local shift: ")+reason);
+    };
+    const auto &village=settled.at("villages").back();
+    const Json sow={{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}};
+    check(run.send(sow).at("note")=="rejected","accepted field across impassable terrain");
+    const Json rejected=run.save();
+    for (auto k:{"ledger","tasks","plants","nextId","structures"})
+        check(rejected.at(k)==settled.at(k),"failed order changed the world");
+    check(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("note")=="","center rejected");
+    const Json farm=run.save();
+    const auto &center=farm.at("structures").back();
+    check(center.at("villageId")==village.at("id"),"wrong supplier");
+    run.start(farm);
+    check(run.send(sow).at("note")=="","local seed rejected");
+    check(run.send({{"action","extra"},{"crew",{1,0,0,0}},{"targetId",center.at("id")}}).at("workers")==1,
+          "local reinforcement rejected");
+    const Json hired=run.save();
+    check(hired.at("workers").front().at("villageId")==village.at("id") &&
+          hired.at("plants").front().at("centerId")==center.at("id"),"wrong dispatch");
+    const auto balance=workforce::coins(hired.at("ledger"));
+    Json carried;
+    for (int step=1;step<=1180;++step) {
+        run.send({{"action","advance"},{"seconds",.25},{"requestId",step}});
+        if (step!=32 && step!=240 && (step<600 || step>850 || !carried.is_null()) && step!=1180) continue;
+        Json slot=run.save();
+        const auto &w=slot.at("workers").front();
+        if (step==240) check(slot.at("plants").front().at("water").front().at("status")=="manual","missed irrigation");
+        if (step>=600 && step<=850) {
+            if (w.at("status")!="carrying") continue;
+            carried=slot;
+        }
+        run.start(slot);
+        check(run.save().at("ledger")==slot.at("ledger"),"repeated transaction after reload");
+        if (step==1180) {
+            const auto &door=village.at("entry");
+            check(w.at("status")=="home" && w.at("x")==door.at("x") && w.at("z")==door.at("z"),"wrong return");
+            check(!carried.is_null() && slot.at("crates").size()==1,"missing harvest or carry");
+            const auto &crate=slot.at("crates").front();
+            const auto key="deliver:"+crate.at("id").get<std::string>();
+            const auto earned=workforce::coins(slot.at("ledger"))-balance;
+            check(crate.at("delivered")==true && crate.at("centerId")==center.at("id") && earned>0 &&
+                  slot.at("ledger").at("entries").at(key).at("n")==std::to_string(earned),"invalid settlement");
+            std::cout<<"Independent shift: delivery +"<<earned<<", saved carrying, home at "<<slot.at("time")<<"\n";
+        }
+    }
+    lostSupplier(run,std::move(carried),sample);
+}
+
 // Give a real first center the resources and calendar of postgame. No
 // injected navigation data, preapproved site or bypass of the purchase.
 template<class Replay>
@@ -41,16 +175,15 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
             for (auto key:{"villages","ledger","structures","workers","suppressed","nextId","elapsed","time"})
                 check(a.at(key)==b.at(key),key);
         };
+        if (isolated) {
+            check(run.send({{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}}).at("note")=="rejected",
+                  "charged for an inaccessible field before expansion");
+            unchanged(before,run.save());
+        }
         const Json plan=request(false,x,z);
         if (samples) samples->push_back({{"snapshot",before},{"x",x},{"z",z},{"plan",plan}});
-        if (isolated) {
-            check(plan.at("valid")==false && request(true,x,z).at("valid")==false,
-                  "accepted disconnected bank");
-            unchanged(before,run.save());
-            std::cout<<"Expansion "<<label<<" isolated, no charge\n";
-            continue;
-        }
         check(plan.at("valid")==true && plan.at("affordable")==true,"preview rejected");
+        if (isolated) check(plan.at("needsCenter")==true,"unserved village omitted from quote");
         const auto &site=plan.at("site");
         const double px=site.at("x"),pz=site.at("z");
         const auto &units=site.at("buildings");
@@ -94,6 +227,26 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
             auto copy=run.save();
             unchanged(saved,copy);
             saved=std::move(copy);
+        }
+        if (isolated) {
+            independentShift(run,saved,samples?&samples->back():nullptr);
+            // Losing the only center must not lock expansion. Repeat without
+            // an operational supplier and rebuild on the new plateau.
+            auto ruined=before;
+            ruined.at("structures").front().update({{"status","ruined"},{"hp",0},{"transitionMicros",0}});
+            run.start(ruined);
+            check(request(false,x,z).at("needsCenter")==true,"unserved settlement unavailable after collapse");
+            check(request(true,x,z).at("valid")==true,"blocked purchase after collapse");
+            auto recovered=run.save();
+            check(!activeCenter(recovered) && recovered.at("villages").size()==2 &&
+                  workforce::coins(recovered.at("ledger"))==workforce::coins(ruined.at("ledger"))-50000,
+                  "purchase without a supplier");
+            run.start(recovered);
+            check(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("center")==true,
+                  "rebuild on new plateau");
+            const auto rebuilt=run.save();
+            check(rebuilt.at("structures").back().at("villageId")==rebuilt.at("villages").back().at("id"),
+                  "rebuilt center supplied across canyon");
         }
         std::cout<<"Expansion "<<label<<" shift="<<moved<<" purchased and reloaded twice\n";
     }

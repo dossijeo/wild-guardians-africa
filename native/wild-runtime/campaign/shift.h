@@ -54,7 +54,22 @@ inline void requestHarvest(Json &game, Json &plant) {
     publishEvent(game, {{"type","HarvestRequested"},{"targetId",plant.at("id")},{"count",1},{"automatic",true}});
 }
 
-inline void rebuildTasks(Json &game) {
+template<class Enqueue>
+inline void queueCrop(Json &game,Json &plant,Enqueue enqueue) {
+    const auto &water = plant.at("water");
+    for (size_t i = 0; i < water.size(); ++i)
+        if (water[i].at("status") == "due") {
+            enqueue(i ? "water" : "initial");
+            break;
+        }
+    if (plant.at("growth").get<double>() < duration(plant.at("species"))) return;
+    requestHarvest(game,plant);
+    if (!present(game,"raid")) enqueue("harvest");
+}
+
+using FindCenter = const Json *(*)(const Json &,double,double);
+
+inline void rebuildTasks(Json &game,FindCenter find) {
     std::unordered_set<std::string> committed;
     auto &workers = game.at("workers");
     for (auto &worker : workers) {
@@ -108,31 +123,19 @@ inline void rebuildTasks(Json &game) {
         if (!plant.at("alive").get<bool>() || present(plant,"blessing") || !present(plant,"centerId")) continue;
         const auto center = plant.at("centerId").get<std::string>();
         if (!centers.count(center)) continue;
-        const auto id = plant.at("id").get<std::string>();
-        const auto &water = plant.at("water");
-        for (size_t i = 0; i < water.size(); ++i)
-            if (water[i].at("status") == "due") {
-                enqueue(center, i ? "water" : "initial", id);
-                break;
-            }
-        if (plant.at("growth").get<double>() < duration(plant.at("species"))) continue;
-        requestHarvest(game,plant);
-        if (!present(game,"raid")) enqueue(center, "harvest", id);
+        queueCrop(game,plant,[&](const char *kind) { enqueue(center,kind,plant.at("id")); });
     }
     for (const auto &crate : game.at("crates")) {
         if (present(crate,"delivered") || present(crate,"carrierId")) continue;
-        std::string best;
-        double distance = std::numeric_limits<double>::infinity();
-        for (const auto &[id,c] : centers) {
-            const double x = c->at("x").get<double>() - crate.at("x").get<double>();
-            const double z = c->at("z").get<double>() - crate.at("z").get<double>();
-            const double d = x*x + z*z;
-            if (d < distance || (d == distance && id < best)) {
-                distance = d;
-                best = id;
-            }
+        // An explicit null means no center can service the drop. Never
+        // override the spatial owner's decision during daily hiring.
+        if (crate.contains("centerId")) {
+            if (present(crate,"centerId") && centers.count(crate.at("centerId").get_ref<const std::string &>()))
+                enqueue(crate.at("centerId"),"crate",crate.at("id"));
+            continue;
         }
-        if (!best.empty()) enqueue(best, "crate", crate.at("id"));
+        if (const auto *center=find(game,crate.at("x"),crate.at("z")))
+            enqueue(center->at("id"),"crate",crate.at("id"));
     }
 }
 
@@ -172,7 +175,7 @@ inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
 
 // The caller owns a draft of the confirmed campaign. No business rejection
 // mutates it. Publish only after all roster, ledger and task updates succeed.
-inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
+inline HireResult hire(Json &draft, const HireOrder &order, Terms terms,FindCenter find) {
     Roster next;
     const auto status = plan(draft, order, terms, next);
     if (status != HireResult::accepted) return status;
@@ -191,7 +194,7 @@ inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
         draft.at("initialPreparation") = false;
         auto &pauses = draft.at("pauses");
         pauses.erase(std::remove(pauses.begin(),pauses.end(),"hiring"),pauses.end());
-        rebuildTasks(draft);
+        rebuildTasks(draft,find);
         // Consume one campaign draw, exactly once, also after loading a save.
         Draws random{draft.at("rng").get<std::uint32_t>()};
         const double minutes=model::calendar::dayStartMinutes + random.next()*model::calendar::daySpanMinutes;

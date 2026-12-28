@@ -347,7 +347,8 @@ module.exports = async function verifyNative(page, dir) {
     if (process.env.WILD_TERRAIN_ACCESS) {
       // Use the Windows fixtures as an independent reference for the WebAssembly build.
       const cases = JSON.parse(load('terrain'));
-      if (!cases.length) throw Error('Missing terrain controls');
+      if (cases.length!==7 || !cases.some(s=>s.snapshot.biome==='gran-canon' && s.plan.needsCenter))
+        throw Error('Missing terrain controls');
       for (const sample of cases) {
         const result = await page.evaluate(async ({snapshot,x,z,plan}) => {
           const {campaignChannel} = await import('./campaign-channel.mjs');
@@ -355,15 +356,27 @@ module.exports = async function verifyNative(page, dir) {
           const check = (ok,reason) => { if (!ok) throw Error(biome+'/'+culture+': '+reason); };
           const same = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)<1e-7;
           const channel = campaignChannel();
+          const canyon=biome==='gran-canon';
+          const sow={action:'plant',crop:0,x:-87,z:25};
+          const unavailable=async balance=>{
+            const {state:denied}=await channel.send(sow);
+            check(denied.note==='rejected' && denied.money===balance,'charged unreachable plot');
+          };
           let live, saved, money;
           try {
             const ask = action => channel.send({action,culture,x,z});
             const {state} = await channel.send({action:'start',snapshot:JSON.stringify(snapshot)});
+            if (canyon) await unavailable(state.money);
             const {state:quote} = await ask('previewVillage');
             check(quote.money===state.money && quote.expansion.valid===plan.valid,'preview');
             const sale = await ask('foundVillage');
             check(sale.state.expansion.valid===plan.valid,'purchase');
             money = sale.state.money;
+            if (canyon) {
+              check(quote.expansion.needsCenter && sale.state.expansion.needsCenter &&
+                state.money-money===50000,'missing local center requirement');
+              await unavailable(money);
+            }
             saved = (await channel.send({action:'save'})).state.save;
             const villages = JSON.parse(saved).villages;
             if (!plan.valid) {
@@ -387,10 +400,103 @@ module.exports = async function verifyNative(page, dir) {
               const a=live[key], b=ground[key];
               check(a.length===b.length && a.every((v,i)=>v===b[i]),'reload changed '+key);
             }
+            if (canyon) {
+              const {state:built}=await reload.send({action:'center',x:-90,z:22});
+              const {state:planted}=await reload.send(sow);
+              const game=JSON.parse((await reload.send({action:'save'})).state.save);
+              const local=game.structures.at(-1);
+              check(!built.note && !planted.note && built.money-planted.money===5 &&
+                local.villageId===game.villages.at(-1).id && game.plants.length===1 &&
+                game.plants[0].centerId===local.id,'wrong local center or seed cost');
+            }
             return {biome,culture,money,shift:Math.hypot(plan.site.x-x,plan.site.z-z)};
           } finally { await reload.send({action:'close'}); }
         }, sample);
         console.log('Terrain access',JSON.stringify(result));
+      }
+      // Reopen the Windows save from the alarm itself. A remote center
+      // must not claim a box that nobody can reach across the canyon.
+      const island = cases.find(s=>s.alarm);
+      if (!island?.stranded || island.income!==14) throw Error('Missing isolated delivery fixture');
+      const recovery = await page.evaluate(async ({alarm,stranded,income})=>{
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const box=alarm.crates[0], receipt='deliver:'+box.id;
+        const check=(ok,reason)=>{if(!ok) throw Error('Isolated delivery: '+reason);};
+        async function reopen(snapshot,run) {
+          const channel=campaignChannel({initialTerrain:false});
+          const send=async order=>(await channel.send(order)).state;
+          const save=async()=>JSON.parse((await send({action:'save'})).save);
+          try {
+            const first=await send({action:'start',snapshot:JSON.stringify(snapshot)});
+            check(!first.note,'start');
+            let requestId=0;
+            const step=()=>send({action:'advance',seconds:.25,requestId:++requestId});
+            return await run({first,send,save,step});
+          } finally {await channel.send({action:'close'});}
+        }
+        let state=await reopen(alarm,async({first,step,save})=>{
+          check(first.raid,'inactive alarm');
+          for(let i=0;i<240;i++) if(!(await step()).raid) break;
+          const after=await save();
+          check(!after.raid && after.structures[0].status==='ruined' &&
+            after.structures.at(-1).status==='intact','wrong collapse');
+          return after;
+        });
+        for(let i=0;i<2;i++) state=await reopen(state,async({save,step})=>{
+          for(let k=0;k<20;k++) await step();
+          const idle=await save(), drop=idle.crates[0];
+          check(drop.id===box.id && !drop.delivered && !drop.carrierId && !drop.centerId &&
+            drop.x===box.x && drop.z===box.z && !idle.tasks.length &&
+            idle.workers[0].status==='home' && !idle.ledger.entries[receipt],'inaccessible pickup');
+          return idle;
+        });
+        check(state.time===stranded.time && state.ledger.balance.n===stranded.ledger.balance.n,
+          'different time or balance from Windows');
+        const rebuilt=await reopen(state,async({send,save})=>{
+          check(!(await send({action:'center',x:-90,z:22})).note,'rebuild');
+          const game=await save(), id=game.structures.at(-1).id;
+          check(game.tasks.length===1 && [game.workers[0],game.tasks[0],game.crates[0]]
+            .every(row=>row.centerId===id),'collector assignment');
+          return game;
+        });
+        const paid=await reopen(rebuilt,async({step,save,first})=>{
+          let last;
+          for(let k=0;k<200;k++) last=await step();
+          const game=await save();
+          check(game.crates[0].delivered && last.money===first.money+income &&
+            game.ledger.entries[receipt].n===String(income),'sale');
+          return game;
+        });
+        return reopen(paid,async({step,save,first})=>{
+          const next=await step(), game=await save();
+          check(next.money===first.money && JSON.stringify(game.ledger)===JSON.stringify(paid.ledger),'duplicate credit');
+          return {time:state.time,income,box:box.id};
+        });
+      }, island);
+      console.log('Isolated delivery',recovery);
+      if (process.env.WILD_HUD_PNG) {
+        const image=await page.evaluate(async snapshot=>{
+          const hud=window.presentation.hud;
+          let failure;
+          const session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+            back(){throw Error('Closed cargo scene');},onError:e=>{failure=e;}});
+          window.islandSession=session;
+          const start=await session.ready;
+          const drop=JSON.parse(snapshot).crates[0], row=start.placed.crates?.[0];
+          if (!session.playback.control(11) || !row || row.id!==drop.id || row.x!==drop.x || row.z!==drop.z)
+            throw Error('Missing loose cargo after restore');
+          if (!hud.camera(5,row.x,row.z) || !hud.camera(3,10)) throw Error('Cargo focus failed');
+          await hud.settlePlacement();
+          await hud.settleActors();
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if (failure) throw failure;
+          return row;
+        },JSON.stringify(island.stranded));
+        console.log('Isolated cargo scene',JSON.stringify(image));
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-stranded.png')});
+        await page.evaluate(async()=>{window.islandSession.close();await window.presentation.finish();});
+        await page.reload();
+        await page.locator('output[data-status="pass"]').waitFor();
       }
     }
     if (process.env.WILD_REMOTE_CREW) {

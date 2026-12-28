@@ -11,6 +11,7 @@
 #include "wall-defense.h"
 #include "../../../src/world/wild-engine/spatial-worker-session.h"
 #include "dawn.h"
+#include "placement.h"
 #include "../world-terrain-state.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "../../../src/world/wild-engine/spatial-dynamic-bodies.h"
@@ -902,10 +903,11 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 spatial::WorkerPlan retired;
                 for (const auto &t:game.at("tasks")) retired.removeTask(number(t.at("id")));
                 if (!retired.apply()) throw std::runtime_error("Old work orders still active");
-                dawn::reassignFarm(game);
+                dawn::reassignFarm(game,servingCenter);
                 for (auto &worker:game.at("workers")) {
                     if (worker.at("centerId")!=center.at("id")) continue;
-                    if (const auto *next=nearestCenter(game,worker.at("x"),worker.at("z")))
+                    const auto &door=workforce::entrance(game,worker);
+                    if (const auto *next=servingCenter(game,door.at("x"),door.at("z")))
                         worker["centerId"]=next->at("id");
                     else worker["displacedDay"]=game.at("day");
                 }
@@ -914,13 +916,15 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 raid=nullptr;
                 workforce::publishEvent(game,{{"type","RaidEnded"}});
                 if (!lost) {
-                    for (const auto &crate:game.at("crates")) {
+                    for (auto &crate:game.at("crates")) {
                         if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;
                         const auto &tasks=game.at("tasks");
                         if (std::any_of(tasks.begin(),tasks.end(),[&](const auto &task){
                             return task.at("kind")=="crate" && task.at("targetId")==crate.at("id");
                         })) continue;
-                        if (const auto *next=nearestCenter(game,crate.at("x"),crate.at("z")))
+                        const auto *next=servingCenter(game,crate.at("x"),crate.at("z"));
+                        crate["centerId"]=next?next->at("id"):Json(nullptr);
+                        if (next)
                             workforce::enqueueTask(game,next->at("id"),"crate",crate.at("id"));
                     }
                 }

@@ -31,12 +31,6 @@ double rank(Key n) {
     while (scale<=double(n)) scale*=10;
     return double(n)/scale;
 }
-const Json &entrance(const Json &game,const Json &w) {
-    for (const auto &v:game.at("villages"))
-        if (v.at("id")==w.at("villageId")) return present(v,"entry")?v.at("entry"):v;
-    throw std::logic_error("Unknown home village");
-}
-
 bool onDuty(const Json &game,const Json &w) {
     if (present(w,"incapacitated") || w.at("contractDay")!=game.at("day") || present(w,"seekingShelter")) return false;
     for (size_t i=0;i<names.size();++i)

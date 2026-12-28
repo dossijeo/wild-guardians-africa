@@ -103,10 +103,10 @@ int main() try {
         const auto initial = game;
         const HireOrder order{row.at("id"), row.at("crew").get<Crew>(), row.at("extra"), row.at("center")};
         const Terms terms{row.at("young"), row.at("older"), row.at("dailyRun")};
-        const auto status = hire(game,order,terms);
+        const auto status = hire(game,order,terms,wild::campaign::nearestCenter);
         if (status == HireResult::accepted) {
             const auto once = game;
-            if (hire(game,order,terms) != HireResult::duplicate || game != once)
+            if (hire(game,order,terms,wild::campaign::nearestCenter) != HireResult::duplicate || game != once)
                 throw std::runtime_error("Replay changed the roster or account");
         } else if (game != initial) throw std::runtime_error("Rejection changed the campaign");
         std::cout << Json{{"accepted",status == HireResult::accepted},{"game",game}}.dump() << '\n';

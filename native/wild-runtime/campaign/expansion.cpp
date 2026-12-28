@@ -143,21 +143,20 @@ std::optional<Point> prepareSite(const Json &game,const Json &design,Point reque
     return request;
 }
 
-bool connect(Json &draft,Foundation &site) {
+bool connect(Json &draft,Foundation &site,bool &served) {
     auto &villages=draft.at("villages");
     auto &added=villages.back();
     const auto origin=location(added);
-    bool reachable=false;
+    std::vector<Point> choices{origin};
+    choices.reserve(161);
+    for (int r=2;r<=20;r+=2) for (int i=0;i<16;++i) {
+        const double a=i*6.283185307179586/16;
+        choices.push_back({origin[0]+r*std::cos(a),origin[1]+r*std::sin(a)});
+    }
     for (auto &s:draft.at("structures")) {
         if (s.at("kind")!="center" || s.at("status")!="intact") continue;
         const auto service=centerEntrance(draft,s);
         if (!added.contains("entry")) {
-            std::vector<Point> choices{origin};
-            choices.reserve(161);
-            for (int r=2;r<=20;r+=2) for (int i=0;i<16;++i) {
-                const double a=i*6.283185307179586/16;
-                choices.push_back({origin[0]+r*std::cos(a),origin[1]+r*std::sin(a)});
-            }
             Point entry;
             if (site.firstConnected(service,choices,entry))
                 added["entry"]={{"x",entry[0]},{"z",entry[1]}};
@@ -168,15 +167,21 @@ bool connect(Json &draft,Foundation &site) {
             if (!v.contains("entry")) continue;
             const auto cost=site.route(location(v.at("entry")),service);
             if (!std::isfinite(cost)) continue;
-            if (&v==&added) reachable=true;
             if (cost<best || (cost==best && home && v.at("id")<home->at("id"))) {
                 best=cost; home=&v;
             }
         }
         if (!home) return false;
         s["villageId"]=home->at("id");
+        if (home==&added) served=true;
     }
-    if (!reachable) return false;
+    // A new settlement may supply its own future work center. A route
+    // across a river to a different settlement is not a prerequisite.
+    if (!added.contains("entry")) {
+        const auto free=std::find_if(choices.begin(),choices.end(),[&](Point p){return site.clear(p);});
+        if (free==choices.end()) return false;
+        added["entry"]={{"x",(*free)[0]},{"z",(*free)[1]}};
+    }
     const FarmAccess access(draft);
     for (const auto &group:access.groups)
         if (!site.reachesAll(group.entry,group.targets)) return false;
@@ -191,7 +196,7 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
     if (!price) return result;
     result["cost"]=*price;
     const auto &ledger=game.at("ledger");
-    if (!game.value("postgame",false) || !Permissions(game).work() ||
+    if (!game.value("postgame",false) || !Permissions(game).buildCenter() ||
         input.at("culture")!=game.at("culture") || ledger.at("entries").contains(command) ||
         workforce::contains(game.at("commandIds"),command)) return result;
     const auto at=location(input);
@@ -215,7 +220,8 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
     for (const auto &row:villages) if (row.at("id")==v.at("id")) return result;
     Json draft=game;
     draft.at("villages").push_back(std::move(v));
-    if (!connect(draft,site)) return result;
+    bool served=false;
+    if (!connect(draft,site,served)) return result;
     const auto pads=terrain::reconstructSettlements(draft);
     const auto prior=terrain::reconstructSettlements(draft,villages.size()).size();
     if (pads.size()<=prior || pads.size()>256) return result;
@@ -235,6 +241,7 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
     }
     if (!site.apply(preview)) { result.erase("site"); return result; }
     if (!preview) game.swap(draft);
+    result["needsCenter"]=!served;
     result["valid"]=true;
     return result;
 }

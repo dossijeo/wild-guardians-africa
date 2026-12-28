@@ -99,6 +99,49 @@ struct NativeSession::State {
         game.swap(snapshot);
     }
 
+    // A replacement may restore one isolated farm while work continues
+    // elsewhere. Do not clear other assignments or their active leases.
+    void reconnectFarm() {
+        placement.prepareMotion(game);
+        auto rebind=[&](Json &row) {
+            if (workforce::present(row,"centerId")) return false;
+            const auto *center=servingCenter(game,row.at("x"),row.at("z"));
+            if (!center) return false;
+            row["centerId"]=center->at("id");
+            return true;
+        };
+        for (auto &p:game.at("plants")) {
+            if (p.at("alive")!=true || workforce::present(p,"blessing") || !rebind(p)) continue;
+            workforce::queueCrop(game,p,[&](const char *kind) {
+                workforce::enqueueFieldOnce(game,p,kind);
+            });
+        }
+        for (auto &crate:game.at("crates")) {
+            if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered") || !rebind(crate)) continue;
+            workforce::enqueueFieldOnce(game,crate,"crate");
+        }
+        bool admitted=false;
+        for (auto &worker:game.at("workers")) {
+            if (worker.at("status")=="waiting" && !workforce::present(worker,"centerId")) {
+                // A new daily hire has not crossed any doorway yet.
+                const auto &center=game.at("structures").back();
+                worker["villageId"]=center.at("villageId");
+                worker["centerId"]=center.at("id");
+                worker["status"]="home";
+            } else {
+                if (!workforce::present(worker,"displacedDay") || worker.at("displacedDay")!=game.at("day")) continue;
+                const auto &door=workforce::entrance(game,worker);
+                const auto *center=servingCenter(game,door.at("x"),door.at("z"));
+                if (!center) continue;
+                worker["centerId"]=center->at("id");
+                worker.erase("displacedDay");
+            }
+            worker["seekingShelter"]=true;
+            admitted=true;
+        }
+        if (admitted) routes.leaveShelter(game,arrivals,nextBody);
+    }
+
     bool hire(const Json &input, bool extra) {
         // The roster validates the chosen center against its operational index.
         // Unaddressed reinforcements retain the original first-center default.
@@ -112,7 +155,7 @@ struct NativeSession::State {
         const auto id = identity + "-" + std::to_string(sequence + 1);
         workforce::HireOrder order{id,readCrew(input),extra,std::move(destination)};
         Json draft = game;
-        if (workforce::hire(draft,order,workforce::model::terms) != workforce::HireResult::accepted)
+        if (workforce::hire(draft,order,workforce::model::terms,servingCenter) != workforce::HireResult::accepted)
             return false;
 
         // A daily shift can retain workers still finishing a previous job.
@@ -156,7 +199,8 @@ struct NativeSession::State {
             constexpr Tick endDay=workforce::model::calendar::daySeconds*second;
             constexpr Tick endCycle=workforce::model::calendar::cycleSeconds*second;
             if (now>=endCycle) {
-                dawn::closeNight(game);
+                placement.prepareMotion(game);
+                dawn::closeNight(game,servingCenter);
                 routes.plotsChanged();
                 return requested-left;
             }
@@ -199,7 +243,8 @@ struct NativeSession::State {
         else if (action=="microSchedule" || action=="microSettle" || action=="microDisable") {
             if (!director.command(game,input)) note="rejected";
         } else if (action=="continuePostgame") {
-            if (!dawn::continuePostgame(game)) note="unavailable";
+            if (game.at("result")=="victory") placement.prepareMotion(game);
+            if (!dawn::continuePostgame(game,servingCenter)) note="unavailable";
             else routes.changed();
         } else if (action=="cinematicStart" || action=="cinematicFinish") {
             if (!presentation::cinematic(game,input)) note="rejected";
@@ -216,24 +261,10 @@ struct NativeSession::State {
             }
             extra["expansion"]=std::move(result);
         } else if (action=="recommended" || action=="center" || action=="plant") {
-            const bool rebuilding=action!="plant" && !activeCenter(game) && !game.at("structures").empty();
+            const bool rebuilding=action!="plant" && !game.at("structures").empty();
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
             else {
-                if (rebuilding) {
-                    dawn::reassignFarm(game);
-                    for (auto &worker:game.at("workers")) {
-                        if (worker.at("status")=="waiting" && !workforce::present(worker,"centerId")) {
-                            // Daily hires have not crossed the gate. Use the same
-                            // ordered admission as the crew that fled the raid.
-                            worker["status"]="home";
-                        } else if (!workforce::present(worker,"displacedDay") ||
-                                   worker.at("displacedDay")!=game.at("day")) continue;
-                        worker.erase("displacedDay");
-                        worker["centerId"]=activeCenter(game)->at("id");
-                        worker["seekingShelter"]=true;
-                    }
-                    routes.leaveShelter(game,arrivals,nextBody);
-                }
+                if (rebuilding) reconnectFarm();
                 routes.plotsChanged();
             }
         } else if (action=="growth" || action=="multiply") {

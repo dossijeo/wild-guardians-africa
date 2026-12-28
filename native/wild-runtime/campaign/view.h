@@ -11,18 +11,24 @@ inline const Json *activeCenter(const Json &game) {
     return nullptr;
 }
 
-inline const Json *nearestCenter(const Json &game,double x,double z) {
+template<class Accept>
+inline const Json *nearestCenter(const Json &game,double x,double z,Accept accept) {
     const Json *selected=nullptr;
     double best=0;
     for (const auto &s:game.at("structures")) {
         if (s.at("kind")!="center" || s.at("status")!="intact") continue;
         const double current=std::hypot(s.at("x").get<double>()-x,s.at("z").get<double>()-z);
         if (!selected || current<best || (current==best && s.at("id")<selected->at("id"))) {
+            if (!accept(s)) continue;
             selected=&s;
             best=current;
         }
     }
     return selected;
+}
+
+inline const Json *nearestCenter(const Json &game,double x,double z) {
+    return nearestCenter(game,x,z,[](const Json &){return true;});
 }
 
 // A tutorial action pause leaves the requested command available. Other

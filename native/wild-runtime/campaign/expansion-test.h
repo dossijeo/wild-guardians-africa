@@ -1,5 +1,6 @@
 #pragma once
 #include "expansion.h"
+#include "placement.h"
 #include "dawn.h"
 #include "native-slot.h"
 #include "shift.h"
@@ -44,7 +45,7 @@ template<class Replay> void villageShift(Replay &run,nlohmann::json *exports) {
     prepared["time"]=0;
     prepared["elapsed"]=60600;
     prepared["completedNights"]=101;
-    dawn::beginShift(prepared);
+    dawn::beginShift(prepared,servingCenter);
     run.start(prepared);
     auto hired=run.send({{"action","hire"},{"crew",{2,0,2,0}}});
     require(hired.at("workers")==4,"Multi-village roster");

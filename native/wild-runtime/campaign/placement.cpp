@@ -33,6 +33,13 @@ using spatial::Plot;
 namespace model = workforce::model;
 
 Point location(const Json &item) { return {item.at("x"),item.at("z")}; }
+bool roundTrip(Point from,Point to) {
+    auto connected=[](Point a,Point b) {
+        return spatial_world_route_cached(float(a[0]),float(a[1]),float(b[0]),float(b[1]))>0;
+    };
+    return connected(from,to) && connected(to,from);
+}
+
 void commitProps(Json &draft,const std::vector<spatial::Removal> &remove) {
     for (const auto &p : remove) {
         if (spatial_remove_prop(p.group,p.gx,p.gz)!=1) throw std::runtime_error("Lost placement prop");
@@ -154,6 +161,12 @@ terrain::Point centerEntrance(const Json &game,const Json &center) {
     return servicePoint(location(center),right,center.value("yaw",0.));
 }
 
+const Json *servingCenter(const Json &game,double x,double z) {
+    return nearestCenter(game,x,z,[&](const Json &candidate) {
+        return roundTrip(centerEntrance(game,candidate),{x,z});
+    });
+}
+
 void Placement::restoreDefenses(const Json &game) {
     const auto &structures=game.at("structures");
     bool hasBarrier=false;
@@ -254,8 +267,7 @@ Json Placement::guide(const Json &game,const std::string &tool) {
         if (!tested.insert(p).second) continue;
         neighborhood(p);
         if (spatial::diskAvailable(float(p[0]),float(p[1]),clearanceRadius)!=1) continue;
-        if (spatial_world_route_cached(float(departure[0]),float(departure[1]),float(p[0]),float(p[1]))>0)
-            return target(p);
+        if (roundTrip(departure,p)) return target(p);
     }
     return nullptr;
 }
@@ -420,11 +432,9 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
     // Keep requests in the active region until the sector streamer can open
     // remote neighborhoods. A missing chunk is never evidence of free space.
     if (!map.covers(at[0],at[1])) return false;
-    bool wallsPresent=false;
     for (const auto &s : game.at("structures")) {
         if (s.at("status")=="ruined") continue;
-        if (s.at("kind")=="wall") wallsPresent=true;
-        else if (s.at("kind")!="center") return false;
+        if (s.at("kind")!="wall" && s.at("kind")!="center") return false;
     }
     prepare(game);
     neighborhood(at);
@@ -439,17 +449,10 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
             if (p.at("alive")==true && distance(at,location(p))<1.1) return false;
         Plot plot(at,{});
         if (!plot.plantable()) return false;
-        const Json *center=nearestCenter(game,at[0],at[1]);
+        // Straight-line distance cannot certify service across disconnected banks.
+        prepareMotion(game);
+        const Json *center=servingCenter(game,at[0],at[1]);
         if (!center) return false;
-        if (wallsPresent) {
-            // A legal empty enclosure may still be unreachable for the next harvest.
-            const auto entrance=centerEntrance(game,*center);
-            neighborhood(entrance);
-            auto connected=[](Point a,Point b) {
-                return spatial_world_route_cached(float(a[0]),float(a[1]),float(b[0]),float(b[1]))>0;
-            };
-            if (!connected(entrance,at) || !connected(at,entrance)) return false;
-        }
         const auto id="plant-"+std::to_string(next);
         Json water=Json::array();
         for (int i=0;i<spec.waters;++i)
