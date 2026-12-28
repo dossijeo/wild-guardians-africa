@@ -634,6 +634,10 @@ int main(int argc, char **argv) {
         else if (std::strcmp(argv[i], "--smoke-garden") == 0)
             smokeGarden = true;
 #ifdef WILD_CPP_HOST
+        else if (std::strcmp(argv[i], "--smoke-gate") == 0 && !nightPath && i + 1 < argc) {
+            nightProbe.gate = true;
+            nightPath = argv[++i];
+        }
         else if (std::strcmp(argv[i], "--smoke-expansion") == 0 && !nightPath && i + 1 < argc) {
             nightProbe.expansion = true;
             nightPath = argv[++i];

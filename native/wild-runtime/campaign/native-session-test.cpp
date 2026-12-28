@@ -1610,7 +1610,8 @@ int main(int argc,char **argv) try {
         if (exportControls) {
             const auto dir=std::filesystem::u8path(argv[3]);
             std::filesystem::create_directories(dir);
-            for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact"}) exportSave(dir,name,controls.at(name));
+            for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact",
+                                   "gate-zarzas","gate-empalizada","gate-reforzado"}) exportSave(dir,name,controls.at(name));
         }
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {

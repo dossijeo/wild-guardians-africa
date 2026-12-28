@@ -1,6 +1,60 @@
 // Host C++ access to the planner. Game code never needs a row width, field
 // offset, change sequence, or a borrowed pointer to the spatial registry.
 namespace wild::spatial {
+WorkerGate::WorkerGate(uint64_t key,int model,double px,double pz,double yaw,double sx,double sz):
+    id(key),x(px),z(pz){
+  const auto* asset=nativeGateMeshModel(model);
+  if(!asset||!id||!(sx>0&&sz>0))throw std::invalid_argument("Invalid gate asset");
+  NativeGate gate;
+  gate.x=x;gate.z=z;gate.yaw=yaw;gate.sx=sx;gate.sz=sz;
+  gate.hx=asset->hx;gate.hz=asset->hz;
+  gate.local.assign(asset->policy,asset->policy+2*asset->policyCount);
+  prepareGateGeometry(gate);
+  trigger=gate.trigger;
+  closed=std::move(gate.closed);
+  // The full hinge circle is a broad phase only. A worker resting on
+  // the other side of a jamb cannot obstruct this quarter turn.
+  // Endpoints and the outer tangent intersections enclose each arc,
+  // even when the frame has a different scale along each axis.
+  constexpr int intervals=6;
+  std::vector<std::pair<double,double>> points;
+  const auto& hinge=gate.unsupported;
+  const double outer=1./std::cos(pi/(4*intervals));
+  auto add=[&](const std::vector<double>& polygon,double factor){
+    for(size_t i=0;i<polygon.size();i+=2)
+      points.emplace_back(hinge.x+(polygon[i]-hinge.x)*factor,hinge.z+(polygon[i+1]-hinge.z)*factor);
+  };
+  add(closed,1.);
+  for(int i=0;i<intervals;++i)add(gateLeaf(gate,(i+.5)/intervals),outer);
+  add(gateLeaf(gate,1.),1.);
+  swing=gateHull(std::move(points));
+}
+bool WorkerGate::sweeps(double px,double pz,double radius) const {
+  if(std::abs(x-px)>trigger || std::abs(z-pz)>trigger)return false;
+  return spatialNativePolygonDistance(swing.data(),int(swing.size()/2),px,pz,px,pz)<=radius+1e-5;
+}
+void WorkerGate::advance(std::int64_t micros){
+  // Read only admitted routes and actual occupants. A held worker keeps the
+  // request alive. A dropped or replaced route disappears without a replay.
+  struct Demand {WorkerGate& gate;bool approach=false,occupied=false;};
+  Demand demand{*this};
+  spatialVisitBodiesBox(x-trigger,z-trigger,x+trigger,z+trigger,
+    [](uint64_t body,const SpatialBodyView& b,void* context){
+      auto& d=*static_cast<Demand*>(context);
+      const auto& g=d.gate;
+      if(d.approach||!(b.flags&1)||std::hypot(b.x-g.x,b.z-g.z)>g.trigger+1e-6)return;
+      if(!d.occupied&&g.sweeps(b.x,b.z,b.r))
+        d.occupied=true;
+      auto& s=state();
+      const auto pos=s.reservedBodies.find(body);
+      if(b.kind!=0||pos==s.reservedBodies.end())return;
+      const auto& route=s.routeSlots.at(pos->second);
+      if(!route.hasExecution)return;
+      d.approach=gateRoutePrefixHits(s,route,b.x,b.z,uint32_t(route.executionPose[5]),b.r,g.closed,std::max(4.,g.trigger+1));
+    },&demand);
+  if(demand.approach)travel=std::min(gateTravelMicros,travel+micros);
+  else if(!demand.occupied)travel=std::max<std::int64_t>(0,travel-micros);
+}
 void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tieBreak,bool available){
   rows.push_back({1,1,double(id),double(center),x,z,available?1.:0.,0,0,tieBreak});
 }
@@ -51,11 +105,12 @@ bool WorkerPlan::apply(){
   rows.clear();
   return true;
 }
-bool WorkerPlan::commit(std::vector<Assignment>& assigned,const std::unordered_map<uint64_t,uint64_t>& owners){
+bool WorkerPlan::commit(std::vector<Assignment>& assigned,const std::unordered_map<uint64_t,uint64_t>& owners,
+                        const std::vector<WorkerGate>& gates,double radius){
   static_assert(resultWidth==8);
   assigned.clear();
   if(!apply())return false;
-  const int count=planTasks(owners);
+  const int count=planTasks(owners,gates,radius);
   if(count<0)return false;
   auto r=nav_intent_results_ptr();
   for(int i=0;i<count;++i,r+=resultWidth)
@@ -123,7 +178,7 @@ bool workerRouteInterrupted(std::uint64_t actor,WorkerRoute route){
 bool workerPose(WorkerRoute route,WorkerPose& result){
   if(nav_intent_route_execution(route.session,route.slot,route.generation)!=1)return false;
   const auto p=nav_intent_route_execution_ptr();
-  result={p[0],p[1],p[2],p[4],p[9],p[10],p[11],p[14],p[15]==1,p[6]==1};
+  result={p[0],p[1],p[2],p[4],p[9],p[10],p[11],p[14],p[15]==1,p[6]==1,p[16]==0&&p[6]!=1};
   return true;
 }
 } // namespace wild::spatial

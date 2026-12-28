@@ -1,9 +1,16 @@
 #pragma once
 #include "wall-stroke.h"
 #include "identity.h"
+#include "../world-gate.h"
 #include "../../../src/world/wild-engine/spatial-animal-session.h"
 
 namespace wild::campaign::walls {
+// Only three authored models have a hinged panel. The masonry
+// arches are fixed openings, with the same posts used for routing.
+inline int movingLeaf(const Json &wall) {
+    if (!wall.value("gate",false)) return 0;
+    return gateModel(wall.at("material").get_ref<const std::string &>());
+}
 inline bool standing(const Json &s) {
     return s.at("kind")=="wall" && s.at("status")=="intact" && s.at("hp")>0;
 }

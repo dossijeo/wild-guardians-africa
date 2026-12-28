@@ -10,6 +10,19 @@ namespace wild::spatial {
 struct WorkerRoute {
     double session,slot,generation;
 };
+// Geometry derived from the authored leaf. The campaign stores only the
+// current travel in microseconds. Holds live in the regular route slots.
+struct WorkerGate {
+    std::uint64_t id;
+    double x,z,trigger;
+    std::vector<double> closed,swing;
+    std::int64_t travel=0;
+    WorkerGate(std::uint64_t key,int model,double x,double z,double yaw,double sx,double sz);
+    bool sweeps(double px,double pz,double radius) const;
+    void advance(std::int64_t micros);
+};
+inline constexpr std::int64_t gateTravelMicros=600'000;
+
 enum class Reservation { ready, obstructed, unavailable, invalid };
 
 // Try an unassigned walk ending within the existing farm approach zone.
@@ -26,8 +39,8 @@ bool proposeDelivery(std::uint64_t actor,double x,double z);
 // Bind a planned worker to its physical body using the selected biome's
 // clearance policy. A declined plan is still owned by the caller.
 Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double radius,
-                               bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &movingBlocker,
-                               bool flight=false);
+                               bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &blockingBody,
+                               bool flight=false,const std::vector<WorkerGate>& gates={});
 
 // Apply changed worker, destination and job facts at one simulation boundary.
 // The native planner keeps the same ordered batch and atomic claim as WASM.
@@ -49,12 +62,13 @@ class WorkerPlan {
     void repair(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void collection(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void irrigation(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
-    bool commit(std::vector<Assignment> &assigned,const std::unordered_map<std::uint64_t,std::uint64_t> &owners={});
+    bool commit(std::vector<Assignment> &assigned,const std::unordered_map<std::uint64_t,std::uint64_t> &owners={},
+                const std::vector<WorkerGate> &gates={},double radius=0);
 };
 
 struct WorkerPose {
     double x,z,distance,yaw,run,walk,carry,remaining;
-    bool running,arrived;
+    bool running,arrived,waiting;
 };
 bool workerRouteInterrupted(std::uint64_t actor,WorkerRoute route);
 bool workerPose(WorkerRoute route,WorkerPose &result);

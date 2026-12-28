@@ -170,7 +170,7 @@ inline Json workdayView(const Json &game, Json actors) {
             append("villageLayout",unit,{"key","x","z","yaw","radius"});
     }
     for (const auto &s : game.at("structures"))
-        append("structures",s,{"x","z","yaw","kind","status","culture","material","hp","maxHp","gate","baseScaleX"});
+        append("structures",s,{"x","z","yaw","kind","status","culture","material","hp","maxHp","gate","baseScaleX","gateTravel"});
     for (const auto &p : game.at("plants")) if (p.at("alive").get<bool>())
         append("plants",p,{"x","z","species","growth","alive"});
     for (const auto &crate : game.at("crates")) {

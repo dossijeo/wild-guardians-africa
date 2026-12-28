@@ -141,19 +141,48 @@ const Json *destination(const Json &game,const Json &worker) {
 WorkRoutes::WorkRoutes() { nav_intent_reset(); }
 WorkRoutes::~WorkRoutes() { nav_intent_reset(); }
 
+void WorkRoutes::prepareGates(const Json &game) {
+    if (!gatesDirty) return;
+    gates.clear();
+    gateRows.clear();
+    const auto &structures=game.at("structures");
+    for (size_t i=0;i<structures.size();++i) {
+        const auto &row=structures[i];
+        const int model=walls::movingLeaf(row);
+        if (!model || row.at("status")=="ruined") continue;
+        const double scale=walls::materialOf(row.at("material")).gateScale;
+        gates.emplace_back(key(row.at("id")),model,row.at("x"),row.at("z"),row.value("yaw",0.),
+                           scale*row.value("baseScaleX",1.),scale);
+        gates.back().travel=row.value("gateTravel",simtime::Tick{});
+        gateRows.push_back(i);
+    }
+    gatesDirty=false;
+}
+
+void WorkRoutes::moveGates(Json &game,simtime::Tick dt) {
+    for (size_t i=0;i<gates.size();++i) {
+        auto &row=game.at("structures").at(gateRows[i]);
+        if (row.at("status")!="intact") {
+            if (row.at("status")=="ruined") gatesDirty=true;
+            continue;
+        }
+        auto &gate=gates[i];
+        const auto before=gate.travel;
+        gate.advance(dt);
+        if (before!=gate.travel) row["gateTravel"]=gate.travel;
+    }
+}
+
 bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     const auto &id=name(w.at("id"));
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
                                                  present(w,"recovering") || present(w,"incapacitated"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
-                                                 present(w,"seekingShelter") && w.at("status")=="returning");
+                                                 present(w,"seekingShelter") && w.at("status")=="returning",gates);
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
-        if (blocker) {
-            auto peer=trips.find("worker-"+std::to_string(blocker));
-            if (peer!=trips.end()) wakeAfter[blocker]=peer->second.distance+2*model::workerRadius;
-        }
+        if (blocker) wakeAfter.try_emplace(blocker,-1.);
         if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost worker proposal");
         return false;
     }
@@ -186,6 +215,8 @@ void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     // An idle worker may also gather by a living crop. Keep its central
     // service point open and let the spatial owner veto every destination.
     const auto tryPoint=[&](terrain::Point at,double dx,double dz) {
+        for (const auto &gate:gates)
+            if (gate.sweeps(at[0]+dx,at[1]+dz,model::workerRadius)) return false;
         return spatial::proposeFarmWalk(actor,at[0]+dx,at[1]+dz,at[0],at[1],model::workerRadius)
             && reserve(w,body);
     };
@@ -269,7 +300,6 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
             w["status"]=traveling?"arriving":"idle";
             w["actionRemaining"]=0.;
             w["running"]=false;
-            wakeAfter.erase(key(w.at("id")));
         }
     }
     // Stopping a worker can block another worker's reserved corridor.
@@ -288,7 +318,6 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
         w["running"]=false;
         w["path"]=nullptr;
         if (present(w,"crateId")) w.erase("deliveryApproach");
-        wakeAfter.erase(key(w.at("id")));
     }
     if (!plan.apply()) throw std::runtime_error("Cannot release field tasks");
     tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
@@ -413,7 +442,9 @@ void WorkRoutes::restoreFlight(Json &game,Arrivals &arrivals) {
 // The wave has already moved the entire physical cohort. Consume worker
 // poses at that same cut, including gate retirements, without a second tick.
 void WorkRoutes::flightStep(Json &game,Arrivals &arrivals,double seconds,bool firstDash) {
+    prepareGates(game);
     if (seconds>0) {
+        moveGates(game,simtime::ticks(seconds));
         if (!trips.empty()) observe(game,arrivals,seconds);
         const auto dt=simtime::ticks(seconds);
         for (auto &w:game.at("workers")) if (recover(w,dt)) changed();
@@ -555,7 +586,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     for (const auto &row:game.at("crates"))
         plan.crate(key(row.at("id")),row.at("x"),row.at("z"),!present(row,"carrierId") && !present(row,"delivered"));
     std::vector<spatial::WorkerPlan::Assignment> selected;
-    if (!plan.commit(selected,owners)) throw std::runtime_error("Invalid worker plan");
+    if (!plan.commit(selected,owners,gates,model::workerRadius)) throw std::runtime_error("Invalid worker plan");
 
     for (auto *w:carriers) carry(game,*w,arrivals.body(name(w->at("id"))));
     for (auto [task,actor]:selected) {
@@ -617,6 +648,7 @@ void WorkRoutes::advanceMicros(Json &game,Arrivals &arrivals,std::uint64_t &next
 void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta) {
     auto &workers=game.at("workers");
     auto &time=game.at("time"), &elapsed=game.at("elapsed");
+    prepareGates(game);
     if (dirty) assign(game,arrivals);
     const auto at=simtime::seconds(simtime::plus(simtime::ticks(elapsed),delta));
     if (!spatial::advanceWorkers(at)) throw std::runtime_error("Invalid worker step at "+std::to_string(at));
@@ -626,6 +658,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     for (double end:ends) if (now+delta==simtime::ticks(end)) changed();
     const double seconds=simtime::seconds(delta);
     if (now<300*simtime::second && grow(game,seconds,fertility)) changed();
+    moveGates(game,delta);
     observe(game,arrivals,seconds);
     for (auto &w:workers) if (recover(w,delta)) changed();
     const auto before=nextBody;
@@ -639,7 +672,7 @@ void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
     spatial::WorkerPlan retired;
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
-            if (work(game,w,seconds,restoredActions,fertility)) changed();
+            if (work(game,w,seconds,restoredActions,fertility)) { gatesDirty=true; changed(); }
             continue;
         }
         const auto &id=name(w.at("id"));
@@ -648,18 +681,24 @@ void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
         auto &trip=found->second;
         spatial::WorkerPose pose;
         if (!spatial::workerPose(trip.route,pose)) throw std::runtime_error("Lost worker route");
-        trip.distance=pose.distance;
         if (!wakeAfter.empty()) {
-            const auto retry=wakeAfter.find(key(w.at("id")));
-            if (retry!=wakeAfter.end() && pose.distance>=retry->second) changed();
+            const auto retry=wakeAfter.find(arrivals.body(id));
+            if (retry!=wakeAfter.end()) {
+                if (retry->second<0) retry->second=trip.distance+2*model::workerRadius;
+                if (pose.distance>=retry->second) {
+                    wakeAfter.erase(retry);
+                    changed();
+                }
+            }
         }
+        trip.distance=pose.distance;
         w["x"]=pose.x; w["z"]=pose.z; w["heading"]=pose.yaw;
         w["runPhase"]=trip.run+pose.run;
         w["walkPhase"]=trip.walk+pose.walk;
         w["carryPhase"]=trip.carry+pose.carry;
         w["runRemaining"]=pose.remaining;
         w["running"]=pose.running;
-        w["gateWaiting"]=false;
+        w["gateWaiting"]=pose.waiting;
         if (present(w,"crateId")) {
             auto &crate=cargo(game,w);
             crate["x"]=pose.x; crate["z"]=pose.z;

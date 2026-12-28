@@ -2250,12 +2250,19 @@ struct ServiceRoute {
 // remaining service points only for a clearly circuitous route. This keeps
 // the usual one-query path and avoids making workers walk around an entire
 // enclosure to water a crop beside them.
-ServiceRoute findServiceRoute(const Worker& worker,const Target& target,int kind){
+ServiceRoute findServiceRoute(const Worker& worker,const Target& target,int kind,
+                              const std::vector<wild::spatial::WorkerGate>& gates={},double radius=0){
   ServiceRoute best;
   const ServicePoints points=servicePoints(worker,target,kind);
   double bestLength=std::numeric_limits<double>::infinity();
   for(int i=0;i<points.count;i++){
-    const Point point=points.values[size_t(i)];best.queries++;
+    const Point point=points.values[size_t(i)];
+    // Keep service poses clear of swinging leaves. A pickup is a fixed
+    // world position, so it still requires a route to the actual object.
+    if(kind!=0&&std::any_of(gates.begin(),gates.end(),[&](const auto& g){
+        return g.sweeps(point.x,point.z,radius);
+    }))continue;
+    best.queries++;
     const int count=spatial_world_route_cached(float(worker.x),float(worker.z),
       float(point.x),float(point.z));
     if(count<0){
@@ -4514,7 +4521,8 @@ int nav_intent_release_planting_site(double reservationId,int committed){
 // All eligible direct tasks are planned together in global FIFO order. Rows:
 // task ID, worker ID, status (0 no candidate, 1 found, 2 blocked, 3 unknown),
 // point offset, point count, unknown cause, approach X/Z. No lease changes until commit.
-static int planTasks(const std::unordered_map<uint64_t,uint64_t>& owners){
+static int planTasks(const std::unordered_map<uint64_t,uint64_t>& owners,
+                     const std::vector<wild::spatial::WorkerGate>& gates={},double radius=0){
   IntentState& s=state();
   s.results.clear();s.routes.clear();s.proposals.clear();
   s.routeQueries=0;s.candidates=0;s.proposalOpen=true;
@@ -4560,7 +4568,7 @@ static int planTasks(const std::unordered_map<uint64_t,uint64_t>& owners){
     bool unknown=false;int unknownReason=0;
     for(const Worker* worker:workers){
       s.candidates++;s.planningCallsByActor[worker->id]++;
-      const ServiceRoute route=findServiceRoute(*worker,target,task->kind);
+      const ServiceRoute route=findServiceRoute(*worker,target,task->kind,gates,radius);
       s.routeQueries+=route.queries;
       unknown|=route.unknown;
       if(route.unknown)unknownReason=route.unknownReason;
@@ -6072,8 +6080,8 @@ extern "C++" bool wild::spatial::proposeDelivery(uint64_t actor,double x,double 
 // Direct C++ users can obtain the current generation in constant time.
 // The WASM caller retains its existing batched control snapshot.
 extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
-    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& movingBlocker,bool flight){
-  movingBlocker=0;
+    uint64_t actor,uint64_t body,double radius,bool recovering,bool carrying,double remaining,WorkerRoute& result,uint64_t& blockingBody,bool flight,const std::vector<WorkerGate>& gates){
+  blockingBody=0;
   auto& s=state();
   const auto current=s.activeIntents.find(actor);
   if(current==s.activeIntents.end()||current->second.animal||current->second.requiresResources||
@@ -6085,6 +6093,7 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
         radius,(recovering?16:0)|(carrying?8:0)|(flight?2:0),remaining,usesInlandWorkerProof());
   };
   const auto reserve=[&](){
+    if(!prepareWorkerPassages(s,s.routeSlots[slot],gates))return -1;
     s.routeSlots[slot].coordinatedWorker=true;
     s.routeSlots[slot].retireOnArrival=s.activeIntents.at(actor).home;
     return nav_intent_route_reserve(double(s.session),slot,s.activeIntents.at(actor).generation,double(body));
@@ -6112,7 +6121,10 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   const auto generation=s.activeIntents.at(actor).generation;
   if(reserved<0)return Reservation::invalid;
   if(!reserved){
-    if(s.reservationResult[0]==2)movingBlocker=uint64_t(s.reservationResult[2]);
+    // A stationary disc may itself be granted a route later in this
+    // batch. Its body, unlike a slot or an assignment, remains the same.
+    if(s.reservationResult[0]==1||s.reservationResult[0]==2)
+      blockingBody=uint64_t(s.reservationResult[1]);
     return Reservation::obstructed;
   }
   result={double(s.session),double(slot),double(generation)};

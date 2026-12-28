@@ -1,4 +1,4 @@
-constexpr double nativeGateMoveSeconds=.6;
+constexpr double nativeGateMoveSeconds=wild::spatial::gateTravelMicros/1e6;
 double gateMotionEnd(const NativeGate& gate){return gate.at+std::abs(gate.target-gate.from)*nativeGateMoveSeconds;}
 bool gateHasMotion(const NativeGate& gate){return gate.from!=gate.target||gate.precedingMotor&&gate.precedingFrom!=gate.precedingTarget;}
 bool gateMotionPending(const NativeGate& gate,double now){

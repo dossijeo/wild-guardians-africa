@@ -171,6 +171,9 @@ void Placement::restoreDefenses(const Json &game) {
         const auto &spec=walls::materialOf(s.at("material"));
         const auto span=walls::physicalSpan(s);
         const bool gate=s.value("gate",false);
+        if (s.contains("gateTravel") && (s.at("status")=="ruined" || !walls::movingLeaf(s) || !s.at("gateTravel").is_number_integer() ||
+            s.at("gateTravel")<0 || s.at("gateTravel")>spatial::gateTravelMicros))
+            throw std::invalid_argument("Invalid gate travel");
         const int maximum=gate?spec.gateHp:spec.hp;
         if ((gate && !walls::Passage(s).fits()) ||
             s.at("cost")!=spec.price || s.at("maxHp")!=maximum ||

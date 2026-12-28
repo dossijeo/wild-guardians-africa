@@ -8,7 +8,46 @@ struct NightSmoke {
     bool playSent = false;
 #ifdef WILD_CPP_HOST
     bool requestedSave = false, reopened = false;
-    bool expansion = false;
+    bool expansion = false, gate = false;
+    // Open a real checkpoint taken during a gate request. Observe the
+    // published scene and wait for both ends of a full passage.
+    Result passage(WorldView &view) {
+        const auto &items = view.frame->items;
+        const WorldItem *leaf = nullptr, *jambs = nullptr;
+        for (const auto &item : items) {
+            if (item.mesh.find("_puerta_hoja") != std::string::npos) leaf = &item;
+            else if (item.mesh.find("_puerta") != std::string::npos) jambs = &item;
+        }
+        if (!leaf || !jambs || leaf->mesh != jambs->mesh + "_hoja" || view.renderer.assetWarning())
+            return Result::failed;
+        const float angle = jambs->yaw - leaf->yaw;
+        if (angle < -0.0001f || angle > 1.571f) return Result::failed;
+        if (!stage) {
+            view.controls.focusCenter(jambs->x,jambs->z,false);
+            wild::orbitCamera(view.controls.camera,270,-36);
+            wild::zoomCamera(view.controls.camera,10);
+            ++stage;
+            return Result::pending;
+        }
+        const auto capture = [&](const char *name) {
+            if (const char *dir = SDL_getenv("WG_GATE_IMAGES")) {
+                SlotPhoto shot;
+                if (!view.renderer.photograph(shot)) throw std::runtime_error("Missing gate photo");
+                shot.confirm(std::filesystem::u8path(dir)/name);
+                shot.finish();
+            }
+            std::printf("Gate %s %s angle=%.6f time=%.6f\n",leaf->mesh.c_str(),name,angle,view.card.game.time);
+            ++stage;
+        };
+        if (stage == 1 && angle > 1.57f) capture("open.png");
+        else if (stage == 2 && angle < 1.25f && angle > .1f) capture("moving.png");
+        else if (stage == 3 && angle < .001f) {
+            capture("closed.png");
+            std::printf("GATE_OK\n");
+            return Result::passed;
+        }
+        return Result::pending;
+    }
     unsigned stage = 0;
     std::vector<WorldChunk> reference;
     std::vector<WorldItem> units;
@@ -176,6 +215,20 @@ struct NightSmoke {
             return Result::pending;
         }
 #ifdef WILD_CPP_HOST
+        if (gate) {
+            if (!stage) initial = game.time;
+            if (game.time > latest) {
+                lastProgressNs = now;
+                latest = game.time;
+            }
+            // In these three enclosures the first crossing should finish
+            // during field work. Waiting for harvest hid a blocked leaf.
+            if (game.time - initial > 20) {
+                std::fprintf(stderr,"Gate still occupied at %.6f (stage %u)\n",game.time,stage);
+                return Result::failed;
+            }
+            return passage(view);
+        }
         if (expansion) return settlement(view, now);
         // Exercise the real save command and profile publication during a live raid.
         if (!requestedSave) {

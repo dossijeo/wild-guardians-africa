@@ -45,6 +45,28 @@ int main() {
         WorldFrame direct;
         populateWorld(direct, only);
         check(direct.items.size() == 2, "village setup");
+        for (auto material : {"zarzas","empalizada","reforzado"}) {
+            auto door = wall(2,material,"intact",80,true,.91f);
+            const float hingeX = std::string(material) == "zarzas" ? -.62f :
+                                 std::string(material) == "empalizada" ? -.65f : -.48f;
+            const float hingeZ = std::string(material) == "empalizada" ? -.2f : 0.f;
+            for (int tick : {0,300000,600000}) {
+                door["gateTravel"] = tick;
+                WorldFrame pose;
+                populatePlacedWorld(pose, J{{"structures",J::array({door})},{"plants",J::array()}});
+                check(pose.items.size()==2, "gate components");
+                const auto &post=pose.items[0], &leaf=pose.items[1];
+                check(leaf.mesh==post.mesh+"_hoja" && nearValue(post.y,leaf.y) &&
+                      nearValue(leaf.yaw,post.yaw-float(tick/600000.*1.5707963267948966)), "gate travel");
+                auto hinge = [&](const WorldItem &p) {
+                    const auto h=hingeX*p.scaleX*p.scale, k=hingeZ*p.scale;
+                    return std::pair{p.x+h*std::cos(p.yaw)+k*std::sin(p.yaw),
+                                     p.z-h*std::sin(p.yaw)+k*std::cos(p.yaw)};
+                };
+                const auto a=hinge(post), b=hinge(leaf);
+                check(nearValue(a.first,b.first)&&nearValue(a.second,b.second),"drifting hinge");
+            }
+        }
         auto originalUnits = direct.items;
         J placed = {{"structures", structures}, {"plants", plants}}, unchanged = placed;
         populatePlacedWorld(direct, placed);

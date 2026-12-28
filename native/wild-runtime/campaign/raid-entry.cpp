@@ -734,6 +734,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             lifetime::write(*row,life);
             if (!finished) continue;
             completed=true;
+            row->erase("gateTravel");
             if (solid.id) spatial::retireSolid(solid);
             workforce::publishEvent(game,{{"type","StructureRuined"},{"targetId",row->at("id")},
                 {"structureKind",row->at("kind")},{"presentation",{{"x",row->at("x")},{"z",row->at("z")}}}});

@@ -11,6 +11,52 @@ module.exports = async function verifyNative(page, dir) {
   const controls = process.env.WILD_CAMPAIGN_CONTROLS;
   if (controls) {
     const load=name=>fs.readFileSync(path.join(controls,name+'.json'),'utf8');
+    if(process.env.WILD_GATE_SAVES) for(const material of ['zarzas','empalizada','reforzado']) {
+      const snapshot=fs.readFileSync(path.join(process.env.WILD_GATE_SAVES,'gate-'+material+'.json'),'utf8');
+      for(const stage of ['resume','open','closed']) {
+        const travel=await page.evaluate(async ({stage,material,snapshot})=>{
+          const hud=window.presentation.hud;
+          if(stage==='resume') {
+            const gate=JSON.parse(snapshot).structures.find(s=>s.gate);
+            const test=window.gateTest={};
+            test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+              back(){throw Error('Closed');},onError:e=>{test.failure=e;},onState:s=>{test.latest=s;}});
+            const first=await test.session.ready;
+            if(!test.session.playback.control(11)) throw Error('Gate pause failed');
+            test.latest=first;
+            const door=first.placed.structures.find(s=>s.gate);
+            if(!door || door.material!==material || door.gateTravel!==gate.gateTravel ||
+                !(door.gateTravel>0 && door.gateTravel<600000)) throw Error('Incorrect gate pose');
+            if(!hud.camera(5,door.x,door.z) || !hud.camera(2,270,-36) || !hud.camera(3,10)) throw Error('Gate focus failed');
+          } else {
+            const test=window.gateTest, target=stage==='open'?600000:0;
+            if(!test.session.playback.control(11)) throw Error('Gate resume failed');
+            const deadline=performance.now()+45000;
+            const start=JSON.parse(snapshot).elapsed;
+            while(test.latest.placed.structures.find(s=>s.gate)?.gateTravel!==target) {
+              if(test.failure) throw test.failure;
+              // The field service point must leave the gate free after transit.
+              if(performance.now()>deadline || test.latest.elapsed-start>20)
+                throw Error('Gate timeout '+JSON.stringify([material,stage,test.latest.elapsed,
+                  test.latest.placed.structures.find(s=>s.gate),test.latest.actors.map(a=>a.slice(0,5))]));
+              await new Promise(resolve=>requestAnimationFrame(resolve));
+            }
+            if(!test.session.playback.control(11)) throw Error('Gate stop failed');
+          }
+          await hud.settlePlacement();
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(window.gateTest.failure) throw window.gateTest.failure;
+          const {latest}=window.gateTest;
+          return {time:latest.elapsed,travel:latest.placed.structures.find(s=>s.gate).gateTravel};
+        },{snapshot,stage,material});
+        console.log('Gate',material,stage,JSON.stringify(travel));
+        if(process.env.WILD_HUD_PNG)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+material+'-'+stage+'.png')});
+      }
+      await page.evaluate(async()=>{window.gateTest.session.close();await window.presentation.finish();});
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
+    }
     const injuries=process.env.WILD_CONTACT_SAVES;
     if(injuries) {
       const results=await page.evaluate(async snapshots=>{

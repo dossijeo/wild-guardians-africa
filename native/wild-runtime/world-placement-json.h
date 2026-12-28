@@ -1,5 +1,8 @@
 #pragma once
 #include "world-placement.h"
+#include "world-gate.h"
+#include "../../src/world/wild-engine/spatial-worker-session.h"
+#include "../../src/world/wild-engine/spatial-gate-mechanisms-native.h"
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -150,8 +153,30 @@ bool placeWorld(std::vector<WorldItem> &out, const nlohmann::json &state, bool i
                                : material == "reforzado"                       ? 1.6f
                                : (material == "piedra" || material == "adobe") ? 1.4f
                                                                                : 1.f;
+            const auto prior = out.size();
             if (!place(s, "wall:" + material + part, 1.15f, size, float(xscale)))
                 return false;
+            const int model = gate && !ruined ? gateModel(material) : 0;
+            if (model && out.size() > prior) {
+                double travel;
+                if (!optionalNumber(s, "gateTravel", 0, travel) || travel < 0 ||
+                    travel > spatial::gateTravelMicros || out.size() >= 65536)
+                    return false;
+                // Both parts share the frame's floor sample, including on slopes.
+                // Keep the pivot stationary under the original local width scale.
+                auto panel = out.back();
+                panel.mesh += "_hoja";
+                const auto &joint = gateMeshModels[model-1];
+                const float hx = float(joint.hx) * panel.scale * panel.scaleX;
+                const float hz = float(joint.hz) * panel.scale;
+                const float yaw = panel.yaw;
+                panel.yaw -= float(travel / spatial::gateTravelMicros * 1.5707963267948966);
+                const float dc = std::cos(yaw) - std::cos(panel.yaw);
+                const float ds = std::sin(yaw) - std::sin(panel.yaw);
+                panel.x += hx * dc + hz * ds;
+                panel.z += hz * dc - hx * ds;
+                out.push_back(std::move(panel));
+            }
         }
     }
     for (const auto &p : *plants) {

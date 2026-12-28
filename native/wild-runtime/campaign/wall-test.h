@@ -1,5 +1,6 @@
 #pragma once
 #include "wall-passage.h"
+#include "repair.h"
 #include "wall-defense.h"
 
 namespace wild::campaign::test {
@@ -84,6 +85,18 @@ template<class Replay> void wallEncounter(nlohmann::json game,const nlohmann::js
             const auto &target=objects.at(1);
             if (target.at("status")=="collapsing" && !hit) {
                 hit=frame.at("elapsed");
+                if (walls::movingLeaf(defense)) {
+                    Json stopped=run.save();
+                    stopped["structures"][1]["gateTravel"]=300000;
+                    const Json paused=run.start(stopped);
+                    if (paused.at("placed").at("structures")[1].at("gateTravel")!=300000)
+                        throw std::runtime_error("Lost interrupted gate movement");
+                    const Json falling=next(i);
+                    if (falling.at("placed").at("structures")[1].at("gateTravel")!=300000)
+                        throw std::runtime_error("Door turned while falling");
+                    stopped["structures"][1].erase("gateTravel");
+                    run.start(stopped);
+                }
                 for (int pass=0;pass<2;++pass) {
                     const Json again=run.start(run.save());
                     if (again.at("elapsed")!=hit || again.at("placed")!=frame.at("placed") || again.at("actors")!=frame.at("actors"))
@@ -92,6 +105,7 @@ template<class Replay> void wallEncounter(nlohmann::json game,const nlohmann::js
             }
             if (target.at("status")=="ruined" && !ruin) {
                 ruin=frame.at("elapsed");
+                if (target.contains("gateTravel")) throw std::runtime_error("Gate motion after ruin");
                 if ((penetrates || mode==7) && run.start(run.save()).at("actors")!=frame.at("actors"))
                     throw std::runtime_error("Lost new approach on restore");
             }
@@ -364,6 +378,7 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
     }
     // Close all four sides around a real crop. A normal work assignment
     // must reach it from the village even after retiring the first owner.
+    auto *gateSaves=out;
     for (int material=0;material<5;++material) {
         const auto &type=workforce::model::wallMaterials[material];
         auto funded=before;
@@ -413,7 +428,109 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
             const double dx=w.at("x").get<double>()-opening.portal[0],dz=w.at("z").get<double>()-opening.portal[1];
             return spatial::Point{c*dx+s*dz,-s*dx+c*dz};
         };
-        bool crossed=false;
+        const bool mobile=walls::movingLeaf(door)!=0;
+        // Preserve the actual leaf pose on a change of direction. A fallen
+        // worker occupies the threshold even when no path can request it.
+        auto gateRow=[&](auto &state)->auto& {
+            for (auto &s:state.at("structures")) if (s.at("id")==door.at("id")) return s;
+            throw std::runtime_error("Missing gate");
+        };
+        if (mobile) {
+            Json idle=layout;
+            gateRow(idle)["gateTravel"]=450000;
+            run.start(idle);
+            run.send({{"action","advance"},{"seconds",.15}});
+            Json closing=run.save();
+            if (gateRow(closing).at("gateTravel")!=300000) throw std::runtime_error("Door did not close");
+            run.start(closing);
+            run.send({{"action","advance"},{"seconds",.2}});
+            Json again=run.save();
+            if (gateRow(again).at("gateTravel")!=100000) throw std::runtime_error("Restarted gate movement");
+            gateRow(idle)["gateTravel"]=spatial::gateTravelMicros;
+            auto &fallen=idle.at("workers").front();
+            fallen.erase("nativeRouteAdmission");
+            fallen.update(Json{{"x",opening.portal[0]},{"z",opening.portal[1]},{"status","returning"},
+                               {"hits",1},{"injury",{{"phase","fall"},{"remainingMicros",400000}}}});
+            run.start(idle);
+            run.send({{"action","advance"},{"seconds",.2}});
+            Json held=run.save();
+            if (gateRow(held).at("gateTravel")!=spatial::gateTravelMicros)
+                throw std::runtime_error("Closed on fallen worker");
+            // The broad-phase circle reaches behind the hinge. A body
+            // outside the leaf's actual travel must allow it to close.
+            const double yaw=door.at("yaw");
+            fallen["x"]=door.at("x").get<double>()-1.08*std::sin(yaw);
+            fallen["z"]=door.at("z").get<double>()-1.08*std::cos(yaw);
+            run.start(idle);
+            run.send({{"action","advance"},{"seconds",.2}});
+            auto clear=run.save();
+            if (gateRow(clear).at("gateTravel")!=spatial::gateTravelMicros-200000)
+                throw std::runtime_error("Door held behind hinge");
+            gateRow(held)["gateTravel"]=spatial::gateTravelMicros+1;
+            bool rejected=false;
+            try {run.start(held);} catch(const std::invalid_argument &) {rejected=true;}
+            if (!rejected) throw std::runtime_error("Invalid gate travel accepted");
+        }
+        // A reconstruction is a new physical obstacle. It cannot consume
+        // money or close the way over a worker still in the opening.
+        Json rubble=layout;
+        auto &wreck=gateRow(rubble);
+        wreck["hp"]=0;
+        wreck["status"]="ruined";
+        wreck.erase("gateTravel");
+        auto &stopped=rubble.at("workers").front();
+        stopped.erase("nativeRouteAdmission");
+        stopped.update(Json{{"x",opening.portal[0]},{"z",opening.portal[1]},{"status","returning"}});
+        run.start(rubble);
+        const auto balanceBefore=workforce::coins(rubble.at("ledger"));
+        workforce::completeRepair(rubble,stopped,Json{{"id","task-9999"}},wreck);
+        if (wreck.at("status")!="ruined" || workforce::coins(rubble.at("ledger"))!=balanceBefore ||
+            !spatial::lineOfEffect(from,to,0))
+            throw std::runtime_error("Door rebuilt over a worker");
+        rubble["workers"]=layout.at("workers");
+        run.start(rubble);
+        workforce::completeRepair(rubble,rubble.at("workers").front(),Json{{"id","task-9999"}},wreck);
+        if (wreck.at("status")!="intact" || wreck.at("hp")!=type.gateHp ||
+            workforce::coins(rubble.at("ledger"))!=balanceBefore-type.price ||
+            spatial::lineOfEffect(from,to,0))
+            throw std::runtime_error(std::string("Gate not repaired ")+type.id);
+        // Opposing orders use the ordinary reservation system. Start a
+        // return in the enclosure while the rest of the crew approaches.
+        Json twoWays=layout;
+        const double side=local(plant)[1]>=0?1.:-1.;
+        auto &inbound=twoWays.at("workers").front();
+        inbound.erase("nativeRouteAdmission");
+        inbound["x"]=opening.portal[0]+s*side*2.7+c*1.6;
+        inbound["z"]=opening.portal[1]-c*side*2.7+s*1.6;
+        inbound["status"]="idle";
+        for (size_t j=1;j+1<twoWays.at("workers").size();++j) {
+            twoWays["workers"][j]["status"]="home";
+            twoWays["workers"][j].erase("nativeRouteAdmission");
+        }
+        auto &outbound=twoWays.at("workers").back();
+        outbound.erase("nativeRouteAdmission");
+        outbound["x"]=opening.portal[0]-s*side*.85;
+        outbound["z"]=opening.portal[1]+c*side*.85;
+        outbound["status"]="returning";
+        const auto who=outbound.at("id");
+        run.start(twoWays);
+        bool in=false,out=false;
+        int crossings=0;
+        for (int n=0;n<48 && !(in&&out);++n) {
+            run.send({{"action","advance"},{"seconds",.25}});
+            const Json after=run.save();
+            crossings=n+1;
+            const auto &a=after.at("workers").front(),&b=after.at("workers").back();
+            if (std::hypot(a.at("x").get<double>()-b.at("x").get<double>(),a.at("z").get<double>()-b.at("z").get<double>())<.55999)
+                throw std::runtime_error("Worker overlap at gate");
+            for (const auto &w:after.at("workers")) {
+                const auto p=local(w);
+                if (w.at("id")==who && side*p[1]<-.1) out=true;
+                if (w.at("id")!=who && side*p[1]>.1 && std::abs(p[0])<opening.clearance*.5) in=true;
+            }
+        }
+        if (!in||!out) throw std::runtime_error(std::string("Unresolved opposing orders ")+type.id+" in "+std::to_string(in)+" out "+std::to_string(out));
+        bool crossed=false,reloaded=false,waiting=false;
         Json prior=layout.at("workers");
         const auto reset=run.start(layout);
         if (reset.at("money")!=5000-type.price*int(layout.at("structures").size()-before.at("structures").size()))
@@ -421,18 +538,52 @@ template<class Replay> void wallControl(nlohmann::json game,const nlohmann::json
         for (int i=1;i<=360;++i) {
             run.send({{"action","advance"},{"seconds",.25},{"requestId",i}});
             const Json state=run.save();
+            auto travel=[&](const Json &slot) {
+                for (const auto &s:slot.at("structures")) if (s.at("id")==door.at("id"))
+                    return s.value("gateTravel",simtime::Tick{});
+                throw std::runtime_error("Missing door");
+            };
+            const auto open=travel(state);
+            for (const auto &w:state.at("workers")) waiting|=w.value("gateWaiting",false);
+            if (open && !mobile) throw std::runtime_error("Moving stone arch");
+            if (open && open<spatial::gateTravelMicros && !reloaded) {
+                if (gateSaves) (*gateSaves)[std::string("gate-")+type.id]=state;
+                run.start(state);
+                if (travel(run.save())!=open) throw std::runtime_error("Lost gate travel");
+                reloaded=true;
+            }
             for (const auto &w:state.at("workers")) for (const auto &prev:prior) {
                 if (w.at("id")!=prev.at("id")) continue;
                 const auto a=local(prev),b=local(w);
                 if (a[1]*b[1]>0 || a[1]==b[1]) continue;
                 const double lateral=a[0]+(b[0]-a[0])*a[1]/(a[1]-b[1]);
-                if (std::abs(lateral)+workforce::model::workerRadius<=opening.clearance*.5+1e-4) crossed=true;
+                if (std::abs(lateral)+workforce::model::workerRadius<=opening.clearance*.5+1e-4) {
+                    if (mobile && open!=spatial::gateTravelMicros)
+                        throw std::runtime_error(std::string("Closed door ")+type.id+" "+std::to_string(open));
+                    crossed=true;
+                }
             }
             prior=state.at("workers");
             if (state.at("plants").front().at("water").front().at("status")=="manual") {
+                if (mobile && !(reloaded && waiting)) throw std::runtime_error("No timed passage");
                 if (!crossed) throw std::runtime_error(std::string("No crossing through ")+type.id);
+                if (mobile) {
+                    const double scale=walls::materialOf(door.at("material")).gateScale;
+                    const spatial::WorkerGate gate(1,walls::movingLeaf(door),door.at("x"),door.at("z"),door.at("yaw"),
+                                                   scale*door.value("baseScaleX",1.),scale);
+                    for (const auto &w:state.at("workers"))
+                        if (w.at("status")=="idle" && gate.sweeps(w.at("x"),w.at("z"),workforce::model::workerRadius))
+                            throw std::runtime_error(std::string("Resting in gate ")+type.id);
+                    bool cleared=false;
+                    for (int j=0;j<90 && !cleared;++j) {
+                        run.send({{"action","advance"},{"seconds",.25}});
+                        const Json later=run.save();
+                        cleared=travel(later)==0;
+                    }
+                    if (!cleared) throw std::runtime_error(std::string("Gate held until harvest ")+type.id);
+                }
                 enclosed=true;
-                std::cout<<"Gate "<<type.id<<": crossed after restore, first watering at "<<state.at("elapsed")<<std::endl;
+                std::cout<<"Gate "<<type.id<<": opposing crossings by "<<crossings*.25<<", first watering after restore at "<<state.at("elapsed")<<std::endl;
                 break;
             }
         }

@@ -5,6 +5,61 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createRequire}=require('node:module');
 
+// The gate assets are welded. Cut in the original coordinate system with
+// the same planes as the engine's triangle calibration, interpolating the
+// complete vertex at a cut so both sides keep their UVs and shading.
+function separateLeaf(source,leaf) {
+ const frame=[],panel=[];
+ const planes=[[0,leaf.left,1],[0,leaf.right,-1],[1,leaf.top,-1]];
+ function emit(list,poly) {
+  for(let i=2;i<poly.length;i++) {
+   const a=poly[0],b=poly[i-1],c=poly[i];
+   const p=b[0]-a[0],q=b[1]-a[1],r=b[2]-a[2],x=c[0]-a[0],y=c[1]-a[1],z=c[2]-a[2];
+   if(Math.hypot(q*z-r*y,r*x-p*z,p*y-q*x)>1e-12)list.push(a,b,c);
+  }
+ }
+ const {vertices,indices}=source;
+ const vertex=i=>Array.from({length:8},(_,k)=>vertices.readFloatLE(i*32+4*k));
+ for(let pos=0;pos<indices.length;pos+=12) {
+  let poly=[0,4,8].map(off=>vertex(indices.readUInt32LE(pos+off)));
+  for(const [axis,limit,sign] of planes) {
+   const inside=[],outside=[];
+   for(let i=0;i<poly.length;i++) {
+    const a=poly[i],b=poly[(i+1)%poly.length],da=sign*(a[axis]-limit),db=sign*(b[axis]-limit);
+    (da>=0?inside:outside).push(a);
+    if(da*db<0) {
+     const cut=a.map((v,k)=>v+(b[k]-v)*da/(da-db));
+     inside.push(cut);outside.push(cut);
+    } else if(da===0)outside.push(a);
+   }
+   if(outside.some(v=>sign*(v[axis]-limit)<0))emit(frame,outside);
+   poly=inside;
+   if(poly.length<3)break;
+  }
+  emit(panel,poly);
+ }
+ function indexed(name,points) {
+  if(!points.length)throw Error('Empty gate part '+name);
+  const bytes=Buffer.alloc(points.length*32),index=Buffer.alloc(points.length*4);
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],ids=new Map();
+  for(let i=0;i<points.length;i++) {
+   const dest=ids.size*32;
+   for(let k=0;k<8;k++)bytes.writeFloatLE(points[i][k],dest+k*4);
+   const id=bytes.toString('hex',dest,dest+32);
+   if(!ids.has(id)) {
+    ids.set(id,ids.size);
+    for(let k=0;k<3;k++) {
+     const v=bytes.readFloatLE(dest+k*4);
+     min[k]=Math.min(min[k],v);max[k]=Math.max(max[k],v);
+    }
+   }
+   index.writeUInt32LE(ids.get(id),i*4);
+  }
+  return {name,vertices:bytes.subarray(0,ids.size*32),indices:index,textureId:source.textureId,bounds:[...min,...max]};
+ }
+ return [indexed(source.name,frame),indexed(source.name+'_hoja',panel)];
+}
+
 async function main(){
  const [rootArg,output]=process.argv.slice(2);
  if(!rootArg||!output)throw Error('Usage: convert-labs.cjs <repository-root> <output-file>');
@@ -80,6 +135,14 @@ async function main(){
  function raw(buffer,components,kind){const size=kind==='f'?4:2;if(buffer.length%(components*size))throw Error('Invalid wall array');return {count:buffer.length/(components*size),get:(i,k=0)=>kind==='f'?buffer.readFloatLE((i*components+k)*4):buffer.readUInt16LE((i*components+k)*2)};}
  for(const [id,p] of Object.entries(walls.pieces))append(`wall:${id}`,raw(binary(p.p),3,'f'),raw(binary(p.n),3,'f'),raw(binary(p.uv),2,'f'),raw(binary(p.i),1,'u'),wallTexture);
  if(Object.keys(walls.pieces).length!==20)throw Error('Expected 20 wall variants');
+ const {leaves}=JSON.parse(fs.readFileSync(path.join(root,'content/manifests/gate-leaf-calibration.json'),'utf8'));
+ for(const [id,leaf] of Object.entries(leaves)) {
+  const idx=meshes.findIndex(m=>m.name==='wall:'+id+'_puerta');
+  if(idx<0)throw Error('Missing calibrated gate '+id);
+  const [frame,panel]=separateLeaf(meshes[idx],leaf);
+  meshes[idx]=frame;
+  meshes.push(panel);
+ }
  // Match the defocused landscape and three-stop veil in Wild UI labs/studio.js.
  const studio = await sharp(path.join(root, 'public/menu/art/sanctuary-valley-v1.png'))
    .resize(688, 408, {fit:'fill'}).blur(8).extract({left:24,top:24,width:640,height:360})

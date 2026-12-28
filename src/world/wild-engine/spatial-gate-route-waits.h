@@ -17,7 +17,8 @@ double gateFirstActivation(IntentState& s,const RouteSlot& route,const std::vect
   }
   return -1;
 }
-int gateRouteRanges(IntentState& s,const NativeGate& gate,const RouteSlot& candidate,
+template<class Shape>
+int gateRouteRanges(IntentState& s,const Shape& gate,const RouteSlot& candidate,
     std::vector<GateRouteRange>& nearby,std::vector<GateRouteRange>& closed){
   double x=candidate.originX,z=candidate.originZ,before=0;
   for(size_t i=0;i<candidate.distances.size();i++){
@@ -36,6 +37,27 @@ int gateRouteRanges(IntentState& s,const NativeGate& gate,const RouteSlot& candi
     before=candidate.distances[i];x=nx;z=nz;
   }
   return 1;
+}
+// An approach has to wait for the leaf before its time-space corridor is
+// reserved. A detour goes through this exact same check. No gate owns a path.
+static bool prepareWorkerPassages(IntentState& s,RouteSlot& route,const std::vector<wild::spatial::WorkerGate>& gates){
+  if(gates.empty()||route.distances.empty()||route.distances.back()<=0)return true;
+  struct Opening {double distance,travel;uint64_t gate;};
+  std::vector<Opening> openings;
+  for(const auto& gate:gates){
+    std::vector<GateRouteRange> nearby,closed;
+    if(gateRouteRanges(s,gate,route,nearby,closed)!=1)return false;
+    const auto distance=gateFirstActivation(s,route,nearby,closed,gate.closed,std::max(4.,gate.trigger+1));
+    if(distance>=0)openings.push_back({distance,gate.travel/1e6,gate.id});
+  }
+  std::sort(openings.begin(),openings.end(),[](auto& a,auto& b){return a.distance<b.distance;});
+  for(const auto& door:openings){
+    const auto at=routeTimeAtDistance(route,door.distance);
+    // Without a prior crossing, assume a free leaf closes until demand.
+    const auto open=std::max(0.,door.travel-(at-route.startTime));
+    if(appendRouteGateHold(route,door.gate,door.distance,at+(nativeGateMoveSeconds-open))<0)return false;
+  }
+  return routeTimingRepresentable(route)==1;
 }
 int prepareGateRouteWaits(IntentState& s,RouteSlot& candidate){
   if(candidate.distances.empty()||candidate.distances.back()<=0)return -2;

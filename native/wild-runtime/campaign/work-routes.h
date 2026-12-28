@@ -19,6 +19,11 @@ class WorkRoutes {
     std::unordered_set<std::string> restoredActions;
     Fertility fertility;
     void interrupt(Json &w);
+    std::vector<spatial::WorkerGate> gates;
+    std::vector<size_t> gateRows;
+    bool gatesDirty=true;
+    void prepareGates(const Json &game);
+    void moveGates(Json &game,simtime::Tick dt);
     bool dirty=true;
     void observe(Json &game,Arrivals &arrivals,double seconds);
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
@@ -40,7 +45,7 @@ class WorkRoutes {
     void flightStep(Json &game,Arrivals &arrivals,double seconds,bool firstDash=false);
     void leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody);
     void changed() { dirty=true; }
-    void plotsChanged() { fertility=Fertility{}; changed(); }
+    void plotsChanged() { fertility=Fertility{}; gatesDirty=true; changed(); }
     void advanceMicros(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta);
 };
 } // namespace wild::campaign::workforce

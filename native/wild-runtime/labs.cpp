@@ -181,7 +181,7 @@ bool WildLabs::Impl::load() {
     if (!file.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size())))
         return SDL_SetError("WGL truncado");
     wild::wgl::Directory table;
-    if (!table.inspect(data.data(), data.size()) || table.meshes != 65 ||
+    if (!table.inspect(data.data(), data.size()) || table.meshes != 68 ||
         !table.textures || table.textures > 64)
         return SDL_SetError("Índice WGL inválido");
     const auto count = table.meshes, texCount = table.textures;
@@ -1436,8 +1436,18 @@ bool WildLabs::prepare(SDL_GPUCommandBuffer *cmd, WildUI &ui, int w, int h, floa
             const std::string name =
                 std::string("wall:") + walls[piece.material].id + "_" + suffix[piece.state];
             auto found = p.byName.find(name);
-            if (found != p.byName.end())
-                p.drawMesh(cmd, pass, vp, p.meshes[found->second], piece.position, 2.1f, 0, piece.angle);
+            if (found == p.byName.end())
+                continue;
+            const auto &frame = p.meshes[found->second];
+            p.drawMesh(cmd, pass, vp, frame, piece.position, 2.1f, 0, piece.angle);
+            if (piece.state == 1) {
+                auto leaf = p.byName.find(name + "_hoja");
+                if (leaf != p.byName.end()) {
+                    auto panel = p.meshes[leaf->second];
+                    panel.bounds = frame.bounds;
+                    p.drawMesh(cmd, pass, vp, panel, piece.position, 2.1f, 0, piece.angle);
+                }
+            }
         }
     } else {
         p.drawMesh(cmd, pass, vp, m, {0, 0, 0}, 3.6f, p.visualDamage);
