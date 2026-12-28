@@ -2391,29 +2391,24 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
 }
 bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild::motion::PaletteBatch *poses) {
     liveBonesOffsets.assign(worldActors.size(), 0);
-    bool external = false;
-    for (size_t i = 0; i < worldActors.size(); ++i) {
-        const auto &a = worldActors[i];
-        if (!a.motionId) continue;
-        const auto &found = actorAssets.at(wild::actors::actorIndex(a.model));
-        if (!found) continue;
-        const auto &clips = found->data.clips;
-        std::uint32_t offset = 0;
-        if (clips.empty() || !wild::motion::resolveRenderPalette(a, poses, clips.front().bones.size(), offset))
-            return SDL_SetError("Paleta externa de animal inválida");
-        liveBonesOffsets[i] = offset;
-        external = true;
-    }
-    wild::motion::PaletteLayout layout{16u * 1024 * 1024};
-    if (external && !layout.beginBatch(poses))
+    wild::render::ActorPalettes palettes{{16u * 1024 * 1024}};
+    if (!palettes.begin(worldActors, actorAssets, poses))
         return SDL_SetError("Paletas físicas demasiado grandes");
     for (size_t i = 0; i < worldActors.size(); ++i) {
         const auto &actor = worldActors[i];
-        if (!actor.motionId && !layout.append(actor.bones.size(), liveBonesOffsets[i]))
+        size_t joints = 0;
+        if (actor.motionId) {
+            const auto &found = actorAssets.at(wild::actors::actorIndex(actor.model));
+            if (!found || found->data.clips.empty())
+                return SDL_SetError("Esqueleto de animal no disponible");
+            joints = found->data.clips.front().bones.size();
+        }
+        if (!palettes.bind(actor, joints, liveBonesOffsets[i]))
             return SDL_SetError("Paleta de actor inválida o demasiado grande");
     }
-    if (!layout.append(guide.bones.size(), portraitOffset))
+    if (!palettes.bind(guide, 0, portraitOffset))
         return SDL_SetError("Paleta de guía inválida o demasiado grande");
+    const auto &layout = palettes.layout;
     if (!layout.floats) return true;
     const Uint32 bytes = layout.floats * sizeof(float);
     if (bytes > liveBonesCapacity) {
@@ -2442,8 +2437,8 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     auto *mapped = static_cast<float *>(SDL_MapGPUTransferBuffer(gpu, liveBonesTransfer, true));
     if (!mapped)
         return false;
-    if (external)
-        std::memcpy(mapped, poses->data(), poses->used() * sizeof(wild::motion::JointMatrix));
+    if (palettes.batch)
+        std::memcpy(mapped, palettes.batch->data(), palettes.batch->used() * sizeof(wild::motion::JointMatrix));
     for (size_t i = 0; i < worldActors.size(); ++i) {
         const auto &bones = worldActors[i].bones;
         if (!bones.empty())

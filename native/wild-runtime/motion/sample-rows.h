@@ -76,7 +76,8 @@ class SampleRows {
                 return false;
         return true;
     }
-    bool apply(std::size_t sourceIndex, WorldActor &destination) const noexcept {
+  private:
+    const Row *lookup(std::size_t sourceIndex) const noexcept {
         std::size_t lo = 0, hi = size_;
         while (lo < hi) {
             const auto mid = lo + (hi - lo) / 2;
@@ -85,9 +86,14 @@ class SampleRows {
             else
                 hi = mid;
         }
-        if (lo == size_ || rows_[lo].source != sourceIndex)
-            return true;
-        const auto &r = rows_[lo];
+        return lo < size_ && rows_[lo].source == sourceIndex ? &rows_[lo] : nullptr;
+    }
+  public:
+    bool contains(std::size_t sourceIndex) const noexcept { return lookup(sourceIndex) != nullptr; }
+    bool apply(std::size_t sourceIndex, WorldActor &destination) const noexcept {
+        const auto *row = lookup(sourceIndex);
+        if (!row) return true;
+        const auto &r = *row;
         if (!batch_ || batch_->size() != size_ || !current(r) || !matches(r, destination) ||
             r.index > std::numeric_limits<std::uint32_t>::max())
             return false;

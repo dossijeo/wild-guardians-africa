@@ -55,6 +55,7 @@ class ActorScene {
     std::vector<uint8_t> binary_;
     std::vector<float> bones_; // Inline physical poses only.
     Uint32 worldFloats_ = 0;
+    bool usesBatch_ = false;
     ActorUpload pending_;
     WorldActor guide_{"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0, 0, 0, 1, 0, {}};
     struct Speech {
@@ -95,9 +96,9 @@ class ActorScene {
         if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
                                         cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
             return false;
-        motion::PaletteLayout layout{ActorPass::paletteLimit, worldFloats_};
+        wild::render::ActorPalettes palettes{{ActorPass::paletteLimit, worldFloats_}};
         Uint32 offset;
-        if (!layout.append(guide_.bones.size(), offset)) return false;
+        if (!palettes.bind(guide_, 0, offset)) return false;
         wild::render::PreparedActor prepared;
         if (!prepared.prepare(guardianId, m.package, guide_, nullptr,
                 {m.lashSkin, m.lashLids, false, !flight, offset, &bank_, face ? &*face : nullptr}))
@@ -117,10 +118,10 @@ class ActorScene {
         // Reuse the animation sample and its physics exits until the next publication.
         if (dirty_ && !motion_.prepare(view_, [&](float x, float z) { return surface.heightAt(x,z); }, view_.animateAnimals))
             return false;
-        motion::PaletteLayout layout{ActorPass::paletteLimit};
-        const auto *batch = motion_.batch();
-        if (batch && !layout.beginBatch(batch)) return false;
-        worldFloats_ = layout.floats;
+        wild::render::ActorPalettes palettes{{ActorPass::paletteLimit}};
+        if (!palettes.begin(view_.actors, models_, motion_.batch(), motion_.rows())) return false;
+        usesBatch_ = palettes.batch != nullptr;
+        worldFloats_ = palettes.layout.floats;
         auto store = [&](bool edit) { return edit ? &scratch_ : nullptr; };
         return wild::render::sceneActors(view_.actors, models_, motion_.rows(), items, markers_,
                                          wild::render::MissingPose::wait, store,
@@ -140,13 +141,11 @@ class ActorScene {
             auto &offset = prepared.surface.offset;
             if (live) {
                 const auto joints = prepared.sample.clip->bones.size();
-                if (actor.motionId) {
-                    if (!motion::resolveRenderPalette(actor, batch, joints, offset)) return false;
-                } else {
-                    if (!wild::render::validInlinePose(actor, joints) || !layout.append(actor.bones.size(), offset))
-                        return false;
+                if (!actor.motionId && !wild::render::validInlinePose(actor, joints)) return false;
+                if (!palettes.bind(actor, joints, offset)) return false;
+                if (!actor.motionId) {
                     bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
-                    worldFloats_ = layout.floats;
+                    worldFloats_ = palettes.layout.floats;
                 }
             }
             const auto start = draws_.size();
@@ -355,7 +354,8 @@ class ActorScene {
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
         if (!draws_.empty() &&
             !pass.uploadAndDrawContacts(encoder, scene, vp, draws_, contacts_, contactsChanged_,
-                                        dirty_ || projectionDirty_, motion_.batch(), bones_, guide_.bones, worldCount_))
+                                        dirty_ || projectionDirty_, usesBatch_ ? motion_.batch() : nullptr,
+                                        bones_, guide_.bones, worldCount_))
             return false;
         dirty_ = projectionDirty_ = contactsChanged_ = false;
         return true;

@@ -1,5 +1,6 @@
 #pragma once
 #include "world-frame.h"
+#include "guardian-gesture-clock.h"
 #include <json.hpp>
 #include <cmath>
 #include <limits>
@@ -56,10 +57,7 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     const double since = elapsed - at;
     if (!std::isfinite(since))
         return false;
-    // A subtracted timestamp can round just below 2.2 in double while
-    // both published float clocks have already reached the end.
-    constexpr float duration = 2.2f;
-    if (since < 0 || since >= duration || float(since) >= duration) {
+    if (!wild::guardian::gestureVisible(since)) {
         actor = WorldActor{};
         effect = WorldEffect{};
         return true;
@@ -87,7 +85,7 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     spirit.time = float(since);
     spirit.castActing = castActing;
     spirit.scale = 2.4f;
-    WorldEffect cast{"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, spirit.time, duration, tx, ty, tz};
+    WorldEffect cast{"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, spirit.time, wild::guardian::gestureDuration, tx, ty, tz};
     actor = std::move(spirit);
     effect = std::move(cast);
     return true;

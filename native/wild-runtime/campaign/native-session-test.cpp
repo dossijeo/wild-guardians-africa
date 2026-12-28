@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "../guardian-summon.h"
 #include "preparation-clock-test.h"
 #include "world-sites.h"
 #include "../world-terrain-state.h"
@@ -601,18 +602,39 @@ static void farmPowers(Json scene,const Json &order) {
     auto amount=[](const Json &f){return f.at("placed").at("plants").front().at("growth").get<double>();};
     double initial=0;
     while (initial==0 && tick<400) initial=amount(advance());
-    if (initial<=0 || replay.send(growth).at("note")!="" || replay.send(multiply).at("note")!="rejected")
+    auto checkGesture=[](const Json &reply,const std::string &kind,const char *clip) {
+        WorldActor actor;
+        WorldEffect beam;
+        auto ground=[](float,float){return 1.f;};
+        if (reply.at("note")!="" ||
+            !readGuardianSummon(reply.at("gesture"),reply.at("elapsed"),ground,true,actor,beam) ||
+            actor.id!="summoned-guardian" || actor.clip!=clip || actor.time!=0 ||
+            beam.kind!="cast-"+kind || !std::isfinite(beam.toY))
+            throw std::runtime_error("Missing native guardian cast: "+kind);
+    };
+    const auto activated=replay.send(growth);
+    checkGesture(activated,"growth","Spell_Grow");
+    const auto rejected=replay.send(multiply);
+    if (initial<=0 || rejected.at("note")!="rejected" || rejected.at("gesture")!=activated.at("gesture"))
         throw std::runtime_error("Growth or overlap");
     Json frame;
     for (int i=0;i<120;++i) {
         frame=advance();
+        if (i==3) {
+            if (frame.at("gesture").is_null() || !replay.start(replay.save()).at("gesture").is_null())
+                throw std::runtime_error("Replayed guardian cast after restore");
+        }
         if (i==59) replay.start(replay.save());
+        if (i>3 && !frame.at("gesture").is_null()) throw std::runtime_error("Historical cast replayed");
     }
     const double extra=amount(frame)-initial-30.;
     if (std::abs(extra-180.*15./195.)>1e-8 || !frame.at("defense").at("effects").empty())
         throw std::runtime_error("Growth changed after checkpoint");
-    if (replay.send(multiply).at("note")!="") throw std::runtime_error("Multiplier refused");
-    for (int i=0;i<60;++i) frame=advance();
+    checkGesture(replay.send(multiply),"multiply","Spell_Multiply");
+    for (int i=0;i<60;++i) {
+        frame=advance();
+        if (frame.at("gesture").is_null()!=(i>=8)) throw std::runtime_error("Incorrect guardian duration");
+    }
     if (!frame.at("defense").at("effects").empty()) throw std::runtime_error("Multiplier did not expire");
     const auto pending=replay.save();
     const auto repeat=replay.send(multiply);

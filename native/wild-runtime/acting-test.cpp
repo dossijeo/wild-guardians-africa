@@ -3275,14 +3275,26 @@ int main(int argc,char **argv) {
             std::vector<render::ThreatMarker> markers;
             WorldActor scratch;
             std::array<WorldActor,5> deferred{};
+            auto absent = models;
+            absent[actors::actorIndex("lion")] = nullptr;
+            render::ActorPalettes unused{{0}}, shortPlan{{15}};
+            check(unused.begin(source,absent,&batch,&rows) && !unused.batch && !unused.layout.floats,
+                  "nonresident samples reserve no prefix");
+            check(!shortPlan.begin(source,models,&batch,&rows) && !shortPlan.batch && !shortPlan.layout.floats,
+                  "resident prefix must fit");
             for (bool retain : {true,false}) {
+                render::ActorPalettes palettes{{80}};
+                check(palettes.begin(source,models,&batch,&rows) && palettes.batch == &batch, "resident sample prefix");
                 size_t used = 0;
                 check(render::sceneActors(source,models,&rows,{},markers,
                     retain ? render::MissingPose::bakedClip : render::MissingPose::wait,
                     [&](bool edit) { return retain ? &deferred[used] : (edit ? &scratch : nullptr); },
                     [&](size_t i, int, const WorldActor &row) {
                         check(i == used + 1 + (!retain && used == 2), "scene order");
-                        if (i == 1) check(retain || &row == &source[i], "inline palette copied");
+                        std::uint32_t slot = 999;
+                        check(palettes.bind(row, 1, slot), "scene palette resolution");
+                        if (i == 1) check(slot == 4 && (retain || &row == &source[i]), "first inline after batch");
+                        if (i == 2) check(slot == 0, "external row before inline");
                         if (i == 2) check(row.motionId == 12 && row.y == 2 && row.clip.empty(), "sample skipped");
                         if (i == 3) check(retain && row.clip == "walk", "missing palette policy");
                         if (i == 4) check(&row != &source[i], "plant projected on publication");
@@ -3291,6 +3303,19 @@ int main(int argc,char **argv) {
                     }), "scene actor preparation");
                 check(used == (retain ? 4u : 3u) && markers.size() == 1 &&
                       !source[2].motionId && source[2].clip == "walk" && source[2].y == 0, "publication changed");
+                std::uint32_t slot = 999;
+                WorldActor portrait{};
+                portrait.bones.resize(32);
+                check(palettes.layout.floats == 32 && palettes.bind(source[1],1,slot) && slot == 8 &&
+                      palettes.bind(portrait,0,slot) && slot == 12 && palettes.layout.floats == 80 &&
+                      !palettes.bind(source[1],1,slot) && slot == 12, "second inline and guide at capacity");
+                if (retain) {
+                    const std::vector<WorldActor> compact(deferred.begin(), deferred.begin()+used);
+                    render::ActorPalettes replay{{32}};
+                    check(replay.begin(compact,models,&batch) && replay.batch == &batch &&
+                          replay.bind(compact[0],1,slot) && slot == 4 &&
+                          replay.bind(compact[1],1,slot) && slot == 0, "retained model prefix without rows");
+                }
             }
         }
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");

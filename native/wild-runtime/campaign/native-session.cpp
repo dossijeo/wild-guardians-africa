@@ -13,6 +13,8 @@
 #include <optional>
 #include <chrono>
 
+extern "C" float spatial_surface_anywhere(float,float);
+
 namespace wild::campaign {
 namespace {
 workforce::Crew readCrew(const Json &input) {
@@ -35,7 +37,7 @@ struct NativeSession::State {
     Json game;
     bool music=false;
     std::optional<Tutorial> tutorial;
-    Json hiringNarration;
+    Json hiringNarration,gesture;
     Placement placement{map};
     workforce::Arrivals arrivals;
     workforce::WorkRoutes routes;
@@ -253,11 +255,13 @@ struct NativeSession::State {
         reply.update(extra);
         reply["note"] = note;
         reply["nativeAnimals"] = 1;
-        reply["gesture"] = nullptr;
         reply["palettes"] = Json::array();
         const auto batch=game.find("_commandEvents");
         const Json empty;
-        presentation::publish(reply,game,batch==game.end()?empty:*batch,sequence+1,action=="start",
+        const auto &events=batch==game.end()?empty:*batch;
+        presentation::updateGesture(gesture,events,game.at("elapsed"),spatial_surface_anywhere);
+        reply["gesture"]=gesture;
+        presentation::publish(reply,game,events,sequence+1,action=="start",
                               music && action!="tutorialGuide");
         if (batch!=game.end()) game.erase(batch);
         reply["impactOwners"] = {{"session",identity},{"seq",sequence+1},{"rows",Json::array()}};

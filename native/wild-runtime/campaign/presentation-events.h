@@ -1,8 +1,29 @@
 #pragma once
 #include "shift.h"
+#include "../guardian-gesture-clock.h"
 
 namespace wild::campaign::presentation {
 using workforce::Json;
+
+// Only a confirmed cast starts a gesture. Active crop bonuses survive a save,
+// but historical events must never summon the guardian a second time.
+template<class Height>
+inline void updateGesture(Json &gesture,const Json &events,double now,Height heightAt) {
+    for (const auto &event:events) {
+        if (event.at("type")!="SpellActivated") continue;
+        const auto &p=event.at("presentation");
+        Json contact=p.value("contact",Json(nullptr));
+        if (contact.is_null()) {
+            const float x=event.at("x"),z=event.at("z");
+            const float y=heightAt(x,z);
+            if (!std::isfinite(y)) continue;
+            contact={{"x",x},{"y",y},{"z",z}};
+        }
+        gesture={{"kind",event.at("kind")},{"at",p.at("elapsed")},
+                 {"origin",p.value("origin",Json(nullptr))},{"contact",std::move(contact)}};
+    }
+    if (!gesture.is_null() && !guardian::gestureVisible(now-gesture.at("at").get<double>())) gesture=nullptr;
+}
 
 inline int dueAct(const Json &game) {
     if (game.at("result")=="defeat" || game.value("postgame",false)) return 0;

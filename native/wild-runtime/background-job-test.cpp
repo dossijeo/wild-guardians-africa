@@ -38,14 +38,21 @@ void uploads(bool close) {
     BackgroundJob<void> jobs;
     auto first = jobs.dispatch(Task([&] {
         id = std::this_thread::get_id();
+        // Test a live worker before the owner can shut it down. Once stopping,
+        // shutdown is idempotent and a second call is allowed to return.
+        try {
+            reject([&] { jobs.dispatch(Task([] {})); });
+            reject([&] { jobs.shutdown(); });
+        } catch (...) {
+            entered.set_exception(std::current_exception());
+            throw;
+        }
         entered.set_value();
-        reject([&] { jobs.dispatch(Task([] {})); });
-        reject([&] { jobs.shutdown(); });
         auto queued = next.get_future();
         check(queued.wait_for(3s) == std::future_status::ready, "missing second request");
         discarded(queued.get());
     }));
-    entered.get_future().wait();
+    entered.get_future().get();
     auto second = jobs.dispatch(Task([] {})).share();
     reject([&] { jobs.dispatch(Task([] {})); });
     check(second.wait_for(0s) == std::future_status::timeout, "pending request replaced");

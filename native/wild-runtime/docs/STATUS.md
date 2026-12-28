@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**288 · Paletas de actores compartidas entre SDL_GPU y WebGPU.** La preparación común reserva la cabecera de matrices solo si un modelo residente usa el lote. Mantiene los índices originales, las poses físicas que llegan con cada actor y el espacio del guía al final. Las pruebas ejercitan una malla ausente que se carga, el índice de una fila filtrada, dos poses, un clip sin paleta y el límite de capacidad. Cada adaptador conserva su límite y sus transferencias.
+
+En la campaña experimental C++ el guardián aparece al confirmar crecimiento y multiplicación. La altura del contacto viene del motor y el productor comparte con el renderizador el fin de los 2,2 segundos. Una orden rechazada conserva el gesto en curso. Reabrir una partida conserva la bonificación sin repetir la invocación. En la copia privada de Android el equipo comprobó al guardián y ambos haces en el emulador API 37.
+
+En cpp292a una prueba de concurrencia permitió al propietario cerrar la cola antes de comprobar el rechazo de cierre desde el trabajador. Se corrigió el orden de la prueba y pasó 100 veces sin cambiar la cola. En cpp292b/c pasaron 42 pruebas, dos reanudaciones V8 y 651 comprobaciones de pose. Las 36 imágenes D3D12 coincidieron con el lote anterior y con WRS. Del día 8 al 9 a ×5 hubo 599 intervalos, percentil 99 de 40,36 ms y máximo de 42,66 ms.
+
+Edge 159 llegó al día 9 y reabrió con BC7 y RGBA. En BC7 las 30 vistas controladas coincidieron exactamente con la referencia y 69 de 94 en total. Entre formatos coincidieron 19 de 92. El paquete web de 293 archivos pasó apertura, juego, guardado y reapertura.
+
 **287 · Crecimiento y multiplicación en la sesión C++ experimental.** El crecimiento respeta los riegos pendientes y la cuota de la planta. La caja conserva el derecho del día de origen hasta la venta. Repetir la magia después de expirar activa el efecto sin conceder una segunda bonificación y la respuesta incluye un aviso. En el recorrido con mijo se ganaron 13,8462 segundos y se cobraron 10 monedas adicionales a los 167,5 segundos. Se reabrió durante el crecimiento, después de repetir la magia, con la caja en tránsito y después de cobrar.
 
 El registro nativo usa números de coma flotante. Las partidas con contabilidad agrícola racional de JS requieren conversión y se rechazan antes de iniciar la simulación. Cuatro controles cubren el registro, la planta, el hechizo y la caja. Se contrastaron seis grupos de 1 a 96 plantas con JS, con 72 repeticiones de crecimiento y la liquidación de las cajas al día siguiente. El gesto del guardián sigue pendiente en la sesión experimental.

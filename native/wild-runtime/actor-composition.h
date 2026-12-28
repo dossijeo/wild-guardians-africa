@@ -4,6 +4,7 @@
 #include "guardian-facial-pose.h"
 #include "guide-palette.h"
 #include "motion/sample-rows.h"
+#include "motion/render-palette.h"
 #include "world-effects.h"
 
 namespace wild::render {
@@ -18,6 +19,36 @@ inline bool validInlinePose(const WorldActor &a, size_t joints) {
            a.bones.size() / 16 == joints && a.yaw == 0 && a.scale == 1 &&
            std::all_of(a.bones.begin(), a.bones.end(), [](float v) { return std::isfinite(v); });
 }
+// Reserve the batch prefix only when a resident actor draws from it. Retained
+// scenes have already applied SampleRows. Immediate scenes still refer to the
+// publication, so check the same source index without sampling twice.
+struct ActorPalettes {
+    motion::PaletteLayout layout;
+    const motion::PaletteBatch *batch = nullptr;
+    template<class Models>
+    bool begin(const std::vector<WorldActor> &actors, const Models &models,
+               const motion::PaletteBatch *poses, const motion::SampleRows *rows = nullptr) {
+        if (!poses) return true;
+        for (size_t i = 0; i < actors.size(); ++i) {
+            const auto &a = actors[i];
+            if (!a.motionId && !(rows && a.sampleId && rows->contains(i))) continue;
+            const int id = wild::actors::actorIndex(a.model);
+            if (id < 0 || size_t(id) >= models.size()) return false;
+            if (!models[id]) continue;
+            if (!layout.beginBatch(poses)) return false;
+            batch = poses;
+            break;
+        }
+        return true;
+    }
+    // Inline skeletons have been checked by validInlinePose at admission.
+    // The independently animated guide also appends its own matrices.
+    bool bind(const WorldActor &actor, size_t joints, std::uint32_t &offset) {
+        if (actor.motionId) return motion::resolveRenderPalette(actor, batch, joints, offset);
+        return layout.append(actor.bones.size(), offset);
+    }
+};
+
 // An absent model gets a marker. A resident animal awaiting a sample can
 // only fall back to its clip when the producer supplies a usable animation.
 enum class MissingPose { bakedClip, wait };
