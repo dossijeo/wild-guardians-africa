@@ -241,7 +241,9 @@ async function tutorial({snapshot, en}) {
     const original=pick();
     if (!original) throw Error('Missing ground before camera input');
     let prior=original;
-    for (const gesture of ['orbit','zoom','reset','pan','zoom']) {
+    // The village opens close to the houses. Zoom out before panning
+    // to the free plot used for the manual center and planting checks.
+    for (const gesture of ['orbit','zoom','reset','wide','pan','zoom']) {
       await window.cameraGesture(gesture);
       await repaint();
       const p=pick();
@@ -705,12 +707,25 @@ async function nightControls(earned) {
       throw Error('Overlapping shield '+JSON.stringify([last,latest.note]));
     await item(21);
     await item(110);
-    await aim(680,317);
-    const crop=hud.groundPick(680,317,1280,720);
-    if(!crop || !latest.defense.crops.some(p=>Math.hypot(p[1]-crop.x,p[2]-crop.z)<.65))
+    // The projected crop moves with the home orbit and the viewport.
+    // Keep the overlap rejection above, then target a visible crop with
+    // clearance for the shield using only the ordinary ground picker.
+    let cursor;
+    for(let y=180;y<=570&&!cursor;y+=8)for(let x=265;x<=1015;x+=8){
+      if(hud.guideHit(x,y)!==6)continue;
+      const p=hud.groundPick(x,y,1280,720);
+      if(!p||latest.defense.beasts.some(b=>Math.hypot(b[1]-p.x,b[2]-p.z)<2.1+b[3]))continue;
+      if(latest.defense.crops.some(c=>Math.hypot(c[1]-p.x,c[2]-p.z)<.32)){
+        cursor={x,y};break;
+      }
+    }
+    if(!cursor)throw Error('Missing visible crop clear of beasts');
+    await aim(cursor.x,cursor.y);
+    const crop=hud.groundPick(cursor.x,cursor.y,1280,720);
+    if(!crop || !latest.defense.crops.some(p=>Math.hypot(p[1]-crop.x,p[2]-crop.z)<.32))
       throw Error('Expected crop under cursor '+JSON.stringify(crop));
     if(window.captureGround)await window.captureGround('aim-shield');
-    await click(680,317);
+    await click(cursor.x,cursor.y);
     await wait(()=>!session.playback.busy);
     if(session.count!==before+3 || last?.action!=='shield' || 'targetId' in last || latest.note ||
        !latest.defense.effects.some(e=>e[0]==='shield'&&Math.hypot(e[1]-crop.x,e[2]-crop.z)<.01))
@@ -1551,6 +1566,7 @@ async function run() {
         const x=box.x+650, y=box.y+320;
         await page.mouse.move(x,y);
         if (kind==='zoom') return page.mouse.wheel(0,-100);
+        if (kind==='wide') return page.mouse.wheel(0,350);
         const button=kind==='pan'?'left':'right';
         await page.mouse.down({button});
         await page.mouse.move(x+(button==='left'?-222:60), y+(button==='left'?115:-30), {steps:5});

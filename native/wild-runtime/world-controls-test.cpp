@@ -937,6 +937,24 @@ int main() {
     focused.open(village, g, p);
     check(focused.camera.distance == 25 && std::abs(focused.camera.pitch - .72f) < 1e-6,
           "savanna village framing");
+    {
+        auto canyon = village;
+        canyon.items.front().x = 20;
+        canyon.items.front().z = 1;
+        auto initial = g;
+        initial.biome = 4;
+        initial.buildings = 0;
+        WorldControls river;
+        river.resize(1280, 720);
+        river.open(canyon, initial, p);
+        check(river.camera.x == 15 && river.camera.z == -2 && river.camera.distance == 52 &&
+              river.camera.yaw == 1.21f && river.camera.pitch == .64f, "canyon framing");
+        river.resize(390, 844);
+        check(river.camera.distance == 65, "portrait orbit limit");
+        initial.buildings = 1;
+        river.open(canyon, initial, p);
+        check(river.camera.x == 10 && river.camera.z == -5, "existing settlement origin");
+    }
     focused.focusCenter(14, 3);
     check(focused.camera.x == 10 && focused.camera.z == -5, "focus transition starts at existing camera");
     for (int i = 0; i < 8; i++)

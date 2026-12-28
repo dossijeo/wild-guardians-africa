@@ -341,19 +341,7 @@ class WorldControls {
         cameraFocus.cancel();
         homeX = frame.x;
         homeZ = frame.z;
-        // The canyon runs along the river. Its village origin is at one end of the
-        // two rows, so center the view between the houses until a center is built.
-        if (game->biome == 4 && !game->buildings && !frame.items.empty()) {
-            float minX = homeX, maxX = homeX, minZ = homeZ, maxZ = homeZ;
-            for (const auto &item : frame.items) {
-                minX = std::min(minX, item.x);
-                maxX = std::max(maxX, item.x);
-                minZ = std::min(minZ, item.z);
-                maxZ = std::max(maxZ, item.z);
-            }
-            homeX = (minX + maxX) * .5f;
-            homeZ = (minZ + maxZ) * .5f;
-        }
+        wild::villageFocus(homeX, homeZ, game->biome, game->buildings != 0, frame.items);
         setHiringInstruction({});
         info = back = false;
         wallStarted = false;
@@ -372,7 +360,7 @@ class WorldControls {
         cancelPointer();
         recenter();
     }
-    float portraitScale() const { return std::clamp(float(height) / width, 1.f, 1.55f); }
+    float portraitScale() const { return wild::cameraScale(width, height); }
     void resize(int w, int h) {
         const float previous = portraitScale();
         const bool changed = width != std::max(1,w) || height != std::max(1,h);
@@ -380,19 +368,14 @@ class WorldControls {
         height = std::max(1, h);
         if (changed && !hiringInstruction_.empty()) reflowHiringInstruction();
         if (world && previous != portraitScale()) {
-            camera.distance = std::clamp(camera.distance * portraitScale() / previous, 4.f, 65.f);
+            wild::resizeOrbit(camera, previous, portraitScale());
             correctHeight();
         }
     }
     void recenter() {
         cameraFocus.cancel();
-        camera.x = homeX;
-        camera.z = homeZ;
-        const bool canyon = game && game->biome == 4 && world && !world->items.empty();
-        const bool village = game && game->biome == 0 && world && !world->items.empty();
-        camera.yaw = canyon ? 1.21f : .5f;
-        camera.pitch = canyon ? .64f : village ? .72f : .4107963f;
-        camera.distance = std::min(65.f, (canyon ? 52.f : village ? 25.f : 38.f) * portraitScale());
+        camera = wild::homeOrbit(homeX, homeZ, game ? game->biome : -1,
+                                 world && !world->items.empty(), portraitScale());
         correctHeight();
     }
     void focusCenter(float x, float z, bool setHome = true) {

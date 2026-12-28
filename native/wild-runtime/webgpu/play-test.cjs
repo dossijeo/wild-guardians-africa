@@ -234,6 +234,10 @@ async function run() {
     await wait(() => !state.reading);
     await key('c');
     await wait(() => state.guide === 'plant');
+    // Frame the plot beyond the houses with the normal wheel input.
+    await page.mouse.move(640, 360);
+    await page.mouse.wheel(0, 350);
+    await repaint();
     await click(1020, 555);
     await wait(() => state.hiring);
     await wait(() => playedEffects.includes('ui_buy'));

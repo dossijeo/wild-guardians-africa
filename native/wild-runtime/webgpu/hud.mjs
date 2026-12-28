@@ -100,14 +100,6 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         }
       }
       terrainRequested = true;
-      // The sky preview looks up. Once the orbit is anchored at the
-      // village, the same direction would put its eye below the ground.
-      if (fy >= 0) {
-        const yaw = Math.atan2(-fx, -fz), pitch = .72;
-        fx = -Math.sin(yaw) * Math.cos(pitch);
-        fy = -Math.sin(pitch);
-        fz = -Math.cos(yaw) * Math.cos(pitch);
-      }
       const response = await fetch(new URL('./ground' + biome + '.wgl', import.meta.url));
       if (!response.ok) throw Error('Ground HTTP ' + response.status);
       const data = await response.arrayBuffer();

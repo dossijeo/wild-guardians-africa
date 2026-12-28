@@ -93,6 +93,13 @@ struct Screen {
             state["villages"].swap(villages);
         }
         staged = incoming.build(state, focus[0], focus[2], [&](float x, float z) { return heightAt(x, z); });
+        if (staged && !placementReady) {
+            homeX = focus[0];
+            homeZ = focus[2];
+            wild::villageFocus(homeX, homeZ, biome, !state.at("structures").empty(), incoming.items());
+            populated = !incoming.items().empty();
+            homeCamera.reset();
+        }
         if (placementReady || staged)
             state["villages"].swap(villages);
         return staged ? int(incoming.count) : -1;
@@ -182,7 +189,9 @@ struct Screen {
     int speed = 1;
     WorldCamera drawnCamera{};
     WorldReveal reveal;
-    std::optional<WorldCamera> manualCamera;
+    std::optional<WorldCamera> manualCamera, homeCamera;
+    float homeX = 0, homeZ = 0, orbitScale = 1;
+    bool populated = false;
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
 
@@ -201,12 +210,12 @@ struct Screen {
         const auto seq = actors.tutorial.goal ? actors.tutorial.goal->sequence : 0;
         auto cam = manualCamera && manualSequence == seq ? *manualCamera : drawnCamera;
         switch (action) {
-        case 1: wild::panCamera(cam, focus[0], focus[2], dx, dy); break;
+        case 1: wild::panCamera(cam, homeX, homeZ, dx, dy); break;
         case 2: wild::orbitCamera(cam, dx, dy); break;
         case 3: wild::zoomCamera(cam, dx); break;
         case 5: cam.x = dx; cam.z = dy; break;
         case 4:
-            wild::pinchCamera(cam, focus[0], focus[2], drawnWidth, drawnHeight, otherX, otherY,
+            wild::pinchCamera(cam, homeX, homeZ, drawnWidth, drawnHeight, otherX, otherY,
                               oldX, oldY, dx, dy);
             break;
         case 6: wild::touchOrbit(cam, dx, dy, drawnHeight); break;
@@ -351,9 +360,9 @@ struct Screen {
             std::fprintf(stderr, "Terrain hierarchy: %s\n", e.what());
             return false;
         }
-        focus[0] = x;
+        homeX = focus[0] = x;
         focus[1] = ground.focusY;
-        focus[2] = z;
+        homeZ = focus[2] = z;
         std::copy_n(ground.extent.bounds, 4, bounds);
         sun = ground.extent.sunProjection();
         biome = index;
@@ -945,8 +954,19 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const auto *focus = screen->focus;
         auto &actors = screen->actors;
         const auto &goal = actors.tutorial.goal;
-        float distance = 38;
+        const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
+        const float scale = wild::cameraScale(width, height);
+        if (scale != screen->orbitScale) {
+            if (screen->manualCamera) {
+                wild::resizeOrbit(*screen->manualCamera, screen->orbitScale, scale);
+                screen->cameraDirty = true;
+            }
+            screen->homeCamera.reset();
+            screen->orbitScale = scale;
+        }
+        WorldCamera cam{};
 #ifdef WILD_WEB_PROBE
+        float distance = 38;
         if (screen->closeup) {
             focus = screen->subject;
             distance = 5.f;
@@ -957,14 +977,25 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 y = -.06f;
             }
         }
+        // Explicit directions belong to the comparison harness only.
+        if (screen->closeup || y < 0)
+            cam = {focus[0], focus[1], focus[2], std::atan2(-x, -z),
+                   std::atan2(-y, std::hypot(x, z)), distance};
+        else
 #endif
-        WorldCamera cam{focus[0], focus[1], focus[2], std::atan2(-x, -z),
-                        std::atan2(-y, std::hypot(x, z)), distance};
+        {
+            if (!screen->homeCamera) {
+                auto home = wild::homeOrbit(screen->homeX, screen->homeZ, screen->biome,
+                                            screen->populated, scale);
+                if (!wild::liftCamera(home, ground)) return 0;
+                screen->homeCamera = home;
+            }
+            cam = *screen->homeCamera;
+        }
         if (screen->manualCamera && focus == screen->focus) {
             // Coalesce terrain sampling to one sweep per changed image.
             if (screen->cameraDirty) {
-                if (!wild::liftCamera(*screen->manualCamera,
-                                      [](float gx, float gz) { return screen->heightAt(gx, gz); }))
+                if (!wild::liftCamera(*screen->manualCamera, ground))
                     return 0;
                 screen->cameraDirty = false;
             }
@@ -978,7 +1009,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
             modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
-        const auto ground = [](float gx, float gz) { return screen->heightAt(gx, gz); };
         if (cue) {
             if (cue->started)
                 screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced);

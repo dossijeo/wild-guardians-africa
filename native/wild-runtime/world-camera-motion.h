@@ -4,6 +4,33 @@
 #include <algorithm>
 #include <cmath>
 namespace wild {
+inline float cameraScale(int width, int height) {
+    return std::clamp(float(height) / std::max(width, 1), 1.f, 1.55f);
+}
+inline void resizeOrbit(WorldCamera &camera, float previous, float scale) {
+    camera.distance = std::clamp(camera.distance * scale / previous, 4.f, 65.f);
+}
+// Framing is established once on entry. Later building changes must not
+// drag the camera away from a manual orbit or a tutorial target.
+inline void villageFocus(float &x, float &z, int biome, bool built, const std::vector<WorldItem> &items) {
+    if (biome != 4 || built || items.empty()) return;
+    // In the canyon the village origin lies at one end of two rows.
+    float minX = x, maxX = x, minZ = z, maxZ = z;
+    for (const auto &item : items) {
+        minX = std::min(minX, item.x);
+        maxX = std::max(maxX, item.x);
+        minZ = std::min(minZ, item.z);
+        maxZ = std::max(maxZ, item.z);
+    }
+    x = (minX + maxX) * .5f;
+    z = (minZ + maxZ) * .5f;
+}
+inline WorldCamera homeOrbit(float x, float z, int biome, bool populated, float scale) {
+    const bool canyon = populated && biome == 4;
+    const bool village = populated && biome == 0;
+    return {x, 0, z, canyon ? 1.21f : .5f, canyon ? .64f : village ? .72f : .4107963f,
+            std::min(65.f, (canyon ? 52.f : village ? 25.f : 38.f) * scale)};
+}
 inline void panCamera(WorldCamera &camera, float homeX, float homeZ, float dx, float dy) {
     float scale = camera.distance * .0017f, c = std::cos(camera.yaw), s = std::sin(camera.yaw);
     camera.x = std::clamp(camera.x + (-dx * c + dy * s) * scale, homeX - 48, homeX + 48);

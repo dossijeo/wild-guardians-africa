@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**295 · Cámara de partida.** SDL_GPU y WebGPU usan en común la posición inicial entre las casas del Gran Cañón, los ángulos y las distancias de cada aldea, la adaptación al formato vertical y la corrección por el relieve. En la web la cámara de Sabana pasa de 38 a 25 y la del Gran Cañón a 52 con edificios. El encuadre se fija al abrir. Construir después conserva los movimientos manuales.
+
+En cpp299h y j dos clics de prueba cayeron sobre un animal y un edificio al cambiar la escala. El control de escudo conserva el rechazo por solapamiento y busca después un cultivo visible y libre con el selector de suelo. En la construcción manual se aleja la cámara con la rueda. cpp299k/a/c/i/q completó 42 pruebas CTest, 85 de Node y 651 comprobaciones de poses. En Edge 159 ambas rutas llegaron al día 9 con reapertura. En 28 de las 30 vistas de control BC7 se mantuvo cada píxel. Las dos variaciones corresponden a la puntería de ataque y escudo con la cámara de juego. Se revisaron ambas. El paquete web de 293 archivos completó siembra, contratación, guardado y continuación.
+
+En Windows coincidieron las 36 imágenes en ambas comparaciones. En el recorrido de 720p el percentil 99 fue 40,84 ms. Un intervalo de los 598 superó 50 ms. De sus 58,19 ms, 56,70 ms correspondieron a adquirir la imagen, con cero cargas pendientes.
+
 **294 · Ataque del guardián y composición de escena.** SDL_GPU y WebGPU comparten la proyección de efectos, la aparición del guardián, las reacciones de la aldea y la colocación final de cajas en el suelo. La altura de los actores sobre el terreno también se calcula en común. El haz y el destello de contacto conservan sus propios tiempos. El contacto se comprueba a los 240 ms, incluida una segunda presentación del mismo estado.
 
 La campaña C++ experimental permite interrumpir una aproximación o un golpe. Con la hiena, el centro conserva 600 puntos si la magia llega antes del ataque y 575 si el daño ya se ha aplicado. El control de las cinco especies cubrió de dos a seis lanzamientos y la retirada tras perder el centro durante el aturdimiento. La prueba usa el origen de reserva. Quedan la selección espacial del origen y la validación de puntería en partida. Windows y WebGPU mantienen la campaña jugable de referencia.
