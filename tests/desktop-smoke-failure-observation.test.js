@@ -51,7 +51,7 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-async function runDesktopSmoke({worldFails = false, webgl = true, prefix} = {}) {
+async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer} = {}) {
     const calls = [], localStorage = new Map();
     const world = {width: 960, height: 720, toDataURL() { calls.push('capture'); return 'png'; }};
     const stage = {getAttribute: () => worldFails ? 'true' : 'false'};
@@ -59,7 +59,7 @@ async function runDesktopSmoke({worldFails = false, webgl = true, prefix} = {}) 
     let report, clock = 0;
     const context = {
       window: {
-        __desktopSmokeMenuPrefix: !!prefix,
+        __desktopSmokeMenuPrefix: !!prefix, __desktopSmokeMenuLayer: layer,
         desktopMenuQa: async () => {
           if (prefix) prefix(context.window.__desktopSmokeWatchUI);
           return {menu: {id: 'home'}, start: async () => { calls.push('start'); }};
@@ -119,6 +119,37 @@ test('menu diagnostic observes only the first submission and exits before starti
     assert.equal(report.checks.menuPrefix.omitted, status === 'unobserved' ? 0 : 2);
     assert.equal(report.checks.uiDevices?.[0].totemAt, undefined);
     assert.equal(report.checks.entryTiming.startRequestedAt, undefined);
+  }
+});
+
+test('menu controls isolate canvas clear, backdrop and foreground across repeated submissions', async () => {
+  const uiSource = await readFile(new URL('../src/ui/wild-ui/index.js',import.meta.url),'utf8');
+  const begin = uiSource.indexOf("const probe=firstFrame?.('background')");
+  const end = uiSource.indexOf('if(!omitTotem)firstFrame=null;',begin);
+  assert(begin>=0 && end>begin);
+  const draw = uiSource.slice(begin,end);
+  for (const [layer, expected] of [['clear',['clear']],['background',['background']],
+    ['foreground',['background','front','ui']],['invalid',['background','front','ui']],
+    [null,['background','totem','front','ui']]]) {
+    const rendered=[];
+    const render = firstFrame => runInNewContext(draw,{
+      firstFrame, renderer:{clear:()=>rendered.push('clear'),render:scene=>rendered.push(scene)},
+      background:{scene:'background',front:'front'}, totem:{draw:()=>rendered.push('totem')},
+      ui:{draw:()=>rendered.push('ui')},trip:{opacity:1},view:{},menu:{style:{}},state:{},
+      seconds:0,now:0,entered:0,softwareQueue:null,pendingFrame:Promise.resolve()
+    });
+    if (layer===null) { render(undefined); assert.deepEqual(rendered,expected); continue; }
+    const {calls,report}=await runDesktopSmoke({layer,prefix(watch){
+      const {firstFrame}=watch({lost:new Promise(()=>{})},'menu');
+      render(firstFrame);
+      render(firstFrame);
+    }});
+    assert.deepEqual(rendered,[...expected,...expected]);
+    assert.deepEqual(calls,[]);
+    assert.equal(report.ok,false);
+    assert.equal(report.checks.menuPrefix.layer,layer==='invalid'?'foreground':layer);
+    assert.equal(report.checks.menuPrefix.omitted,2);
+    assert.equal(report.checks.menuPrefix.status,'resolved');
   }
 });
 

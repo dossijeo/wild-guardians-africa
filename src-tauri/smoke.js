@@ -11,10 +11,12 @@
   // overlay. Correlate callbacks across realms without acquiring a device.
   const at = () => Math.round(performance.timeOrigin + performance.now());
   const uiDevices = [];
-  // Separate menu-only process. Keep the totem loaded but omit its draw
-  // across all RAFs so a later frame cannot race the first queue callback.
+  // Keep assets and layout unchanged. Limit every RAF in this separate
+  // process so a later submission cannot introduce the excluded layers.
+  const layer = ['clear', 'background'].includes(window.__desktopSmokeMenuLayer)
+    ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
-    ? (report.checks.menuPrefix = {omitted: 0}) : null;
+    ? (report.checks.menuPrefix = {layer, omitted: 0}) : null;
   window.__desktopSmokeWatchUI = (device, owner) => {
     try {
       if (uiDevices.length >= 8 || !device?.lost?.then) return;
@@ -35,6 +37,7 @@
           return false;
         }
         entry[phase + 'At'] ??= at();
+        if (prefix && owner === 'menu' && phase === 'background') return prefix.layer;
         if (phase !== 'submitted' || entry.queue) return;
         const settled = status => { entry.queue = status; entry.queueAt = at(); };
         try {

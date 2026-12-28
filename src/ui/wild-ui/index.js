@@ -111,16 +111,19 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    const name=[current?.aria??current?.label??'Wild Guardians',current?.detail,current?.adjust?Math.round(current.value*100)+' %':null].filter(Boolean).join(', ');
    if(canvas.getAttribute('aria-label')!==name)canvas.setAttribute('aria-label',name);
    background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);
-   firstFrame?.('background');
-   renderer.render(background.scene,background.camera);
+   const probe=firstFrame?.('background');
+   if(probe==='clear')renderer.clear();
+   else renderer.render(background.scene,background.camera);
    const omitTotem=firstFrame?.('totem')===false;
    if(!omitTotem){
     totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
     firstFrame?.('totemReturned');
    }
-   renderer.autoClear=false;
-   try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
-   if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
+   if(probe!=='clear'&&probe!=='background'){
+    renderer.autoClear=false;
+    try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
+    if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
+   }
    if(softwareQueue){
     try{
      const work=pendingFrame=softwareQueue.onSubmittedWorkDone();

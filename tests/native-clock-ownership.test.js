@@ -17,9 +17,9 @@ const nativeLease=section('function nativeResourceLease(){','\n');
 const remoteLease=section('function remoteClockLease(','  function renderScene(');
 const preparation=section('canPrepareInterval:()=>{','},certify:group.certify').slice('canPrepareInterval:'.length)+'}';
 const select=new Function('workers','settlements','crops','roster','visualClock','remoteMotionGroup',
- 'firstReplacementFrame','stream','state','nativeRouteResourceRevision','preparedNativeWorldBoundary','sameNativeWorldBoundary',`${nativeLease}\n${blockers}\n${remoteLease}\nconst group=remoteMotionGroup,historicalClock=visualClock;return {prepare:${preparation},clock:remoteClockLease,blockers:remotePresentationBlockers};`);
+ 'firstReplacementFrame','stream','state','nativeRouteResourceRevision','preparedNativeWorldBoundary','sameNativeWorldBoundary','sceneMotionPort',`${nativeLease}\n${blockers}\n${remoteLease}\nconst group=remoteMotionGroup,historicalClock=visualClock;return {prepare:${preparation},clock:remoteClockLease,blockers:remotePresentationBlockers};`);
 
-function fixture({gate=null,worker=null,animal=null,provisional=0,replacement=null,replacementBoundary=null}={}){
+function fixture({gate=null,worker=null,animal=null,provisional=0,sceneMotionPort=null,replacement=null,replacementBoundary=null}={}){
  let now=0,sequence=0,lastElapsed=0,committed=null;
  const clock=createConfirmedHistoricalClock({initialElapsed:0,now:()=>now,timeOrigin:0});
  const support={sequence:1,start:0,end:.1,valid:()=>true,actors:[]};
@@ -31,7 +31,7 @@ function fixture({gate=null,worker=null,animal=null,provisional=0,replacement=nu
  const stream={status:()=>({closed:false,sequence,lastElapsed}),timelineStatus:()=>({receivedElapsed:.1}),lastConfirmedClockSegments:()=>committed,nextTimelineBoundary:()=>sequence?null:{sequence:1,elapsed:.1},previewNextMotionBoundary:()=>sequence?null:preview,advanceNextTimelineBoundary(){sequence=1;lastElapsed=.1;committed=segments;return true;}};
  const state={get elapsed(){return lastElapsed;}};
  const surface=select({nativeRouteLease:()=>owners.worker},{nativeGateLease:()=>owners.gate,status:()=>({provisional})},null,animals,clock,group,
-  replacement,stream,state,0,replacementBoundary,sameNativeWorldBoundary);
+  replacement,stream,state,0,replacementBoundary,sameNativeWorldBoundary,sceneMotionPort);
  const pump=createConfirmedTimelinePump({stream,preparedIntervals:true,historicalPlayback:{clock,now:()=>now,certify:group.certify,lastRejection:group.lastRejection,start:group.start,isCurrent:group.isCurrent,finish:group.finish,abort:group.abort,canPrepareInterval:surface.prepare}});
  return {owners,clock,pump,surface,advance(ms){now=ms;return pump.advance();},metadata:()=>({preparedInterval:pump.preparedInterval(),clock:surface.clock()}),close(){pump.dispose();clock.dispose();}};
 }
@@ -54,6 +54,18 @@ for(const owner of ['gate','worker','animal'])test(`${owner} ownership prevents 
   }
   assert.equal(f.clock.elapsed,.1);
   assert.equal(f.owners[owner],lease,'owner and its exact coverage are retained');
+ }finally{f.close();}
+});
+
+test('scene motion uses the prepared native lease instead of inferring it from resident bindings',()=>{
+ const f=fixture({sceneMotionPort:{},worker:{start:0,end:7}});
+ try{
+  assert(!f.surface.prepare().remoteBlockers.includes('native-resource-clock'));
+  const current=f.surface.clock({start:2,end:4});
+  assert.equal(current.elapsed,2);
+  assert.equal(current.safeUntil,4);
+  assert.equal(current.paused,true);
+  assert.deepEqual(current.segments,[]);
  }finally{f.close();}
 });
 
