@@ -79,11 +79,13 @@ jobs:
           if ((Get-Item -LiteralPath $key).GetValueNames() -contains $name) { throw 'Existing WebView2 policy for QA executable' }
           $gpuLog = Join-Path $env:RUNNER_TEMP 'wg-webview2-ci.log'
           if (Test-Path -LiteralPath $gpuLog) { throw 'Expected a fresh WebView2 log path' }
-          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
+          # The WebGPU adapter switch alone can leave ANGLE on D3D11. Exercise
+          # the canvas with both backends using software on this runner.
+          $flags = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --use-angle=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
           New-ItemProperty -LiteralPath $key -Name $name -PropertyType String -Value $flags | Out-Null
           "created=true" >> $env:GITHUB_OUTPUT
           if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $flags) { throw 'WebView2 QA policy mismatch' }
-          "WebView2 functional tests request SwiftShader for $name only. Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
+          "WebView2 functional tests request SwiftShader for WebGPU and ANGLE for $name only. Hardware performance is out of scope." >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test the packaged game in WebView2
         id: desktop-smoke
         shell: pwsh
@@ -203,7 +205,7 @@ jobs:
           $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           $name = 'wild-guardians-africa.exe'
           $gpuLog = Join-Path $env:RUNNER_TEMP 'wg-webview2-ci.log'
-          $expected = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
+          $expected = '--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --use-angle=swiftshader --enable-logging --log-file="{0}"' -f $gpuLog
           if ((Get-ItemPropertyValue -LiteralPath $key -Name $name) -ne $expected) {
             throw 'Unexpected change to WebView2 QA policy'
           }
