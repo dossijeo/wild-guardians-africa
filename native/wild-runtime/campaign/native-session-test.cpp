@@ -226,14 +226,14 @@ static void resumeWork(const std::string &scene,const Json &options) {
     };
     auto start=[&](const std::string &snapshot) {
         engine=std::make_unique<NativeSession>("engine",".");
-        return send({{"action","start"},{"snapshot",snapshot},{"tutorial",options}});
+        return send({{"action","start"},{"snapshot",snapshot},{"tutorial",options},{"musicEvents",1}});
     };
     std::set<std::string> slots;
     auto reload=[&](const char *where) {
         const auto reply=send({{"action","save"}});
         const auto text=reply.at("save").get<std::string>();
         const auto copy=Json::parse(text);
-        if (copy.at("wildSession")!=1 || copy.contains("workerNativeAuthorityCheckpoint") ||
+        if (copy.at("wildSession")!=1 || copy.contains("_commandEvents") || copy.contains("workerNativeAuthorityCheckpoint") ||
             !slots.insert(copy.at("slotId").get<std::string>()).second)
             throw std::runtime_error("Invalid native save identity");
         engine.reset();
@@ -251,6 +251,8 @@ static void resumeWork(const std::string &scene,const Json &options) {
             }
         }
         const auto restored=start(text);
+        if (!restored.at("cues").empty() || restored.at("music").at("starting")!=true ||
+            !restored.at("music").at("facts").empty()) throw std::runtime_error("Old effects replayed on restore");
         for (auto key:{"day","time","elapsed","money","workers","placed"})
             if (reply.at(key)!=restored.at(key)) throw std::runtime_error(std::string("Changed checkpoint ")+where+" "+key);
         std::map<std::string,std::pair<double,double>> positions;
@@ -295,9 +297,101 @@ static void resumeWork(const std::string &scene,const Json &options) {
     throw std::runtime_error("Saved crop was never delivered");
 }
 
+// Run a complete encounter under the same thread, production clock and
+// local transport as the app. A raw submit loop cannot detect stalled debt.
+static void encounterClock(Json scene) {
+    scene.update(Json{{"time",420.},{"elapsed",420.},{"initialPreparation",false},{"hiringPaidDay",1},
+        {"dayPlan",nullptr},{"pauses",Json::array()},
+        {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
+                      {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}}}});
+    test::SessionProbe session({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}},5);
+    const auto after=session.playUntil(438.);
+    if (after.at("raid")!=false || !after.at("actors").empty() ||
+        after.at("placed").at("structures").front().at("hp")!=580 ||
+        !after.at("pauses").empty()) throw std::runtime_error("Raid did not return control");
+    session.close();
+    if (spatial_body_count() || nav_intent_route_reservation_count())
+        throw std::runtime_error("Raid clock leaked a reservation");
+    std::cout << "Thread clock: encounter through retirement, 600 to 580 at 5x\n";
+}
+
+static void chapter(Json scene) {
+    scene["day"]=11;
+    scene["completedNights"]=10;
+    scene["cinematicSeenAct"]=0;
+    scene["pauses"]=Json::array({"hiring"});
+    NativeSession engine("engine",".");
+    auto send=[&](const Json &input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad chapter frame");
+        return Json::parse(frame.json());
+    };
+    auto start=send({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}});
+    if (start.at("music").at("act")!=1 || !start.at("music").at("facts").empty() ||
+        send({{"action","cinematicFinish"},{"act",1}}).at("note")!="rejected" ||
+        send({{"action","cinematicStart"},{"act",2}}).at("note")!="rejected")
+        throw std::runtime_error("Invalid chapter boundary");
+    for (int repeat=0;repeat<2;++repeat) {
+        auto begun=send({{"action","cinematicStart"},{"act",1}});
+        if (begun.at("note")!="" || begun.at("pauses")!=Json::array({"hiring","campaign-cinematic"}))
+            throw std::runtime_error("Lost chapter pause on retry");
+    }
+    const auto held=send({{"action","advance"},{"requestId",1},{"seconds",.25}});
+    if (held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("advanceAck").contains("inputStopReason"))
+        throw std::runtime_error("Movie advanced clock");
+    const auto blocked=send({{"action","save"}});
+    if (blocked.contains("save") || blocked.at("note")!="save-unavailable" ||
+        blocked.at("pauses")!=held.at("pauses") || !blocked.at("music").at("facts").empty())
+        throw std::runtime_error("Save interrupted chapter");
+    auto finish=send({{"action","cinematicFinish"},{"act",1}});
+    if (finish.at("note")!="" || finish.at("pauses")!=Json::array({"hiring"}) ||
+        finish.at("music").at("act")!=0 || send({{"action","cinematicStart"},{"act",1}}).at("note")!="rejected")
+        throw std::runtime_error("Chapter consumed hiring or replayed");
+    const auto saved=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
+    if (saved.at("cinematicSeenAct")!=1 || saved.contains("_commandEvents")) throw std::runtime_error("Lost chapter");
+}
+
+// A controlled boundary, not a replay of a hundred nights.
+static void ending(Json scene) {
+    scene.update(Json{{"day",100},{"completedNights",99},{"time",599.75},{"elapsed",59999.75},
+                      {"cinematicSeenAct",9},{"initialPreparation",false},{"pauses",Json::array()},
+                      {"hiringPaidDay",100},{"nightPlan",{{"done",true}}}});
+    NativeSession engine("engine",".");
+    auto send=[&](const Json &input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad ending frame");
+        return Json::parse(frame.json());
+    };
+    send({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}});
+    auto win=send({{"action","advance"},{"requestId",1},{"seconds",.25}});
+    if (win.at("day")!=101 || win.at("result")!="victory" || win.at("music").at("act")!=10 ||
+        win.at("music").at("facts").back()[0]!="CampaignWon") throw std::runtime_error("Missing ending");
+    auto movie=send({{"action","cinematicStart"},{"act",10}});
+    if (movie.at("pauses")!=Json::array({"campaign-cinematic"}) ||
+        send({{"action","continuePostgame"}}).at("note")!="unavailable") throw std::runtime_error("Lost final act");
+    auto done=send({{"action","cinematicFinish"},{"act",10}});
+    if (done.at("music").at("act")!=0 || !done.at("pauses").empty()) throw std::runtime_error("Final act replayed");
+    auto open=send({{"action","continuePostgame"}});
+    if (open.at("music").at("postgame")!=true || open.at("music").at("facts").size()!=1 ||
+        open.at("music").at("facts").front()[0]!="PostgameStarted" || !open.at("result").is_null() ||
+        open.at("pauses")!=Json::array({"hiring"})) throw std::runtime_error("Cannot reopen after victory");
+    auto twice=send({{"action","continuePostgame"}});
+    if (twice.at("note")!="unavailable" || !twice.at("music").at("facts").empty())
+        throw std::runtime_error("Postgame rewarded twice");
+    auto hire=send({{"action","hire"},{"crew",{1,0,0,0}}});
+    const auto next=send({{"action","advance"},{"requestId",2},{"seconds",.25}});
+    if (hire.at("hiring")!=false || hire.at("workers")!=1 || next.at("time")!=.25 || next.at("day")!=101)
+        throw std::runtime_error("Postgame did not resume");
+    std::cout << "Chapter 1 and 10, event delivery and postgame clock passed\n";
+}
+
 // Exercise the normal opening, fractional entry receipt, attacks and dawn.
 static void firstNight(const std::string &scene,const Json &options) {
     NativeSession engine("engine",".");
+    std::map<std::string,int> facts,sounds;
+    int publication=0;
     auto send=[&](const Json &input) {
         const auto bytes=engine.submit(input.dump());
         FrameReader frame;
@@ -305,9 +399,23 @@ static void firstNight(const std::string &scene,const Json &options) {
         auto reply=Json::parse(frame.json());
         if (input.contains("requestId") && reply.at("advanceAck").at("requestId")!=input.at("requestId"))
             throw std::runtime_error("Mismatched night request");
+        ++publication;
+        if (input.at("action")=="tutorialGuide") {
+            if (reply.contains("music")) throw std::runtime_error("Guide emitted music");
+            return reply;
+        }
+        const auto &music=reply.at("music");
+        if (music.at("sequence")!=publication || music.at("starting")!=(publication==1))
+            throw std::runtime_error("Unordered presentation");
+        for (const auto &row:music.at("facts")) {
+            ++facts[row[0].get<std::string>()];
+            if (row[0]=="RaidSpawned" && row[1]!="raid-1-night") throw std::runtime_error("Lost raid identity");
+            if (row[0]=="Dawn" && row[2]==0) throw std::runtime_error("Missing dawn variant");
+        }
+        for (const auto &cue:reply.at("cues")) ++sounds[cue.get<std::string>()];
         return reply;
     };
-    send({{"action","start"},{"snapshot",scene},{"tutorial",options}});
+    send({{"action","start"},{"snapshot",scene},{"tutorial",options},{"musicEvents",1}});
     send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
     send({{"action","recommended"}});
     auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
@@ -321,7 +429,11 @@ static void firstNight(const std::string &scene,const Json &options) {
         if (ack.at("requestId")!=i+1 || !(consumed>0 && consumed<=.25) ||
             std::abs(now-(i*.25+consumed))>1e-8 || std::abs(view.at("elapsed").get<double>()-now)>1e-8)
             throw std::runtime_error("Mismatched night receipt");
-        if (consumed==.25) continue;
+        if (consumed==.25) {
+            if (ack.contains("inputStopReason")) throw std::runtime_error("Spurious clock boundary");
+            continue;
+        }
+        if (ack.at("inputStopReason")!="raid-transition") throw std::runtime_error("Missing entry boundary");
         if (now<323 || now>548 || view.at("raid")!=true || view.at("actors").size()!=1 ||
             view.at("actors")[0].at("species")!="warthog" || view.at("actors")[0].at("status")!="entering" ||
             view.at("defense").at("beasts").size()!=1 || spatial_body_count()!=1)
@@ -366,7 +478,8 @@ static void firstNight(const std::string &scene,const Json &options) {
                         dawn.at("money")!=after.at("money") || !dawn.at("result").is_null())
                         throw std::runtime_error("Incorrect first dawn");
                     const auto paused=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
-                    if (paused.at("advanceAck").at("inputSecondsConsumed")!=0 || paused.at("elapsed")!=dawn.at("elapsed"))
+                    if (paused.at("advanceAck").at("inputSecondsConsumed")!=0 ||
+                        paused.at("advanceAck").contains("inputStopReason") || paused.at("elapsed")!=dawn.at("elapsed"))
                         throw std::runtime_error("Dawn hiring failed to pause");
                     const auto hire=send({{"action","hire"},{"crew",{1,0,0,0}}});
                     if (hire.at("hiring")!=false || hire.at("workers")!=1 || hire.at("money")>=dawn.at("money"))
@@ -375,6 +488,12 @@ static void firstNight(const std::string &scene,const Json &options) {
                     if (next.at("advanceAck").at("inputSecondsConsumed")!=.25 || next.at("day")!=2 ||
                         std::abs(next.at("time").get<double>()-.25)>1e-8 || std::abs(next.at("elapsed").get<double>()-600.25)>1e-8)
                         throw std::runtime_error("Second day stalled");
+                    for (auto kind:{"NightStarted","RaidSpawned","RaidEnded","Dawn"})
+                        if (facts[kind]!=1) throw std::runtime_error(std::string("Incorrect fact count: ")+kind);
+                    for (auto kind:{"ui_buy","game_attack_alert","game_attack_over"})
+                        if (sounds[kind]!=1) throw std::runtime_error(std::string("Incorrect cue count: ")+kind);
+                    if (sounds["eco_crop_sold"]<1 || sounds["farm_crop_to_crate"]<1 || sounds["ui_click"])
+                        throw std::runtime_error("Unexpected automatic harvest cues");
                     std::cout << "Dawn day 2 elapsed=" << next.at("elapsed") << " money=" << next.at("money")
                               << " energy=" << next.at("energy") << '\n';
                     return;
@@ -532,6 +651,7 @@ int main(int argc,char **argv) try {
         }
         if (culture==0) mixedWave(state);
         if (biome==0 && culture==0) {
+            chapter(Json::parse(scene));
             firstNight(scene,options);
             resumeWork(scene,options);
         }
@@ -609,6 +729,8 @@ int main(int argc,char **argv) try {
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
             cases.at(1).at("command").at("action")!="extra")
             throw std::runtime_error("Incomplete reference replay");
+        encounterClock(cases.front().at("snapshot"));
+        ending(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
         recoverCrate(cases.front().at("snapshot"));

@@ -148,6 +148,7 @@ struct Screen {
             uploads++;
         }
         std::swap(current, incoming);
+        actors.placementChanged();
         placementReady = true;
         return !relight || prepareSun(false);
     }

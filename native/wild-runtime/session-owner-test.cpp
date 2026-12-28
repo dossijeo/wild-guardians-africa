@@ -401,6 +401,38 @@ int main() {
             o.close();
         }
         {
+            // The native simulation presents a contact before spending the rest
+            // of the frame. Only a confirmed cut can release that debt.
+            for (int mode = 0; mode < 9; ++mode) {
+                Fake t;
+                t.custom = t.marked = true;
+                t.reason = "raid-transition";
+                t.consumed = mode == 3 ? 0. : .04;
+                t.extra = {{"pauses", J::array()}, {"hiring", false}, {"raid", mode != 1}, {"result", nullptr}};
+                if (mode == 4) t.extra["pauses"] = J::array({"tutorial-action"});
+                if (mode == 5) t.extra["hiring"] = true;
+                if (mode == 6) t.extra["result"] = "defeat";
+                if (mode == 7) t.extra.erase("raid");
+                if (mode == 8) t.extra["raid"] = "true";
+                VisualPublication v;
+                ResponseEffects q;
+                SessionOwner<Fake> o(t, v, q, 120 + mode);
+                o.step(.15);
+                if (mode == 2) o.paused(true);
+                o.step(0);
+                if (mode >= 2) check(t.sends == 1 && o.boundaryBlocked(), "raid overrode pause");
+                if (mode == 2) {
+                    o.paused(false);
+                    o.step(0);
+                }
+                if (mode <= 2)
+                    check(t.sends == 2 && !o.boundaryBlocked() &&
+                          std::abs(t.command.at("seconds").get<double>() - .11) < 1e-14,
+                          "lost time after raid publication");
+                o.close();
+            }
+        }
+        {
             // These replies must not cause automatic boundary resumption.
             for (int mode = 0; mode < 12; mode++) {
                 Fake t;

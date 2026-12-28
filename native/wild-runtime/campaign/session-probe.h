@@ -54,8 +54,8 @@ class SessionProbe {
     }
   public:
     Json observations = Json::array(), initial;
-    explicit SessionProbe(Json start)
-        : thread(open,visual,effects,1,1,true,std::nullopt,std::move(start)), initial(receive()) {}
+    explicit SessionProbe(Json start,int speed=1)
+        : thread(open,visual,effects,1,speed,true,std::nullopt,std::move(start)), initial(receive()) {}
     Json send(const Json &command) {
         observations.clear();
         if (!thread.command(++id,command)) throw std::runtime_error("Campaign command refused by owner");

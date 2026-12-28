@@ -151,6 +151,26 @@ inline void applyWeather(Json &game) {
                                                          {"targets",affected},{"day",game.at("day")}});
 }
 
+inline void beginShift(Json &game) {
+    for (auto &p:game.at("plants")) if (p.at("alive")==true) {
+        const auto *center=nearestCenter(game,p.at("x"),p.at("z"));
+        p["centerId"]=center?center->at("id"):Json(nullptr);
+    }
+    game["hiringPaidDay"]=nullptr;
+    workforce::rebuildTasks(game);
+    game.at("pauses").push_back("hiring");
+}
+
+inline bool continuePostgame(Json &game) {
+    if (game.at("result")!="victory" || !game.at("pauses").empty()) return false;
+    game["result"]=nullptr;
+    game["postgame"]=true;
+    game["nightPlan"]=game["dayPlan"]=nullptr;
+    beginShift(game);
+    workforce::publishEvent(game,{{"type","PostgameStarted"}});
+    return true;
+}
+
 inline void closeNight(Json &game) {
     if (game.at("time")!=600 || workforce::present(game,"raid") || workforce::present(game,"result"))
         throw std::logic_error("Night still active");
@@ -178,13 +198,7 @@ inline void closeNight(Json &game) {
         workforce::publishEvent(game,{{"type","CampaignWon"}});
         return;
     }
-    for (auto &p:game.at("plants")) if (p.at("alive")==true) {
-        const auto *center=nearestCenter(game,p.at("x"),p.at("z"));
-        p["centerId"]=center?center->at("id"):Json(nullptr);
-    }
-    game["hiringPaidDay"]=nullptr;
-    workforce::rebuildTasks(game);
-    game.at("pauses").push_back("hiring");
+    beginShift(game);
     workforce::publishEvent(game,{{"type","Dawn"},{"completedNights",game.at("completedNights")},{"result",nullptr}});
 }
 } // namespace wild::campaign::dawn

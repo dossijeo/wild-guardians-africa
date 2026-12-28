@@ -1399,6 +1399,13 @@ async function night() {
         uncertain.meshes !== ready.meshes || strike.with === release.with)
       throw Error('Wrong hoe selection during planting '+JSON.stringify(
         [ready.meshes,strike.meshes,release.meshes,uncertain.meshes]));
+    const planting = farmer.slice();
+    planting[2] = 'plant';
+    planting[6] = .30;
+    const late = await window.presentation.latePlacement({...moved, time:120, placed:field, actors:[planting]});
+    if (late.meshes !== uncertain.meshes || late.before !== uncertain.with ||
+        late.updated !== strike.meshes || late.after !== strike.with)
+      throw Error('Stale planting pose after placement ' + JSON.stringify({late, uncertain, strike}));
     const reach = await preview('plant', 3.8, 'tool-reach');
     const water = await preview('water', 0, 'tool-water');
     const pour = await preview('water', .96, 'tool-pour');
@@ -1451,7 +1458,7 @@ async function night() {
       waterBytes,
       objects,
       placement,
-      live: {before, dawn, cropsOff, hidden, full, tags},
+      live: {before, dawn, cropsOff, hidden, full, tags, late},
       impact,
       actors: {beast, reloaded, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],

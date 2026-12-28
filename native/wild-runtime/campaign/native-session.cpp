@@ -1,5 +1,6 @@
 #include "native-session.h"
 #include "dawn.h"
+#include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
 #include "tutorial.h"
@@ -30,6 +31,7 @@ struct NativeSession::State {
     const std::string identity = newIdentity();
     FrameWriter writer;
     Json game;
+    bool music=false;
     std::optional<Tutorial> tutorial;
     Json hiringNarration;
     Placement placement{map};
@@ -51,6 +53,10 @@ struct NativeSession::State {
                 throw std::invalid_argument("Unknown native campaign checkpoint");
             routes.resume(snapshot);
         }
+        music=input.value("musicEvents",0)==1;
+        snapshot.erase("_commandEvents");
+        if (!workforce::present(snapshot,"cinematicSeenAct"))
+            snapshot["cinematicSeenAct"]=std::min(10,snapshot.at("completedNights").get<int>()/10);
         map.open(snapshot);
         // Saved roster order is not authority over a doorway. Occupants
         // with confirmed positions take precedence over a queue on restore.
@@ -140,9 +146,15 @@ struct NativeSession::State {
         const auto &action = input.at("action").get_ref<const std::string &>();
         std::string note;
         Json extra = Json::object();
+        if (sequence && action!="save") game["_commandEvents"]=nullptr;
         if (action == "start") start(input);
         else if (!sequence) throw std::logic_error("Campaign not started");
-        else if (action=="tutorialGuide") {
+        else if (action=="continuePostgame") {
+            if (!dawn::continuePostgame(game)) note="unavailable";
+            else routes.changed();
+        } else if (action=="cinematicStart" || action=="cinematicFinish") {
+            if (!presentation::cinematic(game,input)) note="rejected";
+        } else if (action=="tutorialGuide") {
             if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
             const auto &tool=input.at("toolKind").get_ref<const std::string &>();
             extra["guide"]={{"toolKind",tool},{"sequence",sequence+1},{"target",placement.guide(game,tool)}};
@@ -156,13 +168,20 @@ struct NativeSession::State {
             if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
         } else if (action == "advance") {
             double consumed=0;
+            const bool inRaid=workforce::present(game,"raid");
             if (game.at("pauses").empty() && !workforce::present(game,"result")) {
                 consumed=advance(input.at("seconds"));
             }
-            if (input.contains("requestId"))
-                extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
+            if (input.contains("requestId")) {
+                auto &ack=extra["advanceAck"];
+                ack={{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
+                if (consumed>0 && consumed<input.at("seconds").get<double>() && game.at("pauses").empty() &&
+                    !workforce::present(game,"result") && (inRaid || workforce::present(game,"raid")))
+                    ack["inputStopReason"]="raid-transition";
+            }
         } else if (action == "save") {
-            if (workforce::present(game,"raid") || workforce::present(game,"result")) note="save-unavailable";
+            if (workforce::present(game,"raid") || workforce::present(game,"result") ||
+                workforce::contains(game.at("pauses"),"campaign-cinematic")) note="save-unavailable";
             else {
                 Json copy=game;
                 copy.erase("workerNativeAuthorityCheckpoint");
@@ -211,7 +230,11 @@ struct NativeSession::State {
         reply["nativeAnimals"] = 1;
         reply["gesture"] = nullptr;
         reply["palettes"] = Json::array();
-        reply["cues"] = Json::array();
+        const auto batch=game.find("_commandEvents");
+        const Json empty;
+        presentation::publish(reply,game,batch==game.end()?empty:*batch,sequence+1,action=="start",
+                              music && action!="tutorialGuide");
+        if (batch!=game.end()) game.erase(batch);
         reply["impactOwners"] = {{"session",identity},{"seq",sequence+1},{"rows",Json::array()}};
         const auto result = writer.write(reply.dump());
         ++sequence;

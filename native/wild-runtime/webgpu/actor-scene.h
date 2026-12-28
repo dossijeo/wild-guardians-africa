@@ -8,6 +8,7 @@
 #include "tutorial-hud.h"
 #include "action-hud.h"
 #include "../guide-palette.h"
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <vector>
@@ -69,6 +70,7 @@ class ActorScene {
     double played_ = -1;
     size_t worldCount_ = 0;
     bool dirty_ = false, reduced_ = false;
+    bool projectionDirty_ = false;
     void appendMeshes(const wild::render::PreparedActor &prepared) {
         wild::render::actorMeshes(prepared, wild::render::MaterialPass::all,
             [&](const ActorDraw &command) {
@@ -111,7 +113,9 @@ class ActorScene {
 #ifdef WILD_WEB_PROBE
         physical_ = sampled_ = 0;
 #endif
-        if (!motion_.prepare(view_, [&](float x, float z) { return surface.heightAt(x,z); }, view_.animateAnimals))
+        // A late sprout changes the presentation of the current pose only.
+        // Reuse the animation sample and its physics exits until the next publication.
+        if (dirty_ && !motion_.prepare(view_, [&](float x, float z) { return surface.heightAt(x,z); }, view_.animateAnimals))
             return false;
         motion::PaletteLayout layout{ActorPass::paletteLimit};
         const auto *batch = motion_.batch();
@@ -165,6 +169,12 @@ class ActorScene {
     ActorPass pass;
     TutorialHud tutorial;
     ActionHud actions;
+    void placementChanged() {
+        // Keep dirty_ reserved for unpublished actor changes. ActorView uses
+        // it to decide whether the last publication actually reached a draw.
+        if (!dirty_ && std::any_of(view_.actors.begin(), view_.actors.end(), wild::render::planting))
+            projectionDirty_ = true;
+    }
     bool reducedMotion() const { return reduced_; }
     std::optional<wild::GuideFlight> flight;
     const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
@@ -305,7 +315,7 @@ class ActorScene {
     }
     template <class Surface>
     bool prepare(wild::WorldScene &scene, const Surface &surface, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
-        if (dirty_) {
+        if (dirty_ || projectionDirty_) {
             if (!buildDraws(surface, items))
                 return false;
             worldCount_ = draws_.size();
@@ -345,9 +355,9 @@ class ActorScene {
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
         if (!draws_.empty() &&
             !pass.uploadAndDrawContacts(encoder, scene, vp, draws_, contacts_, contactsChanged_,
-                                        dirty_, motion_.batch(), bones_, guide_.bones, worldCount_))
+                                        dirty_ || projectionDirty_, motion_.batch(), bones_, guide_.bones, worldCount_))
             return false;
-        dirty_ = contactsChanged_ = false;
+        dirty_ = projectionDirty_ = contactsChanged_ = false;
         return true;
     }
     bool drawWorld(WGPURenderPassEncoder encoder) {

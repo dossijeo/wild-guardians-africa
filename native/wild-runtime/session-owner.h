@@ -295,17 +295,18 @@ template <class Transport> class SessionOwner {
                         applied = ack.at("inputSecondsConsumed").get<double>();
                         if (!std::isfinite(applied) || applied < 0 || applied > sentSeconds_)
                             bad = true;
-                        if (!bad && ack.contains("inputStopReason") &&
-                            ack.at("inputStopReason").is_string() &&
-                            ack.at("inputStopReason") == "loop-residue") {
-                            const double rest = sentSeconds_ - applied;
-                            resumeResidue = applied > 0 && rest > 0 && rest <= 1e-9 &&
-                                            local_->contains("pauses") && local_->at("pauses").is_array() &&
-                                            local_->at("pauses").empty() && local_->contains("hiring") &&
-                                            local_->at("hiring").is_boolean() &&
-                                            !local_->at("hiring").get<bool>() && local_->contains("raid") &&
-                                            local_->at("raid") == false && local_->contains("result") &&
-                                            local_->at("result").is_null();
+                        if (!bad && applied > 0 && applied < sentSeconds_ && ack.contains("inputStopReason")) {
+                            const auto &reason = ack.at("inputStopReason");
+                            // A physical contact may leave the raid active. Only a
+                            // rounding residue requires a peaceful view and a tiny remainder.
+                            const bool running = local_->contains("pauses") && local_->at("pauses").is_array() &&
+                                local_->at("pauses").empty() && local_->contains("hiring") &&
+                                local_->at("hiring").is_boolean() && !local_->at("hiring").get<bool>() &&
+                                local_->contains("raid") && local_->at("raid").is_boolean() &&
+                                local_->contains("result") && local_->at("result").is_null();
+                            resumeResidue = running && (reason == "raid-transition" ||
+                                (reason == "loop-residue" && sentSeconds_ - applied <= 1e-9 &&
+                                 !local_->at("raid").get<bool>()));
                         }
                     }
                 }
