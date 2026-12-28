@@ -3,19 +3,21 @@
 #include <numeric>
 
 namespace wild::campaign::workforce {
-// Until the power and event effects have owners, reject modified crops
-// instead of silently turning their bonuses into the base price.
+// Keep the profile and fertility bonuses rational through pickup and delivery.
+// A power or blessing needs separate accounting for its contribution.
 inline void reap(Json &game,Json &worker,Json &plant) {
     if (!plant.at("alive").get<bool>() || !plant.value("harvestRequested",false) ||
         plant.at("growth").get<double>()<duration(plant.at("species")) ||
         present(worker,"crateId") || present(plant,"multiplyPower") ||
-        present(plant,"multiplyHarvest") || present(plant,"harvestBonus") || present(plant,"blessing"))
+        present(plant,"multiplyHarvest") || present(plant,"blessing"))
         throw std::logic_error("Invalid ordinary harvest");
     const auto &profile=model::library(worker.at("profile").get_ref<const std::string &>());
     const auto &crop=model::cropSpec(plant.at("species"));
-    const std::int64_t amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5);
-    const auto divisor=std::gcd(amount,5);
-    const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(5/divisor)}};
+    const auto bonus=plant.value("harvestBonus",0.);
+    if (!(bonus>=0 && bonus<=100) || std::floor(bonus)!=bonus) throw std::invalid_argument("Invalid harvest bonus");
+    const auto amount=std::int64_t(crop.value)*(profile.bonus ? 6 : 5)*(100+int(bonus));
+    const auto divisor=std::gcd(amount,500);
+    const Json value={{"n",std::to_string(amount/divisor)},{"d",std::to_string(500/divisor)}};
     auto &next=game.at("nextId");
     const auto id="crate-"+std::to_string(next.get<std::uint64_t>());
     next=next.get<std::uint64_t>()+1;

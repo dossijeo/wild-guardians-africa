@@ -223,7 +223,10 @@ static void firstNight(const std::string &scene,const Json &options) {
         const auto bytes=engine.submit(input.dump());
         FrameReader frame;
         if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad night frame");
-        return Json::parse(frame.json());
+        auto reply=Json::parse(frame.json());
+        if (input.contains("requestId") && reply.at("advanceAck").at("requestId")!=input.at("requestId"))
+            throw std::runtime_error("Mismatched night request");
+        return reply;
     };
     send({{"action","start"},{"snapshot",scene},{"tutorial",options}});
     send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
@@ -245,7 +248,96 @@ static void firstNight(const std::string &scene,const Json &options) {
             view.at("defense").at("beasts").size()!=1 || spatial_body_count()!=1)
             throw std::runtime_error("Invalid night clock");
         std::cout << "First physical entry at " << now << " final receipt=" << consumed << '\n';
-        return;
+        const auto id=view.at("actors")[0].at("id");
+        double last=now,x=view.at("actors")[0].at("x"),z=view.at("actors")[0].at("z"),phase=0;
+        double due=0,walked=0,hp=600,retreat=0;
+        std::set<std::string> attacks;
+        std::string attack;
+        int request=i+2;
+        for (int step=0;step<120;++step) {
+            const auto response=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
+            const double at=response.at("elapsed"),dt=response.at("advanceAck").at("inputSecondsConsumed");
+            if (dt<=0 || dt>.25 || std::abs(last+dt-at)>1e-8 || std::abs(response.at("time").get<double>()-at)>1e-8)
+                throw std::runtime_error("Incorrect attack clock");
+            const auto &center=response.at("placed").at("structures").at(0);
+            if (response.at("raid")==false) {
+                if (attacks.size()!=2 || hp!=560 || center.at("hp")!=560 || due || retreat<5 || spatial_body_count()!=0 ||
+                    nav_intent_route_reservation_count()!=0 || !response.at("actors").empty() ||
+                    !response.at("defense").at("beasts").empty()) throw std::runtime_error("Incomplete retreat");
+                const auto after=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
+                if (after.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
+                    std::abs(after.at("elapsed").get<double>()-at-.25)>1e-8 || after.at("raid")!=false ||
+                    after.at("placed").at("structures").at(0).at("hp")!=560)
+                    throw std::runtime_error("Clock stalled after retreat");
+                std::cout << "Retired at " << at << " after " << attacks.size() << " hits, no reservations\n";
+                double through=after.at("elapsed");
+                for (int tick=0;tick<700;++tick) {
+                    const auto dawn=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
+                    const double ack=dawn.at("advanceAck").at("inputSecondsConsumed");
+                    through+=ack;
+                    if (!(ack>0 && ack<=.25) || std::abs(dawn.at("elapsed").get<double>()-through)>1e-8)
+                        throw std::runtime_error("Incorrect elapsed at dawn");
+                    if (dawn.at("day")==1) continue;
+                    if (std::abs(through-600)>1e-8 || dawn.at("day")!=2 || dawn.at("time")!=0 ||
+                        dawn.at("nights")!=1 || dawn.at("hiring")!=true || dawn.at("workers")!=0 ||
+                        dawn.at("money")!=after.at("money") || !dawn.at("result").is_null())
+                        throw std::runtime_error("Incorrect first dawn");
+                    const auto paused=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
+                    if (paused.at("advanceAck").at("inputSecondsConsumed")!=0 || paused.at("elapsed")!=dawn.at("elapsed"))
+                        throw std::runtime_error("Dawn hiring failed to pause");
+                    const auto hire=send({{"action","hire"},{"crew",{1,0,0,0}}});
+                    if (hire.at("hiring")!=false || hire.at("workers")!=1 || hire.at("money")>=dawn.at("money"))
+                        throw std::runtime_error("Cannot hire on second day");
+                    const auto next=send({{"action","advance"},{"requestId",request++},{"seconds",.25}});
+                    if (next.at("advanceAck").at("inputSecondsConsumed")!=.25 || next.at("day")!=2 ||
+                        std::abs(next.at("time").get<double>()-.25)>1e-8 || std::abs(next.at("elapsed").get<double>()-600.25)>1e-8)
+                        throw std::runtime_error("Second day stalled");
+                    std::cout << "Dawn day 2 elapsed=" << next.at("elapsed") << " money=" << next.at("money")
+                              << " energy=" << next.at("energy") << '\n';
+                    return;
+                }
+                throw std::runtime_error("Missed dawn");
+            }
+            const auto &a=response.at("actors").at(0),&body=response.at("defense").at("beasts").at(0);
+            const double distance=std::hypot(a.at("x").get<double>()-x,a.at("z").get<double>()-z);
+            const bool leaving=a.at("status")=="retreating";
+            if (a.at("id")!=id || body[0]!=id || body[1]!=a.at("x") || body[2]!=a.at("z") ||
+                distance>(leaving?3.8:1.5)*dt+1e-5 || (due && distance>1e-8) || a.at("motionPhase")<phase ||
+                (leaving && hp!=560) || (retreat>0 && !leaving))
+                throw std::runtime_error("Invalid animal motion "+a.dump());
+            last=at;
+            x=a.at("x");
+            z=a.at("z");
+            phase=a.at("motionPhase");
+            if (leaving) retreat+=distance;
+            else walked+=distance;
+            if (center.at("hp")!=hp) {
+                if (!due || std::abs(due-at)>1e-8 || hp-center.at("hp").get<double>()!=20 ||
+                    walked<1 || a.at("status")=="attacking") throw std::runtime_error("Unexpected impact "+center.dump());
+                hp=center.at("hp");
+                due=0;
+                // A zero-time publication after impact must not start another
+                // strike, consume the remaining hit or start retreat early.
+                const auto held=send({{"action","advance"},{"requestId",request++},{"seconds",0.}});
+                if (held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("elapsed")!=at ||
+                    held.at("time")!=response.at("time") || held.at("actors")!=response.at("actors") ||
+                    held.at("placed").at("structures").at(0)!=center || held.at("defense")!=response.at("defense"))
+                    throw std::runtime_error("Impact changed without advancing the clock");
+                std::cout << "Strike " << attack << " at " << at << " walked=" << walked << " hp=" << hp << '\n';
+            }
+            if (a.at("status")=="attacking") {
+                const double remaining=a.at("attackRemaining"),duration=a.at("attackDuration");
+                if (!due) {
+                    attack=a.at("attackId");
+                    if (!attacks.insert(attack).second) throw std::runtime_error("Reused attack");
+                    due=at+remaining;
+                }
+                if (a.at("attackId")!=attack || a.at("animation").empty() || remaining<=0 ||
+                    remaining>duration || std::abs(at+remaining-due)>1e-8)
+                    throw std::runtime_error("Inconsistent strike");
+            } else if (due) throw std::runtime_error("Lost strike");
+        }
+        throw std::runtime_error("Animal never retired");
     }
     throw std::runtime_error("Missed the first night");
 }
@@ -256,7 +348,10 @@ static void mixedWave(Json scene) {
     const bool place=scene.at("structures").empty();
     scene.at("time")=scene.at("elapsed")=place?299.875:322.875;
     const auto group=Json::array({"warthog","hyena","buffalo","lion","rhino"});
-    scene.at("nightPlan")={{"at",323.},{"group",group},{"done",false}};
+    Json incoming=Json::array();
+    for (const auto &species:group) incoming.push_back({{"species",species},{"hits",1}});
+    scene.at("nightPlan")={{"at",323.},{"group",group},{"done",false},{"pressureVersion",1},
+        {"pressureFacts",Json::object()},{"actors",incoming},{"waves",Json::array({incoming,Json::array({incoming.front()})})}};
     NativeSession engine("engine",".");
     auto send=[&](const Json &input) {
         const auto bytes=engine.submit(input.dump());
@@ -288,6 +383,50 @@ static void mixedWave(Json scene) {
     }
     if (nearest<1.) throw std::runtime_error("Overlapping entry");
     std::cout << "Arrival " << scene.at("biome") << " " << actors.size() << " animals, minimum gap=" << nearest << '\n';
+    // A reduced hit budget isolates simultaneous approaches, strikes, exits
+    // and a second group without making the center collapse in this fixture.
+    Json previous=beasts;
+    double gap=nearest,last=view.at("elapsed");
+    std::set<std::string> seen,attacks,retreats;
+    for (const auto &a:actors) seen.insert(a.at("id").get<std::string>());
+    for (int step=0;step<320;++step) {
+        const auto frame=send({{"action","advance"},{"requestId",step+2},{"seconds",.125}});
+        const double at=frame.at("elapsed"),dt=frame.at("advanceAck").at("inputSecondsConsumed");
+        const auto &moving=frame.at("actors"),&positions=frame.at("defense").at("beasts");
+        if (!(dt>0 && dt<=.125) || std::abs(last+dt-at)>1e-8 || positions.size()!=moving.size() ||
+            int(moving.size())!=spatial_body_count()) throw std::runtime_error("Wave clock or body mismatch");
+        last=at;
+        if (frame.at("raid")==false) {
+            if (!moving.empty() || seen.size()!=6 || attacks.size()!=6 || retreats.size()!=6 || gap<-.00001 ||
+                nav_intent_route_reservation_count()!=0 || frame.at("placed").at("structures")[0].at("hp")!=400)
+                throw std::runtime_error("Incorrect wave resolution "+scene.at("biome").dump()+" gap="+std::to_string(gap));
+            std::cout << "Departure " << scene.at("biome") << " at " << at << " attacks=" << attacks.size()
+                      << " swept gap=" << gap << '\n';
+            return;
+        }
+        auto prior=[&](const Json &body) -> const Json & {
+            for (const auto &p:previous) if (body[0]==p[0]) return p;
+            return body;
+        };
+        for (size_t i=0;i<moving.size();++i) {
+            const auto &a=moving[i],&body=positions[i],&old=prior(body);
+            if (a.at("id")!=body[0] || a.at("x")!=body[1] || a.at("z")!=body[2] ||
+                std::hypot(body[1].get<double>()-old[1].get<double>(),body[2].get<double>()-old[2].get<double>())>dt*3.8+.00001)
+                throw std::runtime_error("Invalid animal displacement");
+            seen.insert(a.at("id").get<std::string>());
+            if (a.at("status")=="attacking") attacks.insert(a.at("attackId").get<std::string>());
+            if (a.at("status")=="retreating") retreats.insert(a.at("id").get<std::string>());
+            for (size_t j=0;j<i;++j) {
+                const auto &peer=positions[j],&from=prior(peer);
+                const double x=old[1].get<double>()-from[1].get<double>(),z=old[2].get<double>()-from[2].get<double>();
+                const double dx=body[1].get<double>()-peer[1].get<double>()-x,dz=body[2].get<double>()-peer[2].get<double>()-z;
+                const double length=dx*dx+dz*dz,t=length?std::clamp(-(x*dx+z*dz)/length,0.,1.):0.;
+                gap=std::min(gap,std::hypot(x+t*dx,z+t*dz)-body[3].get<double>()-peer[3].get<double>());
+            }
+        }
+        previous=positions;
+    }
+    throw std::runtime_error("Unfinished second wave");
 }
 int main(int argc,char **argv) try {
     std::set<std::string> sessions;

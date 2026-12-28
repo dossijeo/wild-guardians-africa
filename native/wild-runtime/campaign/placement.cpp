@@ -238,12 +238,8 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
             if (p.at("alive")==true && distance(at,location(p))<1.1) return false;
         Plot plot(at,{});
         if (!plot.plantable()) return false;
-        const Json *center=activeCenter(game);
-        for (const auto &s : game.at("structures")) {
-            if (s.at("kind")!="center" || s.at("status")!="intact") continue;
-            auto current=distance(at,location(s)), best=distance(at,location(*center));
-            if (current<best || (current==best && s.at("id")<center->at("id"))) center=&s;
-        }
+        const Json *center=nearestCenter(game,at[0],at[1]);
+        if (!center) return false;
         const auto id="plant-"+std::to_string(next);
         Json water=Json::array();
         for (int i=0;i<spec.waters;++i)

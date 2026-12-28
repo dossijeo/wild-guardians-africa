@@ -37,6 +37,7 @@ struct NativeProp {
 };
 static_assert(sizeof(NativeProp) == 40, "Unexpected spatial prop ABI");
 using Point = std::array<double,2>;
+const nlohmann::json &centerGeometry();
 std::vector<Point> centerFootprint(const nlohmann::json &center, const nlohmann::json &village,
                                    const nlohmann::json &state);
 } // namespace wild::terrain

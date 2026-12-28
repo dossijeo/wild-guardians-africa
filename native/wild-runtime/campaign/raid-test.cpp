@@ -1,14 +1,43 @@
 #include "raid-calendar.h"
+#include "dawn.h"
 #include <iostream>
 
 using namespace wild::campaign;
 
 int main() try {
     using workforce::Json;
+    for (const int day:{1,99,100}) for (const bool postgame:{false,true}) for (const int delta:{-1,0}) {
+        Json state={{"time",600},{"elapsed",day*600},{"day",day},{"completedNights",day-1},{"sequence",1},
+                    {"postgame",postgame},{"raid",nullptr},{"result",nullptr},{"events",Json::array()},
+                    {"workers",Json::array()},{"plants",Json::array()},{"crates",Json::array()},{"spells",Json::array()},
+                    {"structures",Json::array()},{"tasks",Json::array()},{"tutorial",Json::object()},
+                    {"eventPlan",nullptr},{"pauses",Json::array()},{"awakenings",{{"enabled",false}}}};
+        state["ledger"]={{"balance",{{"n",std::to_string(dawn::minimum(state)+delta)},{"d","1"}}}};
+        dawn::closeNight(state);
+        const bool loss=delta<0,won=!loss && day==100 && !postgame;
+        if (state.at("day")!=day+1 || state.at("completedNights")!=day || state.at("time")!=0 ||
+            state.at("events").back().at("type")!=(loss?"GameOver":won?"CampaignWon":"Dawn") ||
+            workforce::contains(state.at("pauses"),"hiring")!=(!loss && !won))
+            throw std::logic_error("Incorrect campaign outcome");
+    }
     std::string line;
     while (std::getline(std::cin,line)) {
         auto game=Json::parse(line);
         try {
+            if (game.contains("score")) {
+                const auto &r=game.at("score");
+                auto summary=dawn::scores(r,game.at("day"),game.at("active"),activeCenter(game)!=nullptr,
+                                          double(workforce::coins(game.at("ledger"))));
+                dawn::retire(game);
+                const auto minimum=dawn::minimum(game);
+                dawn::applyWeather(game);
+                const auto resolved=game;
+                dawn::applyWeather(game);
+                if (game!=resolved) throw std::logic_error("Weather applied twice");
+                std::cout << Json{{"summary",summary},{"minimum",minimum},{"rng",game.at("rng")},{"plants",game.at("plants")},
+                    {"crates",game.at("crates")},{"eventPlan",game.at("eventPlan")}}.dump() << '\n';
+                continue;
+            }
             if (game.contains("dayPlan")) {
                 raids::planDayAttack(game);
                 const auto pending=game;

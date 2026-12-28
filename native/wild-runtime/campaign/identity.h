@@ -1,9 +1,23 @@
 #pragma once
 #include <array>
+#include <charconv>
+#include <cstdint>
+#include <stdexcept>
 #include <random>
 #include <string>
 
 namespace wild::campaign {
+inline std::uint64_t numericId(const std::string &text) {
+    const auto dash=text.rfind('-');
+    if (dash==std::string::npos) throw std::invalid_argument("Missing campaign identifier");
+    std::uint64_t n=0;
+    const auto end=text.data()+text.size();
+    const auto result=std::from_chars(text.data()+dash+1,end,n);
+    if (!n || n>=(1ull<<53) || result.ec!=std::errc{} || result.ptr!=end)
+        throw std::invalid_argument("Invalid campaign identifier");
+    return n;
+}
+
 inline std::string newIdentity() {
     std::random_device random;
     std::uniform_int_distribution<unsigned> octet(0, 255);

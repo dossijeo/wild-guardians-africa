@@ -1,4 +1,5 @@
 #include "work-routes.h"
+#include "identity.h"
 #include "harvest.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "placement.h"
@@ -17,17 +18,7 @@ namespace wild::campaign::workforce {
 namespace {
 using Key=std::uint64_t;
 const std::string &name(const Json &item) { return item.get_ref<const std::string &>(); }
-Key key(const Json &id) {
-    const auto &text=name(id);
-    const auto dash=text.rfind('-');
-    if (dash==std::string::npos) throw std::invalid_argument("Missing campaign identifier");
-    Key n=0;
-    const auto end=text.data()+text.size();
-    const auto result=std::from_chars(text.data()+dash+1,end,n);
-    if (!n || n>=(1ull<<53) || result.ec!=std::errc{} || result.ptr!=end)
-        throw std::invalid_argument("Invalid campaign identifier");
-    return n;
-}
+Key key(const Json &id) { return numericId(name(id)); }
 double rank(Key n) {
     double scale=10;
     while (scale<=double(n)) scale*=10;

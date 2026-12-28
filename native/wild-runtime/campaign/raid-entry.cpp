@@ -1,5 +1,7 @@
 #include "raid-entry.h"
 #include "view.h"
+#include "identity.h"
+#include "dawn.h"
 #include "../world-terrain-state.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "../../../src/world/wild-engine/spatial-dynamic-bodies.h"
@@ -16,7 +18,7 @@ namespace {
 using spatial::Point;
 struct Site {
     const recipe::Animal &species;
-    Point entry,exit;
+    Point entry,exit,service;
     double heading;
 };
 const recipe::Animal &definition(const Json &id) {
@@ -31,7 +33,7 @@ struct Formation {
         for (auto id:bodies) spatial_body_remove(double(id));
     }
     bool place(const recipe::Animal &a,Point focus,const spatial::Polygon &hull,
-               double direction,double distance,std::uint64_t id) {
+               double direction,double distance,std::uint64_t id,double offset) {
         const double x=std::sin(direction),z=std::cos(direction);
         const Point start{focus[0]+x*distance,focus[1]+z*distance};
         const Point exit{start[0]+x*3,start[1]+z*3};
@@ -42,38 +44,63 @@ struct Formation {
         // Require a swept path to the perimeter AND the authored escape
         // distance, using the exact same footprint as the execution profile.
         Point service;
-        if (!spatial::servicePoint(hull,start,a.body+.5,service)) return false;
+        const Point approach{focus[0]+std::sin(direction+offset)*distance,focus[1]+std::cos(direction+offset)*distance};
+        if (!spatial::servicePoint(hull,approach,a.body+.5,service)) return false;
         auto swept=[&](Point end) {
             return spatial_animal_attack_segment_clear(start[0],start[1],end[0],end[1],a.body)==1;
         };
+        for (const auto &other:sites) {
+            const double gap=a.body+other.species.body+spatial::attackSiteMargin;
+            if (spatial::distance(other.service,service)<=gap ||
+                spatial::clearance({other.service,other.entry},service)<=gap ||
+                spatial::clearance({service,start},other.service)<=gap ||
+                spatial::clearance({other.service,other.entry},start)<=gap ||
+                spatial::clearance({service,start},other.entry)<=gap) return false;
+        }
         if (!swept(exit) || !swept(service) || !spatialAdmitAnimal(id,start[0],start[1],a.body)) return false;
         bodies.push_back(id);
-        sites.push_back({a,start,exit,std::atan2(service[0]-start[0],service[1]-start[1])});
+        sites.push_back({a,start,exit,service,std::atan2(service[0]-start[0],service[1]-start[1])});
         return true;
     }
     bool select(const Json &group,const Json &center,const spatial::Polygon &hull,
-                int side,std::uint64_t nextBody) {
+                int side,std::uint64_t nextBody,double base) {
         // With no camera hint, prefer the seeded approach and expand to
         // neighboring directions in pairs. Failed probes never draw again.
         const Point focus{center.at("x"),center.at("z")};
         constexpr double pi=3.14159265358979323846;
         bodies.reserve(group.size());
         sites.reserve(group.size());
-        for (const auto &id:group) {
-            const auto &a=definition(id);
+        // Large bodies need a wider part of the approach. Reserve them first
+        // on narrow terrain, then publish in the original campaign order.
+        std::vector<size_t> order(group.size());
+        std::iota(order.begin(),order.end(),0);
+        std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){
+            return definition(group[a]).body>definition(group[b]).body;
+        });
+        for (const auto index:order) {
+            const auto &a=definition(group[index]);
             if (spatial_build_nav_profile(a.context,float(a.body),0)<=0) return false;
             bool placed=false;
-            for (double d:{10.+a.body,14.+a.body,18.+a.body}) {
+            for (int k=0;k<=16 && !placed;++k) {
+              const auto bend=(k%2?(k+1)/2:-k/2)*pi/32;
+              for (double d:{10.+a.body,14.+a.body,18.+a.body,8.+a.body}) {
                 for (int i=0;i<64;++i) {
                     const int offset=(i%2?(i+1)/2:-i/2);
                     const double seed[]={-pi*.5,pi*.5,pi,0.};
-                    const double angle=seed[side]+pi*offset/32;
-                    if (place(a,focus,hull,angle,d,nextBody+bodies.size())) { placed=true; break; }
+                    const double angle=seed[side]+base+pi*offset/32;
+                    if (place(a,focus,hull,angle,d,nextBody+index,bend)) { placed=true; break; }
                 }
                 if (placed) break;
+              }
             }
             if (!placed) return false;
         }
+        std::vector<Site> ordered;
+        ordered.reserve(sites.size());
+        for (size_t i=0;i<order.size();++i)
+            ordered.push_back(sites[std::find(order.begin(),order.end(),i)-order.begin()]);
+        sites.swap(ordered);
+        std::iota(bodies.begin(),bodies.end(),nextBody);
         return true;
     }
 };
@@ -81,12 +108,22 @@ Json position(Point p) { return {{"x",p[0]},{"z",p[1]}}; }
 } // namespace
 
 Wave::~Wave() {
-    for (auto id:bodies) spatial_body_remove(double(id));
+    for (auto id:bodies) if (id) spatial_body_remove(double(id));
 }
 
 bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
-    if (!bodies.empty() || workforce::present(game,"raid")) return false;
-    auto &plan=game.at(daytime?"dayPlan":"nightPlan");
+    if (!bodies.empty()) return false;
+    const auto &prior=game.at("raid");
+    const bool continuing=!prior.is_null();
+    Json follow;
+    if (continuing) {
+        const auto index=prior.at("waveIndex").get<size_t>()+1;
+        if (index>=prior.at("waves").size() || prior.at("daytime")!=daytime) return false;
+        const auto &actors=prior.at("waves").at(index);
+        follow={{"done",false},{"at",game.at("time")},{"group",Json::array()},{"actors",actors}};
+        for (const auto &a:actors) follow.at("group").push_back(a.at("species"));
+    }
+    auto &plan=continuing?follow:game.at(daytime?"dayPlan":"nightPlan");
     if (plan.is_null() || plan.at("done")==true || plan.at("at")>game.at("time")) return false;
     const auto &group=plan.at("group");
     if (!group.is_array() || group.empty() || group.size()>recipe::activeWaveLimit) return false;
@@ -99,15 +136,25 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     const auto hull=terrain::centerFootprint(*center,game.at("villages").front(),game);
     Draws random{game.at("rng").get<std::uint32_t>()};
     Formation formation;
-    const bool ready=formation.select(group,*center,hull,random.index(4),nextBody);
+    const auto side=random.index(4);
+    for (int attempt=0;attempt<8;++attempt) {
+        Formation trial;
+        if (!trial.select(group,*center,hull,side,nextBody,attempt*.7853981633974483)) continue;
+        formation.sites.swap(trial.sites);
+        formation.bodies.swap(trial.bodies);
+        break;
+    }
     if (spatial_select_nav_profile_index(1)<=0) throw std::runtime_error("Worker profile unavailable after raid selection");
-    if (!ready) return false;
+    if (formation.sites.empty()) return false;
 
     const auto day=game.at("day").get<int>();
     const auto raidId="raid-"+std::to_string(day)+(daytime?"-day":"-night");
     Json raid={{"id",raidId},{"encounters",Json::array()},{"reservations",Json::object()},{"daytime",daytime},
                {"animals",Json::array()}};
-    if (plan.value("pressureVersion",0)==1) {
+    if (continuing) {
+        raid=prior;
+        raid["waveIndex"]=prior.at("waveIndex").get<size_t>()+1;
+    } else if (plan.value("pressureVersion",0)==1) {
         raid["waves"]=plan.at("waves");
         raid["waveIndex"]=0;
         raid["pressureFacts"]=plan.at("pressureFacts");
@@ -123,6 +170,7 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
         raid["introCropsDestroyed"]=0;
     }
     Json records=Json::array();
+    std::vector<spatial::AnimalStart> incoming;
     auto next=game.at("nextId").get<std::uint64_t>();
     for (size_t i=0;i<formation.sites.size();++i) {
         const auto &site=formation.sites[i];
@@ -134,36 +182,181 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
                      {"spawn",position(site.entry)},{"exit",position(site.exit)}};
         if (preset && preset->contains("damageProfile")) animal["damageProfile"]=preset->at("damageProfile");
         records.push_back(animal);
+        incoming.push_back({next-1,formation.bodies[i],a.context,site.service[0],site.service[1],site.heading,0.,
+                            site.exit[0],site.exit[1]});
         animal.update(Json{{"status","entering"},{"x",site.entry[0]},{"z",site.entry[1]},{"heading",site.heading},
             {"motionPhase",0},{"radius",a.body},{"targetId",nullptr},{"reservation",nullptr},{"path",nullptr},
             {"attackRemaining",0},{"attackId",nullptr},{"hitApplied",false}});
         raid.at("animals").push_back(std::move(animal));
     }
-    Json facts={{"id",raidId},{"day",day},{"daytime",daytime},{"elapsed",game.at("elapsed")},{"waveIndex",0},
+    Json facts={{"id",raidId},{"day",day},{"daytime",daytime},{"elapsed",game.at("elapsed")},{"waveIndex",raid.value("waveIndex",0)},
                 {"pressureFacts",raid.value("pressureFacts",Json(nullptr))},{"exposedLiving",living},
                 {"exposedWounded",wounded},{"actors",std::move(records)}};
+    first=raid.at("animals").size()-incoming.size();
     game.at("raid")=std::move(raid);
     game.at("rng")=random.state;
     game.at("nextId")=next;
     plan["done"]=true;
-    workforce::publishEvent(game,{{"type","RaidSpawned"},{"raidFacts",std::move(facts)}});
+    dawn::exposure(game,facts);
+    event=game.at("sequence");
+    starts.swap(incoming);
+    workforce::publishEvent(game,{{"type",continuing?"RaidWaveSpawned":"RaidSpawned"},{"raidFacts",std::move(facts)}});
     bodies.swap(formation.bodies);
     nextBody+=bodies.size();
     return true;
 }
 
+namespace {
+std::uint64_t number(const Json &id) { return numericId(id.get_ref<const std::string &>()); }
+
+void beginHit(Json &game,Json &animal,std::uint64_t actor) {
+    Draws random{game.at("rng").get<std::uint32_t>()};
+    const double roll=random.next();
+    const int clip=roll<.45?0:roll<.75?1:roll<.9?2:3;
+    const auto duration=definition(animal.at("species")).durations[clip];
+    const auto id=game.at("sequence").get<std::uint64_t>();
+    spatial::beginAnimalStrike(actor,id,clip,duration);
+    game.at("rng")=random.state;
+    game.at("sequence")=id+1;
+    animal.update(Json{{"status","attacking"},{"hitApplied",false},{"animation",recipe::strikes[clip]},
+                       {"attackId","attack-"+std::to_string(id)},{"attackDuration",duration},{"attackRemaining",duration},
+                       {"heading",spatial::animalPose(actor).yaw}});
+}
+
+void hitCenter(Json &game,Json &animal,Json &center,std::uint64_t actor) {
+    if (animal.at("hitApplied")==true || animal.at("hitsRemaining")<=0 || animal.at("targetId")!=center.at("id"))
+        throw std::logic_error("Invalid animal hit");
+    spatial::finishAnimalStrike(actor,number(animal.at("attackId")));
+    animal["hitApplied"]=true;
+    animal["hitsRemaining"]=animal.at("hitsRemaining").get<int>()-1;
+    animal["status"]="walking";
+    const auto damage=animal.contains("damageProfile")?animal.at("damageProfile").at("structureDamage").get<double>():
+                                                       definition(animal.at("species")).structure;
+    const double hp=center.at("hp"), threshold=center.at("maxHp").get<double>()*recipe::centerThreshold;
+    center["hp"]=std::max(0.,hp-damage);
+    if (center.at("hp")<=threshold+1e-9) {
+        center["status"]="collapsing";
+        center["collapseRemaining"]=recipe::collapseSeconds;
+    }
+    spatial::updateStructureHealth(number(center.at("id")),center.at("hp"),center.at("maxHp"),center.at("status")=="collapsing");
+    auto &hits=game.at("raid")["attackedStructureIds"];
+    if (hits.is_null()) hits=Json::array();
+    const bool first=std::find(hits.begin(),hits.end(),center.at("id"))==hits.end();
+    if (first) hits.push_back(center.at("id"));
+    workforce::publishEvent(game,{{"type","StructureHit"},{"animalId",animal.at("id")},{"targetId",center.at("id")},
+        {"presentation",{{"elapsed",game.at("elapsed")},{"x",animal.at("x")},{"z",animal.at("z")}}},
+        {"structureHit",{{"kind","center"},{"x",center.at("x")},{"z",center.at("z")},{"previousHp",hp},
+             {"hp",center.at("hp")},{"maxHp",center.at("maxHp")},{"criticalThreshold",threshold*2},{"firstHitThisRaid",first}}}});
+    workforce::publishEvent(game,{{"type","AnimalLogicalHit"},{"attackId",animal.at("attackId")},
+        {"targetId",center.at("id")},{"species",animal.at("species")},
+        {"presentation",{{"version",1},{"elapsed",game.at("elapsed")},{"shield",nullptr},
+            {"animal",{{"x",animal.at("x")},{"z",animal.at("z")},{"heading",animal.at("heading")}}},
+            {"target",{{"kind","center"},{"x",center.at("x")},{"z",center.at("z")},
+                       {"culture",center.at("culture")},{"yaw",center.value("yaw",0.)}}}}}});
+}
+} // namespace
+
+double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
+    if (seconds==0) return 0;
+    if (bodies.empty() && !enter(game,game.at("raid").at("daytime"),nextBody))
+        throw std::invalid_argument("Unresolved wave entry");
+    auto &animals=game.at("raid").at("animals");
+    Json *target=nullptr;
+    for (auto &s:game.at("structures")) if (s.at("kind")=="center" && s.at("status")=="intact") {
+        target=&s;
+        break;
+    }
+    if (!target || animals.size()!=first+starts.size()) throw std::invalid_argument("Unresolved animal targets");
+    auto &center=*target;
+    if (!moving) {
+        const auto &hull=terrain::centerGeometry().at(center.at("culture").get<std::string>());
+        spatial::beginAnimalRoutes(event,{number(center.at("id")),center.at("x"),center.at("z"),center.value("yaw",0.),
+                                   hull.at("radius"),center.at("hp"),center.at("maxHp")},starts);
+        for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
+        moving=true;
+    }
+    for (size_t i=0;i<starts.size();++i) {
+        auto &a=animals[first+i];
+        if (!bodies[i] || a.at("status")!="walking" || a.at("hitApplied")!=true) continue;
+        const bool retreat=a.at("hitsRemaining")==0;
+        spatial::continueAnimal(starts[i],number(a.at("attackId")),retreat);
+        if (retreat) {
+            a["targetId"]=nullptr;
+            a["status"]="retreating";
+            workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",a.at("id")},{"species",a.at("species")},
+                                          {"hitsRemaining",0},{"reason","budget-exhausted"}});
+        } else if (spatial::animalPose(starts[i].actor).arrived) beginHit(game,a,starts[i].actor);
+        else throw std::logic_error("Repeat strike lost contact");
+    }
+    const double from=game.at("elapsed"),end=from+seconds;
+    double now=from;
+    while (now<end) {
+        double at=std::min(end,now+.1);
+        for (size_t i=0;i<starts.size();++i) {
+            if (!bodies[i]) continue;
+            const auto pose=spatial::animalPose(starts[i].actor);
+            if (pose.until>now) at=std::min(at,pose.until);
+        }
+        spatial::advanceAnimals(at);
+        game.at("time")=std::min(600.,game.at("time").get<double>()+(at-now));
+        game.at("elapsed")=now=at;
+        bool impact=false;
+        for (size_t i=0;i<starts.size();++i) {
+            if (!bodies[i]) continue;
+            auto &a=animals[first+i];
+            const auto actor=starts[i].actor;
+            const auto pose=spatial::animalPose(actor);
+            a["x"]=pose.x;
+            a["z"]=pose.z;
+            a["heading"]=pose.yaw;
+            a["motionPhase"]=pose.phase;
+            if (a.at("status")=="retreating") {
+                if (!pose.arrived) continue;
+                spatial::retireAnimal(starts[i]);
+                bodies[i]=0;
+                a["status"]="gone";
+                continue;
+            }
+            if (a.at("status")=="attacking") {
+                a["attackRemaining"]=pose.until-now;
+                if (now==pose.until) {
+                    hitCenter(game,a,center,actor);
+                    impact=true;
+                }
+            } else if (pose.arrived) beginHit(game,a,actor);
+            else a["status"]=pose.running?"entering":"walking";
+        }
+        if (std::none_of(bodies.begin(),bodies.end(),[](auto id){return id!=0;})) {
+            bodies.clear();
+            starts.clear();
+            moving=false;
+            auto &raid=game.at("raid");
+            if (!raid.contains("waves") || raid.at("waveIndex").get<size_t>()+1>=raid.at("waves").size()) {
+                raid=nullptr;
+                workforce::publishEvent(game,{{"type","RaidEnded"}});
+            }
+            return now<end?now-from:seconds;
+        }
+        if (impact && now<end) return now-from;
+    }
+    return seconds;
+}
+
 void Wave::project(const Json &game,Json &actors) const {
     if (bodies.empty()) return;
     const auto &animals=game.at("raid").at("animals");
-    if (animals.size()!=bodies.size()) throw std::logic_error("Lost wave membership");
+    if (animals.size()!=first+bodies.size()) throw std::logic_error("Lost wave membership");
     for (size_t i=0;i<bodies.size();++i) {
+        if (!bodies[i]) continue;
         SpatialBodyView body;
-        const auto &a=animals[i];
+        const auto &a=animals[first+i];
         if (!spatialReadBody(bodies[i],body) || body.kind!=1 || body.r!=a.at("radius"))
             throw std::logic_error("Lost animal body");
         actors.push_back({{"id",a.at("id")},{"species",a.at("species")},{"status",a.at("status")},
                           {"x",body.x},{"z",body.z},{"heading",a.at("heading")},{"motionPhase",a.at("motionPhase")},
                           {"path",nullptr}});
+        if (a.at("status")=="attacking") for (auto key:{"animation","attackId","attackDuration","attackRemaining"})
+            actors.back()[key]=a.at(key);
     }
 }
 } // namespace wild::campaign::raids

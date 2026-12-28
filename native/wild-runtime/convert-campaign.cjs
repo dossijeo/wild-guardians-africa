@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+  stdin: { contents: "export {AWAKENINGS} from './src/simulation/awakening-config.js'; export {ANIMAL_ACTIONS} from './src/simulation/animal-actions-data.js'; export {raidStrikeClips} from './src/simulation/raids.js'; export {CENTER_COLLAPSE_SECONDS,collapseThreshold} from './src/simulation/rules.js'; export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -52,8 +52,10 @@ if (process.argv[4]) {
   const kinds = BALANCE.animals.map(({id,hit_budget_min,hit_budget_max,structure_hit_damage},i)=>{
     const spec = raidSpeciesPressure(id,0);
     const profile = api.exports.ANIMAL_SPATIAL_PROFILES[id];
+    const clips=api.exports.raidStrikeClips.map(name=>api.exports.ANIMAL_ACTIONS.animals[id].clips[name].duration);
+    assert.ok(clips.length===4 && clips.every(v=>Number.isFinite(v)&&v>0));
     return '{'+[JSON.stringify(id),hit_budget_min,hit_budget_max,structure_hit_damage,
-      spec.cropDamage,spec.attackRadius,weights[i],profile.radius,profile.index].join(',')+'}';
+      spec.cropDamage,spec.attackRadius,weights[i],profile.radius,profile.index,'{'+clips.join(',')+'}'].join(',')+'}';
   });
   const tiers = BALANCE.threat_tiers.map(tier=>{
     const mask=tier.unlocked_species.reduce((bits,id)=>{
@@ -83,7 +85,9 @@ if (process.argv[4]) {
     'struct Range {int first,count;};',
     'inline constexpr Range ranges[]={'+ranges.join(',')+'};',
     'inline constexpr const char *formations[]={'+formations.join(',')+'};',
-    'struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context;};',
+    'struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context; double durations[4];};',
+    'inline constexpr const char *strikes[] = {'+api.exports.raidStrikeClips.map(id=>JSON.stringify(id)).join(',')+'};',
+    'inline constexpr double centerThreshold='+api.exports.collapseThreshold({kind:'center',maxHp:1})+', collapseSeconds='+api.exports.CENTER_COLLAPSE_SECONDS+';',
     'inline constexpr Animal animals[] = {'+kinds.join(',')+'};',
     'struct Tier {double min,max; unsigned unlocked;};',
     'inline constexpr Tier tiers[] = {'+tiers.join(',')+'};',
@@ -99,6 +103,7 @@ if (process.argv[4]) {
   ];
   const rows = [
     ...raidData,
+    'inline constexpr double diminishing = '+api.exports.AWAKENINGS.diminishing+';',
     'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
     'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',
     'inline constexpr double firstCenterRadius = '+api.exports.FIRST_CENTER_RADIUS+';',

@@ -48,6 +48,7 @@ bool WorkerPlan::commit(std::vector<Assignment>& assigned){
 bool advanceWorkers(double at){
   // The last release automatically closes execution. The engine is the only
   // owner of this transition, including periods with no moving bodies.
+  if(state().causalClock) return nav_intent_execution_advance(at)>=0 && nav_intent_clock_commit(1.,0)>=0;
   return nav_intent_route_reservation_count()?nav_intent_execution_advance(at)>=0:nav_intent_set_time(at)==1;
 }
 bool workerPose(WorkerRoute route,WorkerPose& result){

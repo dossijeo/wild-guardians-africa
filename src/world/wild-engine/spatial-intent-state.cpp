@@ -1,3 +1,4 @@
+#include "spatial-animal-session.h"
 #include <functional>
 #include <algorithm>
 #include <array>
@@ -6050,7 +6051,7 @@ static int registerAttackSite(double actorId,double targetId,
        intent.state==PlanningState::Cancelled)continue;
     const double distance=std::hypot(double(intent.approachX)-approachX,
                                      double(intent.approachZ)-approachZ);
-    if(distance<double(intent.approachRadius)+radius+0.1)return -6;
+    if(distance<double(intent.approachRadius)+radius+wild::spatial::attackSiteMargin)return -6;
   }
   const int result=registerAttackRoute(actorId,targetId,startX,startZ,count,timingMode,radius,publish);
   if(result!=1)return result;
@@ -7962,3 +7963,4 @@ int nav_intent_finish(double actorId){
 }
 #include "spatial-farm-birth-retreat-restore.inc"
 #include "spatial-worker-session.inc"
+#include "spatial-animal-session.inc"

@@ -1,4 +1,5 @@
 #include "native-session.h"
+#include "dawn.h"
 #include "work-routes.h"
 #include "raid-entry.h"
 #include "tutorial.h"
@@ -85,16 +86,21 @@ struct NativeSession::State {
     }
 
     // Process a schedule boundary once, before taking time from the next
-    // phase. Until combat owns a physical entrance, never advance through
-    // an unresolved group or publish time which was not simulated.
+    // phase. Stop at an unresolved group or a new pause owner so a receipt
+    // never includes time belonging to the next decision.
     double advance(double requested) {
         if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
-        if (workforce::present(game,"raid")) throw std::invalid_argument("Animal motion unavailable");
+        if (workforce::present(game,"raid")) return wave.advance(game,requested,nextBody);
         if (!game.at("workers").empty()) placement.prepareMotion(game);
         double left=requested;
         for (;;) {
             auto &clock=game.at("time");
             const double now=clock;
+            if (now>=600) {
+                dawn::closeNight(game);
+                routes.changed();
+                return requested-left;
+            }
             if (now>=300) raids::startNight(game);
             auto &day=game.at("dayPlan");
             if (!day.is_null() && !day.at("done").get<bool>() && day.at("at")<=now) raids::planDayAttack(game);

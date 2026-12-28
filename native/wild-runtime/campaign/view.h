@@ -10,6 +10,20 @@ inline const Json *activeCenter(const Json &game) {
     return nullptr;
 }
 
+inline const Json *nearestCenter(const Json &game,double x,double z) {
+    const Json *selected=nullptr;
+    double best=0;
+    for (const auto &s:game.at("structures")) {
+        if (s.at("kind")!="center" || s.at("status")!="intact") continue;
+        const double current=std::hypot(s.at("x").get<double>()-x,s.at("z").get<double>()-z);
+        if (!selected || current<best || (current==best && s.at("id")<selected->at("id"))) {
+            selected=&s;
+            best=current;
+        }
+    }
+    return selected;
+}
+
 // A tutorial action pause leaves the requested command available. Other
 // pause owners still take priority. Never infer permissions from the UI.
 struct Permissions {
