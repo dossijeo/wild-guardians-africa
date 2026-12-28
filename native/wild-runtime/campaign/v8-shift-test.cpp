@@ -5,6 +5,7 @@
 #include "arrival.h"
 #include "view.h"
 #include "session-probe.h"
+#include "preparation-clock-test.h"
 #include "../campaign-physics/frame-writer.h"
 #include <chrono>
 #include <filesystem>
@@ -78,6 +79,9 @@ int main(int argc, char **argv) try {
         lessons.compare(play->observations,reply,native);
     };
     if (argc==2 || std::string(argv[2])=="--replay") {
+        test::preparationClock(start,send);
+        pipe.close();
+        pipe.openAt(std::filesystem::u8path(argv[1]));
         auto repeat = start;
         repeat["tutorial"]["language"] = "en";
         repeat["tutorial"]["seen"] = Json::array({"retired","basic.complete","basic.complete"});

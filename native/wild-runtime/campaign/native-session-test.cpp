@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "preparation-clock-test.h"
 #include "world-sites.h"
 #include "../world-terrain-state.h"
 #include <iostream>
@@ -8,6 +9,7 @@
 using Json = nlohmann::json;
 using namespace wild::campaign;
 extern "C" int spatial_body_count();
+extern "C" int nav_intent_route_reservation_count();
 
 // Exercise the real protocol with deterministic timestamps, independently
 // of the render loop. The threaded test below exercises mailbox ownership.
@@ -25,7 +27,12 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
         }
         return reply;
     };
-    send({{"action","start"},{"snapshot",scene},{"tutorial",options}});
+    // Isolate both shift boundaries from the separately owned raid schedule.
+    auto quiet=Json::parse(scene);
+    quiet["nightPlan"]={{"group",Json::array()},{"done",true}};
+    send({{"action","start"},{"snapshot",quiet.dump()},{"tutorial",options}});
+    const auto baseline=spatial_body_count();
+    std::set<std::string> home;
     send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
     send({{"action","recommended"}});
     auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
@@ -45,26 +52,42 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     Json previous=first.at("actors"),departed=Json::object();
     bool walked=false,planted=false,watered=false;
     double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
-    for (int i=1;i<=960;++i) {
+    for (int i=1;i<=2000;++i) {
         auto view=tick();
         const auto &people=view.at("actors");
-        if (people.empty() || people[0][0]!=door[0] || view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
-            std::abs(view.at("elapsed").get<double>()-.25*i)>1e-8) throw std::runtime_error("Motion clock: "+label);
-        for (size_t j=0;j<people.size();++j) for (size_t k=0;k<j;++k)
-            nearest=std::min(nearest,std::hypot(people[j][3].get<double>()-people[k][3].get<double>(),
-                                               people[j][4].get<double>()-people[k][4].get<double>()));
+        const double now=i*.25;
+        if (view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
+            std::abs(view.at("elapsed").get<double>()-now)>1e-8 ||
+            std::abs(view.at("time").get<double>()-now)>1e-8) throw std::runtime_error("Motion clock: "+label);
+        auto actor=[](const Json &rows,const Json &id)->const Json* {
+            for (const auto &row:rows) if (row.at(0)==id) return &row;
+            return nullptr;
+        };
+        auto distance=[](const Json &p,const Json &q) {
+            return std::hypot(p[3].get<double>()-q[3].get<double>(),p[4].get<double>()-q[4].get<double>());
+        };
+        for (const auto &p:previous) if (!actor(people,p[0])) {
+            const bool male=p[1]=="olderMale" || p[1]=="youngMale";
+            // The final sample is at most one quarter-second from the door.
+            if (now<=(male?250:300) || distance(door,p)>.41 || !home.insert(p[0].get<std::string>()).second)
+                throw std::runtime_error("Unexpected disappearance: "+label+" t="+std::to_string(now)+" "+p.dump());
+        }
         for (size_t j=0;j<people.size();++j) {
             const auto &p=people[j];
             const auto &id=p[0].get_ref<const std::string &>();
-            if (!departed.contains(id) && std::hypot(p[3].get<double>()-door[3].get<double>(),
-                p[4].get<double>()-door[4].get<double>())>.56) departed[id]=.25*i;
-            if (j>=previous.size()) continue;
-            if (previous[j][0]!=p[0]) throw std::runtime_error("Unstable roster: "+label);
+            if (home.count(id)) throw std::runtime_error("Duplicate departure: "+label);
+            if (!departed.contains(id) && distance(door,p)>.56) departed[id]=now;
+            const auto *before=actor(previous,id);
+            if (before && distance(*before,p)>.41) throw std::runtime_error("Worker jump: "+label+" "+id);
             for (size_t k=0;k<j;++k) {
-                const double dx=previous[j][3].get<double>()-previous[k][3].get<double>();
-                const double dz=previous[j][4].get<double>()-previous[k][4].get<double>();
-                const double vx=p[3].get<double>()-people[k][3].get<double>()-dx;
-                const double vz=p[4].get<double>()-people[k][4].get<double>()-dz;
+                const auto &q=people[k];
+                nearest=std::min(nearest,distance(p,q));
+                const auto *other=actor(previous,q[0]);
+                if (!before || !other) continue;
+                const double dx=before->at(3).get<double>()-other->at(3).get<double>();
+                const double dz=before->at(4).get<double>()-other->at(4).get<double>();
+                const double vx=p[3].get<double>()-q[3].get<double>()-dx;
+                const double vz=p[4].get<double>()-q[4].get<double>()-dz;
                 const double length=vx*vx+vz*vz;
                 const double t=length>0 ? std::clamp(-(dx*vx+dz*vz)/length,0.,1.) : 0.;
                 interpolated=std::min(interpolated,std::hypot(dx+t*vx,dz+t*vz));
@@ -74,18 +97,21 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
         if (nearest<.56-1e-8 || interpolated<.56-1e-8)
             throw std::runtime_error("Worker overlap: "+label+" t="+std::to_string(i*.25)+
                 " physical="+std::to_string(nearest)+" interpolated="+std::to_string(interpolated));
-        const auto &a=people[0];
-        const double nx=a[3],nz=a[4],moved=std::hypot(nx-x,nz-z);
-        if (moved>.41) throw std::runtime_error("Worker jump: "+label);
-        travel+=moved; x=nx; z=nz;
-        if (i==4) firstSecond=std::hypot(nx-door.at(3).get<double>(),nz-door.at(4).get<double>());
-        walked|=a[2]=="walk" && moved>0;
-        planted|=walked && a[2]=="plant";
-        watered|=planted && a[2]=="water";
-        if (!firstGrowth && view.at("placed").at("plants").at(0).at("growth")>0) {
-            if (!watered || people.size()<2) throw std::runtime_error("Missing field work: "+label);
-            firstGrowth=i*.25;
-            firstTravel=travel;
+        if (!firstGrowth) {
+            if (people.empty() || people[0][0]!=door[0]) throw std::runtime_error("Unstable planting roster: "+label);
+            const auto &a=people[0];
+            const double nx=a[3],nz=a[4],moved=std::hypot(nx-x,nz-z);
+            if (moved>.41) throw std::runtime_error("Worker jump: "+label);
+            travel+=moved; x=nx; z=nz;
+            if (i==4) firstSecond=std::hypot(nx-door.at(3).get<double>(),nz-door.at(4).get<double>());
+            walked|=a[2]=="walk" && moved>0;
+            planted|=walked && a[2]=="plant";
+            watered|=planted && a[2]=="water";
+            if (!firstGrowth && view.at("placed").at("plants").at(0).at("growth")>0) {
+                if (!watered || people.size()<2) throw std::runtime_error("Missing field work: "+label);
+                firstGrowth=i*.25;
+                firstTravel=travel;
+            }
         }
         const auto balance=view.at("money").get<std::int64_t>();
         for (const auto &row:people) {
@@ -113,7 +139,10 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
                           << " carrier=" << picker << " amount=" << payment << " distance=" << carryTravel << '\n';
             }
         } else if (paid) throw std::runtime_error("Lost payment");
-        if (firstGrowth && departed.size()==4 && (firstGrowth>84 || (paid && i*.25>=paid+2))) {
+        if (firstGrowth && departed.size()==4 && paid && people.empty() && now>=paid+2) {
+            if (home.size()!=4 || nav_intent_route_reservation_count() || spatial_body_count()!=baseline)
+                throw std::runtime_error("Unreleased roster: "+label);
+            std::cout << "Home " << label << " retired=" << home.size() << " at=" << now << '\n';
             std::cout << "Water " << label << " seconds=" << firstGrowth << " metres=" << firstTravel
                       << " firstSecond=" << firstSecond << " separation=" << nearest << " swept=" << interpolated << " departures=" << departed.dump() << '\n';
             return;
@@ -134,29 +163,57 @@ static void recoverCrate(Json scene) {
     scene.at("crates").push_back({{"id",id},{"x",source.at("x")},{"z",source.at("z")},
         {"species",source.at("species")},{"sourcePlantId",source.at("id")},{"centerId",source.at("centerId")},
         {"value",{{"n","66"},{"d","5"}}},{"delivered",false},{"carrierId",nullptr}});
-    NativeSession engine("engine",".");
-    auto send=[&](const Json &input) {
-        const auto bytes=engine.submit(input.dump());
-        FrameReader frame;
-        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad recovery frame");
-        return Json::parse(frame.json());
-    };
-    send({{"action","start"},{"snapshot",scene.dump()}});
-    const auto first=send({{"action","hire"},{"crew",{0,1,0,0}}});
-    const auto funds=first.at("money").get<int>();
-    bool picked=false,carried=false,settled=false;
-    for (int i=0;i<240;++i) {
-        auto view=send({{"action","advance"},{"seconds",.25}});
-        const auto &pose=view.at("actors").at(0);
-        if (pose.at(1)!="youngFemale") throw std::logic_error("Unexpected crate collector");
-        picked|=pose[2]=="harvest";
-        carried|=picked && pose[2]=="carry";
-        const auto delta=view.at("money").get<int>()-funds;
-        if (delta==14 && carried && pose[2]=="idle") settled=true;
-        if (delta!=(settled?14:0)) throw std::runtime_error("Incorrect crate payment");
+    // Repeat this exact approach straddling closing time in three phases.
+    // The sample times come from this route, not a particular terrain mesh.
+    double pickup=0,transit=0;
+    for (const std::string mode:{"ordinary","walking","acting","carrying"}) {
+        const double start=mode=="ordinary"?0.:300.-(mode=="walking"?1.:mode=="acting"?pickup:transit)-.125;
+        scene["time"]=scene["elapsed"]=start;
+        scene["nightPlan"]={{"group",Json::array()},{"done",true}};
+        NativeSession engine("engine",".");
+        auto send=[&](const Json &input) {
+            const auto bytes=engine.submit(input.dump());
+            FrameReader frame;
+            if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad recovery frame");
+            return Json::parse(frame.json());
+        };
+        send({{"action","start"},{"snapshot",scene.dump()}});
+        const auto first=send({{"action","hire"},{"crew",{0,1,0,0}}});
+        const auto funds=first.at("money").get<int>();
+        bool picked=false,carried=false,settled=false,home=false,boundary=false;
+        for (int i=1;i<=480;++i) {
+            auto view=send({{"action","advance"},{"seconds",.25}});
+            const auto delta=view.at("money").get<int>()-funds;
+            if (view.at("actors").empty()) {
+                if (start+i*.25<=300 || delta!=(settled?14:0) || nav_intent_route_reservation_count())
+                    throw std::runtime_error("Unexpected cleanup: "+mode);
+                home=true;
+                break;
+            }
+            const auto &pose=view.at("actors").at(0);
+            if (pose.at(1)!="youngFemale") throw std::logic_error("Unexpected crate collector");
+            if (start+i*.25==299.875) {
+                if (pose[2]!=(mode=="walking"?"walk":mode=="acting"?"harvest":"carry"))
+                    throw std::runtime_error("Missed end of shift: "+mode);
+                boundary=true;
+            }
+            if (pose[2]=="harvest" && !picked) {
+                picked=true;
+                if (mode=="ordinary") pickup=i*.25;
+            }
+            if (pose[2]=="carry" && !carried) {
+                if (!picked) throw std::runtime_error("Missed pickup");
+                carried=true;
+                if (mode=="ordinary") transit=i*.25;
+            }
+            if (delta==14 && carried && pose[2]!="carry") settled=true;
+            if (delta!=(settled?14:0)) throw std::runtime_error("Incorrect crate payment");
+            if (mode=="ordinary" && i==240) break;
+        }
+        if (mode!="ordinary" && (!boundary || !home)) throw std::runtime_error("Incomplete return: "+mode);
+        if (mode=="walking" ? picked || carried || settled : !settled) throw std::runtime_error("Wrong settlement: "+mode);
     }
-    if (!settled) throw std::runtime_error("Stranded cargo");
-    std::cout << "Recovered crate once for 14 coins with a replacement collector\n";
+    std::cout << "Recovered crate once for 14 coins with a replacement collector; cutoff checked on approach, pickup and delivery\n";
 }
 int main(int argc,char **argv) try {
     std::set<std::string> sessions;
@@ -168,6 +225,15 @@ int main(int argc,char **argv) try {
         const Json seen = returning ? Json::array({"basic.complete"}) : Json::array();
         const Json options{{"enabled",true},{"language",returning?"en":"es"},{"seen",seen}};
         const auto label=std::to_string(biome)+"/"+std::to_string(culture);
+        if (biome==0 && culture==0) {
+            NativeSession engine("engine",".");
+            test::preparationClock({{"action","start"},{"snapshot",scene},{"tutorial",options}},[&](const Json &input) {
+                const auto bytes=engine.submit(input.dump());
+                FrameReader frame;
+                if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad clock frame");
+                return Json::parse(frame.json());
+            });
+        }
         if (!returning) firstWater(scene,options,label);
         test::SessionProbe session({{"action","start"},{"snapshot",scene},{"tutorial",options},
                                     {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1}});

@@ -146,7 +146,8 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
     // occupies its full path through arrival. Never discount a crossing,
     // a parked actor, or a stale binding. The first possible later contact
     // becomes a hard deadline checked before any physical write.
-    if(route.retireOnArrival&&intent.home&&other.retireOnArrival&&other.homeBinding&&
+    const bool directHome=route.coordinatedWorker&&other.coordinatedWorker&&found->second.home;
+    if(route.retireOnArrival&&intent.home&&other.retireOnArrival&&(other.homeBinding||directHome)&&
        !route.distances.empty()&&!other.distances.empty()&&other.hasExecution&&!other.executionPose[6]&&
        s.executionEnabled&&s.executionWorldStamp==executionWorldStamp()&&
        executionBindingCoherent(s,other.reservationBody,found->second.slot)){

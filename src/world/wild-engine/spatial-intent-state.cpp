@@ -1485,6 +1485,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent,bool keepGateMotor=false,
         s.reservedBodies.erase(route.reservationBody);route.reserved=false;
       }
       if(route.suspended)s.suspendedBodies.erase(route.reservationBody);
+      if(route.coordinatedWorker){route.coordinatedWorker=false;route.retireOnArrival=false;}
       route.taskEndpointBlocker=0;
       route.taskGateWait.reset();
       route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=route.stoppedTaskReplanWaiting=false;
@@ -5982,6 +5983,7 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   };
   const auto reserve=[&](){
     s.routeSlots[slot].coordinatedWorker=true;
+    s.routeSlots[slot].retireOnArrival=s.activeIntents.at(actor).home;
     return nav_intent_route_reserve(double(s.session),slot,s.activeIntents.at(actor).generation,double(body));
   };
   const int prepared=prepare();
@@ -5991,7 +5993,7 @@ extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
   }
   if(prepared!=1)return Reservation::invalid;
   int reserved=reserve();
-  if(!reserved && s.reservationResult[0]==1 && (carrying||s.activeIntents.at(actor).task)){
+  if(!reserved && s.reservationResult[0]==1 && (carrying||s.activeIntents.at(actor).task||s.activeIntents.at(actor).home)){
     // Keep the task destination. A path around a stationary colleague is
     // only a proposal: certify it again against terrain and timed traffic.
     auto& route=s.routeSlots[slot];

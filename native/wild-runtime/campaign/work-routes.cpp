@@ -9,6 +9,7 @@ int nav_intent_set_time(double);
 int nav_intent_execution_begin();
 int nav_intent_action_active(double);
 int nav_intent_finish(double);
+int nav_intent_plan_home(double,double,double,double,double);
 void nav_intent_clear_changes();
 }
 
@@ -32,13 +33,35 @@ double rank(Key n) {
     while (scale<=double(n)) scale*=10;
     return double(n)/scale;
 }
-bool available(const Json &game,const Json &w) {
-    if (!present(w,"centerId") || present(w,"taskId") || present(w,"incapacitated") ||
-        w.at("contractDay")!=game.at("day") ||
-        (w.at("status")!="idle" && (w.at("status")!="arriving" || present(w,"raidReturn")))) return false;
+const Json &entrance(const Json &game,const Json &w) {
+    for (const auto &v:game.at("villages"))
+        if (v.at("id")==w.at("villageId")) return present(v,"entry")?v.at("entry"):v;
+    throw std::logic_error("Unknown home village");
+}
+
+bool onDuty(const Json &game,const Json &w) {
+    if (w.at("contractDay")!=game.at("day")) return false;
     for (size_t i=0;i<names.size();++i)
         if (w.at("profile")==names[i]) return game.at("time")<ends[i];
     throw std::invalid_argument("Unknown shift");
+}
+
+void enterVillage(Json &w,Arrivals &arrivals,spatial::WorkerPlan &changes) {
+    const auto &id=name(w.at("id"));
+    if (arrivals.body(id)) changes.removeWorker(key(w.at("id")));
+    // Removing the body releases its intent atomically. Finishing the route
+    // first would leave a stationary obstacle in the following worker's way.
+    arrivals.release(id);
+    w["status"]="home";
+    w["gateWaiting"]=false;
+    w["running"]=false;
+    w["destinationId"]=nullptr;
+    w.erase("nativeRouteAdmission");
+}
+
+bool available(const Json &w) {
+    return present(w,"centerId") && !present(w,"taskId") &&
+        (w.at("status")=="idle" || (w.at("status")=="arriving" && !present(w,"raidReturn")));
 }
 
 struct FieldJob {
@@ -181,7 +204,7 @@ void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     }
 }
 
-void WorkRoutes::assign(Json &game,const Arrivals &arrivals) {
+void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     dirty=false;
     wakeAfter.clear();
     spatial::WorkerPlan plan;
@@ -195,21 +218,39 @@ void WorkRoutes::assign(Json &game,const Arrivals &arrivals) {
         if (collection) plan.collection(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
         else plan.irrigation(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
     }
-    std::vector<Json*> carriers;
+    spatial::WorkerPlan retired;
+    std::vector<Json*> carriers,returning;
     for (auto &w:game.at("workers")) {
-        if (!arrivals.body(name(w.at("id"))) || trips.count(name(w.at("id")))) continue;
-        if (w.at("status")=="carrying") {
-            const auto actor=key(w.at("id"));
+        const auto &id=name(w.at("id"));
+        const auto &status=w.at("status");
+        if (trips.count(id) || status=="acting" || status=="home" || status=="gone" || present(w,"incapacitated")) continue;
+        const auto actor=key(w.at("id"));
+        if (status=="returning" || (status!="carrying" && !onDuty(game,w))) {
+            const auto &door=entrance(game,w);
+            // A contract may end while its owner is still inside the village.
+            if (arrivals.pending(id) || (w.at("x")==door.at("x") && w.at("z")==door.at("z"))) {
+                enterVillage(w,arrivals,retired);
+                continue;
+            }
+            if (!arrivals.body(id)) throw std::logic_error("Missing returning body");
+            w["status"]="returning";
+            w["running"]=false;
+            plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor),false);
+            returning.push_back(&w);
+            continue;
+        }
+        if (!arrivals.body(id)) continue;
+        if (status=="carrying") {
             plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor),false);
             carriers.push_back(&w);
             continue;
         }
-        if (!available(game,w)) continue;
-        const auto id=key(w.at("id"));
-        people.emplace(id,&w);
-        plan.worker(id,key(w.at("centerId")),w.at("x"),w.at("z"),rank(id));
+        if (!available(w)) continue;
+        people.emplace(actor,&w);
+        plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor));
     }
-    if (people.empty() && carriers.empty()) return;
+    if (!retired.apply()) throw std::runtime_error("Worker cleanup failed");
+    if (people.empty() && carriers.empty() && returning.empty()) return;
     for (const auto &p:game.at("plants")) {
         plan.crop(key(p.at("id")),p.at("x"),p.at("z"),p.at("alive"),p.at("species")=="platano");
     }
@@ -229,6 +270,12 @@ void WorkRoutes::assign(Json &game,const Arrivals &arrivals) {
         t["workerId"]=id;
         t["blocked"]=false;
     }
+    for (auto *w:returning) {
+        const auto &door=entrance(game,*w);
+        const auto proposed=nav_intent_plan_home(double(key(w->at("id"))),w->at("x"),w->at("z"),door.at("x"),door.at("z"));
+        if (proposed<0) throw std::logic_error("Invalid return request");
+        (*w)["gateWaiting"]=proposed!=1 || !reserve(*w,arrivals.body(name(w->at("id"))));
+    }
     // Give productive work first choice. Only unassigned arrivals should
     // reserve space by the work center, in the same order as their contracts.
     for (auto &w:game.at("workers")) {
@@ -243,14 +290,17 @@ void WorkRoutes::assign(Json &game,const Arrivals &arrivals) {
 void WorkRoutes::advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds) {
     auto &time=game.at("time");
     if (!std::isfinite(seconds) || seconds<0) throw std::invalid_argument("Invalid worker interval");
-    if (seconds==0 || game.at("initialPreparation")==true) return;
-    if (time.get<double>()+seconds>250) throw std::invalid_argument("End of shift not supported yet");
+    if (seconds==0) return;
+    const auto finish=time.get<double>()+seconds;
+    if (finish>600+1e-9 || (finish>300+1e-9 && (!present(game,"nightPlan") || !game.at("nightPlan").value("done",false))))
+        throw std::invalid_argument("Night planning unavailable");
     if (nav_intent_set_time(game.at("elapsed"))!=1) throw std::runtime_error("Worker clock mismatch");
-    while (seconds>0.) {
-        const auto dt=std::min(.1,seconds);
+    while (seconds>1e-12) {
+        const double now=time;
+        double dt=std::min(.1,seconds);
+        for (double end:ends) if (now<end) dt=std::min(dt,end-now);
         step(game,arrivals,nextBody,dt);
         seconds-=dt;
-        if (seconds<1e-12) break;
     }
 }
 
@@ -261,8 +311,14 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
     const auto at=elapsed.get<double>()+seconds;
     if (!spatial::advanceWorkers(at)) throw std::runtime_error("Invalid worker step at "+std::to_string(at));
     elapsed=at;
-    time=time.get<double>()+seconds;
-    if (grow(game,seconds)) changed();
+    const double now=time;
+    time=now+seconds;
+    for (double end:ends) if (now<end && std::abs(now+seconds-end)<1e-9) {
+        time=end;
+        changed();
+    }
+    if (now<300 && grow(game,seconds)) changed();
+    spatial::WorkerPlan retired;
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
             if (work(game,w,seconds)) changed();
@@ -298,8 +354,19 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
                     nav_intent_finish(double(key(w.at("id"))))!=1)
                     throw std::logic_error("Unconfirmed delivery");
                 deliver(game,w,cargo(game,w));
-            } else if (present(w,"taskId")) beginWork(game,w);
+            } else if (w.at("status")=="returning") {
+                const auto &door=entrance(game,w);
+                if (pose.x!=float(door.at("x").get<double>()) || pose.z!=float(door.at("z").get<double>()))
+                    throw std::logic_error("Unconfirmed home arrival");
+                enterVillage(w,arrivals,retired);
+            } else if (present(w,"taskId") && onDuty(game,w)) beginWork(game,w);
             else {
+                // A reserved approach must reach its certified endpoint even
+                // if the shift expired en route. Reopen the job at that point.
+                if (present(w,"taskId")) {
+                    currentJob(game,w).task->at("workerId")=nullptr;
+                    w["taskId"]=nullptr;
+                }
                 if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost arrival");
                 w["status"]="idle";
                 w["running"]=false;
@@ -308,6 +375,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
             trips.erase(found);
         }
     }
+    if (!retired.apply()) throw std::runtime_error("Home cleanup failed");
     nav_intent_clear_changes();
     const auto before=nextBody;
     arrivals.admit(workers,nextBody);

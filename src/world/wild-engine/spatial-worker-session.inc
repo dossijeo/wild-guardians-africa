@@ -4,6 +4,9 @@ namespace wild::spatial {
 void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tieBreak,bool available){
   rows.push_back({1,1,double(id),double(center),x,z,available?1.:0.,0,0,tieBreak});
 }
+void WorkerPlan::removeWorker(uint64_t id){
+  rows.push_back({0,1,double(id)});
+}
 void WorkerPlan::crop(uint64_t id,double x,double z,bool active,bool large){
   rows.push_back({1,2,double(id),large?2.:1.,x,z,active?1.:0.});
 }
@@ -16,9 +19,8 @@ void WorkerPlan::collection(uint64_t id,uint64_t center,uint64_t target,double o
 void WorkerPlan::irrigation(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
   rows.push_back({1,3,double(id),double(center),1,0,0,double(target),order,tieBreak});
 }
-bool WorkerPlan::commit(std::vector<Assignment>& assigned){
-  static_assert(changeWidth==10 && resultWidth==8);
-  assigned.clear();
+bool WorkerPlan::apply(){
+  static_assert(changeWidth==10);
   for(size_t base=0;base<rows.size();base+=maxChangeBatch){
     const int count=int(std::min<size_t>(maxChangeBatch,rows.size()-base));
     auto out=nav_intent_changes_ptr(count);
@@ -30,6 +32,12 @@ bool WorkerPlan::commit(std::vector<Assignment>& assigned){
     if(nav_intent_apply_changes(nav_intent_last_sequence()+1,count)!=1)return false;
   }
   rows.clear();
+  return true;
+}
+bool WorkerPlan::commit(std::vector<Assignment>& assigned){
+  static_assert(resultWidth==8);
+  assigned.clear();
+  if(!apply())return false;
   const int count=nav_intent_plan_tasks();
   if(count<0)return false;
   auto r=nav_intent_results_ptr();

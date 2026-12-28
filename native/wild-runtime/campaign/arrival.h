@@ -65,7 +65,7 @@ class Arrivals {
         waiting.erase(id);
         auto it = bodies.find(id);
         if (it != bodies.end()) {
-            spatial_body_remove(double(it->second));
+            if (spatial_body_remove(double(it->second))!=1) throw std::runtime_error("Worker body missing on exit");
             bodies.erase(it);
         }
     }

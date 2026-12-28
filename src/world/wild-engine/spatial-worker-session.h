@@ -29,6 +29,8 @@ class WorkerPlan {
   public:
     struct Assignment { std::uint64_t task,worker; };
     void worker(std::uint64_t id,std::uint64_t center,double x,double z,double tieBreak,bool available=true);
+    void removeWorker(std::uint64_t id);
+    bool apply();
     void crop(std::uint64_t id,double x,double z,bool active,bool large);
     void crate(std::uint64_t id,double x,double z,bool available);
     void collection(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);

@@ -17,7 +17,7 @@ class WorkRoutes {
     bool reserve(Json &worker,std::uint64_t body);
     void carry(Json &game,Json &worker,std::uint64_t body);
     void approach(const Json &game,Json &worker,std::uint64_t body);
-    void assign(Json &game,const Arrivals &arrivals);
+    void assign(Json &game,Arrivals &arrivals);
   public:
     WorkRoutes();
     ~WorkRoutes();
