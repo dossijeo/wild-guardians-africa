@@ -1269,6 +1269,50 @@ async function night() {
     if (replay.hash !== finalPixels.hash) throw Error('Different HUD after resume');
     // View-only removal and restoration. Do not edit the worker or save.
     const base = await show(daytime);
+    // Inspect the actual resident WorldInstance upload for a crop in the replay.
+    // Preview takes one slot, so the final wave must disappear and return even
+    // though the placement itself never changes. Keep this out of the worker.
+    async function checkCropPulse() {
+      const plant = daytime.placed.plants.find(p => p.alive);
+      if (!plant) throw Error('Missing crop for pulse test');
+      const {x, z} = plant;
+      const effects = Array(127).fill(['blessing', x, z, .1, .2, 1]);
+      effects.push(['growth', x, z, .2, .755, 2]);
+      const capped = {...daytime, defense: {...daytime.defense, effects}};
+      const tags = [];
+      try {
+        GPUQueue.prototype.writeBuffer = function(buffer, offset, data, start = 0, count) {
+          if (buffer.usage & GPUBufferUsage.STORAGE) {
+            const stride = data.BYTES_PER_ELEMENT || 1;
+            const bytes = count === undefined ? data.byteLength - start * stride : count * stride;
+            if (bytes === 32) {
+              const row = new Float32Array(data.buffer || data, (data.byteOffset || 0) + start * stride, 8);
+              if (row[0] === Math.fround(x) && row[2] === Math.fround(z) && row[5] === Math.fround(.52))
+                tags.push(row[7]);
+            }
+          }
+          return write.apply(this, arguments);
+        };
+        hud.player(true, true, 1);
+        await show(capped);
+        hud.panelInput(21);
+        hud.panelInput(110);
+        hud.aim(640, 360);
+        await show(capped);
+        if (!hud.targeting()) throw Error('Missing shield preview');
+        hud.player(false, false, 1);
+        await show(capped);
+        const cleared = await show(daytime);
+        if (cleared.uploads !== base.uploads || cleared.suns !== base.suns || tags.length !== 4 ||
+            tags[0] > -.99 || tags[1] !== 0 || tags[2] !== tags[0] || tags[3] !== 0)
+          throw Error('Unexpected crop tags at effect limit ' + JSON.stringify(tags));
+      } finally {
+        GPUQueue.prototype.writeBuffer = write;
+        hud.player(false, false, 1);
+      }
+      return tags;
+    }
+    const tags = await checkCropPulse();
     const cropsOff = await show({...daytime, placed: {...start.placed, plants: []}});
     if (start.placed.plants.length && (base.count <= cropsOff.count || cropsOff.suns !== base.suns ||
         base.lower === cropsOff.lower || cropsOff.uploads <= base.uploads)) throw Error('Crop delta');
@@ -1407,7 +1451,7 @@ async function night() {
       waterBytes,
       objects,
       placement,
-      live: {before, dawn, cropsOff, hidden, full},
+      live: {before, dawn, cropsOff, hidden, full, tags},
       impact,
       actors: {beast, reloaded, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],

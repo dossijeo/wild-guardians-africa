@@ -268,11 +268,13 @@ struct Screen {
     std::vector<DefenseVertex> vertices;
     bool defenseDirty = false;
     std::vector<WorldEffect> guideEffects;
-    bool prepareDefense() {
+    // The effect mesh and resident crop tags must consume the same bounded
+    // composition. Both backing vectors remain valid through this submission.
+    const std::vector<WorldEffect> *prepareDefense() {
         const auto *aim = player ? actors.actions.previewControls() : nullptr;
         const auto *flight = actors.flight ? &*actors.flight : nullptr;
         if (!defenseDirty && !flight && !aim && guideEffects.empty())
-            return true;
+            return &actors.effects();
 #ifdef WILD_WEB_PROBE
         beamVertices = 0;
 #endif
@@ -285,10 +287,10 @@ struct Screen {
             beamVertices = unsigned(beams);
 #endif
             if (!defense.update(vertices))
-                return false;
+                return nullptr;
         }
         defenseDirty = false;
-        return true;
+        return &effects;
     }
 #ifdef WILD_WEB_PROBE
     bool closeup = false, portrait = false;
@@ -423,10 +425,14 @@ struct Screen {
             width = w;
             height = h;
         }
-        if (vp && scene && skyReady &&
-            (!actors.prepare(*scene, wild::TerrainSurface{tiles},
-                             current.items(), guideViewport.w > 0, travel.seconds(), actorNow()) || !prepareDefense()))
-            return false;
+        const auto *effects = &actors.effects();
+        if (vp && scene && skyReady) {
+            if (!actors.prepare(*scene, wild::TerrainSurface{tiles}, current.items(),
+                                guideViewport.w > 0, travel.seconds(), actorNow()))
+                return false;
+            effects = prepareDefense();
+            if (!effects) return false;
+        }
         WGPUSurfaceTexture next{};
         wgpuSurfaceGetCurrentTexture(surface, &next);
         if (!next.texture)
@@ -439,7 +445,7 @@ struct Screen {
                              if (!scene || !vp) return true;
                              const auto &view = projection->selection;
                              if (propsReady) {
-                                 const wild::render::CropPulses pulses(actors.effects());
+                                 const wild::render::CropPulses pulses(*effects);
                                  for (const auto &r : resident) {
                                      auto *p = this->page(current, r.id);
                                      if (p && !objects.selectPlacement(r.batch, *scene, pulses,

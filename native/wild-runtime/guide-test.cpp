@@ -1,5 +1,6 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
+#include "world-instances.h"
 #include "world-reveal.h"
 #include <cmath>
 #include <iostream>
@@ -184,6 +185,15 @@ int main() {
         confirmed.resize(WorldEffect::limit, confirmed.front());
         CHECK(compose(&c, &flight).size() == WorldEffect::limit &&
               scratch.front().kind == "aim" && scratch.back().kind == "growth");
+        // Aiming takes the last slot. The displaced wave must stop affecting
+        // resident crops and return on the next frame without a new publication.
+        confirmed.assign(WorldEffect::limit, WorldEffect{"shield"});
+        confirmed.back() = {"growth", 0, 0, 0, 2, .755f, 2};
+        const auto pulse = [&](const WorldControls *controls) {
+            return wild::render::CropPulses(compose(controls, nullptr)).tag(0, 0);
+        };
+        CHECK(pulse(nullptr) < -.99f && pulse(&c) == 0 && pulse(nullptr) < -.99f);
+        CHECK(confirmed.back().kind == "growth" && scratch.empty());
         flight.targetZ = 100;
         confirmed.clear();
         CHECK(compose(nullptr, &flight).empty());
