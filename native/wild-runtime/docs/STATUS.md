@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**289 · Pases de actores y continuidad de la campaña.** SDL_GPU y WebGPU comparten la selección de capas opacas y translúcidas por modelo y tipo de pose. La validación del WGA registra las capas disponibles una vez. Los diez modelos actuales permiten omitir el recorrido translúcido. Las pruebas incluyen un modelo mixto, el orden de las capas y el rechazo de una pose sin mallas compatibles.
+
+La referencia de Edge se detuvo el día 9 al pedir 0,1400000000372529 s y recibir 0,14 s. Se reprodujo el fallo en el reloj común. Ahora conserva en la cola las fracciones de hasta un nanosegundo que quedarían tras avanzar en pasos de 20 ms. Los recibos siguen siendo estrictos. Se comprobó el caso exacto en WebAssembly y la conservación del tiempo tras pausa, reintento y cambio de velocidad en C++.
+
+La campaña C++ experimental valida el terreno aleatorio con el motor, comprueba los trayectos de ida y vuelta a doce parcelas y ensaya la primera oleada antes de aceptar la aldea. Pasaron 30 aperturas con siembra y cuatro contratos, seis repeticiones y dos reanudaciones de referencia. Windows conserva la campaña V8.
+
+En cpp293d/c pasaron 42 pruebas y 651 controles de pose. Coincidieron 36 de 36 imágenes D3D12 con el lote anterior y con WRS. En 599 intervalos a ×5 el percentil 99 fue 39,44 ms y el máximo 45,10 ms. Edge 159 llegó al día 9 y reabrió con BC7 y RGBA. Las 30 vistas controladas BC7 coincidieron con cpp292h, 69 de 94 en total. Entre formatos coincidieron 19 de 92. Pasaron las 84 pruebas JS y el paquete web de 293 archivos con apertura, juego, guardado y reapertura.
+
 **288 · Paletas de actores compartidas entre SDL_GPU y WebGPU.** La preparación común reserva la cabecera de matrices solo si un modelo residente usa el lote. Mantiene los índices originales, las poses físicas que llegan con cada actor y el espacio del guía al final. Las pruebas ejercitan una malla ausente que se carga, el índice de una fila filtrada, dos poses, un clip sin paleta y el límite de capacidad. Cada adaptador conserva su límite y sus transferencias.
 
 En la campaña experimental C++ el guardián aparece al confirmar crecimiento y multiplicación. La altura del contacto viene del motor y el productor comparte con el renderizador el fin de los 2,2 segundos. Una orden rechazada conserva el gesto en curso. Reabrir una partida conserva la bonificación sin repetir la invocación. En la copia privada de Android el equipo comprobó al guardián y ambos haces en el emulador API 37.

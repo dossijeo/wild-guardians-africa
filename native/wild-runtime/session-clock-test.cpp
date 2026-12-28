@@ -21,11 +21,27 @@ static double drain(SessionClock& c, int& packets) {
     return sent;
 }
 int main() {
-    // The browser can accumulate a value one representable step above
-    // an exact simulation budget. Keep it as debt, including at pause.
+    // Real Edge day-nine frame. A retry restores the original interval,
+    // and a short receipt for the reduced packet still blocks the clock.
+    {
+        constexpr double input = .1400000000372529;
+        SessionClock edge;
+        edge.frame(input);
+        assert(edge.take().seconds == .14);
+        edge.markUnknown();
+        edge.resolveNotExecuted();
+        assert(edge.backlog() == input);
+        edge.frame(0);
+        assert(edge.take().seconds == .14);
+        const double applied = std::nextafter(.14, 0.);
+        edge.completeAdvance(applied);
+        assert(edge.boundaryBlocked() && edge.backlog() == input - applied);
+    }
+    // Preserve unconsumable tails across pause and the next frame.
     for (unsigned ticks = 2; ticks <= 7; ++ticks) {
         const double boundary = ticks / 50.;
-        for (const double input : {std::nextafter(boundary, 1.), std::nextafter(std::nextafter(boundary, 1.), 1.)}) {
+        for (const double input : {std::nextafter(boundary, 1.), std::nextafter(std::nextafter(boundary, 1.), 1.),
+                                   boundary + 2e-11, boundary + 5e-10, boundary + 1e-9}) {
             SessionClock clock;
             clock.frame(input);
             auto packet = clock.take();
@@ -39,7 +55,7 @@ int main() {
             clock.frame(.035);
             assert(clock.take().seconds == .035 + (input - boundary));
         }
-        for (const double input : {std::nextafter(boundary, 0.), boundary + 2e-11, boundary + 2e-9}) {
+        for (const double input : {std::nextafter(boundary, 0.), boundary + 2e-9}) {
             SessionClock clock;
             clock.frame(input);
             assert(clock.take().seconds == input);

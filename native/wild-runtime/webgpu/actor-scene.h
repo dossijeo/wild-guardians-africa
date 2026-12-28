@@ -43,7 +43,9 @@ class ActorScene {
         float x, y, z, scale;
         size_t source, first, end;
         ActorContact disk;
+        wild::render::MaterialLayers passes;
     };
+    wild::render::MaterialLayers visiblePasses_, guidePasses_;
     std::vector<Range> ranges_;
     std::vector<size_t> visible_, slots_;
     std::vector<ActorContact> contacts_;
@@ -103,6 +105,7 @@ class ActorScene {
         if (!prepared.prepare(guardianId, m.package, guide_, nullptr,
                 {m.lashSkin, m.lashLids, false, !flight, offset, &bank_, face ? &*face : nullptr}))
             return false;
+        guidePasses_ = prepared.passes;
         appendMeshes(prepared);
         return draws_.size() > worldCount_;
     }
@@ -134,7 +137,7 @@ class ActorScene {
             wild::render::PreparedActor prepared;
             if (!prepared.prepare(id, m.package, actor, &m.poses,
                                   {m.lashSkin, m.lashLids, false, false, 0, face, nullptr})) {
-                std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
+                std::fprintf(stderr, "Invalid actor pose: %s/%s\n", actor.model.c_str(), actor.clip.c_str());
                 return false;
             }
             const bool live = prepared.live;
@@ -150,8 +153,6 @@ class ActorScene {
             }
             const auto start = draws_.size();
             appendMeshes(prepared);
-            if (live && draws_.size() == start)
-                return false;
 #ifdef WILD_WEB_PROBE
             if (live)
                 (actor.motionId ? sampled_ : physical_) += unsigned(draws_.size() - start);
@@ -159,7 +160,7 @@ class ActorScene {
             ActorContact disk{};
             wild::render::actorContact(actor, surface, disk);
             if (draws_.size() > start)
-                ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk});
+                ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk, prepared.passes});
             return true;
         });
     }
@@ -203,7 +204,7 @@ class ActorScene {
         return source == view_.actors.size() ? &guide_ : &view_.actors[source];
     }
     bool drawPortrait(WGPURenderPassEncoder encoder) {
-        return pass.drawRange(encoder, draws_, worldCount_, draws_.size());
+        return pass.drawRange(encoder, draws_, worldCount_, draws_.size(), guidePasses_);
     }
     const std::vector<WorldEffect> &effects() const { return view_.effects; }
     bool initialized = false;
@@ -322,12 +323,13 @@ class ActorScene {
             draws_.resize(worldCount_);
         }
         guide_.bones.clear();
+        guidePasses_ = {};
         if (!ranges_.empty() && ranges_.back().source == view_.actors.size()) ranges_.pop_back();
         if ((flight || showGuide) && models_[guardianId] && !appendGuide(seconds))
             return false;
         if (flying())
             ranges_.push_back({guide_.x, guide_.y, guide_.z, guide_.scale, view_.actors.size(),
-                               worldCount_, draws_.size(), {}});
+                               worldCount_, draws_.size(), {}, guidePasses_});
         // Old draws and portrait references are gone. Only models outside the
         // full publication can retire, including when a camera hides actors.
         const int expired = demand_.expired(models_, showGuide || guideNeeded(), now);
@@ -346,9 +348,12 @@ class ActorScene {
                 return disk.radius > 0;
             });
         slots_.clear();
-        for (auto i : visible_)
+        visiblePasses_ = {};
+        for (auto i : visible_) {
+            visiblePasses_.add(ranges_[i].passes);
             for (auto j = ranges_[i].first; j < ranges_[i].end; ++j)
                 slots_.push_back(j);
+        }
         return true;
     }
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
@@ -361,7 +366,7 @@ class ActorScene {
         return true;
     }
     bool drawWorld(WGPURenderPassEncoder encoder) {
-        return pass.drawRange(encoder, draws_, 0, slots_.size(), slots_.data());
+        return pass.drawRange(encoder, draws_, 0, slots_.size(), visiblePasses_, slots_.data());
     }
 #ifdef WILD_WEB_PROBE
     void showFace(bool show) {

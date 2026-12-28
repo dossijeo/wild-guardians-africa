@@ -387,9 +387,11 @@ int main() {
             check(t.sends == 1, "residue first request");
             o.speed(2);
             o.step(.05);
+            // The doubled frame would leave the certified residue just above
+            // five steps. Hold it once and send it with the next usable frame.
             const double remainder = .15 - t.consumed;
-            check(!o.boundaryBlocked() && t.sends == 2 &&
-                      std::abs(t.command.at("seconds").get<double>() - (.1 + remainder)) < 1e-14,
+            check(!o.boundaryBlocked() && t.sends == 2 && t.command.at("seconds") == .1 &&
+                      .1 + o.backlog() == .1 + remainder && o.backlog() > 0,
                   "certified residue debt or speed change");
             auto b = q.take();
             check(bool(b), "receipt event");
@@ -398,6 +400,11 @@ int main() {
                 if (e.at("type") == "advanceAck")
                     reason = e.at("value").at("inputStopReason") == "loop-residue";
             check(reason && q.ack(30, b->sequence), "reason preserved");
+            t.custom = t.marked = false;
+            o.step(.055);
+            check(!o.boundaryBlocked() && t.sends == 3 && o.backlog() == 0 &&
+                      std::abs(t.command.at("seconds").get<double>() - (.11 + remainder)) < 1e-14,
+                  "certified residue not carried into the next usable frame");
             o.close();
         }
         {

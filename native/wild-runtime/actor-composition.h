@@ -127,8 +127,6 @@ struct ActorSurface {
     const GuardianFaceBank *face;
     const GuardianFaceFrame *speech;
 };
-enum class MaterialPass { opaque, blended, all };
-inline constexpr MaterialPass materialOrder[]{MaterialPass::opaque, MaterialPass::blended};
 
 // Borrowed for one submission. Select the pose and facial inputs just once,
 // even when opaque and translucent meshes are encoded in separate passes.
@@ -139,12 +137,15 @@ struct PreparedActor {
     double lidScale = 1.;
     unsigned model = 0;
     bool live = false;
+    MaterialLayers passes;
 
     bool prepare(unsigned id, const ActorPackage &asset, const WorldActor &actor,
                  const acting::WorkerPoses *poses, ActorSurface options) {
         if (!actors::sample(asset, actor, sample, poses)) return false;
         model = id;
         live = livePose(actor);
+        passes = (live || sample.skeletonOnly) ? asset.passes.rigged : asset.passes.all;
+        if (!passes.includes(MaterialPass::all)) return false;
         surface = options;
         if (!live) surface.offset = 0;
         cast = surface.face && actor.castActing && !surface.portrait && !live &&
@@ -165,13 +166,13 @@ void actorMeshes(const PreparedActor &prepared, MaterialPass pass, Emit emit) {
     const auto &surface = prepared.surface;
     for (size_t j = 0; j < asset.meshes.size(); ++j) {
         const auto &mesh = asset.meshes[j];
-        const bool blended = asset.materials[mesh.material].alpha == 2;
-        if (pass != MaterialPass::all && blended != (pass == MaterialPass::blended)) continue;
+        const auto layer = materialPass(asset.materials[mesh.material]);
+        if (pass != MaterialPass::all && pass != layer) continue;
         ActorDraw draw{};
         draw.mesh = unsigned(j);
         draw.model = prepared.model;
         draw.live = prepared.live;
-        draw.blended = blended;
+        draw.blended = layer == MaterialPass::blended;
         if (!actors::uniforms(asset, actor, sample, mesh, draw.pose, draw.material, surface.lashSkin,
                               surface.lashLids, surface.srgb, surface.portrait, surface.offset))
             continue;

@@ -24,7 +24,8 @@ struct Plot {
     std::vector<Removal> remove;
     Plot(Point,Polygon);
     bool dry() const;
-    bool buildable();
+    enum class Foundation { Level, FollowGround };
+    bool buildable(Foundation foundation=Foundation::Level);
     bool plantable();
     double route(Point entry,Point destination) const;
   private:

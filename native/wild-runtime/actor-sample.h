@@ -80,6 +80,14 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (asset.clips.empty() || !std::isfinite(entity.time) || entity.time < 0 ||
         !std::isfinite(entity.recoveryExit) || entity.recoveryExit < 0 || entity.recoveryExit > 1)
         return false;
+    // The sample borrows an immutable actor for all of its material passes.
+    for (float v : {entity.x, entity.y, entity.z, entity.yaw, entity.scale, entity.glance, entity.lift,
+                    entity.restTurn, entity.restTilt, entity.torsoTurn, entity.torsoTilt, entity.blink,
+                    entity.gazeX, entity.gazeY, entity.smile, entity.mouth})
+        if (!std::isfinite(v))
+            return false;
+    if (entity.scale <= 0)
+        return false;
     const bool live = entity.motionId || !entity.bones.empty();
     const auto *clip = live ? &asset.clips.front() : actorClip(asset, entity.model, entity.clip);
     if (!clip || clip->frames < 2 || clip->times.size() != clip->frames || !clip->layers ||
@@ -209,13 +217,6 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
                      int lashLids = -1, bool srgb = false, bool portrait = false, Uint32 liveOffset = 0) {
     const bool live = entity.motionId || !entity.bones.empty();
     if (s.asset != &asset || s.actor != &entity || !s.clip || mesh.material >= asset.materials.size())
-        return false;
-    for (float v : {entity.x, entity.y, entity.z, entity.yaw, entity.scale, entity.glance, entity.lift,
-                    entity.restTurn, entity.restTilt, entity.torsoTurn, entity.torsoTilt, entity.blink,
-                    entity.gazeX, entity.gazeY, entity.smile, entity.mouth})
-        if (!std::isfinite(v))
-            return false;
-    if (entity.scale <= 0)
         return false;
     const auto &clip = *s.clip;
     Uint32 attachment = 0;

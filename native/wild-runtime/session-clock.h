@@ -58,14 +58,14 @@ public:
         }
         if (paused_ || boundaryBlocked_ || backlog_ < kMinAdvance) return {Kind::None, 0};
         reserved_ = std::min(kMaxAdvance, backlog_);
-        // The authority advances in at most 20 ms steps and stops below
-        // a nanosecond. Keep a tiny tail in the clock instead of asking the
-        // authority to certify it across a campaign boundary. For example,
-        // 0.060000000000000005 s leaves a residual after three steps.
+        // advanceReal processes 20 ms steps while more than 1 ns remains.
+        // Keep smaller tails for the next frame, including rounding from
+        // up to seven subtractions. Receipts still have to match exactly.
         constexpr double stepsPerSecond = 50.;
+        constexpr double loopThreshold = 1e-9;
         const double whole = std::floor(reserved_ * stepsPerSecond) / stepsPerSecond;
         const double rounding = 8 * std::numeric_limits<double>::epsilon() * reserved_;
-        if (whole < reserved_ && reserved_ - whole <= rounding)
+        if (whole < reserved_ && reserved_ - whole <= loopThreshold + rounding)
             reserved_ = whole;
         backlog_ -= reserved_;
         frameAvailable_ = false;

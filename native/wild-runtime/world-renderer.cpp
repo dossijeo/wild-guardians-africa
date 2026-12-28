@@ -778,7 +778,7 @@ struct WorldRenderer::Impl {
     void streamActors(const wild::render::ActorDemand &);
     bool loadActor(const std::string &, std::string &);
     bool actorPipelines();
-    void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false);
+    bool drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false);
     void clearScene();
     void destroy();
 };
@@ -2529,11 +2529,12 @@ bool WorldRenderer::Impl::updateSun(SDL_GPUCommandBuffer *cmd) {
     sunDirty = false;
     return true;
 }
-void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, bool portrait) {
+bool WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPass *pass, bool portrait) {
     if (!portrait && worldActors.empty())
-        return;
+        return true;
     const bool srgb = format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
                       format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+    wild::render::MaterialLayers activePasses;
     const size_t count = portrait ? 1 : visibleActors.size();
     for (size_t i = 0; i < count; ++i) {
         const size_t index = portrait ? 0 : visibleActors[i];
@@ -2546,13 +2547,18 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         surface.face = asset.face.get();
         surface.speech = facialSample ? &*facialSample : nullptr;
 #endif
-        if (!actorSamples.emplace_back().prepare(id, asset.data, actor, portrait ? nullptr : &asset.poses, surface))
-            actorSamples.pop_back();
+        if (!actorSamples.emplace_back().prepare(id, asset.data, actor, portrait ? nullptr : &asset.poses, surface)) {
+            actorSamples.clear();
+            return SDL_SetError("Invalid actor pose: %s/%s", actor.model.c_str(), actor.clip.c_str());
+        }
+        activePasses.add(actorSamples.back().passes);
     }
     for (auto layer : wild::render::materialOrder) {
+        if (!activePasses.includes(layer)) continue;
         const bool transparent = layer == wild::render::MaterialPass::blended;
         SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
         for (const auto &prepared : actorSamples) {
+            if (!prepared.passes.includes(layer)) continue;
             const auto &asset = *actorAssets[prepared.model];
             SDL_GPUBuffer *palette = prepared.live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -2596,6 +2602,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         }
     }
     actorSamples.clear(); // Release borrowed rows before publication or model retirement.
+    return true;
 }
 void WorldRenderer::close() {
     if (impl && (impl->worldUpload || impl->worldCreate)) {
@@ -2788,10 +2795,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
             }
             return true;
         }
-        bool actors() {
-            p.drawActors(cmd, pass);
-            return true;
-        }
+        bool actors() { return p.drawActors(cmd, pass); }
         bool water() {
             SDL_BindGPUGraphicsPipeline(pass, p.water);
             SDL_GPUTextureSamplerBinding water[] = {{p.textures[p.slopeTexture].gpu, p.repeatSampler},
@@ -2830,7 +2834,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
                                             r.h * renderScale, 0.f, .0001f};
             SDL_SetGPUViewport(pass, &viewport);
         }
-        bool portrait() { p.drawActors(cmd, pass, true); return true; }
+        bool portrait() { return p.drawActors(cmd, pass, true); }
         void endPortrait() {} // Last draw on this offscreen pass.
     } commands{p, cmd, pass, vp, scene, contacts, float(w) / displayWidth};
     const auto &guide = p.actorAssets[wild::actors::guardianId];

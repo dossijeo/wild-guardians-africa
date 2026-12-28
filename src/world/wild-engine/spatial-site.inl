@@ -84,12 +84,12 @@ template<class Check> bool Plot::samples(double step,double edge,Check accept) c
 bool Plot::dry() const {
     return samples(.25,.25,[](Point p){return spatial_fluid_level_anywhere(float(p[0]),float(p[1]))==0;});
 }
-bool Plot::buildable() {
+bool Plot::buildable(Foundation foundation) {
     const double base=spatial_surface_anywhere(float(at[0]),float(at[1]));
     if (!samples(.5,1.,[&](Point p){
         auto [x,z]=p;
-        return std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12 &&
-            gentle(x,z);
+        return (foundation==Foundation::FollowGround ||
+            std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12) && gentle(x,z);
     })) return false;
     // These are the physical obstacles, including committed structures.
     for (const auto &row : polygonIndex().byId) {

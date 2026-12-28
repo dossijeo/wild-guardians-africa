@@ -485,6 +485,45 @@ static void beasts(const fs::path& path) {
                 check(sample.clip == &pack.clips[1] && p.offsets[0] == 8 && p.offsets[1] == 12 &&
                       p.timing[1] == .5f, "lost packed animal phase");
         }
+        using namespace wild::render;
+        const unsigned id = wild::actors::actorIndex(a.model);
+        PreparedActor prepared;
+        ActorSurface surface{-1,-1,false,false,44,nullptr,nullptr};
+        auto addMesh = [&](int alpha, bool rigged) {
+            mesh.material = Uint32(pack.materials.size());
+            mesh.rigged = rigged;
+            mesh.attachment = rigged ? "" : "prop";
+            auto &mat = pack.materials.emplace_back();
+            mat.alpha = alpha;
+            pack.meshes.push_back(mesh);
+            pack.passes.include(mat, rigged);
+        };
+        pack.clips[1].attachments.push_back("prop");
+        addMesh(2,false);
+        a.bones.resize(16);
+        check(!prepared.prepare(id,pack,a,nullptr,surface),"Live actor accepted only an attachment");
+        addMesh(1,true);
+        check(prepared.prepare(id,pack,a,nullptr,surface) && prepared.passes.includes(MaterialPass::opaque) &&
+              !prepared.passes.includes(MaterialPass::blended),"Hidden prop activated transparent layer");
+        addMesh(2,true);
+        addMesh(0,true);
+        for (bool live : {true,false}) {
+            a.bones.resize(live ? 16 : 0);
+            check(prepared.prepare(id,pack,a,nullptr,surface),"Mixed actor");
+            std::vector<unsigned> deferred, immediate;
+            std::vector<ActorDraw> all;
+            actorMeshes(prepared,MaterialPass::all,[&](const auto &draw){ all.push_back(draw); });
+            for (auto pass : materialOrder) {
+                for (const auto &draw : all)
+                    if (draw.blended == (pass == MaterialPass::blended)) deferred.push_back(draw.mesh);
+                if (prepared.passes.includes(pass))
+                    actorMeshes(prepared,pass,[&](const auto &draw){ immediate.push_back(draw.mesh); });
+            }
+            const auto expected = live ? std::vector<unsigned>{1,3,2} : std::vector<unsigned>{1,3,0,2};
+            check(deferred==expected && immediate==expected,"Material order changed");
+        }
+        a.gazeY=std::numeric_limits<float>::quiet_NaN();
+        check(!prepared.prepare(id,pack,a,nullptr,surface),"Nonfinite gaze accepted at admission");
     }
     motion::AnimalBank bank;
     motion::AnimalDraw draw;
@@ -2823,6 +2862,7 @@ static void idleLoop(const fs::path &path) {
         size_t count = 0;
         for (auto layer : materialOrder) {
             const bool blend = layer == MaterialPass::blended;
+            if (!prepared.passes.includes(layer)) continue;
             size_t next = 0;
             actorMeshes(prepared,layer,[&](const auto &draw){
                 while (next < all.size() && all[next].blended != blend) ++next;

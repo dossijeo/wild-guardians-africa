@@ -97,6 +97,31 @@ struct ActorUpload {
     ActorStream vertices, indices, matrices;
     std::vector<ActorImage> images;
 };
+namespace wild::render {
+enum class MaterialPass : uint8_t { opaque = 1, blended = 2, all = 3 };
+inline constexpr MaterialPass materialOrder[]{MaterialPass::opaque, MaterialPass::blended};
+inline MaterialPass materialPass(const ActorMaterial &m) {
+    return m.alpha == 2 ? MaterialPass::blended : MaterialPass::opaque;
+}
+
+// Built during WGA validation. Live palettes and skeleton-only poses cannot
+// draw rigid attachments, even if an ordinary clip would show them.
+struct MaterialLayers {
+    uint8_t mask = 0;
+    void add(MaterialPass pass) { mask |= static_cast<uint8_t>(pass); }
+    void add(MaterialLayers layers) { mask |= layers.mask; }
+    bool includes(MaterialPass pass) const { return (mask & static_cast<uint8_t>(pass)) != 0; }
+};
+struct ActorPasses {
+    MaterialLayers all, rigged;
+    void include(const ActorMaterial &material, bool skinned) {
+        const auto pass = materialPass(material);
+        all.add(pass);
+        if (skinned) rigged.add(pass);
+    }
+};
+} // namespace wild::render
+
 struct ActorPackage {
     std::vector<ActorMesh> meshes;
     std::vector<ActorMaterial> materials;
@@ -106,6 +131,7 @@ struct ActorPackage {
     Uint32 upperBody = 0, lowerSpine = 0;
     float eyeY = 0, mouthY = 0;
     std::array<float, 3> eyeCentre{};
+    wild::render::ActorPasses passes;
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
 
@@ -236,6 +262,7 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
             m.indexOffset = Uint32(source.indices.bytes);
             source.vertices.append(vertices, size_t(m.vertices) * 60);
             source.indices.append(indices, size_t(m.indices) * 4);
+            p.passes.include(p.materials[m.material], m.rigged);
             p.meshes.push_back(std::move(m));
         }
         if (p.meshes.empty() || p.meshes.size() > 1024)

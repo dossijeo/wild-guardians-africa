@@ -637,11 +637,12 @@ class ActorPass {
     }
     // Both ranges share the uploaded resources of this command buffer.
     bool drawRange(WGPURenderPassEncoder pass, const std::vector<ActorDraw> &draws, size_t first,
-                   size_t end, const size_t *order = nullptr) {
+                   size_t end, wild::render::MaterialLayers activePasses, const size_t *order = nullptr) {
         if (end > draws.size() || end > slots_.size() || first > end)
             return false;
         WGPURenderPipeline bound = nullptr;
         for (auto layer : wild::render::materialOrder) {
+            if (!activePasses.includes(layer)) continue;
             const bool blend = layer == wild::render::MaterialPass::blended;
             for (size_t j = first; j < end; ++j) {
                 const auto i = order ? order[j] : j;

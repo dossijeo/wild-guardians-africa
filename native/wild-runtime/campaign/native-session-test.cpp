@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "initial-site-test.h"
 #include "../guardian-summon.h"
 #include "preparation-clock-test.h"
 #include "world-sites.h"
@@ -1001,6 +1002,7 @@ static void mixedWave(Json scene) {
     throw std::runtime_error("Unfinished second wave");
 }
 int main(int argc,char **argv) try {
+    test::randomStarts();
     std::set<std::string> sessions;
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
         const std::string scene = worldSites[biome][culture];
@@ -1072,15 +1074,7 @@ int main(int argc,char **argv) try {
         if (repeat.at("money")!=center.at("money") || repeat.at("placed")!=center.at("placed"))
             throw std::runtime_error("Overlapping centers: "+label);
         if (!returning) {
-            auto target=session.guide("plant");
-            if (target.is_null()) throw std::runtime_error("Missing field: "+label);
-            const auto &p=target.at("position");
-            auto site=session.send({{"action","plant"},{"crop",0},{"x",p.at(0)},{"z",p.at(2)}});
-            if (site.at("hiring")!=true || site.at("placed").at("plants").size()!=1)
-                throw std::runtime_error("Cannot sow on guide: "+label);
-            auto first=session.send({{"action","hire"},{"crew",{1,1,1,1}}});
-            if (first.at("workers")!=4 || first.at("actors").size()!=1 || first.at("hiring")!=false ||
-                !first.at("pauses").empty()) throw std::runtime_error("Failed opening hire: "+label);
+            const auto first=test::sowAndHire(session,label);
             if (biome==0 && culture==0) {
                 session.send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
                 auto moving=session.playUntil(.5);
