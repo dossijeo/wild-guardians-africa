@@ -36,7 +36,10 @@ export function applyEvent(s) {
       for(const water of p.water)if(water.status==='future'&&water.at<=growth)water.status='due';
       p.growth=growth>=spec.growth_seconds&&p.water.some(w=>w.status==='due')?spec.growth_seconds-1e-7:growth;
     } else if(event.kind==='fertile')p.harvestBonus=event.magnitude*100;
-    else if(event.kind==='season'&&!isMature(p))p.toleranceBonus=event.magnitude;
+    else if(event.kind==='season') {
+      if(isMature(p))continue;
+      p.toleranceBonus=event.magnitude;
+    }
     event.targetIds.push(p.id);
   }
   event.applied=true;
