@@ -5,6 +5,7 @@
 #include <iostream>
 #include <fstream>
 #include <set>
+#include <map>
 
 using Json = nlohmann::json;
 using namespace wild::campaign;
@@ -215,8 +216,86 @@ static void recoverCrate(Json scene) {
     }
     std::cout << "Recovered crate once for 14 coins with a replacement collector; cutoff checked on approach, pickup and delivery\n";
 }
-// No synthetic quiet plan here. Advance the ordinary opening only as far
-// as its first unresolved animal entry, including the fractional receipt.
+static void resumeWork(const std::string &scene,const Json &options) {
+    std::unique_ptr<NativeSession> engine;
+    auto send=[&](const Json &input) {
+        const auto bytes=engine->submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad checkpoint frame");
+        return Json::parse(frame.json());
+    };
+    auto start=[&](const std::string &snapshot) {
+        engine=std::make_unique<NativeSession>("engine",".");
+        return send({{"action","start"},{"snapshot",snapshot},{"tutorial",options}});
+    };
+    std::set<std::string> slots;
+    auto reload=[&](const char *where) {
+        const auto reply=send({{"action","save"}});
+        const auto text=reply.at("save").get<std::string>();
+        const auto copy=Json::parse(text);
+        if (copy.at("wildSession")!=1 || copy.contains("workerNativeAuthorityCheckpoint") ||
+            !slots.insert(copy.at("slotId").get<std::string>()).second)
+            throw std::runtime_error("Invalid native save identity");
+        engine.reset();
+        if (spatial_body_count() || nav_intent_route_reservation_count()) throw std::runtime_error("Save retained a body");
+        if (slots.size()==1) {
+            for (auto invalid:{Json{{"wildSession",2}}, Json{{"workerNativeAuthorityCheckpoint",Json::object()}}}) {
+                auto bad=copy;
+                bad.update(invalid);
+                try {
+                    start(bad.dump());
+                    throw std::runtime_error("Accepted incompatible checkpoint");
+                } catch (const std::invalid_argument &) {
+                    engine.reset();
+                }
+            }
+        }
+        const auto restored=start(text);
+        for (auto key:{"day","time","elapsed","money","workers","placed"})
+            if (reply.at(key)!=restored.at(key)) throw std::runtime_error(std::string("Changed checkpoint ")+where+" "+key);
+        std::map<std::string,std::pair<double,double>> positions;
+        for (const auto &w:reply.at("actors")) positions.emplace(w[0].get<std::string>(),std::make_pair(w[3].get<double>(),w[4].get<double>()));
+        if (restored.at("actors").size()!=positions.size()) throw std::runtime_error("Changed active roster");
+        for (const auto &w:restored.at("actors")) {
+            const auto &p=positions.at(w[0].get<std::string>());
+            if (w[3]!=p.first || w[4]!=p.second) throw std::runtime_error("Restore moved worker");
+        }
+        std::cout << "Reload " << where << " elapsed=" << restored.at("elapsed") << " bodies=" << positions.size() << '\n';
+    };
+    start(scene);
+    send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    reload("empty");
+    send({{"action","recommended"}});
+    const auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
+    send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
+    const auto funds=send({{"action","hire"},{"crew",{1,1,1,1}}}).at("money").get<int>();
+    send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
+    bool field=false,carrier=false;
+    for (int step=0;step<1100;++step) {
+        const auto frame=send({{"action","advance"},{"seconds",.25},{"requestId",step+1}});
+        if (step==3) reload("approach");
+        for (const auto &actor:frame.at("actors")) {
+            if (!field && (actor[2]=="plant" || actor[2]=="water")) {
+                reload("action");
+                field=true;
+            }
+            if (!carrier && actor[2]=="carry") {
+                reload("carry");
+                carrier=true;
+            }
+        }
+        if (frame.at("money")>funds) {
+            if (!field || !carrier || slots.size()!=4) throw std::runtime_error("Missing field checkpoint");
+            reload("paid");
+            const auto next=send({{"action","advance"},{"seconds",.25},{"requestId",step+2}});
+            if (next.at("money")!=frame.at("money")) throw std::runtime_error("Double delivery after restore");
+            return;
+        }
+    }
+    throw std::runtime_error("Saved crop was never delivered");
+}
+
+// Exercise the normal opening, fractional entry receipt, attacks and dawn.
 static void firstNight(const std::string &scene,const Json &options) {
     NativeSession engine("engine",".");
     auto send=[&](const Json &input) {
@@ -248,6 +327,10 @@ static void firstNight(const std::string &scene,const Json &options) {
             view.at("defense").at("beasts").size()!=1 || spatial_body_count()!=1)
             throw std::runtime_error("Invalid night clock");
         std::cout << "First physical entry at " << now << " final receipt=" << consumed << '\n';
+        const auto refused=send({{"action","save"}});
+        if (refused.at("note")!="save-unavailable" || refused.contains("save") ||
+            refused.at("actors")!=view.at("actors") || refused.at("elapsed")!=view.at("elapsed"))
+            throw std::runtime_error("Combat save must leave the active wave intact");
         const auto id=view.at("actors")[0].at("id");
         double last=now,x=view.at("actors")[0].at("x"),z=view.at("actors")[0].at("z"),phase=0;
         double due=0,walked=0,hp=600,retreat=0;
@@ -448,7 +531,10 @@ int main(int argc,char **argv) try {
             });
         }
         if (culture==0) mixedWave(state);
-        if (biome==0 && culture==0) firstNight(scene,options);
+        if (biome==0 && culture==0) {
+            firstNight(scene,options);
+            resumeWork(scene,options);
+        }
         if (!returning) firstWater(scene,options,label);
         test::SessionProbe session({{"action","start"},{"snapshot",scene},{"tutorial",options},
                                     {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1}});

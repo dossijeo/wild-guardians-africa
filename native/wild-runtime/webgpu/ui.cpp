@@ -52,7 +52,6 @@ struct Screen {
     std::vector<wild::render::WorldInstance> cover;
     std::vector<wild::render::InstanceBatch> coverBatches;
     wild::sun::Matrix sun{};
-    float lamps[48]{};
     bool placementReady = false, shadowsReady = false;
 
     float heightAt(float x, float z) const {
@@ -132,10 +131,10 @@ struct Screen {
         if (!staged || missing() >= 0)
             return false;
         staged = false;
-        std::copy_n(incoming.lamps, 48, lamps);
-        if (placementReady && incoming.sameGeometry(current))
+        const auto change = wild::render::placementChange(current.items(), incoming.items());
+        if (placementReady && change == wild::render::PlacementChange::none)
             return true;
-        const bool relight = shadowsReady && !incoming.sameStructures(current);
+        const bool relight = shadowsReady && change == wild::render::PlacementChange::structures;
         for (auto &r : resident) {
             auto *from = page(current, r.id);
             auto *to = page(incoming, r.id);
@@ -1000,7 +999,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],
-                 float(time), screen->bounds, screen->lamps, screen->shadowsReady ? screen->sun.x : nullptr}))
+                 float(time), screen->bounds, screen->current.lamps, screen->shadowsReady ? screen->sun.x : nullptr}))
             return 0;
     } else if (!wild::setWorldView(scene, x, y, z, width, height))
         return 0;

@@ -1755,10 +1755,9 @@ bool WorldRenderer::Impl::prepareObjects(const std::vector<WorldItem> &items, fl
     return missing ? SDL_SetError("Falta malla de mundo %s", missing) : SDL_SetError("Objeto de mundo inválido");
 }
 bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
-    if (items.size() == worldItems.size() &&
-        std::equal(items.begin(), items.end(), worldItems.begin(), wild::render::sameItem))
+    const auto change = wild::render::placementChange(worldItems, items);
+    if (change == wild::render::PlacementChange::none)
         return true;
-    const bool structuresChanged = !wild::render::sameStructures(items, worldItems);
     if (fixedCount > 200000 || items.size() > 200000 - fixedCount)
         return SDL_SetError("Demasiadas instancias de mundo");
     float nextLamps[48]{};
@@ -1768,7 +1767,7 @@ bool WorldRenderer::Impl::setItems(const std::vector<WorldItem> &items) {
     pendingObjects.publish(groups, meshes);
     worldItems = items;
     std::copy_n(nextLamps, 48, lamps);
-    sunDirty |= structuresChanged;
+    sunDirty |= change == wild::render::PlacementChange::structures;
     return true;
 }
 bool WorldRenderer::Impl::ensureInstanceCapacity(Uint32 capacity) {

@@ -388,10 +388,39 @@ void composition() {
     check(prepareItems(items, lamps, [&](const auto &, const auto &) { ++placed; return true; }) &&
           placed == 2 && lamps[3] > 0, "structure lighting");
     auto changes = items;
+    check(placementChange(items, changes) == PlacementChange::none &&
+          placementChange({}, {}) == PlacementChange::none, "stable placement");
     changes[1].x = 2;
-    check(sameStructures(items, changes), "crops cannot invalidate sun map");
+    check(placementChange(items, changes) == PlacementChange::crops, "crops cannot invalidate sun map");
     changes[0].x = 2;
-    check(!sameStructures(items, changes), "moving house invalidates sun map");
+    check(placementChange(items, changes) == PlacementChange::structures, "moving house invalidates sun map");
+    changes = {items[1], items[0]};
+    check(placementChange(items, changes) == PlacementChange::crops &&
+          placementChange(changes, {items[0]}) == PlacementChange::crops &&
+          placementChange(items, {items[1]}) == PlacementChange::structures, "ordered caster subsequence");
+    {
+        // The last lamp changes even though neither mesh slot needs an upload.
+        std::vector<WorldItem> before(12, items[0]);
+        before.back().x = 11;
+        before.push_back({"unit:0", 12});
+        auto after = before;
+        std::swap(after[11], after[12]);
+        GroupedInstances oldPage, newPage;
+        auto group = [](const auto &rows, GroupedInstances &page, float *lights) {
+            page.reset(2);
+            return prepareItems(rows, lights, [&](const auto &name, const auto &row) {
+                return page.add(name == "house:0" ? 0 : 1, row);
+            });
+        };
+        float oldLights[48], newLights[48];
+        check(group(before, oldPage, oldLights) && group(after, newPage, newLights) &&
+              oldPage.same(newPage) && oldLights[44] == 11 && newLights[44] == 12 &&
+              placementChange(before, after) == PlacementChange::structures, "lamp order across mesh slots");
+        before = after;
+        after[12].scaleX = 2;
+        check(group(after, newPage, newLights) && !oldPage.same(newPage) &&
+              placementChange(before, after) == PlacementChange::structures, "changed page stretch");
+    }
     std::vector<WorldEffect> effects{{"growth",0,0,0,2,.755f,2},{"multiply",4,0,0,2,.755f,2}};
     const CropPulses pulses(effects);
     check(pulses.affects(items[1].mesh) && !pulses.affects(items[0].mesh) &&

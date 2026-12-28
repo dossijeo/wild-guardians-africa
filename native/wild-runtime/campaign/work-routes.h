@@ -1,5 +1,6 @@
 #pragma once
 #include "arrival.h"
+#include <unordered_set>
 #include "../../../src/world/wild-engine/spatial-worker-session.h"
 
 namespace wild::campaign::workforce {
@@ -12,6 +13,7 @@ class WorkRoutes {
     };
     std::unordered_map<std::string,Trip> trips;
     std::unordered_map<std::uint64_t,double> wakeAfter;
+    std::unordered_set<std::string> restoredActions;
     bool dirty=true;
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
     bool reserve(Json &worker,std::uint64_t body);
@@ -23,6 +25,7 @@ class WorkRoutes {
     ~WorkRoutes();
     WorkRoutes(const WorkRoutes &)=delete;
     WorkRoutes &operator=(const WorkRoutes &)=delete;
+    void resume(Json &game);
     void changed() { dirty=true; }
     void advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
 };

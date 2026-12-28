@@ -4,18 +4,29 @@
 #include "world-shadow-policy.h"
 
 namespace wild::render {
-inline bool sameItem(const WorldItem &a, const WorldItem &b) {
-    return a.mesh == b.mesh && a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
+// WorldInstance::pad holds a transient pulse and never changes placement.
+template<class Row>
+inline bool samePlacementRow(const Row &a, const Row &b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
            a.yaw == b.yaw && a.radius == b.radius && a.scaleX == b.scaleX;
 }
-inline bool sameStructures(const std::vector<WorldItem> &a, const std::vector<WorldItem> &b) {
+
+enum class PlacementChange { none, crops, structures };
+
+// Lamps and scene consumers use publication order, even when grouping by
+// mesh produces identical GPU pages. Only static casters affect the sun.
+inline PlacementChange placementChange(const std::vector<WorldItem> &a, const std::vector<WorldItem> &b) {
+    auto same = [](const WorldItem &x, const WorldItem &y) {
+        return x.mesh == y.mesh && samePlacementRow(x, y);
+    };
+    auto [x, y] = std::mismatch(a.begin(), a.end(), b.begin(), b.end(), same);
+    if (x == a.end() && y == b.end()) return PlacementChange::none;
     auto structural = [](const WorldItem &v) { return staticCaster(v.mesh); };
-    auto x = a.begin(), y = b.begin();
     for (;;) {
         x = std::find_if(x, a.end(), structural);
         y = std::find_if(y, b.end(), structural);
-        if (x == a.end() || y == b.end()) return x == a.end() && y == b.end();
-        if (!sameItem(*x++, *y++)) return false;
+        if (x == a.end() && y == b.end()) return PlacementChange::crops;
+        if (x == a.end() || y == b.end() || !same(*x++, *y++)) return PlacementChange::structures;
     }
 }
 
@@ -181,14 +192,10 @@ class GroupedInstances {
     size_t size() const { return count_; }
     bool same(const GroupedInstances &other) const {
         if (size() != other.size() || slots_.size() != other.slots_.size()) return false;
-        auto sameRow = [](const WorldInstance &a, const WorldInstance &b) {
-            // Pulse tags belong to the visible frame, not the placement.
-            return a.x == b.x && a.y == b.y && a.z == b.z && a.scale == b.scale &&
-                   a.yaw == b.yaw && a.radius == b.radius && a.scaleX == b.scaleX;
-        };
         for (size_t i = 0; i < slots_.size(); ++i) {
             const auto &a = slots_[i], &b = other.slots_[i];
-            if (a.size() != b.size() || !std::equal(a.begin(), a.end(), b.begin(), sameRow)) return false;
+            if (a.size() != b.size() || !std::equal(a.begin(), a.end(), b.begin(), samePlacementRow<WorldInstance>))
+                return false;
         }
         return true;
     }

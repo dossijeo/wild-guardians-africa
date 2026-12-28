@@ -89,12 +89,13 @@ void beginWork(Json &game,Json &w) {
                          kind=="harvest"?model::harvestSeconds:model::pickupSeconds)/clips.speed;
 }
 
-bool work(Json &game,Json &w,double seconds) {
+bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &restored) {
     const auto left=std::max(0.,w.at("actionRemaining").get<double>()-seconds);
     w["actionRemaining"]=left;
     if (left>1e-9) return false;
     auto [task,target]=currentJob(game,w);
-    if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost field intent");
+    if (!restored.erase(name(w.at("id"))) && nav_intent_finish(double(key(w.at("id"))))!=1)
+        throw std::logic_error("Lost field intent");
     if (task->at("kind")=="harvest") {
         reap(game,w,target);
     } else if (task->at("kind")=="crate") {
@@ -192,6 +193,33 @@ void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     const double c=std::cos(yaw),s=std::sin(yaw);
     for (double offset:{1.6,-1.6,.8,-.8,0.}) {
         if (tryPoint(door,s*offset,c*offset)) return;
+    }
+}
+
+void WorkRoutes::resume(Json &game) {
+    // Reservations are scoped to one world generation. Replan walking jobs
+    // from the confirmed position, retaining all progress and the cargo owner.
+    // Stationary work has already retired its movement slot. Keep the exclusive
+    // workerId until the remaining duration completes, without a second lease.
+    for (auto &w:game.at("workers")) {
+        const auto &status=w.at("status");
+        if (status=="home" || status=="gone") continue;
+        if (status=="acting") {
+            currentJob(game,w);
+            const double seconds=w.at("actionRemaining");
+            if (!(seconds>0 && std::isfinite(seconds)) ||
+                !restoredActions.emplace(name(w.at("id"))).second)
+                throw std::invalid_argument("Invalid field action checkpoint");
+        } else if (status=="walking") {
+            auto task=currentJob(game,w).task;
+            (*task)["workerId"]=nullptr;
+            w.at("taskId")=nullptr;
+            w["status"]="idle";
+            w["running"]=false;
+        } else if (status=="carrying") {
+            cargo(game,w);
+        } else if (status!="idle" && status!="arriving" && status!="returning")
+            throw std::invalid_argument("Unsupported worker checkpoint");
     }
 }
 
@@ -309,7 +337,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
     spatial::WorkerPlan retired;
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
-            if (work(game,w,seconds)) changed();
+            if (work(game,w,seconds,restoredActions)) changed();
             continue;
         }
         const auto &id=name(w.at("id"));

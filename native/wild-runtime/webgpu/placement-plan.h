@@ -70,16 +70,5 @@ class PlacementPlan {
         count = static_cast<unsigned>(items_.size());
         return true;
     }
-    bool sameGeometry(const PlacementPlan &other) const noexcept {
-        if (pages.size() != other.pages.size())
-            return false;
-        for (std::size_t i = 0; i < pages.size(); ++i)
-            if (pages[i].id != other.pages[i].id || !pages[i].grouped.same(other.pages[i].grouped))
-                return false;
-        return true;
-    }
-    bool sameStructures(const PlacementPlan &other) const noexcept {
-        return render::sameStructures(items_, other.items_);
-    }
 };
 } // namespace wild::webgpu

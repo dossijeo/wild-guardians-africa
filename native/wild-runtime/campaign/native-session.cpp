@@ -8,6 +8,7 @@
 #include "identity.h"
 #include "../world-terrain-state.h"
 #include <optional>
+#include <chrono>
 
 namespace wild::campaign {
 namespace {
@@ -45,6 +46,11 @@ struct NativeSession::State {
             throw std::invalid_argument("Expected a resolved campaign site");
         if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
             throw std::invalid_argument("Combat restoration unavailable");
+        if (snapshot.contains("wildSession")) {
+            if (snapshot.at("wildSession")!=1 || snapshot.contains("workerNativeAuthorityCheckpoint"))
+                throw std::invalid_argument("Unknown native campaign checkpoint");
+            routes.resume(snapshot);
+        }
         map.open(snapshot);
         // Saved roster order is not authority over a doorway. Occupants
         // with confirmed positions take precedence over a queue on restore.
@@ -156,8 +162,22 @@ struct NativeSession::State {
             if (input.contains("requestId"))
                 extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
         } else if (action == "save") {
-            // A checkpoint owned by another planner cannot describe new routes.
-            note = "save-unavailable";
+            if (workforce::present(game,"raid") || workforce::present(game,"result")) note="save-unavailable";
+            else {
+                Json copy=game;
+                copy.erase("workerNativeAuthorityCheckpoint");
+                copy["wildSession"]=1;
+                copy["slotId"]=newIdentity();
+                copy["savedAt"]=std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                // Only a queued worker lacks a confirmed body. An admitted
+                // worker can still be waiting for its first route.
+                for (auto &w:copy.at("workers")) {
+                    if (arrivals.pending(w.at("id"))) w["nativeRouteAdmission"]="pending-farm-arrival-resources";
+                    else w.erase("nativeRouteAdmission");
+                }
+                extra["save"]=copy.dump();
+            }
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
         // Present the hiring prompt before the modal hides the guide. The
