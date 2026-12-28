@@ -52,6 +52,7 @@ struct WorkerPose {
     double x,z,distance,yaw,run,walk,carry,remaining;
     bool running,arrived;
 };
+bool workerRouteInterrupted(std::uint64_t actor,WorkerRoute route);
 bool workerPose(WorkerRoute route,WorkerPose &result);
 bool advanceWorkers(double at);
 // Tag a confirmed civilian body for concurrent wave execution, including

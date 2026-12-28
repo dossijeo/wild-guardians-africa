@@ -71,6 +71,21 @@ bool advanceWorkers(double at){
   if(state().causalClock) return nav_intent_execution_advance(at)>=0 && nav_intent_clock_commit(1.,0)>=0;
   return nav_intent_route_reservation_count()?nav_intent_execution_advance(at)>=0:nav_intent_set_time(at)==1;
 }
+// An actor that stops in the middle of a trip can invalidate following
+// reservations. Only acknowledge the exact route revoked by this transition.
+bool workerRouteInterrupted(std::uint64_t actor,WorkerRoute route){
+  const auto& s=state();
+  const auto current=s.activeIntents.find(actor);
+  if(current==s.activeIntents.end()||current->second.animal||
+     (current->second.state!=PlanningState::NeedsPlan&&current->second.state!=PlanningState::WaitingBlocked))return false;
+  static_assert(intentChangeWidth==15);
+  for(size_t n=s.intentChanges.size();n>=intentChangeWidth;n-=intentChangeWidth){
+    const auto* change=s.intentChanges.data()+n-intentChangeWidth;
+    if(change[0]==double(actor)&&change[10]==route.session&&change[11]==route.slot&&change[12]==route.generation)
+      return change[13]==double(int(IntentEvent::RouteInvalidated));
+  }
+  return false;
+}
 bool workerPose(WorkerRoute route,WorkerPose& result){
   if(nav_intent_route_execution(route.session,route.slot,route.generation)!=1)return false;
   const auto p=nav_intent_route_execution_ptr();

@@ -1,6 +1,7 @@
 #pragma once
 #include "harvest.h"
 #include <algorithm>
+#include <array>
 #include <iostream>
 
 namespace wild::campaign::test {
@@ -54,6 +55,67 @@ template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann:
     const Json cast={{"action","bless"},{"targetId",id}};
     scene.at("awakenings")["progress"]=100;
     scene["dayPlan"]={{"at",250},{"done",true}};
+    // Android import, four new contracts. The selected plant has an
+    // incoming worker and other workers have routes past that reservation.
+    for (bool restore:{false,true}) {
+        Json field=scene;
+        field.erase("workerNativeAuthorityCheckpoint");
+        field["wildSession"]=1;
+        field["tutorial"]["basicSkipped"]=true;
+        field["tutorial"]["step"]="done";
+        Replay action;
+        action.start(field);
+        auto previous=action.send(order).at("actors");
+        double gap=100;
+        for (int tick=1;tick<=240;++tick) {
+            if (tick==121) {
+                auto applied=action.send(cast);
+                if (restore) applied=action.start(action.save());
+                if (applied.at("note")!="" || applied.at("energy")!=0 || applied.at("actors").size()!=previous.size())
+                    throw std::runtime_error("Awakening interrupted the admission frame");
+                for (size_t i=0;i<previous.size();++i)
+                    for (int column:{0,3,4}) if (applied.at("actors")[i][column]!=previous[i][column])
+                        throw std::runtime_error("Awakening displaced a worker");
+            }
+            const auto view=action.send({{"action","advance"},{"requestId",tick},
+                {"seconds",.0335},{"micros",33500}});
+            if (view.at("advanceAck").at("inputMicrosConsumed")!=33500 || view.at("workers")!=4)
+                throw std::runtime_error("Lost a contract or time during awakening");
+            const auto &actors=view.at("actors");
+            using Point=std::array<double,2>;
+            auto position=[](const Json &a)->Point {return {a[3],a[4]};};
+            auto origin=[&](const Json &a)->const Json* {
+                for (const auto &old:previous) if (old[0]==a[0]) return &old;
+                return nullptr;
+            };
+            for (size_t i=0;i<actors.size();++i) {
+                const auto *start=origin(actors[i]);
+                const auto to=position(actors[i]),from=start?position(*start):to;
+                if (std::hypot(to[0]-from[0],to[1]-from[1])>.06)
+                    throw std::runtime_error("Teleported after awakening");
+                for (size_t j=0;j<i;++j) {
+                    const auto *other=origin(actors[j]);
+                    const auto q=position(actors[j]);
+                    if (!start || !other) {
+                        gap=std::min(gap,std::hypot(to[0]-q[0],to[1]-q[1]));
+                        continue;
+                    }
+                    const auto b=position(*other);
+                    const double x=from[0]-b[0], z=from[1]-b[1];
+                    const double dx=to[0]-q[0]-x, dz=to[1]-q[1]-z;
+                    const double sq=dx*dx+dz*dz;
+                    const double t=sq>0 ? std::clamp(-(x*dx+z*dz)/sq,0.,1.) : 0.;
+                    gap=std::min(gap,std::hypot(x+t*dx,z+t*dz));
+                }
+            }
+            previous=actors;
+        }
+        const auto end=action.save();
+        if (previous.size()!=4 || gap<.56-1e-8 || end.at("elapsed")!=8.04 ||
+            end.at("awakenings").at("total")!=1 || !end.at("tasks").empty())
+            throw std::runtime_error("Interrupted route after awakening, gap="+std::to_string(gap));
+        std::cout<<"Admission at 4.02 s, restore="<<restore<<", four workers at 8.04 s, swept gap="<<gap<<"\n";
+    }
     auto &crop=scene.at("plants").front();
     crop["attackHitPoints"]=4;
     crop["attackHits"]=1;

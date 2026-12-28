@@ -284,13 +284,32 @@ bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &comma
             if (!present(t,"workerId")) continue;
             for (auto &w:game.at("workers")) {
                 if (w.at("id")!=t.at("workerId") || w.at("taskId")!=t.at("id")) continue;
+                const bool traveling=trips.count(name(w.at("id")))>0;
                 interrupt(w);
                 for (auto field:{"taskId","taskApproach","path","destinationId","idleState"}) w[field]=nullptr;
-                w["status"]="idle";
+                w["status"]=traveling?"arriving":"idle";
                 w["actionRemaining"]=0.;
                 w["running"]=false;
                 wakeAfter.erase(key(w.at("id")));
             }
+        }
+        // Stopping a worker can block another worker's reserved corridor.
+        // Consume revocations before clearing the engine change list. Keep
+        // cargo and home obligations, and return interrupted jobs to the pool.
+        for (auto &w:game.at("workers")) {
+            const auto trip=trips.find(name(w.at("id")));
+            if (trip==trips.end() || !spatial::workerRouteInterrupted(key(w.at("id")),trip->second.route)) continue;
+            interrupt(w);
+            if (present(w,"taskId")) {
+                currentJob(game,w).task->at("workerId")=nullptr;
+                w["taskId"]=nullptr;
+                w["taskApproach"]=nullptr;
+                w["status"]="arriving";
+            }
+            w["running"]=false;
+            w["path"]=nullptr;
+            if (present(w,"crateId")) w.erase("deliveryApproach");
+            wakeAfter.erase(key(w.at("id")));
         }
         if (!plan.apply()) throw std::runtime_error("Cannot release blessed crop");
         tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
