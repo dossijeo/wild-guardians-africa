@@ -23,3 +23,11 @@ export function notDispatchedReceipt(request) {
   validate(request);
   return {sequence: request.sequence, inputSecondsConsumed: 0};
 }
+
+// Only confirm exact whole ticks. A legacy authority may stop at a
+// fractional contact; rounding it here would silently drop a real pause.
+export function integerReceipt(input, consumed) {
+  if (input.micros === undefined) return {};
+  const ticks = Math.round(consumed * 1e6);
+  return ticks / 1e6 === consumed ? {inputMicrosConsumed: ticks} : {};
+}

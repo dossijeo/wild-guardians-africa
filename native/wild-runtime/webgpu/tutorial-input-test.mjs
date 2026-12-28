@@ -264,6 +264,58 @@ test('camera moves never place a building, including a return to the start', () 
   assert.equal(moves.length, 7);
 });
 
+test('campaign receipts preserve pauses and resume only certified fractional remainders', async () => {
+  const {campaignPlayback} = await import('./campaign-playback.mjs');
+  const previous = globalThis.document;
+  globalThis.document = new Surface();
+  const running = {hiring:false, result:null, raid:false, pauses:[]};
+  const residue = {inputSecondsConsumed:.05 - 5e-10, inputStopReason:'loop-residue'};
+  async function check(ack, state = running, fails = false) {
+    const confirmed = [];
+    let done, resumes = 0, request;
+    const finished = new Promise(resolve => { done = resolve; });
+    const module = {
+      _wildClockOpen:()=>1, _wildClockFrame(){}, _wildClockClose(){},
+      _wildClockConfirm:(_, seconds)=>confirmed.push(seconds),
+      _wildClockResume:()=>++resumes, _wildClockTake:()=>.05
+    };
+    const player = campaignPlayback(module, async command => {
+      request = command;
+      return {...state, advanceAck:{requestId:command.requestId,...ack}};
+    }, () => done(null), error => done(error), ()=>{});
+    try {
+      player.update(running);
+      const error = await finished;
+      assert.deepEqual(request,{action:'advance',requestId:1,seconds:.05,micros:50000});
+      if (fails) {
+        assert.match(error?.message ?? '', /Invalid advance receipt/);
+        assert.deepEqual(confirmed,[]);
+        assert.equal(resumes,1);
+      } else {
+        assert.equal(error,null);
+        assert.deepEqual(confirmed,[ack.inputSecondsConsumed]);
+        assert.equal(resumes,ack.inputStopReason ? 2 : 1);
+        if (state.hiring) {
+          assert.equal(player.active,false);
+          player.update(running);
+          assert.equal(resumes,2);
+        }
+      }
+    } finally { player.close(); }
+  }
+  try {
+    await check({inputSecondsConsumed:.05,inputMicrosConsumed:50000});
+    await check({inputSecondsConsumed:.03125,inputMicrosConsumed:31250},{...running,hiring:true});
+    await check(residue);
+    await check(residue,{...running,raid:true},true);
+    await check({inputSecondsConsumed:.05,inputMicrosConsumed:49999},running,true);
+    await check({inputSecondsConsumed:.05,inputMicrosConsumed:50000.1},running,true);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  }
+});
+
 test('campaign panels pause the clock and a queued command follows exactly one outstanding advance', async () => {
   const {campaignPlayback} = await import('./campaign-playback.mjs');
   const previous = globalThis.document;

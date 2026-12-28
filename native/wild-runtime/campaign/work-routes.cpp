@@ -447,39 +447,36 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     nav_intent_clear_changes();
 }
 
-void WorkRoutes::advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds) {
-    auto &time=game.at("time");
-    if (!std::isfinite(seconds) || seconds<0) throw std::invalid_argument("Invalid worker interval");
-    if (seconds==0) return;
+void WorkRoutes::advanceMicros(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta) {
+    using namespace simtime;
+    if (!delta) return;
     if (nav_intent_set_time(game.at("elapsed"))!=1) throw std::runtime_error("Worker clock mismatch");
-    while (seconds>1e-12) {
-        const double now=time;
-        double dt=std::min(.1,seconds);
-        for (double end:ends) if (now<end) dt=std::min(dt,end-now);
+    while (delta>0) {
+        const auto now=ticks(game.at("time"));
+        Tick dt=std::min<Tick>(100'000,delta);
+        for (double end:ends) if (now<ticks(end)) dt=std::min(dt,ticks(end)-now);
         for (const auto &effect:game.at("spells")) {
-            const double remaining=effect.at("remaining");
-            if (remaining>1e-9) dt=std::min(dt,remaining);
+            const auto remaining=ticks(effect.at("remaining"));
+            if (remaining>0) dt=std::min(dt,remaining);
         }
         step(game,arrivals,nextBody,dt);
-        power::elapse(game,dt);
-        seconds-=dt;
+        power::elapse(game,seconds(dt));
+        delta-=dt;
     }
 }
 
-void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds) {
+void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simtime::Tick delta) {
     auto &workers=game.at("workers");
     auto &time=game.at("time"), &elapsed=game.at("elapsed");
     if (dirty) assign(game,arrivals);
-    const auto at=elapsed.get<double>()+seconds;
+    const auto at=simtime::seconds(simtime::plus(simtime::ticks(elapsed),delta));
     if (!spatial::advanceWorkers(at)) throw std::runtime_error("Invalid worker step at "+std::to_string(at));
     elapsed=at;
-    const double now=time;
-    time=now+seconds;
-    for (double end:ends) if (now<end && std::abs(now+seconds-end)<1e-9) {
-        time=end;
-        changed();
-    }
-    if (now<300 && grow(game,seconds)) changed();
+    const auto now=simtime::ticks(time);
+    time=simtime::seconds(now+delta);
+    for (double end:ends) if (now+delta==simtime::ticks(end)) changed();
+    const double seconds=simtime::seconds(delta);
+    if (now<300*simtime::second && grow(game,seconds)) changed();
     observe(game,arrivals,seconds);
     const auto before=nextBody;
     if (dirty) leaveShelter(game,arrivals,nextBody);

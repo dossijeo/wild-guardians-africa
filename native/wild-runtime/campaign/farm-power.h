@@ -1,5 +1,6 @@
 #pragma once
 #include "shift.h"
+#include "../simulation-time.h"
 #include "view.h"
 
 namespace wild::campaign::workforce::power {
@@ -90,8 +91,8 @@ inline void elapse(Json &game,double seconds) {
     auto &effects=game.at("spells");
     if (seconds<=0) return;
     auto decay=[seconds](Json &v) {
-        const double left=v.get<double>()-seconds;
-        v=left>1e-9?left:0.;
+        const auto left=simtime::ticks(v)-simtime::ticks(seconds);
+        v=left>0?simtime::seconds(left):0.;
     };
     if (present(game,"cooldowns") && game.at("cooldowns").value("shield",0.)>0)
         decay(game.at("cooldowns").at("shield"));
@@ -103,7 +104,7 @@ inline void elapse(Json &game,double seconds) {
         }
         if (!present(effect,"targetPlantId")) continue;
         auto &left=effect.at("remaining");
-        left=std::max(0.,left.get<double>()-seconds);
+        decay(left);
         if (left<=1e-9) publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",effect.at("id")},
             {"kind",effect.at("kind")},{"targetPlantId",effect.at("targetPlantId")},
             {"growthSecondsAdded",effect.value("growthSecondsAdded",0.)},{"remainingSeconds",0}});

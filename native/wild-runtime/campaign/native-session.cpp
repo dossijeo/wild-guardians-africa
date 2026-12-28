@@ -4,6 +4,7 @@
 #include "repair.h"
 #include "farm-power.h"
 #include "shield.h"
+#include "../simulation-time.h"
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
@@ -65,6 +66,8 @@ struct NativeSession::State {
         snapshot.erase("_commandEvents");
         if (!workforce::present(snapshot,"cinematicSeenAct"))
             snapshot["cinematicSeenAct"]=std::min(10,snapshot.at("completedNights").get<int>()/10);
+        // Normalize old seconds-based saves before creating spatial leases.
+        for (auto k:{"time","elapsed"}) snapshot.at(k)=simtime::seconds(simtime::ticks(snapshot.at(k)));
         map.open(snapshot);
         // Saved roster order is not authority over a doorway. Occupants
         // with confirmed positions take precedence over a queue on restore.
@@ -110,10 +113,11 @@ struct NativeSession::State {
     // Process a schedule boundary once, before taking time from the next
     // phase. Stop at an unresolved group or a new pause owner so a receipt
     // never includes time belonging to the next decision.
-    double advance(double requested) {
-        if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
+    simtime::Tick advance(simtime::Tick requested) {
+        using namespace simtime;
+        plus(ticks(game.at("elapsed")),requested);
         if (workforce::present(game,"raid")) {
-            const auto used=wave.advance(game,requested,nextBody,raids::Wave::Flight{routes,arrivals});
+            const auto used=wave.advanceMicros(game,requested,nextBody,raids::Wave::Flight{routes,arrivals});
             if (!workforce::present(game,"raid")) {
                 routes.leaveShelter(game,arrivals,nextBody);
                 routes.changed();
@@ -121,24 +125,22 @@ struct NativeSession::State {
             return used;
         }
         if (!game.at("workers").empty()) placement.prepareMotion(game);
-        double left=requested;
+        Tick left=requested;
         for (;;) {
-            auto &clock=game.at("time");
-            const double now=clock;
-            if (now>=600) {
+            const Tick now=ticks(game.at("time"));
+            if (now>=600*second) {
                 dawn::closeNight(game);
                 routes.changed();
                 return requested-left;
             }
-            if (now>=300) raids::startNight(game);
+            if (now>=300*second) raids::startNight(game);
             auto &day=game.at("dayPlan");
-            if (!day.is_null() && !day.at("done").get<bool>() && day.at("at")<=now) raids::planDayAttack(game);
-            double edge=now<300?300.:600.;
+            if (!day.is_null() && !day.at("done").get<bool>() && ticks(day.at("at"))<=now) raids::planDayAttack(game);
+            Tick edge=now<300*second?300*second:600*second;
             for (auto key:{"dayPlan","nightPlan"}) {
                 auto &plan=game.at(key);
                 if (plan.is_null() || plan.at("done")==true) continue;
-                const double at=plan.at("at");
-                if (!std::isfinite(at)) throw std::invalid_argument("Invalid raid time");
+                const Tick at=ticks(plan.at("at"));
                 if (at<=now && (!activeCenter(game) || (plan.contains("group") && plan.at("group").empty())))
                     plan["done"]=true;
                 else if (at<=now) {
@@ -149,14 +151,13 @@ struct NativeSession::State {
                     break;
                 } else edge=std::min(edge,at);
             }
-            if (left<=1e-12) return requested;
+            if (!left) return requested;
             if (edge<=now) {
                 if (left<requested) return requested-left;
                 throw std::invalid_argument("Unresolved campaign transition");
             }
-            const double dt=std::min(left,edge-now);
-            routes.advance(game,arrivals,nextBody,dt);
-            if (std::abs(now+dt-edge)<1e-9) clock=edge;
+            const Tick dt=std::min(left,edge-now);
+            routes.advanceMicros(game,arrivals,nextBody,dt);
             left-=dt;
         }
     }
@@ -216,17 +217,28 @@ struct NativeSession::State {
                    action=="tutorialSkip") {
             if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
         } else if (action == "advance") {
-            double consumed=0;
+            const double value=input.at("seconds");
+            const auto requested=simtime::ticks(value);
+            if (input.contains("micros") && (!input.at("micros").is_number_integer() ||
+                input.at("micros")!=requested || simtime::seconds(requested)!=value))
+                throw std::invalid_argument("Inconsistent advance request");
+            simtime::Tick consumed=0;
             const bool inRaid=workforce::present(game,"raid");
             if (game.at("pauses").empty() && !workforce::present(game,"result")) {
-                consumed=advance(input.at("seconds"));
+                consumed=advance(requested);
             }
             if (input.contains("requestId")) {
                 auto &ack=extra["advanceAck"];
-                ack={{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
-                if (consumed>0 && consumed<input.at("seconds").get<double>() && game.at("pauses").empty() &&
+                ack={{"requestId",input.at("requestId")},{"inputSecondsConsumed",simtime::seconds(consumed)},
+                     {"inputMicrosConsumed",consumed}};
+                if (consumed>0 && consumed<requested && game.at("pauses").empty() &&
                     !workforce::present(game,"result") && (inRaid || workforce::present(game,"raid")))
                     ack["inputStopReason"]="raid-transition";
+                // A restored clock can land on the exact alarm tick. Publish
+                // the first pose before moving, with the whole packet still due.
+                if (!consumed && requested && !inRaid && workforce::present(game,"raid") &&
+                    game.at("pauses").empty() && !workforce::present(game,"result"))
+                    ack["inputStopReason"]="raid-entry";
             }
         } else if (action == "save") {
             if (workforce::present(game,"raid") || workforce::present(game,"result") ||

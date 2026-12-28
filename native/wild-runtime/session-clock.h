@@ -2,23 +2,26 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+#include "simulation-time.h"
 #include <stdexcept>
 
 // Session scheduling only: no authority, renderer, wall-clock or transport.
 class SessionClock {
 public:
     enum class Kind { None, Command, Advance };
-    struct Request { Kind kind; double seconds; };
-    static constexpr double kMinAdvance = .032;
-    static constexpr double kMaxAdvance = .15;
+    using Tick = wild::simtime::Tick;
+    struct Request { Kind kind; double seconds; Tick micros = 0; };
+    static constexpr Tick minAdvance = 32'000, maxAdvance = 150'000;
+    static constexpr double kMinAdvance = wild::simtime::seconds(minAdvance);
+    static constexpr double kMaxAdvance = wild::simtime::seconds(maxAdvance);
 
     // Transfer already measured simulation seconds exactly once, without
     // applying speed or unblocking the boundary.
     bool restorePausedBoundary(double debt) {
         if (used_ || restored_ || !paused_ || !std::isfinite(debt) || debt < 0)
             return false;
-        backlog_ = debt;
+        if (debt > wild::simtime::seconds(wild::simtime::limit)) return false;
+        add(debt);
         boundaryBlocked_ = true;
         restored_ = true;
         return true;
@@ -29,10 +32,7 @@ public:
         if (!std::isfinite(wallSeconds) || wallSeconds < 0)
             throw std::invalid_argument("Invalid frame duration");
         used_ = true;
-        const double added = paused_ ? 0 : wallSeconds * speed_;
-        if (!std::isfinite(added) || !std::isfinite(backlog_ + added))
-            throw std::overflow_error("Session clock overflow");
-        backlog_ += added;
+        if (!paused_) add(wallSeconds, false, speed_);
         frameAvailable_ = true;
     }
     void setSpeed(int value) {
@@ -56,33 +56,32 @@ public:
             pending_ = Kind::Command;
             return {Kind::Command, 0};
         }
-        if (paused_ || boundaryBlocked_ || backlog_ < kMinAdvance) return {Kind::None, 0};
-        reserved_ = std::min(kMaxAdvance, backlog_);
-        // advanceReal processes 20 ms steps while more than 1 ns remains.
-        // Keep smaller tails for the next frame, including rounding from
-        // up to seven subtractions. Receipts still have to match exactly.
-        constexpr double stepsPerSecond = 50.;
-        constexpr double loopThreshold = 1e-9;
-        const double whole = std::floor(reserved_ * stepsPerSecond) / stepsPerSecond;
-        const double rounding = 8 * std::numeric_limits<double>::epsilon() * reserved_;
-        if (whole < reserved_ && reserved_ - whole <= loopThreshold + rounding)
-            reserved_ = whole;
+        if (paused_ || boundaryBlocked_ || backlog_ < minAdvance) return {Kind::None, 0};
+        reserved_ = std::min(maxAdvance, backlog_);
         backlog_ -= reserved_;
         frameAvailable_ = false;
         pending_ = Kind::Advance;
-        return {Kind::Advance, reserved_};
+        return {Kind::Advance, wild::simtime::seconds(reserved_), reserved_};
     }
     // Applied is the confirmed amount of the requested input interval, not
     // game elapsed: the authority may stop at a pause or another boundary.
-    void completeAdvance(double applied) {
+    void confirmMicros(Tick applied) {
         if (pending_ != Kind::Advance) throw std::logic_error("No pending advance");
-        if (!std::isfinite(applied) || applied < 0 || applied > reserved_)
-            throw std::invalid_argument("Invalid confirmed advance");
+        if (applied < 0 || applied > reserved_) throw std::invalid_argument("Invalid confirmed advance");
         backlog_ += reserved_ - applied;
-        if (applied < reserved_) boundaryBlocked_ = true;
-        pending_ = Kind::None;
-        reserved_ = 0;
-        fault_ = false;
+        finishAdvance(applied < reserved_);
+    }
+    void completeAdvance(double applied) {
+        using namespace wild::simtime;
+        if (pending_ != Kind::Advance) throw std::logic_error("No pending advance");
+        if (!(applied >= 0 && applied <= seconds(reserved_)))
+            throw std::invalid_argument("Invalid confirmed advance");
+        const auto us = ticks(applied);
+        if (seconds(us) == applied) return confirmMicros(us);
+        // A legacy authority can stop between ticks. Preserve its exact
+        // remainder and keep the boundary blocked even for a one-ULP cut.
+        add(seconds(reserved_) - applied, true);
+        finishAdvance(true);
     }
     void completeCommand() {
         if (pending_ != Kind::Command) throw std::logic_error("No pending command");
@@ -102,7 +101,8 @@ public:
         if (pending_ == Kind::Advance) backlog_ += reserved_;
         pending_ = Kind::None; reserved_ = 0; fault_ = false;
     }
-    double backlog() const { return backlog_; }
+    double backlog() const { return wild::simtime::seconds(backlog_) + nanos_ / 1e9 + fraction_; }
+    Tick backlogMicros() const { return backlog_; }
     bool pending() const { return pending_ != Kind::None; }
     bool commandQueued() const { return queued_; }
     bool paused() const { return paused_; }
@@ -111,7 +111,36 @@ public:
     int speed() const { return speed_; }
 
 private:
-    double backlog_ = 0, reserved_ = 0;
+    // Only wall-time samples and legacy receipts carry fractions. Never
+    // multiply an existing remainder on a speed change or on restoration.
+    void add(double amount, bool returning = false, int scale = 1) {
+        using namespace wild::simtime;
+        if (!(amount <= seconds(limit) / scale)) throw std::overflow_error("Session clock overflow");
+        // Preserve the clock source's integer nanoseconds before scaling.
+        // Old transports may also report a genuine sub-nanosecond boundary.
+        const Tick canonical = ticks(amount);
+        const bool wholeTicks = seconds(canonical) == amount;
+        Tick ns = wholeTicks ? canonical * 1000 : std::llround(amount * 1e9);
+        if (!wholeTicks && double(ns) / 1e9 > amount) --ns;
+        double rest = fraction_ + (wholeTicks ? 0. : (amount - double(ns) / 1e9) * scale);
+        ns = ns * scale + nanos_;
+        const auto extra = static_cast<Tick>(rest * 1e9);
+        ns += extra;
+        rest -= double(extra) / 1e9;
+        const auto next = plus(backlog_, ns / 1000);
+        if (!returning) plus(next, reserved_);
+        backlog_ = next;
+        nanos_ = ns % 1000;
+        fraction_ = rest;
+    }
+    void finishAdvance(bool partial) {
+        if (partial) boundaryBlocked_ = true;
+        pending_ = Kind::None;
+        reserved_ = 0;
+        fault_ = false;
+    }
+    Tick backlog_ = 0, reserved_ = 0, nanos_ = 0;
+    double fraction_ = 0;
     int speed_ = 1;
     bool paused_ = false, queued_ = false, frameAvailable_ = false, fault_ = false, boundaryBlocked_ = false;
     Kind pending_ = Kind::None;

@@ -12,7 +12,7 @@ import {BALANCE as balance} from 'game/src/simulation/balance.js';
 import villages from 'game/public/content/villages.json';
 import {defenseView,defenseCommand,defenseCues} from './defense.mjs';
 import {musicPublication} from './music-facts.mjs';
-import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
+import {advanceReceipt,integerReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 import {mergeConfirmedEvents} from './farm-cues.mjs';
 import {VillageContacts} from './village-contacts.mjs';
 import {temperament} from './actors/temperament.mjs';
@@ -231,7 +231,8 @@ async function submit(input){
   throw Error('Invalid impact transport change');
  const tracking=action==='advance'&&input.requestId!==undefined;
  if(tracking&&(!Number.isSafeInteger(input.requestId)||input.requestId<1||
-    !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1))
+    !Number.isFinite(input.seconds)||input.seconds<=0||input.seconds>1||
+    (input.micros!==undefined&&(!Number.isSafeInteger(input.micros)||input.micros/1e6!==input.seconds))))
   throw Error('Invalid advance identity or interval');
  tutorialRecords=[];tutorialResult=null;
  if(action==='start'){
@@ -284,7 +285,8 @@ async function submit(input){
    if(game.pauses.length||game.result){
     if(!tracking)return view();
     const ack=notDispatchedReceipt({sequence:input.requestId,seconds:input.seconds});
-    return view('',{advanceAck:{requestId:input.requestId,inputSecondsConsumed:ack.inputSecondsConsumed}});
+    return view('',{advanceAck:{requestId:input.requestId,inputSecondsConsumed:ack.inputSecondsConsumed,
+      ...(input.micros!==undefined?{inputMicrosConsumed:0}:{})}});
    }
    command={kind:'advance',seconds:input.seconds,steps:1,nightFastForward:false,...(tracking?{captureInputConsumption:true}:{})};break;
   case 'center':case 'recommended':{
@@ -359,6 +361,7 @@ async function submit(input){
  if(gesture&&game.elapsed-gesture.at>=2.2)gesture=null;
  const confirmation=!tracking?{}:receipt
   ?{advanceAck:{requestId:input.requestId,inputSecondsConsumed:receipt.inputSecondsConsumed,
+    ...integerReceipt(input,receipt.inputSecondsConsumed),
     ...(receipt.inputStopReason && !game.pauses.length && !game.result && !game.raid
       ? {inputStopReason:receipt.inputStopReason} : {})}}
   :{advanceUnconfirmed:{requestId:input.requestId}};

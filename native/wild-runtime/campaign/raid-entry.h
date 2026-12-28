@@ -1,5 +1,6 @@
 #pragma once
 #include "raid-calendar.h"
+#include "../simulation-time.h"
 #include <optional>
 #include "../../../src/world/wild-engine/spatial-animal-session.h"
 
@@ -27,7 +28,7 @@ class Wave {
     Wave &operator=(const Wave&)=delete;
     ~Wave();
     bool enter(Json &game,bool daytime,std::uint64_t &nextBody);
-    double advance(Json &game,double seconds,std::uint64_t &nextBody,
+    simtime::Tick advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &nextBody,
                    std::optional<Flight> flight=std::nullopt);
     void project(const Json &game,Json &actors) const;
 };

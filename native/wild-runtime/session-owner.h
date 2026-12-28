@@ -225,6 +225,7 @@ template <class Transport> class SessionOwner {
             if (next.kind == SessionClock::Kind::None)
                 return;
             ++requestId_;
+            sentMicros_ = next.micros;
             sentSeconds_ = next.seconds;
             action_ = next.kind == SessionClock::Kind::Advance
                           ? "advance"
@@ -234,6 +235,7 @@ template <class Transport> class SessionOwner {
                                                                               : queuedIdentity_;
             if (action_ == "advance") {
                 request["seconds"] = sentSeconds_;
+                request["micros"] = sentMicros_;
                 request["requestId"] = requestId_;
             } else {
                 queuedCommand_.reset();
@@ -284,6 +286,7 @@ template <class Transport> class SessionOwner {
             bool bad = local_->contains("error");
             bool resumeResidue = false, resumeHiring = false;
             double applied = 0;
+            SessionClock::Tick confirmed = -1;
             if (action_ == "advance" && !bad) {
                 if (local_->contains("advanceUnconfirmed") || !local_->contains("advanceAck"))
                     bad = true;
@@ -296,7 +299,16 @@ template <class Transport> class SessionOwner {
                         applied = ack.at("inputSecondsConsumed").get<double>();
                         if (!std::isfinite(applied) || applied < 0 || applied > sentSeconds_)
                             bad = true;
-                        if (!bad && applied > 0 && applied < sentSeconds_ && ack.contains("inputStopReason")) {
+                        if (!bad && ack.contains("inputMicrosConsumed")) {
+                            const auto &amount = ack.at("inputMicrosConsumed");
+                            if (!amount.is_number_integer() || amount < 0 || amount > sentMicros_)
+                                bad = true;
+                            else {
+                                confirmed = amount.get<SessionClock::Tick>();
+                                if (wild::simtime::seconds(confirmed) != applied) bad = true;
+                            }
+                        }
+                        if (!bad && applied < sentSeconds_ && ack.contains("inputStopReason")) {
                             const auto &reason = ack.at("inputStopReason");
                             // A physical contact may leave the raid active. Only a
                             // rounding residue requires a peaceful view and a tiny remainder.
@@ -305,9 +317,17 @@ template <class Transport> class SessionOwner {
                                 local_->at("hiring").is_boolean() && !local_->at("hiring").get<bool>() &&
                                 local_->contains("raid") && local_->at("raid").is_boolean() &&
                                 local_->contains("result") && local_->at("result").is_null();
-                            resumeResidue = running && (reason == "raid-transition" ||
-                                (reason == "loop-residue" && sentSeconds_ - applied <= 1e-9 &&
-                                 !local_->at("raid").get<bool>()));
+                            // A zero receipt can release debt exactly once, when two
+                            // consecutive views prove entry at the same clock tick.
+                            if (applied == 0) {
+                                resumeResidue = running && confirmed == 0 && reason == "raid-entry" &&
+                                    peacefulElapsed_ && local_->at("raid").get<bool>() &&
+                                    local_->contains("elapsed") && local_->at("elapsed") == *peacefulElapsed_;
+                            } else {
+                                resumeResidue = running && (reason == "raid-transition" ||
+                                    (reason == "loop-residue" && sentSeconds_ - applied <= 1e-9 &&
+                                     !local_->at("raid").get<bool>()));
+                            }
                         }
                     }
                 }
@@ -388,7 +408,8 @@ template <class Transport> class SessionOwner {
                 }
                 localBody_.reset();
                 if (action_ == "advance") {
-                    clock_.completeAdvance(applied);
+                    if (confirmed >= 0) clock_.confirmMicros(confirmed);
+                    else clock_.completeAdvance(applied);
                     ++inputTotals_.count;
                     inputTotals_.lastRequestId = requestId_;
                     inputTotals_.lastConsumed = applied;
@@ -515,6 +536,10 @@ template <class Transport> class SessionOwner {
         // this gate. Manual pauses and unconfirmed advances remain independent.
         if (auto p = view.find("pauses"); p != view.end() && p->is_array())
             authorityWaiting_ = !p->empty();
+        peacefulElapsed_.reset();
+        if (view.contains("raid") && view.at("raid") == false &&
+            view.contains("elapsed") && view.at("elapsed").is_number())
+            peacefulElapsed_ = view.at("elapsed").get<double>();
         for (auto field : {"save", "cues", "music", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
             view.erase(field);
@@ -660,6 +685,7 @@ template <class Transport> class SessionOwner {
     State state_ = State::Running;
     std::string action_, raw_, queuedIdentity_, effectIdentity_;
     std::optional<Json> local_, queuedCommand_;
+    SessionClock::Tick sentMicros_ = 0;
     double sentSeconds_ = 0;
     InputTotals inputTotals_;
 #ifdef WILD_VALIDATE_THREAD_CLOCK
@@ -668,5 +694,6 @@ template <class Transport> class SessionOwner {
     uint64_t lastCommandId_ = 0;
     std::optional<int64_t> hiringBoundaryDay_, victoryBoundaryDay_;
     bool authorityWaiting_ = false;
+    std::optional<double> peacefulElapsed_;
     bool commandInFlight_ = false, failed_ = false, pausedResidue_ = false, touched_ = false;
 };

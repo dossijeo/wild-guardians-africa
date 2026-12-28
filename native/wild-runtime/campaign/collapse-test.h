@@ -46,15 +46,15 @@ inline void occupiedBoundary(nlohmann::json game) {
     std::uint64_t next=1;
     if (!wave.enter(game,false,next)) throw std::runtime_error("Missing test attack");
     auto &center=game.at("structures").front();
-    for (int i=0;i<200 && center.at("status")=="intact";++i) wave.advance(game,.125,next);
+    for (int i=0;i<200 && center.at("status")=="intact";++i) wave.advanceMicros(game,125'000,next);
     const auto held=spatial_body_count();
     if (center.at("status")!="collapsing" || held<2 || nav_intent_route_reservation_count()!=held)
         throw std::runtime_error("Missing interrupted routes");
     center["collapseRemaining"]=.01;
-    const auto used=wave.advance(game,.125,next);
-    if (std::abs(used-.01)>1e-8 || center.at("status")!="ruined" || spatial_body_count()!=held ||
+    const auto used=wave.advanceMicros(game,125'000,next);
+    if (used!=10'000 || center.at("status")!="ruined" || spatial_body_count()!=held ||
         nav_intent_route_reservation_count()!=held) throw std::runtime_error("Lost reservations at ruin");
-    for (int i=0;i<160 && !game.at("raid").is_null();++i) wave.advance(game,.125,next);
+    for (int i=0;i<160 && !game.at("raid").is_null();++i) wave.advanceMicros(game,125'000,next);
     if (spatial_body_count() || nav_intent_route_reservation_count() || !game.at("raid").is_null())
         throw std::runtime_error("Leaked animals at ruin");
     std::cout << "Center ruin committed with " << held << " occupied routes\n";

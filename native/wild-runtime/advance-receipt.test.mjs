@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advanceReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
+import {advanceReceipt,integerReceipt,notDispatchedReceipt} from './advance-receipt.mjs';
 
 test('receipt preserves identity and exact certified full or partial input',()=>{
  const request={sequence:5,seconds:.15};
@@ -23,4 +23,12 @@ test('reason is propagated only with identity and a positive tiny remainder',()=
  assert.equal(advanceReceipt(q,{sequence:3,inputStopReason:'loop-residue'}),null);
  for(const r of [{sequence:4,inputSecondsConsumed:n,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:.15,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:.05,inputStopReason:'loop-residue'},{sequence:3,inputSecondsConsumed:n,inputStopReason:'other'}])assert.throws(()=>advanceReceipt(q,r));
  assert.deepEqual(advanceReceipt(q,{sequence:3,inputSecondsConsumed:.05}),{sequence:3,inputSecondsConsumed:.05});
+});
+
+test('integer clock bridge preserves exact cuts and never rounds a fractional receipt up',()=>{
+  const q={micros:140000};
+  assert.deepEqual(integerReceipt(q,.14),{inputMicrosConsumed:140000});
+  assert.deepEqual(integerReceipt(q,.139999),{inputMicrosConsumed:139999});
+  assert.deepEqual(integerReceipt(q,.14-Number.EPSILON),{});
+  assert.deepEqual(integerReceipt({},.14),{});
 });

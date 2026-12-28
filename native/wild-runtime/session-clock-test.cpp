@@ -21,6 +21,88 @@ static double drain(SessionClock& c, int& packets) {
     return sent;
 }
 int main() {
+    // One hour measured by monotonic timestamps, with genuine partial
+    // receipts. Every tick belongs either to the authority or to the clock.
+    for (int hz : {30,60,90,120,144}) {
+        SessionClock r;
+        std::int64_t spent=0, previous=0;
+        int stops=0;
+        for (std::int64_t i=1;i<=3600*hz;++i) {
+            const auto now=i*1'000'000'000/hz;
+            r.frame(double(now-previous)/1e9);
+            previous=now;
+            const auto packet=r.take();
+            if (packet.kind==K::None) continue;
+            const auto next=140'000LL+stops*10'000'123LL;
+            const auto used=std::min<std::int64_t>(packet.micros,next-spent);
+            r.confirmMicros(used);
+            spent+=used;
+            if (spent==next) {
+                ++stops;
+                assert(r.boundaryBlocked()==(used<packet.micros));
+                r.setPaused(true);
+                r.frame(.25);
+                assert(r.take().kind==K::None);
+                r.setPaused(false);
+                r.resumeBoundary();
+            }
+        }
+        assert(stops==360 && spent+r.backlogMicros()==3'600'000'000LL);
+        assert(r.backlog()==wild::simtime::seconds(r.backlogMicros()));
+        std::cout << "Hz=" << hz << " applied_us=" << spent << " pending_us=" << r.backlogMicros() << '\n';
+    }
+    // A speed change scales the next sample only. Restored fractional
+    // debt, in-flight packets and a legacy partial receipt keep their value.
+    {
+        SessionClock r;
+        r.setPaused(true);
+        assert(r.restorePausedBoundary(.00000037525));
+        r.frame(20.);
+        r.resumeBoundary();
+        r.setPaused(false);
+        r.setSpeed(2);
+        r.frame(.016000101);
+        const auto first=r.take();
+        assert(first.micros==32'000);
+        r.setSpeed(5);
+        r.frame(.008000084);
+        r.completeAdvance(.0319999995);
+        assert(r.boundaryBlocked() && r.take().kind==K::None);
+        r.setPaused(true);
+        r.frame(.75);
+        r.setSpeed(1);
+        r.setPaused(false);
+        r.resumeBoundary();
+        r.frame(.000000003);
+        const auto second=r.take();
+        assert(second.micros==40'001);
+        r.confirmMicros(second.micros);
+        assert(std::abs(r.backlog()-.00000000075)<1e-15);
+    }
+    {
+        SessionClock r;
+        r.setPaused(true);
+        for (auto i=wild::simtime::limit-128;i<=wild::simtime::limit;++i) {
+            const double value=wild::simtime::seconds(i);
+            assert(wild::simtime::ticks(value)==i);
+            SessionClock restored;
+            restored.setPaused(true);
+            assert(restored.restorePausedBoundary(value) && restored.backlogMicros()==i);
+        }
+        const double maxSeconds=wild::simtime::seconds(wild::simtime::limit);
+        assert(!r.restorePausedBoundary(std::nextafter(maxSeconds,std::numeric_limits<double>::infinity())));
+        assert(r.restorePausedBoundary(maxSeconds));
+        r.resumeBoundary();
+        r.setPaused(false);
+        r.frame(0);
+        const auto packet=r.take();
+        assert(packet.micros==SessionClock::maxAdvance);
+        bool rejected=false;
+        try { r.frame(.000001); } catch (const std::overflow_error &) { rejected=true; }
+        assert(rejected);
+        r.confirmMicros(0);
+        assert(r.backlogMicros()==wild::simtime::limit);
+    }
     // Real Edge day-nine frame. A retry restores the original interval,
     // and a short receipt for the reduced packet still blocks the clock.
     {
@@ -47,19 +129,23 @@ int main() {
             auto packet = clock.take();
             assert(packet.kind == K::Advance && packet.seconds == boundary);
             clock.completeAdvance(boundary);
-            assert(!clock.boundaryBlocked() && clock.backlog() == input - boundary);
+            assert(!clock.boundaryBlocked() && clock.backlog() > 0 && clock.backlog() + boundary == input);
             clock.setPaused(true);
             clock.frame(1);
-            assert(clock.take().kind == K::None && clock.backlog() == input - boundary);
+            assert(clock.take().kind == K::None && clock.backlog() > 0 && clock.backlog() + boundary == input);
             clock.setPaused(false);
             clock.frame(.035);
-            assert(clock.take().seconds == .035 + (input - boundary));
+            assert(clock.take().micros == 35'000 && clock.backlog() > 0 && clock.backlog() + boundary == input);
+            clock.confirmMicros(35'000);
+            clock.frame(.035001 - (input - boundary) + 1e-12);
+            assert(clock.take().micros == 35'001 && clock.backlog() < 2e-12);
         }
         for (const double input : {std::nextafter(boundary, 0.), boundary + 2e-9}) {
             SessionClock clock;
             clock.frame(input);
-            assert(clock.take().seconds == input);
-            clock.completeAdvance(std::nextafter(input, 0.));
+            const auto packet=clock.take();
+            assert(packet.seconds <= input && std::abs(packet.seconds + clock.backlog() - input)<1e-15);
+            clock.completeAdvance(std::nextafter(packet.seconds, 0.));
             assert(clock.boundaryBlocked() && clock.backlog() > 0);
         }
     }

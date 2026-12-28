@@ -153,6 +153,19 @@ static void authorityPause() {
 }
 int main() {
     try {
+        // A contradictory integer receipt must not commit or retry.
+        for (auto count : {J(140000),J(140001),J(139999),J(.14),J(-1)}) {
+            Fake t;
+            t.extra={{"advanceAck",{{"requestId",1},{"inputMicrosConsumed",count},{"inputSecondsConsumed",.14}}}};
+            VisualPublication v;
+            ResponseEffects q;
+            SessionOwner<Fake> o(t,v,q,70);
+            o.step(.1400000000372529);
+            check(t.command.at("micros")==140000 && t.command.at("seconds")==.14,"Edge packet");
+            o.step(0);
+            check(t.sends==1 && o.faulted()==(count!=140000),"integer receipt validation");
+            o.close();
+        }
         authorityPause();
         initialHiring(false);
         initialHiring(true);
@@ -251,7 +264,7 @@ int main() {
             check(!o.boundaryBlocked(), "explicit local resume lost certified residue");
             o.paused(false);
             o.step(.016);
-            check(t.sends == 2 && std::abs(t.command.at("seconds").get<double>() - (.032 + rest)) < 1e-14,
+            check(t.sends == 2 && t.command.at("micros") == 32000 && o.backlog() == rest,
                   "resume doubled or lost debt after speed change");
             o.close();
         }
@@ -290,7 +303,7 @@ int main() {
                   "queued save stranded unpaused clock");
             o.step(.05);
             check(t.sends == 3 && t.command.at("action") == "advance" &&
-                      t.command.at("seconds") == .05 + (.15 - t.consumed),
+                      t.command.at("micros") == 50000 && o.backlog() == .15 - t.consumed,
                   "lost credit after unpaused save");
             o.close();
         }
@@ -387,8 +400,7 @@ int main() {
             check(t.sends == 1, "residue first request");
             o.speed(2);
             o.step(.05);
-            // The doubled frame would leave the certified residue just above
-            // five steps. Hold it once and send it with the next usable frame.
+            // A sub-microsecond residue survives even across changes of speed.
             const double remainder = .15 - t.consumed;
             check(!o.boundaryBlocked() && t.sends == 2 && t.command.at("seconds") == .1 &&
                       .1 + o.backlog() == .1 + remainder && o.backlog() > 0,
@@ -402,10 +414,46 @@ int main() {
             check(reason && q.ack(30, b->sequence), "reason preserved");
             t.custom = t.marked = false;
             o.step(.055);
-            check(!o.boundaryBlocked() && t.sends == 3 && o.backlog() == 0 &&
-                      std::abs(t.command.at("seconds").get<double>() - (.11 + remainder)) < 1e-14,
+            check(!o.boundaryBlocked() && t.sends == 3 && o.backlog() == remainder &&
+                      t.command.at("seconds") == .11 && t.command.at("micros") == 110000,
                   "certified residue not carried into the next usable frame");
+            o.speed(1);
+            o.step(.032001 - remainder + 1e-12);
+            check(t.sends == 4 && t.command.at("micros") == 32001 && o.backlog() < 2e-12,
+                  "fraction failed to become a whole tick");
             o.close();
+        }
+        {
+            // A migrated save can enter a raid at the very start of a packet.
+            // Trust only a single transition certified by both clocks and views.
+            for (int mode = 0; mode < 7; ++mode) {
+                Fake t;
+                t.extra = {{"pauses", J::array()}, {"hiring", false}, {"result", nullptr},
+                           {"elapsed", 55.}, {"raid", mode == 1}};
+                VisualPublication v;
+                ResponseEffects q;
+                SessionOwner<Fake> o(t, v, q, 180 + mode);
+                o.step(.04);
+                o.step(0);
+                o.step(.032);
+                const auto id = t.command.at("requestId");
+                t.extra["raid"] = mode != 2;
+                t.extra["advanceAck"] = {{"requestId", id}, {"inputSecondsConsumed", 0.},
+                                         {"inputMicrosConsumed", 0}, {"inputStopReason", "raid-entry"}};
+                if (mode == 3) t.extra["elapsed"] = 55.000001;
+                if (mode == 4) t.extra["advanceAck"].erase("inputMicrosConsumed");
+                if (mode == 5) t.extra["pauses"].push_back("hiring");
+                if (mode == 6) t.extra["advanceAck"]["inputStopReason"] = "raid-transition";
+                o.step(0);
+                if (mode == 0) {
+                    check(t.sends == 3 && t.command.at("micros") == 32000, "lost whole entry packet");
+                    t.extra["advanceAck"]["requestId"] = t.command.at("requestId");
+                    o.step(0);
+                }
+                check(t.sends == (mode ? 2 : 3) && o.boundaryBlocked() &&
+                      std::abs(o.backlog() - .032) < 1e-12, "invalid or repeated entry released debt");
+                o.close();
+            }
         }
         {
             // The native simulation presents a contact before spending the rest

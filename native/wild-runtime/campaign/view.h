@@ -1,5 +1,6 @@
 #pragma once
 #include "worker-view.h"
+#include "../simulation-time.h"
 
 namespace wild::campaign {
 using Json = nlohmann::json;
@@ -46,7 +47,7 @@ inline bool attackable(const Json &animal, double now) {
         animal.value("fallRemaining",0.) > 0 || animal.value("magicStunUntil",0.) > now) return false;
     if (!present(animal,"magicImpact")) return true;
     const auto &hit = animal.at("magicImpact");
-    return now - (present(hit,"impactAt") ? hit.at("impactAt") : hit.at("at")).get<double>() >= .5;
+    return simtime::ticks(now)-simtime::ticks(present(hit,"impactAt") ? hit.at("impactAt") : hit.at("at"))>=500'000;
 }
 
 inline bool defenseUnlocked(const Json &game) {
@@ -60,8 +61,8 @@ inline bool shieldReady(const Json &game,const Permissions &rules) {
 inline bool attackReady(const Json &game,const Permissions &rules) {
     if (!rules.defend() || !rules.raid || !defenseUnlocked(game)) return false;
     if (workforce::present(game,"guardianAttackStartedAt") &&
-        game.at("elapsed").get<double>()-game.at("guardianAttackStartedAt").get<double>() <
-            workforce::model::gestureEnd-1e-9) return false;
+        simtime::ticks(game.at("elapsed"))-simtime::ticks(game.at("guardianAttackStartedAt")) <
+            simtime::ticks(workforce::model::gestureEnd)) return false;
     for (const auto &spell:game.at("spells"))
         if (spell.at("kind")=="shield" && spell.at("remaining")==workforce::model::spellSeconds[0]) return false;
     return true;
@@ -102,10 +103,10 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         if (!present(a,"magicImpact")) continue;
         const auto &hit = a.at("magicImpact");
         if (!present(hit,"impactAt")) continue;
-        const double at = hit.at("impactAt");
-        if (now >= at && now < at + .75) {
+        const auto since=simtime::ticks(now)-simtime::ticks(hit.at("impactAt"));
+        if (since>=0 && since<750'000) {
             const auto &p = hit.at("point");
-            out.at("effects").push_back(Json::array({"attack",p.at("x"),p.at("z"),1.35,now-at,.75}));
+            out.at("effects").push_back(Json::array({"attack",p.at("x"),p.at("z"),1.35,simtime::seconds(since),.75}));
         }
     }
     auto blessing = [&](const Json &v) {

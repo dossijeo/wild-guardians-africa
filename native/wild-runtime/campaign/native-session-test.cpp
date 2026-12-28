@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "../simulation-time.h"
 #include "shield-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
@@ -46,9 +47,9 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     send({{"action","recommended"}});
     auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
     send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
-    auto tick=[&](){return send({{"action","advance"},{"requestId",++sequence},{"seconds",.25}});};
+    auto tick=[&](){return send({{"action","advance"},{"requestId",++sequence},{"seconds",.25},{"micros",250000}});};
     auto held=tick();
-    if (held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("elapsed")!=0)
+    if (held.at("advanceAck").at("inputMicrosConsumed")!=0 || held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("elapsed")!=0)
         throw std::runtime_error("Time passed in hiring");
     auto first=send({{"action","hire"},{"crew",{1,1,1,1}}});
     const auto &door=first.at("actors").at(0);
@@ -65,7 +66,7 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
         auto view=tick();
         const auto &people=view.at("actors");
         const double now=i*.25;
-        if (view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
+        if (view.at("advanceAck").at("inputMicrosConsumed")!=250000 || view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
             std::abs(view.at("elapsed").get<double>()-now)>1e-8 ||
             std::abs(view.at("time").get<double>()-now)>1e-8) throw std::runtime_error("Motion clock: "+label);
         auto actor=[](const Json &rows,const Json &id)->const Json* {
@@ -308,11 +309,12 @@ static void resumeWork(const std::string &scene,const Json &options) {
 
 // Run a complete encounter under the same thread, production clock and
 // local transport as the app. A raw submit loop cannot detect stalled debt.
-static void encounterClock(Json scene) {
+static void encounterClock(Json scene, bool atEntry=false) {
     scene.update(Json{{"time",420.},{"elapsed",420.},{"initialPreparation",false},{"hiringPaidDay",1},
         {"dayPlan",nullptr},{"pauses",Json::array()},
         {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
                       {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}}}});
+    if (atEntry) scene["time"]=scene["elapsed"]=420.0312499;
     test::SessionProbe session({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}},5);
     const auto after=session.playUntil(438.);
     if (after.at("raid")!=false || !after.at("actors").empty() ||
@@ -560,6 +562,13 @@ struct FarmReplay {
         FrameReader frame;
         if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad farm frame");
         auto reply=Json::parse(frame.json());
+        if (input.at("action")=="advance" && input.contains("requestId")) {
+            const auto &ack=reply.at("advanceAck");
+            if (!ack.at("inputMicrosConsumed").is_number_integer() ||
+                wild::simtime::seconds(ack.at("inputMicrosConsumed"))!=ack.at("inputSecondsConsumed") ||
+                ack.at("inputMicrosConsumed")>wild::simtime::ticks(input.at("seconds")))
+                throw std::runtime_error("Mismatched integer receipt");
+        }
         for (const auto &cue:reply.at("cues"))
             if (cue=="build_repair") ++repairCues;
         return reply;
@@ -571,6 +580,26 @@ struct FarmReplay {
     }
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
+
+static void restoredEncounter(Json scene) {
+    scene.update(Json{{"time",420.0312499},{"elapsed",420.0312499},{"initialPreparation",false},
+        {"hiringPaidDay",1},{"dayPlan",nullptr},{"pauses",Json::array()},
+        {"nightPlan",{{"done",false},{"at",420.03125},{"group",Json::array({"warthog"})},
+                      {"actors",Json::array({Json{{"species","warthog"},{"hits",1}}})}}}});
+    FarmReplay replay;
+    const auto restored=replay.start(scene);
+    if (restored.at("elapsed")!=420.03125) throw std::runtime_error("Missed migration to entry tick");
+    for (int i=0;i<=2;++i) {
+        const auto v=replay.send({{"action","advance"},{"requestId",i+1},{"seconds",.032},{"micros",32000}});
+        const auto &ack=v.at("advanceAck");
+        if (ack.at("inputMicrosConsumed")!=(i?32000:0) ||
+            ack.value("inputStopReason","")!=(i?"":"raid-entry") ||
+            v.at("raid")!=true || v.at("actors").size()!=1 ||
+            v.at("elapsed")!=wild::simtime::seconds(420031250+32000*i))
+            throw std::runtime_error("Restored raid consumed a packet twice or stopped at entry");
+    }
+    std::cout<<"Restored raid: 420031250 + 32000 + 32000 us, one actor\n";
+}
 
 // Start from a real hiring checkpoint. Only the roster and attack time are
 // fixed here. The authority owns all positions, contacts and attack deadlines.
@@ -647,7 +676,7 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
             view.at("defense").at("enabled")[3]!=false || view.at("cues").size()!=2)
             throw std::runtime_error("Missing guardian gesture or cues");
         const auto &hit=target(view).at("magicImpact");
-        if (hit.at("health")!=28*(casts-1-n) || hit.at("at")!=at || hit.at("impactAt")!=at+.24)
+        if (hit.at("health")!=28*(casts-1-n) || hit.at("at")!=at || hit.at("impactAt")!=wild::simtime::seconds(wild::simtime::ticks(at)+240000))
             throw std::runtime_error("Wrong guardian hit");
         const auto origin=hit.at("origin");
         const double ox=origin.at("x"),oy=origin.at("y"),oz=origin.at("z");
@@ -664,7 +693,9 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
             throw std::runtime_error("Unsafe or inconsistent guardian origin: "+origin.dump());
         project(view,false);
         if (replay.send(cast).at("note")!="rejected") throw std::runtime_error("Duplicate cast");
-        view=step(.24);
+        view=step(.239999);
+        if (!view.at("defense").at("effects").empty()) throw std::runtime_error("Early impact");
+        view=step(.000001);
         project(view,true);
         if (view.at("gesture").at("origin")!=origin)
             throw std::runtime_error("Cast moved before contact");
@@ -1259,6 +1290,7 @@ int main(int argc,char **argv) try {
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
+        restoredEncounter(row.at("snapshot"));
         test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
         for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
@@ -1377,7 +1409,9 @@ int main(int argc,char **argv) try {
         farmPowers(cases.front().at("snapshot"),cases.front().at("command"));
         repairAlarm(cases.front().at("snapshot"),cases.front().at("command"));
         repairCenter(cases.front().at("snapshot"),cases.front().at("command"));
+        restoredEncounter(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"));
+        encounterClock(cases.front().at("snapshot"),true);
         ending(cases.front().at("snapshot"));
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
@@ -1389,7 +1423,11 @@ int main(int argc,char **argv) try {
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {
             test::SessionProbe session({{"action","start"},{"snapshot",row.at("snapshot").dump()}});
-            test::verifyHire(session.send(row.at("command")),row.at("reply"));
+            // The V8 fixture contains 2.0000000000000018. Match every
+            // field exactly after migrating its timestamp to the tick grid.
+            auto expected=row.at("reply");
+            expected.at("time")=wild::simtime::seconds(wild::simtime::ticks(expected.at("time")));
+            test::verifyHire(session.send(row.at("command")),expected);
             session.close();
             if (spatial_body_count()) throw std::runtime_error("Leaked worker after replay");
         }

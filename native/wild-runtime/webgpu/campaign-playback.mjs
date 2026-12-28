@@ -58,11 +58,17 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       if (!seconds) return schedule(16);
       busy = true;
       const requestId = ++id;
-      state = await send({action: 'advance', requestId, seconds});
+      const micros = Math.round(seconds * 1e6);
+      if (micros / 1e6 !== seconds) throw Error('Non-integral clock packet');
+      state = await send({action: 'advance', requestId, seconds, micros});
       if (!clock) return;
       const ack = state.advanceAck, applied = ack?.inputSecondsConsumed;
       if (state.advanceUnconfirmed || ack?.requestId !== requestId || !Number.isFinite(applied) ||
-          applied < 0 || applied > seconds)
+          applied < 0 || applied > seconds ||
+          (ack.inputMicrosConsumed !== undefined && (!Number.isSafeInteger(ack.inputMicrosConsumed) ||
+            ack.inputMicrosConsumed / 1e6 !== applied)) ||
+          (ack.inputStopReason !== undefined && (ack.inputStopReason !== 'loop-residue' ||
+            !applied || applied >= seconds || seconds - applied > 1e-9 || state.raid !== false)))
         throw Error('Invalid advance receipt '+JSON.stringify({
           requestId,seconds,ack,unconfirmed:state.advanceUnconfirmed,day:state.day,
           elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note
@@ -71,7 +77,7 @@ export function campaignPlayback(module, send, publish, onError, player, pauseFi
       busy = false;
       update(state);
       if (applied < seconds && !blocked) {
-        if (ack.inputStopReason !== 'loop-residue' || !applied || seconds - applied > 1e-9)
+        if (ack.inputStopReason !== 'loop-residue')
           throw Error('Unexplained partial advance '+JSON.stringify({
             requestId,seconds,ack,remaining:seconds-applied,day:state.day,
             elapsed:state.elapsed,raid:state.raid,pauses:state.pauses,note:state.note

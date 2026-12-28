@@ -23,9 +23,17 @@ async function render() {
       if (module._wildClockTake(clock) !== budget) throw Error('Spurious partial advance');
       module._wildClockConfirm(clock, budget);
       module._wildClockFrame(clock, .05, 0, 1);
-      const next = .05 + (input - budget);
-      if (module._wildClockTake(clock) !== next) throw Error('Lost clock remainder or blocked advance');
-      module._wildClockConfirm(clock, next);
+      if (module._wildClockTake(clock) !== .05) throw Error('Fraction leaked into integral advance');
+      module._wildClockConfirm(clock, .05);
+      // The remaining fraction tips the balance by exactly one microsecond.
+      // Without it these same frames would produce only 32000 ticks.
+      module._wildClockFrame(clock, 1e-6 - (input - budget) / 2, 0, 1);
+      module._wildClockFrame(clock, .032, 0, 1);
+      if (module._wildClockTake(clock) !== .032001) throw Error('Lost clock remainder or blocked advance');
+      module._wildClockConfirm(clock, .032001);
+      module._wildClockFrame(clock, .032, 0, 1);
+      if (module._wildClockTake(clock) !== .032) throw Error('Clock remainder applied twice');
+      module._wildClockConfirm(clock, .032);
     } finally {
       module._wildClockClose(clock);
     }
