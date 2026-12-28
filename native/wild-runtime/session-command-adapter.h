@@ -81,6 +81,7 @@ class SessionCommandAdapter {
             if (c.targetId.empty())
                 return {Error::invalidData, {}};
             Json payload = {{"action", action}, {"targetId", c.targetId}};
+            if (action == "attack") c.appendAttackView(payload);
             try {
                 if (payload.dump().size() > 8192)
                     return {Error::invalidData, {}};

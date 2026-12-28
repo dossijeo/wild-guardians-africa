@@ -97,7 +97,10 @@ int main() {
     c.targetId = "target-19";
     for (const char *x : {"attack", "growth", "multiply", "bless", "repair"}) {
         c.action = x;
-        CHECK(submit(A::controls(session, id++, c), (J{{"action", x}, {"targetId", "target-19"}})));
+        J expected={{"action",x},{"targetId","target-19"}};
+        if (c.action=="attack") expected["attackView"]=J::array({c.camera.x,c.camera.y,c.camera.z,c.camera.yaw,
+            c.camera.pitch,c.camera.distance,1280,720});
+        CHECK(submit(A::controls(session, id++, c), expected));
     }
     for (const char *x : {"play", "pause", "speed", "dance", ""}) {
         c.action = x;
@@ -138,6 +141,9 @@ int main() {
     CHECK(!owner.command(id, J{{"action", "repair"}, {"targetId", ""}}));
     CHECK(!owner.command(id, J{{"action", "repair"}, {"targetId", "ok"}, {"x", 1}}));
     CHECK(!owner.command(id, J{{"action", "attack"}, {"targetId", "ok"}, {"x", 1}}));
+    for (const J &bad:{J::array(), J::array({0,0,0,0,0,18,0,720}), J::array({0,0,0,0,0,18,1280,"720"}),
+                      J::array({0,0,0,0,0,18,1280,720,3}), J::array({0,0,0,0,0,1e30,1280,720})})
+        CHECK(!owner.command(id, J{{"action","attack"},{"targetId","ok"},{"attackView",bad}}));
     CHECK(!owner.command(id, J{{"action", "extra"}, {"crew", J::array({0, 0, -1, 0})}}));
     CHECK(!owner.command(id, J{{"action", "center"}, {"x", nullptr}, {"z", 1}}));
     CHECK(!owner.command(id, J{{"action", "unexpected"}}));

@@ -691,7 +691,8 @@ async function nightControls(earned) {
     if(window.captureGround)await window.captureGround('aim-attack');
     await click(640,345);
     await wait(()=>!session.playback.busy);
-    if(session.count!==before+1 || last?.action!=='attack' || last.targetId!==focus[0] || latest.note)
+    if(session.count!==before+1 || last?.action!=='attack' || last.targetId!==focus[0] || last.attackView?.length!==8 ||
+       !last.attackView.every(Number.isFinite) || !(last.attackView[6]>0 && last.attackView[7]>0) || latest.note)
       throw Error('Attack miss '+JSON.stringify([last,latest.note,focus]));
     await item(21);
     await item(110);

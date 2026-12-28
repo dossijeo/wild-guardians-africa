@@ -3,6 +3,20 @@
 namespace wild::spatial {
 double distance(Point a,Point b) { return std::hypot(a[0]-b[0],a[1]-b[1]); }
 
+bool stopAtDisc(Point from,Point center,double radius,Point &end) {
+    const double length=distance(from,end);
+    if (!(radius>0 && length>0)) return false;
+    const double x=(end[0]-from[0])/length,z=(end[1]-from[1])/length;
+    const double dx=center[0]-from[0],dz=center[1]-from[1];
+    const double along=dx*x+dz*z,across=dx*z-dz*x;
+    if (along<=0 || std::abs(across)>=radius) return false;
+    const double contact=along-std::sqrt(radius*radius-across*across);
+    if (contact>=length) return false;
+    const double stop=std::max(0.,contact);
+    end={from[0]+x*stop,from[1]+z*stop};
+    return true;
+}
+
 // Check dynamic polygon buffers and permanent hulls with the same edge test.
 template<bool Measure,class Vertex>
 static double polygonDistance(size_t count,Vertex vertex,Point v,Point *nearest=nullptr) {

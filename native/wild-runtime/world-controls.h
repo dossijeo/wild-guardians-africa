@@ -127,6 +127,9 @@ class WorldControls {
   public:
     bool allowsActing() const noexcept { return !reducedMotion; }
     WorldCamera camera;
+    template<class Payload> void appendAttackView(Payload &payload) const {
+        payload["attackView"] = {camera.x,camera.y,camera.z,camera.yaw,camera.pitch,camera.distance,width,height};
+    }
     bool info = false, back = false;
     LiveHud live;
     std::string action;

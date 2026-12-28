@@ -1,5 +1,6 @@
 #pragma once
 #include "session-clock.h"
+#include "attack-view.h"
 #include "visual-publication.h"
 #include "response-effects.h"
 #include <cmath>
@@ -571,6 +572,8 @@ template <class Transport> class SessionOwner {
         for (auto it = j.begin(); it != j.end(); ++it) {
             auto k = it.key();
             if (k == "action")
+                continue;
+            if (a == "attack" && k == "attackView" && wild::campaign::validAttackView(it.value()))
                 continue;
             if (a == "tutorialGuide" && k == "toolKind")
                 continue;

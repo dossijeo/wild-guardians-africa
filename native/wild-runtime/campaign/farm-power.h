@@ -88,8 +88,19 @@ inline std::string cast(Json &game,const std::string &kind,const std::string &id
 
 inline void elapse(Json &game,double seconds) {
     auto &effects=game.at("spells");
-    if (effects.empty() || seconds<=0) return;
+    if (seconds<=0) return;
+    auto decay=[seconds](Json &v) {
+        const double left=v.get<double>()-seconds;
+        v=left>1e-9?left:0.;
+    };
+    if (present(game,"cooldowns") && game.at("cooldowns").value("shield",0.)>0)
+        decay(game.at("cooldowns").at("shield"));
+    if (effects.empty()) return;
     for (auto &effect:effects) {
+        if (effect.at("kind")=="shield") {
+            decay(effect.at("remaining"));
+            continue;
+        }
         if (!present(effect,"targetPlantId")) continue;
         auto &left=effect.at("remaining");
         left=std::max(0.,left.get<double>()-seconds);
@@ -98,7 +109,7 @@ inline void elapse(Json &game,double seconds) {
             {"growthSecondsAdded",effect.value("growthSecondsAdded",0.)},{"remainingSeconds",0}});
     }
     effects.erase(std::remove_if(effects.begin(),effects.end(),[](const auto &e){
-        return present(e,"targetPlantId") && e.at("remaining")<=1e-9;
+        return (present(e,"targetPlantId") || e.at("kind")=="shield") && e.at("remaining")<=1e-9;
     }),effects.end());
 }
 

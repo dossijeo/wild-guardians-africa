@@ -53,6 +53,10 @@ inline bool defenseUnlocked(const Json &game) {
     return game.at("day") > 1 || (game.at("day") >= 1 && game.at("time") >= 300);
 }
 
+inline bool shieldReady(const Json &game,const Permissions &rules) {
+    return defenseUnlocked(game) && rules.defend() && game.at("cooldowns").value("shield",0.)<=0;
+}
+
 inline bool attackReady(const Json &game,const Permissions &rules) {
     if (!rules.defend() || !rules.raid || !defenseUnlocked(game)) return false;
     if (workforce::present(game,"guardianAttackStartedAt") &&
@@ -130,7 +134,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         out.at("cost").push_back(price);
     }
     out["unlocked"] = Json::array({defense,crops,crops,defense});
-    out["enabled"] = Json::array({defense && rules.defend() && cooldown <= 0,
+    out["enabled"] = Json::array({shieldReady(game,rules),
         crops && rules.work(),crops && rules.work(),
         canHit && attackReady(game,rules)});
     out["cooldown"] = cooldown;

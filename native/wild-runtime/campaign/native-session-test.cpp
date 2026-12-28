@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "shield-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
 #include "collapse-test.h"
@@ -8,6 +9,7 @@
 #include "preparation-clock-test.h"
 #include "world-sites.h"
 #include "../world-terrain-state.h"
+#include "guardian-origin.h"
 #include <iostream>
 #include <fstream>
 #include <set>
@@ -591,7 +593,9 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
     const auto &beasts=view.at("defense").at("beasts");
     if (beasts.size()!=1 || !beasts.front()[4].get<bool>()) throw std::runtime_error("Missing cast target");
     const auto id=beasts.front()[0];
-    const Json cast={{"action","attack"},{"targetId",id}};
+    Json cast={{"action","attack"},{"targetId",id}};
+    const auto &building=scene.at("structures").front();
+    const auto hull=wild::terrain::centerFootprint(building,scene.at("villages").front(),scene);
     auto target=[&](const Json &v)->const Json &{
         for (const auto &row:v.at("actors")) if (row.at("id")==id) return row;
         throw std::runtime_error("Guardian lost target");
@@ -635,6 +639,9 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
         const auto castHp=hp(view);
         const auto at=view.at("elapsed").get<double>();
         const auto x=target(view).at("x"),z=target(view).at("z");
+        const double floor=spatial_surface_anywhere(x.get<float>(),z.get<float>());
+        if (n || boundary)
+            cast["attackView"]=Json::array({x,floor,z,1.73*n+.47*boundary,.68,18.,1280,720});
         view=replay.send(cast);
         if (view.at("note")!="" || view.at("gesture").at("kind")!="attack" ||
             view.at("defense").at("enabled")[3]!=false || view.at("cues").size()!=2)
@@ -642,11 +649,25 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
         const auto &hit=target(view).at("magicImpact");
         if (hit.at("health")!=28*(casts-1-n) || hit.at("at")!=at || hit.at("impactAt")!=at+.24)
             throw std::runtime_error("Wrong guardian hit");
+        const auto origin=hit.at("origin");
+        const double ox=origin.at("x"),oy=origin.at("y"),oz=origin.at("z");
+        const double dx=x.get<double>()-ox,dy=hit.at("point").at("y").get<double>()-oy,dz=z.get<double>()-oz;
+        const double len=std::hypot(dx,dy,dz);
+        const auto &dir=hit.at("direction");
+        if (!(len>0) || origin!=view.at("gesture").at("origin") ||
+            wild::spatial::clearance(hull,{ox,oz})<1.2 ||
+            wild::spatial::diskAvailable(float(ox),float(oz),1.2)!=1 ||
+            std::abs(oy-spatial_surface_anywhere(float(ox),float(oz))-1.7)>1e-5 ||
+            std::abs(dir.at("x").get<double>()-dx/len)>1e-8 ||
+            std::abs(dir.at("y").get<double>()-dy/len)>1e-8 ||
+            std::abs(dir.at("z").get<double>()-dz/len)>1e-8)
+            throw std::runtime_error("Unsafe or inconsistent guardian origin: "+origin.dump());
         project(view,false);
         if (replay.send(cast).at("note")!="rejected") throw std::runtime_error("Duplicate cast");
         view=step(.24);
         project(view,true);
-        project(view,true);
+        if (view.at("gesture").at("origin")!=origin)
+            throw std::runtime_error("Cast moved before contact");
         if (target(view).at("x")!=x || target(view).at("z")!=z || hp(view)!=castHp ||
             view.at("defense").at("effects").empty()) throw std::runtime_error("Impact moved before contact");
         if (n+1<casts) {
@@ -726,11 +747,13 @@ static void farmPowers(Json scene,const Json &order) {
     if (replay.send(growth).at("note")!="rejected") throw std::runtime_error("Power during hiring");
     const auto funds=replay.send(order).at("money").get<int>();
     scene=replay.save();
-    for (auto action:{"wall","shield","bless"}) {
+    for (auto action:{"wall","bless"}) {
         const auto frame=replay.send({{"action",action},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
         if (frame.at("note")!="feature-unavailable" || frame.at("money")!=funds)
             throw std::runtime_error("Unavailable command broke live session");
     }
+    if (replay.send({{"action","shield"},{"x",0},{"z",0}}).at("note")!="rejected")
+        throw std::runtime_error("Early shield");
     if (replay.send({{"action","attack"},{"targetId",id}}).at("note")!="rejected")
         throw std::runtime_error("Attack with no raid");
     const auto still=replay.save();
@@ -1236,6 +1259,7 @@ int main(int argc,char **argv) try {
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
+        test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
         for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
         repairAlarm(row.at("snapshot"),row.at("command"));
@@ -1358,6 +1382,7 @@ int main(int argc,char **argv) try {
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
+        test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");

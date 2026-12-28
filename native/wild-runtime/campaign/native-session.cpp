@@ -3,6 +3,7 @@
 #include "dawn.h"
 #include "repair.h"
 #include "farm-power.h"
+#include "shield.h"
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
@@ -54,6 +55,7 @@ struct NativeSession::State {
         if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
             throw std::invalid_argument("Combat restoration unavailable");
         workforce::power::checkCheckpoint(snapshot);
+        shield::checkCheckpoint(snapshot);
         if (snapshot.contains("wildSession")) {
             if (!nativeSlot(snapshot))
                 throw std::invalid_argument("Unknown native campaign checkpoint");
@@ -112,7 +114,6 @@ struct NativeSession::State {
         if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
         if (workforce::present(game,"raid")) {
             const auto used=wave.advance(game,requested,nextBody,raids::Wave::Flight{routes,arrivals});
-            workforce::power::elapse(game,used);
             if (!workforce::present(game,"raid")) {
                 routes.leaveShelter(game,arrivals,nextBody);
                 routes.changed();
@@ -201,8 +202,10 @@ struct NativeSession::State {
             note=workforce::power::cast(game,action,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
             if (note.empty() && !game.at("spells").back().at("power").at("benefited").get<bool>())
                 extra["spentPower"]=action;
+        } else if (action=="shield") {
+            if (!shield::cast(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
         } else if (action=="attack") {
-            if (!wave.attack(game,input.value("targetId",std::string{}),identity+"-"+std::to_string(sequence+1),
+            if (!wave.attack(game,input,identity+"-"+std::to_string(sequence+1),
                              {routes,arrivals})) note="rejected";
         } else if (action=="repair") {
             note=workforce::requestRepair(game,input.at("targetId"),identity+"-"+std::to_string(sequence+1));
@@ -243,7 +246,7 @@ struct NativeSession::State {
                 }
                 extra["save"]=copy.dump();
             }
-        } else if (action=="wall" || action=="shield" || action=="bless") {
+        } else if (action=="wall" || action=="bless") {
             // These are valid controller messages. Declining an unavailable
             // action must not tear down the transport or lose an unsaved day.
             note="feature-unavailable";

@@ -13,10 +13,9 @@ inline std::optional<GuideScreenPoint> projectGuide(float x, float y, float z, c
     float vp[16];
     if (!worldView(cam.x, cam.y, cam.z, cam.yaw, cam.pitch, cam.distance, width, height, scene, vp))
         return {};
-    auto coord = [&](int row) { return vp[row]*x + vp[4+row]*y + vp[8+row]*z + vp[12+row]; };
-    const float w = coord(3);
-    if (!(w > .1f && w <= 450.f)) return {};
-    const float u = (.5f + .5f * coord(0)/w) * width, v = (.5f - .5f * coord(1)/w) * height;
+    float sx, sy;
+    if (!worldNdc(vp, x, y, z, sx, sy)) return {};
+    const float u = (.5f + .5f * sx) * width, v = (.5f - .5f * sy) * height;
     if (!(u >= 0 && u < width && v >= 0 && v < height)) return {};
     return GuideScreenPoint{u, v};
 }

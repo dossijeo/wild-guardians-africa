@@ -118,6 +118,7 @@ class ActionHud {
         if (c.action == "attack" || c.action == "growth" || c.action == "multiply" ||
             c.action == "bless" || c.action == "repair")
             out["targetId"] = c.targetId;
+        if (c.action == "attack") c.appendAttackView(out);
         command = out.dump();
         return command.c_str();
     }

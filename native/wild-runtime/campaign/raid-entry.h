@@ -21,7 +21,7 @@ class Wave {
   private:
     void begin(Json &game,const Json &center,std::optional<Flight> flight);
   public:
-    bool attack(Json &game,const std::string &id,const std::string &command,Flight flight);
+    bool attack(Json &game,const Json &input,const std::string &command,Flight flight);
     Wave()=default;
     Wave(const Wave&)=delete;
     Wave &operator=(const Wave&)=delete;

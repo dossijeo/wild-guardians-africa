@@ -3,6 +3,17 @@
 #include <algorithm>
 #include <cmath>
 namespace wild {
+// Returns normalized device coordinates, including off-screen points for
+// framing decisions. Points behind the near plane have no usable projection.
+inline bool worldNdc(const float *vp, float x, float y, float z, float &u, float &v) {
+    auto coord = [&](int row) { return vp[row]*x + vp[4+row]*y + vp[8+row]*z + vp[12+row]; };
+    const float w = coord(3);
+    if (!(w > .1f && w <= 450.f)) return false;
+    u = coord(0)/w;
+    v = coord(1)/w;
+    return std::isfinite(u) && std::isfinite(v);
+}
+
 inline bool worldView(float x, float y, float z, float yaw, float pitch, float distance, int width,
                       int height, WorldScene &scene, float *vp) {
     if (!vp || width <= 0 || height <= 0 || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
