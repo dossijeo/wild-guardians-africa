@@ -1,4 +1,5 @@
 #include "raid-entry.h"
+#include "work-routes.h"
 #include "view.h"
 #include "structure-goal.h"
 #include "../../../src/world/wild-engine/spatial-worker-session.h"
@@ -30,6 +31,7 @@ const recipe::Animal &definition(const Json &id) {
 struct Formation {
     std::vector<std::uint64_t> bodies;
     std::vector<Site> sites;
+    std::vector<Point> civilians;
     ~Formation() {
         for (auto id:bodies) spatial_body_remove(double(id));
     }
@@ -50,6 +52,11 @@ struct Formation {
         auto swept=[&](Point end) {
             return spatial_animal_attack_segment_clear(start[0],start[1],end[0],end[1],a.body)==1;
         };
+        // Until the first flight reservation each civilian owns the disc
+        // at the alarm position. Pick a clear bearing now, never a later time.
+        for (const auto &p:civilians)
+            if (spatial::clearance({service,start},p)<=a.body+1.1 ||
+                spatial::clearance({start,exit},p)<=a.body+1.1) return false;
         for (const auto &other:sites) {
             const double gap=a.body+other.species.body+spatial::attackSiteMargin;
             if (spatial::distance(other.service,service)<=gap ||
@@ -128,10 +135,6 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     if (plan.is_null() || plan.at("done")==true || plan.at("at")>game.at("time")) return false;
     const auto &group=plan.at("group");
     if (!group.is_array() || group.empty() || group.size()>recipe::activeWaveLimit) return false;
-    // A civilian already outside needs an atomic flight transition. Keep the
-    // pending group intact until that transition is supported.
-    for (const auto &w:game.at("workers"))
-        if (w.at("status")!="home" && w.at("status")!="gone") return false;
     const auto *center=activeCenter(game);
     if (!center) return false;
     const auto hull=terrain::centerFootprint(*center,game.at("villages").front(),game);
@@ -140,6 +143,8 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     const auto side=random.index(4);
     for (int attempt=0;attempt<8;++attempt) {
         Formation trial;
+        for (const auto &w:game.at("workers")) if (w.at("status")=="returning")
+            trial.civilians.push_back({w.at("x"),w.at("z")});
         if (!trial.select(group,*center,hull,side,nextBody,attempt*.7853981633974483)) continue;
         formation.sites.swap(trial.sites);
         formation.bodies.swap(trial.bodies);
@@ -193,7 +198,7 @@ bool Wave::enter(Json &game,bool daytime,std::uint64_t &nextBody) {
     Json facts={{"id",raidId},{"day",day},{"daytime",daytime},{"elapsed",game.at("elapsed")},{"waveIndex",raid.value("waveIndex",0)},
                 {"pressureFacts",raid.value("pressureFacts",Json(nullptr))},{"exposedLiving",living},
                 {"exposedWounded",wounded},{"actors",std::move(records)}};
-    // The alarm has already returned every civilian. Discard outstanding
+    // The alarm has already interrupted civilian work. Discard outstanding
     // service orders in both registries before the first physical wave.
     if (!continuing) {
         auto &tasks=game.at("tasks");
@@ -270,7 +275,8 @@ void hitCenter(Json &game,Json &animal,Json &center,std::uint64_t actor) {
 }
 } // namespace
 
-double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
+double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody,
+                     std::optional<Flight> flight) {
     if (seconds==0) return 0;
     if (bodies.empty() && !enter(game,game.at("raid").at("daytime"),nextBody))
         throw std::invalid_argument("Unresolved wave entry");
@@ -286,6 +292,7 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
         spatial::beginAnimalRoutes(event,centerGoal(center),starts);
         for (size_t i=first;i<animals.size();++i) animals[i].at("targetId")=center.at("id");
         moving=true;
+        if (flight) flight->routes.flightStep(game,flight->arrivals,0);
     }
     auto retire=[&](Json &a,const char *reason) {
         a["targetId"]=nullptr;
@@ -320,6 +327,7 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
         }
         const bool ruined=collapsing && at-now>=left-1e-9;
         spatial::advanceAnimals(at,ruined?focus:0);
+        if (flight) flight->routes.flightStep(game,flight->arrivals,at-now);
         if (collapsing) center["collapseRemaining"]=ruined?0.:left-(at-now);
         if (ruined) {
             center["status"]="ruined";
@@ -396,6 +404,17 @@ double Wave::advance(Json &game,double seconds,std::uint64_t &nextBody) {
                         if (const auto *next=nearestCenter(game,worker.at("x"),worker.at("z")))
                             worker["centerId"]=next->at("id");
                         else worker["displacedDay"]=game.at("day");
+                    }
+                }
+                if (!lost) {
+                    for (const auto &crate:game.at("crates")) {
+                        if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;
+                        const auto &tasks=game.at("tasks");
+                        if (std::any_of(tasks.begin(),tasks.end(),[&](const auto &task){
+                            return task.at("kind")=="crate" && task.at("targetId")==crate.at("id");
+                        })) continue;
+                        if (const auto *next=nearestCenter(game,crate.at("x"),crate.at("z")))
+                            workforce::enqueueTask(game,next->at("id"),"crate",crate.at("id"));
                     }
                 }
                 if (lost && workforce::coins(game.at("ledger"))<workforce::model::centerPrice) {

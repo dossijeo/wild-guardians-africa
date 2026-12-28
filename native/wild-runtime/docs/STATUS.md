@@ -1,5 +1,15 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**293 · Alarma y cajas de cosecha.** En la campaña C++ experimental los animales entran a la hora fijada mientras los trabajadores huyen. Las tareas se interrumpen en la posición confirmada. Si queda espacio, el primer tramo de la huida puede incluir un rodeo. La caja se queda en el punto de interrupción y se puede recoger después de la incursión en el mismo turno.
+
+En los tres recorridos dirigidos de cpp297a la alarma y la entrada coincidieron a los 55, 178,5 y 181,25 segundos. Huyeron los cuatro trabajadores. La separación mínima entre ellos en las muestras fue de 0,573 m. Al interrumpir el porte se recuperó la caja original y se registró una sola venta. También se comprobó su persistencia al reabrir tras el derrumbe y la cancelación sin cobro de la reparación en camino, en curso y restaurada. La partida de Windows sigue usando V8.
+
+La representación compartida toma las nueve piezas rígidas del modelo del porteador aunque el trabajador ya no esté visible. Se comprobó en Edge 159 con BC7 y RGBA que aparecen las nueve y se retiran al quitar la caja. La primera toma dirigida, con la posición de aparición del granjero, deja parte de la caja bajo una tarima elevada. La altura procede del terreno. En la parcela cosechada se ve completa en los dos formatos y no se ha observado una caída en la tarima durante una entrega real.
+
+Pasaron 42 pruebas, 85 controles web, la selección en Vulkan y D3D12 y 36 de 36 comparaciones de imagen con la versión anterior y con WRS. La noche a ×5 dio 599 intervalos, percentil 99 de 39,43 ms, máximo de 44,73 ms y pico privado de 738,8 MiB. Se registró la nueva etiqueta de captura tras el primer intento de Edge. Ambas rutas de texturas llegaron al día 9 con reapertura. Coincidieron los 30 controles visuales BC7. El paquete web de producción de 293 archivos completó dos aperturas y dos cierres.
+
+El equipo de Android confirmó los siete controles de alarma en emuladores API 29 y 37, la compilación ARM64 y la comparación de 721 muestras con el WASM espacial recompilado en privado. La versión em25 con el hilo de geometría de 821b604fa reabrió cinco veces la misma partida en el mismo proceso en API 29. Queda pendiente la prueba de esta versión en teléfono físico.
+
 **292 · Invocación y carga de geometría.** La cámara, las marcas de invocación y los haces en SDL_GPU y WebGPU identifican al primer guardián invocado por la misma regla en C++. Se comprobó que el guía solo no interrumpe el vuelo y que añadir actores después del guardián conserva el emisor.
 
 El dispositivo SDL puede conservar por separado los hilos de carga de actores y de geometría entre escenas. Cada petición de geometría devuelve el hilo al terminar. El dibujo consulta el resultado sin esperar y el cierre espera antes de soltar las páginas. El control de D3D12 y Vulkan en Windows pasó cinco recargas por API, cierre con trabajo pendiente, cancelación de una petición en cola, hilo detenido y página dañada. Queda por probar esta variante en Android.

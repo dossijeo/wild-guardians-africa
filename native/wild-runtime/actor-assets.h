@@ -127,6 +127,7 @@ struct ActorPackage {
     std::vector<ActorMaterial> materials;
     std::vector<ActorClip> clips;
     std::unique_ptr<GuardianRig> pointing;
+    std::array<float, 3> crateFoot{};
     std::array<Uint32, 4> lookJoints{};
     Uint32 upperBody = 0, lowerSpine = 0;
     float eyeY = 0, mouthY = 0;
@@ -134,6 +135,34 @@ struct ActorPackage {
     wild::render::ActorPasses passes;
     std::array<float, 4> neckPivot{}; // bind space, w=0 when unavailable
 };
+
+// Ground the same rigid attachment that the hands release. Cache only the
+// bottom center of the first frame while the validated streams are resident.
+inline void measureCrate(ActorPackage &p, const ActorUpload &upload, const ActorClip &clip, const uint8_t *rows) {
+    std::array<float, 3> lo{}, hi{};
+    bool first = true;
+    for (size_t i = 0; i < p.meshes.size(); ++i) {
+        const auto &mesh = p.meshes[i];
+        if (mesh.rigged || mesh.attachment.rfind("Prop_FruitCrate", 0) != 0) continue;
+        const auto it = std::find(clip.attachments.begin(), clip.attachments.end(), mesh.attachment);
+        if (it == clip.attachments.end()) continue;
+        float m[16];
+        std::memcpy(m, rows + (clip.bones.size() + size_t(it - clip.attachments.begin())) * 64, sizeof m);
+        const auto &vertices = upload.vertices.slices.at(i);
+        for (size_t j = 0; j < mesh.vertices; ++j) {
+            float v[3];
+            std::memcpy(v, vertices.data + j * 60, sizeof v);
+            for (unsigned k = 0; k < 3; ++k) {
+                const float f = m[k]*v[0] + m[k+4]*v[1] + m[k+8]*v[2] + m[k+12];
+                if (!std::isfinite(f)) throw std::runtime_error("Invalid crate bounds");
+                if (first || f < lo[k]) lo[k] = f;
+                if (first || f > hi[k]) hi[k] = f;
+            }
+            first = false;
+        }
+    }
+    p.crateFoot = {.5f*lo[0] + .5f*hi[0], lo[1], .5f*lo[2] + .5f*hi[2]};
+}
 
 // Both hosts transfer ownership of the complete file here. The validated
 // vertex, index, image and palette slices borrow it until GPU upload.
@@ -333,6 +362,7 @@ inline bool decodeActorPackage(const std::string &model, ActorUpload source, Act
                 std::memcpy(rig->frames.data(), data, size_t(floats) * 4);
                 p.pointing = std::move(rig);
             }
+            if (c.name == "Carry_Crate") measureCrate(p, source, c, data);
             source.matrices.append(data, size_t(floats * 4));
             p.clips.push_back(std::move(c));
         }

@@ -413,9 +413,10 @@ class LiveWorld {
                              interval, before, after, effects,
                              [&](float x, float z) { return frame.heightAt(x, z); });
         blend = (h.hiring || h.paused) ? 1 : 0;
-        // The buildings of the village remain static. Only the player's
-        // structures and living plants change between consecutive commands.
+        // Loose cargo uses the actor palette independently of its former carrier.
         const auto &placed = j.at("placed");
+        if (!wild::render::groundCrates(placed, after, [&](float x, float z) { return frame.heightAt(x,z); }))
+            throw std::runtime_error("Invalid loose crate");
         if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
             for (const auto &s : placed.at("structures"))
                 if (s.at("kind") == "center" && s.at("status") == "intact") {

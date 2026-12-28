@@ -183,6 +183,7 @@ struct ActorView {
             } else {
                 village = {};
             }
+            if (!wild::render::groundCrates(state, next, heightAt)) return false;
             animateAnimals = animate;
             effects.swap(nextEffects);
             actors.swap(next);

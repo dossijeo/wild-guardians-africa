@@ -1,6 +1,7 @@
 #include "work-routes.h"
 #include "structure-goal.h"
 #include "harvest.h"
+#include "shift.h"
 #include "repair.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "placement.h"
@@ -9,6 +10,7 @@ extern "C" {
 void nav_intent_reset();
 int nav_intent_set_time(double);
 int nav_intent_execution_begin();
+int nav_intent_clock_commit(double,int);
 int nav_intent_action_active(double);
 int nav_intent_finish(double);
 int nav_intent_plan_home(double,double,double,double,double);
@@ -240,39 +242,103 @@ void WorkRoutes::resume(Json &game) {
     }
 }
 
-// Shared with normal shift returns. Do not cancel a route mid-segment or
-// turn a crate into a second pickup while its carrier is still outside.
-bool WorkRoutes::seekShelter(Json &game) {
-    bool outside=false;
+// The last published pose is the cut. Discard the remaining service or
+// travel time without advancing the clock or settling a delivery.
+void WorkRoutes::seekShelter(Json &game,Arrivals &arrivals) {
+    // A resumed order can be due on the first input, before any work step.
+    if (nav_intent_set_time(game.at("elapsed"))!=1) throw std::runtime_error("Alarm clock mismatch");
+    spatial::WorkerPlan plan;
+    wakeAfter.clear();
     for (auto &w:game.at("workers")) {
         if (w.at("status")=="home" || w.at("status")=="gone") continue;
-        outside=true;
-        // A stationary repair can be released at the alarm. A moving body
-        // still owns its approach until the certified end of the segment.
-        if (w.at("status")=="acting") {
-            auto job=currentJob(game,w).task;
-            if (job->at("kind")=="repair") {
-                if (!restoredActions.erase(name(w.at("id"))) && nav_intent_finish(double(key(w.at("id"))))!=1)
-                    throw std::logic_error("Lost repair during alarm");
-                game.at("tasks").erase(job);
-                w["taskId"]=nullptr;
-                w["actionRemaining"]=0.;
-                w["status"]="idle";
-                changed();
+        const auto &id=name(w.at("id"));
+        const auto actor=key(w.at("id"));
+        const auto body=arrivals.body(id);
+        if (trips.erase(id) || (w.at("status")=="acting" && !restoredActions.erase(id))) {
+            if (nav_intent_finish(double(actor))!=1) throw std::logic_error("Lost interrupted service");
+        }
+        if (present(w,"taskId")) {
+            currentJob(game,w).task->at("workerId")=nullptr;
+            w["taskId"]=nullptr;
+        }
+        if (present(w,"crateId")) {
+            auto &crate=cargo(game,w);
+            crate["carrierId"]=nullptr;
+            crate["x"]=w.at("x");
+            crate["z"]=w.at("z");
+            w["crateId"]=nullptr;
+            publishEvent(game,{{"type","CrateDropped"},{"targetId",crate.at("id")},
+                               {"presentation",{{"x",crate.at("x")},{"z",crate.at("z")}}}});
+        }
+        for (auto field:{"taskApproach","deliveryApproach","idleState","path","destinationId"}) w[field]=nullptr;
+        w["actionRemaining"]=0.;
+        w["seekingShelter"]=true;
+        const auto &door=entrance(game,w);
+        if (arrivals.pending(id) || (w.at("x")==door.at("x") && w.at("z")==door.at("z"))) {
+            enterVillage(w,arrivals,plan);
+            continue;
+        }
+        spatial::evacuateWorker(actor,body,w.at("x"),w.at("z"));
+        plan.worker(actor,key(w.at("centerId")),w.at("x"),w.at("z"),rank(actor),false);
+        w.erase("nativeRouteAdmission");
+        w["status"]="returning";
+        w["running"]=true;
+        w["gateWaiting"]=false;
+    }
+    if (!plan.apply()) throw std::runtime_error("Worker evacuation failed");
+    nav_intent_clear_changes();
+    changed();
+}
+
+// The wave has already moved the entire physical cohort. Consume worker
+// poses at that same cut, including gate retirements, without a second tick.
+void WorkRoutes::flightStep(Json &game,Arrivals &arrivals,double seconds) {
+    if (seconds>0 && !trips.empty()) observe(game,arrivals,seconds);
+    if (!dirty) return;
+    dirty=false;
+    for (auto &w:game.at("workers")) {
+        if (w.at("status")!="returning" || trips.count(name(w.at("id")))) continue;
+        const auto &door=entrance(game,w);
+        const auto actor=key(w.at("id"));
+        const auto body=arrivals.body(name(w.at("id")));
+        const auto plan=[&] {
+            const int result=nav_intent_plan_home(double(actor),w.at("x"),w.at("z"),door.at("x"),door.at("z"));
+            if (result<0) throw std::logic_error("Invalid alarm return");
+            return result==1;
+        };
+        bool moving=false;
+        if (plan()) {
+            // Vary the first dash without drawing from the campaign RNG.
+            // Never retry the gag if it would block the actual evacuation.
+            const auto variation=actor*2654435761u+game.at("day").get<unsigned>();
+            const double side=(variation&2?1.:-1.)*(1.4+.2*((variation>>3)%5));
+            const bool bent=seconds==0 && variation%5 &&
+                (spatial::bendWorkerReturn(actor,side) || spatial::bendWorkerReturn(actor,-side));
+            moving=reserve(w,body);
+            if (!moving && bent && plan()) moving=reserve(w,body);
+            if (!moving && seconds==0) for (double offset:{-8.,8.}) {
+                if (!plan()) break;
+                if (!spatial::divertWorkerReturn(actor,offset)) {
+                    if (nav_intent_finish(double(actor))!=1) throw std::logic_error("Lost alternate escape");
+                } else if (reserve(w,body)) {
+                    moving=true;
+                    break;
+                }
             }
         }
-        if (onDuty(game,w)) {
-            w["seekingShelter"]=true;
-            changed();
-        }
+        w["gateWaiting"]=!moving;
+        w["running"]=moving;
+        if (!moving) changed();
     }
-    return outside;
+    if (!trips.empty() && nav_intent_execution_begin()!=1) throw std::runtime_error("Cannot begin flight");
+    if (nav_intent_clock_commit(1.,0)<0) throw std::runtime_error("Unconfirmed evacuation routes");
+    nav_intent_clear_changes();
 }
 
 void WorkRoutes::leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody) {
     bool waiting=false;
     for (auto &w:game.at("workers")) {
-        if (!w.erase("seekingShelter") || !onDuty(game,w) || w.at("status")!="home") continue;
+        if (w.at("status")!="home" || !w.erase("seekingShelter") || !onDuty(game,w)) continue;
         if (!destination(game,w)) continue;
         const auto &door=entrance(game,w);
         w["x"]=door.at("x");
@@ -414,6 +480,15 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
         changed();
     }
     if (now<300 && grow(game,seconds)) changed();
+    observe(game,arrivals,seconds);
+    const auto before=nextBody;
+    if (dirty) leaveShelter(game,arrivals,nextBody);
+    arrivals.admit(workers,nextBody);
+    if (before!=nextBody) changed();
+}
+
+void WorkRoutes::observe(Json &game,Arrivals &arrivals,double seconds) {
+    auto &workers=game.at("workers");
     spatial::WorkerPlan retired;
     for (auto &w:workers) {
         if (w.at("status")=="acting") {
@@ -473,8 +548,5 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,doub
     }
     if (!retired.apply()) throw std::runtime_error("Home cleanup failed");
     nav_intent_clear_changes();
-    const auto before=nextBody;
-    arrivals.admit(workers,nextBody);
-    if (before!=nextBody) changed();
 }
 } // namespace wild::campaign::workforce

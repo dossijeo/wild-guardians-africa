@@ -48,7 +48,7 @@ inline const ActorClip *actorClip(const ActorPackage &asset, const std::string &
         return find("Plant");
     if (requested == "harvest")
         return find("Harvest");
-    if (requested == "carry")
+    if (requested == "carry" || requested == "ground-crate")
         return find("Carry_Crate");
     if (requested == "water")
         return find("Water");
@@ -93,7 +93,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (!clip || clip->frames < 2 || clip->times.size() != clip->frames || !clip->layers ||
         !std::isfinite(clip->duration) || clip->duration <= 0)
         return false;
-    const bool person = personModel(entity.model);
+    const bool person = personModel(entity.model) && entity.clip != "ground-crate";
     // Live animal draws need only the rig. Both hosts bind the external
     // palette and replace all four offsets in uniforms(). Once ownership
     // ends the next draw resolves the requested WGA clip normally.
@@ -215,6 +215,8 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
 inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const Sample &s,
                      const ActorMesh &mesh, Pose &out, Material &outMaterial, int lashSkin = -1,
                      int lashLids = -1, bool srgb = false, bool portrait = false, Uint32 liveOffset = 0) {
+    const bool groundCrate = entity.clip == "ground-crate";
+    if (groundCrate && (mesh.rigged || mesh.attachment.rfind("Prop_FruitCrate", 0) != 0)) return false;
     const bool live = entity.motionId || !entity.bones.empty();
     if (s.asset != &asset || s.actor != &entity || !s.clip || mesh.material >= asset.materials.size())
         return false;
@@ -234,6 +236,13 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
     pose.placement[1] = entity.y + (s.person ? (portrait ? .025f : s.stanceLift) : 0.f);
     pose.placement[2] = entity.z;
     pose.placement[3] = entity.scale;
+    if (groundCrate) {
+        const auto &foot = asset.crateFoot;
+        const float c = std::cos(entity.yaw), sn = std::sin(entity.yaw);
+        pose.placement[0] -= entity.scale * (foot[0]*c + foot[2]*sn);
+        pose.placement[1] -= entity.scale * foot[1];
+        pose.placement[2] -= entity.scale * (foot[2]*c - foot[0]*sn);
+    }
     const float attention = std::clamp(std::abs(entity.glance) * 3.f + std::abs(entity.lift) * 5.f, 0.f, 1.f),
                 turn = entity.glance + (1 - attention) * entity.restTurn,
                 tilt = entity.lift + (1 - attention) * entity.restTilt;

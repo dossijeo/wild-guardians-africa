@@ -15,6 +15,7 @@ class WorkRoutes {
     std::unordered_map<std::uint64_t,double> wakeAfter;
     std::unordered_set<std::string> restoredActions;
     bool dirty=true;
+    void observe(Json &game,Arrivals &arrivals,double seconds);
     void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
     bool reserve(Json &worker,std::uint64_t body);
     void carry(Json &game,Json &worker,std::uint64_t body);
@@ -26,7 +27,8 @@ class WorkRoutes {
     WorkRoutes(const WorkRoutes &)=delete;
     WorkRoutes &operator=(const WorkRoutes &)=delete;
     void resume(Json &game);
-    bool seekShelter(Json &game);
+    void seekShelter(Json &game,Arrivals &arrivals);
+    void flightStep(Json &game,Arrivals &arrivals,double seconds);
     void leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody);
     void changed() { dirty=true; }
     void advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);

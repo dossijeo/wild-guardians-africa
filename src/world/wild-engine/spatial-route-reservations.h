@@ -169,7 +169,11 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
     // execution step.
     const bool animals=route.animalAttackSweep&&physical.kind==1&&b.kind==1&&other.animalRouteBinding;
     const bool workers=route.coordinatedWorker&&other.coordinatedWorker&&physical.kind==0&&b.kind==0;
-    if(s.executionEnabled&&(animals||workers)&&other.hasExecution&&!other.executionPose[6]&&
+    // Once checked as a moving pair, do not also park the fleeing worker
+    // on the animal's return lane (or the animal on the worker's lane).
+    const bool flight=(route.animalAttackSweep&&other.coordinatedWorker&&s.coordinatedFlights.count(other.actor))||
+                      (route.coordinatedWorker&&other.animalRouteBinding&&s.coordinatedFlights.count(route.actor));
+    if(s.executionEnabled&&(animals||workers||flight)&&other.hasExecution&&!other.executionPose[6]&&
        // An executing route is certified by the current world, including
        // checked mutations since admission. The original stamp can predate
        // a footprint removal and would also count this moving peer as fixed.

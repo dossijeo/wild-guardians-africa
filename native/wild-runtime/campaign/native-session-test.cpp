@@ -714,6 +714,8 @@ static void repairAlarm(Json scene,const Json &order) {
         double ended=0;
         for (int i=alarm;i<610;++i) {
             const auto view=step(i);
+            if (i==alarm && (view.at("raid")!=true || std::abs(view.at("elapsed").get<double>()-.25*alarm)>1e-8))
+                throw std::runtime_error("Repair postponed alarm: "+stage);
             if (view.at("money")!=funds) throw std::runtime_error("Charged interrupted repair: "+stage);
             if (view.at("raid")==true) attacked=true;
             else if (attacked) {
@@ -818,7 +820,7 @@ static void repairCenter(Json scene,const Json &order) {
 
 // Force only the planned alarm and, in the delivery case, a paused checkpoint.
 // Use real work, cargo, attack, retreat and re-admission paths.
-static void dayAlarm(const Json &scene,const Json &order,double alarm,bool afterSale=false) {
+static void dayAlarm(const Json &scene,const Json &order,double alarm,bool afterSale=false,bool ruin=false) {
     std::unique_ptr<NativeSession> engine;
     auto send=[&](const Json &input) {
         const auto bytes=engine->submit(input.dump());
@@ -835,13 +837,27 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
     auto state=Json::parse(send({{"action","save"}}).at("save").get<std::string>());
     engine.reset();
     state["dayPlan"]={{"at",alarm},{"done",false},{"group",Json::array({"warthog"})}};
+    if (ruin) {
+        state.at("structures").front()["hp"]=127;
+        state["ledger"]["balance"]["n"]="1200";
+    }
     start(state);
     auto saved=[&] { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); };
     auto balance=[](const Json &ledger) { return std::stoll(ledger.at("balance").at("n").get<std::string>()); };
     const auto &original=state.at("ledger");
     double at=0,birth=0,ended=0,gap=1000;
     int delivered=0;
-    bool ran=false;
+    bool ran=false,moved=false,occupiedRuin=false;
+    Json drop,initialBeast,carrier;
+    std::map<std::string,double> fromGate;
+    std::set<std::string> fled;
+    double wrongWay=0,beastGap=1000;
+    double radius=0;
+    for (const auto &animal:raids::recipe::animals)
+        if (std::string(animal.id)=="warthog") radius=animal.body;
+    if (!radius) throw std::runtime_error("Missing test species");
+    const auto &village=state.at("villages").front();
+    const auto &gate=village.contains("entry") && !village.at("entry").is_null()?village.at("entry"):village;
     std::set<std::string> seen,returned;
     for (int tick=0;tick<1210;++tick) {
         const auto frame=send({{"action","advance"},{"seconds",.25},{"requestId",tick+1}});
@@ -871,16 +887,80 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
             engine.reset();
             start(checkpoint);
         }
+        if (alarm==178.5 && std::abs(at-178.25)<1e-8) {
+            const auto prior=saved();
+            for (const auto &w:prior.at("workers"))
+                if (w.at("status")=="carrying") carrier=w;
+        }
         if (frame.at("raid")==true) {
-            if (birth==0) birth=at;
-            if (actors.size()!=1 || !actors.front().is_object() || ended) throw std::runtime_error("Lost raid membership");
+            if (alarm==178.5) {
+                const auto &loose=frame.at("placed").at("crates");
+                if (loose.size()!=1 || carrier.is_null() || loose[0].at("id")!=carrier.at("crateId"))
+                    throw std::runtime_error("Missing loose crate at alarm");
+                if (birth==0) {
+                    drop=loose[0];
+                    bool located=false;
+                    for (const auto &actor:actors) if (actor.is_array() && actor[0]==carrier.at("id"))
+                        located=actor[3]==drop.at("x") && actor[4]==drop.at("z");
+                    if (!located) throw std::runtime_error("Dropped cargo displaced from carrier");
+                } else if (drop!=loose[0]) throw std::runtime_error("Cargo moved during attack");
+            }
+            if (ruin && frame.at("placed").at("structures").front().at("status")!="intact") {
+                if (!actors.empty() && actors.front().is_array()) occupiedRuin=true;
+                if (actors.empty() || !actors.back().is_object()) continue;
+            }
+            if (actors.empty() || !actors.back().is_object() || ended) throw std::runtime_error("Lost raid membership");
+            const auto &beast=actors.back();
+            if (birth==0) {
+                birth=at;
+                if (std::abs(at-alarm)>1e-8 || actors.size()!=5) throw std::runtime_error("Workers postponed attack");
+                initialBeast=beast;
+            } else if (actors.size()>1 && (beast.at("x")!=initialBeast.at("x") || beast.at("z")!=initialBeast.at("z"))) moved=true;
+            if (at>birth && !moved && at>birth+.5) throw std::runtime_error("Raid stalled behind workers");
+            for (size_t i=0;i+1<actors.size();++i) {
+                const auto &worker=actors[i];
+                if (!worker.is_array() || (worker[2]!="run" && worker[2]!="idle"))
+                    throw std::runtime_error("Worker still on duty: "+worker.dump());
+                if (worker[2]=="run" && at>birth) ran=true;
+                const double distance=std::hypot(worker[3].get<double>()-gate.at("x").get<double>(),
+                                                 worker[4].get<double>()-gate.at("z").get<double>());
+                auto [origin,entered]=fromGate.emplace(worker[0].get<std::string>(),distance);
+                if (!entered && at-birth<=.5 && worker[2]=="run" && std::abs(distance-origin->second)>.01)
+                    fled.insert(worker[0].get<std::string>());
+                if (!entered && at-birth<=1.5) wrongWay=std::max(wrongWay,distance-origin->second);
+                beastGap=std::min(beastGap,std::hypot(worker[3].get<double>()-beast.at("x").get<double>(),
+                                             worker[4].get<double>()-beast.at("z").get<double>())-
+                                  radius-workforce::model::workerRadius);
+                for (size_t j=0;j<i;++j)
+                    gap=std::min(gap,std::hypot(worker[3].get<double>()-actors[j][3].get<double>(),
+                                               worker[4].get<double>()-actors[j][4].get<double>()));
+            }
+            if (!afterSale && delivered) throw std::runtime_error("Paid during evacuation");
             continue;
         }
-        if (birth && !ended) ended=at;
+        if (birth && !ended) {
+            ended=at;
+            if (ruin) {
+                if (!occupiedRuin || frame.at("center")!=false || delivered || drop.is_null() ||
+                    frame.at("placed").at("crates")!=Json::array({drop}))
+                    throw std::runtime_error("Lost flight or cargo during collapse");
+                const auto checkpoint=saved();
+                engine.reset();
+                const auto reloaded=start(checkpoint);
+                if (reloaded.at("placed").at("crates")!=Json::array({drop}))
+                    throw std::runtime_error("Lost crate on reopen");
+                for (int i=0;i<200 && spatial_body_count();++i)
+                    send({{"action","advance"},{"seconds",.25}});
+                if (spatial_body_count() || saved().at("ledger")!=original)
+                    throw std::runtime_error("Crew did not reach shelter after collapse");
+                std::cout << "Center fell during evacuation, original crate retained on reopen\n";
+                return;
+            }
+        }
         for (size_t i=0;i<actors.size();++i) {
             const auto &a=actors[i];
             (ended?returned:seen).insert(a[0].get<std::string>());
-            if (at>alarm && !birth && a[2]=="run") ran=true;
+
             for (size_t j=0;j<i;++j) {
                 const auto &b=actors[j];
                 gap=std::min(gap,std::hypot(a[3].get<double>()-b[3].get<double>(),a[4].get<double>()-b[4].get<double>()));
@@ -908,13 +988,24 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
             balance(ledger)!=balance(original)+income) throw std::runtime_error("Incorrect shelter income");
         ++paid;
     }
+    if (!drop.is_null()) {
+        int count=0;
+        for (const auto &event:final.at("events")) if (event.at("type")=="CrateDropped") {
+            if (std::abs(event.at("simulationTime").get<double>()-alarm)>1e-8 || event.at("targetId")!=drop.at("id") ||
+                event.at("presentation").at("x")!=drop.at("x") || event.at("presentation").at("z")!=drop.at("z"))
+                throw std::runtime_error("Stale crate event");
+            ++count;
+        }
+        if (count!=1 || !entries.contains("deliver:"+drop.at("id").get<std::string>()))
+            throw std::runtime_error("Original crate not recovered exactly once");
+    }
     if (paid!=1 || entries.size()!=original.at("entries").size()+1) throw std::runtime_error("Unexpected sale count");
-    if (!ran || birth<alarm || birth>=300 || ended<=birth || seen!=returned || seen.size()!=4 || gap<.55999 || delivered!=1)
+    if (!ran || !moved || (alarm==178.5 && (wrongWay<.75 || fled.size()!=4)) || std::abs(birth-alarm)>1e-8 || birth>=300 || ended<=birth || seen!=returned || seen.size()!=4 || gap<.55999 || beastGap<-.00001 || delivered!=1)
         throw std::runtime_error("Incomplete refuge at "+std::to_string(alarm)+" entry="+std::to_string(birth)+
             " exit="+std::to_string(ended)+" roster="+std::to_string(returned.size())+" gap="+std::to_string(gap)+
-            " paid="+std::to_string(delivered));
+            " fled="+std::to_string(fled.size())+" detour="+std::to_string(wrongWay)+" paid="+std::to_string(delivered));
     std::cout << "Day alert " << alarm << " entry=" << birth << " retired=" << ended << " gap=" << gap
-              << " workers=" << returned.size() << " delivered=" << delivered << '\n';
+              << " workers=" << returned.size() << " contactMargin=" << beastGap << " fled=" << fled.size() << " wrongWay=" << wrongWay << " delivered=" << delivered << '\n';
 }
 
 // Reuse a resolved center from the campaign reference. No preauthored
@@ -1005,6 +1096,14 @@ static void mixedWave(Json scene) {
     throw std::runtime_error("Unfinished second wave");
 }
 int main(int argc,char **argv) try {
+    if (argc==3 && std::string(argv[2])=="--alarm") {
+        std::ifstream input(argv[1]);
+        const auto row=Json::parse(input).at(0);
+        for (double at:{178.5,55.,290.}) dayAlarm(row.at("snapshot"),row.at("command"),at,at==290.);
+        repairAlarm(row.at("snapshot"),row.at("command"));
+        dayAlarm(row.at("snapshot"),row.at("command"),178.5,false,true);
+        return 0;
+    }
     test::occupiedBoundary(Json::parse(worldSites[0][0]));
     test::collapse(Json::parse(worldSites[0][0]),false,false);
     test::collapse(Json::parse(worldSites[0][0]),true,true);
@@ -1120,6 +1219,7 @@ int main(int argc,char **argv) try {
         ending(cases.front().at("snapshot"));
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
+        dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
         mixedWave(cases.front().at("snapshot"));
         if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
         recoverCrate(cases.front().at("snapshot"));

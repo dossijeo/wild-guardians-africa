@@ -196,6 +196,7 @@ export function actorStream(
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
       const state = {actors, emotions, village, exchange, rests, elapsed, impactOwners,
                      effects: defense?.effects, gesture};
+      if (placed?.crates?.length) state.crates = placed.crates.map(({id,profile,x,z})=>({id,profile,x,z}));
       if (pauses?.length) state.paused = true;
       if (reduced?.matches) state.reducedMotion = true;
       if (typeof center === 'boolean' && Number.isInteger(energy) && defense) {

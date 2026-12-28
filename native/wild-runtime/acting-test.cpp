@@ -2842,6 +2842,46 @@ static void strideTest(const ActorPackage &data, const ActorUpload &original, co
     }
     check(found, "Missing Walk_Skip");
 }
+static void groundCrate(const ActorPackage &asset, const ActorUpload &upload, const std::string &model) {
+    WorldActor box{};
+    box.model = model;
+    box.clip = "ground-crate";
+    box.x = -3; box.y = 1.5f; box.z = 9;
+    wild::actors::Sample sample{};
+    check(wild::actors::sample(asset, box, sample) && !sample.person && sample.fraction == 0,
+          "Loose crate has a moving pose");
+    const auto index = size_t(sample.clip - asset.clips.data());
+    const auto &palette = upload.matrices.slices.at(index);
+    unsigned parts = 0;
+    float low[3]{}, high[3]{};
+    for (size_t i = 0; i < asset.meshes.size(); ++i) {
+        const auto &mesh = asset.meshes[i];
+        wild::actors::Pose pose{};
+        wild::actors::Material material{};
+        if (!wild::actors::uniforms(asset, box, sample, mesh, pose, material)) continue;
+        check(!mesh.rigged && pose.offsets[2] == 1 && pose.offsets[0] == sample.clip->baseFloat4 &&
+              mesh.attachment.rfind("Prop_FruitCrate", 0) == 0, "Worker visible in loose crate");
+        float matrix[16];
+        const size_t offset = size_t(pose.offsets[3]) * sizeof matrix;
+        check(offset + sizeof matrix <= palette.length, "Crate palette outside clip");
+        std::memcpy(matrix, palette.data + offset, sizeof matrix);
+        for (size_t j = 0; j < mesh.vertices; ++j) {
+            float v[3];
+            std::memcpy(v, upload.vertices.slices.at(i).data + j * 60, sizeof v);
+            for (int k = 0; k < 3; ++k) {
+                float value = matrix[k+12] + pose.placement[k];
+                for (int axis = 0; axis < 3; ++axis) value += matrix[4*axis+k]*v[axis];
+                if ((!parts && !j) || low[k] > value) low[k] = value;
+                if ((!parts && !j) || high[k] < value) high[k] = value;
+            }
+        }
+        ++parts;
+    }
+    check(parts == 9 && std::abs(low[1]-box.y) < .0001f &&
+          std::abs((low[0]+high[0])*.5f-box.x) < .0001f &&
+          std::abs((low[2]+high[2])*.5f-box.z) < .0001f, "Loose crate misses confirmed position");
+}
+
 static void idleLoop(const fs::path &path) {
     ActorPackage data;
     ActorUpload source;
@@ -2879,6 +2919,7 @@ static void idleLoop(const fs::path &path) {
         actor.clip = "missing-worker-clip";
         check(!prepared.prepare(id,data,actor,nullptr,surface),"Invalid clip accepted");
     }
+    groundCrate(data, source, path.stem().string());
     if (path.stem() == "youngMale") earTest(data, source);
     std::vector<float> rest, closed;
     if (path.stem() == "olderMale" || path.stem() == "olderFemale")

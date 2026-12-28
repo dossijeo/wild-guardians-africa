@@ -15,6 +15,11 @@ enum class Reservation { ready, obstructed, unavailable, invalid };
 // A failed proposal does not issue a route or claim a task.
 bool proposeFarmWalk(std::uint64_t actor,double x,double z,double doorX,double doorZ,double radius);
 
+// Bend only the unreserved first leg. The caller must still acquire the
+// complete timetable, or retry with the ordinary path.
+bool bendWorkerReturn(std::uint64_t actor,double lateral);
+bool divertWorkerReturn(std::uint64_t actor,double lateral);
+
 bool proposeDelivery(std::uint64_t actor,double x,double z);
 
 // Bind a planned worker to its physical body using the selected biome's
@@ -49,4 +54,7 @@ struct WorkerPose {
 };
 bool workerPose(WorkerRoute route,WorkerPose &result);
 bool advanceWorkers(double at);
+// Tag a confirmed civilian body for concurrent wave execution, including
+// the stationary intervals between two certified runs to the village.
+void evacuateWorker(std::uint64_t actor,std::uint64_t body,double x,double z);
 } // namespace wild::spatial

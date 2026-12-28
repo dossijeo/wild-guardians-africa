@@ -73,6 +73,17 @@ test('campaign HUD projects energy and targets without duplicating effects or ca
   assert.equal(view.save,undefined);
   s.close();
 });
+test('a loose crate keeps only render data and disappears on pickup', () => {
+  const {s,calls} = fixture();
+  const box = {id:'crate-52', profile:'youngFemale', x:2.5, z:6};
+  s.publish({...state(1,1), placed:{crates:[{...box, value:14, centerId:'structure-3'}]}});
+  s.present();
+  assert.deepEqual(calls[0].state.crates,[box]);
+  s.publish({...state(1,2), placed:{plants:[]}});
+  s.present();
+  assert.equal(calls[1].state.crates,undefined);
+  s.close();
+});
 test('only the current confirmed effects accompany the actor view', () => {
   const {s,calls} = fixture();
   const first = state(1,1), next = state(1,2), effects = [['shield',3,4,2,0,20]];

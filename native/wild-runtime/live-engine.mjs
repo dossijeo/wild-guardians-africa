@@ -7,6 +7,7 @@ import {loadAuthoredCenterTemplates} from 'game/src/simulation/authored-center-t
 import {prepareWorkerCheckpoint} from 'game/src/persistence/prepare-worker-checkpoint.js';
 import {RECOVERY_EXIT_SECONDS} from 'game/src/simulation/worker-recovery.js';
 import workforce from 'game/public/content/worker-actions.json';
+import {activeCrates} from 'game/src/simulation/active-crates.js';
 import {BALANCE as balance} from 'game/src/simulation/balance.js';
 import villages from 'game/public/content/villages.json';
 import {defenseView,defenseCommand,defenseCues} from './defense.mjs';
@@ -202,6 +203,8 @@ function view(note='',extra={}){
  const placed={structures:s.structures.map(({x,z,yaw,kind,status,culture,material,hp,maxHp,gate,baseScaleX})=>
   ({x,z,yaw,kind,status,culture,material,hp,maxHp,gate,baseScaleX})),
   plants:s.plants.filter(p=>p.alive).map(({x,z,species,growth,alive})=>({x,z,species,growth,alive}))};
+ for(const {id,profile,x,z,carrierId} of activeCrates(s.crates))
+  if(!carrierId)(placed.crates??=[]).push({id,profile,x,z});
  return {day:s.day,nights:s.completedNights,time:s.time,elapsed:s.elapsed,money:Number(n)/Number(d),
   center:!!center,hiring:s.pauses.includes('hiring'),extra:!!center&&s.hiringPaidDay===s.day&&!s.raid&&s.time<300,
   wages:[balance.workers.young_wage,balance.workers.older_wage],

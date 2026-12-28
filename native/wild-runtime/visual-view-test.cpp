@@ -216,6 +216,34 @@ int main() {
                 j.erase("exchange");
             }
         }
+        {
+            Campaign game;
+            WorldFrame frame;
+            WorldControls controls;
+            LiveWorld world;
+            VisualPublication pub;
+            check(pub.begin(1), "begin loose crate");
+            auto loose = snapshot(1);
+            loose["actors"] = J::array();
+            loose["placed"]["crates"] = J::array({{{"id","crate-52"},{"profile","youngFemale"},
+                                                    {"x",-3},{"z",9}}});
+            for (int i : {1,2}) {
+                check(pub.publish(1,i,loose.dump()) &&
+                      world.projectPublished(game,frame,controls,pub,pub.read(1),1), "publish loose crate");
+                world.interpolatePublished(frame,1);
+                const auto &actors = world.actors();
+                check(actors.size()==1 && actors[0].id=="crate-52" && actors[0].model=="youngFemale" &&
+                      actors[0].clip=="ground-crate" && actors[0].x==-3 && actors[0].y==2.025f &&
+                      actors[0].z==9, "loose crate changed on repeated publication");
+            }
+            auto pickup = snapshot(1);
+            pickup["elapsed"] = .1;
+            pickup["actors"][0][2] = "carry";
+            check(pub.publish(1,3,pickup.dump()) &&
+                  world.projectPublished(game,frame,controls,pub,pub.read(1),1), "publish pickup");
+            world.interpolatePublished(frame,1);
+            check(world.actors().size()==1 && world.actors()[0].clip=="carry", "duplicate crate on pickup");
+        }
         Campaign game;
         WorldFrame frame;
         frame.items.emplace_back().mesh = "unit:village";

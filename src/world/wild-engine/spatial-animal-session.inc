@@ -80,7 +80,9 @@ AnimalPose animalPose(uint64_t actor) {
 
 void advanceAnimals(double at,std::uint64_t ruinedCenter) {
     auto &s=state();
-    const bool wave=ruinedCenter && !s.liveAnimalWaveBodies.empty();
+    // The last animal can exit before the center finishes falling. Any
+    // civilians still running need the same occupied-world transition.
+    const bool wave=ruinedCenter && (!s.liveAnimalWaveBodies.empty() || !s.coordinatedFlights.empty());
     // The last substep is reserved against the still-live routes. Remove
     // the footprint at the committed pose, before publishing that clock.
     if (wave) requireAnimalStep(spatial_remove_work_center(int(ruinedCenter),at,1),"Reserve center ruin");

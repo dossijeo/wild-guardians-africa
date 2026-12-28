@@ -1,7 +1,9 @@
 #pragma once
 #include "raid-calendar.h"
+#include <optional>
 #include "../../../src/world/wild-engine/spatial-animal-session.h"
 
+namespace wild::campaign::workforce { class WorkRoutes; class Arrivals; }
 namespace wild::campaign::raids {
 // Only committed animal bodies live here. The spatial owner retains positions
 // and reservations, just as for workers. Failed group admission rolls back.
@@ -12,12 +14,17 @@ class Wave {
     size_t first=0;
     bool moving=false;
   public:
+    struct Flight {
+        workforce::WorkRoutes &routes;
+        workforce::Arrivals &arrivals;
+    };
     Wave()=default;
     Wave(const Wave&)=delete;
     Wave &operator=(const Wave&)=delete;
     ~Wave();
     bool enter(Json &game,bool daytime,std::uint64_t &nextBody);
-    double advance(Json &game,double seconds,std::uint64_t &nextBody);
+    double advance(Json &game,double seconds,std::uint64_t &nextBody,
+                   std::optional<Flight> flight=std::nullopt);
     void project(const Json &game,Json &actors) const;
 };
 } // namespace wild::campaign::raids

@@ -7,6 +7,28 @@
 // Accepted campaign poses, before surface placement or a physical owner.
 // Transport, publication lifetimes and error reporting stay with the host.
 namespace wild::render {
+// A dropped crate uses the carrier's existing rigid meshes. Publish it
+// after village acting so that it cannot be mistaken for another worker.
+template<class Height>
+bool groundCrates(const nlohmann::json &state, std::vector<WorldActor> &out, Height heightAt) {
+    const auto crates = state.find("crates");
+    if (crates == state.end()) return true;
+    if (!crates->is_array() || out.size() > 10000 || crates->size() > 10000 - out.size()) return false;
+    for (const auto &row : *crates) {
+        WorldActor box{};
+        box.id = row.at("id");
+        box.model = row.value("profile", "youngMale");
+        const int model = actors::actorIndex(box.model);
+        if (box.id.rfind("crate-", 0) != 0 || model < 0 || model >= 4) return false;
+        box.clip = "ground-crate";
+        box.x = row.at("x");
+        box.z = row.at("z");
+        if (!std::isfinite(box.x) || !std::isfinite(box.z)) return false;
+        box.y = heightAt(box.x, box.z) + .025f;
+        if (std::isfinite(box.y)) out.push_back(std::move(box));
+    }
+    return true;
+}
 inline bool actorRow(const nlohmann::json &row, WorldActor &a) {
     if (!row.is_array() || row.size() < 7) return false;
     if (!row[0].is_string() || !row[1].is_string() || !row[2].is_string())

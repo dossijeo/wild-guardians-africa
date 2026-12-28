@@ -1049,7 +1049,9 @@ async function night() {
       await hud.settlePlacement();
       hud.frameSubject(true);
       const daylight={...state,time:120};
-      const off=await check({...daylight,actors:[]},1280,720);
+      const empty = {...daylight, actors:[]};
+      if (daylight.placed?.crates) empty.placed = {...daylight.placed, crates:[]};
+      const off=await check(empty,1280,720);
       if(hud.actorDraws()!==0)throw Error('Retained actors after withdrawal');
       const on=await check(daylight,1280,720);
       const meshes=hud.actorDraws();
@@ -1384,6 +1386,19 @@ async function night() {
     const cue = [['repair', idle[3], idle[4], .22, .75]];
     await subject({...quiet, village:cue}, 'village-repair');
     if (hud.defenseVertices() <= beforeCue) throw Error('Village effect missing in the world pass');
+    // A loose crate must request its own WGA even with no visible worker.
+    // Keep an unrelated profile on the ground, then restore the hired worker.
+    const box = {id:'crate-52', profile:farmer[1]==='youngMale'?'olderFemale':'youngMale',
+                 x:farmer[3], z:farmer[4]};
+    const loose = await subject({...quiet,actors:[],placed:{...quiet.placed,crates:[box]}}, 'loose-crate');
+    if (loose.meshes !== 9) throw Error('Expected only the nine rigid pieces of the loose crate');
+    // The village entrance can have a raised platform. Inspect a second
+    // dismount on open soil using a harvested plot from the same world.
+    const plot = daytime.placed.plants.find(p => p.alive);
+    const fieldBox = {...box,x:plot.x,z:plot.z};
+    const harvest = {...daytime.placed,plants:daytime.placed.plants.filter(p => p!==plot),crates:[fieldBox]};
+    const dropped = await subject({...quiet,actors:[],placed:harvest}, 'field-crate');
+    if (dropped.meshes!==9) throw Error('Missing ground crate after harvest');
     const ready = await preview('idle', 0, 'tool-ready');
     const dig = await preview('Dig', 0, 'tool-dig');
     const swing = await preview('Dig', 1.15, 'tool-swing');
@@ -1460,7 +1475,7 @@ async function night() {
       placement,
       live: {before, dawn, cropsOff, hidden, full, tags, late},
       impact,
-      actors: {beast, reloaded, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
+      actors: {beast, reloaded, workerView, crateDraws:loose.meshes, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],
@@ -1505,7 +1520,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'loose-crate', 'field-crate', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

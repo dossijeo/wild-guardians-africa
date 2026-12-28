@@ -146,6 +146,11 @@ inline Json workdayView(const Json &game, Json actors) {
         append("structures",s,{"x","z","yaw","kind","status","culture","material","hp","maxHp","gate","baseScaleX"});
     for (const auto &p : game.at("plants")) if (p.at("alive").get<bool>())
         append("plants",p,{"x","z","species","growth","alive"});
+    for (const auto &crate : game.at("crates")) {
+        if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;
+        if (!placed.contains("crates")) placed["crates"]=Json::array();
+        append("crates",crate,{"id","profile","x","z"});
+    }
     const auto energy = workforce::present(game,"awakenings") ? game.at("awakenings").value("progress",0.) : 0.;
     return {{"day",game.at("day")},{"nights",game.at("completedNights")},{"time",game.at("time")},
         {"elapsed",game.at("elapsed")},{"money",workforce::coins(game.at("ledger"))},{"center",rules.center},

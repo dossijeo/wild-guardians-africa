@@ -55,6 +55,16 @@ bool WorkerPlan::commit(std::vector<Assignment>& assigned){
     if(r[2]==1)assigned.push_back({uint64_t(r[0]),uint64_t(r[1])});
   return nav_intent_commit()==int(assigned.size());
 }
+void evacuateWorker(uint64_t actor,uint64_t body,double x,double z){
+  auto& s=state();
+  SpatialBodyView origin;
+  if(!spatialReadBody(body,origin)||origin.kind!=0||origin.flags!=1||origin.x!=x||origin.z!=z||
+     s.activeIntents.count(actor)||s.reservedBodies.count(body)||s.suspendedBodies.count(body))
+    throw std::logic_error("Unconfirmed evacuation origin");
+  for(const auto& [other,id]:s.coordinatedFlights)
+    if((other==actor)!=(id==body))throw std::logic_error("Conflicting flight owner");
+  s.coordinatedFlights[actor]=body;
+}
 bool advanceWorkers(double at){
   // The last release automatically closes execution. The engine is the only
   // owner of this transition, including periods with no moving bodies.

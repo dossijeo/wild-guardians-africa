@@ -951,6 +951,7 @@ struct IntentState {
   std::map<uint64_t,std::shared_ptr<const NativeAnimalRouteRequest>> restoringRoutes;
   std::map<uint64_t,uint64_t> animalBirthBodies;
   std::map<uint64_t,uint64_t> liveAnimalWaveBodies;
+  std::map<uint64_t,uint64_t> coordinatedFlights;
   uint64_t animalBirthEvent=0,liveAnimalWaveEvent=0;
   struct WaveRetreatStop {
     uint64_t blocker,blockerBody,assignment;
@@ -1285,12 +1286,33 @@ void updateResidencyPinRevision(IntentState& s,const SpatialBodyView* before,con
 void recordTimingResult(IntentState& s,int result){
   s.timingRejection=result==1?0:result==0?1:result==-1?2:result==-2?3:4;
 }
+bool executionBindingCoherent(const IntentState&,uint64_t,uint32_t);
 // Each physical peer must be an executed Home at this cut, or its
 // replacement request for the same raid. Refuges have no body.
 static bool homeReturnCensus(const IntentState& s,uint64_t event,uint64_t animal=0,
     const std::map<uint64_t,uint64_t>* wave=nullptr){
  size_t count=0;
+ // C++ work routes use the same timed reservations as attacks. A worker
+ // waiting for a clear lane keeps its physical disc and no productive intent.
+ for(const auto& [id,body]:s.coordinatedFlights){
+  SpatialBodyView origin;
+  if(id==animal||(wave&&wave->count(id))||!spatialReadBody(body,origin)||origin.kind!=0||
+     origin.flags!=1||s.suspendedBodies.count(body))return false;
+  const auto current=s.activeIntents.find(id);
+  if(current==s.activeIntents.end()){
+   if(s.reservedBodies.count(body))return false;
+  }else{
+   const auto& home=current->second;
+   if(!home.home||home.animal||!s.workers.count(id)||home.slot>=s.routeSlots.size()||
+      !executionBindingCoherent(s,body,home.slot))return false;
+   const auto& route=s.routeSlots[home.slot];
+   if(!route.coordinatedWorker||!route.retireOnArrival||!route.hasExecution||
+      origin.x!=route.executionPose[0]||origin.z!=route.executionPose[1])return false;
+  }
+  ++count;
+ }
  for(const auto& [id,intent]:s.activeIntents){
+  if(s.coordinatedFlights.count(id))continue;
   if(animal==id||(wave&&wave->count(id)))continue;
   if(!intent.home||!s.workers.count(id))return false;
   const NativeHomeResourceRequest* source=nullptr;
@@ -1551,7 +1573,6 @@ void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=
   if(notify)emitIntentChange(s,intent);
   intent.task=0;intent.target=0;if(notify)s.invalidations++;
 }
-bool executionBindingCoherent(const IntentState&,uint64_t,uint32_t);
 static bool intactAttackCenter(const Target& target){
  return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
 }
@@ -2879,9 +2900,14 @@ static bool centerRuinGatesCurrent(IntentState& s,const PendingBarrierProposal::
 }
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
-  if(!count||count!=s.liveAnimalWaveBodies.size()||
-     count!=size_t(spatial_body_count()))return false;
+  if((!count&&s.coordinatedFlights.empty())||count!=s.liveAnimalWaveBodies.size()||
+     count+s.coordinatedFlights.size()!=size_t(spatial_body_count())||
+     !homeReturnCensus(s,s.liveAnimalWaveEvent,0,&s.liveAnimalWaveBodies))return false;
   size_t reserved=0,active=0;
+  for(const auto& [id,body]:s.coordinatedFlights){
+    active+=s.activeIntents.count(id);
+    reserved+=s.reservedBodies.count(body);
+  }
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
@@ -2935,7 +2961,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
 }
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c,bool keepPalisadeApproach=false,bool keepNeighborStrike=false){
   if(s.gateMotionProposal.pending||s.clockPaused||!s.causalClock)return false;
-  if(!c.wave.empty()){
+  if(c.waveCenter){
     // A restored wave can finish its strikes before any Retreat has started
     // route execution. The exact census already proves each body is held.
     const bool stationary=std::all_of(c.wave.begin(),c.wave.end(),[](const auto& member){
@@ -3039,7 +3065,7 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
     if(binding?bool(pending)||(intent.retreat&&binding->actual.header[11]<=s.effectiveTime):!pending)return -2;
     c.wave.push_back({actor,body,intent.slot,intent.generation,binding,pending,nullptr});
   }
-  if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
+  if(!centerRuinSourceCurrent(s,c))return -2;
   const int ok=spatialIntentStageWorld(input,&shape,1,true);
   if(ok==1)s.barrierProposal.centerCollapse=std::move(c);
   return ok;
@@ -3206,7 +3232,11 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   const auto checkAdvance=[&](const RouteSlot& route){
     return verifyRuinRouteAdvance(s,route,p.at,end,moved,pinChanges);
   };
-  if(!c.wave.empty()){
+  if(c.waveCenter){
+    for(const auto& [id,body]:s.coordinatedFlights){
+      const auto flight=s.reservedBodies.find(body);
+      if(flight!=s.reservedBodies.end()&&!checkAdvance(s.routeSlots[flight->second]))return -2;
+    }
     for(const auto& member:c.wave){
       if(member.pending||member.strike||member.finishedStrike||member.waiting)continue;
       if(!checkAdvance(s.routeSlots[member.slot]))return -2;
@@ -3774,6 +3804,8 @@ bool spatialIntentBodyCanChange(uint64_t id,const SpatialBodyView& proposed){
 }
 void spatialIntentBodyRemoving(uint64_t id){
   auto& s=state();SpatialBodyView previous;
+  for(auto it=s.coordinatedFlights.begin();it!=s.coordinatedFlights.end();)
+    if(it->second==id)it=s.coordinatedFlights.erase(it);else ++it;
   const auto wave=std::find_if(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
     [id](const auto& owner){return owner.second==id;});
   if(wave!=s.liveAnimalWaveBodies.end())s.liveAnimalWaveBodies.erase(wave);
@@ -3798,6 +3830,7 @@ void spatialIntentBodyRemoving(uint64_t id){
 }
 void spatialIntentBodiesResetting(){
   auto& s=state();
+  s.coordinatedFlights.clear();
   s.liveAnimalWaveBodies.clear();
   s.liveAnimalWaveEvent=0;
   s.animalWaveWaits.clear();
@@ -3873,6 +3906,7 @@ void nav_intent_reset(){
   s.clockSequence=s.clockIntentSequence=0;s.clockProofSequence=UINT64_MAX;s.clockResult.fill(0);
   s.coldAnimalBodies.clear();s.restoringRoutes.clear();s.coldAnimalBodyInput.fill(0);
   s.animalBirthBodies.clear();s.animalBirthEvent=0;
+  s.coordinatedFlights.clear();
   s.liveAnimalWaveBodies.clear();s.liveAnimalWaveEvent=0;
   s.animalWaveWaits.clear();s.waveApproachCuts.clear();s.animalWaveWaitResult.fill(0);
   s.stoppedReservationBodies.clear();s.stoppedGateRouteActors.clear();s.removingBodies.clear();
@@ -5962,6 +5996,63 @@ extern "C++" bool wild::spatial::proposeFarmWalk(uint64_t actor,double x,double 
   worker->second.eligible=false;s.entityRevision++;return true;
 }
 
+extern "C++" bool wild::spatial::bendWorkerReturn(uint64_t actor,double lateral){
+  auto& s=state();
+  const auto current=s.activeIntents.find(actor);
+  if(current==s.activeIntents.end()||!current->second.home||!s.coordinatedFlights.count(actor)||
+     current->second.slot>=s.routeSlots.size()||!std::isfinite(lateral)||std::abs(lateral)>2.5)return false;
+  auto& route=s.routeSlots[current->second.slot];
+  auto& path=route.points;
+  if(route.reserved||!route.active||path.empty()||path.size()>8176)return false;
+  const double x=route.originX,z=route.originZ;
+  const double dx=path[path.size()-2]-x,dz=path.back()-z,len=std::hypot(dx,dz);
+  if(len<3.)return false;
+  // A short wrong turn, then a hook back onto the original corridor.
+  // Never replace a corner, or bend the path through a static obstacle.
+  std::array<float,16> arc{};
+  float px=float(x),pz=float(z);
+  size_t n=0;
+  for(const auto& [forward,side]:std::array<std::pair<double,double>,8>{{
+      {-1.25,.1},{-1.65,.55},{-1.05,.94},{-.1,1.},{.6,.65},{.85,.22},{.55,-.15},{.1,-.12}}}){
+    const float nx=float(x+(forward*dx-side*lateral*dz)/len);
+    const float nz=float(z+(forward*dz+side*lateral*dx)/len);
+    if(!spatial_world_segment_clear(px,pz,nx,nz))return false;
+    arc[n++]=px=nx;
+    arc[n++]=pz=nz;
+  }
+  if(!spatial_world_segment_clear(px,pz,path[0],path[1]))return false;
+  path.insert(path.begin(),arc.begin(),arc.end());
+  return true;
+}
+
+// A blocked first lane need not make someone stand in the field. Try the
+// opposite side of the obstruction. Both halves must be navigable and
+// the complete path is still subject to the normal timed reservation.
+extern "C++" bool wild::spatial::divertWorkerReturn(uint64_t actor,double lateral){
+  auto& s=state();
+  const auto current=s.activeIntents.find(actor);
+  if(current==s.activeIntents.end()||!current->second.home||!s.coordinatedFlights.count(actor)||
+     current->second.slot>=s.routeSlots.size()||!std::isfinite(lateral)||std::abs(lateral)>9.)return false;
+  auto& route=s.routeSlots[current->second.slot];
+  auto& path=route.points;
+  if(route.reserved||!route.active||path.empty())return false;
+  const double x=route.originX,z=route.originZ;
+  const double dx=path[path.size()-2]-x,dz=path.back()-z,len=std::hypot(dx,dz);
+  if(len<9.)return false;
+  const float viaX=float(x+(5.*dx-lateral*dz)/len),viaZ=float(z+(5.*dz+lateral*dx)/len);
+  const int first=spatial_world_route_cached(float(x),float(z),viaX,viaZ);
+  if(first<=0||first>=4096)return false;
+  auto points=spatial_world_route_ptr();
+  std::vector<float> alternate(points,points+first*2);
+  const int last=spatial_world_route_cached(alternate[alternate.size()-2],alternate.back(),path[path.size()-2],path.back());
+  if(last<=0||last>4096-first)return false;
+  points=spatial_world_route_ptr();
+  alternate.insert(alternate.end(),points,points+last*2);
+  if(alternate[alternate.size()-2]!=path[path.size()-2]||alternate.back()!=path.back())return false;
+  path.swap(alternate);
+  return true;
+}
+
 extern "C++" bool wild::spatial::proposeDelivery(uint64_t actor,double x,double z){
   auto& s=state();const auto worker=s.workers.find(actor);
   if(worker==s.workers.end()||worker->second.eligible||s.activeIntents.count(actor)||s.proposalOpen)return false;
@@ -7391,8 +7482,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   // own terrain, swept clearance and target lease before the batch commits.
   if(!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
      s.worldMutationPreview||!waveDefensesCurrent(s)||!s.finishedAnimalStrikes.empty()||
-     !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
-     count>spatial_body_count())return -2;
+     !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.suspendedBodies.empty()||
+     s.reservedBodies.size()>s.coordinatedFlights.size()||count>spatial_body_count())return -2;
   std::map<uint64_t,uint64_t> owners;
   std::set<uint64_t> bodies;
   for(int i=0;i<count;i++){

@@ -515,8 +515,9 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return request&&request->body==uint64_t(conflict[1])&&!request->attackCenter&&
     !request->shieldPolygon&&animalRouteRequestCurrent(s,other);
  });
- if(waveBody?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
-    [&](const auto& owner){return owner.second==uint64_t(conflict[1]);}):peer==s.activeIntents.end())return false;
+ const auto blocks=[&](const auto& owner){return owner.second==uint64_t(conflict[1]);};
+ if(waveBody?(!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),blocks)&&
+              !std::any_of(s.coordinatedFlights.begin(),s.coordinatedFlights.end(),blocks)):peer==s.activeIntents.end())return false;
  const int previous=lazy_selected_context();
  if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  const auto& original=draft.route.points;
