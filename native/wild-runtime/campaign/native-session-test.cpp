@@ -2,6 +2,7 @@
 #include "../simulation-time.h"
 #include "shield-test.h"
 #include "blessing-test.h"
+#include "encounter-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
 #include "collapse-test.h"
@@ -412,7 +413,7 @@ static void ending(Json scene) {
 }
 
 // Exercise the normal opening, fractional entry receipt, attacks and dawn.
-static Json firstNight(const std::string &scene,const Json &options) {
+static Json firstNight(const std::string &scene,const Json &options,const std::filesystem::path &dir={}) {
     NativeSession engine("engine",".");
     std::map<std::string,int> facts,sounds;
     int publication=0;
@@ -463,9 +464,9 @@ static Json firstNight(const std::string &scene,const Json &options) {
             view.at("defense").at("beasts").size()!=1 || spatial_body_count()!=1)
             throw std::runtime_error("Invalid night clock");
         std::cout << "First physical entry at " << now << " final receipt=" << consumed << '\n';
-        const auto refused=send({{"action","save"}});
-        if (refused.at("note")!="save-unavailable" || refused.contains("save") ||
-            refused.at("actors")!=view.at("actors") || refused.at("elapsed")!=view.at("elapsed"))
+        const auto frozen=send({{"action","save"}});
+        if (frozen.at("note")!="" || !nativeSlot(Json::parse(frozen.at("save").get<std::string>())) ||
+            frozen.at("actors")!=view.at("actors") || frozen.at("elapsed")!=view.at("elapsed"))
             throw std::runtime_error("Combat save must leave the active wave intact");
         const auto id=view.at("actors")[0].at("id");
         double last=now,x=view.at("actors")[0].at("x"),z=view.at("actors")[0].at("z"),phase=0;
@@ -556,6 +557,10 @@ static Json firstNight(const std::string &scene,const Json &options) {
             if (a.at("status")=="attacking") {
                 const double remaining=a.at("attackRemaining"),duration=a.at("attackDuration");
                 if (!due) {
+                    if (!dir.empty() && attacks.empty()) {
+                        const auto strike=send({{"action","save"}});
+                        exportSave(dir,"night-strike",Json::parse(strike.at("save").get<std::string>()));
+                    }
                     attack=a.at("attackId");
                     if (!attacks.insert(attack).second) throw std::runtime_error("Reused attack");
                     due=at+remaining;
@@ -1310,7 +1315,7 @@ int main(int argc,char **argv) try {
         const std::string scene=worldSites[0][0];
         const Json options{{"enabled",true},{"language","es"},{"seen",Json::array()}};
         resumeWork(scene,options,dir);
-        const auto charges=test::chargeAtDawn<FarmReplay>(firstNight(scene,options));
+        const auto charges=test::chargeAtDawn<FarmReplay>(firstNight(scene,options,dir));
         exportSave(dir,"awakening-ready",charges.first);
         exportSave(dir,"awakening-spent",charges.second);
         return 0;
@@ -1319,6 +1324,7 @@ int main(int argc,char **argv) try {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
         restoredEncounter(row.at("snapshot"));
+        test::combatChecks<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::blessingControl<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
@@ -1445,6 +1451,7 @@ int main(int argc,char **argv) try {
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
+        test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));

@@ -8,6 +8,7 @@
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
+#include "encounter.h"
 #include "tutorial.h"
 #include "placement.h"
 #include "../campaign-physics/frame-writer.h"
@@ -45,6 +46,7 @@ struct NativeSession::State {
     workforce::Arrivals arrivals;
     workforce::WorkRoutes routes;
     raids::Wave wave;
+    Encounter encounter;
     std::uint64_t nextBody = 1, sequence = 0;
 
     void start(const Json &input) {
@@ -53,8 +55,13 @@ struct NativeSession::State {
         if (snapshot.at("saveVersion") != 1 || snapshot.at("villages").empty() ||
             input.value("generateVillage",false) || snapshot.at("villages").front().at("buildings").empty())
             throw std::invalid_argument("Expected a resolved campaign site");
-        if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
-            throw std::invalid_argument("Combat restoration unavailable");
+        Json active;
+        if (workforce::present(snapshot,"raid")) {
+            active=std::move(snapshot);
+            snapshot=encounter.load(active);
+        }
+        if (snapshot.contains("wildEncounter") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
+            throw std::invalid_argument("Invalid native campaign checkpoint");
         workforce::power::checkCheckpoint(snapshot);
         shield::checkCheckpoint(snapshot);
         workforce::checkBlessings(snapshot);
@@ -76,6 +83,17 @@ struct NativeSession::State {
             for (const auto &w : snapshot.at("workers"))
                 if ((w.value("nativeRouteAdmission","")=="pending-farm-arrival-resources")==queued)
                     arrivals.restore(w,nextBody);
+        if (!active.is_null()) {
+            placement.prepareMotion(snapshot);
+            encounter.restore(snapshot,active,wave,nextBody,{routes,arrivals});
+            const auto &expected=active.at("wildEncounter").at("gesture");
+            if (!expected.is_null()) {
+                presentation::updateGesture(gesture,snapshot.at("events"),snapshot.at("elapsed"),spatial_surface_anywhere);
+                if (gesture!=expected) Encounter::reject();
+            }
+            active.erase("wildEncounter");
+            snapshot.swap(active);
+        }
         if (input.contains("tutorial")) tutorial.emplace().start(snapshot,input.at("tutorial"));
         game.swap(snapshot);
     }
@@ -122,7 +140,8 @@ struct NativeSession::State {
             if (!workforce::present(game,"raid")) {
                 routes.leaveShelter(game,arrivals,nextBody);
                 routes.changed();
-            }
+                encounter.close();
+            } else encounter.moved(used);
             return used;
         }
         if (!game.at("workers").empty()) placement.prepareMotion(game);
@@ -147,7 +166,9 @@ struct NativeSession::State {
                 else if (at<=now) {
                     placement.prepareMotion(game);
                     routes.seekShelter(game,arrivals);
+                    encounter.open(game);
                     if (wave.enter(game,&plan==&day,nextBody)) return requested-left;
+                    encounter.close();
                     edge=now;
                     break;
                 } else edge=std::min(edge,at);
@@ -245,7 +266,7 @@ struct NativeSession::State {
                     ack["inputStopReason"]="raid-entry";
             }
         } else if (action == "save") {
-            if (workforce::present(game,"raid") || workforce::present(game,"result") ||
+            if (workforce::present(game,"result") ||
                 workforce::contains(game.at("pauses"),"campaign-cinematic")) note="save-unavailable";
             else {
                 Json copy=game;
@@ -260,6 +281,7 @@ struct NativeSession::State {
                     if (arrivals.pending(w.at("id"))) w["nativeRouteAdmission"]="pending-farm-arrival-resources";
                     else w.erase("nativeRouteAdmission");
                 }
+                if (workforce::present(game,"raid")) encounter.save(copy,gesture);
                 extra["save"]=copy.dump();
             }
         } else if (action=="wall") {
@@ -267,6 +289,9 @@ struct NativeSession::State {
             // action must not tear down the transport or lose an unsaved day.
             note="feature-unavailable";
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
+
+        if (note.empty() && (action=="attack" || action=="shield") && workforce::present(game,"raid"))
+            encounter.cast(input,identity+"-"+std::to_string(sequence+1));
 
         // Present the hiring prompt before the modal hides the guide. The
         // player's choice (not the end of narration) releases this pause.

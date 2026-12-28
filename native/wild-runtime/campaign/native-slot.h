@@ -14,8 +14,16 @@ inline bool nativeSlot(const nlohmann::json &game) {
         const auto it=game.find(key);
         return it!=game.end() && !it->is_null();
     };
-    if (!game.contains("saveVersion") || game.at("saveVersion")!=1 || present("result") || present("raid") ||
+    if (!game.contains("saveVersion") || game.at("saveVersion")!=1 || present("result") ||
         present("workerPhysicsCheckpoint") || game.contains("workerNativeAuthorityCheckpoint")) return false;
+    if (present("raid")!=game.contains("wildEncounter")) return false;
+    if (present("raid")) {
+        const auto &record=game.at("wildEncounter");
+        if (!game.contains("wildSession") || !record.is_object() || !record.contains("version") || record.at("version")!=1 ||
+            !record.contains("origin") || !record.at("origin").is_object() || record.at("origin").contains("wildEncounter") ||
+            !record.contains("steps") || !record.at("steps").is_array() ||
+            !record.contains("gesture") || !game.at("raid").is_object()) return false;
+    }
     const auto &villages=game.at("villages");
     if (villages.empty()) return false;
     for (const auto &v:villages) {
