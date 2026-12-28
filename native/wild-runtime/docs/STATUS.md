@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**273 · Una muestra de animación por actor.** La preparación común selecciona la pose y los datos de expresión que consumen ambos renderizadores. SDL_GPU reutiliza la misma muestra al dibujar las mallas opacas y translúcidas, incluido el retrato. El almacenamiento temporal ocupa 136 bytes por entrada en Windows de 64 bits. Se vacía al terminar cada dibujo de grupo y conserva la capacidad para el siguiente. WebGPU mantiene su caché de uniformes y copia las poses faciales antes de terminar el envío.
+
+Los cuatro perfiles de trabajador reproducen los mismos uniformes al separar materiales que al prepararlos juntos. En D3D12 se revisó el arranque con caja con intervalos de 40, 160 y 169 ms y la retirada del rinoceronte y el facóquero tras marcha y ataque. La corrección reparte el giro entre varios cuadros. Las pruebas sobre pendiente muestran menos giro brusco al inicio, aunque todavía se aprecia deslizamiento de algunos apoyos.
+
+Pasaron las 40 pruebas de Windows y 84 pruebas web. Las 36 imágenes de mundo coincidieron con la base y con el paquete WRS. En noche 8 a 5× y 720p, ninguno de los 599 intervalos superó los 50 ms. El p99 pasó de 38,11 a 39,57 ms en estas dos ejecuciones, insuficientes para atribuir un cambio de rendimiento. Edge con BC7 y RGBA llegó al día 9 y reabrió la partida. El paquete sin sondas completó el recorrido de juego y guardado.
+
 **272 · Altura del terreno, riego y guía.** Los dos renderizadores consultan las mismas cuadrículas de altura y la misma diagonal de cada celda. La animación y la selección requieren el sector propietario. Los efectos y las sombras de contacto pueden aprovechar el borde de un sector residente si aún falta el contiguo. Se conserva la precisión de Windows en ambos usos. La composición de efectos reserva espacio para la previsualización, los eventos confirmados y el marcador de la guía en ese orden.
 
 El riego reutiliza cuatro partículas de la primera salpicadura para que las gotas salgan de la regadera cuando se identifica al trabajador. El guía gira las muñecas al hablar. En las 28 vistas dirigidas de D3D12 se aprecia la caída del agua junto al brote, con parte del final oculta por las hojas.

@@ -99,31 +99,53 @@ struct ActorSurface {
 enum class MaterialPass { opaque, blended, all };
 inline constexpr MaterialPass materialOrder[]{MaterialPass::opaque, MaterialPass::blended};
 
-// Emit borrowed commands. SDL consumes them immediately, WebGPU keeps the
-// uniforms and copies facial data into its persistent upload slots.
+// Borrowed for one submission. Select the pose and facial inputs just once,
+// even when opaque and translucent meshes are encoded in separate passes.
+struct PreparedActor {
+    actors::Sample sample;
+    ActorSurface surface;
+    acting::CastExpression cast;
+    double lidScale = 1.;
+    unsigned model = 0;
+    bool live = false;
+
+    bool prepare(unsigned id, const ActorPackage &asset, const WorldActor &actor,
+                 const acting::WorkerPoses *poses, ActorSurface options) {
+        if (!actors::sample(asset, actor, sample, poses)) return false;
+        model = id;
+        live = livePose(actor);
+        surface = options;
+        if (!live) surface.offset = 0;
+        cast = surface.face && actor.castActing && !surface.portrait && !live &&
+               actor.model == "guardian" && actor.id == "summoned-guardian"
+                   ? acting::castExpression(actor.clip, actor.time) : acting::CastExpression{};
+        if (!surface.portrait && actor.id != "tutorial-guide") surface.speech = nullptr;
+        lidScale = surface.speech && !surface.portrait ? guideLidScale(actor.glance) : 1.;
+        return true;
+    }
+};
+
+// The facial pose is borrowed only during emit. Deferred uploads must copy it.
 template<class Emit>
-void actorMeshes(const ActorPackage &asset, const WorldActor &actor, const actors::Sample &sample,
-                 const ActorSurface &surface, MaterialPass pass, Emit emit) {
-    const bool live = livePose(actor);
-    const auto cast = surface.face && actor.castActing && !surface.portrait && !live &&
-                      actor.model == "guardian" && actor.id == "summoned-guardian"
-                          ? acting::castExpression(actor.clip, actor.time) : acting::CastExpression{};
-    const auto *speech = surface.portrait || actor.id == "tutorial-guide" ? surface.speech : nullptr;
-    const double lidScale = speech && !surface.portrait && actor.id == "tutorial-guide"
-                                ? guideLidScale(actor.glance) : 1.;
+void actorMeshes(const PreparedActor &prepared, MaterialPass pass, Emit emit) {
+    const auto &sample = prepared.sample;
+    const auto &asset = *sample.asset;
+    const auto &actor = *sample.actor;
+    const auto &surface = prepared.surface;
     for (size_t j = 0; j < asset.meshes.size(); ++j) {
         const auto &mesh = asset.meshes[j];
         const bool blended = asset.materials[mesh.material].alpha == 2;
         if (pass != MaterialPass::all && blended != (pass == MaterialPass::blended)) continue;
         ActorDraw draw{};
         draw.mesh = unsigned(j);
-        draw.live = live;
+        draw.model = prepared.model;
+        draw.live = prepared.live;
         draw.blended = blended;
         if (!actors::uniforms(asset, actor, sample, mesh, draw.pose, draw.material, surface.lashSkin,
                               surface.lashLids, surface.srgb, surface.portrait, surface.offset))
             continue;
-        if (surface.face && (cast || speech)) {
-            const auto pose = guardianFacialPose(*surface.face, mesh.name, cast, speech, lidScale);
+        if (surface.face && (prepared.cast || surface.speech)) {
+            const auto pose = guardianFacialPose(*surface.face, mesh.name, prepared.cast, surface.speech, prepared.lidScale);
             draw.face = &pose;
             emit(draw);
         } else {

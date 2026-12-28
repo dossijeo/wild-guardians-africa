@@ -369,18 +369,26 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
                     a.load.planted=std::min(1.f,start+std::max(0.f,p.step.age+span-.05f)/.20f);
                 a.step.age+=span;
             } else if (p.step.age>0) {
-                if (progress<=.052f)
+                if (p.step.phase<1.f && progress<=.052f)
                     a.step.target=a.time+1.5f*(.129f-progress-span);
                 a.step.planted=start;
                 a.step.age=0;
             }
-        } else if (start==0.f && still && span<=.125f) {
+        } else if (start==0.f && still && span<=.25f) {
             // At a closed gate the gait clock freezes. Traverse the same
             // path backwards from that exact subframe to the standing hold.
             a.step={Step::box,1.f,p.time,span,0};
-        } else if (start==1.f && !still && span<=.125f) {
+        } else if (start==1.f && !still && span<=.25f) {
             // Loaded strides advance at 1.5 clip seconds per second for all ages.
-            const float phase=a.time+1.5f*(.129f-span);
+            float phase=a.time+1.5f*(.129f-span);
+            if (span>.125f) {
+                // A missing publication may include standing time. Aim at the
+                // middle of the 129 to 170 ms handoff to the live gait.
+                if (p.clip!="carry") return;
+                const float advance=a.time-p.time+(a.time<p.time ? 2.875f : 0.f);
+                if (!(advance>=0 && advance<=1.5f*span+.0001f)) return;
+                phase=p.time+advance*std::min(1.f,.1495f/std::min(span,.17f));
+            }
             const float lift = pickup ? 0.f : p.step.from==Step::box ? p.step.phase : p.load.rise;
             a.step={Step::box,lift,phase,0,0};
         }

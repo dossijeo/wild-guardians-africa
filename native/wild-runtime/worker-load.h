@@ -242,10 +242,14 @@ struct CratePoses {
     // Three spans share exact endpoints. Resolve the lift subframe,
     // pass through one stride key, then recover the live gait subframe.
     Sample launchPose(float planted, float lift, float clock, float start, float target) const noexcept {
-        constexpr float bend = .052f, launch = .129f;
+        // Only a pickup needs the lift. With the box already at chest
+        // height use the whole approach to transfer weight to the stride.
+        constexpr float launch = .129f;
+        const float bend = start>=1.f ? 0.f : .052f;
         const float t = .17f*(1.f-planted);
         // Lift once. A blocked stride can run back to standing, but it
         // must never reverse the lift or take the crate back to the ground.
+        if (t==0.f && start>=1.f) return pair(rise, loaded, riseSteps, float(riseSteps));
         if (t < bend) {
             const float elapsed = std::max(t, .18f*(lift-start));
             const float u = start+(1-start)*std::min(1.f,elapsed/bend);
@@ -253,8 +257,15 @@ struct CratePoses {
         }
         const auto anchor = carryPhase(target);
         const unsigned frame = anchor.mix < .5f ? anchor.a : anchor.b;
-        if (t < launch)
-            return {rise + riseSteps*loaded,frame,ease((t-bend)/(launch-bend))};
+        if (t < launch) {
+            const float u=(t-bend)/(launch-bend);
+            // Give a loaded step a steady middle with short ramps at both
+            // ends. A full smoothstep concentrates the stride in two frames.
+            const float edge=std::min(u,1.f-u);
+            const float ramp=edge<.10f ? 5.f*edge*edge : edge-.05f;
+            const float mix=u<.5f ? ramp/.9f : 1.f-ramp/.9f;
+            return {rise + riseSteps*loaded,frame,start>=1.f ? mix : ease(u)};
+        }
         const unsigned index = (frame-carryBase)/loaded;
         const float phase = index == 87 ? float(carryEnd) : index/30.f;
         const float tail = (t-launch)/(.17f-launch);

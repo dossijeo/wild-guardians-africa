@@ -1015,7 +1015,8 @@ static void beasts(const fs::path& path) {
     }
     // A retreat can publish its first displacement and new bearing together.
     // Retain the displayed bearing from a walk as well as a completed strike.
-    for(const char *prior:{"Weapon_Combo","walk"}) for(float yaw:{-3.08f,3.08f}) {
+    for(const char *prior:{"Weapon_Combo","Weapon_Combo_2","Right_Hand_Sword_Slash",
+                           "Charged_Upward_Slash","walk"}) for(float yaw:{-3.08f,-1.58f,-.8f,.55f,.8f,1.58f,3.08f}) {
         links->clear();
         draw.clear();
         for(auto &a:actors) {
@@ -1736,7 +1737,7 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
     }
     // A gate closes on a fractional gait key. Preserve it both at the
     // start of braking and when another publication repeats the same tick.
-    {
+    for (float gap : {.04f,.126f,.16f,.20f,.25f}) {
         WorldActor moving;
         moving.model=model;
         moving.faceTraits=3;
@@ -1744,7 +1745,7 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         moving.time=1.114f;
         moving.load.carry=true;
         auto stopped=moving;
-        projectWorkerTransition(stopped,{moving},.04f);
+        projectWorkerTransition(stopped,{moving},gap);
         check(stopped.step.from==Step::box && stopped.load.planted>0,"Lost gate anchor");
         auto repeat=moving;
         projectWorkerTransition(repeat,{stopped},0.f);
@@ -1756,6 +1757,24 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
               wild::actors::sample(data,stopped,sample,&shared) &&
               held.lowerA==sample.lowerA && held.lowerB==sample.lowerB &&
               std::abs(held.fraction-sample.fraction)<.0001f,"Jump on gate closure");
+    }
+    // A gate may reopen partway through a missed publication, even at the seam.
+    for (float gap : {.126f,.16f,.20f,.25f}) {
+        WorldActor queued;
+        queued.model=model; queued.faceTraits=3; queued.clip="carry";
+        queued.time=2.84f; queued.load.carry=true; queued.load.planted=1;
+        auto moving=queued;
+        moving.load={};
+        moving.z=.1f;
+        moving.time=std::fmod(queued.time+.75f*gap,2.875f);
+        projectWorkerTransition(moving,{queued},gap);
+        const float expected=queued.time+.75f*gap*std::min(1.f,.1495f/std::min(gap,.17f));
+        check(moving.step.from==Step::box && std::abs(moving.step.target-expected)<.00001f,
+              "Missed gate restart rounded a stride");
+        moving.step={};
+        moving.time=1.5f;
+        projectWorkerTransition(moving,{queued},gap);
+        check(moving.step.from==Step::none,"Rewind acquired a gate anchor");
     }
     // Interrupt a launch from a queue during each part of the transfer.
     for (float span : {.04f,.05f,.08f}) {
@@ -2789,6 +2808,37 @@ static void idleLoop(const fs::path &path) {
     ActorUpload source;
     std::string err;
     check(readActorPackage(path, data, source, err), "Idle worker load");
+    {
+        using namespace wild::render;
+        const auto model = path.stem().string();
+        WorldActor actor{"worker-1",model,"walk",1,2,3,.44f,.38f,1,0,{}};
+        const unsigned id = wild::actors::actorIndex(model);
+        PreparedActor prepared;
+        const ActorSurface surface{-1,-1,false,false,812,nullptr,nullptr};
+        check(prepared.prepare(id,data,actor,nullptr,surface) && !prepared.live &&
+              !prepared.surface.offset && prepared.sample.actor == &actor, "Static sample");
+        std::vector<ActorDraw> all;
+        actorMeshes(prepared,MaterialPass::all,[&](const auto &draw){ all.push_back(draw); });
+        check(!all.empty(),"Worker commands");
+        size_t count = 0;
+        for (auto layer : materialOrder) {
+            const bool blend = layer == MaterialPass::blended;
+            size_t next = 0;
+            actorMeshes(prepared,layer,[&](const auto &draw){
+                while (next < all.size() && all[next].blended != blend) ++next;
+                check(next < all.size(),"Extra material command");
+                const auto &expected = all[next++];
+                check(draw.model == id && draw.mesh == expected.mesh && draw.blended == blend &&
+                      !std::memcmp(&draw.pose,&expected.pose,sizeof(draw.pose)) &&
+                      !std::memcmp(&draw.material,&expected.material,sizeof(draw.material)),
+                      "Split material passes differ from one prepared sample");
+                ++count;
+            });
+        }
+        check(count == all.size(),"Missing material command");
+        actor.clip = "missing-worker-clip";
+        check(!prepared.prepare(id,data,actor,nullptr,surface),"Invalid clip accepted");
+    }
     if (path.stem() == "youngMale") earTest(data, source);
     std::vector<float> rest, closed;
     if (path.stem() == "olderMale" || path.stem() == "olderFemale")

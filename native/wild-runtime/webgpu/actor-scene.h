@@ -69,19 +69,12 @@ class ActorScene {
     double played_ = -1;
     size_t worldCount_ = 0;
     bool dirty_ = false, reduced_ = false;
-    void appendMeshes(unsigned id, const Model &m, const WorldActor &actor, const wild::actors::Sample &sample,
-                      Uint32 offset, bool portrait, const GuardianFaceFrame *speech = nullptr) {
-        const auto *face = id == guardianId ? &bank_ : nullptr;
-#ifdef WILD_WEB_PROBE
-        if (!showFace_ && !speech) face = nullptr;
-#endif
-        const wild::render::ActorSurface surface{m.lashSkin, m.lashLids, false, portrait, offset, face, speech};
-        wild::render::actorMeshes(m.package, actor, sample, surface, wild::render::MaterialPass::all,
+    void appendMeshes(const wild::render::PreparedActor &prepared) {
+        wild::render::actorMeshes(prepared, wild::render::MaterialPass::all,
             [&](const ActorDraw &command) {
                 auto &draw = draws_.emplace_back(command);
-                draw.model = id;
                 if (draw.face) {
-                    auto &slot = (speech ? guideFaces_ : faces_)[draw.mesh];
+                    auto &slot = (prepared.surface.speech ? guideFaces_ : faces_)[draw.mesh];
                     slot = *draw.face;
                     draw.face = &slot;
                 }
@@ -103,11 +96,11 @@ class ActorScene {
         motion::PaletteLayout layout{ActorPass::paletteLimit, worldFloats_};
         Uint32 offset;
         if (!layout.append(guide_.bones.size(), offset)) return false;
-        wild::actors::Sample sample{};
-        const auto &actor = guide_;
-        if (!wild::actors::sample(m.package, actor, sample))
+        wild::render::PreparedActor prepared;
+        if (!prepared.prepare(guardianId, m.package, guide_, nullptr,
+                {m.lashSkin, m.lashLids, false, !flight, offset, &bank_, face ? &*face : nullptr}))
             return false;
-        appendMeshes(guardianId, m, actor, sample, offset, !flight, face ? &*face : nullptr);
+        appendMeshes(prepared);
         return draws_.size() > worldCount_;
     }
     WorldActor scratch_;
@@ -129,15 +122,20 @@ class ActorScene {
                                          wild::render::MissingPose::wait, store,
                                          [&](size_t i, int id, const WorldActor &actor) {
             const auto &m = *models_[id];
-            wild::actors::Sample sample{};
-            if (!wild::actors::sample(m.package, actor, sample, &m.poses)) {
+            const auto *face = id == guardianId ? &bank_ : nullptr;
+#ifdef WILD_WEB_PROBE
+            if (!showFace_) face = nullptr;
+#endif
+            wild::render::PreparedActor prepared;
+            if (!prepared.prepare(id, m.package, actor, &m.poses,
+                                  {m.lashSkin, m.lashLids, false, false, 0, face, nullptr})) {
                 std::fprintf(stderr, "Missing actor clip %s/%s\n", actor.model.c_str(), actor.clip.c_str());
                 return false;
             }
-            const bool live = wild::render::livePose(actor);
-            Uint32 offset = 0;
+            const bool live = prepared.live;
+            auto &offset = prepared.surface.offset;
             if (live) {
-                const auto joints = sample.clip->bones.size();
+                const auto joints = prepared.sample.clip->bones.size();
                 if (actor.motionId) {
                     if (!motion::resolveRenderPalette(actor, batch, joints, offset)) return false;
                 } else {
@@ -148,7 +146,7 @@ class ActorScene {
                 }
             }
             const auto start = draws_.size();
-            appendMeshes(unsigned(id), m, actor, sample, offset, false);
+            appendMeshes(prepared);
             if (live && draws_.size() == start)
                 return false;
 #ifdef WILD_WEB_PROBE

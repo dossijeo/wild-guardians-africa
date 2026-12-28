@@ -157,11 +157,12 @@ class BeastLinks {
         const double u = std::clamp(elapsed / s.span, 0., 1.);
         return u * u * (3 - 2 * u);
     }
-    static bool wideRetreat(const Slot &s) noexcept {
-        return s.span && s.last.clip==Clip::run && s.from.clip==Clip::walk && std::abs(s.turn)>.72f;
+    static bool turningRetreat(const Slot &s) noexcept {
+        return s.span && s.last.clip==Clip::run && s.turn!=0 &&
+               (s.from.clip==Clip::walk || attack(s.from.clip));
     }
     static double bearing(const Slot &s, double w) noexcept {
-        if (wideRetreat(s)) {
+        if (turningRetreat(s) && s.from.clip==Clip::walk && std::abs(s.turn)>.72f) {
             // Distribute a wide turn across the stride instead of putting
             // peak angular speed at the same instant as peak leg swing.
             const double t=std::clamp((s.at-s.start)/s.span,0.,1.);
@@ -376,14 +377,7 @@ class BeastLinks {
                     // without delaying the root or changing an attack's aim.
                     if ((prev == Clip::walk || attack(prev)) && clip == Clip::run && actor.stance == State::leave &&
                         dt > 0 && distance2 > .000001f && distance2 < 1.f) {
-                        const float arc = std::remainder(s.from.heading - key.heading, 6.2831853f);
-                        // Let a normal change of course lead the body. Only
-                        // carry the full heading across a sudden reversal.
-                        const float u = prev == Clip::walk
-                            ? std::clamp((std::abs(arc) - 1.5f) / .45f, 0.f, 1.f)
-                            : std::clamp((std::abs(arc) - .72f) / .78f, 0.f, 1.f);
-                        const float fade = u*u*(3.f-2.f*u);
-                        s.turn += (arc-s.turn)*fade;
+                        s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
                     }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);
@@ -610,7 +604,7 @@ class BeastLinks {
                     for (int k = 0; k < 10; ++k)
                         anchor[j][k] = float(local[j].v[k]);
                 // Match the precision of a repeated draw at the same clock.
-                if (wideRetreat(s))
+                if (turningRetreat(s))
                     for (size_t j = 0; j < n; ++j)
                         for (int k = 0; k < 10; ++k)
                             local[j].v[k] = anchor[j][k];

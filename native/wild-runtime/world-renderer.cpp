@@ -718,6 +718,7 @@ struct WorldRenderer::Impl {
     std::vector<Uint32> liveBonesOffsets;
     bool prepareLiveBones(SDL_GPUCommandBuffer *, const wild::motion::PaletteBatch *);
     std::vector<size_t> visibleActors;
+    std::vector<wild::render::PreparedActor> actorSamples;
     WorldActor guide{"tutorial-guide", "guardian", "Tutorial_Idle", 0,0,0,0,0,1,0,{}};
     SDL_GPUViewport guideViewport{};
     std::optional<WorldRenderer::GuideFlight> flight;
@@ -1362,6 +1363,7 @@ void WorldRenderer::Impl::clearScene() {
     liveBonesCapacity = 0;
     liveBonesOffsets.clear();
     visibleActors.clear();
+    std::vector<wild::render::PreparedActor>().swap(actorSamples);
     guideViewport = {};
     guide.bones.clear();
     speech.reset();
@@ -2535,28 +2537,32 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         return;
     const bool srgb = format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB ||
                       format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+    const size_t count = portrait ? 1 : visibleActors.size();
+    for (size_t i = 0; i < count; ++i) {
+        const size_t index = portrait ? 0 : visibleActors[i];
+        const auto &actor = portrait ? guide : worldActors[index];
+        const auto id = wild::actors::actorIndex(actor.model);
+        const auto &asset = *actorAssets.at(id);
+        wild::render::ActorSurface surface{asset.lashSkin, asset.lashLids, srgb, portrait,
+            portrait ? portraitOffset : liveBonesOffsets[index], nullptr, nullptr};
+#ifdef WILD_GUARDIAN_FACE_BANK
+        surface.face = asset.face.get();
+        surface.speech = facialSample ? &*facialSample : nullptr;
+#endif
+        if (!actorSamples.emplace_back().prepare(id, asset.data, actor, portrait ? nullptr : &asset.poses, surface))
+            actorSamples.pop_back();
+    }
     for (auto layer : wild::render::materialOrder) {
         const bool transparent = layer == wild::render::MaterialPass::blended;
         SDL_BindGPUGraphicsPipeline(pass, transparent ? actorBlend : actorOpaque);
-        const size_t count = portrait ? 1 : visibleActors.size();
-        for(size_t i=0;i<count;++i) {
-            const size_t actorIndex = portrait ? 0 : visibleActors[i];
-            const auto &entity = portrait ? guide : worldActors[actorIndex];
-            auto &asset = *actorAssets.at(wild::actors::actorIndex(entity.model));
-            const bool live = wild::render::livePose(entity);
-            wild::actors::Sample sample;
-            if (!wild::actors::sample(asset.data, entity, sample, portrait ? nullptr : &asset.poses))
-                continue;
-            SDL_GPUBuffer *palette = live ? liveBones : asset.matrices;
-            const Uint32 offset = live ? (portrait ? portraitOffset : liveBonesOffsets[actorIndex]) : 0;
-            wild::render::ActorSurface surface{asset.lashSkin, asset.lashLids, srgb, portrait, offset, nullptr, nullptr};
+        for (const auto &prepared : actorSamples) {
+            const auto &asset = *actorAssets[prepared.model];
+            SDL_GPUBuffer *palette = prepared.live ? liveBones : asset.matrices;
 #ifdef WILD_GUARDIAN_FACE_BANK
-            surface.face = asset.face.get();
-            surface.speech = facialSample ? &*facialSample : nullptr;
             bool talking = false;
 #endif
             SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
-            wild::render::actorMeshes(asset.data, entity, sample, surface, layer, [&](const auto &draw) {
+            wild::render::actorMeshes(prepared, layer, [&](const auto &draw) {
                 const auto &mesh = asset.data.meshes[draw.mesh];
                 const auto &mat = asset.data.materials[mesh.material];
 #ifdef WILD_GUARDIAN_FACE_BANK
@@ -2592,6 +2598,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
 #endif
         }
     }
+    actorSamples.clear(); // Release borrowed rows before publication or model retirement.
 }
 void WorldRenderer::close() {
     if (impl && (impl->worldUpload || impl->worldCreate)) {
