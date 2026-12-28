@@ -4,7 +4,7 @@ const {resources: names} = require('./web-resources.cjs');
 const mandatory = [
   'wild-campaign-app.exe', 'mini_racer.dll', 'engine/icudtl.dat', 'engine/wild-rules.js',
   'engine/wild-embedded.js', 'engine/wild-campaign-physics.js', 'engine/wild-campaign-physics.wasm',
-  'engine/spatial-savanna.wasm', 'engine/content/destruction.json',
+  'engine/spatial-savanna.wasm', 'engine/spatial-simd.wasm', 'engine/content/destruction.json',
   'engine/content/worker-center-templates.json', 'licenses/mini-racer.txt',
   ...names.map(n => 'motion-packs/' + n)
 ];

@@ -76,6 +76,14 @@ El proyecto compila las mismas bibliotecas de física y animación que la aplica
 
 El ejecutable instalado sigue usando el controlador anterior. Un anfitrión de prueba integra el módulo en la autoridad de campaña. Cada sesión se identifica como `impactMetadataOnly` y rechaza el retorno al transporte de matrices por JSON. La posición que devuelve el módulo es una propuesta para navegación. Cuando está activo el control de huella de Guardián, la campaña comprueba el segmento con `tryGuardianLanding` y limita el desplazamiento al prefijo libre.
 
+## Rutas de campaña
+
+La aplicación SDL de Windows usa `LocalTransport<V8Session>`. En el paquete de Windows x64 con Clang, el anfitrión elige `spatial-simd.wasm` si la CPU ofrece SSE4.2 y está disponible el módulo. Para reproducciones antiguas y CPU sin SSE4.2 conserva `spatial-savanna.wasm`. La versión WebGPU comprueba SIMD con `WebAssembly.validate` y solicita solo uno de los dos archivos. El paquete guarda ambos. El navegador decide cómo traducir las instrucciones a la CPU.
+
+El planificador, las consultas de terreno y las decisiones de paso pertenecen a Wild Engine. En la sesión nativa, `LocalTransport<NativeSession>` llama al motor C++ directamente. Los ensayos de Windows y el trabajo de Android comparten esta sesión. El guardado durante una incursión y la construcción de muros quedan pendientes en esta rama. Para las partidas de prueba del nuevo núcleo usamos instantáneas de la propia sesión C++. Las partidas inéditas del anfitrión anterior se mantienen como referencias independientes allí donde se sigue probando V8.
+
+La compilación de `wild-campaign-worker` o `wild-campaign-shell` genera el módulo compartido en `worker/spatial-simd.wasm` desde los seis archivos C++ del motor. El empaquetado comprueba las exportaciones de la referencia. Regenera ambos destinos de campaña en carpetas nuevas cuando cambie la simulación. Para ejecutar el control de celdas, pendientes y atajos usa `cmake --build "$wasm" --target check-route-simd`.
+
 ## Compilación y prueba
 
 Desde `native/wild-runtime`, con Emscripten activado, Node para la prueba y un árbol de compilación nativo de Windows ya configurado. En este ejemplo `$native` es su ruta absoluta, `$json` es el directorio absoluto de `json.hpp` y `$wasm` es otro directorio de compilación. Se generan las cabeceras a partir de los recursos originales. Los archivos .mjs y .wasm resultantes se mantienen fuera del árbol de fuentes.

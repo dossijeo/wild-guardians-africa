@@ -19,7 +19,7 @@ const expected = new Set(
     embedded ?
         [
           'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', 'wild-campaign-physics.wasm',
-          'spatial-savanna.wasm', 'content/destruction.json', 'content/worker-center-templates.json'
+          'spatial-savanna.wasm', 'spatial-simd.wasm', 'content/destruction.json', 'content/worker-center-templates.json'
         ] :
         [
           'campaign.cjs', 'wild-campaign-physics.wasm', 'wild-campaign-physics.mjs', 'spatial-savanna.wasm',

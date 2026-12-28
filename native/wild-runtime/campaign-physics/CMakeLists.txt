@@ -41,3 +41,37 @@ set_target_properties(wild-campaign-shell PROPERTIES EXCLUDE_FROM_ALL TRUE
 campaign_driver(wild-campaign-physics "node,web,worker")
 campaign_driver(wild-campaign-worker "worker")
 set_target_properties(wild-campaign-worker PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/worker")
+
+# The worker selects this companion before its first download. Keep the
+# generic module for browsers and desktop processors without SIMD support.
+set(spatial "${CMAKE_CURRENT_LIST_DIR}/../../../src/world/wild-engine")
+set(exports "${CMAKE_CURRENT_BINARY_DIR}/spatial-exports.json")
+find_program(WILD_NODE node REQUIRED)
+add_custom_command(OUTPUT "${exports}"
+  COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_LIST_DIR}/spatial-exports.cjs"
+          "${spatial}/spatial-savanna.wasm" "${exports}"
+  DEPENDS spatial-exports.cjs "${spatial}/spatial-savanna.wasm" VERBATIM)
+add_executable(wild-spatial-simd "${exports}"
+  "${spatial}/spatial-savanna.cpp" "${spatial}/lazy-sectors.cpp"
+  "${spatial}/spatial-route-planner.cpp" "${spatial}/spatial-action-planner.cpp"
+  "${spatial}/spatial-intent-state.cpp" "${spatial}/spatial-dynamic-bodies.cpp")
+target_compile_features(wild-spatial-simd PRIVATE cxx_std_17)
+target_compile_options(wild-spatial-simd PRIVATE -msimd128 -ffp-contract=off)
+target_link_options(wild-spatial-simd PRIVATE --no-entry -msimd128
+  -sSTANDALONE_WASM=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=16777216
+  "-sEXPORTED_FUNCTIONS=@${exports}")
+set_target_properties(wild-spatial-simd PROPERTIES OUTPUT_NAME "spatial-simd" SUFFIX ".wasm"
+  LINK_DEPENDS "${exports}" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/worker")
+add_dependencies(wild-campaign-worker wild-spatial-simd)
+add_dependencies(wild-campaign-shell wild-spatial-simd)
+
+add_executable(wild-route-simd-test EXCLUDE_FROM_ALL route-simd-test.cpp)
+target_compile_features(wild-route-simd-test PRIVATE cxx_std_17)
+target_compile_options(wild-route-simd-test PRIVATE -msimd128 -ffp-contract=off -fno-math-errno)
+target_link_options(wild-route-simd-test PRIVATE --no-entry -msimd128
+  -sSTANDALONE_WASM=1 -sEXPORTED_FUNCTIONS=_check_routes)
+set_target_properties(wild-route-simd-test PROPERTIES SUFFIX ".wasm")
+add_custom_target(check-route-simd
+  COMMAND "${WILD_NODE}" "${CMAKE_CURRENT_LIST_DIR}/route-simd-test.cjs"
+          "$<TARGET_FILE:wild-route-simd-test>"
+  DEPENDS wild-route-simd-test VERBATIM)

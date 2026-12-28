@@ -48,7 +48,7 @@ test('Audit embedded dependency inventory, imports and omitted files', t => {
   for (const f
            of ['engine/icudtl.dat', 'engine/wild-rules.js', 'engine/wild-embedded.js',
                'engine/wild-campaign-physics.js', 'engine/wild-campaign-physics.wasm',
-               'engine/spatial-savanna.wasm', 'engine/content/destruction.json',
+               'engine/spatial-savanna.wasm', 'engine/spatial-simd.wasm', 'engine/content/destruction.json',
                'engine/content/worker-center-templates.json', 'licenses/mini-racer.txt',
                'motion-packs/recovery.bin', 'motion-packs/recovery.json'])
     put(app, f, 'x');

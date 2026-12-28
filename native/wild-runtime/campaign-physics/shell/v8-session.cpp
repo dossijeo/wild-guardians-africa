@@ -173,8 +173,16 @@ struct V8Session::Impl {
         const auto assets = vm->get(port, "assets");
         vm->load(files, "wild-rules.js");
         vm->load(files, "wild-campaign-physics.js");
-        for (const auto &name : HostAssets::dataPaths())
-            vm->publish(assets, name, files.read(name));
+        // Keep the V8 asset contract and read just one spatial image. Older
+        // standalone replay directories only contain the baseline module.
+        bool simd = false;
+#if defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__)) && !defined(WILD_SPATIAL_SCALAR)
+        simd = __builtin_cpu_supports("sse4.2") && std::filesystem::exists(root / "spatial-simd.wasm");
+#endif
+        for (const auto &name : HostAssets::dataPaths()) {
+            const bool spatial = simd && name == "spatial-savanna.wasm";
+            vm->publish(assets, name, spatial ? files.read("spatial-simd.wasm") : files.read(name));
+        }
         vm->load(files, "wild-embedded.js");
     }
     void finish() {

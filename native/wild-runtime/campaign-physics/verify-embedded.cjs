@@ -4,7 +4,7 @@ const hash = b => crypto.createHash('sha256').update(b).digest('hex');
 const DLL = '9a63534671beffc351e025b8a53b4cfd95c172841b1b8b1cc99b40c9dc706b37';
 const files = [
   'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', 'wild-campaign-physics.wasm',
-  'spatial-savanna.wasm', 'content/destruction.json', 'content/worker-center-templates.json'
+  'spatial-savanna.wasm', 'spatial-simd.wasm', 'content/destruction.json', 'content/worker-center-templates.json'
 ];
 function regular(root, rel) {
   const parts = rel.split('/');

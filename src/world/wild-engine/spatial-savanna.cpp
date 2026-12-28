@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "spatial-route-simd.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -306,7 +307,7 @@ uint32_t cellHash(int x,int z,uint32_t salt){return hash(worldSeed^uint32_t(x)*0
 double unit(uint32_t v){return double(v)/4294967296.0;}
 double blend(double t){t=std::clamp(t,0.0,1.0);return t*t*(3-2*t);}
 double noise(double x,double z,uint32_t salt){
-  const int ix=int(std::floor(x)),iz=int(std::floor(z));
+  const auto [ix,iz]=wild::route_simd::cell(x,z);
   const double u=blend(x-ix),v=blend(z-iz);
   const double a=unit(cellHash(ix,iz,salt)),b=unit(cellHash(ix+1,iz,salt));
   const double c=unit(cellHash(ix,iz+1,salt)),d=unit(cellHash(ix+1,iz+1,salt));
@@ -492,7 +493,7 @@ double latticeHeight(int x,int z){
   return height(x,z);
 }
 double surface(double x,double z){
-  const int ix=int(std::floor(x)),iz=int(std::floor(z));
+  const auto [ix,iz]=wild::route_simd::cell(x,z);
   const double fx=x-ix,fz=z-iz;
   // All four interpolation corners normally belong to the same generated
   // lattice (including its halo). Resolve that lattice once instead of doing
@@ -736,10 +737,20 @@ bool terrainValid(double x,double z,float radius,bool worker){
     const double ground=surface(px,pz);
     return worldBiome==4||worker?std::max(ground,workerTravelFloor()):ground;
   };
+#ifdef WILD_ROUTE_SIMD
+  double dx[2],dz[2];
+#endif
   for(int i=0;i<5;i++){
     const double px=x+(i==1?radius:i==2?-radius:0),pz=z+(i==3?radius:i==4?-radius:0);
     if(worldBiome!=4&&!(worldBiome==5&&worker)&&fluid(px,pz))return false;
-#ifdef WILD_EXPERIMENT_SLOPE_BOUND
+#ifdef WILD_ROUTE_SIMD
+    const int lane=i&1;
+    dx[lane]=travelSurface(px+.8,pz)-travelSurface(px-.8,pz);
+    dz[lane]=travelSurface(px,pz+.8)-travelSurface(px,pz-.8);
+    if(i==4)return !(std::hypot(dx[0],dz[0])/1.6>.5);
+    if(lane&&!wild::route_simd::easySlopes(dx,dz)&&
+       (std::hypot(dx[0],dz[0])/1.6>.5||std::hypot(dx[1],dz[1])/1.6>.5))return false;
+#elif defined(WILD_EXPERIMENT_SLOPE_BOUND)
     const double slopeX=travelSurface(px+.8,pz)-travelSurface(px-.8,pz);
     const double slopeZ=travelSurface(px,pz+.8)-travelSurface(px,pz-.8);
     // If both components are at most 0.5, hypot is below 0.8 by a wide
@@ -755,7 +766,7 @@ bool terrainValid(double x,double z,float radius,bool worker){
 }
 bool propBlocked(double x,double z){
   const int x0=chunkX*side-24-8,z0=chunkZ*side-24-8;
-  const int bx=int(std::floor((x-x0)/propBucketWidth)),bz=int(std::floor((z-z0)/propBucketWidth));
+  const auto [bx,bz]=wild::route_simd::cell((x-x0)/propBucketWidth,(z-z0)/propBucketWidth);
   if(bx<0||bz<0||bx>=propBucketSide||bz>=propBucketSide){
     for(const Prop& p:solidProps){
       const double dx=p.x-x,dz=p.z-z,r=p.radius+radiusNow;

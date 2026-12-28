@@ -19,6 +19,16 @@ try {
   if (!WebAssembly.validate(fs.readFileSync(path.join(wasm, solver)))) throw Error('Invalid solver');
   for (const f of [solver, local ? 'wild-campaign-physics.js' : 'wild-campaign-physics.mjs'])
     fs.copyFileSync(path.join(wasm, f), path.join(dest, f));
+  {
+    // The local shell and the browser worker consume the same standalone module.
+    const simd = path.join(local ? path.resolve(wasm, '../worker') : wasm, 'spatial-simd.wasm');
+    const api = file => WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(file)))
+      .map(e => e.name + ':' + e.kind).sort();
+    const available = new Set(api(simd));
+    for (const name of api(path.join(dest, 'spatial-savanna.wasm')))
+      if (!available.has(name)) throw Error('Missing spatial SIMD export ' + name);
+    fs.copyFileSync(simd, path.join(dest, 'spatial-simd.wasm'));
+  }
   const packs = path.join(dest, 'motion-packs');
   fs.mkdirSync(packs);
   const {resources} = require('./web-resources.cjs');
@@ -39,7 +49,7 @@ try {
   }
   if (local) {
     const files = [
-      'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', solver, 'spatial-savanna.wasm',
+      'wild-rules.js', 'wild-embedded.js', 'wild-campaign-physics.js', solver, 'spatial-savanna.wasm', 'spatial-simd.wasm',
       'content/destruction.json', 'content/worker-center-templates.json'
     ].map(name => {
       const data = fs.readFileSync(path.join(dest, name));

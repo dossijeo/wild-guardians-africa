@@ -9,6 +9,8 @@ target_compile_definitions(wild-spatial PRIVATE NOMINMAX)
 target_compile_features(wild-spatial PRIVATE cxx_std_17)
 if(MINGW)
   target_compile_options(wild-spatial PRIVATE $<$<CONFIG:Release>:-O1>)
+  set_property(SOURCE "${engine}/spatial-savanna.cpp" "${engine}/spatial-route-planner.cpp"
+    APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:-O3;-ffp-contract=off>")
 endif()
 set(balance "${WILD_ASSET_ROOT}/content/balance/balance_confirmado.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${balance}")

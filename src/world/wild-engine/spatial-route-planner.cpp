@@ -1,5 +1,6 @@
 #include <functional>
 #include <algorithm>
+#include "spatial-route-simd.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -116,8 +117,9 @@ bool finite(Point p){return std::isfinite(p.x)&&std::isfinite(p.z)&&
   std::abs(double(p.x))<2147483000&&std::abs(double(p.z))<2147483000;}
 float distance(Point a,Point b){return std::hypot(a.x-b.x,a.z-b.z);}
 std::array<Anchor,9> anchors(Point point,int& count){
-  const int xs[2]={int(std::floor(point.x)),int(std::ceil(point.x))};
-  const int zs[2]={int(std::floor(point.z)),int(std::ceil(point.z))};
+  const auto base=wild::route_simd::cell(point.x,point.z);
+  const int xs[2]={base.x,base.x+(point.x>base.x)};
+  const int zs[2]={base.z,base.z+(point.z>base.z)};
   std::array<Anchor,9> rows{};count=0;
   for(int xi=0;xi<2;xi++)for(int zi=0;zi<2;zi++){
     if((xi&&xs[xi]==xs[0])||(zi&&zs[zi]==zs[0]))continue;
@@ -189,6 +191,11 @@ void shortenOneCorner(Point start,Point end){
   size_t count=0;
   for(size_t at=0;at+2<out.points.size();at+=2){
     const Point corner{out.points[at],out.points[at+1]};
+#ifdef WILD_ROUTE_SIMD
+    const float cutoff=count==maxShortcutCandidates?candidates.back().length:original-.01f;
+    if(wild::route_simd::tooLong(start.x-corner.x,start.z-corner.z,
+                                corner.x-end.x,corner.z-end.z,cutoff))continue;
+#endif
     const float length=distance(start,corner)+distance(corner,end);
     if(length>=original-0.01f)continue;
     size_t index=0;

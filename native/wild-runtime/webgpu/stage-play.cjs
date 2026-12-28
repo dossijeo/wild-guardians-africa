@@ -61,7 +61,7 @@ const models = [
   'guardian'
 ];
 const engineNames = [
-  'campaign-worker.mjs', 'spatial-savanna.wasm', 'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
+  'campaign-worker.mjs', 'spatial-savanna.wasm', 'spatial-simd.wasm', 'wild-campaign-physics.mjs', 'wild-campaign-physics.wasm',
   'content/destruction.json', 'content/worker-center-templates.json'
 ];
 function musicFiles(g) {

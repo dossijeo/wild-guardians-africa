@@ -87,7 +87,7 @@ if(WILD_CAMPAIGN_WASM_DIR)
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                 "${shell_root}/wild-rules.js" "${shell_root}/wild-embedded.js" "${shell_root}/icudtl.dat"
                 "${shell_root}/wild-campaign-physics.js" "${shell_root}/wild-campaign-physics.wasm"
-                "${shell_root}/spatial-savanna.wasm" "${control_root}/engine/"
+                "${shell_root}/spatial-savanna.wasm" "${shell_root}/spatial-simd.wasm" "${control_root}/engine/"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                 "${shell_root}/content/destruction.json" "${shell_root}/content/worker-center-templates.json"
                 "${control_root}/engine/content/"

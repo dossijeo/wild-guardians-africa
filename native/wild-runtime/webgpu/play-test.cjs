@@ -52,7 +52,10 @@ inspect(root);
 const musicEnabled = fs.readFileSync(files.get('/event-catalog.mjs'), 'utf8').startsWith('export const musicEnabled = true;');
 assert.equal([...files.keys()].filter(p => p.startsWith('/music/')).length, musicEnabled ? 44 : 0);
 assert(!fs.readFileSync(files.get('/wild-webgpu.js'), 'utf8').includes('_wildProbe'));
+const spatialRequests = new Set();
 const server = http.createServer((req, res) => {
+  if (req.url === '/engine/spatial-savanna.wasm' || req.url === '/engine/spatial-simd.wasm')
+    spatialRequests.add(req.url);
   const file = files.get(req.url);
   if (!file || req.headers.host !== '127.0.0.1:' + server.address().port) {
     res.writeHead(req.url === '/favicon.ico' ? 204 : 404).end();
@@ -372,6 +375,8 @@ async function run() {
         await leave();
       }
     }
+    // The Edge test client supports SIMD. Never download both planners.
+    assert.deepEqual([...spatialRequests], ['/engine/spatial-simd.wasm']);
     const counts = await page.evaluate(() => lifecycle);
     const sessions = fixtures ? 4 : 2;
     assert.deepEqual(counts, {started: sessions, closed: sessions});

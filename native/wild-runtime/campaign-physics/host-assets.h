@@ -12,6 +12,7 @@ namespace wild::campaign {
 class HostAssets {
     std::filesystem::path root_, motion_;
     static bool allowed(const std::string &name) {
+        if (name == "spatial-simd.wasm") return true;
         if (name == "wild-rules.js" || name == "wild-embedded.js" || name == "wild-campaign-physics.js")
             return true;
         for (const auto &path : dataPaths())

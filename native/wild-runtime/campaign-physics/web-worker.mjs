@@ -98,7 +98,11 @@ const session = openCampaign({
   observeInitialTerrain,
   randomUUID: () => crypto.randomUUID(),
   async loadSpatial() {
-    const response = await request(new URL('./spatial-savanna.wasm', self.location.href));
+    // Minimal () -> v128 function returning i8x16.splat(0).
+    const simd = WebAssembly.validate(Uint8Array.of(
+      0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11));
+    const file = simd ? './spatial-simd.wasm' : './spatial-savanna.wasm';
+    const response = await request(new URL(file, self.location.href));
     if (!response.ok) throw Error('Spatial module unavailable (' + response.status + ')');
     return WebAssembly.compile(await response.arrayBuffer());
   },
