@@ -1,5 +1,6 @@
 #include "session-probe.h"
 #include "world-sites.h"
+#include "../world-terrain-state.h"
 #include <iostream>
 #include <fstream>
 #include <set>
@@ -23,6 +24,10 @@ int main(int argc,char **argv) try {
         try { NativeSession competing({},{}); }
         catch (const std::logic_error &) { collision=true; }
         if (!collision) throw std::runtime_error("Overlapping owner accepted");
+        bool overwritten = false;
+        try { wild::terrain::World preview(wild::terrain::World::Use::Frame); }
+        catch (const std::logic_error &) { overwritten=true; }
+        if (!overwritten) throw std::runtime_error("Preview would reset campaign terrain");
         const auto &view = session.initial;
         const auto &owners = view.at("impactOwners");
         if (!sessions.emplace(owners.at("session").get<std::string>()).second ||
@@ -51,6 +56,25 @@ int main(int argc,char **argv) try {
         const auto rejected = session.send({{"action","hire"},{"crew",{1,1,1,1}}});
         if (rejected.at("workers") != 0 || rejected.at("money") != openingMoney)
             throw std::runtime_error("Hire without center changed the world");
+        const auto label=std::to_string(biome)+"/"+std::to_string(culture);
+        const auto spot=session.guide("center");
+        if (returning!=spot.is_null()) throw std::runtime_error("Center guide: "+label);
+        const auto center=session.send({{"action","recommended"}});
+        if (!center.at("center").get<bool>()) throw std::runtime_error("Center rejected: "+label);
+        const auto repeat=session.send({{"action","recommended"}});
+        if (repeat.at("money")!=center.at("money") || repeat.at("placed")!=center.at("placed"))
+            throw std::runtime_error("Overlapping centers: "+label);
+        if (!returning) {
+            auto target=session.guide("plant");
+            if (target.is_null()) throw std::runtime_error("Missing field: "+label);
+            const auto &p=target.at("position");
+            auto site=session.send({{"action","plant"},{"crop",0},{"x",p.at(0)},{"z",p.at(2)}});
+            if (site.at("hiring")!=true || site.at("placed").at("plants").size()!=1)
+                throw std::runtime_error("Cannot sow on guide: "+label);
+            auto first=session.send({{"action","hire"},{"crew",{1,1,1,1}}});
+            if (first.at("workers")!=4 || first.at("actors").size()!=1 || first.at("hiring")!=false ||
+                !first.at("pauses").empty()) throw std::runtime_error("Failed opening hire: "+label);
+        }
         session.close();
         if (spatial_body_count()) throw std::runtime_error("Native bodies survived shutdown");
     }

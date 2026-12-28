@@ -66,6 +66,17 @@ int main(int argc, char **argv) try {
     const Json options = {{"enabled",true},{"language","es"},{"seen",Json::array()}};
     const Json start{{"action","start"},{"snapshot",worldSites[0][0]},
                      {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1},{"tutorial",options}};
+    std::unique_ptr<test::SessionProbe> play;
+    LessonObserver lessons;
+    auto compare = [&](const Json &input,const Json &reply) {
+        if (!play) return;
+        auto native=play->send(input);
+        for (auto key : {"day","time","money","hiring","workers","extra","wages","placed","energy","defense"})
+            if (native.at(key)!=reply.at(key))
+                throw std::runtime_error(std::string("Opening ")+input.at("action").get<std::string>()+" "+key+
+                    ": "+Json::diff(native.at(key),reply.at(key)).dump().substr(0,350));
+        lessons.compare(play->observations,reply,native);
+    };
     if (argc==2 || std::string(argv[2])=="--replay") {
         auto repeat = start;
         repeat["tutorial"]["language"] = "en";
@@ -81,12 +92,12 @@ int main(int argc, char **argv) try {
         replay.close();
         pipe.close();
         pipe.openAt(std::filesystem::u8path(argv[1]));
-        test::SessionProbe fresh(start);
-        LessonObserver guide;
-        guide.compare(fresh.observations,send(start),fresh.initial);
+        play=std::make_unique<test::SessionProbe>(start);
+        auto &fresh=*play;
+        lessons.compare(fresh.observations,send(start),fresh.initial);
         auto check = [&](const Json &command) {
             auto view = fresh.send(command);
-            guide.compare(fresh.observations,send(command),view);
+            lessons.compare(fresh.observations,send(command),view);
         };
         check({{"action","tutorialSkip"}});
         check({{"action","tutorialPresent"}});
@@ -98,16 +109,24 @@ int main(int argc, char **argv) try {
         check({{"action","tutorialPresent"}});
         check({{"action","tutorialDismiss"},{"messageId","basic.center"},{"automatic",true}});
         check({{"action","tutorialUpdate"}});
-        fresh.close();
         std::cout << "Native tutorial: 16 English and Spanish responses matched\n";
     } else {
         send(start);
         send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
     }
-    send({{"action","recommended"}});
+    const Json recommended{{"action","recommended"}};
+    compare(recommended,send(recommended));
     const auto guide = send({{"action","tutorialGuide"},{"toolKind","plant"}});
     const auto &p = guide.at("guide").at("target").at("position");
-    const auto site = send({{"action","plant"},{"x",p.at(0)},{"z",p.at(2)},{"crop",0}});
+    if (play) {
+        const auto target=play->guide("plant");
+        if (target.is_null() || target.at("position").at(0)!=p.at(0) || target.at("position").at(2)!=p.at(2) ||
+            std::abs(target.at("position").at(1).get<double>()-p.at(1).get<double>())>1e-4)
+            throw std::runtime_error("Plant hand target changed: "+target.dump()+" vs "+p.dump());
+    }
+    const Json plant{{"action","plant"},{"x",p.at(0)},{"z",p.at(2)},{"crop",0}};
+    const auto site=send(plant);
+    compare(plant,site);
     if (!site.at("hiring").get<bool>()) throw std::runtime_error("Hiring did not open");
     const auto terms = model::terms;
     if (site.at("wages") != Json::array({terms.young,terms.older})) throw std::runtime_error("Wages differ");
@@ -159,6 +178,12 @@ int main(int argc, char **argv) try {
         auto before = save();
         const Json command{{"action",extra ? "extra" : "hire"},{"crew",crew}};
         const auto reply = send(command);
+        if (play) {
+            compare(command,reply);
+            play->close();
+            play.reset();
+            std::cout << "Center, first crop and hire matched without restoring a checkpoint\n";
+        }
         {
             test::SessionProbe session({{"action","start"},{"snapshot",before.dump()},
                 {"traceImpact",1},{"nativeAnimals",1},{"impactMetadataOnly",1},{"tutorial",options}});

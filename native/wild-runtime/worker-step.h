@@ -92,6 +92,16 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         ? finishPhase(*src, nearestFrame(index(*src, cue.haltTarget)), cue.haltAge - join, cue.phase, from)
         : index(*src, cue.phase);
     const unsigned start = poses.offset(*src, 0, nearestFrame(first));
+    // A late cancellation has no box. Lower the hands from their
+    // displayed position before resuming the ordinary release route.
+    if (from==Step::harvest && cue.planted==1.f && cue.phase>=3.3f && cue.phase<=3.6f &&
+        cue.age<workRelease(from,to)) {
+        const float u=std::max(0.f,cue.age-.012f)/(workRelease(from,to)-.012f);
+        const float hand=CratePoses::cropHand(cue.phase);
+        const auto drop=poses.rise+(CratePoses::riseSteps+1)*CratePoses::loaded;
+        return CratePoses::pair(drop,CratePoses::skeleton,CratePoses::releaseSteps,
+                                hand+(CratePoses::releaseSteps-hand)*u);
+    }
     if (to == Step::water) {
         // Walk down the braking layers, then reverse the three unloaded
         // release poses. The can must never read a skeleton-only palette.

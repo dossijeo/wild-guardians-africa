@@ -12,7 +12,7 @@ class SessionProbe {
     using Json = nlohmann::json;
     VisualPublication visual;
     ResponseEffects effects;
-    std::uint64_t id = 0;
+    std::uint64_t id = 0, lastFrame = 0;
     Thread thread;
 
     static auto open() {
@@ -47,8 +47,9 @@ class SessionProbe {
             return phase == Thread::Phase::Running && view && view->latest && view->latest->sequence == id+1;
         });
         drain();
-        if (id && (!view->previous || view->previous->sequence != id))
+        if (lastFrame && (!view->previous || view->previous->sequence != lastFrame))
             throw std::runtime_error("Presentation dropped preceding frame");
+        lastFrame = view->latest->sequence;
         return Json::parse(view->latest->payload);
     }
   public:
@@ -59,6 +60,22 @@ class SessionProbe {
         observations.clear();
         if (!thread.command(++id,command)) throw std::runtime_error("Campaign command refused by owner");
         return receive();
+    }
+    Json guide(const std::string &tool) {
+        observations.clear();
+        if (!thread.command(++id,{{"action","tutorialGuide"},{"toolKind",tool}}))
+            throw std::runtime_error("Guide request refused");
+        Json reply;
+        wait([&](Thread::Phase) {
+            for (const auto &event : observations) if (event.at("type")=="guide") {
+                reply=event.at("value");
+                return true;
+            }
+            return false;
+        });
+        if (reply.at("toolKind")!=tool || visual.read(1)->latest->sequence!=lastFrame)
+            throw std::runtime_error("Guide query published a game frame");
+        return reply.at("target");
     }
     void close() {
         thread.requestDrainStop();

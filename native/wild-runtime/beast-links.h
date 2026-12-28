@@ -157,7 +157,19 @@ class BeastLinks {
         const double u = std::clamp(elapsed / s.span, 0., 1.);
         return u * u * (3 - 2 * u);
     }
-    static void hold(Slot &s, float w) noexcept {
+    static bool wideRetreat(const Slot &s) noexcept {
+        return s.span && s.last.clip==Clip::run && s.from.clip==Clip::walk && std::abs(s.turn)>.72f;
+    }
+    static double bearing(const Slot &s, double w) noexcept {
+        if (wideRetreat(s)) {
+            // Distribute a wide turn across the stride instead of putting
+            // peak angular speed at the same instant as peak leg swing.
+            const double t=std::clamp((s.at-s.start)/s.span,0.,1.);
+            return w + .75 * std::min(1., (std::abs(s.turn)-.72f)*1.25) * (t-w);
+        }
+        return w;
+    }
+    static void hold(Slot &s, float w, float orientation) noexcept {
         if (w >= 1.f) {
             s.from = s.last;
             s.cached = 0;
@@ -175,7 +187,7 @@ class BeastLinks {
         key.chest = blend(s.from.chest,s.last.chest);
         key.lead = s.from.lead + w*(s.last.lead-s.from.lead);
         key.drag = s.from.drag + w*(s.last.drag-s.from.drag);
-        key.heading = s.last.heading + (1-w)*s.turn;
+        key.heading = s.last.heading + (1-orientation)*s.turn;
         s.from = key;
     }
     template <class Frame>
@@ -344,6 +356,7 @@ class BeastLinks {
                                     animation::actionDuration(actor.model, names[unsigned(clip)]);
             s.clothOnly = repeat;
             const float previous = float(progress(s));
+            const float orientation = float(bearing(s, previous));
             s.span = 0;
             if (prev != Clip::none &&
                 (stopping || departing || gait || repeat || (prev != clip && (attack(clip) || attack(prev))))) {
@@ -352,22 +365,25 @@ class BeastLinks {
                 // as an uninterrupted attack. Backdate the blend below and
                 // keep its absolute deadline, even on a delayed first sample.
                 if (!attack(clip) || actor.time < window) {
-                    hold(s, previous);
+                    hold(s, previous, orientation);
                     // Ease only locomotion turns. Keep attacks aimed at the actual target.
                     s.turn = (gait || stopping || departing) && !attack(clip)
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
                                  : 0;
-                    // The exit route may turn all the way back on the
-                    // first moving frame after a strike. Blend that bearing
-                    // over the same running link, without delaying the root.
-                    if (attack(prev) && clip == Clip::run && actor.stance == State::leave &&
+                    // A retreat may reverse a walk or a strike on its first
+                    // moving frame. Carry the bearing over the running link
+                    // without delaying the root or changing an attack's aim.
+                    if ((prev == Clip::walk || attack(prev)) && clip == Clip::run && actor.stance == State::leave &&
                         dt > 0 && distance2 > .000001f && distance2 < 1.f) {
                         const float arc = std::remainder(s.from.heading - key.heading, 6.2831853f);
                         // Let a normal change of course lead the body. Only
                         // carry the full heading across a sudden reversal.
-                        const float u = std::clamp((std::abs(arc) - .72f) / .78f, 0.f, 1.f);
-                        s.turn = arc * (u*u*(3.f-2.f*u));
+                        const float u = prev == Clip::walk
+                            ? std::clamp((std::abs(arc) - 1.5f) / .45f, 0.f, 1.f)
+                            : std::clamp((std::abs(arc) - .72f) / .78f, 0.f, 1.f);
+                        const float fade = u*u*(3.f-2.f*u);
+                        s.turn += (arc-s.turn)*fade;
                     }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);
@@ -593,6 +609,11 @@ class BeastLinks {
                 for (size_t j = 0; j < n; ++j)
                     for (int k = 0; k < 10; ++k)
                         anchor[j][k] = float(local[j].v[k]);
+                // Match the precision of a repeated draw at the same clock.
+                if (wideRetreat(s))
+                    for (size_t j = 0; j < n; ++j)
+                        for (int k = 0; k < 10; ++k)
+                            local[j].v[k] = anchor[j][k];
                 s.cached = unsigned(n);
                 s.pending = 0;
             }
@@ -637,7 +658,7 @@ class BeastLinks {
         motion::AnimalState state{};
         state.x = actor.x;
         state.z = actor.z;
-        state.heading = actor.yaw + double(s.corner) + (1 - w) * s.turn;
+        state.heading = actor.yaw + double(s.corner) + (1 - bearing(s,w)) * s.turn;
         motion::Transform root{};
         if (!motion::placeAnimal(state, origin[1], root) ||
             !asset.rig.evaluate({root, {}, local.data(), asset.rest.size()}, world.data(), world.size(),

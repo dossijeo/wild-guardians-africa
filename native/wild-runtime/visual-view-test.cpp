@@ -87,6 +87,39 @@ int main() {
             check(after[reverse].gazeY<0 && !after[!reverse].gazeY,
                   "A passing carrier took another worker's lift");
         }
+        // A single carrier is closest to both plants. Each harvest
+        // still needs its own reaction, independent of publication order.
+        for (bool reverse : {false,true}) for (bool swap : {false,true}) for (bool constrained : {false,true}) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after;
+            std::vector<WorldEffect> effects;
+            for (int tick=-1;tick<=4;++tick) {
+                after.clear();
+                effects.clear();
+                for (int k=0;k<2;++k) {
+                    auto &p=after.emplace_back();
+                    p.id=k?"worker-2":"worker-1";
+                    p.faceTraits=42+k;
+                    p.model=k?"olderFemale":"youngMale";
+                    p.clip=tick<0?"harvest":"carry";
+                    p.time=tick<0?3.56f:.04f*tick;
+                    // In the second layout only worker 1 can reach the
+                    // right-hand marker, so the first match has to move.
+                    p.x=constrained ? (k?-.94f:.86f) : (k?1.8f:.94f);
+                    p.z=k&&!constrained ? -.94f : 0.f;
+                }
+                if (reverse && tick>=0) std::swap(after[0],after[1]);
+                J cue=J::object();
+                if (tick>=0)
+                    cue["village"]=J::array({J::array({"lift",swap?1.8:0.,0,tick*.04,.55}),
+                                             J::array({"lift",swap?0.:1.8,0,tick*.04,.55})});
+                scene.present(cue,12.+.04*tick,{false,false,false,true,1},{.04,0,tick>=0},
+                              before,after,effects,[](float,float){return 0.f;});
+                before=after;
+            }
+            check(after[0].gazeY<0 && after[1].gazeY<0 && effects.size()==2,
+                  "Two harvests gave both lifts to the same worker");
+        }
         // A welcome during the release should not depend on which
         // publication delivered the arrival notice.
         auto welcome = [](const char *task, int shift, int lag) {

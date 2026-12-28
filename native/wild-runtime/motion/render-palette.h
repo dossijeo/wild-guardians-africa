@@ -11,6 +11,13 @@ namespace wild::motion {
 struct PaletteLayout {
     const std::uint32_t limit;
     std::uint32_t floats = 0;
+    // The sample rows address the batch in place. Inline poses and the
+    // independently animated portrait follow it, regardless of draw order.
+    bool beginBatch(const PaletteBatch *batch) noexcept {
+        if (floats || !batch || batch->used() > limit / 16) return false;
+        floats = static_cast<std::uint32_t>(batch->used() * 16);
+        return true;
+    }
     bool append(std::size_t count, std::uint32_t &offset) noexcept {
         if (floats > limit || (floats | count) % 16 || count > limit - floats) return false;
         offset = floats / 4;

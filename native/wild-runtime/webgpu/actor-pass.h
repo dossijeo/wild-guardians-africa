@@ -4,6 +4,7 @@
 #include "../terrain-pipeline.h"
 #include "../actor-uniform.h"
 #include "../actor-composition.h"
+#include "../motion/render-palette.h"
 #include "../actor-pipeline.h"
 #include "../world-composition.h"
 #include "pipeline.h"
@@ -152,13 +153,17 @@ class ActorPass {
         }
         return true;
     }
-    bool prepareLive(const std::vector<float> &world, const std::vector<float> &guide, bool changed) {
-        const size_t total = world.size() + guide.size();
+    bool prepareLive(const motion::PaletteBatch *batch, const std::vector<float> &world,
+                     const std::vector<float> &guide, bool changed) {
+        static_assert(sizeof(motion::JointMatrix) == 16 * sizeof(float));
+        const size_t prefix = batch ? batch->used() * 16 : 0;
+        const size_t total = prefix + world.size() + guide.size();
         if (!total) return false;
         const bool updateWorld = changed || total > liveCapacity_;
-        if (updateWorld)
-            for (float v : world)
-                if (!std::isfinite(v)) return false;
+        if (updateWorld && batch)
+            for (size_t i = 0; i < batch->used(); ++i)
+                for (float v : batch->data()[i].v)
+                    if (!std::isfinite(v)) return false;
         for (float v : guide)
             if (!std::isfinite(v)) return false;
         if (total > liveCapacity_) {
@@ -192,10 +197,12 @@ class ActorPass {
             liveGroups_[1] = groups[1];
             liveCapacity_ = capacity;
         }
+        if (updateWorld && prefix)
+            wgpuQueueWriteBuffer(queue_, liveBones_, 0, batch->data(), prefix * sizeof(float));
         if (updateWorld && !world.empty())
-            wgpuQueueWriteBuffer(queue_, liveBones_, 0, world.data(), world.size() * sizeof(float));
+            wgpuQueueWriteBuffer(queue_, liveBones_, prefix * sizeof(float), world.data(), world.size() * sizeof(float));
         if (!guide.empty())
-            wgpuQueueWriteBuffer(queue_, liveBones_, world.size() * sizeof(float),
+            wgpuQueueWriteBuffer(queue_, liveBones_, (prefix + world.size()) * sizeof(float),
                                  guide.data(), guide.size() * sizeof(float));
         return true;
     }
@@ -532,10 +539,12 @@ class ActorPass {
     static constexpr uint32_t paletteLimit = 128u * 1024u * 1024u / sizeof(float);
     bool uploadAndDrawContacts(WGPURenderPassEncoder pass, const wild::WorldScene &scene, const float *vp,
                 const std::vector<ActorDraw> &draws, const std::vector<ActorContact> &contacts,
-                bool contactsChanged, bool changed,
+                bool contactsChanged, bool changed, const motion::PaletteBatch *batch,
                 const std::vector<float> &world, const std::vector<float> &guide, size_t worldCount) {
-        if (world.size() > paletteLimit || guide.size() > paletteLimit - world.size() ||
-            (world.size() | guide.size()) % 16 || worldCount > draws.size() || !device_ || !pass ||
+        motion::PaletteLayout layout{paletteLimit};
+        uint32_t offset;
+        if ((batch && !layout.beginBatch(batch)) || !layout.append(world.size(), offset) ||
+            !layout.append(guide.size(), offset) || worldCount > draws.size() || !device_ || !pass ||
             !vp || draws.size() > 65536)
             return false;
         for (unsigned i = 0; i < 16; i++)
@@ -562,12 +571,12 @@ class ActorPass {
         for (const auto &d : draws)
             if (d.live) {
                 needsLive = true;
-                if (!validLive(d, world.size() + guide.size()))
+                if (!validLive(d, layout.floats))
                     return false;
             }
         // A paused world keeps its live poses in place. The independent
         // tutorial clock owns only the tail of the shared palette.
-        if (needsLive && !prepareLive(world, guide, changed)) return false;
+        if (needsLive && !prepareLive(batch, world, guide, changed)) return false;
         try {
             while (slots_.size() < draws.size())
                 if (!slot())

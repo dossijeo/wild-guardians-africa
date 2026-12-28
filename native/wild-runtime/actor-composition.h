@@ -11,6 +11,13 @@ inline bool planting(const WorldActor &a) {
     return a.clip == "plant" && a.load.field && a.time < acting::SeedBed::end;
 }
 inline bool livePose(const WorldActor &a) { return a.motionId || !a.bones.empty(); }
+// Both hosts use the first clip's canonical skeleton for live animal poses.
+// The tutorial guide has its own rig and never enters this path.
+inline bool validInlinePose(const WorldActor &a, size_t joints) {
+    return !a.motionId && !actors::personModel(a.model) && joints && a.bones.size() % 16 == 0 &&
+           a.bones.size() / 16 == joints && a.yaw == 0 && a.scale == 1 &&
+           std::all_of(a.bones.begin(), a.bones.end(), [](float v) { return std::isfinite(v); });
+}
 // An absent model gets a marker. A resident animal awaiting a sample can
 // only fall back to its clip when the producer supplies a usable animation.
 enum class MissingPose { bakedClip, wait };

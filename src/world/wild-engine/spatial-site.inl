@@ -1,0 +1,188 @@
+// Included beside the native spatial indices so C++ and the WASM ABI use
+// exactly the same terrain, obstacle buckets and prop residency checks.
+namespace wild::spatial {
+double distance(Point a,Point b) { return std::hypot(a[0]-b[0],a[1]-b[1]); }
+
+// Check dynamic polygon buffers and permanent hulls with the same edge test.
+template<bool Measure,class Vertex>
+static double polygonDistance(size_t count,Vertex vertex,Point v) {
+    bool found=false;
+    double best=std::numeric_limits<double>::infinity();
+    for (size_t i=0,j=count-1;i<count;j=i++) {
+        const auto a=vertex(i), b=vertex(j);
+        if ((a[1]>v[1])!=(b[1]>v[1]) && v[0]<(b[0]-a[0])*(v[1]-a[1])/(b[1]-a[1])+a[0])
+            found=!found;
+        if constexpr (Measure) {
+            const double x=b[0]-a[0], z=b[1]-a[1], length=x*x+z*z;
+            const double t=length ? std::clamp(((v[0]-a[0])*x+(v[1]-a[1])*z)/length,0.,1.) : 0.;
+            best=std::min(best,std::hypot(v[0]-a[0]-t*x,v[1]-a[1]-t*z));
+        }
+    }
+    return found ? 0. : best;
+}
+
+static bool inside(const Polygon &p,Point v) {
+    return polygonDistance<false>(p.size(),[&](size_t i){return p[i];},v)==0;
+}
+
+double clearance(const Polygon &p,Point v) {
+    return polygonDistance<true>(p.size(),[&](size_t i){return p[i];},v);
+}
+
+static bool overlaps(const Polygon &left,const Polygon &right) {
+    for (auto p : left) if (clearance(right,p)<1e-8) return true;
+    for (auto p : right) if (clearance(left,p)<1e-8) return true;
+    auto side=[](Point a,Point b,Point p) {
+        return (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+    };
+    for (size_t i=0;i<left.size();++i) for (size_t j=0;j<right.size();++j) {
+        auto a=left[i], b=left[(i+1)%left.size()], c=right[j], d=right[(j+1)%right.size()];
+        if (side(a,b,c)*side(a,b,d)<0 && side(c,d,a)*side(c,d,b)<0) return true;
+    }
+    return false;
+}
+
+static bool gentle(double x,double z) {
+    auto height=[&](double x,double z) {
+        const double h=spatial_surface_anywhere(float(x),float(z));
+        return worldBiome==5 ? std::max(h,double(spatial_fluid_surface_level())) : h;
+    };
+    return std::hypot(height(x+.8,z)-height(x-.8,z),height(x,z+.8)-height(x,z-.8))<=.8;
+}
+
+Plot::Plot(Point p,Polygon points) : at(p),hull(std::move(points)),low(at),high(at) {
+    for (auto v : hull) for (int i=0;i<2;++i) {
+        low[i]=std::min(low[i],v[i]);
+        high[i]=std::max(high[i],v[i]);
+    }
+}
+template<class Check> bool Plot::samples(double step,double edge,Check accept) const {
+    for (auto p : hull) if (!accept(p)) return false;
+    for (double x=low[0];x<=high[0];x+=step) for (double z=low[1];z<=high[1];z+=step)
+        if (inside(hull,{x,z}) && !accept(Point{x,z})) return false;
+    for (size_t i=0;i<hull.size();++i) {
+        auto a=hull[i], b=hull[(i+1)%hull.size()];
+        const int n=int(std::ceil(distance(a,b)/edge));
+        for (int j=1;j<n;++j)
+            if (!accept(Point{a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n})) return false;
+    }
+    return true;
+}
+bool Plot::dry() const {
+    return samples(.25,.25,[](Point p){return spatial_fluid_level_anywhere(float(p[0]),float(p[1]))==0;});
+}
+bool Plot::buildable() {
+    const double base=spatial_surface_anywhere(float(at[0]),float(at[1]));
+    if (!samples(.5,1.,[&](Point p){
+        auto [x,z]=p;
+        return std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12 &&
+            gentle(x,z);
+    })) return false;
+    // These are the physical obstacles, including committed structures.
+    for (const auto &row : polygonIndex().byId) {
+        const auto &p=row.second;
+        if (p.maxX<low[0] || p.minX>high[0] || p.maxZ<low[1] || p.minZ>high[1]) continue;
+        Polygon other;
+        for (size_t i=0;i<p.xy.size();i+=2) other.push_back({p.xy[i],p.xy[i+1]});
+        if (overlaps(hull,other)) return false;
+    }
+    return collectProps(0);
+}
+
+bool Plot::collectProps(double radius) {
+    remove.clear();
+    const double margin=radius+4.;
+    const int minX=int(std::floor((low[0]-margin+24)/side));
+    const int maxX=int(std::floor((high[0]+margin+24)/side));
+    const int minZ=int(std::floor((low[1]-margin+24)/side));
+    const int maxZ=int(std::floor((high[1]+margin+24)/side));
+    for (int z=minZ;z<=maxZ;++z) for (int x=minX;x<=maxX;++x) {
+        const auto it=residentVisibleProps().find(chunkKey(x,z));
+        if (it==residentVisibleProps().end()) return false;
+        for (const auto &prop : it->second) {
+            if (prop.x<low[0]-margin || prop.x>high[0]+margin ||
+                prop.z<low[1]-margin || prop.z>high[1]+margin) continue;
+            const Point p{prop.x,prop.z};
+            if (hull.empty() ? distance(p,at)>=radius+prop.radius : clearance(hull,p)>=prop.radius) continue;
+            if (solidSlot(prop.slot)) return false;
+            remove.push_back({prop.group,prop.gx,prop.gz});
+        }
+    }
+    return remove.size()<=128;
+}
+
+bool Plot::plantable() {
+    return diskAvailable(float(at[0]),float(at[1]),.4)==1 && collectProps(.4);
+}
+
+// Only the overlay sees this purchase until both directions are proven.
+double Plot::route(Point entry,Point service) const {
+    const double unavailable=std::numeric_limits<double>::infinity();
+    auto *shape=spatial_overlay_polygon_ptr(1);
+    auto *props=spatial_overlay_prop_ptr(int(remove.size()));
+    if (!shape || (!props && !remove.empty()) || hull.size()<3 || hull.size()>64) return unavailable;
+    *shape++=float(hull.size());
+    *shape++=0;
+    for (auto p : hull) { *shape++=float(p[0]); *shape++=float(p[1]); }
+    for (auto &p : remove) { *props++=p.group; *props++=p.gx; *props++=p.gz; }
+    const int n=int(remove.size());
+    if (spatial_overlay_local_clear(float(entry[0]),float(entry[1]),float(entry[0]),float(entry[1]),0,0,n,1)!=1)
+        return unavailable;
+    auto reach=[&](Point a,Point b) {
+        auto *target=spatial_overlay_reach_input_ptr(1);
+        if (!target) return unavailable;
+        target[0]=float(b[0]); target[1]=float(b[1]);
+        if (spatial_overlay_reach_batch(float(a[0]),float(a[1]),1,0,0,n,0,0,48,1,1)<0 ||
+            spatial_overlay_reach_result_ptr()[0]!=1) return unavailable;
+        return double(spatial_overlay_reach_cost_ptr()[0]);
+    };
+    return std::isfinite(reach(entry,service)) ? reach(service,entry) : unavailable;
+}
+
+int diskAvailable(float x,float z,double cropRadius){
+  if(!(cropRadius>0 && cropRadius<=8))return -1;
+  if(!navReady||!std::isfinite(x)||!std::isfinite(z))return -1;
+  const ChunkSpatialSample* sample=residentSample(x,z);
+  if(!sample)return -1;
+  for(int i=0;i<5;i++){
+    const double px=x+(i==1?cropRadius:i==2?-cropRadius:0);
+    const double pz=z+(i==3?cropRadius:i==4?-cropRadius:0);
+    if(!gentle(px,pz)||
+       spatial_fluid_level_anywhere(float(px),float(pz))!=0)return 0;
+  }
+  const int minCx=int(std::floor((x-(cropRadius+4)+24)/side));
+  const int maxCx=int(std::floor((x+(cropRadius+4)+24)/side));
+  const int minCz=int(std::floor((z-(cropRadius+4)+24)/side));
+  const int maxCz=int(std::floor((z+(cropRadius+4)+24)/side));
+  for(int cz=minCz;cz<=maxCz;cz++)for(int cx=minCx;cx<=maxCx;cx++){
+    const auto props=residentSolidProps().find(chunkKey(cx,cz));
+    if(props==residentSolidProps().end())return -1;
+    for(const Prop& prop:props->second)
+      if(std::hypot(double(x)-prop.x,double(z)-prop.z)<prop.radius+cropRadius)
+        return 0;
+  }
+  const double extra=std::max(0.,cropRadius+.7-maxIndexedRadius);
+  for(int bz=int(std::floor((z-extra)/barrierBucketWidth));bz<=int(std::floor((z+extra)/barrierBucketWidth));++bz)
+  for(int bx=int(std::floor((x-extra)/barrierBucketWidth));bx<=int(std::floor((x+extra)/barrierBucketWidth));++bx){
+    const auto key=barrierKey(bx,bz);
+    const auto& barriers=barrierIndex();
+    if(const auto bucket=barriers.buckets.find(key);bucket!=barriers.buckets.end())
+      for(int id:bucket->second){
+        const Barrier& wall=barriers.byId.at(id);
+        if(std::hypot(double(x)-wall.x,double(z)-wall.z)<cropRadius+.7)return 0;
+      }
+    if(polygonRegistry){
+      const auto& polygons=*polygonRegistry;
+      if(const auto bucket=polygons.buckets.find(key);bucket!=polygons.buckets.end())
+        for(int id:bucket->second){
+          const PolygonObstacle& polygon=polygons.byId.at(id);
+          if(x<polygon.minX-cropRadius||x>polygon.maxX+cropRadius||
+             z<polygon.minZ-cropRadius||z>polygon.maxZ+cropRadius)continue;
+          const auto vertex=[&](size_t i){return Point{polygon.xy[i*2],polygon.xy[i*2+1]};};
+          if(polygonDistance<true>(polygon.xy.size()/2,vertex,{x,z})<cropRadius)return 0;
+        }
+    }
+  }
+  return 1;
+}
+} // namespace wild::spatial

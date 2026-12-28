@@ -14,6 +14,7 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "spatial-site.h"
 #include "spatial-static-mutations.h"
 #include "spatial-residency-mutations.h"
 #include "spatial-prop-mutations.h"
@@ -79,6 +80,7 @@ constexpr int pad=4,latticeSpan=grid+pad*2;
 constexpr int propBucketWidth=8,propBucketSide=8;
 constexpr double maxIndexedRadius=2.0;
 constexpr double pi=3.14159265358979323846;
+bool solidSlot(int slot){return slot<=3||(slot>=10&&slot<=12)||slot>=18;}
 struct Prop {float x,z,y,radius,scale,yaw;int32_t slot,group,gx,gz;};
 static_assert(sizeof(Prop)==40);
 struct PropKey {int32_t group,gx,gz;bool operator==(const PropKey& other)const{
@@ -1161,7 +1163,7 @@ void prepareSelectedChunk(int cx,int cz,bool visual){
           // Keep one continuous dry ingress on each bank for the largest
           // animal. Solid procedural props otherwise seal short canyon pockets
           // even where the terrain itself leaves a traversable corridor.
-          const bool solid=slot<=3||(slot>=10&&slot<=12)||slot>=18;
+          const bool solid=solidSlot(slot);
           const double lane=mainRiverReach(z)+4.2;
           if(solid&&std::abs(distance-lane)<radius+1.55+1.0)continue;
           if(distance-radius<mainRiverReach(z)+.3)continue;
@@ -1180,7 +1182,7 @@ void prepareSelectedChunk(int cx,int cz,bool visual){
           float(unit(cellHash(gx,gz,317))*2*pi),slot,type,gx,gz};
         const bool owned=x>=x0&&x<x0+48&&z>=z0&&z<z0+48;
         if(owned)props.push_back(prop);
-        if((slot<=3||(slot>=10&&slot<=12)||slot>=18)&&
+        if(solidSlot(slot)&&
            x+radius+maxIndexedRadius>=x0&&x-radius-maxIndexedRadius<x0+48&&
            z+radius+maxIndexedRadius>=z0&&z-radius-maxIndexedRadius<z0+48){
           solidProps.push_back(prop);
@@ -4090,68 +4092,14 @@ int spatial_overlay_reach_batch(float x,float z,int count,int removeCount,
   }
   return found;
 }
+extern "C++" {
+#include "spatial-site.inl"
+}
 // Crop placement advice is separate from movement passability: a worker may
 // cross an automatic gate, but a seed cannot be placed on that wall. -1 means
 // the resident prop/terrain data is missing; callers must not claim no space.
 int spatial_crop_placement_valid(float x,float z){
-  if(!navReady||!std::isfinite(x)||!std::isfinite(z))return -1;
-  const ChunkSpatialSample* sample=residentSample(x,z);
-  if(!sample)return -1;
-  constexpr double cropRadius=.4;
-  const auto surfaceAt=[&](double px,double pz){
-    const double ground=spatial_surface_anywhere(float(px),float(pz));
-    return worldBiome==5?std::max(ground,double(spatial_fluid_surface_level())):ground;
-  };
-  for(int i=0;i<5;i++){
-    const double px=x+(i==1?cropRadius:i==2?-cropRadius:0);
-    const double pz=z+(i==3?cropRadius:i==4?-cropRadius:0);
-    const double slope=std::hypot(surfaceAt(px+.8,pz)-surfaceAt(px-.8,pz),
-      surfaceAt(px,pz+.8)-surfaceAt(px,pz-.8))/1.6;
-    if(!std::isfinite(slope)||slope>.5||
-       spatial_fluid_level_anywhere(float(px),float(pz))!=0)return 0;
-  }
-  const int minCx=int(std::floor((x-4.4+24)/side));
-  const int maxCx=int(std::floor((x+4.4+24)/side));
-  const int minCz=int(std::floor((z-4.4+24)/side));
-  const int maxCz=int(std::floor((z+4.4+24)/side));
-  for(int cz=minCz;cz<=maxCz;cz++)for(int cx=minCx;cx<=maxCx;cx++){
-    const auto props=residentSolidProps().find(chunkKey(cx,cz));
-    if(props==residentSolidProps().end())return -1;
-    for(const Prop& prop:props->second)
-      if(std::hypot(double(x)-prop.x,double(z)-prop.z)<prop.radius+cropRadius)
-        return 0;
-  }
-  const int bx=int(std::floor(x/barrierBucketWidth));
-  const int bz=int(std::floor(z/barrierBucketWidth));
-  const auto key=barrierKey(bx,bz);
-  const auto& barriers=barrierIndex();
-  if(const auto bucket=barriers.buckets.find(key);bucket!=barriers.buckets.end())
-    for(int id:bucket->second){
-      const Barrier& wall=barriers.byId.at(id);
-      if(std::hypot(double(x)-wall.x,double(z)-wall.z)<1.1)return 0;
-    }
-  if(polygonRegistry){
-    const auto& polygons=*polygonRegistry;
-    if(const auto bucket=polygons.buckets.find(key);bucket!=polygons.buckets.end())
-      for(int id:bucket->second){
-        const PolygonObstacle& polygon=polygons.byId.at(id);
-        if(x<polygon.minX-cropRadius||x>polygon.maxX+cropRadius||
-           z<polygon.minZ-cropRadius||z>polygon.maxZ+cropRadius)continue;
-        bool inside=false;
-        double nearest=std::numeric_limits<double>::infinity();
-        const int count=int(polygon.xy.size()/2);
-        for(int i=0,j=count-1;i<count;j=i++){
-          const double ax=polygon.xy[i*2],az=polygon.xy[i*2+1];
-          const double bx=polygon.xy[j*2],bz=polygon.xy[j*2+1];
-          if((az>z)!=(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
-          const double dx=bx-ax,dz=bz-az,length=dx*dx+dz*dz;
-          const double t=length?std::clamp(((x-ax)*dx+(z-az)*dz)/length,0.0,1.0):0;
-          nearest=std::min(nearest,std::hypot(x-ax-dx*t,z-az-dz*t));
-        }
-        if(inside||nearest<cropRadius)return 0;
-      }
-  }
-  return 1;
+  return wild::spatial::diskAvailable(x,z,.4);
 }
 // One JS->WASM call classifies many actor/crop positions. Each output row is
 // [unknown, component0..3]; -1 denotes an unused component slot. Keep every

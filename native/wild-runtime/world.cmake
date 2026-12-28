@@ -1,6 +1,6 @@
 # Reuse the production terrain generator. The C ABI owns global buffers, so
 # generateWorld serializes access and copies each chunk before releasing it.
-set(engine "${WILD_ASSET_ROOT}/src/world/wild-engine")
+set(engine "${CMAKE_CURRENT_SOURCE_DIR}/../../src/world/wild-engine")
 add_library(wild-spatial STATIC
     "${engine}/spatial-savanna.cpp" "${engine}/lazy-sectors.cpp"
     "${engine}/spatial-route-planner.cpp" "${engine}/spatial-action-planner.cpp"
@@ -28,7 +28,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/crop-rules.inc" CONT
 set(sites "${CMAKE_CURRENT_BINARY_DIR}/generated/world-sites.h")
 add_custom_command(OUTPUT "${sites}"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-sites.cjs" "${WILD_ASSET_ROOT}" "${sites}"
-  DEPENDS convert-sites.cjs "${engine}/spatial-savanna.wasm"
+  DEPENDS convert-sites.cjs "${WILD_ASSET_ROOT}/src/world/wild-engine/spatial-savanna.wasm"
   DEPFILE "${sites}.d" VERBATIM)
 target_sources(wild-profile PRIVATE "${sites}")
 set(center "${CMAKE_CURRENT_BINARY_DIR}/generated/world-center-geometry.h")
@@ -36,6 +36,8 @@ add_custom_command(OUTPUT "${center}"
   COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/convert-centers.cjs"
     "${WILD_ASSET_ROOT}/src/world/center-geometries.js" "${center}"
   DEPENDS convert-centers.cjs "${WILD_ASSET_ROOT}/src/world/center-geometries.js" VERBATIM)
+target_sources(wild-spatial PRIVATE world-terrain-state.cpp "${center}")
+set_source_files_properties(world-terrain-state.cpp PROPERTIES INCLUDE_DIRECTORIES "${WILD_JSON_DIR};${CMAKE_CURRENT_BINARY_DIR}/generated")
 add_library(wild-terrain STATIC world-terrain.cpp world-items.cpp "${center}")
 target_include_directories(wild-terrain PRIVATE "${WILD_JSON_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(wild-terrain PUBLIC wild-spatial Threads::Threads)

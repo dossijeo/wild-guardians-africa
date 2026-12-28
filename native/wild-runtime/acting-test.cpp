@@ -997,12 +997,12 @@ static void beasts(const fs::path& path) {
         clock += 1;
     }
     // A retreat can publish its first displacement and new bearing together.
-    // The contact is over. Carry only the old orientation into the running link.
-    for(float yaw:{-3.08f,3.08f}) {
+    // Retain the displayed bearing from a walk as well as a completed strike.
+    for(const char *prior:{"Weapon_Combo","walk"}) for(float yaw:{-3.08f,3.08f}) {
         links->clear();
         draw.clear();
         for(auto &a:actors) {
-            a.clip="Weapon_Combo"; a.stance=State::none; a.time=.76f; a.yaw=0;
+            a.clip=prior; a.stance=State::none; a.time=a.clip=="walk"?.36f:.76f; a.yaw=0;
         }
         out=show(clock);
         std::memcpy(original.data(),out->data(),original.size()*64);
@@ -2314,6 +2314,25 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
                   "Hoe reach changed running or recovery");
         }
         check(planting.catchUp==run.baseFloat4+99*28*4, "Missing pickup arcs");
+        {
+            WorldActor crop;
+            crop.id="worker-1";crop.model=model;crop.faceTraits=42;
+            crop.clip="harvest";crop.time=3.56f;crop.load.field=true;
+            const auto pose=planting.select(crop,{7,9,.5f});
+            const auto hold=planting.rise+CratePoses::riseSteps*CratePoses::loaded;
+            check(pose.a==hold+CratePoses::loaded && pose.mix==0,"Harvest missed the handles");
+            std::vector<WorldActor> before{crop};
+            for (float dz : {0.f,.04f}) {
+                auto box=crop;box.clip="carry";box.load={};box.z=dz;box.time=.72f;
+                projectWorkerTransition(box,before,.04f);
+                interpolateLoad(crop,box,1.f);
+                const auto loaded=planting.select(box,{7,9,.5f});
+                check(box.load.carry && box.load.planted==1 && box.load.rise==1 &&
+                      loaded.b==hold && loaded.mix==1,"First crate frame missed standing grip");
+            }
+            crop.load.field=false;
+            check(planting.select(crop,{7,9,.5f}).a==7,"Plain harvest changed");
+        }
         for (float first : {.44f, .73f, 1.24f, 2.12f, 2.4f, 2.8f}) {
             WorldActor worker{};
             worker.id="worker-1";
@@ -3148,6 +3167,16 @@ int main(int argc,char **argv) {
                 {"late","lion","walk",0,0,0,0,0,1,0,{}},
                 {"worker","youngFemale","plant",0,0,0,0,0,1,0,{}}};
             source[1].bones.resize(16);
+            auto physical = source[1];
+            check(render::validInlinePose(physical, 1) && !render::validInlinePose(physical, 2), "inline rig");
+            physical.bones.back() = std::numeric_limits<float>::quiet_NaN();
+            check(!render::validInlinePose(physical, 1), "inline nonfinite");
+            physical = source[1]; physical.yaw = 1;
+            check(!render::validInlinePose(physical, 1), "inline yaw");
+            physical = source[1]; physical.scale = 2;
+            check(!render::validInlinePose(physical, 1), "inline scale");
+            physical = source[1]; physical.model = "youngFemale";
+            check(!render::validInlinePose(physical, 1), "inline worker");
             source[2].sampleId = 12;
             source[3].sampleId = 13;
             source[4].load.field = true;

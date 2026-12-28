@@ -34,7 +34,11 @@ int main() {
           "unordered actor resolves indexed offset in float4");
     // External batch, inline physical pose and the tutorial tail.
     PaletteLayout layout{96};
-    check(layout.append(batch.used()*16, offset) && offset == 0, "external prefix");
+    PaletteLayout shortBuffer{47};
+    check(!shortBuffer.beginBatch(&batch) && !shortBuffer.floats, "reject oversized external prefix");
+    check(!layout.beginBatch(nullptr) && layout.beginBatch(&batch) && layout.floats == 48,
+          "whole external prefix");
+    check(!layout.beginBatch(&batch) && layout.floats == 48, "cannot replace an active batch");
     check(layout.append(16, offset) && offset == 12, "inline matrix");
     check(layout.append(32, offset) && offset == 16 && layout.floats == 96, "guide at capacity");
     check(!layout.append(16, offset) && offset == 16 && layout.floats == 96, "overflow unchanged");

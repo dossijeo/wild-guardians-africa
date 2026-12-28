@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+  stdin: { contents: "export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -35,7 +35,18 @@ if (process.argv[4]) {
   assert.ok(prices.length && prices.every(n=>Number.isSafeInteger(n)&&n>0));
   const spellSeconds = ['shield','growth','multiply','attack'].map(id=>api.exports.BALANCE.spells.find(v=>v.id===id).duration_seconds);
   assert.ok(spellSeconds.every(n=>Number.isFinite(n)&&n>=0));
-  const rows = ['inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
+  const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters})=>{
+    assert.ok(typeof id==='string' && [plant_cost,total_waters].every(n=>Number.isSafeInteger(n)&&n>0));
+    return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+'}';
+  });
+  const rows = [
+    'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
+    'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',
+    'inline constexpr double firstCenterRadius = '+api.exports.FIRST_CENTER_RADIUS+';',
+    'inline constexpr int cropHealth = '+api.exports.BALANCE.raids.crop_hit_points+';',
+    'struct Crop { const char *species; int cost, waters; };',
+    'inline constexpr Crop crops[] = {' + goods.join(', ') + '};',
+    'inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
     'inline constexpr double spellSeconds[] = {' + spellSeconds.join(', ') + '};',
     'inline constexpr double gestureEnd = ' + api.exports.GUARDIAN_ATTACK_TIMING.gestureEnd + ';',
     'inline constexpr Terms terms{' + [young,older,metres].join(', ') + '};',

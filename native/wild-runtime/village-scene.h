@@ -497,6 +497,8 @@ class VillageScene {
         }
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {
+            std::array<unsigned,24> lifts;
+            unsigned count=0;
             for (const auto &row : j.at("village")) {
                 if (effects.size() >= 128) break;
                 WorldEffect e;
@@ -509,11 +511,19 @@ class VillageScene {
                 if (fieldContacts && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration) {
                     const bool onset=window.previousShown && window.gap>0 && window.gap<=.25 &&
                                      e.age<=window.gap+.00001;
-                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,
-                                          elapsed-e.age,&contactOwners,onset ? &before : nullptr);
+                    const auto &kind=row.at(0).get_ref<const std::string &>();
+                    if (onset && kind=="lift" && e.age<.55f && count<lifts.size())
+                        lifts[count++]=unsigned(effects.size());
+                    else
+                        wild::acting::contact(after,kind,e.x,e.z,e.age,elapsed-e.age,&contactOwners);
                 }
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));
+            }
+            if (count>1) shareLifts(after,before,effects,lifts.data(),count,elapsed,contactOwners);
+            for (unsigned i=0;i<count;++i) {
+                const auto &e=effects[lifts[i]];
+                wild::acting::contact(after,"lift",e.x,e.z,e.age,elapsed-e.age,&contactOwners,&before);
             }
         }
     }

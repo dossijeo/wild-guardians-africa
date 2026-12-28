@@ -87,7 +87,7 @@ inline float stepDuration(Step from, Step to) noexcept {
     if (to == Step::water) return travelling(from) ? .28f : .18f;
     if (to == Step::harvest) return .24f;
     if (from == Step::water) return to == Step::run ? .25f : .32f;
-    if (from == Step::harvest) return .19f;
+    if (from == Step::harvest) return .24f;
     if (from == Step::box) return .30f;
     if (from == Step::watch || to == Step::watch) return .21f;
     if (travelling(from) && travelling(to)) return .21f;
@@ -110,7 +110,7 @@ inline WorldActor::StepCue afterHome(const WorldActor::StepCue &cue, Step to) no
 inline float releaseWidth(Step from, Step to) noexcept {
     // Start the first running stride before the root travels far.
     if (from == Step::water) return to == Step::run ? .33f : to == Step::walk ? .52f : .80f;
-    return to == Step::run ? .20f : to == Step::walk ? .28f : .54f;
+    return to == Step::run ? .36f : to == Step::walk ? .42f : .54f;
 }
 inline float workRelease(Step from, Step to) noexcept {
     return .012f + releaseWidth(from, to) * (stepDuration(from, to) - .035f - .012f);
@@ -247,7 +247,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         (from == Step::rest || travelling(from)) && (to == Step::rest || travelling(to)) &&
         p.step.age >= 0 && p.step.age < workRelease(work, from)) {
         const float age = span + resumedWork(work, from, to, p.step.age);
-        a.step = {work, p.step.phase, a.time + rate * (stepDuration(work,to) - .035f - age), age, 0};
+        a.step = {work, p.step.phase, a.time + rate * (stepDuration(work,to) - .035f - age), age, p.step.planted};
         return;
     }
     const bool dropping = from==Step::rest && travelling(to) && p.load.release>0 && p.load.release<.86f;
@@ -256,6 +256,7 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
     // After lowering the arms the only remaining load cue is the
     // interpolation from the first idle key to the live breathing phase.
     const float weight = source == Step::box ? p.load.planted :
+                         source == Step::harvest && p.load.field ? 1.f :
                          from == Step::rest && travelling(to) && p.load.release >= .86f &&
                          p.load.release < 1.f ? p.load.release : 0.f;
     a.step = {source, dropping ? p.load.lastPhase : p.time,
@@ -346,10 +347,12 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         if (a.load.pickup) a.load.lastPhase=p.load.pickup ? p.load.lastPhase : p.time;
     }else if(a.clip=="carry"){
         const bool pickup=p.clip=="harvest"&&p.load.pickup&&p.time>2.2f;
-        if(!pickup&&p.clip!="carry")return;
-        const bool still=dx*dx+dz*dz<1e-8f && (pickup||p.time==a.time);
+        const bool crop=p.clip=="harvest" && p.load.field && !p.load.pickup &&
+                        p.time>=3.41f && p.time<=3.6f;
+        if(!pickup&&!crop&&p.clip!="carry")return;
+        const bool still=dx*dx+dz*dz<1e-8f && (pickup||crop||p.time==a.time);
         a.load.carry=true;
-        float start=pickup?1.f:p.load.planted;
+        float start=(pickup||crop)?1.f:p.load.planted;
         a.load.planted=std::clamp(start+(still?span/.20f:-span/.17f),0.f,1.f);
         a.load.rise=std::min(1.f,(pickup?0.f:p.load.rise)+span/.18f);
         // Keep a single stride anchor through the transfer. Re-evaluating
@@ -413,7 +416,7 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
     }
     // These handovers cross clips without a normal step blend. Keep
     // the eyes and effort with the hands. Never open an extra stream.
-    if(pouring || (a.load.carry && p.clip=="harvest" && p.load.pickup) ||
+    if(pouring || (a.load.carry && p.clip=="harvest" && (p.load.pickup||p.load.field)) ||
        (a.clip=="idle" && a.load.release>0 && p.clip=="carry")) {
         if (a.blink>0) a.blink+=(p.blink-a.blink)*tail;
         a.gazeX+=(p.gazeX-a.gazeX)*tail;
@@ -423,7 +426,7 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
     }
     if(a.load.carry&&(a.load.planted>0||p.load.planted>0||a.load.rise<1)){
         const bool picking=p.clip=="harvest"&&p.load.pickup;
-        a.load.planted+=((picking?1.f:p.load.planted)-a.load.planted)*tail;
+        a.load.planted+=((p.clip=="harvest"?1.f:p.load.planted)-a.load.planted)*tail;
         a.load.rise+=((picking?0.f:p.load.rise)-a.load.rise)*tail;
     }else if(a.clip=="idle"&&a.load.release>0){
         const float start=p.clip=="idle"?p.load.release:0.f;
@@ -640,6 +643,85 @@ struct ContactOwners {
     }
 };
 
+inline bool newCarrier(const WorldActor &p,const std::vector<WorldActor> &previous) noexcept {
+    if (p.clip!="carry") return false;
+    for (const auto &old:previous) {
+        if (old.id!=p.id) continue;
+        const float dx=p.x-old.x, dz=p.z-old.z;
+        return old.clip=="harvest" && !old.load.pickup && old.model==p.model &&
+               old.faceTraits==p.faceTraits && worker(old) && dx*dx+dz*dz<=1.f;
+    }
+    return false;
+}
+
+// Only batch fresh lifts from the same publication. A worker can stand
+// closer to two plants than either of the other harvesters. Try free
+// neighbours first, then move a provisional match if it has another option.
+inline void shareLifts(const std::vector<WorldActor> &people,const std::vector<WorldActor> &previous,
+                       const std::vector<WorldEffect> &effects,const unsigned *indices,unsigned count,
+                       double elapsed,ContactOwners &owners) {
+    using Entry=ContactOwners::Entry;
+    std::array<Entry*,24> plants;
+    unsigned n=0;
+    for (unsigned i=0;i<count;++i) {
+        const auto &e=effects[indices[i]];
+        if (!std::isfinite(e.x) || !std::isfinite(e.z)) return;
+        auto &slot=owners.find(4,e.x,e.z,elapsed-e.age);
+        if (slot.face) return; // never change a published assignment
+        if (std::find(plants.begin(),plants.begin()+n,&slot)==plants.begin()+n) plants[n++]=&slot;
+    }
+    if (n<2) return;
+    std::array<const WorldActor*,24> carriers;
+    unsigned m=0;
+    for (const auto &p:people) if (worker(p) && newCarrier(p,previous)) {
+        if (m==carriers.size()) return;
+        carriers[m++]=&p;
+    }
+    if (m<2) return;
+    std::sort(plants.begin(),plants.begin()+n,[](auto a,auto b){
+        if (a->x!=b->x) return a->x<b->x;
+        return a->z==b->z ? a->at<b->at : a->z<b->z;
+    });
+    // Each search visits a carrier at most once. Recursion is bounded
+    // by the 24 published contacts, with no dynamically allocated graph.
+    std::array<int,24> owner;
+    owner.fill(-1);
+    auto match=[&](auto &self,unsigned i,uint32_t &seen)->bool {
+        for (;;) {
+            unsigned next=m;
+            float best=2.1f*2.1f;
+            for (unsigned j=0;j<m;++j) {
+                if (seen & (1u<<j)) continue;
+                const auto &p=*carriers[j];
+                const float dx=p.x-plants[i]->x, dz=p.z-plants[i]->z, d=dx*dx+dz*dz;
+                if (!(d<2.1f*2.1f)) continue;
+                if (next<m) {
+                    const bool free=owner[j]<0, priorFree=owner[next]<0;
+                    if (free!=priorFree ? !free :
+                        d>best || (d==best && p.id>=carriers[next]->id)) continue;
+                }
+                next=j;
+                best=d;
+            }
+            if (next==m) return false;
+            seen|=1u<<next;
+            if (owner[next]<0 || self(self,unsigned(owner[next]),seen)) {
+                owner[next]=int(i);
+                return true;
+            }
+        }
+    };
+    for (unsigned i=0;i<n;++i) {
+        uint32_t seen=0;
+        match(match,i,seen);
+    }
+    for (unsigned j=0;j<m;++j) if (owner[j]>=0) {
+        auto &slot=*plants[owner[j]];
+        slot.id=carriers[j]->id;
+        slot.face=carriers[j]->faceTraits;
+    }
+}
+
 // One responsive face per published contact. No IK, gaze targeting of the
 // hands, new task clock, or attempt to infer delivery from a walk cycle.
 inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,
@@ -664,16 +746,7 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
         // the worker who finished harvesting to a passing carrier.
         // Recovering a dropped crate uses the accelerated pickup clip.
         if (lift && previous && entry && !entry->face) {
-            bool fresh=false;
-            if (p.clip=="carry" && !p.load.carry) {
-                for (const auto &old:*previous) {
-                    if (old.id!=p.id) continue;
-                    const float dx=p.x-old.x, dz=p.z-old.z;
-                    fresh=old.clip=="harvest" && !old.load.pickup && old.model==p.model &&
-                          old.faceTraits==p.faceTraits && worker(old) && dx*dx+dz*dz<=1.f;
-                    break;
-                }
-            }
+            const bool fresh=newCarrier(p,*previous);
             if (fresh!=picked) {
                 if (fresh) { nearest=&p; best=d; picked=true; }
                 continue;

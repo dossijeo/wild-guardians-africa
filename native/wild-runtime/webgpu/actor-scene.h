@@ -52,7 +52,8 @@ class ActorScene {
     // Uploads may finish after another view arrives, so retain poses in the
     // actor list until they can be resolved against their resident skeletons.
     std::vector<uint8_t> binary_;
-    std::vector<float> bones_;
+    std::vector<float> bones_; // Inline physical poses only.
+    Uint32 worldFloats_ = 0;
     ActorUpload pending_;
     WorldActor guide_{"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0, 0, 0, 1, 0, {}};
     struct Speech {
@@ -99,7 +100,7 @@ class ActorScene {
         if (!wild::render::prepareGuide(guide_, m.package, speech_ ? &speech_->rig : nullptr,
                                         cue ? &*cue : nullptr, seconds, flight ? &*flight : nullptr))
             return false;
-        motion::PaletteLayout layout{ActorPass::paletteLimit, Uint32(bones_.size())};
+        motion::PaletteLayout layout{ActorPass::paletteLimit, worldFloats_};
         Uint32 offset;
         if (!layout.append(guide_.bones.size(), offset)) return false;
         wild::actors::Sample sample{};
@@ -120,6 +121,9 @@ class ActorScene {
         if (!motion_.prepare(view_, heightAt, view_.animateAnimals))
             return false;
         motion::PaletteLayout layout{ActorPass::paletteLimit};
+        const auto *batch = motion_.batch();
+        if (batch && !layout.beginBatch(batch)) return false;
+        worldFloats_ = layout.floats;
         auto store = [&](bool edit) { return edit ? &scratch_ : nullptr; };
         return wild::render::sceneActors(view_.actors, models_, motion_.rows(), items, markers_,
                                          wild::render::MissingPose::wait, store,
@@ -134,16 +138,13 @@ class ActorScene {
             Uint32 offset = 0;
             if (live) {
                 const auto joints = sample.clip->bones.size();
-                if (sample.person || actor.yaw != 0 || actor.scale != 1 ||
-                    joints > layout.limit / 16 || !layout.append(joints * 16, offset))
-                    return false;
                 if (actor.motionId) {
-                    if (!actor.bones.empty() || !motion_.append(actor, joints, bones_))
-                        return false;
+                    if (!motion::resolveRenderPalette(actor, batch, joints, offset)) return false;
                 } else {
-                    if (actor.bones.size() != joints * 16)
+                    if (!wild::render::validInlinePose(actor, joints) || !layout.append(actor.bones.size(), offset))
                         return false;
                     bones_.insert(bones_.end(), actor.bones.begin(), actor.bones.end());
+                    worldFloats_ = layout.floats;
                 }
             }
             const auto start = draws_.size();
@@ -346,7 +347,7 @@ class ActorScene {
     bool contacts(WGPURenderPassEncoder encoder, const wild::WorldScene &scene, const float *vp) {
         if (!draws_.empty() &&
             !pass.uploadAndDrawContacts(encoder, scene, vp, draws_, contacts_, contactsChanged_,
-                                        dirty_, bones_, guide_.bones, worldCount_))
+                                        dirty_, motion_.batch(), bones_, guide_.bones, worldCount_))
             return false;
         dirty_ = contactsChanged_ = false;
         return true;

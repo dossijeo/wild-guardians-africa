@@ -22,6 +22,17 @@ inline void publishEvent(Json &game, Json event) {
     if (events.size() > 200) events.erase(events.begin());
 }
 
+inline void enqueueTask(Json &game, const std::string &center, const std::string &kind,
+                        const std::string &target) {
+    auto &id = game.at("nextId");
+    auto &seq = game.at("sequence");
+    game.at("tasks").push_back({{"id","task-"+std::to_string(id.get<std::uint64_t>())}, {"created",seq},
+                                {"centerId",center}, {"kind",kind}, {"targetId",target}, {"workerId",nullptr},
+                                {"blocked",false}});
+    id = id.get<std::uint64_t>()+1;
+    seq = seq.get<std::uint64_t>()+1;
+}
+
 inline void rebuildTasks(Json &game) {
     std::unordered_set<std::string> committed;
     auto &workers = game.at("workers");
@@ -60,13 +71,7 @@ inline void rebuildTasks(Json &game) {
     }
     auto enqueue = [&](const std::string &center, const std::string &kind, const std::string &target) {
         if (!assigned.insert(kind + "/" + target).second) return;
-        auto &id = game.at("nextId");
-        auto &seq = game.at("sequence");
-        tasks.push_back({{"id","task-"+std::to_string(id.get<std::uint64_t>())}, {"created",seq},
-                         {"centerId",center}, {"kind",kind}, {"targetId",target}, {"workerId",nullptr},
-                         {"blocked",false}});
-        id = id.get<std::uint64_t>()+1;
-        seq = seq.get<std::uint64_t>()+1;
+        enqueueTask(game,center,kind,target);
     };
     std::unordered_map<std::string,const Json *> centers;
     for (const auto &c : game.at("structures"))
@@ -126,17 +131,24 @@ inline void recordWages(Json &game, int cost) {
     today["wages"] = today.at("wages").get<std::int64_t>() + cost;
 }
 
+inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
+    auto &ledger=draft.at("ledger");
+    const auto balance=coins(ledger);
+    if (cost<0 || cost>balance || ledger.at("entries").contains(id) || contains(draft.at("commandIds"),id))
+        throw std::logic_error("Invalid campaign debit");
+    ledger.at("balance")={{"n",std::to_string(balance-cost)},{"d","1"}};
+    ledger.at("entries")[id]={{"n",std::to_string(-cost)},{"d","1"}};
+    draft.at("commandIds").push_back(id);
+}
+
 // The caller owns a draft of the confirmed campaign. No business rejection
 // mutates it. Publish only after all roster, ledger and task updates succeed.
 inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
     Roster next;
     const auto status = plan(draft, order, terms, next);
     if (status != HireResult::accepted) return status;
-    auto &ledger = draft.at("ledger");
     const auto cost = next.bill.cost;
-    ledger["balance"] = {{"n",std::to_string(coins(ledger)-cost)}, {"d","1"}};
-    ledger.at("entries")[order.id] = {{"n",std::to_string(-cost)}, {"d","1"}};
-    draft.at("commandIds").push_back(order.id);
+    charge(draft,order.id,cost);
     draft.at("workers").swap(next.workers);
     draft.at("people").swap(next.people);
     draft.at("hiringSelection").swap(next.selection);

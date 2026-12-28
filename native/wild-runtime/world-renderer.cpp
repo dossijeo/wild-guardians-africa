@@ -2322,9 +2322,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             return false;
         }
         if (!a.bones.empty()) {
-            const bool person = wild::actors::personModel(a.model);
-            if (person || a.bones.size() != selected->bones.size() * 16 || a.yaw != 0 || a.scale != 1 ||
-                !std::all_of(a.bones.begin(), a.bones.end(), [](float v) { return finite(v); })) {
+            if (!wild::render::validInlinePose(a, selected->bones.size())) {
                 error = "Paleta física de animal inválida";
                 return false;
             }
@@ -2402,10 +2400,9 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
         liveBonesOffsets[i] = offset;
         external = true;
     }
-    if (external && (!poses || poses->used() > 1024ull * 1024))
-        return SDL_SetError("Paletas físicas demasiado grandes");
     wild::motion::PaletteLayout layout{16u * 1024 * 1024};
-    if (external) layout.floats = Uint32(poses->used() * 16);
+    if (external && !layout.beginBatch(poses))
+        return SDL_SetError("Paletas físicas demasiado grandes");
     for (size_t i = 0; i < worldActors.size(); ++i) {
         const auto &actor = worldActors[i];
         if (!actor.motionId && !layout.append(actor.bones.size(), liveBonesOffsets[i]))

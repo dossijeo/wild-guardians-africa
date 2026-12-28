@@ -276,12 +276,24 @@ struct CratePoses {
         }
         return {right ? pose.b : pose.a, hold, settle};
     }
+    static float cropHand(float time) noexcept {
+        return 6.f*std::clamp((3.41f-time)/.17f,0.f,1.f);
+    }
     Sample select(const WorldActor &a, Sample normal) const noexcept {
         if (!rest)
             return normal;
         if (a.clip == "harvest" && a.load.pickup && a.time > .4f)
             return latePickup(a.time, a.load.lastPhase, normal);
         const auto standing = rise + riseSteps * loaded;
+        // The last ordinary pull is complete. Raise both hands on the
+        // existing release arc in reverse, before the box becomes visible.
+        if (a.clip=="harvest" && a.load.field && a.time>=92.f/30 && a.time<=3.6f) {
+            const unsigned drop = standing + loaded;
+            if (a.time<3.24f)
+                return {harvestBase + 92*skeleton, drop + 6*skeleton,
+                        (a.time-92.f/30)/(3.24f-92.f/30)};
+            return pair(drop,skeleton,releaseSteps,cropHand(a.time));
+        }
         if (a.clip == "carry" && a.load.planted > 0) {
             if (carryEnd && a.step.from==WorldActor::Step::box && a.step.phase>=0 && a.step.phase<=1)
                 return launchPose(a.load.planted,a.load.rise,a.time,a.step.phase,a.step.target);
@@ -488,6 +500,7 @@ struct CratePoses {
                    box.times.back() > 86./30 && box.times.back() <= box.duration ? box.times.back() : 0.;
         for (unsigned i = 0; carryEnd && i < 87; ++i)
             if (box.times[i] != double(i)/30) carryEnd = 0;
+        harvestBase = asset.clips[harvest].baseFloat4;
         rest = wc.baseFloat4 + 352 * skeleton;
         reach = rest + skeleton;
         rise = reach + (reachSteps + 1) * skeleton;

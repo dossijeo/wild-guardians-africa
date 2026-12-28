@@ -2,33 +2,14 @@
 #include "arrival.h"
 #include "shift.h"
 #include "tutorial.h"
-#include <optional>
+#include "placement.h"
 #include "../campaign-physics/frame-writer.h"
 #include "identity.h"
-#include <atomic>
-
-extern "C" int spatial_body_count();
+#include "../world-terrain-state.h"
+#include <optional>
 
 namespace wild::campaign {
 namespace {
-// The existing C spatial ABI has a process-wide body registry. Do not clear
-// somebody else's simulation, including on failed or overlapping startup.
-class SpatialLease {
-    inline static std::atomic_flag occupied = ATOMIC_FLAG_INIT;
-  public:
-    SpatialLease() {
-        if (occupied.test_and_set(std::memory_order_acquire))
-            throw std::logic_error("Campaign already open");
-        if (spatial_body_count()) {
-            occupied.clear(std::memory_order_release);
-            throw std::logic_error("Spatial registry still in use");
-        }
-    }
-    SpatialLease(const SpatialLease &) = delete;
-    SpatialLease &operator=(const SpatialLease &) = delete;
-    ~SpatialLease() { occupied.clear(std::memory_order_release); }
-};
-
 workforce::Crew readCrew(const Json &input) {
     const auto &list = input.at("crew");
     workforce::Crew crew{};
@@ -43,11 +24,13 @@ workforce::Crew readCrew(const Json &input) {
 } // namespace
 
 struct NativeSession::State {
-    SpatialLease lease;
+    terrain::World map{terrain::World::Use::Campaign};
     const std::string identity = newIdentity();
     FrameWriter writer;
     Json game;
     std::optional<Tutorial> tutorial;
+    Json hiringNarration;
+    Placement placement{map};
     workforce::Arrivals arrivals;
     std::uint64_t nextBody = 1, sequence = 0;
 
@@ -59,6 +42,7 @@ struct NativeSession::State {
             throw std::invalid_argument("Expected a resolved campaign site");
         if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
             throw std::invalid_argument("Combat restoration unavailable");
+        map.open(snapshot);
         // Saved roster order is not authority over a doorway. Occupants
         // with confirmed positions take precedence over a queue on restore.
         for (bool queued : {false,true})
@@ -103,7 +87,13 @@ struct NativeSession::State {
         Json extra = Json::object();
         if (action == "start") start(input);
         else if (!sequence) throw std::logic_error("Campaign not started");
-        else if (action == "hire" || action == "extra") {
+        else if (action=="tutorialGuide") {
+            if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
+            const auto &tool=input.at("toolKind").get_ref<const std::string &>();
+            extra["guide"]={{"toolKind",tool},{"sequence",sequence+1},{"target",placement.guide(game,tool)}};
+        } else if (action=="recommended" || action=="center" || action=="plant") {
+            if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
+        } else if (action == "hire" || action == "extra") {
             if (!hire(input,action == "extra")) note = "rejected";
         } else if (action=="tutorialDismiss" || action=="tutorialPresent" || action=="tutorialUpdate" ||
                    action=="tutorialSkip") {
@@ -116,7 +106,29 @@ struct NativeSession::State {
             note = "save-unavailable";
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
-        if (tutorial) extra["tutorial"] = tutorial->execute(game,input);
+        // Present the hiring prompt before the modal hides the guide. The
+        // player's choice (not the end of narration) releases this pause.
+        const bool openHiring=action=="plant" && note.empty() && game.at("initialPreparation")==true &&
+            game.at("hiringPaidDay")!=game.at("day") && !workforce::contains(game.at("pauses"),"hiring");
+        Json records=Json::array();
+        if (openHiring) {
+            if (tutorial) {
+                auto before=tutorial->execute(game,{{"action","tutorialUpdate"}});
+                records=before.at("profileRecords");
+                const auto &line=before.at("presentation");
+                if (!line.is_null() && line.at("id")=="basic.hiring")
+                    hiringNarration=tutorial->execute(game,{{"action","tutorialPresent"}}).at("presentation");
+            }
+            game.at("pauses").push_back("hiring");
+        }
+        if (!workforce::contains(game.at("pauses"),"hiring")) hiringNarration=nullptr;
+        if (tutorial && action!="tutorialGuide") {
+            auto lesson=tutorial->execute(game,input);
+            auto &out=lesson.at("profileRecords");
+            out.insert(out.begin(),records.begin(),records.end());
+            lesson["hiringNarration"]=hiringNarration;
+            extra["tutorial"]=std::move(lesson);
+        }
         auto reply = workdayView(game,arrivals.visibleRows(game));
         reply.update(extra);
         reply["note"] = note;

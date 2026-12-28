@@ -1,6 +1,5 @@
 #pragma once
 #include <utility>
-#include <cstring>
 #include "actor-view.h"
 #include "motion-bank.h"
 #include "../motion/render-palette.h"
@@ -110,14 +109,7 @@ class ActorMotion {
         return true;
     }
     const motion::SampleRows *rows() const { return draw_ ? draw_->rows() : nullptr; }
-    bool append(const WorldActor &actor, size_t joints, std::vector<float> &out) const {
-        uint32_t offset;
-        if (!motion::resolveRenderPalette(actor, display_, joints, offset)) return false;
-        const size_t start = out.size();
-        out.resize(start + joints * 16);
-        std::memcpy(out.data() + start, display_->data() + offset / 4, joints * sizeof(motion::JointMatrix));
-        return true;
-    }
+    const motion::PaletteBatch *batch() const { return display_; }
 #ifdef WILD_WEB_PROBE
     bool linked() const { return display_ && draw_ && display_ != draw_->batch(); }
     unsigned ends() const { return draw_ ? draw_->exits.ends : 0; }
