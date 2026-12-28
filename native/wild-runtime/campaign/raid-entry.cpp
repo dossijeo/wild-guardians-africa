@@ -1,6 +1,7 @@
 #include "raid-entry.h"
 #include "entity-state.h"
 #include "crop-impact.h"
+#include "worker-contact.h"
 #include "work-routes.h"
 #include "view.h"
 #include "farm-power.h"
@@ -569,6 +570,7 @@ bool Wave::attack(Json &game,const Json &input,const std::string &command,Flight
         a.update(Json{{"magicHealth",health},{"magicImpact",hit},{"status",health==0?"retreating":"waiting"},
                       {"magicStunUntil",simtime::after(now,std::max(species.stun,recipe::magicImpact))},
                       {"attackId",nullptr},{"attackRemaining",0},{"hitApplied",false},{"targetId",nullptr}});
+        workforce::Encounters::finish(game);
         game["guardianAttackStartedAt"]=now;
         game.at("commandIds").push_back(command);
         workforce::publishEvent(game,{{"type","GuardianMagicHit"},{"targetId",id},{"species",a.at("species")},
@@ -718,6 +720,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
         const bool ruined=std::any_of(pending.begin(),pending.end(),[&](const auto &t){
             return !t.solid.id && dt==t.life.transition.micros;
         });
+        workforce::Encounters encounters(game);
         spatial::advanceAnimals(now,ruined?focus:0);
         if (flight) flight->routes.flightStep(game,flight->arrivals,step);
         game.at("time")=seconds(std::min(600*second,ticks(game.at("time"))+dt));
@@ -764,10 +767,22 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             }
             const auto actor=starts[i].actor;
             const auto pose=spatial::animalPose(actor);
+            const bool spent=flight && !pose.pending && a.at("status")!="retreating" &&
+                a.at("hitsRemaining")>0 && encounters.meet(game,flight->routes,flight->arrivals,a,pose.x,pose.z,pose.yaw);
             a["x"]=pose.x;
             a["z"]=pose.z;
             a["heading"]=pose.yaw;
             a["motionPhase"]=pose.phase;
+            if (spent) {
+                if (a.at("status")=="attacking" && now==pose.until)
+                    spatial::finishAnimalStrike(actor,number(a.at("attackId")));
+                spatial::interruptAnimal(starts[i],true);
+                spatial::resumeAnimal(starts[i],pose.yaw,0);
+                starts[i].crop=0;
+                a.update(Json{{"attackId",nullptr},{"attackRemaining",0},{"hitApplied",false}});
+                retire(a,"budget-exhausted");
+                continue;
+            }
             if (a.at("status")=="retreating") {
                 if (!pose.arrived) continue;
                 spatial::retireAnimal(starts[i]);
@@ -866,6 +881,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 retire(a,reason);
             }
         }
+        workforce::Encounters::finish(game);
         if (pending.empty() &&
             std::none_of(bodies.begin(),bodies.end(),[](auto id){return id!=0;})) {
             bodies.clear();

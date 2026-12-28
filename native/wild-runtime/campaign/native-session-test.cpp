@@ -1,5 +1,6 @@
 #include "micro-test.h"
 #include "crop-impact-test.h"
+#include "contact-test.h"
 #include "session-probe.h"
 #include "../simulation-time.h"
 #include "shield-test.h"
@@ -1436,6 +1437,11 @@ int main(int argc,char **argv) try {
         test::microControl<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
         return 0;
     }
+    if (argc==3 && std::string(argv[2])=="--contact") {
+        std::ifstream input(argv[1]);
+        test::workerContact<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--centers") {
         std::ifstream input(argv[1]);
         test::alternateCenter<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
@@ -1584,6 +1590,7 @@ int main(int argc,char **argv) try {
         restoredEncounter(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"),true);
+        test::workerContact<FarmReplay>(cases.front().at("snapshot"),out);
         test::alternateCenter<FarmReplay>(cases.front().at("snapshot"),out);
         test::cropAttack<FarmReplay>(cases.front().at("snapshot"),out);
         test::microControl<FarmReplay>(cases.front().at("snapshot"),out);
@@ -1603,7 +1610,7 @@ int main(int argc,char **argv) try {
         if (exportControls) {
             const auto dir=std::filesystem::u8path(argv[3]);
             std::filesystem::create_directories(dir);
-            for (const char *name:{"ticket","crop","centers","wall"}) exportSave(dir,name,controls.at(name));
+            for (const char *name:{"ticket","crop","centers","wall","fallen","rising","disabled","contact"}) exportSave(dir,name,controls.at(name));
         }
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {

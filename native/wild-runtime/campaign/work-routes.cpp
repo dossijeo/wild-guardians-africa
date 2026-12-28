@@ -1,4 +1,5 @@
 #include "work-routes.h"
+#include "worker-contact.h"
 #include "entity-state.h"
 #include "structure-goal.h"
 #include "harvest.h"
@@ -36,7 +37,7 @@ const Json &entrance(const Json &game,const Json &w) {
 }
 
 bool onDuty(const Json &game,const Json &w) {
-    if (w.at("contractDay")!=game.at("day") || present(w,"seekingShelter")) return false;
+    if (present(w,"incapacitated") || w.at("contractDay")!=game.at("day") || present(w,"seekingShelter")) return false;
     for (size_t i=0;i<names.size();++i)
         if (w.at("profile")==names[i]) return game.at("time")<ends[i];
     throw std::invalid_argument("Unknown shift");
@@ -49,6 +50,7 @@ void enterVillage(Json &w,Arrivals &arrivals,spatial::WorkerPlan &changes) {
     // first would leave a stationary obstacle in the following worker's way.
     arrivals.release(id);
     w["status"]="home";
+    w.erase("injury");
     w["gateWaiting"]=false;
     w["running"]=false;
     w["destinationId"]=nullptr;
@@ -144,7 +146,7 @@ bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
-                                                 present(w,"recovering"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
+                                                 present(w,"recovering") || present(w,"incapacitated"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
                                                  present(w,"seekingShelter") && w.at("status")=="returning");
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
@@ -243,6 +245,9 @@ void WorkRoutes::interrupt(Json &w) {
     const auto &id=name(w.at("id"));
     if (trips.erase(id) || (w.at("status")=="acting" && !restoredActions.erase(id))) {
         if (nav_intent_finish(double(key(w.at("id"))))!=1) throw std::logic_error("Lost interrupted service");
+        // A collision revokes a route between two users of the wave clock.
+        if (w.at("status")=="returning" && nav_intent_clock_commit(1.,0)<0)
+            throw std::runtime_error("Unconfirmed evacuation stop");
     }
 }
 
@@ -379,7 +384,7 @@ void WorkRoutes::seekShelter(Json &game,Arrivals &arrivals) {
         }
         w.erase("nativeRouteAdmission");
         w["status"]="returning";
-        w["running"]=true;
+        w["running"]=!grounded(w);
         w["gateWaiting"]=false;
     }
     if (!plan.apply()) throw std::runtime_error("Worker retirement failed");
@@ -408,11 +413,15 @@ void WorkRoutes::restoreFlight(Json &game,Arrivals &arrivals) {
 // The wave has already moved the entire physical cohort. Consume worker
 // poses at that same cut, including gate retirements, without a second tick.
 void WorkRoutes::flightStep(Json &game,Arrivals &arrivals,double seconds,bool firstDash) {
-    if (seconds>0 && !trips.empty()) observe(game,arrivals,seconds);
+    if (seconds>0) {
+        if (!trips.empty()) observe(game,arrivals,seconds);
+        const auto dt=simtime::ticks(seconds);
+        for (auto &w:game.at("workers")) if (recover(w,dt)) changed();
+    }
     if (!dirty) return;
     dirty=false;
     for (auto &w:game.at("workers")) {
-        if (w.at("status")!="returning" || trips.count(name(w.at("id")))) continue;
+        if (w.at("status")!="returning" || grounded(w) || trips.count(name(w.at("id")))) continue;
         const auto &door=entrance(game,w);
         const auto actor=key(w.at("id"));
         const auto body=arrivals.body(name(w.at("id")));
@@ -511,7 +520,8 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     for (auto &w:game.at("workers")) {
         const auto &id=name(w.at("id"));
         const auto &status=w.at("status");
-        if (trips.count(id) || status=="acting" || status=="home" || status=="gone" || present(w,"incapacitated")) continue;
+        if (trips.count(id) || status=="acting" || status=="home" || status=="gone" || grounded(w) ||
+            (present(w,"incapacitated") && status!="returning")) continue;
         const auto actor=key(w.at("id"));
         if (status=="returning" || (status!="carrying" && !onDuty(game,w))) {
             const auto &door=entrance(game,w);
@@ -617,6 +627,7 @@ void WorkRoutes::step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,simt
     const double seconds=simtime::seconds(delta);
     if (now<300*simtime::second && grow(game,seconds,fertility)) changed();
     observe(game,arrivals,seconds);
+    for (auto &w:workers) if (recover(w,delta)) changed();
     const auto before=nextBody;
     if (dirty) leaveShelter(game,arrivals,nextBody);
     arrivals.admit(workers,nextBody);

@@ -10,6 +10,7 @@
 #include "presentation-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
+#include "worker-contact.h"
 #include "encounter.h"
 #include "tutorial.h"
 #include "placement.h"
@@ -67,6 +68,7 @@ struct NativeSession::State {
         workforce::power::checkCheckpoint(snapshot);
         shield::checkCheckpoint(snapshot);
         workforce::checkBlessings(snapshot);
+        workforce::Encounters::validate(snapshot);
         micro::checkCheckpoint(snapshot);
         if (snapshot.contains("wildSession")) {
             if (!nativeSlot(snapshot))

@@ -144,8 +144,22 @@ for(const {id:profile,speed} of PROFILES) {
   for (const {kind,...pose} of cases) {
     const w={id:'worker-2',personId:'person-1',x:3,z:-2,heading:1,profile,...pose};
     const task={id:'task-2',kind},elapsed=17.25;
+    // The oracle uses three legacy clocks. Submit only the current native
+    // phase and its remaining integer time, sampling both at the same tick.
+    const {fallRemaining,recovery,recoveryExitRemaining,...nativeWorker}=w;
+    if (recovery) {
+      const duration=WORKER_RECOVERY[profile].duration;
+      const remainingMicros=Math.round((duration-recovery.elapsed)*1e6);
+      nativeWorker.injury={phase:'rise',remainingMicros};
+      const at=duration-remainingMicros/1e6;
+      assert.ok(Math.abs(at-recovery.elapsed)<=.5e-6);
+      w.recovery={elapsed:at};
+    } else if (fallRemaining || recoveryExitRemaining) {
+      nativeWorker.injury={phase:fallRemaining?'fall':'exit',
+        remainingMicros:Math.round((fallRemaining??recoveryExitRemaining)*1e6)};
+    }
     const a=poses.worker(w,task,elapsed);
-    requests.push(JSON.stringify({pose:true, game:{workers:[w],tasks:[task],elapsed}}));
+    requests.push(JSON.stringify({pose:true, game:{workers:[nativeWorker],tasks:[task],elapsed}}));
     expected.push(JSON.stringify([[w.id,profile,clips[a.name],w.x,w.z,w.downHeading??w.heading,
       a.time,a.recoveryExit,w.personId,temperament(w)]]));
   }

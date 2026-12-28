@@ -180,7 +180,8 @@ inline void closeNight(Json &game) {
     if (game.at("time")!=600 || workforce::present(game,"raid") || workforce::present(game,"result"))
         throw std::logic_error("Night still active");
     auto &workers=game.at("workers");
-    for (const auto &w:workers) if (w.at("status")!="home" && w.at("status")!="gone")
+    for (const auto &w:workers) if (w.at("status")!="home" && w.at("status")!="gone" &&
+        !(w.at("status")=="returning" && !workforce::present(w,"taskId") && !workforce::present(w,"crateId")))
         throw std::invalid_argument("Unresolved overnight job");
     evaluate(game);
     const int day=game.at("day").get<int>()+1;
@@ -191,7 +192,11 @@ inline void closeNight(Json &game) {
     workforce::dailyRecord(game);
     retire(game);
     game.at("tutorial")["shownToday"]={{"day",day},{"ids",Json::array()}};
-    workers.clear();
+    // Retain final journeys across the calendar boundary. Hiring already
+    // excludes people with a live commitment from a previous contract.
+    workers.erase(std::remove_if(workers.begin(),workers.end(),[](const auto &w) {
+        return w.at("status")!="returning";
+    }),workers.end());
     applyWeather(game);
     for (auto key:{"eventPlan","nightPlan","dayPlan"}) game[key]=nullptr;
     if (workforce::coins(game.at("ledger"))<minimum(game)) {

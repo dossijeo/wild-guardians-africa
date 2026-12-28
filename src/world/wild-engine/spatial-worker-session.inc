@@ -72,6 +72,33 @@ void evacuateWorker(uint64_t actor,uint64_t body,double x,double z){
     if((other==actor)!=(id==body))throw std::logic_error("Conflicting flight owner");
   s.coordinatedFlights[actor]=body;
 }
+double displaceWorker(uint64_t body,double yaw,double metres,double &x,double &z){
+  SpatialBodyView origin;
+  if(!spatialReadBody(body,origin)||origin.kind!=0||origin.flags!=1||origin.x!=x||origin.z!=z||
+     state().reservedBodies.count(body)||state().suspendedBodies.count(body)||
+     !std::isfinite(yaw)||!(metres>0&&metres<=8))throw std::invalid_argument("Invalid impulse origin");
+  const auto prior=lazy_selected_context();
+  if(spatial_select_nav_profile_index(1)<=0)throw std::logic_error("No walking profile");
+  const auto sweep=usesWadingWorkerProof()?spatial_worker_wading_segment_clear:
+                   usesInlandWorkerProof()?spatialWorkerFlightSegmentClear:spatial_execution_segment_clear;
+  // Prefer a complete impulse, then shorter ones. Every attempt checks the
+  // whole segment and the occupied endpoint, including future traffic.
+  double moved=0;
+  for(double fraction:{1.,.75,.5,.25}){
+    for(int angle:{0,1,-1,2,-2,3,-3,4,-4}){
+      const double direction=yaw+angle*.39269908169872415;
+      const double d=metres*fraction,nx=x+std::sin(direction)*d,nz=z+std::cos(direction)*d;
+      if(sweep(x,z,nx,nz,origin.r)!=1||
+         spatial_body_segment_clear(double(body),x,z,nx,nz,-1)!=1||
+         !spatialIntentBodyCanChange(body,{nx,nz,origin.r,0,1}))continue;
+      if(!spatialMoveBodyFromIntent(body,nx,nz))throw std::logic_error("Lost displaced worker");
+      x=nx;z=nz;moved=d;break;
+    }
+    if(moved>0)break;
+  }
+  spatial_select_nav_profile_index(prior);
+  return moved;
+}
 bool advanceWorkers(double at){
   // The last release automatically closes execution. The engine is the only
   // owner of this transition, including periods with no moving bodies.

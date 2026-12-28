@@ -1,5 +1,6 @@
 #pragma once
 #include "hiring.h"
+#include "../simulation-time.h"
 
 namespace wild::campaign::workforce::model {
 inline constexpr double plantingSeconds=3.8, wateringSeconds=3.4;
@@ -35,18 +36,20 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
     };
     const auto &data = library(w.at("profile").get_ref<const std::string &>());
     const auto &status = w.at("status").get_ref<const std::string &>();
-    const bool down = w.value("fallRemaining",0.) > 0;
-    const bool recovering = present(w,"recovery");
+    const auto *injury=present(w,"injury") ? &w.at("injury") : nullptr;
+    const bool down = injury && injury->at("phase")=="fall";
+    const bool recovering = injury && injury->at("phase")=="rise";
+    const double leftInPose = injury ? simtime::seconds(injury->at("remainingMicros")) : 0.;
     const bool hurt = w.value("incapacitated",false);
     auto action = idle;
     double time = elapsed;
     if (recovering) {
         action = getUp;
-        time = w.at("recovery").at("elapsed");
+        time = std::max(0., data.clips[getUp].duration - leftInPose);
     } else if (down) {
         action = fall;
-        time = std::max(0., data.clips[fall].duration - w.at("fallRemaining").get<double>());
-    } else if (hurt || status == "fleeing") {
+        time = std::max(0., data.clips[fall].duration - leftInPose);
+    } else if ((hurt && status != "returning") || status == "fleeing") {
         if (w.value("running",true)) {
             action = run;
             time = w.value("runPhase",elapsed * (hurt ? .35 : 1.));
@@ -92,7 +95,7 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
     const auto &person = (present(w,"personId") ? w.at("personId") : w.at("id")).get_ref<const std::string &>();
     double yaw = (down || recovering) && present(w,"downHeading") ? w.at("downHeading").get<double>() :
                  w.value("heading",0.);
-    const double blend = down || recovering ? 0. : std::clamp(w.value("recoveryExitRemaining",0.)/exitSeconds,0.,1.);
+    const double blend = down || recovering ? 0. : std::clamp(leftInPose/exitSeconds,0.,1.);
     return Json::array({w.at("id"),w.at("profile"),labels[action],w.at("x"),w.at("z"),yaw,
                         time,blend,person,temperament(person)});
 }

@@ -9,6 +9,7 @@ namespace wild::campaign::workforce {
 // One owner per terrain session. The engine owns routes, timing, contacts
 // and body coordinates. The campaign only associates contracts with tasks.
 class WorkRoutes {
+    friend class Encounters;
     struct Trip {
         spatial::WorkerRoute route;
         double run,walk,carry,distance=0;

@@ -11,6 +11,75 @@ module.exports = async function verifyNative(page, dir) {
   const controls = process.env.WILD_CAMPAIGN_CONTROLS;
   if (controls) {
     const load=name=>fs.readFileSync(path.join(controls,name+'.json'),'utf8');
+    const injuries=process.env.WILD_CONTACT_SAVES;
+    if(injuries) {
+      const results=await page.evaluate(async snapshots=>{
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const pictures={};
+        for(const [name,text] of Object.entries(snapshots)) {
+          const channel=campaignChannel({initialTerrain:false});
+          const send=async order=>(await channel.send(order)).state;
+          const before=JSON.parse(text), worker=before.workers[0];
+          const clip=name==='rising'?'getup':'fall';
+          try {
+            const first=await send({action:'start',snapshot:text});
+            const actor=first.actors.find(a=>a[0]===worker.id);
+            if(!actor || first.cues.length || first.note || actor[3]!==worker.x || actor[4]!==worker.z ||
+               (name!=='contact' && actor[2]!==clip)) throw Error('Wrong restored worker: '+name);
+            const left=worker.injury?.remainingMicros;
+            const elapsed=left?Math.floor(.72*left):1;
+            let pending=elapsed;
+            for(let id=1;pending>0;++id) {
+              const amount=Math.min(125000,pending);
+              const frame=await send({action:'advance',requestId:id,seconds:amount/1e6});
+              const consumed=frame.advanceAck.inputMicrosConsumed;
+              if(!(consumed>0 && consumed<=amount)) throw Error('Stalled recovery');
+              pending-=consumed;
+            }
+            const save=(await send({action:'save'})).save;
+            const after=JSON.parse(save), w=after.workers[0];
+            if(w.hits!==worker.hits || w.personId!==worker.personId ||
+               w.incapacitated!==worker.incapacitated || !after.plants[0].alive)
+              throw Error('Replayed contact during '+name);
+            if(name==='contact') {
+              if(before.rng!==after.rng || after.raid.animals[0].hitsRemaining!==1 ||
+                 after.raid.encounters.length!==1) throw Error('Repeated frontal attack');
+            } else {
+              if(w.injury.remainingMicros!==left-elapsed || w.x!==worker.x || w.z!==worker.z)
+                throw Error('Recovery timer or position changed: '+name);
+              if(name!=='disabled') pictures[name]=save;
+            }
+          } finally {await channel.send({action:'close'});}
+        }
+        return pictures;
+      },Object.fromEntries(['fallen','rising','disabled','contact'].map(name=>
+        [name,fs.readFileSync(path.join(injuries,name+'.json'),'utf8')])));
+      console.log('Native contact: fall, getup, second hit and frontal contact restored');
+      for(const [stage,snapshot] of Object.entries(results)) {
+        const pose=await page.evaluate(async snapshot=>{
+          const hud=window.presentation.hud;
+          let failure;
+          const session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+            back(){throw Error('Closed');},onError:e=>{failure=e;}});
+          window.contactSession=session;
+          const first=await session.ready;
+          if(!session.playback.control(11)) throw Error('Could not pause injury');
+          const assets=await hud.settleActors();
+          const w=JSON.parse(snapshot).workers[0], row=first.actors.find(a=>a[0]===w.id);
+          if(!assets?.motionBytes || !row || !hud.camera(5,w.x,w.z) || !hud.camera(3,10))
+            throw Error('Missing contact scene');
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(failure) throw failure;
+          return row[2];
+        },snapshot);
+        if(pose!==(stage==='fallen'?'fall':'getup')) throw Error('Incorrect recovery pose');
+        if(process.env.WILD_HUD_PNG)
+          await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+stage+'.png')});
+        await page.evaluate(async()=>{window.contactSession.close();await window.presentation.finish();});
+        await page.reload();
+        await page.locator('output[data-status="pass"]').waitFor();
+      }
+    }
     const summary=await page.evaluate(async ({ticket,wall,crop,centers})=>{
       const {campaignChannel}=await import('./campaign-channel.mjs');
       const results={};

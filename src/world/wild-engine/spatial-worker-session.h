@@ -59,6 +59,9 @@ struct WorkerPose {
 bool workerRouteInterrupted(std::uint64_t actor,WorkerRoute route);
 bool workerPose(WorkerRoute route,WorkerPose &result);
 bool advanceWorkers(double at);
+// Displace an unassigned body along the clearest accessible outward arc.
+// The body registry and reservation fence own the final accepted position.
+double displaceWorker(std::uint64_t body,double yaw,double metres,double &x,double &z);
 // Tag a confirmed civilian body for concurrent wave execution, including
 // the stationary intervals between two certified runs to the village.
 void evacuateWorker(std::uint64_t actor,std::uint64_t body,double x,double z);

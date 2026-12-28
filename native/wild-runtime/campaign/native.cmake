@@ -7,6 +7,7 @@ add_library(wild-campaign-rules STATIC EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_LIST_DIR}/raid-entry.cpp")
 target_compile_features(wild-campaign-rules PUBLIC cxx_std_17)
 include("${CMAKE_CURRENT_LIST_DIR}/expansion.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/encounter.cmake")
 target_link_libraries(wild-campaign-rules PUBLIC wild-spatial Threads::Threads)
 target_include_directories(wild-campaign-rules PRIVATE "${WILD_JSON_DIR}")
 if(WILD_ENGINE_DATA)
