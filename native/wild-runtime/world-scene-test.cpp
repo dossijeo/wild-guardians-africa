@@ -173,6 +173,76 @@ void shadowPlan() {
         check(update() && changed && jobs.empty() && draws[2].job == SIZE_MAX, "retire last bundle");
     }
     {
+        // Removing the largest copy changes the light cut of the distant,
+        // stationary copy. Compare fully resident and paged submissions.
+        struct Pages {
+            uint32_t available = 2;
+            uint32_t pages(size_t) const { return available; }
+        } pages;
+        std::vector<Mesh> meshes(1);
+        auto &mesh = meshes.front();
+        mesh.name = "unit:home";
+        mesh.base = 1;
+        mesh.reach = 1;
+        auto &directory = mesh.source.directory;
+        directory.records = levels;
+        directory.refinement = {1, UINT32_MAX};
+        directory.pages = {{{0, 1}, {0, 3}, true}, {{1, 1}, {3, 6}, false}};
+        directory.validate(9, 2);
+        std::vector<PlacedDraw> draws(1);
+        auto &draw = draws.front();
+        draw.clusters = {0, 2};
+        draw.casters.reach = 1;
+        draw.shadowRecords = levels;
+        Groups groups(1);
+        auto &rows = groups.front();
+        rows = {{-40,0,0,1,0,1,1,0}, {40,0,0,2,0,1,1,0}};
+        const auto small = projection.project({-40,0,0,1});
+        const auto large = projection.project({40,0,0,2});
+        std::vector<wild::geometry::SelectionBatch<void>> jobs;
+        wild::geometry::ShadowRegion paged{}, resident{};
+        prepareSun(true, matrix, meshes, groups, pages, paged);
+        auto compare = [&](unsigned first, bool left, bool right) {
+            paged = resident = {};
+            prepareSun(false, matrix, meshes, groups, pages, paged);
+            bool repartition;
+            const std::array<size_t,1> counts{rows.size()};
+            check(preparePlacement(projection, rows, counts, draws, resident, repartition, jobs),
+                  "prepare resident shadow");
+            check(paged.left == resident.left && paged.right == resident.right &&
+                  paged.top == resident.top && paged.bottom == resident.bottom &&
+                  paged.overlaps(small) == left && paged.overlaps(large) == right,
+                  "same affected shadow region");
+            if (rows.empty()) {
+                check(draw.shadow.empty() && jobs.empty() && !mesh.shadowPages, "no remaining caster");
+                return;
+            }
+            check(draw.shadow.size() == 1 && mesh.sunRanges.size() == 1 &&
+                  draw.shadow[0].first == first && mesh.sunRanges[0].first == first &&
+                  draw.shadow[0].count == mesh.sunRanges[0].count, "same shadow cut");
+        };
+        bool changed;
+        check(preparePlacement(projection, rows, std::array<unsigned,1>{2}, draws, resident, changed, jobs),
+              "initial resident shadows");
+        compare(3, false, false);
+        pages.available = 1;
+        prepareSun(false, matrix, meshes, groups, pages, paged);
+        check(paged.overlaps(small) && paged.overlaps(large) && mesh.sunRanges.at(0).first == 0 &&
+              mesh.shadowPages == 2, "fall back to the available root");
+        pages.available = 2;
+        paged = {};
+        prepareSun(false, matrix, meshes, groups, pages, paged);
+        check(paged.overlaps(small) && paged.overlaps(large), "restore both detailed shadows");
+        compare(3, false, false);
+        rows.pop_back();
+        compare(0, true, true);
+        compare(0, false, false);
+        rows.clear();
+        compare(0, true, false);
+        rows.push_back({-40,0,0,1,0,1,1,0});
+        compare(0, true, false);
+    }
+    {
         struct Stream {
             int buffer = 0, calls = 0;
             int *records(size_t id) { return id == 3 || id == 0 ? &buffer : nullptr; }

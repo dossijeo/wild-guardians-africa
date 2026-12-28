@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**285 · Sombras de objetos colocados.** SDL_GPU y WebGPU eligen en C++ el detalle de sombra según la copia de mayor tamaño. Al quitarla, el área que se redibuja incluye también las copias inmóviles cuya silueta puede cambiar. SDL conserva la escala calculada para objetos fijos y ajusta el detalle según las páginas disponibles. WebGPU reutiliza los rangos de índices de la página mientras se mantenga el nivel de detalle.
+
+La prueba común contrasta los rangos y el área de actualización al retirar la copia grande, vaciar el grupo y volver a poblarlo. También cubre la pérdida y recuperación de detalle en SDL. En Windows pasaron 42 pruebas y 651 comprobaciones de poses. Coincidieron 36 de 36 imágenes tanto frente a la versión anterior como en el paquete WRS. La noche 8 a ×5 en D3D12 registró 599 intervalos, percentil 99 de 39,30 ms y máximo de 44,29 ms.
+
+En Edge 159 con GPU NVIDIA, las 30 vistas dirigidas de terreno, aldea, sombras, efectos y actores coincidieron con el WASM anterior usando BC7. Del conjunto completo coincidieron 69 de 94 capturas. Las dos mayores diferencias corresponden al escenario aleatorio y a una partida detenida en minutos de juego distintos. Con BC7 y con RGBA se llegó al día 9 y se reabrió la partida. La distribución web de 293 archivos también pasó el recorrido sin sondas.
+
 **284 · Refugio diurno en la sesión C++ experimental.** Al sonar la alarma, los granjeros terminan el tramo en curso o entregan la caja pendiente y usan las rutas reservadas del motor para volver a la aldea. En tres ensayos con alarma a 55, 178,5 y 181,25 segundos, los cuatro salieron del refugio tras la retirada. En cada partida se verificó un único abono por la caja, su importe y el saldo. El último ensayo reabrió la partida en pausa justo al vender y comprobó que el reloj y la entrega quedaban intactos.
 
 El animal espera a que pase el último granjero. En estos recorridos entró entre 21,1 y 21,35 segundos después del aviso. Falta resolver la convivencia de animales y civiles en el terreno, las heridas y el destino de las cajas si se pierde el centro. Windows mantiene V8 para jugar.

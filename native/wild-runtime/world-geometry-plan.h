@@ -26,14 +26,39 @@ struct Sector {
     wild::geometry::Sphere bounds;
     uint32_t base = 0, voffset = 0, ioffset = 0;
 };
+inline float largestScale(const std::vector<Instance> &rows, size_t first, size_t count, float scale = 0) {
+    for (size_t i = first; i < first + count; ++i) scale = std::max(scale, rows[i].stretch());
+    return scale;
+}
+
 // The light sees every caster, including rows omitted from the camera pass.
 // Fixed scenery keeps its projected bounds. Only mutable rows need a copy
 // of their last transform to invalidate both sides of a change.
 struct ShadowCasters {
     float reach = 0;
     size_t fixed = 0;
+    float fixedScale = 0;
+    float cutTolerance = 0;
     std::vector<geometry::ShadowRegion> footprints;
     std::vector<Instance> previousCasters;
+
+    // All copies use the cut chosen for the largest one. A change to that
+    // cut, including newly available detail, invalidates stationary copies too.
+    template<class Select>
+    void update(const geometry::ShadowProjection &sun, const std::vector<Instance> &rows,
+                size_t first, size_t count, bool initial, geometry::ShadowRegion &pending, Select select) {
+        if (initial) fixedScale = largestScale(rows, first, fixed);
+        bool recut = false;
+        if (count) {
+            const float scale = largestScale(rows, first + fixed, count - fixed, fixedScale);
+            const float tolerance = shadowTolerance(sun, scale);
+            const bool resized = cutTolerance != tolerance;
+            const bool detailChanged = select(tolerance, resized);
+            recut = resized || detailChanged;
+            cutTolerance = tolerance;
+        }
+        project(sun, rows, first, count, initial, recut, pending);
+    }
 
     void project(const geometry::ShadowProjection &sun, const std::vector<Instance> &rows,
                  size_t first, size_t count, bool initial, bool recut, geometry::ShadowRegion &pending) {
@@ -82,18 +107,11 @@ struct Mesh : ShadowCasters {
     uint32_t base = 0, shadowPages = 0;
     float shadowImportance = 0;
     uint32_t cutPages = 0;
-    float cutTolerance = 0;
     bool shadowCutChanged(uint32_t available) const {
         return std::min(shadowPages, available) != std::min(shadowPages, cutPages);
     }
     std::vector<wild::geometry::Range> sunRanges;
-    float fixedScale = 0;
 };
-
-inline float largestScale(const std::vector<Instance> &rows, size_t first, size_t count, float scale = 0) {
-    for (size_t i = first; i < first + count; ++i) scale = std::max(scale, rows[i].stretch());
-    return scale;
-}
 
 // The page provider owns transfers and
 // the resource lifetime. Only the number of published pages affects the plan.
@@ -106,31 +124,23 @@ void prepareSun(bool initial, const sun::Matrix &sunVP, std::vector<Mesh> &meshe
         auto &m = meshes[id];
         if (!staticCaster(m.name)) continue;
         const auto &group = groups[id];
-        const auto &geometry = m.source.directory;
-        if (initial)
-            for (size_t i = 0; i < m.fixed; ++i)
-                m.fixedScale = std::max(m.fixedScale, group[i].stretch());
         m.shadowPages = 0;
         m.shadowImportance = 0;
         if (m.previousCasters.empty() && group.empty()) continue;
-        const float scale = largestScale(group, m.fixed, group.size() - m.fixed, m.fixedScale);
-        const float tolerance = shadowTolerance(projection, scale);
-        const auto count = stream.pages(id);
-        const auto requested = geometry.required(tolerance);
-        // A change of scale or availability can change the light's cut for
-        // every copy of a mesh, even copies that did not move.
-        if (!group.empty()) m.shadowPages = requested;
-        const bool recut = m.cutTolerance != tolerance || m.shadowCutChanged(count);
-        m.project(projection, group, 0, group.size(), initial, recut, pendingSun);
-        if (group.empty()) continue;
-        if (requested > m.base) m.shadowImportance = .8f / tolerance;
-        if (m.cutPages != count || m.cutTolerance != tolerance) {
-            records.clear();
-            geometry.materialize(count, records, [](wild::geometry::Range){});
-            shadowRanges(records, tolerance, m.sunRanges);
-            m.cutPages = count;
-            m.cutTolerance = tolerance;
-        }
+        m.update(projection, group, 0, group.size(), initial, pendingSun, [&](float tolerance, bool resized) {
+            const auto &geometry = m.source.directory;
+            const auto count = stream.pages(id);
+            m.shadowPages = geometry.required(tolerance);
+            if (m.shadowPages > m.base) m.shadowImportance = .8f / tolerance;
+            const bool detailChanged = m.shadowCutChanged(count);
+            if (m.cutPages != count || resized) {
+                records.clear();
+                geometry.materialize(count, records, [](wild::geometry::Range){});
+                shadowRanges(records, tolerance, m.sunRanges);
+                m.cutPages = count;
+            }
+            return detailChanged;
+        });
     }
 }
 
@@ -277,8 +287,10 @@ bool residentDraws(std::vector<Draw> &draws, std::vector<geometry::SelectionBatc
     for (size_t i = 0; i < draws.size(); ++i) {
         auto &draw = draws[i];
         draw.job = SIZE_MAX;
-        draw.shadow.clear();
-        if (!draw.count) continue;
+        if (!draw.count) {
+            draw.shadow.clear();
+            continue;
+        }
         if (!draw.clusters.count || !prepare(i, draw)) return false;
         draw.job = geometry::appendSelectionBatch(jobs, draw.clusters, static_cast<void *>(nullptr), 0,
                                                    {draw.first, draw.count});
@@ -291,7 +303,6 @@ struct PlacedDraw : FixedDraw {
     ShadowCasters casters;
     geometry::Range sunRows{};
     std::vector<geometry::Meshlet> shadowRecords;
-    float cutTolerance = 0;
 };
 
 // A placement edit may alter the light cut of unchanged copies. Reuse
@@ -311,14 +322,13 @@ bool preparePlacement(const geometry::ShadowProjection &sun, const std::vector<I
         m.count = counts[i];
         first += m.count;
         if (!m.castsSun) continue;
-        const float tolerance = shadowTolerance(sun, largestScale(rows, m.first, m.count));
-        m.casters.project(sun, rows, m.first, m.count, false, m.cutTolerance != tolerance, pending);
-        m.cutTolerance = tolerance;
+        m.casters.update(sun, rows, m.first, m.count, false, pending, [&](float tolerance, bool resized) {
+            if (resized || m.shadow.empty()) shadowRanges(m.shadowRecords, tolerance, m.shadow);
+            return false; // All detail is resident for the lifetime of this page.
+        });
     }
-    return first == rows.size() && residentDraws(draws, jobs, [](size_t, auto &m) {
-        if (!m.castsSun) return true;
-        shadowRanges(m.shadowRecords, m.cutTolerance, m.shadow);
-        return !m.shadow.empty();
+    return first == rows.size() && residentDraws(draws, jobs, [](size_t, const auto &m) {
+        return !m.castsSun || !m.shadow.empty();
     });
 }
 
