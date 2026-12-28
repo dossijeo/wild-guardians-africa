@@ -11,7 +11,7 @@ static void checkTerrainRunsContract() {
     using namespace wild;
     using namespace wild::render;
     using Sector = ResidentGround::Sector;
-    struct Run { bool visible; size_t first, end; };
+    struct Run { size_t first, end; };
     auto check = [](bool ok) {
         if (!ok) throw std::runtime_error("terrain runs contract");
     };
@@ -22,9 +22,9 @@ static void checkTerrainRunsContract() {
     auto expect = [&](const std::vector<Sector> &input, const std::vector<Run> &expected,
                       const std::vector<geometry::Range> &spans) {
         size_t run = 0, span = 0;
-        terrainRuns(view, input, [&](bool visible, size_t first, size_t end) {
+        visibleTerrainRuns(view, input, [&](size_t first, size_t end) {
             const auto &r = expected.at(run++);
-            check(r.visible == visible && r.first == first && r.end == end);
+            check(r.first == first && r.end == end);
         });
         uint32_t cursor = 0;
         const auto count = ResidentGround::select(view, input, [&](auto clusters, auto draws) {
@@ -34,17 +34,36 @@ static void checkTerrainRunsContract() {
             cursor += r.count;
         });
         check(count == cursor && run == expected.size() && span == spans.size());
+
+        // The streamed layout has separate bindings. Its page requests must
+        // cover exactly the same sectors, in the same order, as resident draws.
+        struct Stream {
+            std::vector<size_t> ids;
+            void want(size_t id, float) { ids.push_back(id); }
+            void update(uint64_t) {}
+            uint32_t pages(size_t) const { return 0; }
+        } stream;
+        std::vector<geometry_plan::Sector> streamed(input.size());
+        for (size_t i = 0; i < input.size(); ++i) streamed[i].bounds = input[i].bounds;
+        std::vector<size_t> ids{input.size()}, target;
+        for (const auto &range : expected)
+            for (size_t i = range.first; i < range.end; ++i) target.push_back(i);
+        check(!geometry_plan::requestPages(view, {}, {}, streamed, {}, {}, 0, ids, stream, selectionBudget));
+        check(ids == target && stream.ids == target);
     };
     expect({}, {}, {});
-    expect(sectors, {{true,0,7}}, {{0,28}});
+    expect(sectors, {{0,7}}, {{0,28}});
     view.planes[0][0] = -1; // x=1, radius=1 is tangent.
-    expect(sectors, {{true,0,3},{false,3,5},{true,5,7}}, {{0,6},{15,13}});
+    expect(sectors, {{0,3},{5,7}}, {{0,6},{15,13}});
     view.planes[0][0] = 1;
-    expect(sectors, {{false,0,1},{true,1,5},{false,5,7}}, {{1,14}});
+    expect(sectors, {{1,5}}, {{1,14}});
     view.planes[0][0] = -1;
-    expect(sectors, {{true,0,3},{false,3,5},{true,5,7}}, {{0,6},{15,13}});
+    expect(sectors, {{0,3},{5,7}}, {{0,6},{15,13}});
     view.planes[0][3] = -100;
-    expect(sectors, {{false,0,7}}, {});
+    expect(sectors, {}, {});
+    view.planes[0][3] = 0;
+    expect({sectors[0],sectors[3],sectors[2],sectors[4],sectors[5]},
+           {{0,1},{2,3},{4,5}}, {{0,1},{3,3},{15,6}});
 }
 
 static void checkSunPlanContract() {
@@ -259,7 +278,7 @@ int main() {
             visit(0, 8);
         });
         wild::GroundExtent extent;
-        std::vector<wild::GroundVertex> vertices;
+        std::vector<wild::GroundVertex> vertices, water;
         WorldChunk chunk;
         chunk.heights.resize(grid);
         chunk.colors.resize(grid * 3);
@@ -269,7 +288,7 @@ int main() {
         const Meadow layout = meadow;
         for (size_t i = 0; i < 2; ++i) {
             chunk.cx = int(i);
-            check(!sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));
+            check(!sector_plan::append(chunk, extent, 0, vertices, water, [](const auto &) {}));
             auto *base = vertices.data() + i * grid;
             std::vector<wild::GroundVertex> streamed(base, base + grid);
             Meadow full = layout;
@@ -305,8 +324,18 @@ int main() {
             check(range.first == 0);
         }) == ground.sectors.front().clusters.count);
         check(ground.indices.size() % 2 == 0);
+        chunk.water = {10,2,11, 12,2,11, 10,2,13};
+        check(!sector_plan::append(chunk, extent, 0, vertices, water, [](const auto &) {}));
+        check(water.size() == 3 && water[0].x == 10 && water[1].y == 2 && water[2].z == 13);
+        const auto vertexCount = vertices.size();
+        chunk.water[3] = std::numeric_limits<float>::quiet_NaN();
+        check(sector_plan::append(chunk, extent, 0, vertices, water, [](const auto &) {}));
+        chunk.water.pop_back();
+        check(sector_plan::append(chunk, extent, 0, vertices, water, [](const auto &) {}));
+        check(vertices.size() == vertexCount && water.size() == 3);
+        chunk.water.clear();
         chunk.mask.pop_back();
-        check(sector_plan::append(chunk, extent, 0, vertices, [](const auto &) {}));
+        check(sector_plan::append(chunk, extent, 0, vertices, water, [](const auto &) {}));
         bool seen[2]{};
         for (auto &m : ground.meshlets) {
             const unsigned sector = m.bounds.x >= 24;

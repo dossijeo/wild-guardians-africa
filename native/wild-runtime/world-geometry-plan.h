@@ -162,8 +162,7 @@ bool requestPages(const geometry::View &view, const V3 &eye,
         stream.want(b.mesh, importance);
     }
     visibleSectors.clear();
-    terrainRuns(view, sectors, [&](bool visibleRun, size_t first, size_t end) {
-        if (!visibleRun) return;
+    visibleTerrainRuns(view, sectors, [&](size_t first, size_t end) {
         for (size_t i = first; i < end; ++i) {
             const auto &s = sectors[i].bounds;
             visibleSectors.push_back(i);

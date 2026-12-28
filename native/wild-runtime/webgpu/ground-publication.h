@@ -85,15 +85,6 @@ struct GroundPublication {
             std::memcpy(chunk.heights.data(), heights, grid * sizeof(float));
             std::memcpy(chunk.colors.data(), heights + grid * sizeof(float), 3 * grid * sizeof(float));
             std::memcpy(chunk.mask.data(), masks, chunk.mask.size());
-            const size_t base = vertices.size();
-            if (render::sector_plan::append(chunk, extent, biome, vertices, [&](const auto &v) {
-                    const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
-                    if (d < nearest) {
-                        nearest = d;
-                        focusY = v.y;
-                    }
-                }))
-                return false;
             // The shared shoreline exclusion uses world coordinates before scattering.
             const auto range = ranges[i];
             chunk.water.resize(range.count);
@@ -103,8 +94,16 @@ struct GroundPublication {
                     chunk.water[j] += chunk.cx * 48;
                     chunk.water[j + 2] += chunk.cz * 48;
                 }
-                if (render::sector_plan::appendWater(chunk.water.data(), range.count, water)) return false;
             }
+            const size_t base = vertices.size();
+            if (render::sector_plan::append(chunk, extent, biome, vertices, water, [&](const auto &v) {
+                    const float d = (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z);
+                    if (d < nearest) {
+                        nearest = d;
+                        focusY = v.y;
+                    }
+                }))
+                return false;
             if (!mesh.append(render::sector_plan::build(topology, vertices.data() + base, chunk, meadow),
                              base, vertices.data() + base))
                 return false;

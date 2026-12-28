@@ -9,7 +9,7 @@
 namespace wild::render::sector_plan {
 template <class Observe>
 const char *append(const WorldChunk &chunk, wild::GroundExtent &extent, unsigned biome,
-                   std::vector<GroundVertex> &terrain, Observe observe) {
+                   std::vector<GroundVertex> &terrain, std::vector<GroundVertex> &water, Observe observe) {
     if (biome >= 6 || (!chunk.mask.empty() && chunk.mask.size() != Meadow::maskBytes) ||
         chunk.heights.size() != 49 * 49 || chunk.colors.size() != 49 * 49 * 3 ||
         std::abs(double(chunk.cx)) > 1000000 || std::abs(double(chunk.cz)) > 1000000)
@@ -19,20 +19,14 @@ const char *append(const WorldChunk &chunk, wild::GroundExtent &extent, unsigned
     for (float value : chunk.colors)
         if (!std::isfinite(value)) return "Color de terreno no finito";
     if (terrain.size() + 49 * 49 > UINT32_MAX) return "Terreno demasiado grande";
+    // The transport supplies world coordinates, shared by scattering and drawing.
+    const auto &xyz = chunk.water;
+    if (xyz.size() % 9 || xyz.size() > 3000000) return "Chunk de agua inválido";
+    for (float v : xyz)
+        if (!std::isfinite(v)) return "Agua no finita";
     extent.append(terrain, biome, chunk.cx, chunk.cz, chunk.heights.data(), chunk.colors.data(), observe);
-    return nullptr;
-}
-
-// The wire format can carry local coordinates. Translate once when expanding
-// each triangle, keeping the desktop data in its original world space.
-inline const char *appendWater(const float *xyz, size_t count, std::vector<GroundVertex> &water,
-                               float offsetX = 0, float offsetZ = 0) {
-    if (count % 9 || count > 3000000) return "Chunk de agua inválido";
-    for (size_t i = 0; i < count; i += 3) {
-        const float x = xyz[i], y = xyz[i + 1], z = xyz[i + 2];
-        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return "Agua no finita";
-        water.push_back(waterVertex(offsetX ? x + offsetX : x, y, offsetZ ? z + offsetZ : z));
-    }
+    for (size_t i = 0; i < xyz.size(); i += 3)
+        water.push_back(waterVertex(xyz[i], xyz[i + 1], xyz[i + 2]));
     return nullptr;
 }
 

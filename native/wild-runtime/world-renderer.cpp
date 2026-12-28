@@ -496,9 +496,7 @@ bool prepareWorldGeometry(const WorldFrame &frame, PreparedGeometry &out, const 
         if (isCancelled())
             return SDL_SetError("Carga cancelada");
         if (auto error = wild::render::sector_plan::append(chunk, out.extent, unsigned(frame.biome),
-                                                           out.terrain, [](const auto &) {}))
-            return SDL_SetError("%s", error);
-        if (auto error = wild::render::sector_plan::appendWater(chunk.water.data(), chunk.water.size(), out.water))
+                                                           out.terrain, out.water, [](const auto &) {}))
             return SDL_SetError("%s", error);
     }
     const wild::render::TerrainTopology topology;

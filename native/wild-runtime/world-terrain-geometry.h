@@ -48,19 +48,18 @@ inline geometry::Sphere terrainBounds(const GroundVertex *vertices) {
 // Keep sector order for both streamed pages and contiguous resident spans.
 // Fine selection still belongs to selectCS.
 template<class Sectors, class Emit>
-void terrainRuns(const geometry::View &view, const Sectors &sectors, Emit emit) {
-    if (sectors.empty()) return;
-    size_t first = 0;
-    bool visible = view.intersects(sectors[0].bounds);
-    for (size_t i = 1; i < sectors.size(); ++i) {
-        const bool next = view.intersects(sectors[i].bounds);
-        if (next != visible) {
-            emit(visible, first, i);
-            first = i;
-            visible = next;
+void visibleTerrainRuns(const geometry::View &view, const Sectors &sectors, Emit emit) {
+    const size_t count = sectors.size();
+    size_t first = count;
+    for (size_t i = 0; i < count; ++i) {
+        if (view.intersects(sectors[i].bounds)) {
+            if (first == count) first = i;
+        } else if (first != count) {
+            emit(first, i);
+            first = count;
         }
     }
-    emit(visible, first, sectors.size());
+    if (first != count) emit(first, count);
 }
 
 // Fully resident sectors share one binding. Retain the cluster spans so a
@@ -75,8 +74,7 @@ struct ResidentGround {
     template<class Emit>
     static uint32_t select(const geometry::View &view, const std::vector<Sector> &sectors, Emit emit) {
         uint32_t draws = 0;
-        terrainRuns(view, sectors, [&](bool visible, size_t first, size_t end) {
-            if (!visible) return;
+        visibleTerrainRuns(view, sectors, [&](size_t first, size_t end) {
             const auto begin = sectors[first].clusters.first;
             const auto &last = sectors[end - 1].clusters;
             const uint32_t count = last.first + last.count - begin;
