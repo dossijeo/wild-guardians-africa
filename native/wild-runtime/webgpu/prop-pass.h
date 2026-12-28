@@ -26,7 +26,7 @@ class PropPass {
         uint64_t vbSize = 0, ibSize = 0;
         bool castsSun = true;
         render::geometry_plan::ShadowCasters casters;
-        unsigned sunFirst = 0, sunCount = 0;
+        geometry::Range sunRows{};
         WGPUIndexFormat indexFormat = WGPUIndexFormat_Uint32;
         unsigned indexCount = 0, texture = 0;
     };
@@ -105,8 +105,8 @@ class PropPass {
             wgpuRenderPassEncoderSetVertexBuffer(pass, 1, ids_, sun ? 0 : idBytes_, idBytes_);
             for (size_t i = 0; i < meshes_.size(); ++i) {
                 const auto &m = meshes_[i];
-                const auto count = sun ? m.sunCount : visible.ranges[i].count;
-                const auto first = sun ? m.sunFirst : visible.ranges[i].first;
+                const auto count = sun ? m.sunRows.count : visible.ranges[i].count;
+                const auto first = sun ? m.sunRows.first : visible.ranges[i].first;
                 if (count) {
                     wgpuRenderPassEncoderSetBindGroup(
                         pass, 2, sun ? textures_[m.texture].sunGroup : textures_[m.texture].group, 0,
@@ -772,12 +772,8 @@ class PropPass {
         for (auto &page : pages_) {
             sunIds_.clear();
             for (auto &m : page->meshes_) {
-                m.sunFirst = unsigned(sunIds_.size());
-                if (m.castsSun)
-                    m.casters.select(m.count, plan, [&](size_t j) {
-                        sunIds_.push_back(m.first + uint32_t(j));
-                    });
-                m.sunCount = unsigned(sunIds_.size()) - m.sunFirst;
+                m.sunRows = m.casters.append(m.castsSun ? m.count : 0, plan, sunIds_,
+                    [&](size_t j) { return m.first + uint32_t(j); });
             }
             if (sunIds_.empty()) continue;
             const size_t bytes = sunIds_.size() * sizeof(uint32_t);

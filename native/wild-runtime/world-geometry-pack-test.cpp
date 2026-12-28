@@ -126,6 +126,17 @@ static void checkSunPlanContract() {
     std::vector<Batch> draws;
     casters(meshes, groups, ShadowPass(pending), selected, draws);
     check(selected.size() == 2 && draws.size() == 2 && draws[0].mesh == 0 && draws[1].mesh == 1);
+    std::vector<uint32_t> ids{9};
+    for (const auto &d : draws) {
+        auto id = [&](size_t j) { return uint32_t(50 * d.mesh + j); };
+        const auto rows = meshes[d.mesh].append(groups[d.mesh].size(), ShadowPass(pending), ids, id);
+        check(rows.first == d.first + 1 && rows.count == d.count);
+        for (uint32_t j = 0; j < rows.count; ++j)
+            check(groups[d.mesh][ids[rows.first+j] - id(0)].z == selected[d.first+j].z);
+    }
+    check(ids.size() == 3 && ids[0] == 9 && ids[1] == 0 && ids[2] == 50);
+    const auto empty = meshes[0].append(1, ShadowPass({}), ids, [](size_t) { return 7u; });
+    check(empty.first == 3 && empty.count == 0 && ids.size() == 3);
     check(selected[1].z == -100); // no camera is supplied to the shadow selection
     groups[0].clear();
     pending = {};

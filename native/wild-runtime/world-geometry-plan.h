@@ -63,11 +63,15 @@ struct ShadowCasters {
         previousCasters.assign(begin, begin + dynamic);
     }
 
-    template<class Emit>
-    void select(size_t count, const ShadowPass &pass, Emit emit) const {
-        if (pass.empty()) return;
-        for (size_t j = 0; j < count; ++j)
-            if (pass.clear || pass.region.overlaps(footprints[j])) emit(j);
+    // The light selects the same rows whether the upload stores transforms
+    // or indices into a resident page. Keep the range relative to that upload.
+    template<class Row, class Read>
+    geometry::Range append(size_t count, const ShadowPass &pass, std::vector<Row> &out, Read read) const {
+        const auto first = uint32_t(out.size());
+        if (!pass.empty())
+            for (size_t j = 0; j < count; ++j)
+                if (pass.clear || pass.region.overlaps(footprints[j])) out.push_back(read(j));
+        return {first, uint32_t(out.size()) - first};
     }
 };
 struct Mesh : ShadowCasters {
@@ -132,10 +136,9 @@ inline void casters(const std::vector<Mesh> &meshes, const Groups &groups,
                     std::vector<Instance> &all, std::vector<Batch> &draw) {
     for (size_t i = 0; i < groups.size(); ++i) {
         if (!staticCaster(meshes[i].name)) continue;
-        const uint32_t first = uint32_t(all.size());
-        meshes[i].select(groups[i].size(), pass, [&](size_t j) { all.push_back(groups[i][j]); });
-        if (all.size() != first)
-            draw.push_back({i, first, uint32_t(all.size()) - first});
+        const auto range = meshes[i].append(groups[i].size(), pass, all,
+            [&](size_t j) -> const Instance & { return groups[i][j]; });
+        if (range.count) draw.push_back({i, range.first, range.count});
     }
 }
 
