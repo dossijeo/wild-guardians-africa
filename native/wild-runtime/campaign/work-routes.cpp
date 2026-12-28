@@ -291,9 +291,6 @@ void WorkRoutes::advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,d
     auto &time=game.at("time");
     if (!std::isfinite(seconds) || seconds<0) throw std::invalid_argument("Invalid worker interval");
     if (seconds==0) return;
-    const auto finish=time.get<double>()+seconds;
-    if (finish>600+1e-9 || (finish>300+1e-9 && (!present(game,"nightPlan") || !game.at("nightPlan").value("done",false))))
-        throw std::invalid_argument("Night planning unavailable");
     if (nav_intent_set_time(game.at("elapsed"))!=1) throw std::runtime_error("Worker clock mismatch");
     while (seconds>1e-12) {
         const double now=time;

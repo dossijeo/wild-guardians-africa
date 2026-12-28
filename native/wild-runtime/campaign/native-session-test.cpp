@@ -215,6 +215,80 @@ static void recoverCrate(Json scene) {
     }
     std::cout << "Recovered crate once for 14 coins with a replacement collector; cutoff checked on approach, pickup and delivery\n";
 }
+// No synthetic quiet plan here. Advance the ordinary opening only as far
+// as its first unresolved animal entry, including the fractional receipt.
+static void firstNight(const std::string &scene,const Json &options) {
+    NativeSession engine("engine",".");
+    auto send=[&](const Json &input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad night frame");
+        return Json::parse(frame.json());
+    };
+    send({{"action","start"},{"snapshot",scene},{"tutorial",options}});
+    send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    send({{"action","recommended"}});
+    auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
+    send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
+    send({{"action","hire"},{"crew",{1,1,1,1}}});
+    send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
+    for (int i=0;i<2200;++i) {
+        auto view=send({{"action","advance"},{"requestId",i+1},{"seconds",.25}});
+        const auto &ack=view.at("advanceAck");
+        const double consumed=ack.at("inputSecondsConsumed"), now=view.at("time");
+        if (ack.at("requestId")!=i+1 || !(consumed>0 && consumed<=.25) ||
+            std::abs(now-(i*.25+consumed))>1e-8 || std::abs(view.at("elapsed").get<double>()-now)>1e-8)
+            throw std::runtime_error("Mismatched night receipt");
+        if (consumed==.25) continue;
+        if (now<323 || now>548 || view.at("raid")!=true || view.at("actors").size()!=1 ||
+            view.at("actors")[0].at("species")!="warthog" || view.at("actors")[0].at("status")!="entering" ||
+            view.at("defense").at("beasts").size()!=1 || spatial_body_count()!=1)
+            throw std::runtime_error("Invalid night clock");
+        std::cout << "First physical entry at " << now << " final receipt=" << consumed << '\n';
+        return;
+    }
+    throw std::runtime_error("Missed the first night");
+}
+// Reuse a resolved center from the campaign reference. No preauthored
+// positions, collider radii, paths or engine bodies are injected.
+static void mixedWave(Json scene) {
+    scene.at("pauses")=Json::array();
+    const bool place=scene.at("structures").empty();
+    scene.at("time")=scene.at("elapsed")=place?299.875:322.875;
+    const auto group=Json::array({"warthog","hyena","buffalo","lion","rhino"});
+    scene.at("nightPlan")={{"at",323.},{"group",group},{"done",false}};
+    NativeSession engine("engine",".");
+    auto send=[&](const Json &input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad formation frame");
+        return Json::parse(frame.json());
+    };
+    send({{"action","start"},{"snapshot",scene.dump()}});
+    if (place) {
+        if (!send({{"action","recommended"}}).at("center").get<bool>()) throw std::runtime_error("Missing test center");
+        for (int i=0;i<92;++i) send({{"action","advance"},{"seconds",.25}});
+    }
+    const auto view=send({{"action","advance"},{"requestId",1},{"seconds",.25}});
+    const auto &actors=view.at("actors"), &beasts=view.at("defense").at("beasts");
+    if (std::abs(view.at("advanceAck").at("inputSecondsConsumed").get<double>()-.125)>1e-9 || view.at("raid")!=true ||
+        actors.size()!=group.size() || beasts.size()!=actors.size() || spatial_body_count()!=int(group.size()))
+        throw std::runtime_error("Incomplete physical formation: "+scene.at("biome").get<std::string>()+" actors="+actors.dump()+" ack="+view.at("advanceAck").dump());
+    double nearest=1e9;
+    for (size_t i=0;i<group.size();++i) {
+        const auto &a=actors[i],&body=beasts[i];
+        if (a.at("species")!=group[i] || a.at("status")!="entering" ||
+            a.at("id")!=body[0] || a.at("x")!=body[1] || a.at("z")!=body[2] || !(body[3]>0))
+            throw std::runtime_error("Changed physical footprint");
+        for (size_t j=0;j<i;++j) {
+            const auto &b=beasts[j];
+            const double distance=std::hypot(body[1].get<double>()-b[1].get<double>(),body[2].get<double>()-b[2].get<double>());
+            nearest=std::min(nearest,distance-body[3].get<double>()-b[3].get<double>());
+        }
+    }
+    if (nearest<1.) throw std::runtime_error("Overlapping entry");
+    std::cout << "Arrival " << scene.at("biome") << " " << actors.size() << " animals, minimum gap=" << nearest << '\n';
+}
 int main(int argc,char **argv) try {
     std::set<std::string> sessions;
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
@@ -234,6 +308,8 @@ int main(int argc,char **argv) try {
                 return Json::parse(frame.json());
             });
         }
+        if (culture==0) mixedWave(state);
+        if (biome==0 && culture==0) firstNight(scene,options);
         if (!returning) firstWater(scene,options,label);
         test::SessionProbe session({{"action","start"},{"snapshot",scene},{"tutorial",options},
                                     {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1}});
@@ -308,6 +384,8 @@ int main(int argc,char **argv) try {
         if (!cases.is_array() || cases.size()!=2 || cases.at(0).at("command").at("action")!="hire" ||
             cases.at(1).at("command").at("action")!="extra")
             throw std::runtime_error("Incomplete reference replay");
+        mixedWave(cases.front().at("snapshot"));
+        if (spatial_body_count()) throw std::runtime_error("Wave survived shutdown");
         recoverCrate(cases.front().at("snapshot"));
         for (const auto &row : cases) {
             test::SessionProbe session({{"action","start"},{"snapshot",row.at("snapshot").dump()}});

@@ -1,5 +1,6 @@
 #pragma once
 #include "hiring.h"
+#include "campaign-draws.h"
 
 namespace wild::campaign::workforce {
 // Triggered when the daily shift starts, never when adding extra workers.
@@ -172,12 +173,9 @@ inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
         pauses.erase(std::remove(pauses.begin(),pauses.end(),"hiring"),pauses.end());
         rebuildTasks(draft);
         // Consume one campaign draw, exactly once, also after loading a save.
-        auto rng = draft.at("rng").get<std::uint32_t>();
-        rng ^= rng << 13;
-        rng ^= rng >> 17;
-        rng ^= rng << 5;
-        draft.at("rng") = rng;
-        draft.at("dayPlan") = {{"at",(115. + (rng/4294967296.)*420.) / 2.4}, {"done",false}};
+        Draws random{draft.at("rng").get<std::uint32_t>()};
+        draft.at("dayPlan") = {{"at",(115. + random.next()*420.) / 2.4}, {"done",false}};
+        draft.at("rng") = random.state;
         auto &step = draft.at("tutorial").at("step");
         if (step == "hire") step = "observe";
     }

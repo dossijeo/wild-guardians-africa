@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+  stdin: { contents: "export {createRaidCompositionIndex} from './src/simulation/raid-composition-index.js'; export {threatTier} from './src/simulation/rules.js'; export {activeRaidPressureCandidate,raidCompositionWeights,raidSpeciesPressure} from './src/simulation/raid-pressure-budget.js'; export {structureHealth} from './src/simulation/rules.js'; export {FIRST_CENTER_RADIUS} from './src/tutorial/center-placement.js'; export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -40,7 +40,65 @@ if (process.argv[4]) {
     assert.ok(Number.isFinite(derived_tolerance_seconds) && derived_tolerance_seconds>=0);
     return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+','+derived_tolerance_seconds+','+base_harvest_value+'}';
   });
+  // Bake the production recipe and the original species order once. Use
+  // neutral pressure to obtain each species' unscaled damage and radius.
+  const {activeRaidPressureCandidate, raidCompositionWeights, raidSpeciesPressure, BALANCE} = api.exports;
+  const recipe = activeRaidPressureCandidate();
+  const ids = BALANCE.animals.map(a=>a.id);
+  const weights = raidCompositionWeights(1,ids);
+  assert.deepEqual(ids,['warthog','hyena','buffalo','lion','rhino']);
+  assert.equal(recipe.referenceConeRadians,Math.PI/2);
+  assert.equal(weights.length,ids.length);
+  const kinds = BALANCE.animals.map(({id,hit_budget_min,hit_budget_max,structure_hit_damage},i)=>{
+    const spec = raidSpeciesPressure(id,0);
+    const profile = api.exports.ANIMAL_SPATIAL_PROFILES[id];
+    return '{'+[JSON.stringify(id),hit_budget_min,hit_budget_max,structure_hit_damage,
+      spec.cropDamage,spec.attackRadius,weights[i],profile.radius,profile.index].join(',')+'}';
+  });
+  const tiers = BALANCE.threat_tiers.map(tier=>{
+    const mask=tier.unlocked_species.reduce((bits,id)=>{
+      assert.ok(ids.includes(id));
+      return bits | (1 << ids.indexOf(id));
+    },0);
+    return '{'+[tier.attraction_min,tier.attraction_max_exclusive??-1,mask].join(',')+'}';
+  });
+  const scale=recipe.experiment;
+  const {day_attraction_min:minimum,day_probability:chance,day_threat:[lo,hi]}=BALANCE.raids;
+  const daySpecies=api.exports.threatTier(minimum).unlocked_species;
+  assert.deepEqual(daySpecies,ids);
+  assert.ok(ids.length<10);
+  const formations=[],ranges=[];
+  for(let n=lo;n<=hi;++n) {
+    const index=api.exports.createRaidCompositionIndex(n,daySpecies);
+    ranges.push('{'+formations.length+','+index.count+'}');
+    for(let i=0;i<index.count;i++) {
+      const row=index.at(i).map(id=>ids.indexOf(id)).join('');
+      assert.match(row,/^[0-9]+$/);
+      formations.push(JSON.stringify(row));
+    }
+  }
+  const raidData=[
+    'namespace pressure {',
+    'inline constexpr double dayMinimum='+minimum+', dayChance='+chance+';',
+    'struct Range {int first,count;};',
+    'inline constexpr Range ranges[]={'+ranges.join(',')+'};',
+    'inline constexpr const char *formations[]={'+formations.join(',')+'};',
+    'struct Animal {const char *id; int low,high,structure,crop; double radius,share,body; int context;};',
+    'inline constexpr Animal animals[] = {'+kinds.join(',')+'};',
+    'struct Tier {double min,max; unsigned unlocked;};',
+    'inline constexpr Tier tiers[] = {'+tiers.join(',')+'};',
+    'inline constexpr char identity[] = '+JSON.stringify(scale.id)+', signature[] = '+JSON.stringify(scale.signature)+';',
+    ...['version','activeWaveLimit','introCountStart','introCountRise','hitPressureSteps','emaAlpha','referenceSpacing',
+      'peripheralWeight','qMeanMultiplier','countPower'].map(field=>{
+      assert.ok(Number.isFinite(recipe[field]));
+      return 'inline constexpr '+(Number.isInteger(recipe[field])?'int':'double')+' '+field+' = '+recipe[field]+';';
+    }),
+    'inline constexpr double half = '+scale.halfSaturation+';',
+    ...['count','hits','structure'].map(field=>'inline constexpr double '+field+'[2] = {'+scale[field].join(',')+'};'),
+    '} // namespace pressure'
+  ];
   const rows = [
+    ...raidData,
     'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
     'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',
     'inline constexpr double firstCenterRadius = '+api.exports.FIRST_CENTER_RADIUS+';',

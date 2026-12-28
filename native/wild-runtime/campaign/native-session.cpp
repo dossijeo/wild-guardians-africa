@@ -1,6 +1,6 @@
 #include "native-session.h"
 #include "work-routes.h"
-#include "shift.h"
+#include "raid-entry.h"
 #include "tutorial.h"
 #include "placement.h"
 #include "../campaign-physics/frame-writer.h"
@@ -33,6 +33,7 @@ struct NativeSession::State {
     Placement placement{map};
     workforce::Arrivals arrivals;
     workforce::WorkRoutes routes;
+    raids::Wave wave;
     std::uint64_t nextBody = 1, sequence = 0;
 
     void start(const Json &input) {
@@ -83,6 +84,46 @@ struct NativeSession::State {
         return true;
     }
 
+    // Process a schedule boundary once, before taking time from the next
+    // phase. Until combat owns a physical entrance, never advance through
+    // an unresolved group or publish time which was not simulated.
+    double advance(double requested) {
+        if (!std::isfinite(requested) || requested<0) throw std::invalid_argument("Invalid clock interval");
+        if (workforce::present(game,"raid")) throw std::invalid_argument("Animal motion unavailable");
+        if (!game.at("workers").empty()) placement.prepareMotion(game);
+        double left=requested;
+        for (;;) {
+            auto &clock=game.at("time");
+            const double now=clock;
+            if (now>=300) raids::startNight(game);
+            auto &day=game.at("dayPlan");
+            if (!day.is_null() && !day.at("done").get<bool>() && day.at("at")<=now) raids::planDayAttack(game);
+            double edge=now<300?300.:600.;
+            for (auto key:{"dayPlan","nightPlan"}) {
+                auto &plan=game.at(key);
+                if (plan.is_null() || plan.at("done")==true) continue;
+                const double at=plan.at("at");
+                if (!std::isfinite(at)) throw std::invalid_argument("Invalid raid time");
+                if (at<=now && plan.contains("group") && plan.at("group").empty()) plan["done"]=true;
+                else if (at<=now) {
+                    placement.prepareMotion(game);
+                    if (wave.enter(game,&plan==&day,nextBody)) return requested-left;
+                    edge=now;
+                    break;
+                } else edge=std::min(edge,at);
+            }
+            if (left<=1e-12) return requested;
+            if (edge<=now) {
+                if (left<requested) return requested-left;
+                throw std::invalid_argument("Unresolved campaign transition");
+            }
+            const double dt=std::min(left,edge-now);
+            routes.advance(game,arrivals,nextBody,dt);
+            if (std::abs(now+dt-edge)<1e-9) clock=edge;
+            left-=dt;
+        }
+    }
+
     std::string_view submit(const Json &input) {
         const auto &action = input.at("action").get_ref<const std::string &>();
         std::string note;
@@ -104,9 +145,7 @@ struct NativeSession::State {
         } else if (action == "advance") {
             double consumed=0;
             if (game.at("pauses").empty() && !workforce::present(game,"result")) {
-                consumed=input.at("seconds");
-                if (!game.at("workers").empty()) placement.prepareMotion(game);
-                routes.advance(game,arrivals,nextBody,consumed);
+                consumed=advance(input.at("seconds"));
             }
             if (input.contains("requestId"))
                 extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
@@ -138,7 +177,9 @@ struct NativeSession::State {
             lesson["hiringNarration"]=hiringNarration;
             extra["tutorial"]=std::move(lesson);
         }
-        auto reply = workdayView(game,arrivals.visibleRows(game));
+        auto actors=arrivals.visibleRows(game);
+        wave.project(game,actors);
+        auto reply=workdayView(game,std::move(actors));
         reply.update(extra);
         reply["note"] = note;
         reply["nativeAnimals"] = 1;
