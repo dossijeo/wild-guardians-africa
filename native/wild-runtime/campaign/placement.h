@@ -3,6 +3,8 @@
 
 namespace wild::campaign {
 terrain::Point centerEntrance(const nlohmann::json &game,const nlohmann::json &center);
+bool rebuildWall(const nlohmann::json &game,const nlohmann::json &target);
+namespace workforce { class WorkRoutes; }
 class Placement {
     terrain::World &map;
     bool ready = false, loaded = false, motionPrepared = false;
@@ -12,8 +14,10 @@ class Placement {
     void prepare(const nlohmann::json &game);
   public:
     explicit Placement(terrain::World &world) : map(world) {}
+    void restoreDefenses(const nlohmann::json &game);
     void prepareMotion(const nlohmann::json &game);
     nlohmann::json guide(const nlohmann::json &game,const std::string &tool);
+    bool buildWall(workforce::WorkRoutes &routes,nlohmann::json &game,const nlohmann::json &input,const std::string &command);
     bool place(nlohmann::json &game,const nlohmann::json &input,const std::string &command);
 };
 } // namespace wild::campaign

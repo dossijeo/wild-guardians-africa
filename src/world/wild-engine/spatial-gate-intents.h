@@ -26,6 +26,7 @@ bool spatialIntentGateUnsupported(double,double,double,double,double);
 int spatialGateCandidateSegmentClear(double,double,double,double,double);
 int spatialPalisadeAnimalSegmentClear(double,double,double,double,double);
 
+bool spatialDefenseBarrierMatches(int,double,double,double,double,double);
 bool spatialGateProxyBarrierMatches(int,double,double,double,double,double,int);
 bool spatialIntentGateProxyRetirementAllowed(int);
 // Read-only ownership recognition for an unadmitted candidate, never a passage

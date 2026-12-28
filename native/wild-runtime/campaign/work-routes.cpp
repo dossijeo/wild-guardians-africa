@@ -3,6 +3,7 @@
 #include "harvest.h"
 #include "shift.h"
 #include "repair.h"
+#include "wall-defense.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include "placement.h"
 
@@ -68,7 +69,7 @@ FieldJob currentJob(Json &game,const Json &w) {
     if (t==tasks.end() || t->at("workerId")!=w.at("id")) throw std::logic_error("Lost field job");
     if (t->at("kind")=="repair") {
         for (auto &row:game.at("structures"))
-            if (row.at("id")==t->at("targetId") && row.at("kind")=="center" && row.at("status")=="intact")
+            if (row.at("id")==t->at("targetId") && repairable(row))
                 return {t,row};
     } else if (t->at("kind")=="crate") {
         for (auto &row:game.at("crates"))
@@ -249,6 +250,48 @@ void WorkRoutes::interrupt(Json &w) {
     }
 }
 
+void WorkRoutes::releaseJobs(Json &game,const std::string &id) {
+    // Release only jobs for the replaced object. All unrelated cargo and service
+    // reservations keep their owner and their confirmed progress.
+    auto &tasks=game.at("tasks");
+    spatial::WorkerPlan plan;
+    for (const auto &t:tasks) {
+        if (t.at("targetId")!=id) continue;
+        plan.removeTask(key(t.at("id")));
+        if (!present(t,"workerId")) continue;
+        for (auto &w:game.at("workers")) {
+            if (w.at("id")!=t.at("workerId") || w.at("taskId")!=t.at("id")) continue;
+            const bool traveling=trips.count(name(w.at("id")))>0;
+            interrupt(w);
+            for (auto field:{"taskId","taskApproach","path","destinationId","idleState"}) w[field]=nullptr;
+            w["status"]=traveling?"arriving":"idle";
+            w["actionRemaining"]=0.;
+            w["running"]=false;
+            wakeAfter.erase(key(w.at("id")));
+        }
+    }
+    // Stopping a worker can block another worker's reserved corridor.
+    // Consume revocations before clearing the engine change list. Keep
+    // cargo and home obligations, and return interrupted jobs to the pool.
+    for (auto &w:game.at("workers")) {
+        const auto trip=trips.find(name(w.at("id")));
+        if (trip==trips.end() || !spatial::workerRouteInterrupted(key(w.at("id")),trip->second.route)) continue;
+        interrupt(w);
+        if (present(w,"taskId")) {
+            currentJob(game,w).task->at("workerId")=nullptr;
+            w["taskId"]=nullptr;
+            w["taskApproach"]=nullptr;
+            w["status"]="arriving";
+        }
+        w["running"]=false;
+        w["path"]=nullptr;
+        if (present(w,"crateId")) w.erase("deliveryApproach");
+        wakeAfter.erase(key(w.at("id")));
+    }
+    if (!plan.apply()) throw std::runtime_error("Cannot release field tasks");
+    tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
+}
+
 bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &command) {
     if (id.empty() || !blessingReady(game,Permissions(game)) || contains(game.at("commandIds"),command) ||
         game.at("ledger").at("entries").contains(command)) return false;
@@ -274,45 +317,7 @@ bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &comma
     const char *kind=plant?"plant":"wall";
     Json source={{"id",id},{"kind",kind},{"x",p.at("x")},{"z",p.at("z")}};
     if (plant) {
-        // Release only jobs for this plant. All unrelated cargo and service
-        // reservations keep their owner and their confirmed progress.
-        auto &tasks=game.at("tasks");
-        spatial::WorkerPlan plan;
-        for (const auto &t:tasks) {
-            if (t.at("targetId")!=id) continue;
-            plan.removeTask(key(t.at("id")));
-            if (!present(t,"workerId")) continue;
-            for (auto &w:game.at("workers")) {
-                if (w.at("id")!=t.at("workerId") || w.at("taskId")!=t.at("id")) continue;
-                const bool traveling=trips.count(name(w.at("id")))>0;
-                interrupt(w);
-                for (auto field:{"taskId","taskApproach","path","destinationId","idleState"}) w[field]=nullptr;
-                w["status"]=traveling?"arriving":"idle";
-                w["actionRemaining"]=0.;
-                w["running"]=false;
-                wakeAfter.erase(key(w.at("id")));
-            }
-        }
-        // Stopping a worker can block another worker's reserved corridor.
-        // Consume revocations before clearing the engine change list. Keep
-        // cargo and home obligations, and return interrupted jobs to the pool.
-        for (auto &w:game.at("workers")) {
-            const auto trip=trips.find(name(w.at("id")));
-            if (trip==trips.end() || !spatial::workerRouteInterrupted(key(w.at("id")),trip->second.route)) continue;
-            interrupt(w);
-            if (present(w,"taskId")) {
-                currentJob(game,w).task->at("workerId")=nullptr;
-                w["taskId"]=nullptr;
-                w["taskApproach"]=nullptr;
-                w["status"]="arriving";
-            }
-            w["running"]=false;
-            w["path"]=nullptr;
-            if (present(w,"crateId")) w.erase("deliveryApproach");
-            wakeAfter.erase(key(w.at("id")));
-        }
-        if (!plan.apply()) throw std::runtime_error("Cannot release blessed crop");
-        tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
+        releaseJobs(game,id);
         auto &spells=game.at("spells");
         auto onPlant=[&](const Json &s){return present(s,"targetPlantId") && s.at("targetPlantId")==id;};
         for (const auto &s:spells) if (onPlant(s))
@@ -459,11 +464,12 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         const bool collection=t.at("kind")=="harvest" || t.at("kind")=="crate";
         if (t.at("kind")=="repair") {
             for (const auto &s:game.at("structures")) {
-                if (s.at("id")!=t.at("targetId") || s.at("status")!="intact" || s.at("kind")!="center") continue;
+                if (s.at("id")!=t.at("targetId") || !repairable(s)) continue;
                 const auto id=key(t.at("id"));
                 jobs.emplace(id,&t);
-                plan.center(centerGoal(s));
-                plan.repair(id,key(s.at("id")),t.at("created"),rank(id));
+                if (s.at("kind")=="wall") plan.solid(walls::solidGoal(s));
+                else plan.center(centerGoal(s));
+                plan.repair(id,key(t.at("centerId")),key(s.at("id")),t.at("created"),rank(id));
                 break;
             }
             continue;

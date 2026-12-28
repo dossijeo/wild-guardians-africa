@@ -22,6 +22,7 @@
 #include "spatial-prop-mutations.h"
 #include "spatial-terrain-mutations.h"
 #include "spatial-gate-intents.h"
+#include "spatial-site.h"
 #include "spatial-gate-mechanisms-native.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -1583,7 +1584,7 @@ static bool intactAttackGate(const IntentState& s,const Target& target,uint64_t 
 }
 static bool intactAttackSolidWall(const IntentState& s,const Target& target,int barrier){
  return barrier>0&&target.active&&target.kind==3&&target.damageKnown&&target.status==0&&!s.gates.count(target.id)&&
-   spatialGateProxyBarrierMatches(barrier,target.x,target.z,target.shape*1.09,.22*target.wallDepthScale,target.yaw,0);
+   spatialDefenseBarrierMatches(barrier,target.x,target.z,target.shape*1.09,.22*target.wallDepthScale,target.yaw);
 }
 static double animalAttackPurpose(const NativeAnimalRouteRequest& request){
  return request.wallBarrier?3.:request.attackGateMechanism?2.:request.attackCenter?1.:0.;
@@ -6600,8 +6601,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_solid_wall_retreat(double session,do
  if(!shelteredAttackActors(s,uint64_t(center))||wall==s.targets.end()||
     !wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
     s.gates.count(uint64_t(entity))||
-    !spatialGateProxyBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
-      .22*wall->second.wallDepthScale,wall->second.yaw,0))return -2;
+    !spatialDefenseBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+      .22*wall->second.wallDepthScale,wall->second.yaw))return -2;
  const int restored=nav_animal_restore_retreat_request(actor,session,body,exitX,exitZ,phase,yaw);
  if(restored==1){
    auto& request=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
@@ -6761,8 +6762,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_bind_restored_palisade_after_wall(double ses
    const auto wall=s.targets.find(uint64_t(entity));
    if(intent==s.activeIntents.end()||s.activeIntents.size()!=1||
       wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
-      s.gates.count(uint64_t(entity))||!spatialGateProxyBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
-        .22*wall->second.wallDepthScale,wall->second.yaw,0))return -2;
+      s.gates.count(uint64_t(entity))||!spatialDefenseBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+        .22*wall->second.wallDepthScale,wall->second.yaw))return -2;
    auto& owner=intent->second;
    const auto& strike=owner.restoredAnimalStrike;
    if(strike?!restoredAnimalStrikeCurrent(s,owner,false):!animalRouteRequestCurrent(s,owner))return -2;
@@ -6906,8 +6907,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_palisade_after_wall(double actor,double
    if(finished.attack!=attack||!barrier||oldWall==targetId||
       !restoredGateHomeCurrent(s,uint64_t(worker),finished.center)||
       wall==s.targets.end()||!wall->second.active||!wall->second.damageKnown||wall->second.kind!=3||wall->second.status!=1||
-      s.gates.count(oldWall)||!spatialGateProxyBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
-        .22*wall->second.wallDepthScale,wall->second.yaw,0)||
+      s.gates.count(oldWall)||!spatialDefenseBarrierMatches(barrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+        .22*wall->second.wallDepthScale,wall->second.yaw)||
       target==s.targets.end()||!intactAttackGate(s,target->second,uint64_t(mechanism))||
       !spatialReadBody(finished.body,origin)||origin.kind!=1||origin.flags!=1||
       s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
@@ -6938,8 +6939,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wall_after_wall(double actor,double att
   const bool palisade=gate&&gate->attackGate==oldWall&&shelteredAttackPalisade(s,oldWall,gate->attackGateMechanism)&&
     s.gates.at(oldWall).crossings.empty()&&gateMotionEnd(s.gates.at(oldWall))<=s.clockThrough&&gateFlightHomeRetired(s,*gate);
   const bool fixed=oldBarrier&&oldBarrier!=targetBarrier&&wall!=s.targets.end()&&!s.gates.count(oldWall)&&
-    spatialGateProxyBarrierMatches(oldBarrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
-      .22*wall->second.wallDepthScale,wall->second.yaw,0);
+    spatialDefenseBarrierMatches(oldBarrier,wall->second.x,wall->second.z,wall->second.shape*1.09,
+      .22*wall->second.wallDepthScale,wall->second.yaw);
   SpatialBodyView origin;
   if(finished.attack!=attack||!(fixed||palisade)||oldWall==targetId||
      !shelteredWallOwner(s,finished.actor,finished.body,finished.center)||wall==s.targets.end()||

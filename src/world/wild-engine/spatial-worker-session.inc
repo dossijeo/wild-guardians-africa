@@ -16,12 +16,16 @@ void WorkerPlan::crop(uint64_t id,double x,double z,bool active,bool large){
 void WorkerPlan::crate(uint64_t id,double x,double z,bool available){
   rows.push_back({1,2,double(id),0,x,z,available?1.:0.,0,0,1});
 }
+void WorkerPlan::solid(const SolidGoal &goal){
+  rows.push_back({1,2,double(goal.id),3,goal.x,goal.z,1,double(goal.depthPercent),goal.yaw,goal.scale});
+  rows.push_back({1,4,double(goal.id),3,goal.hp,goal.maxHp,goal.hp==0?2.:0.,double(goal.material),0,0});
+}
 void WorkerPlan::center(const StructureGoal &goal){
   rows.push_back({1,2,double(goal.id),4,goal.x,goal.z,1,0,goal.yaw,goal.radius});
   rows.push_back({1,4,double(goal.id),4,goal.hp,goal.maxHp,0,0,0,0});
 }
-void WorkerPlan::repair(uint64_t id,uint64_t center,double order,double tieBreak){
-  rows.push_back({1,3,double(id),double(center),2,0,0,double(center),order,tieBreak});
+void WorkerPlan::repair(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
+  rows.push_back({1,3,double(id),double(center),2,0,0,double(target),order,tieBreak});
 }
 void WorkerPlan::collection(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
   rows.push_back({1,3,double(id),double(center),0,0,0,double(target),order,tieBreak});

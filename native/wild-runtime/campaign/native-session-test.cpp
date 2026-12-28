@@ -2,6 +2,7 @@
 #include "../simulation-time.h"
 #include "shield-test.h"
 #include "blessing-test.h"
+#include "wall-test.h"
 #include "encounter-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
@@ -601,6 +602,37 @@ struct FarmReplay {
     Json save() { return Json::parse(send({{"action","save"}}).at("save").get<std::string>()); }
 };
 
+// Keep the normal balance and raid calendar. The five material controls
+// use extra funds, but the playable exports must be earned in the session.
+static void exportGate(const std::filesystem::path &dir) {
+    std::ifstream input(dir/"approach.json",std::ios::binary);
+    FarmReplay run;
+    const auto layout=test::encloseCrop(run,Json::parse(input),0);
+    const auto start=run.start(layout);
+    exportSave(dir,"gate-farm",layout);
+    bool watered=false;
+    int sales=0;
+    for (int i=1;i<=2400;++i) {
+        const auto view=run.send({{"action","advance"},{"seconds",.25},{"requestId",i}});
+        for (const auto &cue:view.at("cues")) if (cue=="eco_crop_sold") ++sales;
+        if (!watered && i%4==0 && view.at("time")<100)
+            watered=run.save().at("plants").front().at("water").front().at("status")=="manual";
+        if (view.at("raid")!=true || view.at("time")<300.) continue;
+        if (!watered || sales!=1 || view.at("money")<=start.at("money"))
+            throw std::runtime_error("Enclosed crop did not yield exactly once");
+        const auto saved=run.save();
+        const auto again=run.start(saved);
+        if (again.at("raid")!=true || again.at("placed")!=view.at("placed") ||
+            again.at("actors")!=view.at("actors") || !again.at("cues").empty())
+            throw std::runtime_error("Changed perimeter during reload");
+        exportSave(dir,"night-gate",saved);
+        std::cout<<"Enclosed crop watered, one sale, balance "<<start.at("money")<<" -> "<<again.at("money")
+                 <<", reopened at "<<again.at("time")<<std::endl;
+        return;
+    }
+    throw std::runtime_error("No night encounter after building");
+}
+
 static void restoredEncounter(Json scene) {
     scene.update(Json{{"time",420.0312499},{"elapsed",420.0312499},{"initialPreparation",false},
         {"hiringPaidDay",1},{"dayPlan",nullptr},{"pauses",Json::array()},
@@ -800,11 +832,9 @@ static void farmPowers(Json scene,const Json &order) {
     scene=replay.save();
     if (replay.send({{"action","bless"},{"targetId",id}}).at("note")!="rejected")
         throw std::runtime_error("Awakening without charge");
-    for (auto action:{"wall"}) {
-        const auto frame=replay.send({{"action",action},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
-        if (frame.at("note")!="feature-unavailable" || frame.at("money")!=funds)
-            throw std::runtime_error("Unavailable command broke live session");
-    }
+    const auto incomplete=replay.send({{"action","wall"},{"targetId",id},{"x",0},{"z",0},{"startX",0},{"startZ",2}});
+    if (incomplete.at("note")!="rejected" || incomplete.at("money")!=funds)
+        throw std::runtime_error("Wall order without material changed live session");
     if (replay.send({{"action","shield"},{"x",0},{"z",0}}).at("note")!="rejected")
         throw std::runtime_error("Early shield");
     if (replay.send({{"action","attack"},{"targetId",id}}).at("note")!="rejected")
@@ -1318,6 +1348,7 @@ int main(int argc,char **argv) try {
         const auto charges=test::chargeAtDawn<FarmReplay>(firstNight(scene,options,dir));
         exportSave(dir,"awakening-ready",charges.first);
         exportSave(dir,"awakening-spent",charges.second);
+        exportGate(dir);
         return 0;
     }
     if (argc==3 && std::string(argv[2])=="--alarm") {
@@ -1325,6 +1356,8 @@ int main(int argc,char **argv) try {
         const auto row=Json::parse(input).at(0);
         restoredEncounter(row.at("snapshot"));
         test::combatChecks<FarmReplay>(row.at("snapshot"),row.at("command"));
+        test::wallEncounter<FarmReplay>(row.at("snapshot"),row.at("command"));
+        test::wallControl<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::blessingControl<FarmReplay>(row.at("snapshot"),row.at("command"));
         test::shieldControl<FarmReplay>(row.at("snapshot"));
         guardianAttacks(row.at("snapshot"));
@@ -1452,6 +1485,8 @@ int main(int argc,char **argv) try {
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);
         test::combatChecks<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));

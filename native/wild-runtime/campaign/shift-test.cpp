@@ -1,6 +1,7 @@
 #include "harvest.h"
 #include "repair.h"
 #include "view.h"
+#include "wall-stroke.h"
 #include <iostream>
 
 using namespace wild::campaign::workforce;
@@ -10,6 +11,15 @@ int main() try {
     while (std::getline(std::cin,line)) {
         auto row = Json::parse(line);
         auto &game = row.at("game");
+        if (row.contains("stroke")) {
+            const auto &line=row.at("stroke");
+            using namespace wild::campaign::walls;
+            auto result=Json::array();
+            for (const auto &span:stroke(game,line.front(),line.back()))
+                result.push_back({span.at[0],span.at[1],span.angle,span.width/wallUnit});
+            std::cout << result.dump() << '\n';
+            continue;
+        }
         if (row.contains("health")) {
             auto &center=row.at("center");
             auto prices=Json::array();

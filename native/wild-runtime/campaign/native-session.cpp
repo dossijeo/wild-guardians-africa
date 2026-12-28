@@ -77,6 +77,7 @@ struct NativeSession::State {
         // Normalize old seconds-based saves before creating spatial leases.
         for (auto k:{"time","elapsed"}) snapshot.at(k)=simtime::seconds(simtime::ticks(snapshot.at(k)));
         map.open(snapshot);
+        placement.restoreDefenses(snapshot);
         // Saved roster order is not authority over a doorway. Occupants
         // with confirmed positions take precedence over a queue on restore.
         for (bool queued : {false,true})
@@ -285,9 +286,8 @@ struct NativeSession::State {
                 extra["save"]=copy.dump();
             }
         } else if (action=="wall") {
-            // These are valid controller messages. Declining an unavailable
-            // action must not tear down the transport or lose an unsaved day.
-            note="feature-unavailable";
+            if (!placement.buildWall(routes,game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
+            else routes.plotsChanged();
         } else throw std::invalid_argument("Unsupported native campaign command: " + action);
 
         if (note.empty() && (action=="attack" || action=="shield") && workforce::present(game,"raid"))

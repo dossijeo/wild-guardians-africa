@@ -1,6 +1,33 @@
 // Included beside the native spatial indices so C++ and the WASM ABI use
 // exactly the same terrain, obstacle buckets and prop residency checks.
+// An attack may target a fixed passage as a unit. A plain masked
+// rectangle or a moving leaf cannot stand in for its two registered posts.
+bool spatialDefenseBarrierMatches(int id,double x,double z,double hx,double hz,double yaw) {
+    const auto &all=barrierIndex().byId;
+    const auto row=all.find(id);
+    if (row==all.end()) return false;
+    const auto &group=row->second.fixedGate;
+    if (group[2] && group[2]!=id) return false;
+    return spatialGateProxyBarrierMatches(id,x,z,hx,hz,yaw,group[2]?1:0);
+}
 namespace wild::spatial {
+bool installBarriers(int count,int passages) {
+    if (count<=0 || passages<0 || passages>count/3 || barrierBatch.size()<size_t(count)*6) return false;
+    for (int i=0;i<count;++i)
+        if (barrierBatch[i*6+5]!=(fixedPassageRow(i,passages)?1:0)) return false;
+    return applyBarrierBatch(0,count,passages)==1;
+}
+bool removeDefense(int id) {
+    auto &all=barrierIndex().byId;
+    const auto row=all.find(id);
+    if (row==all.end()) return false;
+    const auto group=row->second.fixedGate;
+    if (!group[2]) return spatial_remove_barrier(id)==1;
+    if (group[2]!=id) return false;
+    for (int part:group) if (!all.count(part) || all.at(part).fixedGate!=group) return false;
+    barrierRemovalIds.assign(group.begin(),group.end());
+    return applyBarrierBatch(3,0,0,true)==1;
+}
 double distance(Point a,Point b) { return std::hypot(a[0]-b[0],a[1]-b[1]); }
 
 bool stopAtDisc(Point from,Point center,double radius,Point &end) {
@@ -56,7 +83,7 @@ bool servicePoint(const Polygon &p,Point source,double gap,Point &result) {
     return true;
 }
 
-static bool overlaps(const Polygon &left,const Polygon &right) {
+bool overlaps(const Polygon &left,const Polygon &right) {
     for (auto p : left) if (clearance(right,p)<1e-8) return true;
     for (auto p : right) if (clearance(left,p)<1e-8) return true;
     auto side=[](Point a,Point b,Point p) {
@@ -102,8 +129,8 @@ bool Plot::buildable(Foundation foundation) {
     const double base=spatial_surface_anywhere(float(at[0]),float(at[1]));
     if (!samples(.5,1.,[&](Point p){
         auto [x,z]=p;
-        return (foundation==Foundation::FollowGround ||
-            std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12) && gentle(x,z);
+        return gentle(x,z) && (foundation==Foundation::FollowGround ||
+            std::abs(spatial_surface_anywhere(float(x),float(z))-base)<=.12);
     })) return false;
     // These are the physical obstacles, including committed structures.
     for (const auto &row : polygonIndex().byId) {
@@ -166,6 +193,21 @@ double Plot::route(Point entry,Point service) const {
     return std::isfinite(reach(entry,service)) ? reach(service,entry) : unavailable;
 }
 
+// Bind a campaign structure to the current world's physical rectangle.
+int solidBarrierAt(double x,double z,double halfX,double halfZ,double yaw,bool gate) {
+    auto &index=barrierIndex();
+    const auto key=barrierKey(int(std::floor(x/barrierBucketWidth)),int(std::floor(z/barrierBucketWidth)));
+    const auto bucket=index.buckets.find(key);
+    if (bucket==index.buckets.end()) return 0;
+    int match=0;
+    for (int id:bucket->second) {
+        if (bool(index.byId.at(id).fixedGate[2])!=gate || !spatialDefenseBarrierMatches(id,x,z,halfX,halfZ,yaw)) continue;
+        if (match) return 0;
+        match=id;
+    }
+    return match;
+}
+
 int diskAvailable(float x,float z,double cropRadius){
   if(!(cropRadius>0 && cropRadius<=8))return -1;
   if(!navReady||!std::isfinite(x)||!std::isfinite(z))return -1;
@@ -188,7 +230,7 @@ int diskAvailable(float x,float z,double cropRadius){
       if(std::hypot(double(x)-prop.x,double(z)-prop.z)<prop.radius+cropRadius)
         return 0;
   }
-  const double extra=std::max(0.,cropRadius+.7-maxIndexedRadius);
+  const double extra=std::max(0.,cropRadius-maxIndexedRadius);
   for(int bz=int(std::floor((z-extra)/barrierBucketWidth));bz<=int(std::floor((z+extra)/barrierBucketWidth));++bz)
   for(int bx=int(std::floor((x-extra)/barrierBucketWidth));bx<=int(std::floor((x+extra)/barrierBucketWidth));++bx){
     const auto key=barrierKey(bx,bz);
@@ -196,7 +238,12 @@ int diskAvailable(float x,float z,double cropRadius){
     if(const auto bucket=barriers.buckets.find(key);bucket!=barriers.buckets.end())
       for(int id:bucket->second){
         const Barrier& wall=barriers.byId.at(id);
-        if(std::hypot(double(x)-wall.x,double(z)-wall.z)<cropRadius+.7)return 0;
+        // Test the whole rotated footprint, including short end modules.
+        // Measuring from the middle alone leaves both ends plantable.
+        const double dx=double(x)-wall.x,dz=double(z)-wall.z;
+        const double u=std::max(0.,std::abs(dx*wall.c-dz*wall.s)-wall.halfX);
+        const double v=std::max(0.,std::abs(dx*wall.s+dz*wall.c)-wall.halfZ);
+        if(u*u+v*v<cropRadius*cropRadius)return 0;
       }
     if(polygonRegistry){
       const auto& polygons=*polygonRegistry;

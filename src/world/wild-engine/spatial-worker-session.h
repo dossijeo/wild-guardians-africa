@@ -31,6 +31,7 @@ Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double rad
 // Apply changed worker, destination and job facts at one simulation boundary.
 // The native planner keeps the same ordered batch and atomic claim as WASM.
 struct StructureGoal;
+struct SolidGoal;
 class WorkerPlan {
     std::vector<std::array<double,10>> rows;
   public:
@@ -41,8 +42,9 @@ class WorkerPlan {
     bool apply();
     void crop(std::uint64_t id,double x,double z,bool active,bool large);
     void crate(std::uint64_t id,double x,double z,bool available);
+    void solid(const SolidGoal &goal);
     void center(const StructureGoal &goal);
-    void repair(std::uint64_t id,std::uint64_t center,double order,double tieBreak);
+    void repair(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void collection(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void irrigation(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     bool commit(std::vector<Assignment> &assigned);

@@ -135,7 +135,8 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
             target("repairs",s,wall ? 1.2 : 1.);
     }
     const auto funds = std::max<std::int64_t>(0,workforce::coins(game.at("ledger"))-std::min(terms.young,terms.older));
-    for (auto price : wallPrices) {
+    for (const auto &material : wallMaterials) {
+        const auto price=material.price;
         out.at("capacity").push_back(funds/price);
         out.at("cost").push_back(price);
     }

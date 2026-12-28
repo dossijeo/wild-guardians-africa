@@ -15,6 +15,7 @@ const build = require('esbuild').buildSync({
     export {defenseView} from '${fileURLToPath(new URL('../defense.mjs',import.meta.url)).replaceAll('\\','/')}';
     export {commitAgriculturalPower,settleMultiplyPower} from './src/simulation/agricultural-power.js';
     export {transact,negate,rational} from './src/simulation/money.js';
+    export {wallStroke,WALL_UNIT} from './src/world/wall-layout.js';
     export {awakeningState} from './src/simulation/awakenings.js';
     export {blessingInfluence} from './src/simulation/blessing-influence.js';
     export {bless} from './src/simulation/game.js';
@@ -28,7 +29,7 @@ const build = require('esbuild').buildSync({
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {bless,awakeningState,blessingInfluence,defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {wallStroke,WALL_UNIT,bless,awakeningState,blessingInfluence,defenseView,newGame,cast,commitAgriculturalPower,settleMultiplyPower,transact,negate,rational,structureHealth,repairCost,prepareHarvestConsequence,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -289,6 +290,17 @@ for(const size of [1,2,12,24,48,96]) {
   const paid=powers.map(i=>Number(settleMultiplyPower(g,{multiplyPower:g.plants[i].multiplyPower}).n));
   expected.push(JSON.stringify({growth,paid,repeated}));
 }
+const strokes=expected.length;
+for(const material of BALANCE.walls) for(const status of ["intact","collapsing","ruined"]) {
+  const structures=[false,true].map((gate,i)=>({kind:"wall",id:"structure-"+i,created:i,material:material.id,
+    status,gate,x:i*4,z:i*2,yaw:i*.63,baseScaleX:1-i*.25,hp:status==="intact"?material.hp:0,maxHp:material.hp}));
+  for(const stroke of [ [[0,0],[.149,0]], [[0,0],[.15,0]], [[3,-5],[3,-5+WALL_UNIT]],
+      [[-1.09,0],[1.09,0]], [[1.09,0],[-1.09,0]], [[-8,.1],[6,.4]], [[1.4,.2],[5,1.3]],
+      [[2.9,2.4],[2,9.5]], [[-.8,.1],[-1,8.5]], [[-3,-5],[2000,20]] ]) {
+    requests.push(JSON.stringify({game:{structures},stroke}));
+    expected.push(JSON.stringify(wallStroke(stroke,structures).map(p=>[p.x,p.z,p.angle,p.scaleX])));
+  }
+}
 const result=spawnSync(program,[],{input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024});
 if(result.error)throw result.error;
 assert.equal(result.status,0,result.stderr);
@@ -296,6 +308,12 @@ const native = result.stdout.trim().split(/\r?\n/);
 assert.equal(native.length,expected.length);
 for (let i=0;i<native.length;i++) {
   const a=JSON.parse(native[i]), b=JSON.parse(expected[i]);
+  if(i>=strokes){
+    assert.equal(a.length,b.length,requests[i]);
+    for(let j=0;j<a.length;++j) for(let k=0;k<4;++k)
+      assert.ok(Math.abs(a[j][k]-b[j][k])<1e-9,requests[i]+" slot "+j+" axis "+k);
+    continue;
+  }
   if(i===repairIndex){
     assert.equal(a.length,health.length);
     for(let j=0;j<a.length;++j) assert.equal(a[j],b[j], 'repair at HP '+health[j]);
@@ -307,4 +325,4 @@ for (let i=0;i<native.length;i++) {
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
 console.log(health.length+' center repair prices matched');
-console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforePassive-beforeGrowth)+' crop intervals and '+(beforeDelivery-beforePassive)+' blessing intervals and '+(beforePowers-beforeDelivery)+' deliveries and '+(native.length-beforePowers)+' agricultural power cohorts matched');
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(beforePassive-beforeGrowth)+' crop intervals and '+(beforeDelivery-beforePassive)+' blessing intervals and '+(beforePowers-beforeDelivery)+' deliveries and '+(strokes-beforePowers)+' agricultural power cohorts and '+(native.length-strokes)+' wall strokes matched');

@@ -2,6 +2,9 @@
 #include "shift.h"
 #include "identity.h"
 #include "view.h"
+#include "wall-passage.h"
+#include "work-routes.h"
+#include "../../../src/world/wild-engine/spatial-barrier-draft.h"
 #include "../../../src/world/wild-engine/spatial-site.h"
 #include <limits>
 #include <optional>
@@ -27,8 +30,8 @@ using spatial::Plot;
 namespace model = workforce::model;
 
 Point location(const Json &item) { return {item.at("x"),item.at("z")}; }
-void commitProps(Json &draft,const Plot &plot) {
-    for (const auto &p : plot.remove) {
+void commitProps(Json &draft,const std::vector<spatial::Removal> &remove) {
+    for (const auto &p : remove) {
         if (spatial_remove_prop(p.group,p.gx,p.gz)!=1) throw std::runtime_error("Lost placement prop");
         draft.at("suppressed").push_back("spatial:"+std::to_string(p.group)+":"+std::to_string(p.gx)+":"+std::to_string(p.gz));
     }
@@ -68,6 +71,9 @@ std::optional<Candidate> chooseCenter(const Json &game,Point request) {
         auto valid=[&](Plot &plot) {
             for (const auto &p : game.at("plants"))
                 if (p.at("alive")==true && clearance(plot.hull,location(p))<.4) return false;
+            for (const auto &s:game.at("structures"))
+                if (s.at("kind")=="wall" && s.at("status")!="ruined" &&
+                    spatial::overlaps(plot.hull,walls::physicalSpan(s).hull(.22))) return false;
             return plot.buildable();
         };
         auto plot=shape(request);
@@ -114,12 +120,24 @@ void Placement::prepare(const Json &game) {
             install(polygon,0);
         }
     }
+    spatial::BarrierDraft barriers;
+    std::vector<int> handles;
+    auto flush=[&] {
+        if (!barriers.empty() && !barriers.commit(handles)) throw std::invalid_argument("Invalid wall layout");
+        barriers={};
+    };
     for (const auto &s : game.at("structures")) {
         if (s.at("status")=="ruined") continue;
+        if (s.at("kind")=="wall") {
+            if (barriers.full(s.value("gate",false)?3:1)) flush();
+            walls::append(barriers,s);
+            continue;
+        }
         if (s.at("kind")!="center") throw std::invalid_argument("Unsupported obstacle");
         install(terrain::centerFootprint(s,game.at("villages").front(),game),
                 numericId(s.at("id").get_ref<const std::string &>()));
     }
+    flush();
     if (spatial_build_nav(float(model::workerRadius),1)<=0)
         throw std::runtime_error("Worker navigation unavailable");
     ready=true;
@@ -131,6 +149,34 @@ terrain::Point centerEntrance(const Json &game,const Json &center) {
     double right=0;
     for (auto p:hull) right=std::max(right,p[0]);
     return servicePoint(location(center),right,center.value("yaw",0.));
+}
+
+void Placement::restoreDefenses(const Json &game) {
+    const auto &structures=game.at("structures");
+    if (std::none_of(structures.begin(),structures.end(),[](const Json &s){return s.at("kind")=="wall";}))
+        return;
+    // A snapshot must never publish a defense for which the new spatial
+    // owner has no solid. Register it before restoring any moving bodies.
+    std::set<std::uint64_t> ids;
+    for (const auto &s:structures) {
+        const auto id=numericId(s.at("id").get_ref<const std::string &>());
+        if (!ids.insert(id).second || id>=game.at("nextId"))
+            throw std::invalid_argument("Conflicting structure identifier");
+        if (s.at("kind")!="wall") continue;
+        const auto &spec=walls::materialOf(s.at("material"));
+        const double hp=s.at("hp");
+        const auto span=walls::physicalSpan(s);
+        const bool ruin=s.at("status")=="ruined";
+        const bool gate=s.value("gate",false);
+        const int maximum=gate?spec.gateHp:spec.hp;
+        if ((gate && !walls::Passage(s).fits()) || (!ruin && s.at("status")!="intact") ||
+            s.at("cost")!=spec.price || s.at("maxHp")!=maximum ||
+            !(ruin ? hp==0 : hp>0 && hp<=maximum) ||
+            !std::isfinite(span.angle) || !(span.width>=.06-1e-8 && span.width<=model::wallUnit*(gate?spec.gateScale:1.)+1e-8) ||
+            !std::isfinite(span.at[0]) || !std::isfinite(span.at[1]) || !map.covers(span.at[0],span.at[1]))
+            throw std::invalid_argument("Invalid saved defense");
+    }
+    prepareMotion(game);
 }
 
 void Placement::prepareMotion(const Json &game) {
@@ -207,6 +253,138 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     return nullptr;
 }
 
+static std::vector<Point> servicePoints(const Json &game) {
+    std::vector<Point> required;
+    for (const auto &s:game.at("structures"))
+        if (s.at("kind")=="center" && s.at("status")=="intact") required.push_back(centerEntrance(game,s));
+    for (const auto &p:game.at("plants"))
+        if (p.at("alive")==true && !workforce::present(p,"blessing")) required.push_back(location(p));
+    for (const auto &crate:game.at("crates"))
+        if (!workforce::present(crate,"carrierId") && !workforce::present(crate,"delivered")) required.push_back(location(crate));
+    for (const auto &w:game.at("workers"))
+        if (w.at("status")!="gone" && w.at("status")!="home") required.push_back(location(w));
+    return required;
+}
+
+// Recheck the footprint at the end of the gesture. A crop, another build
+// or a worker can have entered the opening since the order was issued.
+bool rebuildWall(const Json &game,const Json &target) {
+    const auto span=walls::physicalSpan(target);
+    auto available=[&](const spatial::BarrierSpan &piece,double depth) {
+        Plot plot(piece.at,piece.hull(depth));
+        if (!plot.dry() || !plot.buildable(Plot::Foundation::FollowGround) || !plot.remove.empty()) return false;
+        for (const auto &p:game.at("plants"))
+            if (p.at("alive")==true && piece.covers(location(p),depth,.4)) return false;
+        for (const auto &w:game.at("workers"))
+            if (w.at("status")!="home" && w.at("status")!="gone" && piece.covers(location(w),depth,model::workerRadius)) return false;
+        for (const auto &crate:game.at("crates"))
+            if (!workforce::present(crate,"carrierId") && !workforce::present(crate,"delivered") &&
+                piece.covers(location(crate),depth,.3)) return false;
+        return true;
+    };
+    if (target.value("gate",false)) {
+        const walls::Passage gate(target);
+        if (!available(span,.22*gate.scale) || !available(gate.posts[0],gate.depths[0]) ||
+            !available(gate.posts[1],gate.depths[1])) return false;
+    } else if (!available(span,.22)) return false;
+    const auto &v=game.at("villages").front();
+    spatial::BarrierDraft barriers;
+    walls::append(barriers,target);
+    std::vector<int> handles;
+    return barriers.connects(location(v.contains("entry")?v.at("entry"):v),servicePoints(game),{}) && barriers.commit(handles);
+}
+
+bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &input,const std::string &command) {
+    if (!Permissions(game).work() || !input.contains("material") || !input.at("material").is_number_integer() ||
+        input.at("material")<0 || input.at("material")>=std::size(model::wallMaterials) ||
+        workforce::contains(game.at("commandIds"),command) || game.at("ledger").at("entries").contains(command))
+        return false;
+    const auto &m=model::wallMaterials[input.at("material").get<size_t>()];
+    const auto budget=workforce::coins(game.at("ledger"))-std::min(model::terms.young,model::terms.older);
+    if (budget<m.price) return false;
+    for (const auto *key:{"x","z","startX","startZ"})
+        if (!input.contains(key) || !input.at(key).is_number()) return false;
+    const Point start{input.at("startX"),input.at("startZ")},end=location(input);
+    for (auto p:{start,end}) if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !map.covers(p[0],p[1])) return false;
+
+    const auto spans=walls::stroke(game,start,end);
+    if (spans.empty()) return false;
+    prepareMotion(game);
+    const auto &villages=game.at("villages");
+    const auto &v=villages.front();
+    const auto entry=location(v.contains("entry")?v.at("entry"):v);
+    const auto required=servicePoints(game);
+
+    std::vector<spatial::Removal> remove;
+    std::set<std::array<int,3>> seen;
+    spatial::BarrierDraft barriers;
+    Json pieces=Json::array(),points=Json::array(),ids=Json::array();
+    const auto next=game.at("nextId").get<std::uint64_t>();
+    const auto sequence=game.at("sequence").get<std::uint64_t>();
+    for (auto &span:spans) {
+        const auto [x,z]=span.at;
+        if (span.width>model::wallUnit+1e-8 || !map.covers(x,z)) return false;
+        neighborhood(span.at);
+        if (std::any_of(game.at("plants").begin(),game.at("plants").end(),[&](const Json &p) {
+            return p.at("alive")==true && span.covers(location(p),.22,.4);
+        })) continue;
+        auto hull=span.hull(.22);
+        if (std::any_of(villages.begin(),villages.end(),[&](const Json &village) {
+            return clearance(hull,location(village.contains("entry")?village.at("entry"):village))<=model::workerRadius;
+        })) continue;
+        Plot plot(span.at,std::move(hull));
+        if (!plot.dry() || !plot.buildable(Plot::Foundation::FollowGround)) continue;
+        if (std::int64_t(pieces.size()+1)*m.price>budget) return false;
+        for (const auto &p:plot.remove)
+            if (seen.insert({p.group,p.gx,p.gz}).second) remove.push_back(p);
+        barriers.add(span,.22);
+        const auto id="structure-"+std::to_string(next+pieces.size());
+        ids.push_back(id);
+        points.push_back({{"x",x},{"z",z}});
+        pieces.push_back({{"kind","wall"},{"material",m.id},{"gate",false},{"baseScaleX",span.width/model::wallUnit},
+                          {"x",x},{"z",z},{"yaw",-span.angle},{"maxHp",m.hp},{"hp",m.hp},{"status","intact"},
+                          {"cost",m.price},{"collapseRemaining",0},{"villageId",v.at("id")},{"id",id},
+                          {"created",sequence+pieces.size()}});
+    }
+    if (pieces.empty()) return false;
+    const bool gate=walls::closesBoundary(game,pieces) || !barriers.connects(entry,required,remove);
+    if (gate && !walls::openPassage(game,pieces,entry,required,remove,barriers)) return false;
+    if (pieces.size()>std::numeric_limits<std::uint64_t>::max()-next ||
+        pieces.size()>std::numeric_limits<std::uint64_t>::max()-sequence) return false;
+    Json draft=game;
+    workforce::charge(draft,command,m.price*std::int64_t(pieces.size()));
+    std::vector<std::string> replaced;
+    auto &buildings=draft.at("structures");
+    for (auto it=buildings.begin();it!=buildings.end();) {
+        if (it->at("kind")!="wall" || it->at("status")!="ruined") { ++it; continue; }
+        auto match=std::find_if(pieces.begin(),pieces.end(),[&](const Json &other) {
+            return distance(location(*it),location(other))<.35 &&
+                std::abs(std::sin(it->value("yaw",0.)-other.value("yaw",0.)))<.18;
+        });
+        if (match==pieces.end()) { ++it; continue; }
+        replaced.push_back(it->at("id").get<std::string>());
+        workforce::publishEvent(draft,{{"type","WallRemoved"},{"targetId",it->at("id")},{"refund",0},
+            {"replacedBy",match->at("id")},{"presentation",{{"x",it->at("x")},{"z",it->at("z")}}}});
+        it=buildings.erase(it);
+    }
+    for (auto &piece:pieces) buildings.push_back(std::move(piece));
+    draft["nextId"]=next+pieces.size();
+    draft["sequence"]=sequence+pieces.size();
+    const auto first=ids.front();
+    Json presentation=points.front();
+    presentation["points"]=std::move(points);
+    presentation["targetIds"]=std::move(ids);
+    workforce::publishEvent(draft,{{"type","WallChainBuilt"},{"commandId",command},{"material",m.id},
+        {"count",pieces.size()},{"gates",int(gate)},{"targetId",first},{"presentation",std::move(presentation)}});
+    std::vector<int> handles;
+    if (!barriers.commit(handles)) return false;
+    commitProps(draft,remove);
+    for (const auto &id:replaced) routes.releaseJobs(draft,id);
+    game.swap(draft);
+    return true;
+}
+
+
 bool Placement::place(Json &game,const Json &input,const std::string &command) {
     const auto &action=input.at("action");
     const bool plant=action=="plant";
@@ -226,8 +404,12 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
     // Keep requests in the active region until the sector streamer can open
     // remote neighborhoods. A missing chunk is never evidence of free space.
     if (!map.covers(at[0],at[1])) return false;
-    for (const auto &s : game.at("structures"))
-        if (s.at("kind")!="center" && s.at("status")!="ruined") return false;
+    bool wallsPresent=false;
+    for (const auto &s : game.at("structures")) {
+        if (s.at("status")=="ruined") continue;
+        if (s.at("kind")=="wall") wallsPresent=true;
+        else if (s.at("kind")!="center") return false;
+    }
     prepare(game);
     neighborhood(at);
 
@@ -243,6 +425,15 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         if (!plot.plantable()) return false;
         const Json *center=nearestCenter(game,at[0],at[1]);
         if (!center) return false;
+        if (wallsPresent) {
+            // A legal empty enclosure may still be unreachable for the next harvest.
+            const auto entrance=centerEntrance(game,*center);
+            neighborhood(entrance);
+            auto connected=[](Point a,Point b) {
+                return spatial_world_route_cached(float(a[0]),float(a[1]),float(b[0]),float(b[1]))>0;
+            };
+            if (!connected(entrance,at) || !connected(at,entrance)) return false;
+        }
         const auto id="plant-"+std::to_string(next);
         Json water=Json::array();
         for (int i=0;i<spec.waters;++i)
@@ -255,7 +446,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         workforce::enqueueTask(draft,center->at("id"),"initial",id);
         workforce::publishEvent(draft,{{"type","CropPlaced"},{"commandId",command},{"targetId",id}});
         if (step=="plant") step="hire";
-        commitProps(draft,plot);
+        commitProps(draft,plot.remove);
     } else {
         const auto plan=chooseCenter(game,at);
         if (!plan) return false;
@@ -270,7 +461,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         workforce::publishEvent(draft,{{"type","PlacementCommitted"},{"kind","center"},{"commandId",command},
             {"targetId",id},{"presentation",{{"x",x},{"z",z}}}});
         if (step=="center") step="plant";
-        commitProps(draft,plan->plot);
+        commitProps(draft,plan->plot.remove);
         install(plan->plot.hull,next);
     }
     game.swap(draft);

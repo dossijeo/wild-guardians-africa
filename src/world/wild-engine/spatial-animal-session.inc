@@ -2,6 +2,7 @@
 #include <stdexcept>
 #include <string>
 
+extern "C" int spatial_remove_barrier(int);
 extern "C" int spatial_remove_work_center(int,double,int);
 extern "C" int spatial_center_ruin_consume(double,double,double);
 
@@ -34,6 +35,8 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
     // Install both logical and damage facts before requesting an attack site.
     WorkerPlan plan;
     plan.center(goal);
+    std::set<std::uint64_t> installed;
+    for (const auto &a:animals) if (a.wall.id && installed.insert(a.wall.id).second) plan.solid(a.wall);
     if (!plan.apply()) throw std::runtime_error("Structure registration failed");
     publishAnimalClock();
     auto input=nav_animal_cold_cohort_input();
@@ -48,8 +51,8 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
         for (const auto &a:animals) {
             if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
             s.attackRouteInput={float(a.x),float(a.z)};
-            requireAnimalStep(nav_animal_plan_wave_structure(session,event,a.actor,a.body,goal.id,goal.id,
-                0,1,a.x,a.z,a.yaw,a.phase),"Attack approach");
+            requireAnimalStep(nav_animal_plan_wave_structure(session,event,a.actor,a.body,goal.id,a.wall.id?a.wall.id:goal.id,
+                a.wall.barrier,1,a.x,a.z,a.yaw,a.phase),"Attack approach");
         }
         requireAnimalStep(nav_animal_finish_wave_birth(session,event,1),"Wave ownership");
     } catch (...) {
@@ -131,8 +134,8 @@ void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
     const auto prior=lazy_selected_context();
     if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
     const int result=center?
-        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,center,center,1,
-                                         a.x,a.z,yaw,held.phase,0):
+        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,a.wall.id?a.wall.id:center,center,1,
+                                         a.x,a.z,yaw,held.phase,a.wall.barrier):
         nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,held.revocation,
                                         a.exitX,a.exitZ,yaw,held.phase);
     spatial_select_nav_profile_index(prior);
@@ -165,12 +168,30 @@ void finishAnimalStrike(uint64_t actor,uint64_t attack) {
         nav_intent_attack_finished(double(actor))<0) throw std::runtime_error("Invalid strike completion");
     publishAnimalClock();
 }
-void updateStructureHealth(std::uint64_t id,double hp,double maxHp,bool collapsing) {
-    const std::array<double,10> fact{1,4,double(id),4,hp,maxHp,collapsing?1.:0.,0,0,0};
+void updateStructureHealth(std::uint64_t id,double hp,double maxHp,bool collapsing,int material) {
+    const std::array<double,10> fact{1,4,double(id),material?3.:4.,hp,maxHp,collapsing?1.:0.,double(material),0,0};
     auto changes=nav_intent_changes_ptr(1);
     if (!changes) throw std::runtime_error("Missing damage batch");
     std::copy(fact.begin(),fact.end(),changes);
     requireAnimalStep(nav_intent_apply_changes(nav_intent_last_sequence()+1,1),"Structure damage");
+    publishAnimalClock();
+}
+
+void retireSolid(const SolidGoal &wall) {
+    auto &s=state();
+    const auto &target=s.targets.at(wall.id);
+    // Removal only opens space. Use the ordinary overlay mutation so
+    // unrelated live reservations keep their verified terrain stamp.
+    if (target.kind!=3 || !target.damageKnown || target.status!=1 ||
+        target.material!=wall.material || target.x!=wall.x || target.z!=wall.z ||
+        !spatialDefenseBarrierMatches(wall.barrier,target.x,target.z,target.shape*1.09,.22*target.wallDepthScale,target.yaw))
+        throw std::logic_error("Changed solid barrier at collapse");
+    requireAnimalStep(removeDefense(wall.barrier),"Remove solid defense");
+    const std::array<double,10> fact{1,4,double(wall.id),3,0,wall.maxHp,2,double(wall.material),0,0};
+    auto changes=nav_intent_changes_ptr(1);
+    if (!changes) throw std::runtime_error("Missing ruin batch");
+    std::copy(fact.begin(),fact.end(),changes);
+    requireAnimalStep(nav_intent_apply_changes(nav_intent_last_sequence()+1,1),"Defense ruin");
     publishAnimalClock();
 }
 
@@ -183,6 +204,7 @@ void continueAnimal(const AnimalStart &a,std::uint64_t attack,bool retreat) {
     const auto prior=lazy_selected_context();
     if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
     const int result=retreat ? nav_animal_plan_finished_retreat(actor,attack,a.exitX,a.exitZ)
+        :source.wallBarrier ? nav_animal_plan_finished_wall(actor,attack,source.target)
         :nav_animal_plan_finished_center(actor,attack,source.target,source.x,source.z);
     spatial_select_nav_profile_index(prior);
     requireAnimalStep(result,retreat?"Animal retreat":"Repeat attack");
