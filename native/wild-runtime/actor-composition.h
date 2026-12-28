@@ -59,10 +59,11 @@ bool sceneActors(const std::vector<WorldActor> &source, const Models &models,
 
 // Solver and sampled pose origins can leave the surface. Moving the root
 // vertically must not lift the contact shadow or sink it below the terrain.
-template<class Height>
-bool actorContact(const WorldActor &a, Height heightAt, WorldInstance &disk) {
+template<class Surface>
+bool actorContact(const WorldActor &a, const Surface &surface, WorldInstance &disk) {
     if (a.model == "guardian") return false;
-    const float ground = livePose(a) ? heightAt(a.x, a.z) + .025f : a.y;
+    const float ground = livePose(a)
+        ? surface.height(a.x, a.z, std::numeric_limits<float>::quiet_NaN()) + .025f : a.y;
     if (!std::isfinite(ground)) return false;
     disk = {a.x, ground, a.z, 1, a.yaw, actors::contactRadius(a.model) * a.scale, 1, 0};
     return true;

@@ -515,7 +515,7 @@ class VillageScene {
                     if (onset && kind=="lift" && e.age<.55f && count<lifts.size())
                         lifts[count++]=unsigned(effects.size());
                     else
-                        wild::acting::contact(after,kind,e.x,e.z,e.age,elapsed-e.age,&contactOwners);
+                        wild::acting::contact(after,kind,e.x,e.z,e.age,elapsed-e.age,&contactOwners,nullptr,&e);
                 }
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));

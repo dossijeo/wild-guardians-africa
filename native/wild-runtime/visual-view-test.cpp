@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "live-world.h"
+#include "defense-effects.h"
 #include <iostream>
 #include <stdexcept>
 using J = nlohmann::json;
@@ -57,6 +58,26 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(0), SDL_GetError());
+        // A confirmed pour reuses splash vertices without retargeting the face.
+        {
+            WorldActor a;
+            a.id="w"; a.model="olderFemale"; a.clip="water"; a.faceTraits=7;
+            a.load.field=true; a.time=.75f; a.y=.025f;
+            WorldEffect e;
+            e.kind="village-splash"; e.z=.83f; e.duration=.55f; e.age=.143f;
+            std::vector<WorldActor> people{a}, control{a};
+            const auto soil=defenseGeometry({e},{});
+            wild::acting::contact(control,"splash",0,e.z,e.age);
+            wild::acting::contact(people,"splash",0,e.z,e.age,0,nullptr,nullptr,&e);
+            const auto pour=defenseGeometry({e},{});
+            check(soil.size()==108 && pour.size()==soil.size() && pour[0].y>soil[0].y+.12f &&
+                  pour[0].z<.74f && people[0].blink==control[0].blink,"Bad watering path");
+            for (float distance : {0.f,1.4f}) {
+                e.toX=e.toY=e.toZ=0; e.z=distance;
+                wild::acting::contact(people,"splash",0,e.z,e.age,0,nullptr,nullptr,&e);
+                check(e.toY==0,"Ambiguous splash acquired a stream");
+            }
+        }
         // A passer-by already carries another crate closer to the plant.
         // Lock the reaction on the new carrier even across a draw-order change.
         for (bool reverse : {false,true}) {
@@ -504,8 +525,17 @@ int main() {
                   "Summon interrupted a splash on a working face");
         }
         grow["gesture"]=nullptr;
+        const auto waterTime=grow["actors"][0][6];
+        grow["actors"][0][6]=.9;
+        grow["village"]=J::array({J::array({"splash",2,4.83,.19,.55})});
+        sample(36.05);
+        check(!world.worldEffects().empty() && world.worldEffects().back().kind=="village-splash" &&
+              world.worldEffects().back().toX<1.8f && world.worldEffects().back().toZ>4.44f,
+              "Published water lost its visible source");
         hud.speed=5;
         sample(36.1);
+        check(!world.worldEffects().empty() && !world.worldEffects().back().toZ,"Fast play retained a stream");
+        grow["actors"][0][6]=waterTime;
         check(!world.actors()[0].gazeY,"Fast play retained a contact");
         hud.speed=1;
         grow["actors"][0][2]="harvest";

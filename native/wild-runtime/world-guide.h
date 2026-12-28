@@ -138,7 +138,7 @@ const std::vector<WorldEffect> &composeEffects(
         scratch.resize(WorldEffect::limit);
         return scratch;
     }
-    const auto count = std::min(published.size(), WorldEffect::limit - scratch.size());
+    const auto count = WorldEffect::fitting(published.size(), scratch.size());
     scratch.insert(scratch.end(), published.begin(), published.begin() + count);
     if (flight && scratch.size() < WorldEffect::limit)
         travel.marker(scratch, *flight, cam, width, height, ground(flight->targetX, flight->targetZ));

@@ -111,14 +111,14 @@ class ActorScene {
         return draws_.size() > worldCount_;
     }
     WorldActor scratch_;
-    template <class Height> bool buildDraws(Height heightAt, const std::vector<WorldItem> &items) {
+    template <class Surface> bool buildDraws(const Surface &surface, const std::vector<WorldItem> &items) {
         draws_.clear();
         ranges_.clear();
         bones_.clear();
 #ifdef WILD_WEB_PROBE
         physical_ = sampled_ = 0;
 #endif
-        if (!motion_.prepare(view_, heightAt, view_.animateAnimals))
+        if (!motion_.prepare(view_, [&](float x, float z) { return surface.heightAt(x,z); }, view_.animateAnimals))
             return false;
         motion::PaletteLayout layout{ActorPass::paletteLimit};
         const auto *batch = motion_.batch();
@@ -156,7 +156,7 @@ class ActorScene {
                 (actor.motionId ? sampled_ : physical_) += unsigned(draws_.size() - start);
 #endif
             ActorContact disk{};
-            wild::render::actorContact(actor, heightAt, disk);
+            wild::render::actorContact(actor, surface, disk);
             if (draws_.size() > start)
                 ranges_.push_back({actor.x, actor.y, actor.z, actor.scale, i, start, draws_.size(), disk});
             return true;
@@ -305,10 +305,10 @@ class ActorScene {
         dirty_ = true;
         return true;
     }
-    template <class Height>
-    bool prepare(wild::WorldScene &scene, Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
+    template <class Surface>
+    bool prepare(wild::WorldScene &scene, const Surface &surface, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
         if (dirty_) {
-            if (!buildDraws(heightAt, items))
+            if (!buildDraws(surface, items))
                 return false;
             worldCount_ = draws_.size();
         } else {

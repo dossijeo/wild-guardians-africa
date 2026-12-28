@@ -1,5 +1,6 @@
 #include "world-instances.h"
 #include "world-visible-plan.h"
+#include "world-surface.h"
 #include <iostream>
 #include <stdexcept>
 #include <limits>
@@ -29,6 +30,26 @@ struct Recording {
     bool portrait() { calls += "P"; return true; }
     void endPortrait() { calls += "]"; }
 };
+void groundEdges() {
+    struct Tile { int cx, cz; std::vector<float> heights; };
+    std::vector<Tile> tiles{{-1, 0, std::vector<float>(2401, 5.f)}};
+    wild::TerrainSurface ground{tiles};
+    check(ground.height(-24, 0, -1) == 5 && std::isnan(ground.heightAt(-24, 0)), "outer edge");
+    tiles.push_back({0, 0, std::vector<float>(2401, 9.f)});
+    check(ground.height(-24, 0, -1) == 5 && ground.heightAt(-24, 0) == 9, "shared edge");
+    auto &h = tiles.back().heights;
+    h[0] = 0; h[1] = 2; h[49] = 4; h[50] = 10;
+    for (float t : {.25f, .5f, .75f}) {
+        const float y = t <= .5f ? t * 6 : 3 + (t - .5f) * 14;
+        check(ground.heightAt(t - 24, t - 24) == y && ground.height(t - 24,t - 24,-1) == y,
+              "triangular height");
+    }
+    h.clear();
+    check(std::isnan(ground.heightAt(0,0)) && ground.height(0,0,-1) == -1 &&
+          ground.height(NAN,0,-2) == -2, "invalid height grid");
+    static_assert(WorldEffect::fitting(130) == 128 && WorldEffect::fitting(3,127) == 1 &&
+                  WorldEffect::fitting(2,SIZE_MAX) == 0);
+}
 void contactPages() {
     using namespace wild::render;
     wild::WorldScene scene{};
@@ -400,6 +421,7 @@ void composition() {
 int main() {
     try {
         propPages();
+        groundEdges();
         contactPages();
         shadowPlan();
         composition();

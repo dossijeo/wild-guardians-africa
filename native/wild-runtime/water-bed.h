@@ -1,4 +1,5 @@
 #pragma once
+#include "world-surface.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -15,13 +16,6 @@ struct BedPixels {
 inline void wetlandBed(float mask, float &height, float &shore) {
     height = 3.34f - 3.f * std::max(0.f, mask - .61f);
     shore = std::abs(mask - .61f) * 52.f;
-}
-template <class Heights> inline float tileHeight(const Heights &h, double x, double z) {
-    const int ix = std::clamp(int(std::floor(x)), 0, 47), iz = std::clamp(int(std::floor(z)), 0, 47);
-    const double fx = x - ix, fz = z - iz;
-    const int a = iz * 49 + ix, b = a + 1, d = a + 49, c = d + 1;
-    return float(fx + fz <= 1 ? h[a] + fx * (h[b] - h[a]) + fz * (h[d] - h[a])
-                              : h[b] * (1 - fz) + h[d] * (1 - fx) + h[c] * (fx + fz - 1));
 }
 template <class Bed, class Chunks, class Sample>
 bool prepareBed(Bed &bed, const Chunks &chunks, int minCX, int minCZ, unsigned spanX, unsigned spanZ,

@@ -722,11 +722,29 @@ inline void shareLifts(const std::vector<WorldActor> &people,const std::vector<W
     }
 }
 
+// Water attachment 30, centre of the outward face (+21.5 mm on local Y).
+// Four WGA profiles share the path. Fit only the first splash, in actor space.
+inline void pourOrigin(WorldEffect &e, const WorldActor &p) noexcept {
+    if (!p.load.field || p.scale!=1.f || !(p.time>=.55f && p.time<=1.85f) ||
+        (p.model!="youngFemale" && p.model!="olderFemale" && p.model!="youngMale" && p.model!="olderMale"))
+        return;
+    const float sn=std::sin(p.yaw), cs=std::cos(p.yaw);
+    const float dx=e.x-p.x, dz=e.z-p.z, ahead=sn*dx+cs*dz;
+    if (!(ahead>.60f && ahead<1.20f && std::abs(cs*dx-sn*dz)<.10f && std::abs(e.y-p.y)<.30f))
+        return;
+    const float u=std::clamp((.91f-p.time)/.34f,0.f,1.f);
+    const float settle=std::max(0.f,p.time-1.28f);
+    const float front=.463f+u*(.012f+.014f*u)-.013f*settle;
+    e.toX=p.x-.262f*cs+front*sn;
+    e.toZ=p.z+.262f*sn+front*cs;
+    e.toY=p.y+.025f+.534f+u*(.004f+.106f*u)-.036f*settle;
+}
+
 // One responsive face per published contact. No IK, gaze targeting of the
 // hands, new task clock, or attempt to infer delivery from a walk cycle.
 inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,
                     double started=0.,ContactOwners *owners=nullptr,
-                    const std::vector<WorldActor> *previous=nullptr) {
+                    const std::vector<WorldActor> *previous=nullptr, WorldEffect *effect=nullptr) {
     const bool wet=kind=="splash", found=kind=="leaf", sow=kind=="seed", lift=kind=="lift";
     if (!(wet || found || sow || lift || kind=="soil") || !(age>=0 && age<.55f)) return;
     auto key=wet?1u:found?2u:sow?3u:lift?4u:5u;
@@ -774,6 +792,7 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
     }
     if (!nearest) return;
     auto &p=*nearest;
+    if (wet && effect) pourOrigin(*effect,p);
     if(entry && !entry->face) { entry->id=p.id; entry->face=p.faceTraits; }
     // Distinct timing for the four authored faces. Energy still separates
     // individuals within a profile. Keep the last release inside the marker.

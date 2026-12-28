@@ -56,11 +56,7 @@ struct Screen {
     bool placementReady = false, shadowsReady = false;
 
     float heightAt(float x, float z) const {
-        const double cx = std::floor((double(x) + 24) / 48), cz = std::floor((double(z) + 24) / 48);
-        for (const auto &t : tiles)
-            if (t.cx == cx && t.cz == cz)
-                return wild::tileHeight(t.heights, double(x) - cx * 48 + 24, double(z) - cz * 48 + 24);
-        return std::numeric_limits<float>::quiet_NaN();
+        return wild::TerrainSurface{tiles}.heightAt(x, z);
     }
 
     using Plan = wild::webgpu::PlacementPlan;
@@ -283,14 +279,7 @@ struct Screen {
         const auto &effects = wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
             flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); });
         if (!effects.empty() || defense.count() || !actors.markers().empty()) {
-            struct Surface {
-                const Screen &screen;
-                float height(float x, float z, float fallback) const {
-                    const auto y = screen.heightAt(x, z);
-                    return std::isfinite(y) ? y : fallback;
-                }
-            };
-            [[maybe_unused]] const auto beams = wild::render::worldEffects(effects, Surface{*this},
+            [[maybe_unused]] const auto beams = wild::render::worldEffects(effects, wild::TerrainSurface{tiles},
                 actors.markers(), actors.guardian(), actors.guardianAsset(), drawnCamera, vertices);
 #ifdef WILD_WEB_PROBE
             beamVertices = unsigned(beams);
@@ -435,7 +424,7 @@ struct Screen {
             height = h;
         }
         if (vp && scene && skyReady &&
-            (!actors.prepare(*scene, [&](float x, float z) { return heightAt(x, z); },
+            (!actors.prepare(*scene, wild::TerrainSurface{tiles},
                              current.items(), guideViewport.w > 0, travel.seconds(), actorNow()) || !prepareDefense()))
             return false;
         WGPUSurfaceTexture next{};

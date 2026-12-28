@@ -270,6 +270,23 @@ static void guardian(const fs::path &path) {
                 hand|=std::memcmp(base.data()+16*j,portrait.data()+16*j,64)!=0;
         }
         check(hand,"missing portrait hand phrasing");
+        // A shoulder lift alone moves the hand in world space. Check the
+        // change relative to its own forearm, independent of that lift.
+        g.sample(portrait,.5,clip,2.,1,false,true,0,Phrase::Main);
+        g.sample(flight,.5,clip,2.,1,false,true,0,Phrase::Main,1.f);
+        for (size_t j=1;j<names.size();++j) if (names[j]=="HandL" || names[j]=="HandR") {
+            auto relative=[&](const auto &pose,int col,int row){
+                const auto *a=pose.data()+16*(j-1)+4*col;
+                const auto *b=pose.data()+16*j+4*row;
+                return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+            };
+            float delta=0;
+            for (int col=0;col<3;++col) for (int row=0;row<3;++row) {
+                const auto d=relative(portrait,col,row)-relative(flight,col,row);
+                delta+=d*d;
+            }
+            check(delta>.006f && delta<.05f,"Missing or excessive palm follow-through");
+        }
         g.sample(flight,.35,clip,1.34,1,true,true,0,phrase);
         g.sample(portrait,.35,clip,1.34,1,true,false);
         check(flight==portrait,"reduced phrasing");
@@ -3143,13 +3160,16 @@ int main(int argc,char **argv) {
             a.x = 3;
             wild::render::WorldInstance disk{};
             int reads=0;
-            auto floor=[&](float x,float z){++reads;return x+z;};
+            struct Floor {
+                int &reads;
+                float height(float x, float z, float) const { ++reads; return x + z; }
+            } floor{reads};
             check(wild::render::actorContact(a,floor,disk) && disk.y==8 && !reads,"authored origin");
             a.motionId=1;
             check(wild::render::actorContact(a,floor,disk) && disk.y==7.025f && reads==1,"sampled contact");
             a.motionId=0;a.bones.resize(16);a.y=-1;
             check(wild::render::actorContact(a,floor,disk) && disk.y==7.025f && reads==2,"physical contact");
-            check(!wild::render::actorContact(a,[](float,float){return NAN;},disk),"unavailable terrain");
+            check(!wild::render::actorContact(a,floorMesh,disk),"unavailable terrain");
             a.model="guardian";
             check(!wild::render::actorContact(a,floor,disk) && reads==2,"guardian contact");
         }

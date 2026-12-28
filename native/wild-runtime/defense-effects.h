@@ -1,5 +1,6 @@
 #pragma once
 #include "world-frame.h"
+#include "world-surface.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -115,20 +116,7 @@ struct DefenseTerrain {
             chunks.push_back({c.cx, c.cz, c.heights});
     }
     float height(float x, float z, float fallback) const {
-        for (const auto &c : chunks) {
-            float u = x - c.cx * 48 + 24, v = z - c.cz * 48 + 24;
-            if (u < 0 || v < 0 || u > 48 || v > 48 || c.heights.size() != 2401)
-                continue;
-            int i = std::min(47, int(u)), j = std::min(47, int(v));
-            u -= i;
-            v -= j;
-            auto h = [&](int a, int b) { return c.heights[b * 49 + a]; };
-            // Coincide con los triángulos [a,d,b] y [b,d,c] del terreno.
-            return u + v <= 1 ? h(i, j) + (h(i + 1, j) - h(i, j)) * u + (h(i, j + 1) - h(i, j)) * v
-                              : h(i + 1, j + 1) + (h(i, j + 1) - h(i + 1, j + 1)) * (1 - u) +
-                                    (h(i + 1, j) - h(i + 1, j + 1)) * (1 - v);
-        }
-        return fallback;
+        return wild::TerrainSurface{chunks}.height(x, z, fallback);
     }
 };
 template<class Terrain>
@@ -205,6 +193,10 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
                 const bool debris = e.kind == "village-collapse" || e.kind == "village-drop";
                 const bool wide = rising || debris || e.kind == "village-leaf" || e.kind == "village-center" ||
                                   e.kind == "village-wall" || e.kind == "attack" || e.kind == "village-impact";
+                // Reuse four of the nine flecks, with the original vertex budget.
+                // A missing or ambiguous source retains the ground-only splash.
+                const bool pour = (e.toX!=0 || e.toY!=0 || e.toZ!=0) && e.toY>e.y+.20f &&
+                                  e.kind=="village-splash";
                 for (int i = 0; i < s.count; ++i) {
                     const float u = std::clamp((t-.035f*(i%4))/.89f, 0.f, 1.f);
                     if (u <= 0 || u >= 1) continue;
@@ -213,8 +205,17 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
                     const float dx = radius*std::cos(angle), dz = radius*std::sin(angle);
                     const float rise = e.kind == "village-seed" ? 1-u*u : rising ? .4f+.6f*u : arc;
                     const float y = .04f + rise*s.height*(.72f+.14f*(i%3));
+                    float px=e.x+dx, py=e.y+y, pz=e.z+dz, opacity=arc;
+                    if (pour && i<4) {
+                        const float v=std::clamp((t-.108f*i)/.52f,0.f,1.f);
+                        const float scatter=.28f*v;
+                        opacity=std::min(arc,8.f*v*(1.f-v));
+                        px=e.toX+v*(e.x-e.toX)+scatter*dx;
+                        pz=e.toZ+v*(e.z-e.toZ)+scatter*dz;
+                        py=e.toY+(.33f*v+.67f*v*v)*(e.y+.06f-e.toY);
+                    }
                     auto point = [&](float x, float h, float z) {
-                        return vertex(e.x+dx+x,e.y+y+h,e.z+dz+z,s.r,s.g,s.b,.92f*arc);
+                        return vertex(px+x,py+h,pz+z,s.r,s.g,s.b,.92f*opacity);
                     };
                     const float w = s.size*(1-.36f*u)*(debris ? .6f+.2f*(i%5) : 1.f);
                     const float tilt = debris ? w*std::sin(angle+u*8) : 0.f;

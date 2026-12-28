@@ -84,6 +84,9 @@ struct WorldActor {
 };
 struct WorldEffect {
     static constexpr std::size_t limit = 128;
+    static constexpr std::size_t fitting(std::size_t count, std::size_t used = 0) {
+        return used >= limit ? 0 : std::min(count, limit - used);
+    }
     std::string kind;
     float x = 0, y = 0, z = 0, radius = 1, age = 0, duration = 1, toX = 0, toY = 0, toZ = 0;
 };

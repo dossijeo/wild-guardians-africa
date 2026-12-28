@@ -68,12 +68,7 @@ float WorldFrame::heightAt(float px, float pz) const {
     if (!std::isfinite(px) || !std::isfinite(pz))
         return std::numeric_limits<float>::quiet_NaN();
     const int cx = wild::terrain::World::coordinate(px), cz = wild::terrain::World::coordinate(pz);
-    const auto it = std::find_if(chunks.begin(), chunks.end(),
-                                 [&](const WorldChunk &c) { return c.cx == cx && c.cz == cz; });
-    if (it == chunks.end() || it->heights.size() != grid * grid)
-        return std::numeric_limits<float>::quiet_NaN();
-    const double x = double(px) - cx * side + 24, z = double(pz) - cz * side + 24;
-    return wild::tileHeight(it->heights, x, z);
+    return wild::TerrainSurface{chunks}.heightAt(px, pz, cx, cz);
 }
 
 // One continuous field for the resident square. Long water triangles span

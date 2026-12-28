@@ -36,7 +36,7 @@ bool readDefenseEffects(const nlohmann::json &effects, Height heightAt, std::vec
     }
     // Same visible limit as WorldRenderer. Keep the allocation across updates.
     constexpr size_t limit = WorldEffect::limit;
-    out.reserve(std::min(limit, effects.size()));
+    out.reserve(WorldEffect::fitting(effects.size()));
     out.clear();
     for (const auto &row : effects) {
         // The last instant of a cycle can round up to its end in float.

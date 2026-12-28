@@ -1660,7 +1660,7 @@ void WorldRenderer::effects(const std::vector<WorldEffect> &items) {
             warned = true;
         }
     }
-    impl->defenseEffects.assign(items.begin(), items.begin() + std::min(items.size(), WorldEffect::limit));
+    impl->defenseEffects.assign(items.begin(), items.begin() + WorldEffect::fitting(items.size()));
 }
 bool WorldRenderer::Impl::defenseInit() {
     SDL_GPUShader *vs = createShader(gpu, "defenseVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
@@ -2665,9 +2665,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,
         p.worldActors, pulses, p.meadow, elapsed, p.instanceCapacity, visible, p.batches, p.visibleActors,
         [&](const WorldActor &actor, Instance &disk) {
-            return wild::render::actorContact(actor, [&](float x, float z) {
-                return p.defenseTerrain.height(x, z, std::numeric_limits<float>::quiet_NaN());
-            }, disk);
+            return wild::render::actorContact(actor, p.defenseTerrain, disk);
         });
     const auto contacts = limits.contacts;
     p.visibleCount = Uint32(visible.size());

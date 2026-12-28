@@ -36,8 +36,9 @@ class GuardianVoicePose {
     struct Clip {
         double duration;
         std::vector<Track> tracks;
+        unsigned stillHands = 0;
     };
-    int leftShoulder=-1, rightShoulder=-1;
+    int leftShoulder=-1, rightShoulder=-1, leftHand=-1, rightHand=-1;
     int head=-1, leftEye=-1, rightEye=-1;
     std::array<int,4> tips{{-1,-1,-1,-1}};
     std::vector<Node> nodes_;
@@ -151,6 +152,12 @@ class GuardianVoicePose {
             if (name=="Head") p.head=index;
             else if (name=="ShoulderL") p.leftShoulder=index;
             else if (name=="ShoulderR") p.rightShoulder=index;
+            else if (name=="HandL" || name=="HandR") {
+                const bool left=name=="HandL";
+                if (v.parent>=0 && j.at("nodes").at(size_t(v.parent)).at("name")==
+                    (left?"ForearmL":"ForearmR"))
+                    (left?p.leftHand:p.rightHand)=index;
+            }
             else if (name=="EyeL") p.leftEye=index;
             else if (name=="EyeR") p.rightEye=index;
             else if (name.size()==12 && name.compare(0,8,"Feather0")==0 && name[8]>='0' &&
@@ -205,7 +212,13 @@ class GuardianVoicePose {
                         tr.values.begin(), tr.values.end(), [](double x) { return !std::isfinite(x); }))
                     throw std::runtime_error("Invalid track");
                 const auto &joint = j.at("nodes").at(tr.node).at("name").get_ref<const std::string &>();
-                if (joint == "HandL" || joint == "HandR") tr.lag = 1;
+                if (joint == "HandL" || joint == "HandR") {
+                    if (tr.property==1 && tr.values.size()==8 &&
+                        std::equal(tr.values.begin(),tr.values.begin()+4,tr.values.begin()+4))
+                        c.stillHands |= joint=="HandL" ? 1u : 2u;
+                    else
+                        tr.lag = 1;
+                }
                 if (joint == "ForearmL" || joint == "ForearmR") tr.lag = .45f;
                 c.tracks.push_back(std::move(tr));
             }
@@ -232,13 +245,13 @@ class GuardianVoicePose {
         nodes = nodes_;
         using wild::acting::Phrase;
         if (!acting || reducedMotion || weight <= 0) phrase = Phrase::Original;
-        const float phase = acting && !reducedMotion && weight > 0
-            ? float(gestureTime / clips_.at(gesture).duration) : 0;
+        const auto *spoken = acting && !reducedMotion && weight > 0 ? &clips_.at(gesture) : nullptr;
+        const float phase = spoken ? float(gestureTime / spoken->duration) : 0;
         double delay = 0;
-        float liftL = 0, liftR = 0;
+        float liftL = 0, liftR = 0, wrist = 0;
         // Flight starts in the portrait pose. Yield the spoken accents as
         // the arm reaches out, preserving the original solve at full aim.
-        if (pointing < 1.f && phrase != Phrase::Original) {
+        if (spoken && pointing < 1.f && phrase != Phrase::Original) {
             const float envelope = weight * weight * (3 - 2 * weight);
             const float strength = phrase == Phrase::Caution ? .74f : phrase == Phrase::Encourage ? .78f
                                  : phrase == Phrase::Detail ? .57f : phrase == Phrase::Listen ? .24f
@@ -264,8 +277,16 @@ class GuardianVoicePose {
             liftR *= speech;
             weight = pointing <= 0.f ? strength * envelope :
                      weight + speech * (strength * envelope - weight);
+            // The authored hand tracks are constant. Let the palm finish
+            // after the elbow, easing out before the pointing solve.
+            if (spoken->stillHands==3) {
+                const float arc = wild::acting::beat(phase,.10f,.51f,.54f,.91f);
+                const float settle = wild::acting::beat(phase,.66f,.81f,.82f,.98f);
+                const float reach = gesture=="Warning" ? .075f : .145f;
+                wrist = speech*speech*weight*(.023f*settle-reach*arc);
+            }
             delay = speech * (phrase == Phrase::Celebrate || phrase == Phrase::Encourage ? .047 : .022) *
-                    wild::acting::beat(phase,0,.33f,.66f,1) * clips_.at(gesture).duration;
+                    wild::acting::beat(phase,0,.33f,.66f,1) * spoken->duration;
         }
         auto apply = [&](const std::string &name, double clock, double w, bool loop) {
             if (w <= 0)
@@ -337,6 +358,11 @@ class GuardianVoicePose {
             const auto a=wild::acting::accent(gesture,phase,weight,explanation,phrase);
             if (leftShoulder>=0) wild::acting::turnJoint(nodes[leftShoulder].q,2,-liftL);
             if (rightShoulder>=0) wild::acting::turnJoint(nodes[rightShoulder].q,2,liftR);
+            if (wrist && leftHand>=0 && rightHand>=0) {
+                const bool detail=phrase==Phrase::Detail;
+                wild::acting::turnJoint(nodes[leftHand].q,0,wrist*(detail && !(explanation%2) ? .32f : 1.f));
+                wild::acting::turnJoint(nodes[rightHand].q,0,wrist*(detail && explanation%2 ? .32f : 1.f));
+            }
             auto &q=nodes[head].q;
             wild::acting::turnJoint(q,0,a.pitch);
             wild::acting::turnJoint(q,1,a.turn);
