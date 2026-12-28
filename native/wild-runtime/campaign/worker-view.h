@@ -2,6 +2,8 @@
 #include "hiring.h"
 
 namespace wild::campaign::workforce::model {
+inline constexpr double plantingSeconds=3.8, wateringSeconds=3.4;
+inline constexpr double initialSeconds=7.2;
 enum Action : unsigned { idle, walk, run, plant, water, harvest, carry, alert, fall, getUp, dig, count };
 struct Clip { double duration; bool loop; };
 struct WorkerClips { const char *profile; double speed; Clip clips[count]; };
@@ -54,13 +56,13 @@ inline Json actor(const Json &w, const Json *task, double elapsed) {
         const auto &kind = task->at("kind");
         const auto left = w.at("actionRemaining").get<double>() * data.speed;
         if (kind == "initial") {
-            time = std::max(0.,7.2 - left);
-            action = time < 3.8 ? plant : water;
-            if (action == water) time -= 3.8;
+            time = std::max(0.,initialSeconds - left);
+            action = time < plantingSeconds ? plant : water;
+            if (action == water) time -= plantingSeconds;
         } else {
             action = kind == "water" ? water : kind == "harvest" || kind == "crate" ? harvest :
                      kind == "repair" ? dig : idle;
-            const double seconds = kind == "crate" ? 1. : action == water ? 3.4 : action == harvest ? 3.6 :
+            const double seconds = kind == "crate" ? 1. : action == water ? wateringSeconds : action == harvest ? 3.6 :
                                    action == dig ? 3.8 : data.clips[idle].duration;
             time = std::max(0.,seconds - left) * data.clips[action].duration / seconds;
         }

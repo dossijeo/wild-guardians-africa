@@ -9,6 +9,90 @@ using Json = nlohmann::json;
 using namespace wild::campaign;
 extern "C" int spatial_body_count();
 
+// Exercise the real protocol with deterministic timestamps, independently
+// of the render loop. The threaded test below exercises mailbox ownership.
+static void firstWater(const std::string &scene,const Json &options,const std::string &label) {
+    NativeSession engine("engine",".");
+    unsigned sequence=0;
+    auto send=[&](Json input) {
+        const auto bytes=engine.submit(input.dump());
+        FrameReader frame;
+        if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad motion frame");
+        auto reply=Json::parse(frame.json());
+        if (input.at("action")=="advance") {
+            const auto &ack=reply.at("advanceAck");
+            if (ack.at("requestId")!=sequence) throw std::runtime_error("Wrong movement receipt");
+        }
+        return reply;
+    };
+    send({{"action","start"},{"snapshot",scene},{"tutorial",options}});
+    send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    send({{"action","recommended"}});
+    auto at=send({{"action","tutorialGuide"},{"toolKind","plant"}}).at("guide").at("target").at("position");
+    send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}});
+    auto tick=[&](){return send({{"action","advance"},{"requestId",++sequence},{"seconds",.25}});};
+    auto held=tick();
+    if (held.at("advanceAck").at("inputSecondsConsumed")!=0 || held.at("elapsed")!=0)
+        throw std::runtime_error("Time passed in hiring");
+    auto first=send({{"action","hire"},{"crew",{1,1,1,1}}});
+    const auto &door=first.at("actors").at(0);
+    send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
+    double firstSecond=0,firstGrowth=0,firstTravel=0,interpolated=1e9;
+    Json previous=first.at("actors"),departed=Json::object();
+    bool walked=false,planted=false,watered=false;
+    double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
+    for (int i=1;i<=720;++i) {
+        auto view=tick();
+        const auto &people=view.at("actors");
+        if (people.empty() || people[0][0]!=door[0] || view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
+            std::abs(view.at("elapsed").get<double>()-.25*i)>1e-8) throw std::runtime_error("Motion clock: "+label);
+        for (size_t j=0;j<people.size();++j) for (size_t k=0;k<j;++k)
+            nearest=std::min(nearest,std::hypot(people[j][3].get<double>()-people[k][3].get<double>(),
+                                               people[j][4].get<double>()-people[k][4].get<double>()));
+        for (size_t j=0;j<people.size();++j) {
+            const auto &p=people[j];
+            const auto &id=p[0].get_ref<const std::string &>();
+            if (!departed.contains(id) && std::hypot(p[3].get<double>()-door[3].get<double>(),
+                p[4].get<double>()-door[4].get<double>())>.56) departed[id]=.25*i;
+            if (j>=previous.size()) continue;
+            if (previous[j][0]!=p[0]) throw std::runtime_error("Unstable roster: "+label);
+            for (size_t k=0;k<j;++k) {
+                const double dx=previous[j][3].get<double>()-previous[k][3].get<double>();
+                const double dz=previous[j][4].get<double>()-previous[k][4].get<double>();
+                const double vx=p[3].get<double>()-people[k][3].get<double>()-dx;
+                const double vz=p[4].get<double>()-people[k][4].get<double>()-dz;
+                const double length=vx*vx+vz*vz;
+                const double t=length>0 ? std::clamp(-(dx*vx+dz*vz)/length,0.,1.) : 0.;
+                interpolated=std::min(interpolated,std::hypot(dx+t*vx,dz+t*vz));
+            }
+        }
+        previous=people;
+        if (nearest<.56-1e-8 || interpolated<.56-1e-8)
+            throw std::runtime_error("Worker overlap: "+label+" t="+std::to_string(i*.25)+
+                " physical="+std::to_string(nearest)+" interpolated="+std::to_string(interpolated));
+        const auto &a=people[0];
+        const double nx=a[3],nz=a[4],moved=std::hypot(nx-x,nz-z);
+        if (moved>.41) throw std::runtime_error("Worker jump: "+label);
+        travel+=moved; x=nx; z=nz;
+        if (i==4) firstSecond=std::hypot(nx-door.at(3).get<double>(),nz-door.at(4).get<double>());
+        walked|=a[2]=="walk" && moved>0;
+        planted|=walked && a[2]=="plant";
+        watered|=planted && a[2]=="water";
+        if (!firstGrowth && view.at("placed").at("plants").at(0).at("growth")>0) {
+            if (!watered || people.size()<2) throw std::runtime_error("Missing field work: "+label);
+            firstGrowth=i*.25;
+            firstTravel=travel;
+        }
+        if (firstGrowth && departed.size()==4 && (label!="0/0" || i==720)) {
+            std::cout << "Water " << label << " seconds=" << firstGrowth << " metres=" << firstTravel
+                      << " firstSecond=" << firstSecond << " separation=" << nearest << " swept=" << interpolated << " departures=" << departed.dump() << '\n';
+            return;
+        }
+    }
+    throw std::runtime_error("Incomplete shift "+label+" metres="+std::to_string(travel)+
+        " growth="+std::to_string(firstGrowth)+" departures="+departed.dump()+" poses="+previous.dump());
+}
+
 int main(int argc,char **argv) try {
     std::set<std::string> sessions;
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
@@ -18,6 +102,8 @@ int main(int argc,char **argv) try {
         const bool returning = (biome+culture)%2!=0;
         const Json seen = returning ? Json::array({"basic.complete"}) : Json::array();
         const Json options{{"enabled",true},{"language",returning?"en":"es"},{"seen",seen}};
+        const auto label=std::to_string(biome)+"/"+std::to_string(culture);
+        if (!returning) firstWater(scene,options,label);
         test::SessionProbe session({{"action","start"},{"snapshot",scene},{"tutorial",options},
                                     {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1}});
         bool collision = false;
@@ -56,7 +142,6 @@ int main(int argc,char **argv) try {
         const auto rejected = session.send({{"action","hire"},{"crew",{1,1,1,1}}});
         if (rejected.at("workers") != 0 || rejected.at("money") != openingMoney)
             throw std::runtime_error("Hire without center changed the world");
-        const auto label=std::to_string(biome)+"/"+std::to_string(culture);
         const auto spot=session.guide("center");
         if (returning!=spot.is_null()) throw std::runtime_error("Center guide: "+label);
         const auto center=session.send({{"action","recommended"}});
@@ -74,6 +159,12 @@ int main(int argc,char **argv) try {
             auto first=session.send({{"action","hire"},{"crew",{1,1,1,1}}});
             if (first.at("workers")!=4 || first.at("actors").size()!=1 || first.at("hiring")!=false ||
                 !first.at("pauses").empty()) throw std::runtime_error("Failed opening hire: "+label);
+            if (biome==0 && culture==0) {
+                session.send({{"action","tutorialDismiss"},{"messageId","basic.work"}});
+                auto moving=session.playUntil(.5);
+                if (moving.at("actors").at(0).at(2)!="walk" || moving.at("money")!=first.at("money"))
+                    throw std::runtime_error("Session owner did not drive the first worker");
+            }
         }
         session.close();
         if (spatial_body_count()) throw std::runtime_error("Native bodies survived shutdown");

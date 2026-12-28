@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 #include "spatial-dynamic-bodies.h"
+#include "spatial-worker-session.h"
 #include "spatial-static-mutations.h"
 #include "spatial-residency-mutations.h"
 #include "spatial-prop-mutations.h"
@@ -467,7 +468,7 @@ struct RouteSlot {
   std::vector<double> distances;
   std::vector<RouteHold> holds;
   double originX=0,originZ=0,originYaw=0,startTime=0,speed=0,radius=0;
-  bool preserveOriginYaw=false;
+  bool preserveOriginYaw=false,coordinatedWorker=false;
   double departureTime=0;uint64_t waitGate=0;bool gateCandidate=false,workerDrySweep=false,workerWadingSweep=false,animalAttackSweep=false;
   uint64_t attackGate=0,attackGateMechanism=0;
   bool gateAdmitted=false;
@@ -4805,8 +4806,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_timing_rejection(){return state().timingReje
 // request. Policy facts are supplied only at this boundary; speed/phase rules
 // and the entire timetable are native. A successful change revokes the old
 // generation atomically; a failed proof leaves it untouched.
-EMSCRIPTEN_KEEPALIVE int nav_intent_route_prepare_motion(double session,double slot,
-    double generation,double radius,int flags,double runBudget){
+static int prepareActiveMotion(double session,double slot,
+    double generation,double radius,int flags,double runBudget,bool inland){
   IntentState& s=state();s.timingRejection=0;
   if(nav_intent_route_points(session,slot,generation)<0)return -1;
   auto& old=s.routeSlots[size_t(slot)];
@@ -4824,7 +4825,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_route_prepare_motion(double session,double s
   const int previous=lazy_selected_context();
   if(previous!=intent->second.profile)spatial_select_nav_profile_index(intent->second.profile);
   RouteSlot candidate;candidate.points=old.points;
-  const int result=prepareRouteTiming(candidate,intent->first,x,z,s.effectiveTime,radius,mode,flags,runBudget);
+  const int result=prepareRouteTiming(candidate,intent->first,x,z,s.effectiveTime,radius,mode,flags,runBudget,false,false,inland&&mode==2);
   const uint32_t topology=lazy_route_revision();
   if(previous!=intent->second.profile)spatial_select_nav_profile_index(previous);
   recordTimingResult(s,result);if(result!=1)return -7;
@@ -4839,6 +4840,10 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_route_prepare_motion(double session,double s
   nav_intent_route_timing(session,slot,double(old.generation));return 1;
 }
 
+EMSCRIPTEN_KEEPALIVE int nav_intent_route_prepare_motion(double session,double slot,
+    double generation,double radius,int flags,double runBudget){
+  return prepareActiveMotion(session,slot,generation,radius,flags,runBudget,false);
+}
 EMSCRIPTEN_KEEPALIVE int nav_intent_route_reserve(double session,double slot,double generation,double body){
   IntentState& s=state();s.reservationResult.fill(0);
   if(!integer(body,true)||nav_intent_route_points(session,slot,generation)<0)return -1;
@@ -5886,14 +5891,14 @@ int nav_intent_restore_retreat(double actorId,double startX,double startZ,
   emitIntentChange(s,s.activeIntents.at(actor));
   return 1;
 }
-// A worker's confirmed return/flight to its village is a route-only
-// intention. It does not claim a task or make the worker eligible for one.
+// A walk to a meeting point and the return to a village both use a
+// route without claiming a task. Only the return is a home intention.
 // The caller may supply a saved remaining suffix, which is accepted only
 // after every segment passes the current native static collision check.
-int workerHomeRoute(double actorId,double startX,double startZ,
-                    double homeX,double homeZ,int savedCount){
+static int workerPointRoute(double actorId,double startX,double startZ,
+                    double goalX,double goalZ,int savedCount,bool home){
   if(!integer(actorId)||!coordinate(startX)||!coordinate(startZ)||
-     !coordinate(homeX)||!coordinate(homeZ)||savedCount<0||savedCount>4096)
+     !coordinate(goalX)||!coordinate(goalZ)||savedCount<0||savedCount>4096)
     return -1;
   IntentState& s=state();const uint64_t actor=uint64_t(actorId);
   if(s.workers.find(actor)==s.workers.end())return -2;
@@ -5907,7 +5912,7 @@ int workerHomeRoute(double actorId,double startX,double startZ,
          !spatial_world_segment_clear(x,z,nextX,nextZ))return 0;
       x=nextX;z=nextZ;
     }
-    if(std::hypot(double(x)-homeX,double(z)-homeZ)>.1)return 0;
+    if(std::hypot(double(x)-goalX,double(z)-goalZ)>.1)return 0;
   }
   const auto prior=s.activeIntents.find(actor);
   if(prior!=s.activeIntents.end()){
@@ -5918,7 +5923,7 @@ int workerHomeRoute(double actorId,double startX,double startZ,
   }
   if(!savedCount)s.planningCallsByActor[actor]++;
   const int count=savedCount?savedCount:spatial_world_route_cached(
-    float(startX),float(startZ),float(homeX),float(homeZ));
+    float(startX),float(startZ),float(goalX),float(goalZ));
   if(count<=0)return count<0?3:0;
   uint32_t slot=uint32_t(s.routeSlots.size());
   for(uint32_t i=0;i<s.routeSlots.size();i++)
@@ -5933,23 +5938,64 @@ int workerHomeRoute(double actorId,double startX,double startZ,
   if(!route.generation)route.generation=1;
   ActiveIntent intent{actor,0,0,PlanningState::RouteActive,
     slot,route.generation,lazy_route_revision(),false,false};
-  intent.home=true;intent.lease=false;
+  intent.home=home;intent.lease=false;
   intent.profile=lazy_selected_context();
   intent.routeStartX=float(startX);intent.routeStartZ=float(startZ);
-  intent.approachX=float(homeX);intent.approachZ=float(homeZ);
+  intent.approachX=float(goalX);intent.approachZ=float(goalZ);
   intent.approachKnown=true;
   s.activeIntents.insert_or_assign(actor,intent);
   emitIntentChange(s,s.activeIntents.at(actor));
   return 1;
 }
+// A free worker may walk to the farm while waiting for work. Never replace
+// a task, a prior motion or a reservation to make room for this walk.
+extern "C++" bool wild::spatial::proposeFarmWalk(uint64_t actor,double x,double z,
+                                                double doorX,double doorZ,double radius){
+  auto& s=state();const auto worker=s.workers.find(actor);
+  if(worker==s.workers.end()||!worker->second.eligible||s.activeIntents.count(actor)||s.proposalOpen)return false;
+  NativeFarmArrivalResourceRequest goal{};
+  goal.targetX=doorX;goal.targetZ=doorZ;goal.radius=radius;
+  if(!farmArrivalApproachClear(goal,x,z,usesInlandWorkerProof()))return false;
+  if(workerPointRoute(double(actor),worker->second.x,worker->second.z,x,z,0,false)!=1)return false;
+  worker->second.eligible=false;s.entityRevision++;return true;
+}
+
+// Direct C++ users can obtain the current generation in constant time.
+// The WASM caller retains its existing batched control snapshot.
+extern "C++" wild::spatial::Reservation wild::spatial::reserveWorkerRoute(
+    uint64_t actor,uint64_t body,double radius,bool recovering,double remaining,WorkerRoute& result,uint64_t& movingBlocker){
+  movingBlocker=0;
+  auto& s=state();
+  const auto current=s.activeIntents.find(actor);
+  if(current==s.activeIntents.end()||current->second.animal||current->second.requiresResources||
+     current->second.state!=PlanningState::RouteActive)return Reservation::invalid;
+  const auto slot=current->second.slot;
+  const int prepared=prepareActiveMotion(double(s.session),slot,current->second.generation,
+      radius,recovering?16:0,remaining,usesInlandWorkerProof());
+  if(prepared==-7){
+    if(s.timingRejection==1)return Reservation::obstructed;
+    if(s.timingRejection==2)return Reservation::unavailable;
+  }
+  if(prepared!=1)return Reservation::invalid;
+  const auto generation=s.activeIntents.at(actor).generation;
+  s.routeSlots[slot].coordinatedWorker=true;
+  const int reserved=nav_intent_route_reserve(double(s.session),slot,generation,double(body));
+  if(reserved<0)return Reservation::invalid;
+  if(!reserved){
+    if(s.reservationResult[0]==2)movingBlocker=uint64_t(s.reservationResult[2]);
+    return Reservation::obstructed;
+  }
+  result={double(s.session),double(slot),double(generation)};
+  return Reservation::ready;
+}
 int nav_intent_plan_home(double actorId,double startX,double startZ,
                          double homeX,double homeZ){
-  return workerHomeRoute(actorId,startX,startZ,homeX,homeZ,0);
+  return workerPointRoute(actorId,startX,startZ,homeX,homeZ,0,true);
 }
 int nav_intent_restore_home(double actorId,double startX,double startZ,
                             double homeX,double homeZ,int count){
   if(count<=0)return -1;
-  return workerHomeRoute(actorId,startX,startZ,homeX,homeZ,count);
+  return workerPointRoute(actorId,startX,startZ,homeX,homeZ,count,true);
 }
 int nav_intent_cancel_home(double actorId){
   if(!integer(actorId))return 0;
@@ -7888,3 +7934,4 @@ int nav_intent_finish(double actorId){
 }
 }
 #include "spatial-farm-birth-retreat-restore.inc"
+#include "spatial-worker-session.inc"

@@ -1,4 +1,4 @@
-#include "shift.h"
+#include "cultivation.h"
 #include "view.h"
 #include <iostream>
 
@@ -11,6 +11,11 @@ int main() try {
         auto &game = row.at("game");
         if (row.contains("defense")) {
             std::cout << wild::campaign::defenseView(game,wild::campaign::Permissions(game)).dump() << '\n';
+            continue;
+        }
+        if (row.contains("interval")) {
+            grow(game,row.at("interval"));
+            std::cout << game.at("plants").dump() << '\n';
             continue;
         }
         if (row.contains("pose")) {

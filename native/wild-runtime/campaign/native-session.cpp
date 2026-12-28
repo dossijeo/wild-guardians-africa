@@ -1,5 +1,5 @@
 #include "native-session.h"
-#include "arrival.h"
+#include "work-routes.h"
 #include "shift.h"
 #include "tutorial.h"
 #include "placement.h"
@@ -32,6 +32,7 @@ struct NativeSession::State {
     Json hiringNarration;
     Placement placement{map};
     workforce::Arrivals arrivals;
+    workforce::WorkRoutes routes;
     std::uint64_t nextBody = 1, sequence = 0;
 
     void start(const Json &input) {
@@ -78,6 +79,7 @@ struct NativeSession::State {
         }
         arrivals.admit(draft.at("workers"),nextBody);
         game.swap(draft);
+        routes.changed();
         return true;
     }
 
@@ -93,14 +95,21 @@ struct NativeSession::State {
             extra["guide"]={{"toolKind",tool},{"sequence",sequence+1},{"target",placement.guide(game,tool)}};
         } else if (action=="recommended" || action=="center" || action=="plant") {
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
+            else routes.changed();
         } else if (action == "hire" || action == "extra") {
             if (!hire(input,action == "extra")) note = "rejected";
         } else if (action=="tutorialDismiss" || action=="tutorialPresent" || action=="tutorialUpdate" ||
                    action=="tutorialSkip") {
             if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
-        } else if (action == "advance" && (!game.at("pauses").empty() || workforce::present(game,"result"))) {
+        } else if (action == "advance") {
+            double consumed=0;
+            if (game.at("pauses").empty() && !workforce::present(game,"result")) {
+                consumed=input.at("seconds");
+                if (!game.at("workers").empty()) placement.prepareMotion(game);
+                routes.advance(game,arrivals,nextBody,consumed);
+            }
             if (input.contains("requestId"))
-                extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",0}};
+                extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",consumed}};
         } else if (action == "save") {
             // A checkpoint owned by another planner cannot describe new routes.
             note = "save-unavailable";

@@ -16,13 +16,13 @@ const build = require('esbuild').buildSync({
     export {newGame,hire,hireAdditional} from './src/simulation/game.js';
     export {PROFILES} from './src/simulation/workforce.js';
     export {BALANCE} from './src/simulation/balance.js';
-    export {createPlant} from './src/simulation/crops.js';
+    export {createPlant,advancePlant,waterPlant} from './src/simulation/crops.js';
     export {WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js';
     export {dailyRunMetres} from './src/simulation/locomotion.js';`,resolveDir:root},
   alias:{game:resolve(root)}, bundle:true, platform:'node', format:'esm', target:'node20', write:false,
   define:{'import.meta.env':'{"DEV":false}'},loader:{'.wasm':'empty'}
 });
-const {defenseView,newGame,hire,hireAdditional,PROFILES,BALANCE,createPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
+const {defenseView,newGame,hire,hireAdditional,PROFILES,BALANCE,createPlant,advancePlant,waterPlant,dailyRunMetres,WORKER_RECOVERY,RECOVERY_EXIT_SECONDS} =
   await import('data:text/javascript;base64,' + Buffer.from(build.outputFiles[0].contents).toString('base64'));
 const keys = ['youngMale','youngFemale','olderMale','olderFemale'];
 const requests = [], expected = [];
@@ -136,6 +136,21 @@ for (let variant=0;variant<256;++variant) {
   requests.push(JSON.stringify({defense:true,game:g}));
   expected.push(JSON.stringify(defenseView(g)));
 }
+const beforeGrowth=expected.length,defenseCount=beforeGrowth-shifts-poseCount;
+for(const spec of BALANCE.crops) for(const policy of ['dry','late','prompt']) {
+  const g=newGame({seed:321,slotId:'test'});
+  const p=createPlant('plant-2',spec.id,1,1,'structure-1');
+  g.plants.push(p);
+  for (const [i,interval] of [1,.01,spec.growth_seconds/spec.total_waters,2,7.25,
+      spec.derived_tolerance_seconds,spec.growth_seconds,...Array(spec.total_waters).fill(spec.growth_seconds)].entries()) {
+    if (i===1 || (policy==='prompt' && i>1) || (policy==='late' && i>5)) waterPlant(p);
+    if (i===1 && policy==='late') p.nextTolerancePenalty=.25;
+    requests.push(JSON.stringify({game:g,interval}));
+    advancePlant(p,interval);
+    if(p.growth===spec.growth_seconds) p.harvestRequested=true;
+    expected.push(JSON.stringify(g.plants));
+  }
+}
 const result=spawnSync(program,[],{input:requests.join('\n')+'\n',encoding:'utf8',maxBuffer:32*1024*1024});
 if(result.error)throw result.error;
 assert.equal(result.status,0,result.stderr);
@@ -148,4 +163,4 @@ for (let i=0;i<native.length;i++) {
   for(const key of new Set([...Object.keys(a.game),...Object.keys(b.game)]))
     assert.deepEqual(a.game[key],b.game[key],'case '+i+' field '+key);
 }
-console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(native.length-shifts-poseCount)+' defense states matched');
+console.log(shifts+' complete hiring transactions and '+poseCount+' poses, '+(defenseCount)+' defense states and '+(native.length-beforeGrowth)+' crop intervals matched');

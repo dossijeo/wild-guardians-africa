@@ -1,0 +1,45 @@
+// Host C++ access to the planner. Game code never needs a row width, field
+// offset, change sequence, or a borrowed pointer to the spatial registry.
+namespace wild::spatial {
+void WorkerPlan::worker(uint64_t id,uint64_t center,double x,double z,double tieBreak){
+  rows.push_back({1,1,double(id),double(center),x,z,1,0,0,tieBreak});
+}
+void WorkerPlan::crop(uint64_t id,double x,double z,bool active,bool large){
+  rows.push_back({1,2,double(id),large?2.:1.,x,z,active?1.:0.});
+}
+void WorkerPlan::irrigation(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
+  rows.push_back({1,3,double(id),double(center),1,0,0,double(target),order,tieBreak});
+}
+bool WorkerPlan::commit(std::vector<Assignment>& assigned){
+  static_assert(changeWidth==10 && resultWidth==8);
+  assigned.clear();
+  for(size_t base=0;base<rows.size();base+=maxChangeBatch){
+    const int count=int(std::min<size_t>(maxChangeBatch,rows.size()-base));
+    auto out=nav_intent_changes_ptr(count);
+    if(!out)return false;
+    for(int i=0;i<count;++i){
+      const auto& row=rows[base+i];
+      out=std::copy(row.begin(),row.end(),out);
+    }
+    if(nav_intent_apply_changes(nav_intent_last_sequence()+1,count)!=1)return false;
+  }
+  rows.clear();
+  const int count=nav_intent_plan_tasks();
+  if(count<0)return false;
+  auto r=nav_intent_results_ptr();
+  for(int i=0;i<count;++i,r+=resultWidth)
+    if(r[2]==1)assigned.push_back({uint64_t(r[0]),uint64_t(r[1])});
+  return nav_intent_commit()==int(assigned.size());
+}
+bool advanceWorkers(double at){
+  // The last release automatically closes execution. The engine is the only
+  // owner of this transition, including periods with no moving bodies.
+  return nav_intent_route_reservation_count()?nav_intent_execution_advance(at)>=0:nav_intent_set_time(at)==1;
+}
+bool workerPose(WorkerRoute route,WorkerPose& result){
+  if(nav_intent_route_execution(route.session,route.slot,route.generation)!=1)return false;
+  const auto p=nav_intent_route_execution_ptr();
+  result={p[0],p[1],p[2],p[4],p[9],p[10],p[11],p[14],p[15]==1,p[6]==1};
+  return true;
+}
+} // namespace wild::spatial

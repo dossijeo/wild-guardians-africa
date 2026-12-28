@@ -1,0 +1,41 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace wild::spatial {
+// A generation is valid only for the current engine session. No path or
+// timing data is copied into the campaign or the presentation.
+struct WorkerRoute {
+    double session,slot,generation;
+};
+enum class Reservation { ready, obstructed, unavailable, invalid };
+
+// Try an unassigned walk ending within the existing farm approach zone.
+// A failed proposal does not issue a route or claim a task.
+bool proposeFarmWalk(std::uint64_t actor,double x,double z,double doorX,double doorZ,double radius);
+
+// Bind a planned worker to its physical body using the selected biome's
+// clearance policy. A declined plan is still owned by the caller.
+Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double radius,
+                               bool recovering,double remaining,WorkerRoute &result,std::uint64_t &movingBlocker);
+
+// Apply changed worker, destination and job facts at one simulation boundary.
+// The native planner keeps the same ordered batch and atomic claim as WASM.
+class WorkerPlan {
+    std::vector<std::array<double,10>> rows;
+  public:
+    struct Assignment { std::uint64_t task,worker; };
+    void worker(std::uint64_t id,std::uint64_t center,double x,double z,double tieBreak);
+    void crop(std::uint64_t id,double x,double z,bool active,bool large);
+    void irrigation(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
+    bool commit(std::vector<Assignment> &assigned);
+};
+
+struct WorkerPose {
+    double x,z,distance,yaw,run,walk,carry,remaining;
+    bool running,arrived;
+};
+bool workerPose(WorkerRoute route,WorkerPose &result);
+bool advanceWorkers(double at);
+} // namespace wild::spatial

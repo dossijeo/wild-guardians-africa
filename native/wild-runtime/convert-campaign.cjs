@@ -35,16 +35,17 @@ if (process.argv[4]) {
   assert.ok(prices.length && prices.every(n=>Number.isSafeInteger(n)&&n>0));
   const spellSeconds = ['shield','growth','multiply','attack'].map(id=>api.exports.BALANCE.spells.find(v=>v.id===id).duration_seconds);
   assert.ok(spellSeconds.every(n=>Number.isFinite(n)&&n>=0));
-  const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters})=>{
+  const goods = api.exports.BALANCE.crops.map(({id,plant_cost,total_waters,derived_tolerance_seconds})=>{
     assert.ok(typeof id==='string' && [plant_cost,total_waters].every(n=>Number.isSafeInteger(n)&&n>0));
-    return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+'}';
+    assert.ok(Number.isFinite(derived_tolerance_seconds) && derived_tolerance_seconds>=0);
+    return '{'+JSON.stringify(id)+','+plant_cost+','+total_waters+','+derived_tolerance_seconds+'}';
   });
   const rows = [
     'inline constexpr int centerPrice = '+api.exports.BALANCE.work_center.cost+';',
     'inline constexpr int centerHealth = '+api.exports.structureHealth('center')+';',
     'inline constexpr double firstCenterRadius = '+api.exports.FIRST_CENTER_RADIUS+';',
     'inline constexpr int cropHealth = '+api.exports.BALANCE.raids.crop_hit_points+';',
-    'struct Crop { const char *species; int cost, waters; };',
+    'struct Crop { const char *species; int cost, waters; double tolerance; };',
     'inline constexpr Crop crops[] = {' + goods.join(', ') + '};',
     'inline constexpr int wallPrices[] = {' + prices.join(', ') + '};',
     'inline constexpr double spellSeconds[] = {' + spellSeconds.join(', ') + '};',

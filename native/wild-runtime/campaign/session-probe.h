@@ -77,6 +77,22 @@ class SessionProbe {
             throw std::runtime_error("Guide query published a game frame");
         return reply.at("target");
     }
+    // Last operation before drain. Use SessionOwner's real clock, without
+    // sending a fabricated advance through the player's command queue.
+    Json playUntil(double elapsed) {
+        observations.clear();
+        if (!thread.pause(false)) throw std::runtime_error("Native unpause refused");
+        Json frame;
+        wait([&](Thread::Phase) {
+            auto view=visual.read(1);
+            if (!view || !view->latest || view->latest->sequence<=lastFrame) return false;
+            lastFrame=view->latest->sequence;
+            frame=Json::parse(view->latest->payload);
+            return frame.at("elapsed")>=elapsed;
+        });
+        if (!thread.pause(true)) throw std::runtime_error("Native pause refused");
+        return frame;
+    }
     void close() {
         thread.requestDrainStop();
         wait([&](Thread::Phase){ return thread.joinIfFinished(); });

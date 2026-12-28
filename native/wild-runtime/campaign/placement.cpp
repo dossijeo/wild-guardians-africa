@@ -122,6 +122,24 @@ void Placement::prepare(const Json &game) {
     ready=true;
 }
 
+terrain::Point centerEntrance(const Json &game,const Json &center) {
+    const auto &v=game.at("villages").front();
+    const auto hull=terrain::centerFootprint({{"x",0},{"z",0},{"culture",center.at("culture")}},v,game);
+    double right=0;
+    for (auto p:hull) right=std::max(right,p[0]);
+    return servicePoint(location(center),right,center.value("yaw",0.));
+}
+
+void Placement::prepareMotion(const Json &game) {
+    if (motionPrepared) return;
+    prepare(game);
+    // Clearance proofs also sample the ground around the start of the path.
+    // A village entrance can lie outside the planting neighborhood.
+    for (const auto &v : game.at("villages")) neighborhood(location(v.contains("entry")?v.at("entry"):v));
+    if (const auto *center=activeCenter(game)) neighborhood(location(*center));
+    motionPrepared=true;
+}
+
 void Placement::neighborhood(Point at) {
     const int ax=map.coordinate(at[0]), az=map.coordinate(at[1]);
     if (loaded && ax==lastX && az==lastZ) return;
@@ -157,13 +175,11 @@ Json Placement::guide(const Json &game,const std::string &tool) {
     }
     const auto origin=center ? location(*center) : location(v.contains("entry")?v.at("entry"):v);
     const auto shape=terrain::centerFootprint({{"x",0},{"z",0},{"culture",center?center->at("culture"):v.at("culture")}},v,game);
-    double radius=0, right=0;
+    double radius=0;
     for (auto p : shape) {
         radius=std::max(radius,std::hypot(p[0],p[1]));
-        right=std::max(right,p[0]);
     }
-    const double yaw=center?center->value("yaw",0.):0.;
-    const Point departure=servicePoint(origin,right,yaw);
+    const Point departure=center ? centerEntrance(game,*center) : origin;
     constexpr double clearanceRadius=3.6;
     const int rings=center?std::max(8,int(std::ceil(radius+clearanceRadius+1.5))):8;
     std::set<Point> tested;
@@ -236,6 +252,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         draft.at("plants").push_back({{"id",id},{"x",at[0]},{"z",at[1]},{"species",spec.species},
             {"alive",true},{"growth",0},{"attackHitPoints",model::cropHealth},{"centerId",center->at("id")},
             {"water",std::move(water)},{"harvestRequested",false}});
+        if (auto *today=workforce::dailyRecord(draft)) (*today)["seeds"]=today->at("seeds").get<std::int64_t>()+price;
         workforce::enqueueTask(draft,center->at("id"),"initial",id);
         workforce::publishEvent(draft,{{"type","CropPlaced"},{"commandId",command},{"targetId",id}});
         if (step=="plant") step="hire";

@@ -33,6 +33,12 @@ inline void enqueueTask(Json &game, const std::string &center, const std::string
     seq = seq.get<std::uint64_t>()+1;
 }
 
+inline void requestHarvest(Json &game, Json &plant) {
+    if (plant.value("harvestRequested",false)) return;
+    plant["harvestRequested"] = true;
+    publishEvent(game, {{"type","HarvestRequested"},{"targetId",plant.at("id")},{"count",1},{"automatic",true}});
+}
+
 inline void rebuildTasks(Json &game) {
     std::unordered_set<std::string> committed;
     auto &workers = game.at("workers");
@@ -89,10 +95,7 @@ inline void rebuildTasks(Json &game) {
                 break;
             }
         if (plant.at("growth").get<double>() < duration(plant.at("species"))) continue;
-        if (!plant.value("harvestRequested",false)) {
-            plant["harvestRequested"] = true;
-            publishEvent(game, {{"type","HarvestRequested"},{"targetId",id},{"count",1},{"automatic",true}});
-        }
+        requestHarvest(game,plant);
         if (!present(game,"raid")) enqueue(center, "harvest", id);
     }
     for (const auto &crate : game.at("crates")) {
@@ -112,9 +115,9 @@ inline void rebuildTasks(Json &game) {
     }
 }
 
-inline void recordWages(Json &game, int cost) {
+inline Json *dailyRecord(Json &game) {
     auto &a = game["awakenings"];
-    if (a.is_object() && !a.value("enabled",true)) return;
+    if (a.is_object() && !a.value("enabled",true)) return nullptr;
     const int day = game.at("day");
     if (a.is_null())
         a = {{"version",1},{"progress",0},{"lastEvaluatedDay",day-1},{"total",0},{"destroyed",0},
@@ -128,7 +131,7 @@ inline void recordWages(Json &game, int cost) {
                  {"opportunityIds",Json::array()},{"lossIds",Json::array()},{"eventIds",Json::array()},
                  {"raidIds",Json::array()}};
     }
-    today["wages"] = today.at("wages").get<std::int64_t>() + cost;
+    return &today;
 }
 
 inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
@@ -173,7 +176,7 @@ inline HireResult hire(Json &draft, const HireOrder &order, Terms terms) {
         auto &step = draft.at("tutorial").at("step");
         if (step == "hire") step = "observe";
     }
-    recordWages(draft, cost);
+    if (auto *today=dailyRecord(draft)) (*today)["wages"]=today->at("wages").get<std::int64_t>()+cost;
     publishEvent(draft, std::move(event));
     return status;
 }

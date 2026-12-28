@@ -1,0 +1,28 @@
+#pragma once
+#include "arrival.h"
+#include "../../../src/world/wild-engine/spatial-worker-session.h"
+
+namespace wild::campaign::workforce {
+// One owner per terrain session. The engine owns routes, timing, contacts
+// and body coordinates. The campaign only associates contracts with tasks.
+class WorkRoutes {
+    struct Trip {
+        spatial::WorkerRoute route;
+        double run,walk,carry,distance=0;
+    };
+    std::unordered_map<std::string,Trip> trips;
+    std::unordered_map<std::uint64_t,double> wakeAfter;
+    bool dirty=true;
+    void step(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
+    bool reserve(Json &worker,std::uint64_t body);
+    void approach(const Json &game,Json &worker,std::uint64_t body);
+    void assign(Json &game,const Arrivals &arrivals);
+  public:
+    WorkRoutes();
+    ~WorkRoutes();
+    WorkRoutes(const WorkRoutes &)=delete;
+    WorkRoutes &operator=(const WorkRoutes &)=delete;
+    void changed() { dirty=true; }
+    void advance(Json &game,Arrivals &arrivals,std::uint64_t &nextBody,double seconds);
+};
+} // namespace wild::campaign::workforce

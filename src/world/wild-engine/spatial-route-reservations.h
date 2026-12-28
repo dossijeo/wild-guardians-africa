@@ -162,12 +162,13 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,RouteSlot& rout
       }
     }
     if(conflict)reservationWitness(s,2,other.reservationBody,other.actor,at,found->second.slot,other.generation);
-    // A checked pair of acquired animal timetables already includes the peer
+    // A checked pair of acquired timetables already includes the peer
     // at the current instant and at its held destination. If the peer stops,
     // drainStoppedReservations checks the new stationary disc before the next
     // execution step.
-    if(s.executionEnabled&&route.animalAttackSweep&&physical.kind==1&&b.kind==1&&
-       other.animalRouteBinding&&other.hasExecution&&!other.executionPose[6]&&
+    const bool animals=route.animalAttackSweep&&physical.kind==1&&b.kind==1&&other.animalRouteBinding;
+    const bool workers=route.coordinatedWorker&&other.coordinatedWorker&&physical.kind==0&&b.kind==0;
+    if(s.executionEnabled&&(animals||workers)&&other.hasExecution&&!other.executionPose[6]&&
        // An executing route is certified by the current world, including
        // checked mutations since admission. The original stamp can predate
        // a footprint removal and would also count this moving peer as fixed.
