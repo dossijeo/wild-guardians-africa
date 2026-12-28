@@ -14,6 +14,7 @@ class Placement {
     void prepare(const nlohmann::json &game);
   public:
     explicit Placement(terrain::World &world) : map(world) {}
+    nlohmann::json village(nlohmann::json &game,const nlohmann::json &input,const std::string &command);
     void restoreDefenses(const nlohmann::json &game);
     void prepareMotion(const nlohmann::json &game);
     nlohmann::json guide(const nlohmann::json &game,const std::string &tool);

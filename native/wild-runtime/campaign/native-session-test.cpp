@@ -7,6 +7,7 @@
 #include "encounter-test.h"
 #include "native-slot.h"
 #include "initial-site-test.h"
+#include "expansion-test.h"
 #include "collapse-test.h"
 #include "../scene-publication.h"
 #include "../motion/campaign-animal.h"
@@ -1417,6 +1418,17 @@ int main(int argc,char **argv) try {
         exportGate(dir);
         return 0;
     }
+    if ((argc==3 || argc==4) && std::string(argv[2])=="--expansion") {
+        std::ifstream input(argv[1]);
+        Json snapshots;
+        test::expansionControl<FarmReplay>(Json::parse(input).at(0).at("snapshot"),argc==4?&snapshots:nullptr);
+        if (argc==4) {
+            const auto dir=std::filesystem::u8path(argv[3]);
+            if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
+            for (auto it=snapshots.begin();it!=snapshots.end();++it) exportSave(dir,it.key().c_str(),it.value());
+        }
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--alarm") {
         std::ifstream input(argv[1]);
         const auto row=Json::parse(input).at(0);
@@ -1547,6 +1559,7 @@ int main(int argc,char **argv) try {
         encounterClock(cases.front().at("snapshot"));
         encounterClock(cases.front().at("snapshot"),true);
         ending(cases.front().at("snapshot"));
+        test::expansionControl<FarmReplay>(cases.front().at("snapshot"));
         for (double alarm:{55.,178.5}) dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),alarm);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),290.,true);
         dayAlarm(cases.front().at("snapshot"),cases.front().at("command"),178.5,false,true);

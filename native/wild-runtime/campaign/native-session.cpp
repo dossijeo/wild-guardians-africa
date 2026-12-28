@@ -43,6 +43,7 @@ struct NativeSession::State {
     bool music=false;
     std::optional<Tutorial> tutorial;
     Json hiringNarration,gesture;
+    std::optional<terrain::Expansion> expanded;
     Placement placement{map};
     workforce::Arrivals arrivals;
     workforce::WorkRoutes routes;
@@ -192,6 +193,14 @@ struct NativeSession::State {
             if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
             const auto &tool=input.at("toolKind").get_ref<const std::string &>();
             extra["guide"]={{"toolKind",tool},{"sequence",sequence+1},{"target",placement.guide(game,tool)}};
+        } else if (action=="previewVillage" || action=="foundVillage") {
+            auto result=placement.village(game,input,identity+"-"+std::to_string(sequence+1));
+            if (!result.value("valid",false)) note="rejected";
+            else if (action=="foundVillage") {
+                routes.plotsChanged();
+                expanded.emplace(terrain::Expansion{map,game.at("villages")});
+            }
+            extra["expansion"]=std::move(result);
         } else if (action=="recommended" || action=="center" || action=="plant") {
             const bool rebuilding=action!="plant" && !activeCenter(game) && !game.at("structures").empty();
             if (!placement.place(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
@@ -334,6 +343,9 @@ struct NativeSession::State {
 NativeSession::NativeSession(const std::filesystem::path &,const std::filesystem::path &)
     : state_(std::make_unique<State>()) {}
 NativeSession::~NativeSession() = default;
+const terrain::Expansion *NativeSession::expansion() const noexcept {
+    return state_ && state_->expanded ? &*state_->expanded : nullptr;
+}
 void NativeSession::close() noexcept { state_.reset(); }
 
 std::string_view NativeSession::submit(std::string_view command) {
@@ -342,6 +354,7 @@ std::string_view NativeSession::submit(std::string_view command) {
         if (command.empty() || command.size() > FrameReader::maxJson ||
             command.find('\n') != std::string_view::npos)
             throw std::invalid_argument("Invalid campaign input");
+        state_->expanded.reset();
         return state_->submit(Json::parse(command));
     } catch (...) {
         // Never allow a second command after a failed physical transition.

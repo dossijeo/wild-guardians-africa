@@ -3071,7 +3071,7 @@ bool appendResidentSuppressions(const std::vector<int32_t>& ids,size_t start,
   }
   return pending.empty();
 }
-bool applyVillageFoundation(const SpatialWorldProposalInput& input){
+bool applyVillageFoundation(const SpatialWorldProposalInput& input,bool local=false,bool inspectOnly=false){
   const auto& floats=input.floats;
   const auto& ids=input.integers;
   const int count=input.mode;
@@ -3107,7 +3107,8 @@ bool applyVillageFoundation(const SpatialWorldProposalInput& input){
   if(!appendResidentSuppressions(ids,size_t(polygonCount)+1,additions.suppression))return false;
   auto proposed=settlements;
   proposed.insert(proposed.end(),incoming.begin(),incoming.end());
-  if(!applyProtectedTerrain(proposed,incoming,&additions))return false;
+  if(!applyProtectedTerrain(proposed,incoming,&additions,local,inspectOnly))return false;
+  if(local)return true;
   for(const auto& polygon:additions.polygons)worldProposalResult.push_back(polygon.id);
   return true;
 }

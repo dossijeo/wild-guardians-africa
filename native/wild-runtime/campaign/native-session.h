@@ -3,6 +3,7 @@
 #include <memory>
 #include <string_view>
 
+namespace wild::terrain { struct Expansion; }
 namespace wild::campaign {
 // Owned by the LocalTransport worker. No UI, Java or SDL call runs here.
 class NativeSession {
@@ -12,6 +13,7 @@ class NativeSession {
     NativeSession(const NativeSession &) = delete;
     NativeSession &operator=(const NativeSession &) = delete;
     std::string_view submit(std::string_view command);
+    const terrain::Expansion *expansion() const noexcept;
     void close() noexcept;
 
   private:

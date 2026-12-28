@@ -1,5 +1,6 @@
 #pragma once
 #include <json.hpp>
+#include <unordered_set>
 
 namespace wild::campaign {
 // The initial slot is written before the first simulation command. All later
@@ -29,6 +30,22 @@ inline bool nativeSlot(const nlohmann::json &game) {
     for (const auto &v:villages) {
         if (!v.contains("buildings") || !v.at("buildings").is_array() || v.at("buildings").empty() ||
             !v.contains("entry") || !v.at("entry").is_object()) return false;
+    }
+    if (villages.size()>1) {
+        if (!game.contains("postgame") || game.at("postgame")!=true || !game.contains("culture") ||
+            !game.contains("wildSession") || villages.size()>256) return false;
+        std::unordered_set<std::string> ids;
+        for (const auto &v:villages) {
+            if (!v.contains("id") || !v.at("id").is_string() ||
+                !ids.insert(v.at("id").get<std::string>()).second ||
+                !v.contains("culture") || v.at("culture")!=game.at("culture")) return false;
+            for (auto k:{"x","z"})
+                if (!v.at("entry").contains(k) || !v.at("entry").at(k).is_number()) return false;
+        }
+        for (const auto *rows:{&game.at("structures"),&game.at("workers")})
+            for (const auto &row:*rows)
+                if (row.contains("villageId") && (!row.at("villageId").is_string() ||
+                    !ids.count(row.at("villageId").get<std::string>()))) return false;
     }
     if (game.contains("wildSession")) return game.at("wildSession")==1;
     return game.at("day")==1 && game.at("elapsed")==0 && game.at("time")==0 &&

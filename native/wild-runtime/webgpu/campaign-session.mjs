@@ -51,6 +51,11 @@ export function campaignSession({
   async function send(input) {
     const packet = await channel.send(input);
     checkOpen();
+    if (packet.ground) {
+      if (!await hud.replaceLandscape(packet.ground, packet.state.placed))
+        throw Error('Settlement terrain unavailable');
+      checkOpen();
+    }
     // Each accepted reply is consumed once, even when two replies feed one view.
     // Never replay effects on restore, resize or a redraw of the same snapshot.
     const replaced = hud.acceptMusic?.(packet.state);

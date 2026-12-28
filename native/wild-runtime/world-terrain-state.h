@@ -31,12 +31,21 @@ class World {
     std::unique_lock<std::mutex> frame;
 };
 
+// Borrowed only between submit and the next command on the simulation thread.
+struct Expansion {
+    const World &map;
+    const nlohmann::json &villages;
+};
 struct NativeProp {
     float x, z, y, radius, scale, yaw;
     int32_t slot, group, gx, gz;
 };
 static_assert(sizeof(NativeProp) == 40, "Unexpected spatial prop ABI");
 using Point = std::array<double,2>;
+struct Site {
+    double x,z,hx,hz,falloff;
+};
+std::vector<Site> reconstructSettlements(const nlohmann::json &state,std::size_t limit=std::size_t(-1));
 const nlohmann::json &centerGeometry();
 std::vector<Point> centerFootprint(const nlohmann::json &center, const nlohmann::json &village,
                                    const nlohmann::json &state);

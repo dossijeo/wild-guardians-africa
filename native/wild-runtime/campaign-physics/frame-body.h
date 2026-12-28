@@ -5,9 +5,11 @@
 #include <string>
 #include <vector>
 
+struct WorldFrame;
 namespace wild::campaign {
 // Owned snapshot, detached from pipe and session; immutable when published.
 struct FrameBody {
+    std::shared_ptr<const WorldFrame> terrain;
     std::vector<PaletteView> poses;
     std::vector<std::shared_ptr<const ExitView>> exits;
     const PaletteView *find(const std::string &id) const noexcept {

@@ -554,6 +554,11 @@ template <class Transport> class SessionOwner {
         if (a == "cinematicStart" || a == "cinematicFinish")
             return j.size() == 2 && j.contains("act") && j.at("act").is_number_integer() &&
                    j.at("act") >= 1 && j.at("act") <= 10;
+        if (a=="previewVillage" || a=="foundVillage") {
+            for (auto key:{"x","z"})
+                if (!j.contains(key) || !j.at(key).is_number() || !std::isfinite(j.at(key).get<double>())) return false;
+            return j.size()==4 && j.contains("culture") && j.at("culture").is_string();
+        }
         if (a != "plant" && a != "hire" && a != "recommended" && a != "tutorialDismiss" &&
             a != "tutorialSkip" && a != "tutorialPresent" && a != "tutorialUpdate" && a != "save" &&
             a != "center" && a != "extra" && a != "wall" && a != "shield" && a != "attack" && a != "growth" &&

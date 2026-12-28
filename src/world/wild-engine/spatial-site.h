@@ -6,6 +6,9 @@
 #include <vector>
 
 namespace wild::spatial {
+// Read a visual tile on the owner thread without loading navigation sectors.
+void sampleBedTile(int cx,int cz,float *samples);
+void visitVisualChunk(int cx,int cz,void *context,void (*read)(void *));
 using Point = std::array<double,2>;
 using Polygon = std::vector<Point>;
 struct Removal { std::int32_t group,gx,gz; };
@@ -23,6 +26,19 @@ int solidBarrierAt(double x,double z,double halfX,double halfZ,double yaw,bool g
 bool installBarriers(int count,int passages);
 bool removeDefense(int id);
 int diskAvailable(float x,float z,double radius);
+// A group of footprints and terrain pads is accepted or rejected as a unit.
+// Query the route graph with all footprints present before spending anything.
+struct Foundation {
+    std::vector<std::array<float,5>> pads;
+    std::vector<Polygon> polygons;
+    std::vector<Removal> removed;
+    bool overlay() const;
+    bool clear(Point at) const;
+    double route(Point from,Point to) const;
+    bool reachesAll(Point from,const std::vector<Point> &destinations) const;
+    bool apply(bool inspectOnly) const;
+};
+
 struct Plot {
     Point at;
     Polygon hull;

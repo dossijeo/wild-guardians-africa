@@ -1,4 +1,5 @@
 #include "world-frame.h"
+#include "world-terrain-state.h"
 #include <json.hpp>
 #include <algorithm>
 #include <array>
@@ -49,6 +50,22 @@ int main() {
             const auto before = game.snapshot;
             const auto frame = generateWorld(game);
             check(frame.chunks.size() == 25, "Expected 25 chunks");
+            {
+                // Starting with only the focus resident must not change the
+                // picture, nor admit the other 24 tiles into the route graph.
+                wild::terrain::World map(wild::terrain::World::Use::Campaign);
+                const auto state = Json::parse(before);
+                map.open(state);
+                const auto live = captureExpansion({map, state.at("villages")});
+                check(live.chunks.size() == frame.chunks.size() && live.bed.pixels == frame.bed.pixels &&
+                      live.bed.low == frame.bed.low && live.bed.span == frame.bed.span, "Water changed on refresh");
+                for (size_t i = 0; i < frame.chunks.size(); ++i) {
+                    const auto &a = live.chunks[i], &b = frame.chunks[i];
+                    check(a.cx == b.cx && a.cz == b.cz && a.heights == b.heights && a.colors == b.colors &&
+                          a.mask == b.mask && a.water == b.water && a.props.size() == b.props.size(),
+                          "Visual query differed from resident tile");
+                }
+            }
             check(frame.x == 0 && frame.z == 0 && game.snapshot == before,
                   "Pre-bootstrap snapshot changed or focus invented");
             const auto it = std::find_if(frame.chunks.begin(), frame.chunks.end(),

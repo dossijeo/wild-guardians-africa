@@ -2,5 +2,5 @@
 #include "world-frame.h"
 #include <json.hpp>
 
-// Appends player structures and plants to the existing village items.
+// Appends live items. A villageLayout also supplies all settlement units.
 void populatePlacedWorld(WorldFrame &frame, const nlohmann::json &placed);

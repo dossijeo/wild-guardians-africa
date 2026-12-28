@@ -115,9 +115,6 @@ void restoreSuppressed(const std::set<Key> &keys) {
     }
     require(spatial_restore_removed_props(int(keys.size())) == 1, "Could not restore prop suppressions");
 }
-struct Site {
-    double x, z, hx, hz, falloff;
-};
 const Json &centerGeometry() {
     static const Json geometry = Json::parse(worldCenterGeometry);
     return geometry;
@@ -139,7 +136,7 @@ std::vector<Point> centerFootprint(const Json &center, const Json &village, cons
     }
     return points;
 }
-std::vector<Site> reconstructSettlements(const Json &state) {
+std::vector<Site> reconstructSettlements(const Json &state,size_t limit) {
     std::vector<Site> result;
     const bool canyon = state.at("biome") == "gran-canon";
     const bool network = state.value("mangroveNetwork", false),
@@ -147,6 +144,8 @@ std::vector<Site> reconstructSettlements(const Json &state) {
                         (state.value("mangroveSettlementVersion", 0) == 1 ||
                          state.value("mangroveSettlementVersion", 0) == 2);
     for (const auto &village : state.at("villages")) {
+        if (!limit) break;
+        --limit;
         const double vx = finite(village.at("x"), "Invalid village x"),
                      vz = finite(village.at("z"), "Invalid village z");
         const auto &buildings = village.at("buildings");
@@ -165,7 +164,9 @@ std::vector<Site> reconstructSettlements(const Json &state) {
             footprints.push_back(std::move(points));
         }
         const bool planned = village.contains("center") && village.at("center").is_object();
-        const bool fixed = network && planned;
+        // Once there are several villages, reassigning a work center to a
+        // nearer entrance cannot stretch a foundation across the valley.
+        const bool fixed = (network && planned) || state.at("villages").size()>1;
         std::vector<const Json *> centers, all;
         for (const auto &c : state.at("structures"))
             if (c.value("kind", std::string()) == "center" &&

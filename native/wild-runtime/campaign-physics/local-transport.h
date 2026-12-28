@@ -24,6 +24,10 @@ template <class Session> class LocalTransport {
     std::exception_ptr failure_;
     std::thread thread_;
     FrameReader reader_;
+    using Landscape = std::shared_ptr<const WorldFrame>;
+    Landscape (*capture_)(const Session &) = nullptr;
+    // Keep the latest terrain attached across coalesced publications.
+    Landscape terrain_;
 
     void serve(std::filesystem::path root) noexcept {
         try {
@@ -37,6 +41,9 @@ template <class Session> class LocalTransport {
                 }
                 // A request already handed to the VM is never replayed on retirement.
                 const auto reply = engine.submit(command_);
+                if (capture_) {
+                    if (auto terrain = capture_(engine)) terrain_ = std::move(terrain);
+                }
                 reader_.reset();
                 if (!reader_.append(reply.data(), reply.size()) || !reader_.ready())
                     throw std::runtime_error("Invalid campaign output frame");
@@ -54,6 +61,7 @@ template <class Session> class LocalTransport {
   public:
     FrameSession frames;
     LocalTransport() = default;
+    explicit LocalTransport(Landscape (*capture)(const Session &)) : capture_(capture) {}
     LocalTransport(const LocalTransport &) = delete;
     LocalTransport &operator=(const LocalTransport &) = delete;
     ~LocalTransport() { close(); }
@@ -100,7 +108,7 @@ template <class Session> class LocalTransport {
         if (reply.contains("error"))
             return {};
         decodeFrame(reply);
-        return frames.publish();
+        return frames.publish(terrain_);
     }
     void close() noexcept {
         if (!running())
@@ -117,6 +125,7 @@ template <class Session> class LocalTransport {
         command_.clear();
         reader_.reset();
         frames = {};
+        terrain_.reset();
     }
 };
 } // namespace wild::campaign

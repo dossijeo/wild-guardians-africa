@@ -109,19 +109,24 @@ bool placeWorld(std::vector<WorldItem> &out, const nlohmann::json &state, bool i
         out.push_back({std::move(mesh), x, ground + .012f, z, scale, yaw, radius, scaleX});
         return true;
     };
-    if (includeVillages)
-        for (const auto &v : *villages) {
-            const auto *buildings = field(v, "buildings");
-            if (!buildings || !buildings->is_array())
-                return false;
-            for (const auto &unit : *buildings) {
-                std::string key;
-                double radius;
-                if (!text(unit, "key", key) || !optionalNumber(unit, "radius", 2, radius) ||
-                    !place(unit, "unit:" + key, std::clamp(float(radius), .1f, 12.f)))
-                    return false;
-            }
+    auto buildings = [&](const Json &rows) {
+        if (!rows.is_array()) return false;
+        for (const auto &unit : rows) {
+            std::string key;
+            double radius;
+            if (!text(unit,"key",key) || !optionalNumber(unit,"radius",2,radius) ||
+                !place(unit,"unit:"+key,std::clamp(float(radius),.1f,12.f))) return false;
         }
+        return true;
+    };
+    if (const auto *layout=field(state,"villageLayout")) {
+        if (layout->empty() || !buildings(*layout)) return false;
+    } else if (includeVillages) {
+        for (const auto &v : *villages) {
+            const auto *units=field(v,"buildings");
+            if (!units || !buildings(*units)) return false;
+        }
+    }
     for (const auto &s : *structures) {
         std::string kind, status;
         if (!text(s, "kind", kind) || !text(s, "status", status))

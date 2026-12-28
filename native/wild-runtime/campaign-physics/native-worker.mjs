@@ -18,7 +18,7 @@ function submit(m, command, terrain) {
     return m.HEAPU8.buffer.slice(ptr, ptr + length);
   }
   const frame = copy(0);
-  if (!terrain) return {frame};
+  if (!terrain && !spans[3]) return {frame};
   const ground = JSON.parse(decoder.decode(copy(1)));
   ground.tiles = new Float32Array(copy(2));
   ground.masks = new Uint8Array(copy(3));

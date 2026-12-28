@@ -1,6 +1,7 @@
 #include "water-bed.h"
 #include "world-frame.h"
 #include "world-terrain-state.h"
+#include "../../src/world/wild-engine/spatial-site.h"
 #include <json.hpp>
 #include <algorithm>
 #include <array>
@@ -22,7 +23,6 @@ float *spatial_water_triangles_ptr();
 int spatial_water_vertex_count();
 float spatial_water_shore_anywhere(float, float);
 float spatial_fluid_level_anywhere(float, float);
-float spatial_wetland_mask_resident(float, float);
 void *spatial_props_ptr();
 int spatial_prop_count();
 }
@@ -65,6 +65,17 @@ WorldChunk readTerrainChunk(int cx, int cz) {
     return out;
 }
 
+WorldChunk sampleTerrainChunk(int cx, int cz) {
+    WorldChunk chunk;
+    chunk.cx = cx;
+    chunk.cz = cz;
+    wild::spatial::visitVisualChunk(cx, cz, &chunk, [](void *p) {
+        auto &out = *static_cast<WorldChunk *>(p);
+        out = readTerrainChunk(out.cx, out.cz);
+    });
+    return chunk;
+}
+
 float WorldFrame::heightAt(float px, float pz) const {
     if (!std::isfinite(px) || !std::isfinite(pz))
         return std::numeric_limits<float>::quiet_NaN();
@@ -77,20 +88,25 @@ float WorldFrame::heightAt(float px, float pz) const {
 // The RG height and B shore encoding follows webgpu-water-bed.js.
 static void prepareWaterBed(WorldFrame &frame, int cx, int cz, int radius) {
     wild::BedPixels result;
-    auto sample = [&](float x, float z, float &height, float &shore) {
-        if (frame.biome == 2) {
-            const float mask = spatial_wetland_mask_resident(x, z);
-            require(std::isfinite(mask), "Missing wetland mask");
-            wild::wetlandBed(mask, height, shore);
-        } else {
-            height = frame.heightAt(x, z);
-            shore = spatial_water_shore_anywhere(x, z);
-        }
+    constexpr unsigned samples = 2 * side + 1;
+    std::vector<float> shoreTile(samples * samples);
+    auto sample = [&](const WorldChunk &chunk, unsigned i, unsigned j, float &height, float &shore) {
+        if (!i && !j) wild::spatial::sampleBedTile(chunk.cx, chunk.cz, shoreTile.data());
+        shore = shoreTile[j * samples + i];
+        if (frame.biome == 2)
+            wild::wetlandBed(shore, height, shore);
+        else
+            height = wild::tileHeight(chunk.heights, i * .5, j * .5);
     };
     const unsigned span = 2 * radius + 1;
     require(wild::prepareBed(result, frame.chunks, cx - radius, cz - radius, span, span, sample) &&
             result.width == result.height, "Missing water bed");
     frame.bed = {int(result.width), result.low, result.span, std::move(result.pixels)};
+}
+
+static WorldFrame readFrame(const wild::terrain::World &map, const Json &village, bool live);
+WorldFrame captureExpansion(const wild::terrain::Expansion &change) {
+    return readFrame(change.map, change.villages.front(), true);
 }
 
 WorldFrame generateWorld(const Campaign &game) {
@@ -99,14 +115,18 @@ WorldFrame generateWorld(const Campaign &game) {
     wild::terrain::World map(wild::terrain::World::Use::Frame);
     map.open(state);
     require(map.biome == game.biome, "Campaign biome differs from snapshot");
-    const auto &village = state.at("villages").front();
+    auto frame = readFrame(map, state.at("villages").front(), false);
+    frame.culture = game.culture;
+    return frame;
+}
+
+static WorldFrame readFrame(const wild::terrain::World &map, const Json &village, bool live) {
     const int cx = map.cx, cz = map.cz;
     WorldFrame frame;
     frame.seed = map.seed;
     frame.villageX=village.at("x").get<float>();
     frame.villageZ=village.at("z").get<float>();
-    frame.biome = game.biome;
-    frame.culture = game.culture;
+    frame.biome = map.biome;
     frame.x = float(map.x);
     frame.z = float(map.z);
     constexpr int radius = wild::terrain::World::radius;
@@ -114,8 +134,8 @@ WorldFrame generateWorld(const Campaign &game) {
     for (int dz = -radius; dz <= radius; dz++)
         for (int dx = -radius; dx <= radius; dx++) {
             const int ax = cx + dx, az = cz + dz;
-            map.select(ax,az);
-            frame.chunks.push_back(readTerrainChunk(ax, az));
+            if (!live) map.select(ax,az);
+            frame.chunks.push_back(live ? sampleTerrainChunk(ax, az) : readTerrainChunk(ax, az));
         }
     prepareWaterBed(frame, cx, cz, radius);
     if (frame.biome == 1 || frame.biome == 2 || frame.biome == 4) {

@@ -11,6 +11,21 @@ bool spatialDefenseBarrierMatches(int id,double x,double z,double hx,double hz,d
     return spatialGateProxyBarrierMatches(id,x,z,hx,hz,yaw,group[2]?1:0);
 }
 namespace wild::spatial {
+// Sample the tile that owns the water mesh, including its outer row.
+// The adjacent tile might not yet be resident, or might have a different
+// shortlist of ponds. Neither case should change the shore after restoring.
+void sampleBedTile(int cx,int cz,float *samples) {
+    const ScopedTerrainSample local(double(cx)*side,double(cz)*side);
+    for (int j=0;j<=2*side;++j) for (int i=0;i<=2*side;++i) {
+        const double x=(cx-.5)*side+i*.5,z=(cz-.5)*side+j*.5;
+        *samples++=float(worldBiome==4 ? wetlandMask(x,z) : waterShore(x,z,ponds));
+    }
+}
+void visitVisualChunk(int cx,int cz,void *context,void (*read)(void *)) {
+    ScopedVisualQueryChunk restore;
+    prepareSelectedChunk(cx,cz,true);
+    read(context);
+}
 bool installBarriers(int count,int passages) {
     if (count<=0 || passages<0 || passages>count/3 || barrierBatch.size()<size_t(count)*6) return false;
     for (int i=0;i<count;++i)
@@ -169,28 +184,79 @@ bool Plot::plantable() {
     return diskAvailable(float(at[0]),float(at[1]),.4)==1 && collectProps(.4);
 }
 
-// Only the overlay sees this purchase until both directions are proven.
-double Plot::route(Point entry,Point service) const {
-    const double unavailable=std::numeric_limits<double>::infinity();
-    auto *shape=spatial_overlay_polygon_ptr(1);
-    auto *props=spatial_overlay_prop_ptr(int(remove.size()));
-    if (!shape || (!props && !remove.empty()) || hull.size()<3 || hull.size()>64) return unavailable;
-    *shape++=float(hull.size());
-    *shape++=0;
-    for (auto p : hull) { *shape++=float(p[0]); *shape++=float(p[1]); }
-    for (auto &p : remove) { *props++=p.group; *props++=p.gx; *props++=p.gz; }
-    const int n=int(remove.size());
-    if (spatial_overlay_local_clear(float(entry[0]),float(entry[1]),float(entry[0]),float(entry[1]),0,0,n,1)!=1)
-        return unavailable;
+bool Foundation::overlay() const {
+    if (polygons.empty() || polygons.size()>32 || removed.size()>128) return false;
+    auto *shape=spatial_overlay_polygon_ptr(int(polygons.size()));
+    auto *props=spatial_overlay_prop_ptr(int(removed.size()));
+    if (!shape || (!props && !removed.empty())) return false;
+    for (const auto &polygon:polygons) {
+        if (polygon.size()<3 || polygon.size()>maxPolygonVertices) return false;
+        auto *dst=shape;
+        *dst++=float(polygon.size());
+        *dst++=0;
+        for (auto p:polygon) { *dst++=float(p[0]); *dst++=float(p[1]); }
+        shape+=overlayPolygonStride;
+    }
+    for (auto p:removed) { *props++=p.group; *props++=p.gx; *props++=p.gz; }
+    return true;
+}
+
+bool Foundation::clear(Point at) const {
+    return spatial_overlay_local_clear(float(at[0]),float(at[1]),float(at[0]),float(at[1]),
+                                       0,0,int(removed.size()),int(polygons.size()))==1;
+}
+
+double Foundation::route(Point from,Point to) const {
+    constexpr double unavailable=std::numeric_limits<double>::infinity();
     auto reach=[&](Point a,Point b) {
         auto *target=spatial_overlay_reach_input_ptr(1);
         if (!target) return unavailable;
         target[0]=float(b[0]); target[1]=float(b[1]);
-        if (spatial_overlay_reach_batch(float(a[0]),float(a[1]),1,0,0,n,0,0,48,1,1)<0 ||
-            spatial_overlay_reach_result_ptr()[0]!=1) return unavailable;
+        if (spatial_overlay_reach_batch(float(a[0]),float(a[1]),1,0,0,int(removed.size()),0,0,48,
+                                        int(polygons.size()),1)<0 || spatial_overlay_reach_result_ptr()[0]!=1)
+            return unavailable;
         return double(spatial_overlay_reach_cost_ptr()[0]);
     };
-    return std::isfinite(reach(entry,service)) ? reach(service,entry) : unavailable;
+    return std::isfinite(reach(from,to)) ? reach(to,from) : unavailable;
+}
+
+bool Foundation::reachesAll(Point from,const std::vector<Point> &destinations) const {
+    // Share each flood across the whole field. Check the return journey too,
+    // since gates and portals may only be passable in one direction.
+    for (size_t first=0;first<destinations.size();first+=256) {
+        const int count=int(std::min<size_t>(256,destinations.size()-first));
+        auto *dst=spatial_overlay_reach_input_ptr(count);
+        if (!dst) return false;
+        for (int i=0;i<count;++i) {
+            const auto &p=destinations[first+i];
+            *dst++=float(p[0]); *dst++=float(p[1]);
+        }
+        for (int reverse:{0,1})
+            if (spatial_overlay_reach_batch(float(from[0]),float(from[1]),count,0,0,int(removed.size()),
+                                            0,reverse,48,int(polygons.size()),0)!=count) return false;
+    }
+    return true;
+}
+
+bool Foundation::apply(bool inspectOnly) const {
+    if (pads.empty() || pads.size()>256 || polygons.empty() || polygons.size()>32 || removed.size()>128) return false;
+    SpatialWorldProposalInput request;
+    request.mode=int(pads.size());
+    for (auto &p:pads) request.floats.insert(request.floats.end(),p.begin(),p.end());
+    request.integers.push_back(int(polygons.size()));
+    for (auto &poly:polygons) {
+        if (poly.size()<3 || poly.size()>maxPolygonVertices) return false;
+        request.integers.push_back(int(poly.size()));
+        for (auto p:poly) request.floats.insert(request.floats.end(),{float(p[0]),float(p[1])});
+    }
+    for (auto p:removed) request.integers.insert(request.integers.end(),{p.group,p.gx,p.gz});
+    return applyVillageFoundation(request,true,inspectOnly);
+}
+
+double Plot::route(Point entry,Point service) const {
+    spatial::Foundation proposal{{},{hull},remove};
+    if (!proposal.overlay() || !proposal.clear(entry)) return std::numeric_limits<double>::infinity();
+    return proposal.route(entry,service);
 }
 
 // Bind a campaign structure to the current world's physical rectangle.

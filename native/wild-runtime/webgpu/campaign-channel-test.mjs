@@ -121,3 +121,21 @@ test('reject repeated terrain and incorrect frame length', async () => {
   w.reply({id: 1, frame: f});
   await assert.rejects(p, /WGP1/)
 });
+
+test('only a confirmed village purchase can replace the terrain', async () => {
+  for (const [action,valid,withTerrain,accepted] of [
+    ['previewVillage',true,true,false], ['foundVillage',false,true,false],
+    ['foundVillage',true,false,false], ['foundVillage',true,true,true],
+    ['foundVillage',false,false,true]
+  ]) {
+    const w=new Fake(), c=campaignChannel({worker:w});
+    const start=c.send({action:'start'});
+    w.reply({id:1, frame:frame(), ground});
+    await start;
+    const pending=c.send({action});
+    w.reply({id:2, frame:frame({expansion:{valid}}), ground:withTerrain?ground:undefined});
+    if (accepted) assert.equal((await pending).ground, withTerrain?ground:undefined);
+    else await assert.rejects(pending,/terrain/);
+    c.terminate();
+  }
+});

@@ -66,6 +66,21 @@ int main() {
         check(direct.items[7].mesh == "crop:mijo:1" && nearValue(direct.items[7].scale, .2f) &&
                   direct.items[8].mesh == "crop:mijo:5" && nearValue(direct.items[8].scale, 1.f),
               "plant stages");
+        J expanded=placed;
+        expanded["villageLayout"]=J::array();
+        for (const auto &v:villages)
+            for (const auto &b:v.at("buildings")) expanded.at("villageLayout").push_back(b);
+        WorldFrame live;
+        populatePlacedWorld(live,expanded);
+        check(live.items.size()==baseline.items.size(),"expanded placement length");
+        for (size_t i=0;i<live.items.size();++i)
+            check(same(live.items[i],baseline.items[i]),"expanded and reloaded units differ");
+        Campaign loading;
+        expanded["villages"]=villages;
+        loading.snapshot=expanded.dump();
+        WorldFrame combined;
+        populateWorld(combined,loading);
+        check(combined.items.size()==baseline.items.size(),"expanded village drawn twice");
         J bad = placed;
         bad["structures"][0]["x"] = nullptr;
         bool rejected = false;

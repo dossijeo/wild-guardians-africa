@@ -15,14 +15,15 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
   let day, time, money, width, height, english, cancelReveal;
   let fx = -.47, fy = .20, fz = -.86;
   let loading = false, skyReady = false, terrainRequested = false, terrainIndex = -1, propsRequested = false;
-  const placement = placementStream(module, refresh);
+  let replacing = false, placement = placementStream(module, refresh);
   const actors = actorStream(module, refresh);
   const guide = guideAudio(module,refresh);
   function refresh() {
-    if (!closed && width && !pending) pending = requestAnimationFrame(paint);
+    if (!closed && !replacing && width && !pending) pending = requestAnimationFrame(paint);
   }
   function paint() {
     pending = 0;
+    if (replacing) return;
     placement.present();
     actors.present();
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
@@ -35,7 +36,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     // Freeze the world in this input turn before issuing the save command.
     // The WebGPU pass calls back between the scene and HUD submissions.
     capture(canvas) {
-      if (closed || !width || !height || !module._wildCapture) return;
+      if (closed || replacing || !width || !height || !module._wildCapture) return;
       let photo;
       module.wildPhoto = (x, y, w, h, tw, th) => {
         photo = new Promise(resolve => {
@@ -75,6 +76,24 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       }
       if (!module._wildSky()) throw Error('Sky initialization failed');
       skyReady = true;
+      refresh();
+      return true;
+    },
+    async replaceLandscape(ground, view) {
+      if (closed || replacing || terrainIndex !== ground.biome || !propsRequested)
+        throw Error('Invalid settlement refresh');
+      // Don't draw a mixture of two landscapes. An outstanding placement page
+      // must finish before reusing its staging buffer for the new surface.
+      replacing = true;
+      await placement.settle();
+      if (closed) return false;
+      placement.close();
+      placement = placementStream(module, refresh);
+      terrainRequested = propsRequested = false;
+      if (!await this.loadTerrain(ground) || !await this.loadProps(ground) ||
+          !await this.loadPlacement(ground, view)) return false;
+      this.lightScene();
+      replacing = false;
       refresh();
       return true;
     },
@@ -137,7 +156,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         offset += image.length;
       }
       module.HEAPU8.set(new Uint8Array(waterData.buffer, waterData.byteOffset, waterData.byteLength), offset);
-      if (!module._wildTerrain(biome, x, z, seed, waterData.length, pairs))
+      const install = replacing ? module._wildRefreshTerrain : module._wildTerrain;
+      if (!install(biome, x, z, seed, waterData.length, pairs))
         throw Error('Terrain initialization failed');
       terrainIndex = biome;
       refresh();
@@ -189,7 +209,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
         frame = requestAnimationFrame(draw);
       });
     },
-    settlePlacement: placement.settle,
+    settlePlacement: () => placement.settle(),
     startActors: actors.start,
     enableGuide: guide.enable,
     acceptMusic: guide.acceptMusic,
@@ -326,7 +346,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
           !Number.isInteger(h) || h < 64 || h > 8192)
         throw Error('Invalid HUD view');
       // Keep only the latest state. Never queue command buffers or retain pose payloads here.
-      placement.publish(state.placed);
+      if (!replacing) placement.publish(state.placed);
       actors.publish(state, binary, en);
       guide.publish(state, !!en);
       day = state.day;

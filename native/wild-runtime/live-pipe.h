@@ -13,6 +13,7 @@
 #include "campaign-physics/local-transport.h"
 #ifdef WILD_CPP_HOST
 #include "campaign/native-session.h"
+#include "world-frame.h"
 using CampaignHost = wild::campaign::NativeSession;
 #else
 #include "campaign-physics/shell/v8-session.h"
@@ -21,6 +22,13 @@ using CampaignHost = wild::campaign::V8Session;
 class LivePipe : public wild::campaign::LocalTransport<CampaignHost> {
     Uint64 openNs = 0;
   public:
+#ifdef WILD_CPP_HOST
+    LivePipe() : LocalTransport([](const CampaignHost &session) -> std::shared_ptr<const WorldFrame> {
+        if (const auto *change = session.expansion())
+            return std::make_shared<WorldFrame>(captureExpansion(*change));
+        return {};
+    }) {}
+#endif
     static constexpr bool useCampaignFrames() noexcept { return true; }
     bool framed() const noexcept { return running(); }
     Uint64 openNanoseconds() const { return openNs; }

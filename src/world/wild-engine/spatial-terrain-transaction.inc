@@ -53,7 +53,7 @@ bool terrainProposalClear(double x,double z,double nx,double nz,double radius,in
   return true;
 }
 bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<Settlement>& changedSites,
-    VillageTerrainAdditions* village=nullptr){
+    VillageTerrainAdditions* village=nullptr,bool retainRoutes=false,bool inspectOnly=false){
   if(worldBiome!=1&&!village){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   for(const auto& site:proposed)if(std::abs(site.x)+site.hx+64>=2147482000.0||std::abs(site.z)+site.hz+64>=2147482000.0){
     spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
@@ -150,8 +150,9 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   std::vector<Prop> ordered;for(const auto& [key,p]:newSolids)ordered.push_back(p);std::sort(ordered.begin(),ordered.end(),propKeyLess);
   for(const auto& p:ordered){const auto shape=propMutation(p);plan.solids.push_back(shape);plan.bounds.push_back(shape);}
   }
-  const auto ticket=spatialIntentTerrainBefore(plan.bounds.data(),int(plan.bounds.size()),terrainProposalClear,&plan,cached?0:int(affected.size()));
+  const auto ticket=spatialIntentTerrainBefore(plan.bounds.data(),int(plan.bounds.size()),terrainProposalClear,&plan,cached?0:int(affected.size()),true,retainRoutes||inspectOnly);
   if(!ticket.allowed)return false;
+  if(inspectOnly)return true;
   if(ticket.preview){
     if(worldResourcePreviewCapture){
       {ScopedTerrainRecipeView scratch(proposed,plan);

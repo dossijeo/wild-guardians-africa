@@ -1,5 +1,5 @@
 SpatialStaticTicket terrainMutationBefore(IntentState& s,const SpatialStaticMutation* bounds,int count,
-    SpatialTerrainProbe probe,void* context,int recipes,bool known){
+    SpatialTerrainProbe probe,void* context,int recipes,bool known,bool retainRoutes){
   SpatialStaticTicket ticket;ticket.preview=s.worldMutationPreview;if(!gateStaticMutationStart(s,ticket))return ticket;
   if(s.gateStaticProofs&&!known){s.gateStaticRejected++;ticket.allowed=false;return ticket;}
   if(!gateStaticRegionPreflight(s,bounds,count,7)){ticket.allowed=false;return ticket;}
@@ -39,6 +39,8 @@ SpatialStaticTicket terrainMutationBefore(IntentState& s,const SpatialStaticMuta
       x=nx;z=nz;
     }
   }
+  // A placement may be rejected but must never orphan live movement orders.
+  if(retainRoutes&&!affected.empty()){ticket.allowed=false;return ticket;}
   if(ticket.preview){if(!affected.empty())s.worldPreviewRetainsRoutes=false;s.worldPreviewStoppedRoutes.insert(affected.begin(),affected.end());}
   else retireMutationRoutes(s,affected,s.terrainRevocations);return ticket;
 }

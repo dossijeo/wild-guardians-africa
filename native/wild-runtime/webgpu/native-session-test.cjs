@@ -8,6 +8,96 @@ module.exports = async function verifyNative(page, dir) {
   if (process.env.WILD_HUD_PNG)
     await page.exposeFunction('captureNativeFarm', () =>
       page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG}).then(() => true));
+  const expansion = process.env.WILD_EXPANSION_SAVES;
+  if (expansion) {
+    const load = suffix => fs.readFileSync(path.join(expansion, 'expansion-'+suffix+'.json'), 'utf8');
+    const result = await page.evaluate(async ({initial, expected}) => {
+      const {campaignChannel} = await import('./campaign-channel.mjs');
+      const reference = JSON.parse(expected);
+      let snapshot = initial, hot;
+      const fields = ['tiles','masks','waterData','props'];
+      function difference(a,b,key) {
+        const x=a[key],y=b[key];
+        if (x.length!==y.length) return 'length '+x.length+' vs '+y.length;
+        const i=x.findIndex((v,i)=>v!==y[i]);
+        return i<0 ? '' : i+' ('+x[i]+' vs '+y[i]+')';
+      }
+      for (let i=1;i<=reference.villages.length;i++) {
+        const channel=campaignChannel();
+        try {
+          const {state,ground}=await channel.send({action:'start',snapshot});
+          if (state.note || ground.villages.length!==i) throw Error('Invalid settlement on load');
+          if (hot) {
+            for (const key of fields) {
+              const diff = difference(hot,ground,key);
+              if (diff) throw Error('Terrain mismatch at '+i+' '+key+' '+diff);
+            }
+          }
+          if (i===reference.villages.length) {
+            if (state.money!==Number(reference.ledger.balance.n) ||
+                state.placed.villageLayout.length!==ground.villages.flatMap(v=>v.buildings).length)
+              throw Error('Incorrect final settlement or balance');
+            return {buildings:state.placed.villageLayout.length, money:state.money};
+          }
+          const {culture,x,z}=reference.villages[i];
+          const ask=async action=>(await channel.send({action,culture,x,z})).state;
+          const quote=await ask('previewVillage');
+          const bought=await channel.send({action:'foundVillage',culture,x,z});
+          const purchase=bought.state;
+          hot=bought.ground;
+          if (!hot || hot.villages.length!==i+1 || !difference(hot,ground,'tiles') ||
+              !difference(hot,ground,'props')) throw Error('Missing live terrain change');
+          if (!quote.expansion.valid || quote.money!==state.money || !purchase.expansion.valid ||
+              purchase.money!==state.money-quote.expansion.cost ||
+              purchase.placed.villageLayout.length!==reference.villages.slice(0,i+1).flatMap(v=>v.buildings).length)
+            throw Error('Invalid expansion transaction '+i);
+          const again=await ask('foundVillage');
+          if (again.note!=='rejected' || again.money!==purchase.money)
+            throw Error('Repeated settlement debit');
+          snapshot=(await channel.send({action:'save'})).state.save;
+        } finally {await channel.send({action:'close'});}
+      }
+    }, {initial:load('start'),expected:load('end')});
+    console.log('Native expansion',result);
+    for (const stage of ['live','reload']) {
+      const shown=await page.evaluate(async ({start,expected,stage})=>{
+        const villages=JSON.parse(expected).villages, hud=window.presentation.hud;
+        let failure;
+        const session=window.openCampaign({snapshot:stage==='live'?start:expected,tutorial:false,
+          width:1280,height:720,back(){throw Error('Closed');},onError:e=>{failure=e;}});
+        await session.ready;
+        window.expansionSession=session;
+        const player=session.playback;
+        if(!player.control(11)) throw Error('Could not pause');
+        const ready=async()=>{
+          await hud.settlePlacement();
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(failure) throw failure;
+        };
+        await ready();
+        if(stage==='live') for(const {culture,x,z} of villages.slice(1)) {
+          const order={culture,x,z};
+          const before=hud.placementStats().count;
+          const quote=await player.issue({...order,action:'previewVillage'});
+          if(failure) throw failure;
+          if(!quote?.expansion.valid || hud.placementStats().count!==before) throw Error('Preview changed the scene');
+          const sale=await player.issue({...order,action:'foundVillage'});
+          if(failure) throw failure;
+          await ready();
+          if(!sale?.expansion.valid || hud.placementStats().count!==before+10) throw Error('Missing buildings');
+        }
+        if(!hud.camera(5,125,12)) throw Error('Missing site focus');
+        await ready();
+        return hud.placementStats();
+      },{start:load('start'),expected:load('end'),stage});
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-'+stage+'.png')});
+      console.log('Expansion scene',stage,shown);
+      await page.evaluate(async()=>{window.expansionSession.close();await window.presentation.finish();});
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
+    }
+  }
   const stats = await page.evaluate(async ({farm, attack, strike, harvest}) => {
     const {campaignChannel} = await import('./campaign-channel.mjs');
     const {campaignStore} = await import('./campaign-store.mjs');

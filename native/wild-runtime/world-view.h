@@ -116,6 +116,7 @@ class WorldView {
     WorldReveal reveal;
     float elapsed = 0;
     bool itemsChanged = false;
+    uint64_t landscapeRevision = 0;
     wild::render::GuideTravel travel;
     std::vector<WorldEffect> overlay;
 
@@ -242,6 +243,7 @@ class WorldView {
         if (SDL_getenv("WG_FRAME_TRACE"))
             SDL_Log("WG_WORLD_READY polls=%u max_poll_ms=%.3f elapsed_ms=%.3f", uploadPolls,
                     double(maxPump) / 1e6, double(SDL_GetTicksNS() - uploadStarted) / 1e6);
+        landscapeRevision = pendingFrame->landscapeRevision;
         const auto &ready = *pendingFrame;
         SDL_Log("world biome=%d chunks=%zu items=%zu focus=(%.2f,%.2f,%.2f) night=%.2f", ready.biome,
                 ready.chunks.size(), ready.items.size(), ready.x, ready.y, ready.z, ready.night);
@@ -470,6 +472,11 @@ class WorldView {
         if (photos && !photos->firstSite.empty() && !reveal.moving()) photograph(true);
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
+        if (frame->landscapeRevision != landscapeRevision) {
+            if (!renderer.load(*frame)) throw std::runtime_error(renderer.error);
+            landscapeRevision = frame->landscapeRevision;
+            itemsChanged = false;
+        }
 #if defined(WILD_NATIVE_ANIMALS) && (defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES))
         if (animalDraw) {
             for (auto &exit : live.takeCampaignExits())

@@ -334,6 +334,21 @@ struct Screen {
                                 bed.height, vertices.data(), vertices.size());
         return waterReady;
     }
+    void resetLandscape() {
+        objects.release();
+        water.release();
+        terrain.resetLandscape();
+        terrainReady = placementReady = staged = shadowsReady = waterReady = propsReady = false;
+        nextProp = 0;
+        low = span = 0;
+        tiles.clear();
+        resident.clear();
+        villages.clear();
+        current = {};
+        incoming = {};
+        propRows = {};
+        cameraDirty = true;
+    }
     bool loadGround(unsigned index, float x, float z, unsigned seed, unsigned pairs, uint8_t *src,
                     size_t size, unsigned words) {
         if (!skyReady || terrainReady || size < 24) return false;
@@ -649,6 +664,16 @@ EMSCRIPTEN_KEEPALIVE int wildSlotDraw(unsigned width, unsigned height) {
     menu.draw(ui, 0);
     return screen->submit(width, height, ui.vertices.data(), ui.vertices.size(), &scene, nullptr,
                           bool(screen->selector));
+}
+EMSCRIPTEN_KEEPALIVE int wildRefreshTerrain(unsigned index, float x, float z, unsigned seed, unsigned words, unsigned pairs) {
+    if (!screen || !screen->placementReady || screen->staged || !upload ||
+        index != screen->biome || seed != screen->waterSeed || words > 4 * 1024 * 1024)
+        return 0;
+    const unsigned extra = words ? waterMaps + words * sizeof(float) : 0;
+    if (bytes <= extra) return 0;
+    auto data = std::move(upload);
+    screen->resetLandscape();
+    return screen->loadGround(index, x, z, seed, pairs, data.get(), bytes - extra, words);
 }
 EMSCRIPTEN_KEEPALIVE int wildTerrain(unsigned index, float x, float z, unsigned seed, unsigned words, unsigned pairs) {
     if (!screen || !upload)

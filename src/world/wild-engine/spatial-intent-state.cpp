@@ -3735,8 +3735,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_qa_attack_gate_segment(double target,dou
 bool spatialIntentPropsProtected(){const auto& s=state();return s.worldMutationPreview||s.bodyDomainActive||!s.reservedBodies.empty()||s.gateStaticProofs;}
 bool spatialIntentTerrainProtected(){return spatialIntentPropsProtected();}
 SpatialStaticTicket spatialIntentTerrainBefore(const SpatialStaticMutation* boxes,int count,
-    SpatialTerrainProbe probe,void* context,int recipes,bool known){
-  return terrainMutationBefore(state(),boxes,count,probe,context,recipes,known);
+    SpatialTerrainProbe probe,void* context,int recipes,bool known,bool retainRoutes){
+  return terrainMutationBefore(state(),boxes,count,probe,context,recipes,known,retainRoutes);
 }
 void spatialIntentTerrainCommitted(const SpatialStaticTicket& ticket,bool overlaysChanged){terrainMutationCommitted(state(),ticket,overlaysChanged);}
 SpatialStaticTicket spatialIntentPropsBefore(const SpatialStaticMutation* shapes,int count,int recipes,bool known){

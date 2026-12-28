@@ -9,8 +9,7 @@
 #include <stdexcept>
 #include <vector>
 
-extern "C" float spatial_water_shore_anywhere(float, float);
-extern "C" float spatial_wetland_mask_resident(float, float);
+#include "../../../src/world/wild-engine/spatial-site.h"
 
 namespace {
 using namespace wild::campaign;
@@ -31,14 +30,17 @@ struct Ground {
     void read(const nlohmann::json &state) {
         World map(World::Use::Frame);
         map.open(state);
+        read(map,state.at("villages"),false);
+    }
+    void read(const World &map,const nlohmann::json &villages,bool live) {
         nlohmann::json meta{{"seed",map.seed},{"biome",map.biome},{"x",map.x},{"z",map.z}};
-        meta["villages"]=state.at("villages");
+        meta["villages"]=villages;
         metadata=meta.dump();
         int id=0;
         constexpr int r=World::radius;
         for (int z=map.cz-r;z<=map.cz+r;++z) for (int x=map.cx-r;x<=map.cx+r;++x,++id) {
-            map.select(x,z);
-            const auto part=readTerrainChunk(x,z);
+            if (!live) map.select(x,z);
+            const auto part=live ? sampleTerrainChunk(x,z) : readTerrainChunk(x,z);
             tiles.insert(tiles.end(),{float(x),float(z)});
             tiles.insert(tiles.end(),part.heights.begin(),part.heights.end());
             tiles.insert(tiles.end(),part.colors.begin(),part.colors.end());
@@ -52,9 +54,9 @@ struct Ground {
                 throw std::length_error("Water staging limit");
             water.insert(water.end(),{float(id),float(part.water.size())});
             water.insert(water.end(),part.water.begin(),part.water.end());
-            const auto sample=map.biome==2 ? spatial_wetland_mask_resident : spatial_water_shore_anywhere;
-            for (int j=0;j<samples;++j) for (int i=0;i<samples;++i)
-                water.push_back(sample((x-.5f)*World::side+i*.5f,(z-.5f)*World::side+j*.5f));
+            const auto first=water.size();
+            water.resize(first+samples*samples);
+            wild::spatial::sampleBedTile(x,z,water.data()+first);
         }
     }
 };
@@ -99,6 +101,8 @@ EMSCRIPTEN_KEEPALIVE const Span *campaign_submit(int terrain) {
             session=std::make_unique<NativeSession>("engine",".");
         } else if (terrain) throw std::invalid_argument("Unexpected terrain request");
         reply=session->submit(command);
+        if (const auto *change=session->expansion())
+            ground.read(change->map,change->villages,true);
         spans={span(reply),span(ground.metadata),span(ground.tiles),span(ground.masks),span(ground.water),span(ground.props)};
         return spans.data();
     } catch (const std::exception &e) {

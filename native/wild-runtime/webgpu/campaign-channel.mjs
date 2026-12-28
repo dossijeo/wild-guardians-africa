@@ -37,7 +37,7 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
         if (data.closed) throw Error('Unexpected close');
         if (p.terrain) {
           if (!data.ground?.tiles?.length) throw Error(data.terrainError || 'Missing initial terrain');
-        } else if (data.ground != null)
+        } else if (!p.expansion && data.ground != null)
           throw Error('Unexpected terrain');
         const frame = data.frame;
         if (!(frame instanceof ArrayBuffer) || frame.byteLength < 12) throw Error('Invalid WGP1 frame');
@@ -49,10 +49,12 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
         const state = JSON.parse(decoder.decode(new Uint8Array(frame, 12, jsonSize)));
         if (!state || typeof state !== 'object' || Array.isArray(state)) throw Error('Invalid WGP1 state');
         if (state.error) throw Error(String(state.error));
+        if (p.expansion && (!!state.expansion?.valid !== !!data.ground?.tiles?.length))
+          throw Error('Inconsistent settlement terrain');
         result = {
           state,
           binary: new Uint8Array(frame, 12 + jsonSize, binarySize),
-          ground: p.terrain ? data.ground : undefined
+          ground: data.ground ?? undefined
         };
       }
       pending = null;
@@ -78,7 +80,7 @@ export function campaignChannel({initialTerrain = true, worker, timeoutMs = 3000
       const id = ++count;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => stop(Error('Campaign command timeout')), timeoutMs);
-        pending = {id, close, terrain, resolve, reject, timer};
+        pending = {id, close, terrain, expansion:command.action === 'foundVillage', resolve, reject, timer};
         try {
           worker.postMessage({id, command, initialTerrain: terrain});
         } catch (e) {

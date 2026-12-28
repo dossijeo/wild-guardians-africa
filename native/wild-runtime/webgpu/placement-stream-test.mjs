@@ -37,6 +37,22 @@ function harness(request) {
 }
 const page = () => new Response(new Uint8Array(32));
 
+test('postgame buildings refresh independently of crops and centers', async () => {
+  const h = harness(page);
+  await h.stream.load({villages: []}, view(1));
+  const expanded = {...view(1), villageLayout: [{key: 'house', x: 25, z: 70}]};
+  h.stream.publish(expanded);
+  await h.stream.settle();
+  assert.deepEqual(h.staged[1].villageLayout, expanded.villageLayout);
+  h.stream.publish(structuredClone(expanded));
+  await h.stream.settle();
+  assert.equal(h.staged.length, 2);
+  h.stream.publish({...view(1), villageLayout: [...expanded.villageLayout, {key: 'hut', x: 18, z: 60}]});
+  await h.stream.settle();
+  assert.equal(h.staged[2].villageLayout.length, 2);
+  h.stream.close();
+});
+
 test('coalesce views while loading and commit only complete placements', async () => {
   let finish;
   const h = harness(

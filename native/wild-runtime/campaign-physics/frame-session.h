@@ -113,12 +113,13 @@ class FrameSession {
         ++sequence_;
         elapsed_ = at;
     }
-    std::shared_ptr<const FrameBody> publish() {
+    std::shared_ptr<const FrameBody> publish(std::shared_ptr<const WorldFrame> terrain = {}) {
         if (published_)
             return published_;
-        if (poses_.empty() && history_.empty())
+        if (!terrain && poses_.empty() && history_.empty())
             return {};
         auto body = std::make_shared<FrameBody>();
+        body->terrain = std::move(terrain);
         body->exits = history_;          // pointer copies only; ExitView identity is stable
         body->poses = std::move(poses_); // float vectors are never copied
         published_ = std::move(body);

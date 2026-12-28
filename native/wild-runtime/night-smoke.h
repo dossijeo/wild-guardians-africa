@@ -8,6 +8,114 @@ struct NightSmoke {
     bool playSent = false;
 #ifdef WILD_CPP_HOST
     bool requestedSave = false, reopened = false;
+    bool expansion = false;
+    unsigned stage = 0;
+    std::vector<WorldChunk> reference;
+    std::vector<WorldItem> units;
+    WorldFrame::WaterBed bed;
+    // The postgame fixture has two validated sites. Submit regular owner
+    // commands, then compare the running landscape with a real slot reload.
+    Result settlement(WorldView &view, Uint64 now) {
+        auto &frame = *view.frame;
+        auto &game = view.card.game;
+        auto &controls = view.controls;
+        if (game.day != 101 || !view.live.testing || view.renderer.assetWarning()) return Result::failed;
+        std::vector<WorldItem> buildings;
+        for (auto &item : frame.items) if (item.mesh.rfind("unit:",0)==0) buildings.push_back(item);
+        auto focused = [&](float x,float z) {
+            controls.focusCenter(x,z,false);
+            lastProgressNs = now;
+            frames = 0;
+        };
+        auto capture = [&](const char *name) {
+            if (const char *dir = SDL_getenv("WG_EXPANSION_IMAGES")) {
+                SlotPhoto shot;
+                if (!view.renderer.photograph(shot)) throw std::runtime_error("Missing scene photo");
+                shot.confirm(std::filesystem::u8path(dir)/name);
+                shot.finish();
+            }
+        };
+        if (reopened) {
+            if (stage == 5) { focused(125,12); ++stage; return Result::pending; }
+            if (now-lastProgressNs < 1500000000ULL) return Result::pending;
+            if (bed.pixels!=frame.bed.pixels || bed.size!=frame.bed.size || bed.low!=frame.bed.low ||
+                bed.span!=frame.bed.span) return Result::failed;
+            if (game.money != 70695 || reference.size()!=frame.chunks.size() || buildings.size()!=units.size())
+                return Result::failed;
+            for (size_t i=0;i<reference.size();++i) {
+                const auto &a=reference[i], &b=frame.chunks[i];
+                if (a.cx!=b.cx || a.cz!=b.cz || a.heights!=b.heights || a.colors!=b.colors ||
+                    a.mask!=b.mask || a.water!=b.water || a.props.size()!=b.props.size()) {
+                    std::fprintf(stderr,"Changed tile %d %d heights=%d colors=%d mask=%d water=%d props=%zu/%zu\n",
+                        a.cx,a.cz,a.heights!=b.heights,a.colors!=b.colors,a.mask!=b.mask,a.water!=b.water,
+                        a.props.size(),b.props.size());
+                    return Result::failed;
+                }
+                for (size_t j=0;j<a.props.size();++j) {
+                    const auto &p=a.props[j], &q=b.props[j];
+                    if (p.slot!=q.slot || p.x!=q.x || p.y!=q.y || p.z!=q.z || p.scale!=q.scale ||
+                        p.radius!=q.radius || p.yaw!=q.yaw) return Result::failed;
+                }
+            }
+            for (size_t i=0;i<units.size();++i) {
+                const auto &a=units[i], &b=buildings[i];
+                if (a.mesh!=b.mesh || a.x!=b.x || a.y!=b.y || a.z!=b.z || a.yaw!=b.yaw)
+                    return Result::failed;
+            }
+            capture("reload.png");
+            std::printf("EXPANSION_OK chunks=%zu buildings=%zu money=%d\n",reference.size(),units.size(),game.money);
+            return Result::passed;
+        }
+        if (stage==0) {
+            reference=frame.chunks;
+            focused(53,-32);
+            ++stage;
+            return Result::pending;
+        }
+        if (now-lastProgressNs<1500000000ULL) return Result::pending;
+        if (stage==1 || stage==3) {
+            const bool first=stage==1;
+            capture(first?"before.png":"second-site.png");
+            auto culture=nlohmann::json::parse(game.snapshot).at("culture");
+            view.live.testing->queue({{"action","foundVillage"},{"x",first?53:125},{"z",first?-32:12},{"culture",culture}});
+            controls.live.busy=true;
+            lastProgressNs=now;
+            ++stage;
+            return Result::pending;
+        }
+        if (stage==2 || stage==4) {
+            const unsigned ordinal=stage/2;
+            size_t relief=0, cover=0;
+            for (size_t i=0;i<reference.size();++i) {
+                const auto &a=reference[i], &b=frame.chunks.at(i);
+                relief+=a.heights!=b.heights;
+                cover+=a.props.size()!=b.props.size();
+            }
+            std::printf("EXPANSION revision=%llu units=%zu money=%d relief=%zu vegetation=%zu\n",
+                static_cast<unsigned long long>(frame.landscapeRevision),buildings.size(),game.money,relief,cover);
+            if (frame.landscapeRevision!=ordinal || buildings.size()!=10*(ordinal+1) || !relief || !cover ||
+                game.money!=(ordinal==1?150695:70695)) return Result::failed;
+            reference=frame.chunks;
+            units=buildings;
+            bed=frame.bed;
+            capture(ordinal==1?"first.png":"live.png");
+            ++stage;
+            if (ordinal==1) focused(125,12);
+            else {
+                SDL_Event save{};
+                save.type=SDL_EVENT_KEY_DOWN;
+                save.key.down=true;
+                save.key.key=SDLK_S;
+                view.event(save,1280,720);
+            }
+            return Result::pending;
+        }
+        if (!controls.live.saveConfirmation) return Result::failed;
+        reopened=true;
+        playSent=false;
+        lastProgressNs=0;
+        return Result::reload;
+    }
 #endif
     int startDay = 0, nights = 0;
     unsigned frames = 0, updates = 0;
@@ -68,6 +176,7 @@ struct NightSmoke {
             return Result::pending;
         }
 #ifdef WILD_CPP_HOST
+        if (expansion) return settlement(view, now);
         // Exercise the real save command and profile publication during a live raid.
         if (!requestedSave) {
             if (!hud.raid || hud.paused || hud.hiring) return Result::failed;

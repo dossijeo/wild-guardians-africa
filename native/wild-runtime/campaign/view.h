@@ -164,6 +164,11 @@ inline Json workdayView(const Json &game, Json actors) {
         }
         placed.at(group).push_back(std::move(row));
     };
+    if (game.contains("villages") && game.at("villages").size()>1) {
+        placed["villageLayout"]=Json::array();
+        for (auto &v:game.at("villages")) for (auto &unit:v.at("buildings"))
+            append("villageLayout",unit,{"key","x","z","yaw","radius"});
+    }
     for (const auto &s : game.at("structures"))
         append("structures",s,{"x","z","yaw","kind","status","culture","material","hp","maxHp","gate","baseScaleX"});
     for (const auto &p : game.at("plants")) if (p.at("alive").get<bool>())

@@ -1,4 +1,4 @@
-// The WGP1 placement projection consists of two arrays of flat records.
+// WGP1 sends flat rows. Expanded campaigns also supply their building layout.
 // Keep only the most recent view, never a campaign reply or its pose buffer.
 function sameRows(a, b) {
   if (a.length !== b.length) return false;
@@ -17,7 +17,7 @@ export function placementStream(module, refresh, request = fetch) {
   let pages = 0, bytes = 0, count = 0;
   function stage(view, villages) {
     if (!Array.isArray(view.structures) || !Array.isArray(view.plants)) throw Error('Invalid placement view');
-    const text = JSON.stringify({villages, structures: view.structures, plants: view.plants});
+    const text = JSON.stringify({villages, villageLayout: view.villageLayout, structures: view.structures, plants: view.plants});
     const capacity = Math.min(8 * 1024 * 1024, 3 * text.length);
     const ptr = module._wildPlacementBuffer(capacity);
     if (!ptr) throw Error('Placement staging unavailable');
@@ -59,7 +59,8 @@ export function placementStream(module, refresh, request = fetch) {
     refresh();
   }
   function begin(view, villages) {
-    if (previous && sameRows(view.structures, previous.structures) && sameRows(view.plants, previous.plants))
+    if (previous && sameRows(view.villageLayout ?? [], previous.villageLayout ?? []) &&
+        sameRows(view.structures, previous.structures) && sameRows(view.plants, previous.plants))
       return;
     stage(view, villages);
     if (module._wildPage() < 0) {

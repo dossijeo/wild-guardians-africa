@@ -114,6 +114,7 @@ struct WorldFrame {
         }
     } shore;
     std::vector<WorldItem> items;
+    uint64_t landscapeRevision = 0;
     float heightAt(float px, float pz) const;
 };
 struct WorldCamera {
@@ -123,5 +124,8 @@ struct WorldCamera {
 };
 // Copy the selected spatial buffers while owning the terrain lock.
 WorldChunk readTerrainChunk(int cx, int cz);
+WorldChunk sampleTerrainChunk(int cx, int cz);
+namespace wild::terrain { struct Expansion; }
+WorldFrame captureExpansion(const wild::terrain::Expansion &change);
 WorldFrame generateWorld(const Campaign &game);
 void populateWorld(WorldFrame &, const Campaign &);

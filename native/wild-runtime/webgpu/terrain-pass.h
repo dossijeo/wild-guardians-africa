@@ -134,11 +134,11 @@ class TerrainPass {
             ++levels;
         ground_ = texture(device_, WGPUTextureFormat_RGBA8Unorm, width, height,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst, levels);
-        shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, render::shadowResolution, render::shadowResolution,
+        if (!shadow_) shadow_ = texture(device_, WGPUTextureFormat_Depth32Float, render::shadowResolution, render::shadowResolution,
                           WGPUTextureUsage_TextureBinding | WGPUTextureUsage_RenderAttachment);
         if (ground_)
             groundView_ = wgpuTextureCreateView(ground_, nullptr);
-        if (shadow_)
+        if (shadow_ && !shadowView_)
             shadowView_ = wgpuTextureCreateView(shadow_, nullptr);
         WGPUSamplerDescriptor groundDesc{};
         groundDesc.addressModeU = groundDesc.addressModeV = WGPUAddressMode_Repeat;
@@ -156,7 +156,7 @@ class TerrainPass {
         shadowDesc.compare = WGPUCompareFunction_LessEqual;
         shadowDesc.lodMaxClamp = 0;
         shadowDesc.maxAnisotropy = 1;
-        shadowSampler_ = wgpuDeviceCreateSampler(device_, &shadowDesc);
+        if (!shadowSampler_) shadowSampler_ = wgpuDeviceCreateSampler(device_, &shadowDesc);
         vertices_ = buffer(vertexBytes, WGPUBufferUsage_Vertex);
         indices_ = buffer(indexBytes, WGPUBufferUsage_Index);
         camera_ = buffer(16 * sizeof(float), WGPUBufferUsage_Uniform);
@@ -279,6 +279,20 @@ class TerrainPass {
         wgpuQueueWriteBuffer(queue_, scene_, 0, &scene, sizeof(scene));
         wgpuRenderPassEncoderExecuteBundles(pass, 1, &bundle_);
         return true;
+    }
+    // Actor bind groups outlive a settlement. Keep the shadow target they
+    // sample, then redraw its full contents with the new landscape.
+    void resetLandscape() noexcept {
+        auto image = shadow_;
+        auto view = shadowView_;
+        auto sampler = shadowSampler_;
+        shadow_ = nullptr;
+        shadowView_ = nullptr;
+        shadowSampler_ = nullptr;
+        release();
+        shadow_ = image;
+        shadowView_ = view;
+        shadowSampler_ = sampler;
     }
     void release() noexcept {
         if (empty_)

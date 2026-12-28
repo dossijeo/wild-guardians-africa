@@ -33,6 +33,7 @@
 // Rendering samples two consecutive publications. Never advance the local
 // presentation past the last state the authority actually committed.
 class LiveWorld {
+    friend struct NightSmoke;
     using Json = nlohmann::json;
     std::unique_ptr<LivePipe> pipe = std::make_unique<LivePipe>();
     AsyncStart<LivePipe> starter;
@@ -409,7 +410,7 @@ class LiveWorld {
         }
         game.buildings = int(placed.at("structures").size());
         game.plants = int(placed.at("plants").size());
-        frame.items.resize(units);
+        frame.items.resize(placed.contains("villageLayout") ? 0 : units);
         populatePlacedWorld(frame, placed);
         frame.night = wild::worldNight(game.time, game.day);
     }
@@ -664,6 +665,17 @@ class LiveWorld {
         if (threadedFrames_) {
             if (session != projectedSession)
                 projectedBody_.reset();
+#ifdef WILD_CPP_HOST
+            const auto &body = view->latest->body;
+            if (body && body->terrain && (!projectedBody_ || projectedBody_->terrain != body->terrain)) {
+                const auto culture = frame.culture;
+                const auto revision = frame.landscapeRevision;
+                frame = *body->terrain;
+                frame.culture = culture;
+                frame.landscapeRevision = revision + 1;
+                units = 0;
+            }
+#endif
             acceptBody(view->latest->body);
         }
 #endif
