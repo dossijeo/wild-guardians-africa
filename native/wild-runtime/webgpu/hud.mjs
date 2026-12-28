@@ -278,6 +278,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       return true;
     },
     settleActors: actors.settle,
+    ageActors: () => module._wildAgeActors(),
     actorDraws: () => module._wildActorDraws(),
     liveDraws: () => module._wildLiveDraws(),
     expression: visible => module._wildExpression(+visible),

@@ -175,6 +175,18 @@ test('model download uses current heap and newest paired publication', async () 
   s.close();
 });
 
+test('withdrawn model is downloaded again on return without a stale installation', async () => {
+  const {s, m, setMissing} = fixture(async () => new Response(new Uint8Array(32)));
+  setMissing(0);
+  let wanted = false;
+  m._wildInstallActor = () => { setMissing(-1); return wanted ? 1 : 2; };
+  assert.deepEqual(await s.settle(), {models: 0, bytes: 32});
+  wanted = true;
+  setMissing(0);
+  assert.deepEqual(await s.settle(), {models: 1, bytes: 64});
+  s.close();
+});
+
 test('streamed file uses the latest WASM heap after growth', async () => {
   let reader;
   const {s, m, setMissing} = fixture(

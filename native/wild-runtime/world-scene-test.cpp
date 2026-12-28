@@ -265,6 +265,35 @@ void composition() {
         check(!request.consider(-1) && request.consider(0) && !request.consider(1) &&
               request.consider(5) && !request.consider(4) && request.consider(wild::actors::guardianId) &&
               !request.consider(8) && request.id == wild::actors::guardianId, "missing model priority");
+        struct Slot { std::uint64_t lastSeen; };
+        Slot first{100}, second{100}, guide{100};
+        std::array<Slot *, ActorDemand::capacity> slots{};
+        ActorDemand demand;
+        check(!demand.add(-1) && !demand.add(int(slots.size())) && demand.add(1) &&
+              demand.add(7) && demand.add(7) && demand.add(4), "demand validates model indices");
+        auto asked = demand.request(slots, false);
+        check(asked.pending == 4 && asked.id == 7 && !asked.unavailable, "first animal and all waiting actors");
+        ActorDemand::RetryTimes retry{};
+        retry[7] = 900;
+        asked = demand.request(slots, false, 899, &retry);
+        check(asked.pending == 4 && asked.id == 4 && asked.unavailable &&
+              demand.request(slots, false, 900, &retry).id == 7, "retry boundary permits other models");
+        check(demand.request(slots, true).id == wild::actors::guardianId, "guide preempts animals");
+        slots[7] = &first;
+        slots[4] = &second;
+        slots[wild::actors::guardianId] = &guide;
+        check(demand.request(slots, true).pending == 1 && demand.expired(slots, true, 250) < 0,
+              "several actors share a resident");
+        ActorDemand empty;
+        check(empty.expired(slots, true, 15249) < 0 && empty.expired(slots, true, 15250) == 4 &&
+              guide.lastSeen == 15250, "15 second grace refreshes guide even on retirement");
+        slots[4] = nullptr;
+        check(empty.expired(slots, true, 15251) == 7 &&
+              demand.expired(slots, false, 15252) < 0 && first.lastSeen == 15252 &&
+              demand.request(slots, false).id == 4, "return renews usage and requests retired model");
+        check(demand.expired(slots, false, 30251) == wild::actors::guardianId &&
+              demand.add(wild::actors::guardianId) && demand.expired(slots, false, 30252) < 0,
+              "summon protects guardian without portrait");
         CastSource cast;
         std::vector<WorldActor> rows(15);
         rows[0].model = rows[4].model = rows[6].model = "guardian";

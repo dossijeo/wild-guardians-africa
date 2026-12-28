@@ -181,11 +181,7 @@ class ActorPass {
                     wgpuBufferRelease(data);
                 return false;
             }
-            for (auto &g : liveFaceGroups_) {
-                if (g)
-                    wgpuBindGroupRelease(g);
-                g = nullptr;
-            }
+            releaseLiveFace();
             for (auto g : liveGroups_)
                 if (g)
                     wgpuBindGroupRelease(g);
@@ -292,6 +288,12 @@ class ActorPass {
             slot.faceScene[p] = scene[p];
         }
         return true;
+    }
+    void releaseLiveFace() noexcept {
+        for (auto &g : liveFaceGroups_) {
+            if (g) wgpuBindGroupRelease(g);
+            g = nullptr;
+        }
     }
     bool faceLive() {
         if (liveFaceGroups_[0] && liveFaceGroups_[1])
@@ -520,12 +522,7 @@ class ActorPass {
                         return false;
                 }
             }
-            if (id == guardianId)
-                for (auto &g : liveFaceGroups_) {
-                    if (g)
-                        wgpuBindGroupRelease(g);
-                    g = nullptr;
-                }
+            if (id == guardianId) releaseLiveFace();
             models_[id] = std::move(m);
             return true;
         } catch (...) {
@@ -672,13 +669,13 @@ class ActorPass {
         }
         return true;
     }
+    void retire(unsigned id) noexcept {
+        if (id == guardianId) releaseLiveFace();
+        models_[id].reset();
+    }
     void release() noexcept {
         slots_.clear();
-        for (auto &g : liveFaceGroups_) {
-            if (g)
-                wgpuBindGroupRelease(g);
-            g = nullptr;
-        }
+        releaseLiveFace();
         for (auto &g : liveGroups_) {
             if (g)
                 wgpuBindGroupRelease(g);

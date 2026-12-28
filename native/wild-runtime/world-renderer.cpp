@@ -729,7 +729,7 @@ struct WorldRenderer::Impl {
 #endif
     Uint32 portraitOffset = 0;
     std::vector<Instance> visibleInstances;
-    std::unordered_map<std::string, std::unique_ptr<ActorGpu>> actorAssets;
+    std::array<std::unique_ptr<ActorGpu>, wild::render::ActorDemand::capacity> actorAssets{};
     SDL_GPUGraphicsPipeline *actorOpaque = nullptr, *actorBlend = nullptr;
     std::vector<Batch> batches;
     Uint32 waterCount = 0, instanceCapacity = 0, visibleCount = 0, groundTexture = 0;
@@ -769,12 +769,12 @@ struct WorldRenderer::Impl {
     UploadSlot actorUpload;
     Uint64 uploadExpires = 0;
     std::string loadingModel, loadError;
-    std::unordered_map<std::string, Uint64> retryAt;
+    wild::render::ActorDemand::RetryTimes retryAt{};
     std::vector<wild::render::ThreatMarker> threatMarkers;
     std::vector<DefenseVertex> effectVertices;
     size_t pending = 0;
     bool unavailable = false;
-    void streamActors(const std::vector<WorldActor> &);
+    void streamActors(const wild::render::ActorDemand &);
     bool loadActor(const std::string &, std::string &);
     bool actorPipelines();
     void drawActors(SDL_GPUCommandBuffer *, SDL_GPURenderPass *, bool portrait=false);
@@ -1374,11 +1374,11 @@ void WorldRenderer::Impl::clearScene() {
     }
     staged.reset();
     actorUpload.release(gpu);
-    retryAt.clear();
+    retryAt.fill(0);
     threatMarkers.clear();
     unavailable = false;
     pending = 0;
-    actorAssets.clear();
+    for (auto &asset : actorAssets) asset.reset();
     batches.clear();
     waterCount = instanceCapacity = visibleCount = 0;
     loaded = prepared = sunDirty = false;
@@ -1699,7 +1699,7 @@ bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, const WorldC
     auto &verts = effectVertices;
     const auto *guardian = castSource.get(worldActors);
     wild::render::worldEffects(defenseEffects, defenseTerrain, threatMarkers, guardian,
-        guardian ? &actorAssets.at(guardian->model)->data : nullptr, camera, verts);
+        guardian ? &actorAssets[wild::actors::guardianId]->data : nullptr, camera, verts);
     defenseCount = Uint32(verts.size());
     if (!defenseCount)
         return true;
@@ -2102,13 +2102,13 @@ bool WorldRenderer::Impl::loadActor(const std::string &model, std::string &messa
 // The worker owns its buffers and command list. Only the main thread touches
 // the scene, the actor cache and the current presentation. Demand is rebuilt
 // from this frame, so a burst never queues obsolete poses or extra file reads.
-void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
+void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) {
     const auto now = SDL_GetTicks();
     // The future synchronizes access to staged and the transfer slot.
     const bool finished = loading.valid() && loading.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-    const bool wanted = finished &&
-        (((guideViewport.w > 0 || flight) && loadingModel == "guardian") ||
-         std::any_of(actors.begin(), actors.end(), [&](const auto &a) { return a.model == loadingModel; }));
+    const bool showGuide = guideViewport.w > 0 || flight;
+    const int completed = finished ? wild::actors::actorIndex(loadingModel) : -1;
+    const bool wanted = demand.wants(completed, showGuide);
     const bool copying = finished && staged && !SDL_QueryGPUFence(gpu, staged->uploadFence);
 #ifdef WILD_VALIDATION_PROFILE_ONLY
     // Report once even if the fence is never observed. This is diagnostic
@@ -2153,16 +2153,14 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         bool published = false;
 #endif
         if (staged && wanted) {
-            const auto inserted = actorAssets.emplace(loadingModel, std::move(staged));
+            actorAssets[completed] = std::move(staged);
 #ifdef WILD_VALIDATION_PROFILE_ONLY
-            published = inserted.second;
-#else
-            (void)inserted;
+            published = true;
 #endif
         }
         else if (wanted) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor %s: %s", loadingModel.c_str(), loadError.c_str());
-            retryAt[loadingModel] = now + 5000;
+            retryAt[completed] = now + 5000;
         }
 #ifdef WILD_VALIDATION_PROFILE_ONLY
         if (actorTrace.enabled) {
@@ -2188,36 +2186,14 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
         loadingModel.clear();
     }
 
-    wild::render::ActorRequest request;
-    pending = 0;
-    unavailable = false;
-    for (size_t i = 0; i < actors.size() + size_t(guideViewport.w > 0 || flight); ++i) {
-        const auto &a = i<actors.size() ? actors[i] : guide;
-        auto available = actorAssets.find(a.model);
-        if (available != actorAssets.end()) {
-            available->second->lastSeen = now;
-            continue;
-        }
-        ++pending;
-        const int id = wild::actors::actorIndex(a.model);
-        auto retry = retryAt.find(a.model);
-        if (retry != retryAt.end() && now < retry->second) {
-            unavailable = true;
-            continue;
-        }
-        if (!loading.valid()) request.consider(id);
-    }
-    // Returning actors can share their assets. Retire at most one unused model
-    // per frame, after a grace period for brief gaps between publications.
-    for (auto it = actorAssets.begin(); it != actorAssets.end(); ++it) {
-        if (now - it->second->lastSeen >= 15000) {
-            actorAssets.erase(it);
-            break;
-        }
-    }
+    const auto request = demand.request(actorAssets, showGuide, now, &retryAt);
+    pending = request.pending;
+    unavailable = request.unavailable;
+    const int expired = demand.expired(actorAssets, showGuide, now);
+    if (expired >= 0) actorAssets[expired].reset();
     if (!loading.valid() && now >= uploadExpires)
         actorUpload.release(gpu);
-    if (request.id >= 0) {
+    if (!loading.valid() && request.id >= 0) {
         uploadExpires = now + 5000;
         loadingModel = wild::actors::actorNames[request.id];
         loadError.clear();
@@ -2245,7 +2221,7 @@ void WorldRenderer::Impl::streamActors(const std::vector<WorldActor> &actors) {
             });
         } catch (const std::exception &e) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Actor task %s: %s", loadingModel.c_str(), e.what());
-            retryAt[loadingModel] = now + 5000;
+            retryAt[request.id] = now + 5000;
             unavailable = true;
         }
     }
@@ -2264,8 +2240,8 @@ void WorldRenderer::tutorialPortrait(float x,float y,float size,float seconds) {
 const GuardianGestureBank *WorldRenderer::tutorialGestures() const {
     if (!impl)
         return nullptr;
-    auto it = impl->actorAssets.find("guardian");
-    return it != impl->actorAssets.end() && it->second->voiceRig ? &it->second->voiceRig->cues : nullptr;
+    const auto &actor = impl->actorAssets[wild::actors::guardianId];
+    return actor && actor->voiceRig ? &actor->voiceRig->cues : nullptr;
 }
 void WorldRenderer::tutorialGesture(const GuardianGestureSample &sample) {
     if (impl && sample.gestureWeight > 0 && sample.gestureWeight <= 1 &&
@@ -2276,8 +2252,8 @@ void WorldRenderer::tutorialGesture(const GuardianGestureSample &sample) {
 #ifdef WILD_GUARDIAN_FACE_BANK
 const GuardianFaceUnit *WorldRenderer::tutorialFaceUnit() const {
     if (!impl) return nullptr;
-    auto it = impl->actorAssets.find("guardian");
-    return it != impl->actorAssets.end() && it->second->face ? &it->second->face->voices : nullptr;
+    const auto &actor = impl->actorAssets[wild::actors::guardianId];
+    return actor && actor->face ? &actor->face->voices : nullptr;
 }
 void WorldRenderer::tutorialFace(const GuardianFaceFrame &frame) {
     if (!impl) return;
@@ -2313,8 +2289,9 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         error = "Filas de paleta inválidas";
         return false;
     }
+    wild::render::ActorDemand demand;
     for (const auto &a : actors)
-        if (a.id.empty() || wild::actors::actorIndex(a.model) < 0 ||
+        if (a.id.empty() || !demand.add(wild::actors::actorIndex(a.model)) ||
             (a.clip.empty() && a.bones.empty() && !a.motionId) ||
             (a.motionId && !wild::motion::isPaletteAnimal(a)) || !finite(a.x) || !finite(a.y) || !finite(a.z) ||
             !finite(a.yaw) || !finite(a.time) || a.time < 0 || !finite(a.scale) || a.scale <= 0 ||
@@ -2333,14 +2310,11 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
             error = "Actor de mundo inválido";
             return false;
         }
-    impl->streamActors(actors);
-    std::array<const ActorGpu *, std::size(wild::actors::actorNames)> resident{};
+    impl->streamActors(demand);
     for (const auto &a : actors) {
-        auto asset = impl->actorAssets.find(a.model);
-        if (asset == impl->actorAssets.end())
-            continue;
-        resident[wild::actors::actorIndex(a.model)] = asset->second.get();
-        const auto &package = asset->second->data;
+        const auto &asset = impl->actorAssets[wild::actors::actorIndex(a.model)];
+        if (!asset) continue;
+        const auto &package = asset->data;
         const auto *selected = (a.bones.empty() && !a.motionId) ? actorClip(package, a.model, a.clip)
                                                                : &package.clips.front();
         if (!selected) {
@@ -2380,7 +2354,7 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
         if (countVisible == visible.size()) visible.emplace_back();
         return &visible[countVisible];
     };
-    if (!wild::render::sceneActors(actors, resident, rows, impl->worldItems, impl->threatMarkers,
+    if (!wild::render::sceneActors(actors, impl->actorAssets, rows, impl->worldItems, impl->threatMarkers,
                                    wild::render::MissingPose::bakedClip, retain,
                                    [&](size_t, int, const WorldActor &actor) {
         impl->castSource.observe(actor, countVisible++);
@@ -2392,10 +2366,9 @@ bool WorldRenderer::update(const std::vector<WorldActor> &actors, float night,
     visible.resize(countVisible);
     impl->guide.bones.clear();
     if (impl->flight || (impl->guideViewport.w > 0 && impl->speech)) {
-        const auto found = impl->actorAssets.find("guardian");
-        if (found != impl->actorAssets.end()) {
-            const auto &asset = found->second->data;
-            auto *rig = found->second->voiceRig.get();
+        if (const auto &found = impl->actorAssets[wild::actors::guardianId]) {
+            const auto &asset = found->data;
+            auto *rig = found->voiceRig.get();
             WorldActor *guide = &impl->guide;
             if (impl->flight) {
                 impl->worldActors.push_back({"tutorial-guide", "guardian", "Tutorial_Idle", 0, 0, 0,
@@ -2420,9 +2393,9 @@ bool WorldRenderer::Impl::prepareLiveBones(SDL_GPUCommandBuffer *cmd, const wild
     for (size_t i = 0; i < worldActors.size(); ++i) {
         const auto &a = worldActors[i];
         if (!a.motionId) continue;
-        const auto found = actorAssets.find(a.model);
-        if (found == actorAssets.end()) continue;
-        const auto &clips = found->second->data.clips;
+        const auto &found = actorAssets.at(wild::actors::actorIndex(a.model));
+        if (!found) continue;
+        const auto &clips = found->data.clips;
         std::uint32_t offset = 0;
         if (clips.empty() || !wild::motion::resolveRenderPalette(a, poses, clips.front().bones.size(), offset))
             return SDL_SetError("Paleta externa de animal inválida");
@@ -2572,7 +2545,7 @@ void WorldRenderer::Impl::drawActors(SDL_GPUCommandBuffer *cmd, SDL_GPURenderPas
         for(size_t i=0;i<count;++i) {
             const size_t actorIndex = portrait ? 0 : visibleActors[i];
             const auto &entity = portrait ? guide : worldActors[actorIndex];
-            auto &asset = *actorAssets.at(entity.model);
+            auto &asset = *actorAssets.at(wild::actors::actorIndex(entity.model));
             const bool live = wild::render::livePose(entity);
             wild::actors::Sample sample;
             if (!wild::actors::sample(asset.data, entity, sample, portrait ? nullptr : &asset.poses))
@@ -2861,9 +2834,9 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
         bool portrait() { p.drawActors(cmd, pass, true); return true; }
         void endPortrait() {} // Last draw on this offscreen pass.
     } commands{p, cmd, pass, vp, scene, contacts, float(w) / displayWidth};
-    const auto guide = p.actorAssets.find("guardian");
-    const auto *portrait = p.guideViewport.w > 0 && guide != p.actorAssets.end() &&
-        actorClip(guide->second->data, "guardian", p.guide.clip) ? &p.guide : nullptr;
+    const auto &guide = p.actorAssets[wild::actors::guardianId];
+    const auto *portrait = p.guideViewport.w > 0 && guide &&
+        actorClip(guide->data, "guardian", p.guide.clip) ? &p.guide : nullptr;
     const wild::render::Layers layers{true, true, p.visibleCount != 0, p.waterCount != 0,
         p.defenseCount != 0, portrait, float(displayWidth), float(displayHeight),
         p.guideViewport.w, p.guideViewport.h};

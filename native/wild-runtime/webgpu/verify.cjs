@@ -1027,6 +1027,8 @@ async function night() {
       const on=await check(daylight,1280,720);
       const meshes=hud.actorDraws();
       if(!meshes || on.lower===off.lower)throw Error('Missing '+label+' on screen');
+      if ((await hud.settleActors()).models !== loaded.models)
+        throw Error('Reloaded '+label+' during one-frame withdrawal');
       if(window.captureGround)await window.captureGround(label);
       hud.frameSubject(false);
       return {...loaded,meshes,without:off.lower,with:on.lower};
@@ -1034,6 +1036,16 @@ async function night() {
     const beast=await subject(start,'beast');
     const initialMotion = hud.motionStats();
     if (!initialMotion.sampled || !beast.motionBytes) throw Error('Missing native motion');
+    // Only advance the monotonic model clock. Keep simulation time frozen.
+    // The WGA must be requested again and the separate motion bank reused.
+    hud.ageActors();
+    for (let i=0; i<beast.models; ++i) await check({...start,actors:[]},1280,720);
+    hud.publish(start,1280,720);
+    const reloaded = await hud.settleActors();
+    await check(start,1280,720);
+    if (!beast.models || reloaded.models !== 2*beast.models || reloaded.motionBytes !== beast.motionBytes ||
+        !hud.motionStats().sampled || hud.actorDraws() !== beast.meshes)
+      throw Error('Animal retirement/reload ' + JSON.stringify({beast,reloaded}));
     // Exercise the display-only bridge on an already resident model, then
     // return to the unmodified raid. These rows never reach the worker.
     const subjectAnimal = start.actors.find(a => a.species && !a.magicImpact && !a.magicDown);
@@ -1088,6 +1100,20 @@ async function night() {
       if(!targets || neutral.lower===portrait.lower)
         throw Error('Missing expression '+kind+' age='+(frame.elapsed-frame.gesture.at)+' targets='+targets);
       hud.frameSubject(false);
+      const loaded = await hud.settleActors();
+      hud.ageActors();
+      // Withdrawn workers and animals may also be due on the first frame.
+      // Give each installed slot one opportunity, without advancing gameplay.
+      for (let i=0; i<loaded.models; ++i) {
+        await check({...frame,gesture:null},1280,720,false,binary);
+        if(hud.guardianDraws() || hud.facialTargets()) throw Error('Stale guardian after retirement');
+      }
+      await check(frame,1280,720,false,binary);
+      const again = await hud.settleActors();
+      await check(frame,1280,720,false,binary);
+      if (again.models !== loaded.models+1 || !(again.faceBytes > loaded.faceBytes) ||
+          hud.guardianDraws() !== meshes || hud.beamVertices() !== beams || hud.facialTargets() !== targets)
+        throw Error('Guardian retirement/reload '+JSON.stringify({kind,loaded,again}));
       return {meshes,beams,vortex:true,targets};
     }
     async function compareSpell(label, frame, binary) {
@@ -1356,7 +1382,7 @@ async function night() {
       placement,
       live: {before, dawn, cropsOff, hidden, full},
       impact,
-      actors: {beast, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
+      actors: {beast, reloaded, workerView, hoeDraws:dig.meshes-ready.meshes, plantingDraws:strike.meshes-ready.meshes, canDraws:water.meshes-ready.meshes, raidChanged: withActors.lower!==initialPixels.lower},
       sun: [village.lower, shadows.lower],
       animated,
       groundLight: [sunlit.light, initialPixels.light],

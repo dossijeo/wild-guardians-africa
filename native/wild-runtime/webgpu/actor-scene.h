@@ -16,10 +16,13 @@ namespace wild::webgpu {
 class ActorScene {
     struct Model {
         ActorPackage package;
+        std::uint64_t lastSeen = 0;
         wild::acting::WorkerPoses poses;
         int lashSkin = -1, lashLids = -1;
     };
-    static constexpr size_t capacity = std::size(actorNames);
+    static constexpr size_t capacity = wild::render::ActorDemand::capacity;
+    wild::render::ActorDemand demand_;
+    bool guideNeeded() const { return tutorial.visible() || tutorial.goal || flight; }
     std::array<std::unique_ptr<Model>, capacity> models_;
     // Only the summoned guardian can have a facial expression. Keep a slot
     // per mesh, with stable addresses until all draws have been submitted.
@@ -57,6 +60,9 @@ class ActorScene {
         GuardianGestureBank gestures;
     };
     std::unique_ptr<Speech> speech_;
+    // A speech download can complete after the last guide draw. Keep only the
+    // skeleton names needed to check the rig across model retirement/reload.
+    std::vector<std::string> speechBones_;
     std::vector<GuardianFacialPose> guideFaces_;
     std::string voiceId_, language_;
     double played_ = -1;
@@ -165,12 +171,11 @@ class ActorScene {
     const WorldActor *flying() const { return flight && guiding() ? &guide_ : nullptr; }
     bool guiding() const { return draws_.size() > worldCount_; }
     bool installSpeech(const uint8_t *src, size_t tracks, size_t gestures) {
-        const auto &model = models_[guardianId];
-        if (!model || model->package.clips.empty() || !tracks || !gestures || speech_)
+        if (speechBones_.empty() || !tracks || !gestures || speech_)
             return false;
         try {
             speech_ = std::make_unique<Speech>(
-                Speech{GuardianVoicePose::loadMemory(src, tracks, &model->package.clips.front().bones),
+                Speech{GuardianVoicePose::loadMemory(src, tracks, &speechBones_),
                        GuardianGestureBank::loadMemory(src + tracks, gestures)});
             return true;
         } catch (const std::exception &e) {
@@ -205,15 +210,12 @@ class ActorScene {
     const ActorPackage *guardianAsset() const {
         return models_[guardianId] ? &models_[guardianId]->package : nullptr;
     }
-    int missing() const {
-        wild::render::ActorRequest request;
-        if ((summoned() || tutorial.visible() || tutorial.goal) && !models_[guardianId])
-            request.consider(guardianId);
-        for (const auto &actor : view_.actors) {
-            const int id = actorIndex(actor.model);
-            if (id >= 0 && size_t(id) < capacity && !models_[id]) request.consider(id);
-        }
-        return request.id;
+    int missing() const { return demand_.request(models_, guideNeeded()).id; }
+    bool discardObsolete(unsigned id) {
+        if (demand_.wants(int(id), guideNeeded())) return false;
+        pending_ = {};
+        pendingFace_.clear();
+        return true;
     }
     uint8_t *reserveMotion(unsigned a, unsigned b) { return motion_.reserve(a, b); }
     bool installMotion(unsigned id) { return name(id) && isAnimal(id) && motion_.install(name(id)); }
@@ -235,6 +237,9 @@ class ActorScene {
             return false;
         // ActorView rejects guardians in ordinary rows and appends the summon last.
         if (!view_.actors.empty()) castSource_.observe(view_.actors.back(), view_.actors.size()-1);
+        demand_ = {};
+        for (const auto &actor : view_.actors)
+            if (!demand_.add(actorIndex(actor.model))) return false;
         reduced_ = state.value("reducedMotion", false);
         dirty_ = true;
         return true;
@@ -252,7 +257,7 @@ class ActorScene {
         pendingFace_.resize(32u + n);
         return pendingFace_.data();
     }
-    bool install(unsigned id) {
+    bool install(unsigned id, std::uint64_t now) {
         const auto *key = name(id);
         if (!key || models_[id] || !pending_.file || !initialized)
             return false;
@@ -273,6 +278,9 @@ class ActorScene {
         model->lashLids = prepared.lashLids;
         if (id == guardianId) {
             try {
+                if (model->package.clips.empty()) return false;
+                const auto &names = model->package.clips.front().bones;
+                if (!speechBones_.empty() && speechBones_ != names) return false;
                 auto bank = GuardianFaceBank::readWeb(std::move(pendingFace_),
                                                       {upload.file.get(), upload.fileLength});
                 faces_.resize(model->package.meshes.size());
@@ -280,6 +288,7 @@ class ActorScene {
                 if (!pass.upload(id, model->package, upload, bank.bytes.data() + bank.payload,
                                  bank.bytes.size() - bank.payload))
                     return false;
+                if (speechBones_.empty()) speechBones_ = names;
                 bank_.meshes = std::move(bank.meshes);
                 bank_.voices = std::move(bank.voices);
             } catch (const std::exception &e) {
@@ -288,12 +297,15 @@ class ActorScene {
             }
         } else if (!pendingFace_.empty() || !pass.upload(id, model->package, upload))
             return false;
+        // A newer publication can hide the model between installation and
+        // the first draw. Its grace period starts with this upload.
+        model->lastSeen = now;
         models_[id] = std::move(model);
         dirty_ = true;
         return true;
     }
     template <class Height>
-    bool prepare(wild::WorldScene &scene, Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds) {
+    bool prepare(wild::WorldScene &scene, Height heightAt, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
         if (dirty_) {
             if (!buildDraws(heightAt, items))
                 return false;
@@ -308,6 +320,18 @@ class ActorScene {
         if (flying())
             ranges_.push_back({guide_.x, guide_.y, guide_.z, guide_.scale, view_.actors.size(),
                                worldCount_, draws_.size(), {}});
+        // Old draws and portrait references are gone. Only models outside the
+        // full publication can retire, including when a camera hides actors.
+        const int expired = demand_.expired(models_, showGuide || guideNeeded(), now);
+        if (expired >= 0) {
+            pass.retire(expired);
+            models_[expired].reset();
+            if (expired == guardianId) {
+                faces_.clear();
+                guideFaces_.clear();
+                bank_ = {};
+            }
+        }
         contactsChanged_ |= wild::render::actorContacts(scene, ranges_, visible_, contacts_, 0,
             [](const Range &range, ActorContact &disk) {
                 disk = range.disk;

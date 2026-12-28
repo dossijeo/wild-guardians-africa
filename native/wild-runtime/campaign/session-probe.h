@@ -1,0 +1,82 @@
+#pragma once
+#include "native-session.h"
+#include "../campaign-physics/local-transport.h"
+#include "../session-thread.h"
+
+namespace wild::campaign::test {
+// Drive the same two mailboxes as LiveWorld. The player controls time, so
+// the tests can inspect a transaction before unpausing its first movement.
+class SessionProbe {
+    using Pipe = LocalTransport<NativeSession>;
+    using Thread = SessionThread<Pipe>;
+    using Json = nlohmann::json;
+    VisualPublication visual;
+    ResponseEffects effects;
+    std::uint64_t id = 0;
+    Thread thread;
+
+    static auto open() {
+        auto pipe = std::make_unique<Pipe>();
+        pipe->openAt("engine");
+        return pipe;
+    }
+    void drain() {
+        while (auto batch = effects.take(1)) {
+            for (const auto &event : batch->events) {
+                if (event.at("type") == "error") throw std::runtime_error(event.dump());
+                observations.push_back(event);
+            }
+            if (!effects.ack(1,batch->sequence)) throw std::runtime_error("Effect acknowledgement rejected");
+        }
+    }
+    template<class Predicate> void wait(Predicate ready) {
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        for (;;) {
+            drain();
+            const auto status = thread.status();
+            if (status.phase == Thread::Phase::Error) throw std::runtime_error(status.error);
+            if (ready(status.phase)) return;
+            if (std::chrono::steady_clock::now() > limit) throw std::runtime_error("Native thread timeout");
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    Json receive() {
+        VisualPublication::View view;
+        wait([&](Thread::Phase phase) {
+            view = visual.read(1);
+            return phase == Thread::Phase::Running && view && view->latest && view->latest->sequence == id+1;
+        });
+        drain();
+        if (id && (!view->previous || view->previous->sequence != id))
+            throw std::runtime_error("Presentation dropped preceding frame");
+        return Json::parse(view->latest->payload);
+    }
+  public:
+    Json observations = Json::array(), initial;
+    explicit SessionProbe(Json start)
+        : thread(open,visual,effects,1,1,true,std::nullopt,std::move(start)), initial(receive()) {}
+    Json send(const Json &command) {
+        observations.clear();
+        if (!thread.command(++id,command)) throw std::runtime_error("Campaign command refused by owner");
+        return receive();
+    }
+    void close() {
+        thread.requestDrainStop();
+        wait([&](Thread::Phase){ return thread.joinIfFinished(); });
+        drain();
+        if (thread.status().phase != Thread::Phase::Closed)
+            throw std::runtime_error("Native campaign did not close cleanly");
+    }
+};
+
+inline void verifyHire(const nlohmann::json &native,const nlohmann::json &reply) {
+    for (const char *field : {"day","time","money","hiring","workers","extra","wages","placed","energy"})
+        if (native.at(field) != reply.at(field)) throw std::runtime_error(std::string("Thread view: ") + field);
+    const auto &actors = native.at("actors");
+    if (actors.size() != reply.at("actors").size()) throw std::runtime_error("Worker exposure changed");
+    for (size_t i = 0; i < actors.size(); ++i)
+        for (auto k : {0,1,3,4,5,8,9})
+            if (actors.at(i).at(k) != reply.at("actors").at(i).at(k))
+                throw std::runtime_error("Worker identity or position changed");
+}
+} // namespace wild::campaign::test

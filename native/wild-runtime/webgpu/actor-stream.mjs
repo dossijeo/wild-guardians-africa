@@ -152,8 +152,9 @@ export function actorStream(
     }
     if (id === 9 && name === 'guardian') { await loadFace(ptr, size); if (closed) return; }
     submit();
-    if (!module._wildInstallActor(id)) throw Error('Cannot install model ' + name);
-    ++models;
+    const status = module._wildInstallActor(id);
+    if (!status) throw Error('Cannot install model ' + name);
+    if (status !== 2) ++models; // 2 means the latest publication withdrew this model.
     bytes += size;
   }
   function present() {

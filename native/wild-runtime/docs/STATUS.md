@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**270 · Modelos de personajes y sesión de campaña C++.** SDL_GPU y WebGPU comparten la prioridad de las solicitudes y la retirada de modelos. Se conserva un modelo mientras lo use la escena, aunque esté fuera de cámara. Tras 15 segundos sin uso real se libera como máximo uno por cuadro. WebGPU conserva el banco de movimiento para una nueva aparición. Una prueba detectó que un granjero podía perder el modelo entre la carga y el primer dibujo. El plazo ahora empieza al instalarlo.
+
+En Edge 159 se adelantó únicamente el reloj de residencia. Tras retirar y volver a cargar la bestia, el contador de instalaciones pasó de una a dos y el de movimiento permaneció en 191 087 bytes. Se comprobaron también la recarga del guardián, sus gestos y los rayos de ataque y escudo. Con BC7 y con RGBA la campaña alcanzó el día 9 y se reabrió. La versión web de 293 archivos pasó el inicio con salto de la cinemática, el tutorial, el guardado con miniatura y el retorno.
+
+La nueva sesión C++ de pruebas arrancó las 30 combinaciones de bioma y cultura. Coincidieron 16 respuestas del tutorial en español e inglés con V8 y se reprodujeron dos contrataciones sin ejecutar JavaScript. La campaña jugable sigue en V8 en Windows y en el Worker del navegador. La sesión C++ todavía carece de avance autónomo, rutas, combate y escritura de partidas.
+
+Pasaron 40 pruebas nativas y 84 de JavaScript. Las 36 imágenes D3D12 coinciden con la referencia y el paquete. En la noche 8 a 5× y 720p se midieron 599 intervalos, con p99 de 38,77 ms y máximo de 42,41 ms. En 12 vistas dirigidas se conservaron el gesto de salpicadura y la sonrisa de recogida durante los hechizos. La prueba de vista verifica que quien ya transportaba otra caja no recibe el gesto de recogida.
+
 **269 · Cámara de efectos y reglas de campaña.** Los rayos del guardián reciben la cámara final de la escena en SDL_GPU y WebGPU. Se elimina la distancia que el navegador guardaba antes de aplicar el enfoque y el descenso inicial. Al terminar una conversación el vecino recupera su postura en 200 ms. Las bestias enlazan el ataque con la retirada sin invertir de golpe el cuerpo. Revisadas 34 capturas dirigidas en D3D12. La hierba limita la inspección de los pies.
 
 Las pruebas contrastan el emisor WGP1 y las reglas C++ con la campaña de referencia. Coinciden 112 contrataciones completas, 136 poses y 256 estados de defensa. La campaña jugable continúa con V8 en Windows y con el Worker en navegador. En 180 segundos simulados, los cuatro granjeros se alejaron más de un diámetro de su punto de entrada sin solaparse en 721 muestras. El último tardó 93,75 s. Sigue pendiente reducir la espera.

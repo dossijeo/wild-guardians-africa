@@ -4,6 +4,8 @@
 #include "world-prop-instances.h"
 #include "guardian-vortex.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 
@@ -24,6 +26,8 @@ struct CastSource {
 // publication order for requests of equal priority.
 struct ActorRequest {
     int id = -1;
+    size_t pending = 0;
+    bool unavailable = false;
     bool consider(int candidate) {
         if (candidate < 0 || size_t(candidate) >= std::size(actors::actorNames)) return false;
         auto priority = [](int model) {
@@ -32,6 +36,58 @@ struct ActorRequest {
         if (id >= 0 && priority(id) >= priority(candidate)) return false;
         id = candidate;
         return true;
+    }
+};
+
+// A snapshot can have many copies of one model. Keep the first occurrence
+// for stable streaming order and count all waiting actors for the loading UI.
+// Portrait and flight share the guardian slot with the summoned actor.
+class ActorDemand {
+    std::array<size_t, std::size(actors::actorNames)> users_{};
+    std::array<int, std::size(actors::actorNames)> order_{};
+    size_t count_ = 0;
+
+  public:
+    static constexpr size_t capacity = std::size(actors::actorNames);
+    static constexpr std::uint64_t graceMs = 15000;
+    using RetryTimes = std::array<std::uint64_t, capacity>;
+
+    bool add(int id) {
+        if (id < 0 || size_t(id) >= capacity) return false;
+        if (!users_[id]++) order_[count_++] = id;
+        return true;
+    }
+    bool wants(int id, bool guide) const {
+        return id >= 0 && size_t(id) < capacity && (users_[id] || (guide && id == actors::guardianId));
+    }
+    template<class Slots>
+    ActorRequest request(const Slots &resident, bool guide, std::uint64_t now = 0,
+                         const RetryTimes *retry = nullptr) const {
+        ActorRequest result;
+        auto visit = [&](int id, size_t count) {
+            if (resident[id]) return;
+            result.pending += count;
+            if (retry && now < (*retry)[id]) result.unavailable = true;
+            else result.consider(id);
+        };
+        for (size_t i = 0; i < count_; ++i) visit(order_[i], users_[order_[i]]);
+        if (guide) visit(actors::guardianId, 1);
+        return result;
+    }
+
+    // Use real frame time even while paused. Refresh all requested models
+    // before returning at most one retirement to the API resource owner.
+    template<class Slots>
+    int expired(Slots &resident, bool guide, std::uint64_t now) const {
+        int result = -1;
+        for (size_t i = 0; i < capacity; ++i) {
+            const auto &slot = resident[i];
+            if (!slot) continue;
+            if (wants(int(i), guide)) slot->lastSeen = now;
+            else if (result < 0 && now >= slot->lastSeen && now - slot->lastSeen >= graceMs)
+                result = int(i);
+        }
+        return result;
     }
 };
 

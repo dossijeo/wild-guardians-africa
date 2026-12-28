@@ -643,12 +643,14 @@ struct ContactOwners {
 // One responsive face per published contact. No IK, gaze targeting of the
 // hands, new task clock, or attempt to infer delivery from a walk cycle.
 inline void contact(std::vector<WorldActor> &people, std::string_view kind, float x,float z,float age,
-                    double started=0.,ContactOwners *owners=nullptr) {
+                    double started=0.,ContactOwners *owners=nullptr,
+                    const std::vector<WorldActor> *previous=nullptr) {
     const bool wet=kind=="splash", found=kind=="leaf", sow=kind=="seed", lift=kind=="lift";
     if (!(wet || found || sow || lift || kind=="soil") || !(age>=0 && age<.55f)) return;
     auto key=wet?1u:found?2u:sow?3u:lift?4u:5u;
     auto *entry=owners ? &owners->find(key,x,z,started) : nullptr;
     WorldActor *nearest=nullptr;
+    bool picked=false;
     float best=2.1f*2.1f;
     for (auto &p:people) {
         if (!worker(p)) continue;
@@ -658,6 +660,25 @@ inline void contact(std::vector<WorldActor> &people, std::string_view kind, floa
         if (!matching || (entry && entry->face && (p.faceTraits!=entry->face || p.id!=entry->id))) continue;
         float d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);
         if (!(d < 2.1f*2.1f)) continue;
+        // A crop becomes a carried crate in this publication. Prefer
+        // the worker who finished harvesting to a passing carrier.
+        // Recovering a dropped crate uses the accelerated pickup clip.
+        if (lift && previous && entry && !entry->face) {
+            bool fresh=false;
+            if (p.clip=="carry" && !p.load.carry) {
+                for (const auto &old:*previous) {
+                    if (old.id!=p.id) continue;
+                    const float dx=p.x-old.x, dz=p.z-old.z;
+                    fresh=old.clip=="harvest" && !old.load.pickup && old.model==p.model &&
+                          old.faceTraits==p.faceTraits && worker(old) && dx*dx+dz*dz<=1.f;
+                    break;
+                }
+            }
+            if (fresh!=picked) {
+                if (fresh) { nearest=&p; best=d; picked=true; }
+                continue;
+            }
+        }
         // Initial planting and watering face the confirmed target. Resolve
         // competing workers only on first contact. Harvest has no such heading.
         if (nearest && (wet || sow || kind=="soil")) {

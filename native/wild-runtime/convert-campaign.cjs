@@ -4,7 +4,7 @@ const path = require('node:path');
 const [root, dest] = process.argv.slice(2);
 const esbuild = require(path.join(root, 'node_modules/esbuild'));
 const build = esbuild.buildSync({
-  stdin: { contents: "export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
+  stdin: { contents: "export {BASIC_MESSAGES,TUTORIAL_MESSAGES} from './src/tutorial/messages.js'; export {translate} from './public/i18n/catalog.js'; export {newGame, BIOMES, CULTURES} from './src/simulation/game.js'; export {serialize} from './src/persistence/snapshots.js'; export {dailyRunMetres} from './src/simulation/locomotion.js'; export {BALANCE} from './src/simulation/balance.js'; export {WORKER_SPATIAL_PROFILE} from './src/world/wild-engine/spatial-movement-profiles.js'; export {PROFILES} from './src/simulation/workforce.js'; export {WORKER_RECOVERY, RECOVERY_EXIT_SECONDS} from './src/simulation/worker-recovery.js'; export {default as workers} from './public/content/worker-actions.json'; export {GUARDIAN_ATTACK_TIMING} from './src/simulation/guardian-timing.js';", resolveDir: root },
   write: false, metafile: true, bundle: true, platform: 'node', format: 'cjs',
   absWorkingDir: root, define: { 'import.meta.env': '{}' }
 });
@@ -51,7 +51,14 @@ if (process.argv[4]) {
     });
     rows.push('    {"'+id+'", '+speed+', {'+clips.join(', ')+'}},');
   }
-  fs.writeFileSync(process.argv[4], rows.join('\n') + '\n};\n');
+  const {BASIC_MESSAGES: steps,TUTORIAL_MESSAGES: messages,translate} = api.exports;
+  const english = {};
+  for (const [id,message] of Object.entries(messages)) english[id] = translate(message.text,'en');
+  for (const id of Object.values(steps)) assert.ok(messages[id]?.text && english[id]);
+  const data = JSON.stringify({steps,messages,english});
+  assert.ok(!data.includes(')WG"'));
+  rows.push('};','inline constexpr char lessonData[] = R"WG(' + data.match(/.{1,4096}/gu).join(')WG"\nR"WG(') + ')WG";');
+  fs.writeFileSync(process.argv[4], rows.join('\n') + '\n');
 }
 const escape = s=>s.replaceAll('\\','/').replaceAll(' ','\\ ');
 fs.writeFileSync(dest+'.d', escape(dest)+': '+Object.keys(build.metafile.inputs)

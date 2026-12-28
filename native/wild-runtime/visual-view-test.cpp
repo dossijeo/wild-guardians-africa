@@ -57,6 +57,36 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(0), SDL_GetError());
+        // A passer-by already carries another crate closer to the plant.
+        // Lock the reaction on the new carrier even across a draw-order change.
+        for (bool reverse : {false,true}) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before(2), after;
+            std::vector<WorldEffect> effects;
+            for (int n=0;n<2;++n) {
+                auto &p=before[n];
+                p.id=n?"worker-2":"worker-1";
+                p.faceTraits=42+n;
+                p.model=n?"olderFemale":"youngMale";
+                p.clip=n?"carry":"harvest";
+                p.time=n?.7f:3.54f;
+                p.x=n?.38f:.94f;
+            }
+            const auto start=before;
+            for (int tick=0;tick<=4;++tick) {
+                after=start;
+                after[0].clip="carry";
+                after[0].time=.04f*tick;
+                after[0].x+=.04f*tick;
+                if (reverse != bool(tick%2)) std::swap(after[0],after[1]);
+                const J cue={{"village",J::array({J::array({"lift",0,0,tick*.04,.55})})}};
+                scene.present(cue,12.+.04*tick,{false,false,false,true,1},{.04,0,true},
+                              before,after,effects,[](float,float){return 0.f;});
+                before=after;
+            }
+            check(after[reverse].gazeY<0 && !after[!reverse].gazeY,
+                  "A passing carrier took another worker's lift");
+        }
         // A welcome during the release should not depend on which
         // publication delivered the arrival notice.
         auto welcome = [](const char *task, int shift, int lag) {
@@ -430,6 +460,17 @@ int main() {
         sample(36.);
         check(world.actors()[0].gazeY<0 && !world.actors()[1].gazeY && !world.actors()[2].gazeY,
               "Water contact escaped its working neighbour");
+        const auto waterFace=world.actors()[0];
+        for (auto kind : {"growth","multiply"}) {
+            grow["gesture"]={{"kind",kind},{"at",35.9},{"origin",nullptr},
+                             {"contact",{{"x",2},{"z",3},{"y",2}}}};
+            sample(36.);
+            const auto &face=world.actors()[0];
+            check(world.actors().back().castActing && face.blink==waterFace.blink &&
+                  face.gazeY==waterFace.gazeY && face.mouth==waterFace.mouth,
+                  "Summon interrupted a splash on a working face");
+        }
+        grow["gesture"]=nullptr;
         hud.speed=5;
         sample(36.1);
         check(!world.actors()[0].gazeY,"Fast play retained a contact");
@@ -439,6 +480,11 @@ int main() {
         sample(36.2);
         const float firstPick=world.actors()[0].smile;
         check(firstPick>.10f,"Harvest effort masked the pick");
+        grow["gesture"]={{"kind","growth"},{"at",36.1},{"origin",nullptr},
+                         {"contact",{{"x",2},{"z",3},{"y",2}}}};
+        sample(36.2);
+        check(world.actors()[0].smile==firstPick,"A cast erased the harvest smile");
+        grow["gesture"]=nullptr;
         grow["emotions"]={{"worker-99",{0,0,220,0}}};
         sample(36.3);
         check(world.actors()[0].smile<-.5f,"Harvest erased concern");

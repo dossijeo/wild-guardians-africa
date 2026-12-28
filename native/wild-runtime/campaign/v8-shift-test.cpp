@@ -4,6 +4,7 @@
 #include "shift.h"
 #include "arrival.h"
 #include "view.h"
+#include "session-probe.h"
 #include "../campaign-physics/frame-writer.h"
 #include <chrono>
 #include <filesystem>
@@ -15,6 +16,29 @@ using namespace wild::campaign::workforce;
 struct StagedReference : V8Session {
     StagedReference(const std::filesystem::path &root, const std::filesystem::path &parent)
         : V8Session(root, std::filesystem::is_directory(root / "motion-packs") ? root : parent) {}
+};
+
+// Tutorial text is a transition. A record is an event and must occur
+// exactly once. Rebuild the state consumed by the UI from those two channels.
+class LessonObserver {
+    Json state = Json::object();
+  public:
+    void compare(const Json &observations,const Json &reply,const Json &view) {
+        state["value"] = nullptr;
+        state["profileRecords"] = Json::array();
+        for (const auto &event : observations) {
+            const auto &type = event.at("type");
+            if (type=="profile") state.at("profileRecords").push_back(event.at("value"));
+            if (type=="tutorialResult") state.at("value") = event.at("value");
+            if (type=="transition") {
+                if (event.at("field")=="tutorial.presentation") state["presentation"]=event.at("value");
+                if (event.at("field")=="tutorial.hiringNarration") state["hiringNarration"]=event.at("value");
+            }
+        }
+        if (state!=reply.at("tutorial"))
+            throw std::runtime_error("Tutorial mismatch: "+Json::diff(state,reply.at("tutorial")).dump().substr(0,600));
+        if (view.at("pauses")!=reply.at("pauses")) throw std::runtime_error("Tutorial pause changed");
+    }
 };
 
 int main(int argc, char **argv) try {
@@ -39,10 +63,47 @@ int main(int argc, char **argv) try {
         if (!result.contains("save")) throw std::runtime_error("No checkpoint: " + result.value("note",""));
         return Json::parse(result.at("save").get_ref<const std::string &>());
     };
-    send({{"action","start"}, {"snapshot",worldSites[0][0]},
-          {"nativeAnimals",1}, {"traceImpact",1}, {"impactMetadataOnly",1},
-          {"tutorial",{{"enabled",true},{"language","es"},{"seen",Json::array()}}}});
-    send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    const Json options = {{"enabled",true},{"language","es"},{"seen",Json::array()}};
+    const Json start{{"action","start"},{"snapshot",worldSites[0][0]},
+                     {"nativeAnimals",1},{"traceImpact",1},{"impactMetadataOnly",1},{"tutorial",options}};
+    if (argc==2 || std::string(argv[2])=="--replay") {
+        auto repeat = start;
+        repeat["tutorial"]["language"] = "en";
+        repeat["tutorial"]["seen"] = Json::array({"retired","basic.complete","basic.complete"});
+        test::SessionProbe replay(repeat);
+        LessonObserver reader;
+        reader.compare(replay.observations,send(repeat),replay.initial);
+        for (const auto &action : {"tutorialPresent","tutorialSkip","tutorialUpdate","tutorialSkip"}) {
+            const Json command{{"action",action}};
+            auto view = replay.send(command);
+            reader.compare(replay.observations,send(command),view);
+        }
+        replay.close();
+        pipe.close();
+        pipe.openAt(std::filesystem::u8path(argv[1]));
+        test::SessionProbe fresh(start);
+        LessonObserver guide;
+        guide.compare(fresh.observations,send(start),fresh.initial);
+        auto check = [&](const Json &command) {
+            auto view = fresh.send(command);
+            guide.compare(fresh.observations,send(command),view);
+        };
+        check({{"action","tutorialSkip"}});
+        check({{"action","tutorialPresent"}});
+        check({{"action","tutorialUpdate"},{"narrating","basic.introduction"}});
+        check({{"action","tutorialDismiss"},{"messageId","basic.center"}});
+        check({{"action","tutorialDismiss"},{"messageId","basic.introduction"},{"variant","stale"}});
+        check({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+        check({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+        check({{"action","tutorialPresent"}});
+        check({{"action","tutorialDismiss"},{"messageId","basic.center"},{"automatic",true}});
+        check({{"action","tutorialUpdate"}});
+        fresh.close();
+        std::cout << "Native tutorial: 16 English and Spanish responses matched\n";
+    } else {
+        send(start);
+        send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+    }
     send({{"action","recommended"}});
     const auto guide = send({{"action","tutorialGuide"},{"toolKind","plant"}});
     const auto &p = guide.at("guide").at("target").at("position");
@@ -96,8 +157,48 @@ int main(int argc, char **argv) try {
     }
     auto exercise = [&](Crew crew, bool extra) {
         auto before = save();
-        const auto reply = send({{"action",extra ? "extra" : "hire"},{"crew",crew}});
+        const Json command{{"action",extra ? "extra" : "hire"},{"crew",crew}};
+        const auto reply = send(command);
+        {
+            test::SessionProbe session({{"action","start"},{"snapshot",before.dump()},
+                {"traceImpact",1},{"nativeAnimals",1},{"impactMetadataOnly",1},{"tutorial",options}});
+            LessonObserver reader;
+            auto initial = session.observations;
+            auto native = session.send(command);
+            initial.insert(initial.end(),session.observations.begin(),session.observations.end());
+            reader.compare(initial,reply,native);
+            test::verifyHire(native,reply);
+            const auto &actors = native.at("actors");
+            // Live movement clips require route acquisition, which is not
+            // resumed from a foreign checkpoint by the native planner yet.
+            const auto rejected = session.send({{"action","extra"},{"crew",{999,0,0,0}}});
+            if (rejected.at("workers") != native.at("workers") || rejected.at("money") != native.at("money") ||
+                rejected.at("actors") != actors || rejected.at("elapsed") != native.at("elapsed"))
+                throw std::runtime_error("Rejected order changed the live campaign");
+            bool refusal = false;
+            for (const auto &event : session.observations)
+                if (event.at("type") == "commandResult" && event.at("action") == "extra")
+                    refusal = event.at("note") == "rejected";
+            if (!refusal) throw std::runtime_error("Missing refusal effect");
+            session.close();
+        }
         auto after = save();
+        if (!extra) {
+            // A save loader need not preserve insertion order. Even if the
+            // queued workers come first, the occupied doorway stays occupied.
+            auto shuffled = after;
+            auto &workers = shuffled.at("workers");
+            std::reverse(workers.begin(),workers.end());
+            test::SessionProbe restored({{"action","start"},{"snapshot",shuffled.dump()}});
+            const auto &actors = restored.initial.at("actors");
+            if (actors.size()!=1 || actors.at(0).at(0)!=reply.at("actors").at(0).at(0))
+                throw std::runtime_error("Queued worker displaced the doorway occupant");
+            restored.close();
+        }
+        if (argc==3 && std::string(argv[2])=="--replay") {
+            Json replay{{"snapshot",before},{"command",command},{"reply",reply}};
+            std::cout << "REPLAY " << replay.dump() << '\n';
+        }
         const auto &ids = after.at("commandIds");
         if (ids.size() != before.at("commandIds").size()+1)
             throw std::runtime_error("Reference rejected order: " + reply.value("note",""));

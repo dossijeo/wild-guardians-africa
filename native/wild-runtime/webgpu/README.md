@@ -155,7 +155,9 @@ Los animales en caída, rodamiento o recuperación conservan las coordenadas hor
 
 El presentador utiliza el mismo muestreo C++ de las bestias que SDL3. Antes del primer WGA de cada especie pide los archivos de movimiento y apoyo al mismo origen que el worker. Comprueba el orden de los huesos al admitir el WGA. Los dos módulos WASM tienen memorias independientes y cada uno retiene sus datos decodificados. Los bancos WGA siguen completos. El límite de muestreo ordinario es de 128 animales por vista.
 
-El catálogo incluye cuatro perfiles de granjero y cinco especies. Quedan pendientes la actuación completa, los niveles de textura y la expulsión de modelos. La preparación y la subida al terminar una descarga todavía son síncronas. La prueba compara el mismo encuadre con y sin personajes para comprobar visibilidad. No mide la fluidez.
+El catálogo incluye cuatro perfiles de granjero, cinco especies y el guardián. La política de [ActorDemand](../world-composition.h) da prioridad al guardián y después a las bestias. Entre iguales se conserva el orden de publicación. Un modelo solicitado sigue en memoria aunque quede fuera de cámara. Tras 15 segundos de reloj real sin demanda, se retira como máximo un modelo por cuadro. Al volver se recarga el WGA, con su WGF si es el guardián. Se conservan el banco de movimiento de cada especie y los datos de voz de la sesión. La retirada libera los recursos del modelo sin esperar a la GPU. El navegador puede mantener la memoria ya reservada por WASM para reutilizarla.
+
+Una descarga que termina después de desaparecer su última referencia se descarta antes de subirla. En las estadísticas de `settleActors()`, `models` cuenta instalaciones acumuladas y `bytes` incluye descargas descartadas. La preparación y el envío al terminar una descarga siguen siendo síncronos. La prueba de Edge adelanta solo el reloj de residencia, retira y vuelve a cargar animales y guardián, comprueba los dibujos, los rayos y los gestos faciales, y verifica que se reutilizan los bancos de movimiento. Estas comprobaciones no miden la fluidez.
 
 ### Efectos de defensa
 

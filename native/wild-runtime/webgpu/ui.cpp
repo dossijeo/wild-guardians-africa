@@ -306,16 +306,23 @@ struct Screen {
     float portraitYaw = 0;
     float subject[3]{};
 #endif
-    bool installActor(unsigned id) {
-        if (!terrainReady)
-            return false;
+    std::uint64_t actorNow() const {
+        auto now = std::uint64_t(emscripten_get_now());
+#ifdef WILD_WEB_PROBE
+        now += actorTimeOffset;
+#endif
+        return now;
+    }
+    int installActor(unsigned id) {
+        if (!terrainReady || !actors.name(id)) return 0;
+        if (actors.discardObsolete(id)) return 2;
         if (!actors.initialized) {
             actors.initialized =
                 actors.pass.init(device, format, actorVertex, actorFragment,
                                  sky.dayView(), sky.nightView(), sky.skySampler(), terrain.shadowView(),
                                  terrain.shadowSampler(), speakingVertex);
         }
-        if (!actors.initialized || !actors.install(id))
+        if (!actors.initialized || !actors.install(id, actorNow()))
             return false;
         defenseDirty = true;
         return true;
@@ -407,6 +414,9 @@ struct Screen {
         wgpuInstanceRelease(instance);
         return surface != nullptr;
     }
+#ifdef WILD_WEB_PROBE
+    std::uint64_t actorTimeOffset = 0;
+#endif
     bool submit(unsigned w, unsigned h, const UiVertex *v, size_t n, wild::WorldScene *scene = nullptr,
                 const wild::render::visible_plan::Projection *projection = nullptr, bool page = false) {
         const float *vp = projection ? projection->vp.x : nullptr;
@@ -426,7 +436,7 @@ struct Screen {
         }
         if (vp && scene && skyReady &&
             (!actors.prepare(*scene, [&](float x, float z) { return heightAt(x, z); },
-                             current.items(), guideViewport.w > 0, travel.seconds()) || !prepareDefense()))
+                             current.items(), guideViewport.w > 0, travel.seconds(), actorNow()) || !prepareDefense()))
             return false;
         WGPUSurfaceTexture next{};
         wgpuSurfaceGetCurrentTexture(surface, &next);
@@ -759,11 +769,14 @@ EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveActor(unsigned n) {
 EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveFace(unsigned n) {
     return screen ? screen->actors.reserveFace(n) : nullptr;
 }
-EMSCRIPTEN_KEEPALIVE int wildInstallActor(unsigned id) { return screen && screen->installActor(id); }
+EMSCRIPTEN_KEEPALIVE int wildInstallActor(unsigned id) { return screen ? screen->installActor(id) : 0; }
 EMSCRIPTEN_KEEPALIVE int wildPlace(unsigned size) { return screen ? screen->place(size) : -1; }
 EMSCRIPTEN_KEEPALIVE int wildPage() { return screen ? screen->missing() : -1; }
 EMSCRIPTEN_KEEPALIVE int wildCommitPlacement() { return screen && screen->applyPlacement(); }
 #ifdef WILD_WEB_PROBE
+EMSCRIPTEN_KEEPALIVE void wildAgeActors() {
+    if (screen) screen->actorTimeOffset += wild::render::ActorDemand::graceMs;
+}
 EMSCRIPTEN_KEEPALIVE unsigned wildMotionStat(unsigned field) {
     return screen ? screen->actors.motionStat(field) : 0;
 }

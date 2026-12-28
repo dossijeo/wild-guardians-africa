@@ -251,6 +251,14 @@ Con WILD_V8_ROOT configurado, el objetivo explícito wild-campaign-preflight con
 
 El empaquetado privado ejecuta la misma comprobación y mantiene la auditoría posterior sobre los archivos copiados. Node sigue siendo una herramienta del build. Este control no acredita cargas dinámicas, licencias completas, disponibilidad en otras máquinas ni distribución pública.
 
+## Comparación de reglas de campaña
+
+Con `BUILD_TESTING=ON`, compilar `wild-native-session-test` y ejecutar `ctest --test-dir <build> -R "^wild-native-session-test$" --output-on-failure`. El ejecutable de prueba usa LocalTransport con la sesión C++ en su propio hilo. Arranca las 30 combinaciones de bioma y cultura, comprueba los primeros pasos del tutorial, rechaza contratar sin centro y verifica que el cierre libera los cuerpos. Para producir los datos todavía se usa Node durante la compilación.
+
+Si se dispone de la campaña integrada de referencia, compilar también `wild-v8-shift-test`. Con la carpeta del motor instalado como primer argumento, compara el tutorial en español e inglés, la contratación inicial y la ampliación de plantilla. El argumento adicional `--replay` imprime dos líneas con prefijo `REPLAY `. Quitar el prefijo y reunir ambos objetos en una matriz JSON permite ejecutar `wild-native-session-test <archivo.json>` en otra máquina sin V8. La opción independiente `--route` observa la salida de los granjeros en la referencia durante 180 segundos simulados.
+
+La sesión C++ está limitada a pruebas. Faltan, entre otras funciones, el avance autónomo del mundo, las rutas de los trabajadores, el combate y la escritura de partidas. Las pruebas usan datos generados y no abren perfiles personales.
+
 ## Perfiles y dependencias de la campaña integrada
 
 Con la configuración V8 y las pruebas habilitadas, compilar `wild-v8-campaign-test` y ejecutar `ctest --test-dir <build> -R "^wild-v8-(profile|graph)-test$" --output-on-failure`. Para probar los recursos de una distribución previa, ejecutar `wild-v8-campaign-test.exe <paquete>/engine --profile` con las bibliotecas de prueba accesibles.

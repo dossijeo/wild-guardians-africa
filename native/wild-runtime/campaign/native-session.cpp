@@ -1,0 +1,152 @@
+#include "native-session.h"
+#include "arrival.h"
+#include "shift.h"
+#include "tutorial.h"
+#include <optional>
+#include "../campaign-physics/frame-writer.h"
+#include "identity.h"
+#include <atomic>
+
+extern "C" int spatial_body_count();
+
+namespace wild::campaign {
+namespace {
+// The existing C spatial ABI has a process-wide body registry. Do not clear
+// somebody else's simulation, including on failed or overlapping startup.
+class SpatialLease {
+    inline static std::atomic_flag occupied = ATOMIC_FLAG_INIT;
+  public:
+    SpatialLease() {
+        if (occupied.test_and_set(std::memory_order_acquire))
+            throw std::logic_error("Campaign already open");
+        if (spatial_body_count()) {
+            occupied.clear(std::memory_order_release);
+            throw std::logic_error("Spatial registry still in use");
+        }
+    }
+    SpatialLease(const SpatialLease &) = delete;
+    SpatialLease &operator=(const SpatialLease &) = delete;
+    ~SpatialLease() { occupied.clear(std::memory_order_release); }
+};
+
+workforce::Crew readCrew(const Json &input) {
+    const auto &list = input.at("crew");
+    workforce::Crew crew{};
+    if (!list.is_array() || list.size() != crew.size()) throw std::invalid_argument("Invalid crew");
+    for (size_t i = 0; i < crew.size(); ++i) {
+        const auto &n = list.at(i);
+        if (!n.is_number_integer() || n < 0 || n > 999) throw std::invalid_argument("Invalid worker count");
+        crew[i] = n.get<int>();
+    }
+    return crew;
+}
+} // namespace
+
+struct NativeSession::State {
+    SpatialLease lease;
+    const std::string identity = newIdentity();
+    FrameWriter writer;
+    Json game;
+    std::optional<Tutorial> tutorial;
+    workforce::Arrivals arrivals;
+    std::uint64_t nextBody = 1, sequence = 0;
+
+    void start(const Json &input) {
+        if (sequence || !game.is_null()) throw std::logic_error("Repeated campaign start");
+        auto snapshot = Json::parse(input.at("snapshot").get_ref<const std::string &>());
+        if (snapshot.at("saveVersion") != 1 || snapshot.at("villages").empty() ||
+            input.value("generateVillage",false) || snapshot.at("villages").front().at("buildings").empty())
+            throw std::invalid_argument("Expected a resolved campaign site");
+        if (workforce::present(snapshot,"raid") || workforce::present(snapshot,"workerPhysicsCheckpoint"))
+            throw std::invalid_argument("Combat restoration unavailable");
+        // Saved roster order is not authority over a doorway. Occupants
+        // with confirmed positions take precedence over a queue on restore.
+        for (bool queued : {false,true})
+            for (const auto &w : snapshot.at("workers"))
+                if ((w.value("nativeRouteAdmission","")=="pending-farm-arrival-resources")==queued)
+                    arrivals.restore(w,nextBody);
+        if (input.contains("tutorial")) tutorial.emplace().start(snapshot,input.at("tutorial"));
+        game.swap(snapshot);
+    }
+
+    bool hire(const Json &input, bool extra) {
+        const auto *center = activeCenter(game);
+        if (!center) return false;
+        const auto id = identity + "-" + std::to_string(sequence + 1);
+        workforce::HireOrder order{id,readCrew(input),extra,center->at("id")};
+        Json draft = game;
+        if (workforce::hire(draft,order,workforce::model::terms) != workforce::HireResult::accepted)
+            return false;
+
+        // A daily shift can retain workers still finishing a previous job.
+        // Match by identity, not by the size of yesterday's roster.
+        std::unordered_set<std::string> retained;
+        for (auto &w : draft.at("workers")) {
+            const auto &key = w.at("id").get_ref<const std::string &>();
+            if (!retained.insert(key).second) throw std::logic_error("Duplicate worker");
+            if (arrivals.body(key) || arrivals.pending(key) || w.at("status") != "arriving") continue;
+            arrivals.request(w);
+            w["nativeRouteAdmission"] = "pending-farm-arrival-resources";
+        }
+        for (const auto &w : game.at("workers")) {
+            const auto &key = w.at("id").get_ref<const std::string &>();
+            if (!retained.count(key)) arrivals.release(key);
+        }
+        arrivals.admit(draft.at("workers"),nextBody);
+        game.swap(draft);
+        return true;
+    }
+
+    std::string_view submit(const Json &input) {
+        const auto &action = input.at("action").get_ref<const std::string &>();
+        std::string note;
+        Json extra = Json::object();
+        if (action == "start") start(input);
+        else if (!sequence) throw std::logic_error("Campaign not started");
+        else if (action == "hire" || action == "extra") {
+            if (!hire(input,action == "extra")) note = "rejected";
+        } else if (action=="tutorialDismiss" || action=="tutorialPresent" || action=="tutorialUpdate" ||
+                   action=="tutorialSkip") {
+            if (!tutorial) throw std::invalid_argument("Tutorial not enabled");
+        } else if (action == "advance" && (!game.at("pauses").empty() || workforce::present(game,"result"))) {
+            if (input.contains("requestId"))
+                extra["advanceAck"] = {{"requestId",input.at("requestId")},{"inputSecondsConsumed",0}};
+        } else if (action == "save") {
+            // A checkpoint owned by another planner cannot describe new routes.
+            note = "save-unavailable";
+        } else throw std::invalid_argument("Unsupported native campaign command: " + action);
+
+        if (tutorial) extra["tutorial"] = tutorial->execute(game,input);
+        auto reply = workdayView(game,arrivals.visibleRows(game));
+        reply.update(extra);
+        reply["note"] = note;
+        reply["nativeAnimals"] = 1;
+        reply["gesture"] = nullptr;
+        reply["palettes"] = Json::array();
+        reply["cues"] = Json::array();
+        reply["impactOwners"] = {{"session",identity},{"seq",sequence+1},{"rows",Json::array()}};
+        const auto result = writer.write(reply.dump());
+        ++sequence;
+        return result;
+    }
+};
+
+NativeSession::NativeSession(const std::filesystem::path &,const std::filesystem::path &)
+    : state_(std::make_unique<State>()) {}
+NativeSession::~NativeSession() = default;
+void NativeSession::close() noexcept { state_.reset(); }
+
+std::string_view NativeSession::submit(std::string_view command) {
+    if (!state_) throw std::logic_error("Native campaign closed");
+    try {
+        if (command.empty() || command.size() > FrameReader::maxJson ||
+            command.find('\n') != std::string_view::npos)
+            throw std::invalid_argument("Invalid campaign input");
+        return state_->submit(Json::parse(command));
+    } catch (...) {
+        // Never allow a second command after a failed physical transition.
+        close();
+        throw;
+    }
+}
+} // namespace wild::campaign

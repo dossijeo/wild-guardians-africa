@@ -334,7 +334,9 @@ class VillageScene {
             else
                 parting.at = -1;
         }
-        const bool acting = h.enabled && !h.raid && h.speed<5 && !h.hiring && gesture.is_null();
+        const bool fieldContacts = h.enabled && !h.raid && h.speed<5 && !h.hiring &&
+                                   (gesture.is_null() || agricultural);
+        const bool acting = fieldContacts && gesture.is_null();
         if (localLook) {
             const bool third = yielding && samePair && speaker < after.size() && listener < after.size() &&
                                speaker != listener && speaker != observerIndex && listener != observerIndex;
@@ -502,8 +504,14 @@ class VillageScene {
                 e.x = row.at(1); e.z = row.at(2);
                 e.age = row.at(3); e.duration = row.at(4);
                 e.y = heightAt(e.x, e.z);
-                if (acting && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
-                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,elapsed-e.age,&contactOwners);
+                // Only idle neighbours follow a farm spell. Workers keep
+                // the same owner and reaction until their marker expires.
+                if (fieldContacts && std::isfinite(e.y) && e.age >= 0 && e.age < e.duration) {
+                    const bool onset=window.previousShown && window.gap>0 && window.gap<=.25 &&
+                                     e.age<=window.gap+.00001;
+                    wild::acting::contact(after,row.at(0).get_ref<const std::string &>(),e.x,e.z,e.age,
+                                          elapsed-e.age,&contactOwners,onset ? &before : nullptr);
+                }
                 if (std::isfinite(e.y) && e.age >= 0 && e.age < e.duration)
                     effects.push_back(std::move(e));
             }
