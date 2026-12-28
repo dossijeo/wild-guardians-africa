@@ -3247,10 +3247,11 @@ int main(int argc,char **argv) {
             WorldActor a;
             a.model="hyena";a.scale=1;a.x=3;a.z=4;a.y=8;
             std::vector<render::ThreatMarker> markers;
-            std::vector<DefenseVertex> vertices;
+            render::EffectMesh effects;
+            const auto &vertices = effects.vertices();
             DefenseTerrain floorMesh;
             auto draw = [&] {
-                render::worldEffects({}, floorMesh, markers, nullptr, nullptr, WorldCamera{}, vertices);
+                return effects.prepare(floorMesh, markers, nullptr, nullptr, WorldCamera{});
             };
             render::missingActor(markers, actors::guardianId, a);
             render::missingActor(markers, actors::actorIndex("olderMale"), a);
@@ -3259,10 +3260,11 @@ int main(int argc,char **argv) {
             render::missingActor(markers, actors::actorIndex(a.model), a);
             draw();
             check(vertices.size()==24 && vertices[0].x==3 && vertices[12].x==6, "pending herd markers");
+            check(!draw(), "stable threat markers");
             markers.clear();
+            check(draw() && vertices.empty(), "resident models clear the final markers");
+            effects.publish({{"growth",0,0,0,1,1,1}});
             draw();
-            check(vertices.empty(), "resident models clear the final markers");
-            render::worldEffects({{"growth",0,0,0,1,1,1}},floorMesh,markers,nullptr,nullptr,WorldCamera{},vertices);
             check(vertices.empty(), "expired growth has no geometry");
             a.x = 3;
             wild::render::WorldInstance disk{};
@@ -3271,6 +3273,45 @@ int main(int argc,char **argv) {
                 int &reads;
                 float height(float x, float z, float) const { ++reads; return x + z; }
             } floor{reads};
+            std::vector<WorldEffect> items{{"aim",0,0,0,1,.1f,1},{"cast-growth",3,1,4,1,.4f,2.2f}};
+            WorldCamera camera{};
+            ActorPackage bank;
+            auto &clip = bank.clips.emplace_back();
+            clip.name = "cast";
+            clip.rate = 30;
+            clip.frames = 2;
+            clip.emit.resize(2);
+            WorldActor caster;
+            caster.model = "guardian";
+            caster.clip = clip.name;
+            auto mesh = [&](const WorldActor *source = nullptr) {
+                effects.publish(items);
+                return effects.prepare(floor, markers, source, &bank, camera);
+            };
+            check(mesh() && reads && !vertices.empty(), "effect terrain build");
+            const auto ground = vertices.size();
+            reads = 0;
+            check(!mesh() && !reads, "repeated publication reuses terrain");
+            markers.push_back({2,3,4});
+            check(mesh(&caster) && effects.beamCount() && vertices.size()==ground+12+effects.beamCount() &&
+                  vertices[ground].x==2 && !reads, "ground then threat then beams");
+            check(!mesh(&caster), "stable cast");
+            caster.time = .01f;
+            check(mesh(&caster), "advance hand sample");
+            camera.distance += 12;
+            check(mesh(&caster) && !reads, "zoom beams without resampling terrain");
+            caster.id = "tutorial-guide";
+            check(mesh(&caster) && !effects.beamCount() && vertices.size()==ground+12 && !reads, "clear last cast");
+            markers.clear();
+            check(mesh() && vertices.size()==ground && !reads, "retain only ground");
+            items[0].radius += 1;
+            check(mesh() && reads, "changed ground effect");
+            reads = 0;
+            effects.invalidate();
+            check(mesh() && reads, "terrain replacement");
+            items.clear();
+            check(mesh() && vertices.empty() && !mesh(), "clear last effect once");
+            reads = 0;
             check(wild::render::actorContact(a,floor,disk) && disk.y==8 && !reads,"authored origin");
             a.motionId=1;
             check(wild::render::actorContact(a,floor,disk) && disk.y==7.025f && reads==1,"sampled contact");

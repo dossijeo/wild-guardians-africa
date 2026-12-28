@@ -1,4 +1,5 @@
 #include "native-session.h"
+#include "native-slot.h"
 #include "dawn.h"
 #include "repair.h"
 #include "farm-power.h"
@@ -54,7 +55,7 @@ struct NativeSession::State {
             throw std::invalid_argument("Combat restoration unavailable");
         workforce::power::checkCheckpoint(snapshot);
         if (snapshot.contains("wildSession")) {
-            if (snapshot.at("wildSession")!=1 || snapshot.contains("workerNativeAuthorityCheckpoint"))
+            if (!nativeSlot(snapshot))
                 throw std::invalid_argument("Unknown native campaign checkpoint");
             routes.resume(snapshot);
         }

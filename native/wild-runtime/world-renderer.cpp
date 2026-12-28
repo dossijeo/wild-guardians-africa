@@ -678,7 +678,7 @@ struct WorldRenderer::Impl {
     SDL_GPUDevice *gpu = nullptr;
     SDL_GPUTextureFormat format{};
     DefenseTerrain defenseTerrain;
-    std::vector<WorldEffect> defenseEffects;
+    wild::render::EffectMesh effectMesh;
     SDL_GPUBuffer *defenseBuffer = nullptr;
     SDL_GPUTransferBuffer *defenseTransfer = nullptr;
     SDL_GPUGraphicsPipeline *defensePipeline = nullptr;
@@ -772,7 +772,6 @@ struct WorldRenderer::Impl {
     std::string loadingModel, loadError;
     wild::render::ActorDemand::RetryTimes retryAt{};
     std::vector<wild::render::ThreatMarker> threatMarkers;
-    std::vector<DefenseVertex> effectVertices;
     size_t pending = 0;
     bool unavailable = false;
     void streamActors(const wild::render::ActorDemand &);
@@ -906,6 +905,7 @@ bool WorldRenderer::Impl::loadFrame(const WorldFrame &frame, std::shared_ptr<Wor
         frame.chunks.size() > 256)
         return SDL_SetError("Datos del mundo inválidos");
     defenseTerrain.set(frame);
+    effectMesh.invalidate();
     const char *base = SDL_GetBasePath();
     if (!base)
         return false;
@@ -1295,8 +1295,7 @@ void WorldRenderer::Impl::clearScene() {
     worldCreate.reset();
     if (!gpu)
         return;
-    defenseEffects.clear();
-    std::vector<DefenseVertex>().swap(effectVertices);
+    effectMesh = {};
     defenseTerrain.chunks.clear();
     defenseCount = 0;
     if (defenseBuffer)
@@ -1663,7 +1662,7 @@ void WorldRenderer::effects(const std::vector<WorldEffect> &items) {
             warned = true;
         }
     }
-    impl->defenseEffects.assign(items.begin(), items.begin() + WorldEffect::fitting(items.size()));
+    impl->effectMesh.publish(items);
 }
 bool WorldRenderer::Impl::defenseInit() {
     SDL_GPUShader *vs = createShader(gpu, "defenseVS", SDL_GPU_SHADERSTAGE_VERTEX, 1, 0),
@@ -1699,10 +1698,11 @@ bool WorldRenderer::Impl::defenseInit() {
     return vortexPipeline != nullptr;
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &camera) {
-    auto &verts = effectVertices;
     const auto *guardian = castSource.get(worldActors);
-    wild::render::worldEffects(defenseEffects, defenseTerrain, threatMarkers, guardian,
-        guardian ? &actorAssets[wild::actors::guardianId]->data : nullptr, camera, verts);
+    effectMesh.prepare(defenseTerrain, threatMarkers, guardian,
+        guardian ? &actorAssets[wild::actors::guardianId]->data : nullptr, camera);
+    // A recorded SDL copy may still be cancelled with its command buffer.
+    const auto &verts = effectMesh.vertices();
     defenseCount = Uint32(verts.size());
     if (!defenseCount)
         return true;
@@ -2156,6 +2156,7 @@ void WorldRenderer::Impl::streamActors(const wild::render::ActorDemand &demand) 
 #endif
         if (staged && wanted) {
             actorAssets[completed] = std::move(staged);
+            if (completed == wild::actors::guardianId) effectMesh.invalidate();
 #ifdef WILD_VALIDATION_PROFILE_ONLY
             published = true;
 #endif
@@ -2670,7 +2671,7 @@ bool WorldRenderer::prepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &cam, i
     }
     V3 eye{scene.eyeNight[0], scene.eyeNight[1], scene.eyeNight[2]};
     auto &visible = p.visibleInstances;
-    const wild::render::CropPulses pulses(p.defenseEffects);
+    const wild::render::CropPulses pulses(p.effectMesh.effects());
     const auto &view = projection.selection;
     const auto &vp = projection.vp;
     const auto limits = wild::render::visible_plan::prepare(scene, view, p.meshes, p.groups, p.worldItems,

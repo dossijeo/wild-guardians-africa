@@ -1,5 +1,13 @@
 # Estado de Wild Runtime · 28 de diciembre de 2026
 
+**291 · Geometría de efectos compartida.** SDL_GPU y WebGPU preparan en C++ los efectos del terreno, las marcas de amenaza y los haces del guardián en ese orden. Un cambio de mano, zoom o marcador reutiliza el terreno ya proyectado. La prueba comprueba que esas actualizaciones hacen cero consultas de altura, que un cambio de terreno vuelve a consultarlo y que se retira la última capa al desaparecer. SDL conserva la copia por envío para admitir la cancelación del búfer de comandos.
+
+La campaña C++ experimental distingue una ranura inicial de un guardado propio. Se comprobaron los 30 emplazamientos iniciales y el rechazo de versiones incompatibles, campos incompletos y estados de combate. El selector de producción de Windows sigue usando V8.
+
+En cpp295 pasaron 42 pruebas, 651 controles de poses y 84 pruebas web. Coincidieron las 36 imágenes D3D12 con cpp294d y las 36 del paquete WRS. En la misma noche a ×5 hubo 599 intervalos, ninguno superior a 50 ms. El percentil 99 pasó de 38,40 a 39,59 ms, el máximo de 44,21 a 42,83 ms y el pico de memoria privada de 730,2 a 730,7 MiB. Una pasada por versión no permite atribuir los cambios al renderizador.
+
+Edge 159 llegó al día 9 y reabrió la partida con BC7 y RGBA. Se observaron 24 vértices de haz en ataque y 48 en escudo en ambas pasadas. Coincidieron los 30 controles visuales BC7 con el lote anterior, 68 de 94 capturas en total y 19 de 92 entre formatos. El paquete web de producción de 293 archivos completó dos aperturas y dos cierres.
+
 **290 · Derrumbe y reconstrucción del centro en la campaña C++ experimental.** El motor conserva las reservas de quienes se retiran al quitar el obstáculo. En la prueba con cinco rutas ocupadas, las cinco seguían vigentes tras el derrumbe y se liberaron al salir. Dos partidas dirigidas con daño inicial comprobaron la derrota y la reconstrucción en el emplazamiento original. El derrumbe duró 3,2 s.
 
 Los controles de cpp294a detectaron diferencias con las reglas de contratación y reparación. Se conservó la oferta de reparación de muros de la referencia. Al amanecer se contrata incluso si se perdió el centro. Los granjeros esperan dentro de la aldea hasta que se reconstruye. Se comprobó el saldo tras reabrir antes de contratar, con los cuatro esperando y después de reconstruir. Sin cultivos, la primera comprobación a los 15 s solo vio a tres. A los 32,75 s los cuatro estaban visibles, sin solapes en las muestras cada 250 ms. Windows sigue usando V8 en partida.

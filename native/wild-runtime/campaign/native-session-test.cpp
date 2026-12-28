@@ -1,4 +1,5 @@
 #include "session-probe.h"
+#include "native-slot.h"
 #include "initial-site-test.h"
 #include "collapse-test.h"
 #include "../guardian-summon.h"
@@ -236,7 +237,7 @@ static void resumeWork(const std::string &scene,const Json &options) {
         const auto reply=send({{"action","save"}});
         const auto text=reply.at("save").get<std::string>();
         const auto copy=Json::parse(text);
-        if (copy.at("wildSession")!=1 || copy.contains("_commandEvents") || copy.contains("workerNativeAuthorityCheckpoint") ||
+        if (!nativeSlot(copy) || copy.at("wildSession")!=1 || copy.contains("_commandEvents") || copy.contains("workerNativeAuthorityCheckpoint") ||
             !slots.insert(copy.at("slotId").get<std::string>()).second)
             throw std::runtime_error("Invalid native save identity");
         engine.reset();
@@ -245,6 +246,7 @@ static void resumeWork(const std::string &scene,const Json &options) {
             for (auto invalid:{Json{{"wildSession",2}}, Json{{"workerNativeAuthorityCheckpoint",Json::object()}}}) {
                 auto bad=copy;
                 bad.update(invalid);
+                if (nativeSlot(bad)) throw std::runtime_error("Offered incompatible save");
                 try {
                     start(bad.dump());
                     throw std::runtime_error("Accepted incompatible checkpoint");
@@ -1011,6 +1013,20 @@ int main(int argc,char **argv) try {
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
         const std::string scene = worldSites[biome][culture];
         const auto state = Json::parse(scene);
+        if (!nativeSlot(state)) throw std::runtime_error("Missing initial slot");
+        if (!biome && !culture) {
+            for (const auto &invalid : {Json{{"workers",nullptr}}, Json{{"plants",Json::object()}},
+                                        Json{{"villages",Json::array({nullptr})}}, Json{{"raid",Json::object()}},
+                                        Json{{"time",1}}, Json{{"wildSession",1},{"elapsed",nullptr}}}) {
+                auto bad = state;
+                bad.update(invalid);
+                if (nativeSlot(bad)) throw std::runtime_error("Invalid campaign slot offered");
+            }
+            auto incomplete = state;
+            incomplete.erase("initialPreparation");
+            if (nativeSlot(incomplete) || nativeSlot(Json::object()) || nativeSlot(nullptr))
+                throw std::runtime_error("Incomplete campaign slot offered");
+        }
         const auto openingMoney = std::stoll(state.at("ledger").at("balance").at("n").get<std::string>());
         const bool returning = (biome+culture)%2!=0;
         const Json seen = returning ? Json::array({"basic.complete"}) : Json::array();

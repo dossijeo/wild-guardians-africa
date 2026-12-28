@@ -232,7 +232,6 @@ struct Screen {
     wild::render::GuideTravel travel;
     wild::render::CameraFocus guideFocus;
 #ifdef WILD_WEB_PROBE
-    unsigned beamVertices = 0;
     bool showVortex = true;
 #endif
     struct Commands {
@@ -266,32 +265,21 @@ struct Screen {
         bool portrait() { return s.actors.drawPortrait(pass); }
         void endPortrait() { wgpuRenderPassEncoderSetViewport(pass, 0, 0, s.width, s.height, 0, 1); }
     };
-    std::vector<DefenseVertex> vertices;
-    bool defenseDirty = false;
+    wild::render::EffectMesh effectMesh;
     std::vector<WorldEffect> guideEffects;
     // The effect mesh and resident crop tags must consume the same bounded
     // composition. Both backing vectors remain valid through this submission.
     const std::vector<WorldEffect> *prepareDefense() {
         const auto *aim = player ? actors.actions.previewControls() : nullptr;
         const auto *flight = actors.flight ? &*actors.flight : nullptr;
-        if (!defenseDirty && !flight && !aim && guideEffects.empty())
-            return &actors.effects();
-#ifdef WILD_WEB_PROBE
-        beamVertices = 0;
-#endif
-        const auto &effects = wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
-            flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); });
-        if (!effects.empty() || defense.count() || !actors.markers().empty()) {
-            [[maybe_unused]] const auto beams = wild::render::worldEffects(effects, wild::TerrainSurface{tiles},
-                actors.markers(), actors.guardian(), actors.guardianAsset(), drawnCamera, vertices);
-#ifdef WILD_WEB_PROBE
-            beamVertices = unsigned(beams);
-#endif
-            if (!defense.update(vertices))
-                return nullptr;
+        effectMesh.publish(wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
+            flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); }));
+        if (effectMesh.prepare(wild::TerrainSurface{tiles}, actors.markers(), actors.guardian(),
+                               actors.guardianAsset(), drawnCamera) && !defense.update(effectMesh.vertices())) {
+            effectMesh.invalidate();
+            return nullptr;
         }
-        defenseDirty = false;
-        return &effects;
+        return &effectMesh.effects();
     }
 #ifdef WILD_WEB_PROBE
     bool closeup = false, portrait = false;
@@ -316,7 +304,7 @@ struct Screen {
         }
         if (!actors.initialized || !actors.install(id, actorNow()))
             return false;
-        defenseDirty = true;
+        if (id == wild::actors::guardianId) effectMesh.invalidate();
         return true;
     }
     wild::render::BiomeProps propRows;
@@ -354,6 +342,7 @@ struct Screen {
         try {
             if (!ground.read(index, seed, x, z, src + packBytes, size - packBytes, pairs, tiles,
                              words ? maps + waterMaps : nullptr, words)) return false;
+            effectMesh.invalidate();
             meadow = std::move(ground.meadow);
             std::unordered_map<std::string, size_t> byName;
             for (size_t i = 0; i < names.size(); ++i) byName.emplace(names[i], i);
@@ -750,7 +739,6 @@ EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     if (!screen->actors.publish(screen->staging.data(), size, bytes,
                                 [](float x, float z) { return screen->heightAt(x, z); }, screen->speed, screen->paused))
         return 0;
-    screen->defenseDirty = true;
     return 1;
 }
 EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
@@ -781,7 +769,7 @@ EMSCRIPTEN_KEEPALIVE void wildExpression(int on) {
     if (screen)
         screen->actors.showFace(on != 0);
 }
-EMSCRIPTEN_KEEPALIVE unsigned wildBeamVertices() { return screen ? screen->beamVertices : 0; }
+EMSCRIPTEN_KEEPALIVE unsigned wildBeamVertices() { return screen ? unsigned(screen->effectMesh.beamCount()) : 0; }
 EMSCRIPTEN_KEEPALIVE unsigned wildGuardianDraws() { return screen ? screen->actors.guardianDraws() : 0; }
 EMSCRIPTEN_KEEPALIVE void wildVortex(int visible) {
     if (screen)
@@ -1001,8 +989,6 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         }
         cam = worldRevealCamera(cam, screen->reveal.progress());
         actors.flight = travel.flight(cue, cam, layout.origin, ground);
-        if (screen->drawnCamera.distance != cam.distance && actors.guardian())
-            screen->defenseDirty = true;
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],

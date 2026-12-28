@@ -1,6 +1,9 @@
 #pragma once
 #include "guardian-emit.h"
 #include "actor-catalog.h"
+#include <algorithm>
+#include <array>
+#include <tuple>
 
 namespace wild::render {
 struct ThreatMarker { float x, y, z; };
@@ -11,13 +14,7 @@ inline void missingActor(std::vector<ThreatMarker> &markers, int model, const Wo
     if (actors::isAnimal(model)) markers.push_back({row.x, row.y, row.z});
 }
 
-// Markers cover missing resident animals. Beam emitters use the same pose and
-// effects as the scene. The return value is the emitted beam vertex count.
-template<class Terrain>
-size_t worldEffects(const std::vector<WorldEffect> &effects, const Terrain &surface,
-                    const std::vector<ThreatMarker> &threatMarkers, const WorldActor *guardian,
-                    const ActorPackage *asset, const WorldCamera &camera, std::vector<DefenseVertex> &verts) {
-    buildDefenseGeometry(effects, surface, verts);
+inline void appendThreatMarkers(const std::vector<ThreatMarker> &threatMarkers, std::vector<DefenseVertex> &verts) {
     // A small amber chevron stays at the confirmed threat until its mesh is
     // visible. It has no collision, extra hit area or effect on the simulation.
     for (const auto &p : threatMarkers) {
@@ -30,9 +27,70 @@ size_t worldEffects(const std::vector<WorldEffect> &effects, const Terrain &surf
             }
         }
     }
-    const auto before = verts.size();
-    if (guardian && asset)
-        appendGuardianBeams(verts, *guardian, *asset, effects, camera.distance);
-    return verts.size() - before;
 }
+
+// One mesh per terrain. The ground layer can outlive a publication, a
+// camera move or a model upload. Append markers and beams in draw order.
+// Keep values only: never borrow an actor or a model across frames.
+class EffectMesh {
+    std::vector<WorldEffect> items_;
+    std::vector<ThreatMarker> markers_;
+    std::vector<DefenseVertex> vertices_;
+    size_t ground_ = 0, beams_ = 0;
+    bool groundDirty_ = false, caster_ = false;
+    std::string clip_;
+    std::array<float, 7> pose_{};
+
+    static auto fields(const WorldEffect &e) {
+        return std::tie(e.kind, e.x, e.y, e.z, e.radius, e.age, e.duration, e.toX, e.toY, e.toZ);
+    }
+  public:
+    const auto &effects() const { return items_; }
+    const auto &vertices() const { return vertices_; }
+    size_t beamCount() const { return beams_; }
+    void invalidate() { groundDirty_ = true; }
+
+    void publish(const std::vector<WorldEffect> &items) {
+        const auto end = items.begin() + WorldEffect::fitting(items.size());
+        if (std::equal(items.begin(), end, items_.begin(), items_.end(),
+                       [](const auto &a, const auto &b) { return fields(a) == fields(b); })) return;
+        items_.assign(items.begin(), end);
+        groundDirty_ = true;
+    }
+
+    // True also when the last visible layer disappears. The adapter must
+    // then clear its draw count, even if there is nothing to upload.
+    template<class Terrain>
+    bool prepare(const Terrain &surface, const std::vector<ThreatMarker> &markers,
+                 const WorldActor *guardian, const ActorPackage *asset, const WorldCamera &camera) {
+        const bool casting = guardian && asset && !items_.empty() &&
+                             guardian->model == "guardian" && guardian->id != "tutorial-guide";
+        std::array<float, 7> pose{};
+        if (casting) pose = {guardian->x, guardian->y, guardian->z, guardian->yaw,
+                             guardian->scale, guardian->time, camera.distance};
+        const bool markersChanged = !std::equal(markers.begin(), markers.end(), markers_.begin(), markers_.end(),
+            [](const auto &a, const auto &b) { return a.x == b.x && a.y == b.y && a.z == b.z; });
+        if (!groundDirty_ && !markersChanged && caster_ == casting &&
+            (!casting || (pose == pose_ && guardian->clip == clip_))) return false;
+
+        const bool hadVertices = !vertices_.empty();
+        if (groundDirty_) {
+            buildDefenseGeometry(items_, surface, vertices_);
+            ground_ = vertices_.size();
+            groundDirty_ = false;
+        }
+        if (markersChanged) markers_ = markers;
+        vertices_.resize(ground_);
+        appendThreatMarkers(markers_, vertices_);
+        const auto before = vertices_.size();
+        caster_ = casting;
+        if (casting) {
+            pose_ = pose;
+            clip_ = guardian->clip;
+            appendGuardianBeams(vertices_, *guardian, *asset, items_, camera.distance);
+        }
+        beams_ = vertices_.size() - before;
+        return hadVertices || !vertices_.empty();
+    }
+};
 } // namespace wild::render
