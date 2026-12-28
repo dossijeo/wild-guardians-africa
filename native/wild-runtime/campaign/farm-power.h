@@ -1,4 +1,5 @@
 #pragma once
+#include "entity-state.h"
 #include "shift.h"
 #include "../simulation-time.h"
 #include "view.h"
@@ -90,10 +91,8 @@ inline std::string cast(Json &game,const std::string &kind,const std::string &id
 inline void elapse(Json &game,double seconds) {
     auto &effects=game.at("spells");
     if (seconds<=0) return;
-    auto decay=[seconds](Json &v) {
-        const auto left=simtime::ticks(v)-simtime::ticks(seconds);
-        v=left>0?simtime::seconds(left):0.;
-    };
+    const auto elapsed=simtime::ticks(seconds);
+    auto decay=[elapsed](Json &v) { return lifetime::elapse(v,elapsed); };
     if (present(game,"cooldowns") && game.at("cooldowns").value("shield",0.)>0)
         decay(game.at("cooldowns").at("shield"));
     if (effects.empty()) return;
@@ -104,13 +103,12 @@ inline void elapse(Json &game,double seconds) {
         }
         if (!present(effect,"targetPlantId")) continue;
         auto &left=effect.at("remaining");
-        decay(left);
-        if (left<=1e-9) publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",effect.at("id")},
+        if (decay(left)) publishEvent(game,{{"type","AgriculturalSpellEnded"},{"spellId",effect.at("id")},
             {"kind",effect.at("kind")},{"targetPlantId",effect.at("targetPlantId")},
             {"growthSecondsAdded",effect.value("growthSecondsAdded",0.)},{"remainingSeconds",0}});
     }
     effects.erase(std::remove_if(effects.begin(),effects.end(),[](const auto &e){
-        return (present(e,"targetPlantId") || e.at("kind")=="shield") && e.at("remaining")<=1e-9;
+        return (present(e,"targetPlantId") || e.at("kind")=="shield") && e.at("remaining")==0;
     }),effects.end());
 }
 

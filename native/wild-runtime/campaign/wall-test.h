@@ -44,29 +44,43 @@ template<class Replay> void wallEncounter(nlohmann::json game,const nlohmann::js
         break;
     }
     if (site.is_null()) throw std::runtime_error("Blocked defense purchase");
-    for (int mode:{0,1,2,3,4,5}) {
+    for (int mode:{0,1,2,3,4,5,6,7}) {
         auto prepared=site;
-        auto &defense=prepared.at("structures").back();
+        const bool penetrates=mode==2 || mode==3 || mode==6;
+        if (mode==7) {
+            run.start(site);
+            const auto &outer=site.at("structures").back();
+            const auto a=outer.at("x").get<double>()-ux*2,b=outer.at("z").get<double>()-uz*2;
+            if (run.send({{"action","wall"},{"material",0},{"startX",a+uz},{"startZ",b-ux},
+                          {"x",a-uz},{"z",b+ux}}).at("note")!="") throw std::runtime_error("Second defense unavailable");
+            prepared=run.save();
+            if (prepared.at("structures").size()!=3) throw std::runtime_error("Second wall count");
+        }
+        auto &defense=prepared.at("structures").at(1);
         if (mode==1 || mode==3) {
             if (mode==3) defense["hp"]=35;
             prepared["awakenings"]["progress"]=100;
-        } else if (mode==2) defense["hp"]=40;
+        } else if (mode==2 || mode==7) defense["hp"]=40;
         else if (mode>=4) {
             defense["gate"]=true;
             defense["autoGate"]=true;
             defense["maxHp"]=walls::materialOf(defense.at("material")).gateHp;
-            defense["hp"]=mode==4?60:40;
+            defense["hp"]=mode==4?60:mode==5?40:32;
         }
         run.start(prepared);
         if ((mode==1 || mode==3) && run.send({{"action","bless"},{"targetId",defense.at("id")}}).at("note")!="")
             throw std::runtime_error("Cannot protect barrier");
-        double hit=0,ruin=0;
+        double hit=0,ruin=0,followUp=0;
         bool started=false,ended=false;
         for (int i=0;i<320;++i) {
             const Json frame=next(i);
             const auto &objects=frame.at("placed").at("structures");
-            if (objects.front().at("hp")!=center.at("hp")) throw std::runtime_error("Hit behind wall");
-            const auto &target=objects.back();
+            if (objects.front().at("hp")!=center.at("hp") && !penetrates) throw std::runtime_error("Hit behind wall");
+            if (!followUp && (objects.front().at("hp")!=center.at("hp") || (mode==7 && objects.back().at("hp")!=100))) {
+                followUp=frame.at("elapsed");
+                if (!ruin || followUp<=ruin) throw std::runtime_error("Attack crossed falling wall");
+            }
+            const auto &target=objects.at(1);
             if (target.at("status")=="collapsing" && !hit) {
                 hit=frame.at("elapsed");
                 for (int pass=0;pass<2;++pass) {
@@ -75,7 +89,11 @@ template<class Replay> void wallEncounter(nlohmann::json game,const nlohmann::js
                         throw std::runtime_error("Wall collapse changed after resume");
                 }
             }
-            if (target.at("status")=="ruined" && !ruin) ruin=frame.at("elapsed");
+            if (target.at("status")=="ruined" && !ruin) {
+                ruin=frame.at("elapsed");
+                if ((penetrates || mode==7) && run.start(run.save()).at("actors")!=frame.at("actors"))
+                    throw std::runtime_error("Lost new approach on restore");
+            }
             if (frame.at("raid")==true) {
                 if (!started && frame.at("elapsed")!=alarm) throw std::runtime_error("Late guarded alarm");
                 started=true;
@@ -85,17 +103,20 @@ template<class Replay> void wallEncounter(nlohmann::json game,const nlohmann::js
             }
         }
         if (!ended) throw std::runtime_error("Wall encounter did not end");
-        const auto saved=run.save();
-        const auto &wall=saved.at("structures").back();
+        const Json saved=run.save();
+        const auto &wall=saved.at("structures").at(1);
+        if ((penetrates && (saved.at("structures").front().at("hp")!=580 || !followUp)) ||
+            (mode==7 && (saved.at("structures").back().at("hp")!=80 || !followUp)))
+            throw std::runtime_error("Lost attack budget after breach "+std::to_string(mode));
         const auto expected=mode==0?60:mode==1?70:mode==4?20:0;
         if (wall.at("hp")!=expected || (!expected && (hit==0 || ruin==0 || std::abs(ruin-hit-1.4)>1e-8)))
             throw std::runtime_error("Wall damage "+std::to_string(hit)+" -> "+std::to_string(ruin)+" "+wall.dump());
         if (mode==3 && (saved.at("awakenings").at("destroyed")!=1 || wall.contains("blessing")))
             throw std::runtime_error("Lost barrier blessing census");
         const auto view=run.start(saved);
-        if (view.at("placed").at("structures").back().at("hp")!=expected)
+        if (view.at("placed").at("structures").at(1).at("hp")!=expected)
             throw std::runtime_error("Restored health mismatch");
-        std::cout<<"Wall contact mode="<<mode<<" HP="<<expected<<" fall="<<hit<<" ruin="<<ruin<<std::endl;
+        std::cout<<"Wall contact mode="<<mode<<" HP="<<expected<<" fall="<<hit<<" ruin="<<ruin<<" next hit="<<followUp<<std::endl;
     }
 }
 // Issue the four ordinary wall orders around the first real crop. A missing

@@ -22,6 +22,8 @@ class Wave {
   private:
     void begin(Json &game,const Json &center,std::optional<Flight> flight);
   public:
+    Json orders() const;
+    void restore(Json &game,std::uint64_t &nextBody,Flight flight);
     bool attack(Json &game,const Json &input,const std::string &command,Flight flight);
     Wave()=default;
     Wave(const Wave&)=delete;

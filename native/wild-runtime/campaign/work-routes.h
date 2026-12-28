@@ -34,7 +34,8 @@ class WorkRoutes {
     void releaseJobs(Json &game,const std::string &id);
     bool bless(Json &game,const std::string &id,const std::string &command);
     void seekShelter(Json &game,Arrivals &arrivals);
-    void flightStep(Json &game,Arrivals &arrivals,double seconds);
+    void restoreFlight(Json &game,Arrivals &arrivals);
+    void flightStep(Json &game,Arrivals &arrivals,double seconds,bool firstDash=false);
     void leaveShelter(Json &game,Arrivals &arrivals,std::uint64_t &nextBody);
     void changed() { dirty=true; }
     void plotsChanged() { fertility=Fertility{}; changed(); }

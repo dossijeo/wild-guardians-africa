@@ -16,7 +16,7 @@ inline spatial::SolidGoal solidGoal(const Json &s) {
     if (!ruined && !handle) throw std::logic_error("Missing physical defense");
     const auto material=int(&materialOf(s.at("material"))-wallMaterials)+1;
     return {numericId(s.at("id").get_ref<const std::string &>()),handle,material,
-            span.at[0],span.at[1],-span.angle,span.width/wallUnit,s.at("hp"),s.at("maxHp"),int(std::lround(100*scale))};
+            span.at[0],span.at[1],-span.angle,span.width/wallUnit,s.at("hp"),s.at("maxHp"),int(std::lround(100*scale)),s.at("status")=="collapsing"};
 }
 
 struct Defense {

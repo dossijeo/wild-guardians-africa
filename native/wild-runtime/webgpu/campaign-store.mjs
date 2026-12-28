@@ -1,20 +1,28 @@
 // Each slot is immutable, as in Profile::saveCopy. No runtime Node dependency.
-const databaseName = 'wild-runtime-campaigns';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function idKey(id) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new TypeError('Invalid slot UUID');
   return id.toLowerCase();
 }
-function inspect(text) {
+function inspect(text, native) {
   if (typeof text !== 'string' || !text) throw new TypeError('Invalid campaign text');
   const j = JSON.parse(text);
   if (!j || typeof j !== 'object' || Array.isArray(j) || j.saveVersion !== 1 ||
-      !j.workerNativeAuthorityCheckpoint || typeof j.workerNativeAuthorityCheckpoint !== 'object' ||
-      Array.isArray(j.workerNativeAuthorityCheckpoint) || !Number.isInteger(j.day) || j.day < 1 ||
+      !Number.isInteger(j.day) || j.day < 1 ||
       j.day > 2147483647 || !Number.isInteger(j.completedNights) || j.completedNights < 0 ||
       j.completedNights > j.day || typeof j.biome !== 'string' || !j.biome || typeof j.culture !== 'string' ||
       !j.culture)
     throw new TypeError('Invalid campaign summary');
+  // Match the slot family before publishing a row. The session itself
+  // validates the world and reconstructs its spatial reservations on load.
+  if (native) {
+    if (j.wildSession !== 1 || 'workerNativeAuthorityCheckpoint' in j ||
+        (j.raid != null ? j.wildEncounter?.version !== 2 : 'wildEncounter' in j))
+      throw new TypeError('Expected native campaign');
+  } else if (!j.workerNativeAuthorityCheckpoint || typeof j.workerNativeAuthorityCheckpoint !== 'object' ||
+             Array.isArray(j.workerNativeAuthorityCheckpoint) || 'wildSession' in j) {
+    throw new TypeError('Invalid campaign summary');
+  }
   const {n, d} = j.ledger?.balance ?? {};
   if (!/^-?\d{1,20}$/.test(n) || !/^\d{1,20}$/.test(d) || BigInt(d) === 0n ||
       BigInt(n) % BigInt(d) !== 0n)
@@ -34,7 +42,8 @@ function inspect(text) {
     }
   };
 }
-export function campaignStore() {
+export function campaignStore({native = false} = {}) {
+  const databaseName = native ? 'wild-runtime-native-campaigns' : 'wild-runtime-campaigns';
   let closed = false, db, opening;
   const active = new Set();
   function open() {
@@ -135,7 +144,7 @@ export function campaignStore() {
   }
   return {
     async save(text, photo) {
-      const {key, row} = inspect(text);
+      const {key, row} = inspect(text, native);
       const save = preview => transact('readwrite', (tx, done) => {
         tx.objectStore('rows').add({key, row, preview});
         tx.objectStore('saves').add({key, text});

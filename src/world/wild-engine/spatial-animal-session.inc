@@ -28,9 +28,9 @@ void acquireAnimalRoute(uint64_t actor) {
 }
 }
 
-void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals) {
+static void registerCohort(uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals) {
     auto &s=state();
-    if (animals.empty() || animals.size()>s.coldAnimalBodyInput.size()/2)
+    if (animals.size()>s.coldAnimalBodyInput.size()/2)
         throw std::invalid_argument("Invalid incoming group size");
     // Install both logical and damage facts before requesting an attack site.
     WorkerPlan plan;
@@ -39,6 +39,7 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
     for (const auto &a:animals) if (a.wall.id && installed.insert(a.wall.id).second) plan.solid(a.wall);
     if (!plan.apply()) throw std::runtime_error("Structure registration failed");
     publishAnimalClock();
+    if (animals.empty()) return;
     auto input=nav_animal_cold_cohort_input();
     for (const auto &a:animals) {
         *input++=double(a.actor);
@@ -46,6 +47,31 @@ void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vecto
     }
     const auto session=double(s.session);
     requireAnimalStep(nav_animal_begin_wave_birth(session,event,int(animals.size())),"Wave");
+}
+
+void restoreAnimalBodies(uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals) {
+    // Rebind the current discs as stationary owners. A fresh route or strike
+    // must pass the same checks as a resumption after an interruption.
+    registerCohort(event,goal,animals);
+    if (animals.empty()) return;
+    auto &s=state();
+    for (const auto &a:animals) {
+        SpatialBodyView body;
+        if (!spatialReadBody(a.body,body) || s.guardianSource(a.actor)) throw std::invalid_argument("Invalid body owner");
+        holdAnimalBody(s,a.actor,a.body,a.phase,body.r,true,std::nullopt);
+    }
+    s.liveAnimalWaveBodies=std::move(s.animalBirthBodies);
+    s.liveAnimalWaveEvent=s.animalBirthEvent;
+    s.animalBirthEvent=0;
+    s.entityRevision++;
+    publishAnimalClock();
+}
+
+void beginAnimalRoutes(uint64_t event,const StructureGoal &goal,const std::vector<AnimalStart> &animals) {
+    if (animals.empty()) throw std::invalid_argument("Empty incoming group");
+    registerCohort(event,goal,animals);
+    const auto session=double(state().session);
+    auto &s=state();
     const auto prior=lazy_selected_context();
     try {
         for (const auto &a:animals) {
@@ -103,6 +129,10 @@ void advanceAnimals(double at,std::uint64_t ruinedCenter) {
 
 void interruptAnimal(const AnimalStart &a,bool retreat) {
     auto &s=state();
+    if (const auto *held=s.guardianSource(a.actor)) {
+        if (held->body!=a.body) throw std::logic_error("Changed stationary body");
+        return;
+    }
     double revoked=0;
     if (const auto *end=finishedAnimalStrikeFor(s,a.actor)) {
         revoked=nav_animal_guardian_interrupt_strike(s.session,a.actor,a.body,end->ticket,end->attack,
@@ -144,6 +174,18 @@ void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
     acquireAnimalRoute(a.actor);
 }
 
+// A breach can expose terrain or another obstacle that was never swept
+// at birth. Test both the additional distance and the way home, using
+// this species' navigation context, before consuming the stationary body.
+bool clearAnimalPassage(const AnimalStart &next,double x,double z,double radius) {
+    const auto prior=lazy_selected_context();
+    if (spatial_select_nav_profile_index(next.profile)<=0) return false;
+    const bool clear=spatial_animal_attack_segment_clear(x,z,next.x,next.z,radius)==1 &&
+        spatial_animal_attack_segment_clear(next.x,next.z,next.exitX,next.exitZ,radius)==1;
+    spatial_select_nav_profile_index(prior);
+    return clear;
+}
+
 void withdrawAnimal(const AnimalStart &a) {
     const auto yaw=animalPose(a.actor).yaw;
     interruptAnimal(a,true);
@@ -177,6 +219,13 @@ void updateStructureHealth(std::uint64_t id,double hp,double maxHp,bool collapsi
     publishAnimalClock();
 }
 
+void exposeSolid(const SolidGoal &wall) {
+    WorkerPlan plan;
+    plan.solid(wall);
+    if (!plan.apply()) throw std::runtime_error("Lost exposed defense");
+    publishAnimalClock();
+}
+
 void retireSolid(const SolidGoal &wall) {
     auto &s=state();
     const auto &target=s.targets.at(wall.id);
@@ -195,9 +244,20 @@ void retireSolid(const SolidGoal &wall) {
     publishAnimalClock();
 }
 
-void continueAnimal(const AnimalStart &a,std::uint64_t attack,bool retreat) {
+void continueAnimal(const AnimalStart &a,std::uint64_t attack,bool retreat,uint64_t focus) {
     const auto actor=a.actor;
     auto &s=state();
+    if (s.guardianSource(actor)) {
+        // A settled action retained its owner, but has no historical
+        // route lease. Use the same replan as any stationary actor.
+        SpatialBodyView body;
+        if (!spatialReadBody(a.body,body)) throw std::logic_error("Lost contact body");
+        auto next=a;
+        next.x=body.x;
+        next.z=body.z;
+        resumeAnimal(next,a.yaw,retreat?0:focus);
+        return;
+    }
     if (nav_animal_finished_strike_snapshot(actor)!=1) throw std::logic_error("Lost finished strike");
     const auto source=s.finishedAnimalStrikes.at(actor);
     if (source.body!=a.body || source.attack!=attack) throw std::logic_error("Changed strike owner");

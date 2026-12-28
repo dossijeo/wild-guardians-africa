@@ -4514,7 +4514,7 @@ int nav_intent_release_planting_site(double reservationId,int committed){
 // All eligible direct tasks are planned together in global FIFO order. Rows:
 // task ID, worker ID, status (0 no candidate, 1 found, 2 blocked, 3 unknown),
 // point offset, point count, unknown cause, approach X/Z. No lease changes until commit.
-int nav_intent_plan_tasks(){
+static int planTasks(const std::unordered_map<uint64_t,uint64_t>& owners){
   IntentState& s=state();
   s.results.clear();s.routes.clear();s.proposals.clear();
   s.routeQueries=0;s.candidates=0;s.proposalOpen=true;
@@ -4529,6 +4529,8 @@ int nav_intent_plan_tasks(){
     return a->id<b->id;
   });
   std::unordered_set<uint64_t> reserved;
+  std::unordered_set<uint64_t> committed;
+  for(const auto& item:owners)if(!committed.insert(item.second).second){clearProposal(s);return -2;}
   std::vector<const Worker*> workers;
   for(const Task* task:tasks){
     const auto targetIt=s.targets.find(task->target);
@@ -4541,8 +4543,10 @@ int nav_intent_plan_tasks(){
     const size_t at=s.results.size();
     s.results.insert(s.results.end(),{double(task->id),0,0,0,0,0,0,0});
     workers.clear();
+    const auto owner=owners.find(task->id);
     for(const auto& item:s.workers){
       const Worker& worker=item.second;
+      if(!owners.empty()&&(owner!=owners.end()?worker.id!=owner->second:committed.count(worker.id)!=0))continue;
       if(worker.eligible&&worker.center==task->center&&!reserved.count(worker.id))
         workers.push_back(&worker);
     }
@@ -4580,6 +4584,7 @@ int nav_intent_plan_tasks(){
   s.plannedGraphRevision=lazy_route_revision();
   return int(s.results.size()/resultWidth);
 }
+int nav_intent_plan_tasks(){return planTasks({});}
 const double* nav_intent_results_ptr(){return state().results.data();}
 const float* nav_intent_routes_ptr(){return state().routes.data();}
 int nav_intent_route_point_count(){return int(state().routes.size()/2);}
@@ -4955,6 +4960,13 @@ EMSCRIPTEN_KEEPALIVE const double* nav_intent_route_execution_ptr(){return state
 static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,bool);
 // Pair the imported intents and bodies before any member declares resources.
 // The initial clock commit consumes this scope once every member is pending.
+static uint64_t holdAnimalBody(IntentState& s,uint64_t actor,uint64_t body,double phase,double radius,
+                                bool entering,std::optional<std::array<double,2>> exit){
+ ActiveIntent restored{};restored.actor=actor;restored.animal=true;restored.state=PlanningState::Cancelled;
+ const auto sequence=emitIntentChange(s,restored);
+ s.guardianInterrupts.emplace(actor,GuardianApproachInterrupt{actor,body,sequence,phase,radius,entering,exit});
+ return sequence;
+}
 // A saved fall has already spent the hit. Register its resting body directly
 // with the same owner used while the animal gets back up during live play.
 EMSCRIPTEN_KEEPALIVE double nav_animal_restore_guardian_body(double session,double actor,double body,double phase,
@@ -4968,10 +4980,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_restore_guardian_body(double session,doub
     !spatialReadBody(uint64_t(body),disc)||disc.kind!=1||disc.flags!=1||!(disc.r>0&&disc.r<=2))return 0;
  std::optional<std::array<double,2>> exit;
  if(retreat)exit=std::array<double,2>{x,z};
- ActiveIntent restored{};restored.actor=uint64_t(actor);restored.animal=true;restored.state=PlanningState::Cancelled;
- const auto sequence=emitIntentChange(s,restored);
- s.guardianInterrupts.emplace(uint64_t(actor),GuardianApproachInterrupt{uint64_t(actor),uint64_t(body),sequence,phase,disc.r,entering==1,exit});
- return double(sequence);
+ return double(holdAnimalBody(s,uint64_t(actor),uint64_t(body),phase,disc.r,entering==1,exit));
 }
 EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
 EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count,double birth){

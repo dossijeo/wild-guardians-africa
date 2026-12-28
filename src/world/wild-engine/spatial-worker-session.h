@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <vector>
+#include <unordered_map>
 
 namespace wild::spatial {
 // A generation is valid only for the current engine session. No path or
@@ -47,7 +48,7 @@ class WorkerPlan {
     void repair(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void collection(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
     void irrigation(std::uint64_t id,std::uint64_t center,std::uint64_t target,double order,double tieBreak);
-    bool commit(std::vector<Assignment> &assigned);
+    bool commit(std::vector<Assignment> &assigned,const std::unordered_map<std::uint64_t,std::uint64_t> &owners={});
 };
 
 struct WorkerPose {

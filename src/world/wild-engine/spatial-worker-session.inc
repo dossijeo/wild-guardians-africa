@@ -18,11 +18,11 @@ void WorkerPlan::crate(uint64_t id,double x,double z,bool available){
 }
 void WorkerPlan::solid(const SolidGoal &goal){
   rows.push_back({1,2,double(goal.id),3,goal.x,goal.z,1,double(goal.depthPercent),goal.yaw,goal.scale});
-  rows.push_back({1,4,double(goal.id),3,goal.hp,goal.maxHp,goal.hp==0?2.:0.,double(goal.material),0,0});
+  rows.push_back({1,4,double(goal.id),3,goal.hp,goal.maxHp,goal.failing?1.:goal.hp==0?2.:0.,double(goal.material),0,0});
 }
 void WorkerPlan::center(const StructureGoal &goal){
   rows.push_back({1,2,double(goal.id),4,goal.x,goal.z,1,0,goal.yaw,goal.radius});
-  rows.push_back({1,4,double(goal.id),4,goal.hp,goal.maxHp,0,0,0,0});
+  rows.push_back({1,4,double(goal.id),4,goal.hp,goal.maxHp,goal.failing?1.:goal.hp==0?2.:0.,0,0,0});
 }
 void WorkerPlan::repair(uint64_t id,uint64_t center,uint64_t target,double order,double tieBreak){
   rows.push_back({1,3,double(id),double(center),2,0,0,double(target),order,tieBreak});
@@ -48,11 +48,11 @@ bool WorkerPlan::apply(){
   rows.clear();
   return true;
 }
-bool WorkerPlan::commit(std::vector<Assignment>& assigned){
+bool WorkerPlan::commit(std::vector<Assignment>& assigned,const std::unordered_map<uint64_t,uint64_t>& owners){
   static_assert(resultWidth==8);
   assigned.clear();
   if(!apply())return false;
-  const int count=nav_intent_plan_tasks();
+  const int count=planTasks(owners);
   if(count<0)return false;
   auto r=nav_intent_results_ptr();
   for(int i=0;i<count;++i,r+=resultWidth)

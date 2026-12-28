@@ -1,4 +1,5 @@
 #include "placement.h"
+#include "entity-state.h"
 #include "shift.h"
 #include "identity.h"
 #include "view.h"
@@ -153,8 +154,7 @@ terrain::Point centerEntrance(const Json &game,const Json &center) {
 
 void Placement::restoreDefenses(const Json &game) {
     const auto &structures=game.at("structures");
-    if (std::none_of(structures.begin(),structures.end(),[](const Json &s){return s.at("kind")=="wall";}))
-        return;
+    bool hasBarrier=false;
     // A snapshot must never publish a defense for which the new spatial
     // owner has no solid. Register it before restoring any moving bodies.
     std::set<std::uint64_t> ids;
@@ -162,21 +162,22 @@ void Placement::restoreDefenses(const Json &game) {
         const auto id=numericId(s.at("id").get_ref<const std::string &>());
         if (!ids.insert(id).second || id>=game.at("nextId"))
             throw std::invalid_argument("Conflicting structure identifier");
+        const auto state=lifetime::read(s);
+        if (state.transition.pending() && !workforce::present(game,"raid"))
+            throw std::invalid_argument("Orphaned transition");
         if (s.at("kind")!="wall") continue;
+        hasBarrier=true;
         const auto &spec=walls::materialOf(s.at("material"));
-        const double hp=s.at("hp");
         const auto span=walls::physicalSpan(s);
-        const bool ruin=s.at("status")=="ruined";
         const bool gate=s.value("gate",false);
         const int maximum=gate?spec.gateHp:spec.hp;
-        if ((gate && !walls::Passage(s).fits()) || (!ruin && s.at("status")!="intact") ||
+        if ((gate && !walls::Passage(s).fits()) ||
             s.at("cost")!=spec.price || s.at("maxHp")!=maximum ||
-            !(ruin ? hp==0 : hp>0 && hp<=maximum) ||
             !std::isfinite(span.angle) || !(span.width>=.06-1e-8 && span.width<=model::wallUnit*(gate?spec.gateScale:1.)+1e-8) ||
             !std::isfinite(span.at[0]) || !std::isfinite(span.at[1]) || !map.covers(span.at[0],span.at[1]))
             throw std::invalid_argument("Invalid saved defense");
     }
-    prepareMotion(game);
+    if (hasBarrier) prepareMotion(game);
 }
 
 void Placement::prepareMotion(const Json &game) {
@@ -343,7 +344,7 @@ bool Placement::buildWall(workforce::WorkRoutes &routes,Json &game,const Json &i
         points.push_back({{"x",x},{"z",z}});
         pieces.push_back({{"kind","wall"},{"material",m.id},{"gate",false},{"baseScaleX",span.width/model::wallUnit},
                           {"x",x},{"z",z},{"yaw",-span.angle},{"maxHp",m.hp},{"hp",m.hp},{"status","intact"},
-                          {"cost",m.price},{"collapseRemaining",0},{"villageId",v.at("id")},{"id",id},
+                          {"cost",m.price},{"transitionMicros",0},{"villageId",v.at("id")},{"id",id},
                           {"created",sequence+pieces.size()}});
     }
     if (pieces.empty()) return false;
@@ -456,7 +457,7 @@ bool Placement::place(Json &game,const Json &input,const std::string &command) {
         draft.at("structures").push_back({{"id",id},{"created",nextSequence},{"kind","center"},
             {"material","zarzas"},{"gate",false},{"x",x},{"z",z},{"yaw",0},{"culture",plan->culture},
             {"maxHp",model::centerHealth},{"hp",model::centerHealth},{"status","intact"},
-            {"villageId",plan->village},{"cost",price},{"collapseRemaining",0}});
+            {"villageId",plan->village},{"cost",price},{"transitionMicros",0}});
         draft.at("sequence")=nextSequence+1;
         workforce::publishEvent(draft,{{"type","PlacementCommitted"},{"kind","center"},{"commandId",command},
             {"targetId",id},{"presentation",{{"x",x},{"z",z}}}});

@@ -63,7 +63,7 @@ template<class Replay> void shieldControl(nlohmann::json scene) {
             }
             if (!rejected) throw std::runtime_error("Accepted changed shield radius");
             v=replay.start(saved);
-            if (!v.at("gesture").is_null() || v.at("defense").at("cooldown")!=89.875)
+            if (v.at("gesture")!=saved.at("activeGesture") || !v.at("cues").empty() || v.at("defense").at("cooldown")!=89.875)
                 throw std::runtime_error("Lost shield clock on reopen");
         }
         for (int n=0;n<100 && v.at("raid")==false;++n) v=step(.25);
@@ -101,9 +101,8 @@ template<class Replay> void shieldControl(nlohmann::json scene) {
         std::cout<<"Shield mode="<<mode<<" center="<<hp(v)<<" gap="<<gap<<" swings="<<attacks.size()<<std::endl;
         if (v.at("raid")==true || hp(v)!=expected || attacks.size()!=2 || spatial_body_count())
             throw std::runtime_error("Incorrect shield damage");
-        const Json history=replay.save();
         int expired=0,damage=0;
-        for (const auto &event:history.at("events")) {
+        for (const auto &event:replay.events) {
             if (event.at("type")=="StructureHit") ++damage;
             if (event.at("type")=="AnimalLogicalMiss" && event.value("reason","")=="shield-expired") ++expired;
         }
@@ -143,13 +142,12 @@ template<class Replay> void shieldControl(nlohmann::json scene) {
     if (v.at("raid")==true || v.at("placed").at("structures").front().at("hp")!=600 ||
         spatial_body_count() || nav_intent_route_reservation_count())
         throw std::runtime_error("Shield leaked a strike or kept a lease");
-    const Json saved=replay.save();
     std::set<std::string> absorbed;
-    for (const auto &event:saved.at("events")) {
+    for (const auto &event:replay.events) {
         const auto &type=event.at("type");
         if (type=="StructureHit") throw std::runtime_error("Shield awarded a structural hit");
         if (type=="AnimalLogicalHit" && event.at("presentation").at("shield").at("radius")==1.95)
-            absorbed.insert(event.at("attackId").get<std::string>());
+            absorbed.insert(event.at("attackId").template get<std::string>());
     }
     if (absorbed.size()!=group.size()) throw std::runtime_error("Missing shield contact");
     std::cout<<"Shield mixed wave: "<<absorbed.size()<<" distinct absorbed blows and one magic interruption\n";

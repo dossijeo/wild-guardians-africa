@@ -578,11 +578,14 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
 struct FarmReplay {
     std::unique_ptr<NativeSession> engine;
     unsigned repairCues=0;
-    Json send(const Json &input) {
+    Json events=Json::array();
+    Json send(Json input) {
+        input["observeEvents"]=true;
         const auto bytes=engine->submit(input.dump());
         FrameReader frame;
         if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad farm frame");
         auto reply=Json::parse(frame.json());
+        if (reply.contains("observedEvents")) for (const auto &event:reply.at("observedEvents")) events.push_back(event);
         if (input.at("action")=="advance" && input.contains("requestId")) {
             const auto &ack=reply.at("advanceAck");
             if (!ack.at("inputMicrosConsumed").is_number_integer() ||
@@ -595,6 +598,7 @@ struct FarmReplay {
         return reply;
     }
     Json start(const Json &snapshot) {
+        events.clear();
         engine.reset();
         engine=std::make_unique<NativeSession>("engine",".");
         return send({{"action","start"},{"snapshot",snapshot.dump()}});
@@ -868,11 +872,11 @@ static void farmPowers(Json scene,const Json &order) {
     for (int i=0;i<120;++i) {
         frame=advance();
         if (i==3) {
-            if (frame.at("gesture").is_null() || !replay.start(replay.save()).at("gesture").is_null())
-                throw std::runtime_error("Replayed guardian cast after restore");
+            if (frame.at("gesture").is_null() || replay.start(replay.save()).at("gesture")!=frame.at("gesture"))
+                throw std::runtime_error("Lost active guardian cast on restore");
         }
         if (i==59) replay.start(replay.save());
-        if (i>3 && !frame.at("gesture").is_null()) throw std::runtime_error("Historical cast replayed");
+        if (i>=8 && !frame.at("gesture").is_null()) throw std::runtime_error("Historical cast replayed");
     }
     const double extra=amount(frame)-initial-30.;
     if (std::abs(extra-180.*15./195.)>1e-8 || !frame.at("defense").at("effects").empty())
@@ -971,7 +975,7 @@ static void repairAlarm(Json scene,const Json &order) {
             state.at("ledger").at("entries").contains("repair:"+job) ||
             std::any_of(state.at("tasks").begin(),state.at("tasks").end(),
                 [](const auto &t){return t.at("kind")=="repair";}) ||
-            std::any_of(state.at("events").begin(),state.at("events").end(),
+            std::any_of(replay.events.begin(),replay.events.end(),
                 [](const auto &e){return e.at("type")=="RepairApplied";}))
             throw std::runtime_error("Raid retained a repair: "+stage);
         if (replay.send(repair).at("note")!="") throw std::runtime_error("Fresh order refused after alarm");
@@ -1006,7 +1010,7 @@ static void repairCenter(Json scene,const Json &order) {
     auto pending=replay.save();
     if (std::count_if(pending.at("tasks").begin(),pending.at("tasks").end(),
                       [](const auto &t){return t.at("kind")=="repair";})!=1 ||
-        std::count_if(pending.at("events").begin(),pending.at("events").end(),
+        std::count_if(replay.events.begin(),replay.events.end(),
                       [](const auto &e){return e.at("type")=="RepairRequested";})!=2)
         throw std::runtime_error("Two orders must share one repair");
     const auto task=pending.at("tasks").back().at("id");
@@ -1035,6 +1039,8 @@ static void repairCenter(Json scene,const Json &order) {
             if (w.at("status")=="walking" && !walking) {
                 walking=true;
                 replay.start(state);
+                const auto current=replay.save();
+                if (current.at("tasks")!=state.at("tasks")) throw std::runtime_error("Lost service owner on load");
             } else if (w.at("status")=="acting" && !working) {
                 working=true;
                 auto dig=[&](const Json &reply) {
@@ -1065,11 +1071,15 @@ static void repairCenter(Json scene,const Json &order) {
 // Use real work, cargo, attack, retreat and re-admission paths.
 static void dayAlarm(const Json &scene,const Json &order,double alarm,bool afterSale=false,bool ruin=false) {
     std::unique_ptr<NativeSession> engine;
-    auto send=[&](const Json &input) {
+    Json events=Json::array();
+    auto send=[&](Json input) {
+        input["observeEvents"]=true;
         const auto bytes=engine->submit(input.dump());
         FrameReader frame;
         if (!frame.append(bytes.data(),bytes.size()) || !frame.ready()) throw std::runtime_error("Bad refuge frame");
-        return Json::parse(frame.json());
+        auto reply=Json::parse(frame.json());
+        if (reply.contains("observedEvents")) for (const auto &event:reply.at("observedEvents")) events.push_back(event);
+        return reply;
     };
     auto start=[&](const Json &snapshot) {
         engine=std::make_unique<NativeSession>("engine",".");
@@ -1233,7 +1243,7 @@ static void dayAlarm(const Json &scene,const Json &order,double alarm,bool after
     }
     if (!drop.is_null()) {
         int count=0;
-        for (const auto &event:final.at("events")) if (event.at("type")=="CrateDropped") {
+        for (const auto &event:events) if (event.at("type")=="CrateDropped") {
             if (std::abs(event.at("simulationTime").get<double>()-alarm)>1e-8 || event.at("targetId")!=drop.at("id") ||
                 event.at("presentation").at("x")!=drop.at("x") || event.at("presentation").at("z")!=drop.at("z"))
                 throw std::runtime_error("Stale crate event");

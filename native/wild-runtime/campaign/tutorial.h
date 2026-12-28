@@ -33,7 +33,6 @@ class Tutorial {
     static bool delivered(const Json &game) {
         if (game.at("tutorial").value("harvestCompleted",false)) return true;
         for (const auto &crate : game.at("crates")) if (crate.value("delivered",false)) return true;
-        for (const auto &event : game.at("events")) if (event.at("type")=="CrateDelivered") return true;
         return false;
     }
     static bool mature(const Json &game) {

@@ -21,6 +21,7 @@ inline void publishEvent(Json &game, Json event) {
     // The command collects the events of its committed draft only. History
     // is bounded independently and must never be replayed as live effects.
     if (auto batch=game.find("_commandEvents"); batch!=game.end()) batch->push_back(event);
+    if (!game.contains("events")) return;
     auto &events = game.at("events");
     events.push_back(std::move(event));
     if (events.size() > 200) events.erase(events.begin());

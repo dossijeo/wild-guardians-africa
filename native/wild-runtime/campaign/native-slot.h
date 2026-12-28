@@ -19,10 +19,10 @@ inline bool nativeSlot(const nlohmann::json &game) {
     if (present("raid")!=game.contains("wildEncounter")) return false;
     if (present("raid")) {
         const auto &record=game.at("wildEncounter");
-        if (!game.contains("wildSession") || !record.is_object() || !record.contains("version") || record.at("version")!=1 ||
-            !record.contains("origin") || !record.at("origin").is_object() || record.at("origin").contains("wildEncounter") ||
-            !record.contains("steps") || !record.at("steps").is_array() ||
-            !record.contains("gesture") || !game.at("raid").is_object()) return false;
+        if (!game.contains("wildSession") || !record.is_object() || !record.contains("version") || record.at("version")!=2 ||
+            !record.contains("orders") || !record.at("orders").is_array() || record.contains("origin") ||
+            record.contains("steps") || !record.contains("moving") || !record.at("moving").is_boolean() ||
+            !record.contains("focus") || !record.at("focus").is_string() || !game.at("raid").is_object()) return false;
     }
     const auto &villages=game.at("villages");
     if (villages.empty()) return false;

@@ -1,5 +1,6 @@
 #pragma once
 #include "shift.h"
+#include "entity-state.h"
 #include "view.h"
 #include "placement.h"
 
@@ -70,8 +71,9 @@ inline void completeRepair(Json &game,const Json &worker,const Json &task,Json &
     const auto before=target.at("hp");
     post(game.at("ledger"),payment,-price);
     if (auto *today=dailyRecord(game)) (*today)["repairs"]=today->at("repairs").get<std::int64_t>()+price;
-    target["status"]="intact";
-    target["hp"]=target.at("maxHp");
+    auto life=lifetime::read(target);
+    life.restore();
+    lifetime::write(target,life);
     publishEvent(game,{{"type","RepairApplied"},{"workerId",worker.at("id")},{"targetId",target.at("id")},
         {"repair",{{"taskId",task.at("id")},{"paymentId",payment},{"paidCoins",price},
                    {"previousHp",before},{"previousStatus",status},{"restoredHp",target.at("hp")},{"maxHp",target.at("maxHp")}}},

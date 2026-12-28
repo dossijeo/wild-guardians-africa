@@ -116,8 +116,14 @@ Campaign decode(std::string data) {
     const auto d = decimal(balance.at("d")), n = decimal(balance.at("n"));
     require(d > 0 && n % d == 0 && n / d >= INT_MIN && n / d <= INT_MAX);
     c.money = int(n / d);
-    for (const char *key : {"structures", "plants", "workers", "villages", "pauses", "events"})
+    for (const char *key : {"structures", "plants", "workers", "villages", "pauses"})
         require(j.at(key).is_array());
+#ifdef WILD_CPP_HOST
+    // Native snapshots contain committed state, independent of the event stream.
+    require(!j.contains("events") || j.at("events").is_array());
+#else
+    require(j.at("events").is_array());
+#endif
     require(!j.at("villages").empty() && j.at("tutorial").is_object());
     c.buildings = int(j.at("structures").size());
     c.workers = int(j.at("workers").size());

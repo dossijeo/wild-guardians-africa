@@ -17,7 +17,7 @@ inline void prepareCollapse(nlohmann::json &game,bool solvent,bool group) {
     auto &v=game.at("villages").front();
     auto center=v.at("center");
     center.update({{"id","structure-2"},{"villageId",v.at("id")},{"created",1},{"yaw",0.},
-                   {"cost",800},{"hp",127},{"maxHp",600},{"status","intact"},{"collapseRemaining",0}});
+                   {"cost",800},{"hp",127},{"maxHp",600},{"status","intact"},{"transitionMicros",0}});
     game.at("structures").push_back(center);
     game["nextId"]=3;
     game["initialPreparation"]=false;
@@ -50,7 +50,7 @@ inline void occupiedBoundary(nlohmann::json game) {
     const auto held=spatial_body_count();
     if (center.at("status")!="collapsing" || held<2 || nav_intent_route_reservation_count()!=held)
         throw std::runtime_error("Missing interrupted routes");
-    center["collapseRemaining"]=.01;
+    center["transitionMicros"]=10'000;
     const auto used=wave.advanceMicros(game,125'000,next);
     if (used!=10'000 || center.at("status")!="ruined" || spatial_body_count()!=held ||
         nav_intent_route_reservation_count()!=held) throw std::runtime_error("Lost reservations at ruin");

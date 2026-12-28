@@ -8,8 +8,9 @@ module.exports = async function verifyNative(page, dir) {
   if (process.env.WILD_HUD_PNG)
     await page.exposeFunction('captureNativeFarm', () =>
       page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG}).then(() => true));
-  const stats = await page.evaluate(async ({farm, attack}) => {
+  const stats = await page.evaluate(async ({farm, attack, strike}) => {
     const {campaignChannel} = await import('./campaign-channel.mjs');
+    const {campaignStore} = await import('./campaign-store.mjs');
     let channel, saved;
     const start = async (snapshot, generateVillage = false) => {
       channel = campaignChannel();
@@ -33,6 +34,35 @@ module.exports = async function verifyNative(page, dir) {
     if(fresh.day!==1 || !resolved.villages[0].buildings.length || resolved.seed!==JSON.parse(random).seed)
       throw Error('Unresolved new settlement');
     await close();
+    // Load the Windows export, move to one microsecond before impact and
+    // reopen both sides of that boundary in independent WASM sessions.
+    const attackCut = JSON.parse(strike), pending = attackCut.raid.animals[0];
+    // The placement projection only carries drawing fields, without IDs.
+    if (attackCut.structures.length !== 1 || attackCut.structures[0].id !== pending.targetId)
+      throw Error('Expected the single center to be targeted');
+    const hp = state => state.placed.structures.find(s=>s.kind==='center')?.hp;
+    let hit = await start(strike);
+    if (pending.status !== 'attacking' || hp(hit)!==600) throw Error('Expected pending first strike');
+    let left = Math.round(pending.attackRemaining*1e6)-1;
+    for (let id=1;left>0;++id) {
+      const dt = Math.min(left,250000);
+      hit = (await channel.send({action:'advance',requestId:id,seconds:dt/1e6})).state;
+      if (hp(hit)!==600) throw Error('Early strike');
+      left -= dt;
+    }
+    const reopen = async () => {
+      const text = (await channel.send({action:'save'})).state.save;
+      await close();
+      const next = await start(text);
+      if (next.cues.length) throw Error('Replayed an impact cue');
+      return next;
+    };
+    hit = await reopen();
+    if (hp(hit)!==600) throw Error('Strike applied during load');
+    hit = (await channel.send({action:'advance',requestId:1,seconds:.000001})).state;
+    if (hp(hit)!==580 || hp(await reopen())!==580 || hp(await advance(1))!==580)
+      throw Error('Missing or duplicate impact after reload');
+    await close();
     let night = await start(attack);
     if (!night.raid || night.money!==489 || !night.placed.structures.some(s=>s.gate))
       throw Error('Missing gate or raid');
@@ -40,6 +70,26 @@ module.exports = async function verifyNative(page, dir) {
     saved = (await channel.send({action:'save'})).state.save;
     if (!saved) throw Error('Missing native campaign save');
     await close();
+    const cut = JSON.parse(saved);
+    const record = cut.wildEncounter;
+    if (record?.version !== 2 || 'origin' in record || 'steps' in record || 'events' in cut ||
+        'reservations' in cut.raid || cut.raid.animals.some(a => 'path' in a || 'reservation' in a))
+      throw Error('Expected only current encounter state');
+    const store = campaignStore({native:true});
+    const legacy = campaignStore();
+    let slot;
+    try {
+      slot = await store.save(saved);
+      if (await store.load(slot.id) !== saved || slot.money !== night.money)
+        throw Error('Changed native slot');
+      if ((await legacy.list()).some(s => s.id === slot.id))
+        throw Error('Native slot leaked into legacy menu');
+      for (const [db, text] of [[legacy, saved], [store, JSON.stringify({...cut,wildEncounter:{version:1}})]]) {
+        let rejected = false;
+        try { await db.save(text); } catch (e) { rejected = e instanceof TypeError; }
+        if (!rejected) throw Error('Accepted incompatible save');
+      }
+    } finally {store.close();legacy.close();}
     let state = await start(saved);
     if (!state.raid || state.time!==night.time || state.money!==night.money || state.cues.length)
       throw Error('Changed raid on reload');
@@ -65,20 +115,22 @@ module.exports = async function verifyNative(page, dir) {
       }
       if (!latest.actors.length) throw Error('No visible workers');
       await window.captureNativeFarm?.();
-      return {saved,raid:night.time,day:state.day,money:state.money,workers:latest.actors.length,
+      return {slotId:slot.id,impact:hit.elapsed,raid:night.time,day:state.day,money:state.money,workers:latest.actors.length,
               elapsed:latest.elapsed, commands:session.count};
     } finally {session.close();}
-  }, {farm:read('gate-farm'),attack:read('night-gate')});
+  }, {farm:read('gate-farm'),attack:read('night-gate'),strike:read('night-strike')});
   const draws=await page.evaluate(()=>window.presentation.finish());
   if (!draws) throw Error('No farm draws');
-  const {saved, ...summary}=stats;
+  const {slotId, ...summary}=stats;
   console.log('Native worker',summary,'draws',draws);
   await page.reload();
   await page.locator('output[data-status="pass"]').waitFor();
-  const dawn=await page.evaluate(async snapshot=>{
+  const dawn=await page.evaluate(async slotId=>{
+    const {campaignStore} = await import('./campaign-store.mjs');
+    const store = campaignStore({native:true});
     let latest, failure;
     const session=window.openCampaign({
-      snapshot,tutorial:false,width:1280,height:720,
+      store,slotId,tutorial:false,width:1280,height:720,
       back(){throw Error('Unexpected back');},onError:e=>{failure=e;},onState:s=>{latest=s;}
     });
     try {
@@ -95,8 +147,8 @@ module.exports = async function verifyNative(page, dir) {
       }
       if (!latest.hiring || latest.raid || latest.nights!==1) throw Error('No hiring after raid');
       return {day:latest.day,money:latest.money,commands:session.count,motionBytes:assets.motionBytes};
-    } finally {session.close();}
-  },saved);
+    } finally {session.close();store.close();}
+  },slotId);
   if (dawn.day!==summary.day || dawn.money!==summary.money) throw Error('Different outcome at 5x');
   const nightDraws=await page.evaluate(()=>window.presentation.finish());
   if (nightDraws<30) throw Error('No raid draws');
