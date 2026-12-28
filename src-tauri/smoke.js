@@ -13,10 +13,34 @@
   const uiDevices = [];
   // Keep assets and layout unchanged. Limit every RAF in this separate
   // process so a later submission cannot introduce the excluded layers.
-  const layer = ['clear', 'background'].includes(window.__desktopSmokeMenuLayer)
+  const layer = ['clear', 'background', 'empty', 'texture', 'canvas'].includes(window.__desktopSmokeMenuLayer)
     ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
     ? (report.checks.menuPrefix = {layer, omitted: 0}) : null;
+  // Compare a single empty submission, an independent attachment and the
+  // configured surface on the menu's own device, without rendering a scene.
+  function submitControl(device) {
+    if (prefix.submission) return;
+    let target;
+    try {
+      const encoder = device.createCommandEncoder();
+      if (layer !== 'empty') {
+        const canvas = document.querySelector('#wild-ui');
+        const {width, height} = canvas;
+        const format = navigator.gpu.getPreferredCanvasFormat();
+        prefix.attachment = {width, height, format};
+        const texture = layer === 'canvas' ? canvas.getContext('webgpu').getCurrentTexture()
+          : (target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT}));
+        encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
+          loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
+      }
+      device.queue.submit([encoder.finish()]);
+      prefix.submission = 'sent';
+    } catch (error) {
+      prefix.submission = 'failed';
+      prefix.error = String(error).slice(0, 180);
+    } finally { target?.destroy(); }
+  }
   window.__desktopSmokeWatchUI = (device, owner) => {
     try {
       if (uiDevices.length >= 8 || !device?.lost?.then) return;
@@ -37,7 +61,13 @@
           return false;
         }
         entry[phase + 'At'] ??= at();
-        if (prefix && owner === 'menu' && phase === 'background') return prefix.layer;
+        if (prefix && owner === 'menu' && phase === 'background') {
+          if (['empty', 'texture', 'canvas'].includes(layer)) {
+            submitControl(device);
+            return 'direct';
+          }
+          return prefix.layer;
+        }
         if (phase !== 'submitted' || entry.queue) return;
         const settled = status => { entry.queue = status; entry.queueAt = at(); };
         try {
@@ -261,6 +291,7 @@
       }
       if (!menu) prefix.status = 'unobserved';
       else if (menu.lostAt) prefix.status = 'lost';
+      else if (prefix.submission === 'failed') prefix.status = 'failed';
       else if (!menu.queue || menu.queue === 'pending') prefix.status = 'timeout';
       else prefix.status = menu.queue;
       return finish();

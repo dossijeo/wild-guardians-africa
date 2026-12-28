@@ -51,7 +51,7 @@ test('desktop captures the visible Draw layer rather than its input surface or a
  assert.equal((await run([])).worldPng,'input');
 });
 
-async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer} = {}) {
+async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer, canvas} = {}) {
     const calls = [], localStorage = new Map();
     const world = {width: 960, height: 720, toDataURL() { calls.push('capture'); return 'png'; }};
     const stage = {getAttribute: () => worldFails ? 'true' : 'false'};
@@ -70,7 +70,8 @@ async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer}
           report = args.report;
         }}
       },
-      location: {href: 'http://tauri.localhost/'}, navigator: {}, isSecureContext: true,
+      location: {href: 'http://tauri.localhost/'}, navigator: {gpu:{getPreferredCanvasFormat:()=> 'bgra8unorm'}},
+      GPUTextureUsage: {RENDER_ATTACHMENT: 16}, isSecureContext: true,
       performance: {timeOrigin: 10000, now: () => ++clock},
       console: {error() {}}, addEventListener() {}, clearTimeout() {},
       setTimeout(callback, ms) {
@@ -79,7 +80,7 @@ async function runDesktopSmoke({worldFails = false, webgl = true, prefix, layer}
       },
       requestAnimationFrame: callback => callback(),
       document: {
-        querySelector: key => key === '#stage' ? stage : key === '#world' ? world :
+        querySelector: key => key === '#wild-ui' ? canvas : key === '#stage' ? stage : key === '#world' ? world :
           worldFails && key.includes('dismiss-error') ? alert : null,
         querySelectorAll: () => [],
         createElement: () => ({getContext(type) { calls.push(type); return webgl ? {} : null; }})
@@ -122,6 +123,51 @@ test('menu diagnostic observes only the first submission and exits before starti
   }
 });
 
+test('menu device controls submit once and only the surface control acquires a canvas texture', async () => {
+  const rust=await readFile(new URL('../src-tauri/src/main.rs',import.meta.url),'utf8');
+  const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
+  for (const layer of ['empty','texture','canvas']) {
+    assert.ok(rust.includes('arg == "--menu-'+layer+'"'));
+    assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'"+layer+"'"));
+    const actions=[];
+    const texture={createView:()=>layer,destroy:()=>actions.push('destroy')};
+    const canvas={width:1028,height:720,getContext(type){
+      actions.push(type); return {getCurrentTexture(){actions.push('acquire');return texture;}};
+    }};
+    const {calls,report}=await runDesktopSmoke({layer,canvas,prefix(watch){
+      const {firstFrame}=watch({
+        lost:new Promise(()=>{}),
+        createCommandEncoder:()=>({
+          beginRenderPass({colorAttachments:[attachment]}){
+            actions.push(attachment.view,attachment.loadOp,attachment.storeOp);
+            return {end(){actions.push('end');}};
+          },
+          finish:()=> 'commands'
+        }),
+        createTexture({size,format,usage}){actions.push(...size,format,usage);return texture;},
+        queue:{submit(buffers){actions.push(...buffers);}}
+      },'menu');
+      for(let i=0;i<2;++i){
+        assert.equal(firstFrame('background'),'direct');
+        assert.equal(firstFrame('totem'),false);
+        firstFrame('submitted',Promise.resolve());
+      }
+    }});
+    const pass=[layer,'clear','store','end','commands'];
+    assert.deepEqual(actions,layer==='empty'?['commands']:layer==='texture'
+      ?[1028,720,'bgra8unorm',16,...pass,'destroy']:['webgpu','acquire',...pass]);
+    assert.deepEqual(calls,[]);
+    assert.equal(report.checks.menuPrefix.submission,'sent');
+    assert.equal(report.ok,false);
+  }
+  const {report}=await runDesktopSmoke({layer:'empty',prefix(watch){
+    const {firstFrame}=watch({lost:new Promise(()=>{}),createCommandEncoder(){throw Error('encoder unavailable');}},'menu');
+    firstFrame('background');firstFrame('submitted',Promise.resolve());
+  }});
+  assert.equal(report.checks.menuPrefix.status,'failed');
+  assert.match(report.checks.menuPrefix.error,/encoder unavailable/);
+});
+
 test('menu controls isolate canvas clear, backdrop and foreground across repeated submissions', async () => {
   const uiSource = await readFile(new URL('../src/ui/wild-ui/index.js',import.meta.url),'utf8');
   const begin = uiSource.indexOf("const probe=firstFrame?.('background')");
@@ -129,7 +175,7 @@ test('menu controls isolate canvas clear, backdrop and foreground across repeate
   assert(begin>=0 && end>begin);
   const draw = uiSource.slice(begin,end);
   for (const [layer, expected] of [['clear',['clear']],['background',['background']],
-    ['foreground',['background','front','ui']],['invalid',['background','front','ui']],
+    ['foreground',['background','front','ui']],['invalid',['background','front','ui']],['empty',[]],
     [null,['background','totem','front','ui']]]) {
     const rendered=[];
     const render = firstFrame => runInNewContext(draw,{
@@ -140,7 +186,7 @@ test('menu controls isolate canvas clear, backdrop and foreground across repeate
     });
     if (layer===null) { render(undefined); assert.deepEqual(rendered,expected); continue; }
     const {calls,report}=await runDesktopSmoke({layer,prefix(watch){
-      const {firstFrame}=watch({lost:new Promise(()=>{})},'menu');
+      const {firstFrame}=watch({lost:new Promise(()=>{}),createCommandEncoder:()=>({finish(){}}),queue:{submit(){}}},'menu');
       render(firstFrame);
       render(firstFrame);
     }});

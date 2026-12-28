@@ -113,13 +113,13 @@ export async function mountWildUI({host,assetUrl,selector,settings,actions,signa
    background.update(menu.style.reduced?0:seconds,view.width,view.height,menu.style,trip);
    const probe=firstFrame?.('background');
    if(probe==='clear')renderer.clear();
-   else renderer.render(background.scene,background.camera);
+   else if(probe!=='direct')renderer.render(background.scene,background.camera);
    const omitTotem=firstFrame?.('totem')===false;
    if(!omitTotem){
     totem.draw(renderer,view,menu.style.reduced?0:seconds,menu.style,trip,state.hover??state.focus);
     firstFrame?.('totemReturned');
    }
-   if(probe!=='clear'&&probe!=='background'){
+   if(probe!=='clear'&&probe!=='background'&&probe!=='direct'){
     renderer.autoClear=false;
     try{renderer.render(background.front,background.camera);}finally{renderer.autoClear=true;}
     if(trip.opacity>0)ui.draw(renderer,state,seconds,menu.style,trip.moving?1:(now-entered)*.001,false,trip.opacity);
