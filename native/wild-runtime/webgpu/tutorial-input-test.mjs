@@ -433,3 +433,26 @@ test('hiring exit is local, blocks changes under confirmation and defaults to ca
   assert.deepEqual(calls,['close','back']);
   session.close();
 });
+
+test('holding awakening gives feedback without committing on lost capture, blur or close', () => {
+  const {input, win, canvas, hud} = fixture();
+  input.close();
+  const states = [], clicks = [];
+  hud.guideHit = () => 23;
+  hud.panelHold = id => states.push(id);
+  hud.panelInput = id => { clicks.push(id); };
+  hud.panelOpen = () => false;
+  const session = tutorialInput(canvas, hud, assert.fail, {active:true, setPanel() {}}, {back:assert.fail});
+  const pointer = {button:0, pointerType:'touch', pointerId:7, clientX:180, clientY:30};
+  for (const end of ['pointercancel','lostpointercapture','blur','pointerup','close']) {
+    canvas.emit('pointerdown', {...pointer});
+    assert.equal(states.at(-1),23);
+    canvas.emit('pointerup', {...pointer,pointerId:8});
+    assert.equal(states.at(-1),23);
+    if (end==='blur') win.emit(end,{});
+    else if (end==='close') session.close();
+    else canvas.emit(end,{...pointer});
+    assert.equal(states.at(-1),-1);
+  }
+  assert.deepEqual(clicks,[23]);
+});

@@ -626,6 +626,17 @@ async function nightControls(earned) {
       const candidates=latest.defense.blessings, initialVertices=hud.defenseVertices();
       if(latest.energy!==100 || !latest.defense.canBless || !candidates.length)
         throw Error('Expected an earned awakening and an eligible target');
+      if(window.captureGround) {
+        for(const [w,h,label] of [[390,844,'bless-narrow'],[1680,720,'bless-wide'],[1280,720,'bless-ready']]) {
+          session.resize(w,h);
+          await repaint();
+          let reachable=false;
+          for(let y=8;y<h&&!reachable;y+=16) for(let x=8;x<w;x+=16)
+            if(hud.guideHit(x,y)===23){reachable=true;break;}
+          if(!reachable) throw Error('Missing awakening button '+label);
+          await window.captureGround(label);
+        }
+      }
       // Find a visible target with the same ground picker as the player.
       await item(23);
       let point;
@@ -1551,7 +1562,7 @@ async function run() {
     if (process.env.WILD_HUD_PNG) {
       const file = process.env.WILD_HUD_PNG;
       await page.exposeFunction('captureGround', async label => {
-        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['hud-raid','hud-wide','hud-portrait','hud-daylight','daily-hire','daily-exit','daily-work','bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'loose-crate', 'field-crate', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
+        if (!/^(intro|keyboard|center|narrow|wide|continued|build|moved|site|plant|player|powers|portrait|hire|hire-narrow|work|growth|wall|saved|slots|slots-narrow|delete|empty|biomes|cultures|biosmall|cultsmall|zoom|portraitzoom|random|randomworld)-(es|en)$/.test(label) && !['hud-raid','hud-wide','hud-portrait','hud-daylight','daily-hire','daily-exit','daily-work','bless-ready', 'bless-narrow', 'bless-wide', 'bless-confirm', 'bless-spent', 'aim-attack', 'aim-shield', 'day', 'raid', 'actors', 'beast', 'falling', 'rolling', 'recovering', 'blend', 'released', 'guardian-attack','guardian-shield','neutral-attack','neutral-shield','expression-attack','expression-shield','shield', 'pulse', 'worker', 'worker-next', 'loose-crate', 'field-crate', 'tool-ready', 'tool-dig', 'tool-swing', 'tool-strike', 'tool-release', 'tool-ambiguous', 'tool-reach', 'tool-water', 'tool-pour', 'tool-rest', 'water', 'water3', 'objects', 'village', 'village-quiet', 'village-rest', 'village-repair', 'sun'].includes(label)) throw Error('Invalid capture label');
         await page.locator('#wild').screenshot({path: file + '.ground-' + label + '.png'});
       });
       await page.locator('#wild').screenshot({path: file});

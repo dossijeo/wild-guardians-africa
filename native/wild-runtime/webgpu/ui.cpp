@@ -893,6 +893,9 @@ EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
     return screen && screen->player && std::isfinite(x) && std::isfinite(y) &&
            screen->actors.actions.aim(x / screen->hudSpace.scale, y / screen->hudSpace.scale);
 }
+EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
+    if (screen) screen->actors.actions.hold(id);
+}
 EMSCRIPTEN_KEEPALIVE int wildPanelKey(int key) {
     return screen && screen->player ? screen->actors.actions.key(key) : -1;
 }

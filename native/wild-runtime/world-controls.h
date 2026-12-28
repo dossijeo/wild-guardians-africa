@@ -214,6 +214,8 @@ class WorldControls {
         drawLive(ui, false, false);
         game = nullptr;
     }
+    // Web pointers are captured by the canvas. Only mirror the visual state.
+    void sessionHold(int id) { liveArmed = id; }
     int sessionHit(float x, float y) const {
         const int id = itemAt(x, y);
         return id >= 0 ? id : tool && !modal() && groundAt(x, y) ? 6 : 0;
@@ -1662,7 +1664,8 @@ class WorldControls {
         for (const auto &i : items) {
             auto r = i.r;
             if (actions.member(i.id)) {
-                actions.draw(ui,i.id,english,live.energy,live.canBless,showFocus && liveFocus==i.id);
+                actions.draw(ui,i.id,english,live.energy,live.canBless && !live.blessings.empty(),
+                             showFocus && liveFocus==i.id, liveArmed==i.id || (i.id==actions.energyId && tool==8));
             } else if (i.id == 11 || i.id == 12) {
                 wild::drawPlayerPart(ui, width, height, i.id, live.paused, live.speed);
                 if (showFocus && liveFocus == i.id)

@@ -14,7 +14,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   const canMove = () => !closed && !pending && !current && !hud.panelOpen?.() && !!hud.camera;
   let tool = null, site = null, active = false;
   function showTool(rejected = false) {
-    held = null;
+    releasePointer();
     hud.placement?.(tool, active, !!site, rejected);
   }
   function place(kind, point) {
@@ -33,6 +33,11 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       submit({action: tool, x: point.x, z: point.z, ...(tool === 'plant' ? {crop: 0} : {})});
   }
   let current = null, pending = false, closed = false, held = null;
+  function releasePointer() {
+    const button = held?.button;
+    held = null;
+    if (button) hud.panelHold?.(-1);
+  }
   function identity(state) {
     if (!state || typeof state.hiring !== 'boolean' || (!state.tutorial && !state.hiring)) return null;
     if (state.hiring && !state.tutorial?.hiringNarration)
@@ -90,7 +95,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     submit(command);
   }
   function submit(command) {
-    held = null;
+    releasePointer();
     pending = true;
     try {
       hud.interruptGuide();
@@ -102,7 +107,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     }
   }
   function panel(id, event) {
-    held = null;
+    releasePointer();
     if (id === 11 || id === 12) return playback.control(id);
     const r = event && canvas.getBoundingClientRect();
     const command = hud.panelInput(id, r ? (event.clientX - r.left) * canvas.width / r.width : canvas.width / 2,
@@ -142,7 +147,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (!current) {
       const k = e.key.toLowerCase();
       if ((k === 'p' || k === 'x') && playback?.control(k === 'p' ? 11 : 12)) {
-        held = null;
+        releasePointer();
         e.preventDefault();
         return;
       }
@@ -167,7 +172,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
         }
       }
       if (canMove() && ['r', '+', '=', '-'].includes(k)) {
-        held = null;
+        releasePointer();
         if (hud.camera(k === 'r' ? 0 : 3, k === '-' ? -1 : 1)) e.preventDefault();
         return;
       }
@@ -223,7 +228,8 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (e.isPrimary === false || (!terrain && (!kind || e.button !== 0)) ||
           (kind === 2 && !current?.canSkip)) return;
       held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY,
-              terrain, touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+              terrain, button: !current && playback?.active && kind === 23, touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+      if (held.button) hud.panelHold?.(kind);
     }
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -268,7 +274,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (!canMove() || e.ctrlKey || !Number.isFinite(e.deltaY) || !e.deltaY) return;
     const delta = -e.deltaY / (e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100);
     if (hud.camera(3, Math.max(-4, Math.min(4, delta)))) {
-      held = null;
+      releasePointer();
       e.preventDefault();
     }
   }
@@ -280,7 +286,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (held.second?.pointer === e.pointerId) return cancel(e);
     if (held.pointer !== e.pointerId) return;
     const previous = held;
-    held = null;
+    releasePointer();
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
     if (previous.kind === 11 || previous.kind === 12) return playback?.control(previous.kind);
@@ -290,7 +296,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   }
   function cancel(e) {
     if (!e || !held || e.pointerId === undefined || e.pointerId === held.pointer ||
-        e.pointerId === held.second?.pointer) held = null;
+        e.pointerId === held.second?.pointer) releasePointer();
   }
   keyboard.addEventListener('keydown', onKey);
   keyboard.addEventListener('blur', cancel);
@@ -306,7 +312,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     publish(state) {
       if (closed) return;
       const next = identity(state);
-      if (keyOf(next) !== keyOf(current)) held = null;
+      if (keyOf(next) !== keyOf(current)) releasePointer();
       current = next;
       const prior = tool;
       tool = guidedTool(state);
@@ -319,7 +325,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
           Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) ? p.slice() : null;
       if (prior !== tool || wasActive !== active || hadSite !== !!site || (active && state.note))
         showTool(!!state.note);
-      else if (tool && goal) held = null;
+      else if (tool && goal) releasePointer();
     },
     close() {
       if (closed) return;
@@ -327,7 +333,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       hud.onGuideEnd?.(null);
       if (tool) hud.placement?.(null, false, false, false);
       current = null;
-      held = null;
+      releasePointer();
       keyboard.removeEventListener('keydown', onKey);
       keyboard.removeEventListener('blur', cancel);
       canvas.removeEventListener('pointerdown', down);

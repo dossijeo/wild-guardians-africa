@@ -53,6 +53,7 @@ class ActionHud {
     const WorldControls *previewControls() const { return targeting() ? &controls : nullptr; }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
+    void hold(int id) { controls.sessionHold(id); }
     int key(int code) { return drawn ? controls.sessionKey(code) : -1; }
     void extraAccepted() { controls.extraAccepted(); }
     bool draw(WildUI &ui, int w, int h, int day, double time, int money, bool en, bool playing, bool paused,

@@ -120,11 +120,24 @@ async function liveHud(raw){
       <path d="${shape}" stroke="#ffe0a6" stroke-linejoin="round" fill="#ffe0a6"/>`));
   }
   await raw('forward-icon',svg(30,26,'<path d="M2 4L15 13 2 22Z M15 4L28 13 15 22Z" stroke="#ffdd9e" stroke-width="1.6" stroke-linejoin="round" fill="#ffdd9e"/>'));
-  for (const ready of [false,true]){
-    const rim=ready?'#ffe291':'#c39052';
-    await raw(ready?'energy-ready':'energy-base',svg(408,26,`<rect x="1" y="1" width="406" height="24" rx="12" stroke="${rim}" stroke-width="1.6" fill="#160d0a"/>
-      <rect x="4" y="4" width="400" height="18" rx="9" fill="#291630"/>`));
-  }
+  await raw('energy-base',svg(408,26,`<rect x="1" y="1" width="406" height="24" rx="12" stroke="#c39052" stroke-width="1.6" fill="#160d0a"/>
+    <rect x="4" y="4" width="400" height="18" rx="9" fill="#291630"/>`));
+  // The gems stay inside the fixed caps. Stretch only the polished centre.
+  await raw('energy-ready',svg(196,56,`
+    <defs>${gradient('rim',['#fff5b4','#ffc967','#a35a19','#ebad45'])}
+      ${gradient('stone',['#d599ff','#9d51d5','#7133ab','#4a1f79','#7431aa'])}
+    </defs>
+    <rect x="1" y="3" width="194" height="53" rx="26.5" fill="#210f0b" fill-opacity=".72"/>
+    <rect x="1" y="1" width="194" height="52" rx="26" fill="#753714" stroke="#33150d" stroke-width="2"/>
+    <rect x="2" y="1" width="192" height="49" rx="24.5" fill="url(#rim)"/>
+    <rect x="5" y="4" width="186" height="43" rx="21.5" stroke="#462047" stroke-width="2" fill="url(#stone)"/>
+    <path d="M8 23Q11 6 27 6H169Q185 6 188 23L169 18H27Z" fill="#fff1ff" opacity=".13"/>
+    <path d="M11 16Q17 5 28 5H168Q179 5 185 16" stroke="#fff1df" stroke-width="1.3" opacity=".72" fill="none"/>
+    <path d="M15 42Q22 47 28 47H168Q176 47 181 42" stroke="#ef9aff" opacity=".55" fill="none"/>
+    <g transform="translate(176 26)">
+      <path d="M-8 0L0-10 8 0 0 10Z" fill="#57204c" stroke="#ffda87" stroke-width="1.6"/>
+      <path d="M-4 0L0-5 4 0 0 5Z" fill="#ffdf91"/>
+    </g>`));
 }
 async function panels(raw){
   await raw('notice',timber(312,54,24,'',true));

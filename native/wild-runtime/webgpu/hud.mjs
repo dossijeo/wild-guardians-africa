@@ -243,6 +243,11 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (!closed && module._wildPanelAim(x, y)) refresh();
     },
     panelOpen: () => !closed && !!module._wildPanelOpen(),
+    panelHold(id) {
+      if (closed) return;
+      module._wildPanelHold(id);
+      refresh();
+    },
     panelKey(key) {
       if (closed) return -1;
       const id = module._wildPanelKey(key);
