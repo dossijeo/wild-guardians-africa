@@ -26,9 +26,9 @@ function pe(importName) {
   return b;
 }
 const {test} = require('node:test');
-test('C++ SDL package is self contained and selects the native host only', t => {
+test('C++ SDL package is self contained and selects the native host only', async t => {
   const {runtimeAssets} = require('./preflight-embedded.cjs');
-  const {stageNative} = require('./stage-native.cjs');
+  const {stageNative, stageRelease} = require('./stage-native.cjs');
   const {readMember} = require('../resources/stage.cjs');
   const root = fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-cpp-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
@@ -62,6 +62,14 @@ test('C++ SDL package is self contained and selects the native host only', t => 
   fs.unlinkSync(path.join(assets, 'world/legacy.wasm'));
   assert.throws(() => stageNative(app, assets, path.join(assets, 'inside')), /inside runtime/);
   assert(stageNative(app, assets, '--preflight').files > 22);
+  fs.mkdirSync(path.join(assets, 'world', 'actors'));
+  const broken = 'world/actors/youngMale.wga';
+  put(broken, 'WGA1');
+  for (const dest of ['--preflight', out]) {
+    await assert.rejects(stageRelease(app, assets, dest), /WGA1: truncated header/);
+    assert(!fs.existsSync(out));
+  }
+  fs.unlinkSync(path.join(assets, broken));
   assert(!fs.existsSync(out));
   assert.equal(check().authority, 'NativeSession');
   assert.throws(check, /EEXIST/);

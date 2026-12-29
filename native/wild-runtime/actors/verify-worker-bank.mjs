@@ -11,6 +11,20 @@ export function hasPackedRepair(model) {
       model.meshes.some(mesh => mesh.attachment === a.name));
 }
 
+// The native pose corrections index the palette directly. Agreement
+// between clips alone cannot detect a reordered skeleton in every clip.
+const workerBones = [
+  'Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'HeadTop_End', 'headfront',
+  'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle4',
+  'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle4',
+  'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'LeftToe_End',
+  'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'RightToe_End',
+].map(name => name === 'headfront' ? name : 'mixamorig' + name);
+// Dig is checked separately by hasPackedRepair. Extra actions remain valid.
+const workerClips = [
+  'Walk_Skip', 'Run', 'Harvest', 'Idle', 'Water', 'Plant', 'Carry_Crate', 'Alert', 'Fall', 'Worker_GetUp',
+];
+
 // Validate the same tool layout and face streams consumed by the SDL renderer.
 export function verifyWorkerBank(id, bytes) {
   const model = openActorModel(bytes);
@@ -23,6 +37,23 @@ export function verifyWorkerBank(id, bytes) {
     ranges.push({start, end: start + length, label, animated});
   };
   const bones = model.clips.get('Dig').bones;
+  for (const name of workerClips)
+    if (!model.clips.has(name)) throw Error('Missing worker clip ' + name + ': ' + id);
+  for (const [index, name] of workerBones.entries())
+    if (bones[index] !== name)
+      throw Error('Unexpected worker bone ' + index + ': expected ' + name + ', got ' + bones[index] + ' in ' + id);
+  // Match the native water and crate grip gates before shipping a pack
+  // whose tool matrices would bypass pose preparation.
+  for (const [action, frames, count, slot, anchor] of [
+    ['Water', 104, 6, 2, 'Can_Nozzle_geometry_3'],
+    ['Carry_Crate', 88, 9, 0, 'Prop_FruitCrate_geometry_10'],
+  ]) {
+    const clip = model.clips.get(action);
+    if (clip.frames !== frames || clip.layers !== 1 || clip.attachments?.length !== count ||
+        clip.attachments[slot].name !== anchor ||
+        clip.attachments.some(a => !model.meshes.some(mesh => mesh.attachment === a.name)))
+      throw Error('Unexpected worker tool layout ' + action + ': ' + id);
+  }
   for (const clip of model.clips.values()) {
     if (clip.bones.length !== bones.length || clip.bones.some((bone, i) => bone !== bones[i]))
       throw Error('Inconsistent skeleton in ' + clip.name + ': ' + id);
