@@ -123,19 +123,27 @@ test('menu diagnostic observes only the first submission and exits before starti
   }
 });
 
-test('menu device controls submit once and only the surface control acquires a canvas texture', async () => {
+test('menu device controls isolate canvas reconfiguration from a change of attachment usage', async () => {
   const rust=await readFile(new URL('../src-tauri/src/main.rs',import.meta.url),'utf8');
   const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
-  for (const layer of ['empty','texture','canvas']) {
+  for (const layer of ['empty','texture','canvas','reconfigure','attachment']) {
     assert.ok(rust.includes('arg == "--menu-'+layer+'"'));
     assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'"+layer+"'"));
     const actions=[];
     const texture={createView:()=>layer,destroy:()=>actions.push('destroy')};
     const canvas={width:1028,height:720,getContext(type){
-      actions.push(type); return {getCurrentTexture(){actions.push('acquire');return texture;}};
+      actions.push(type); return {
+        getConfiguration(){return {device:menuDevice,format:'bgra8unorm',usage:17,alphaMode:'premultiplied'};},
+        configure(options){
+          assert.equal(options.device,menuDevice);
+          actions.push(options.format,options.usage,options.alphaMode);
+        },
+        getCurrentTexture(){actions.push('acquire');return texture;}
+      };
     }};
+    let menuDevice;
     const {calls,report}=await runDesktopSmoke({layer,canvas,prefix(watch){
-      const {firstFrame}=watch({
+      const {firstFrame}=watch(menuDevice={
         lost:new Promise(()=>{}),
         createCommandEncoder:()=>({
           beginRenderPass({colorAttachments:[attachment]}){
@@ -154,12 +162,24 @@ test('menu device controls submit once and only the surface control acquires a c
       }
     }});
     const pass=[layer,'clear','store','end','commands'];
+    const config=layer==='reconfigure'||layer==='attachment'
+      ?['bgra8unorm',layer==='attachment'?16:17,'premultiplied']:[];
+    if(config.length) {
+      assert.equal(report.checks.menuPrefix.attachment.originalUsage,17);
+      assert.equal(report.checks.menuPrefix.attachment.usage,config[1]);
+    }
     assert.deepEqual(actions,layer==='empty'?['commands']:layer==='texture'
-      ?[1028,720,'bgra8unorm',16,...pass,'destroy']:['webgpu','acquire',...pass]);
+      ?[1028,720,'bgra8unorm',16,...pass,'destroy']:['webgpu',...config,'acquire',...pass]);
     assert.deepEqual(calls,[]);
     assert.equal(report.checks.menuPrefix.submission,'sent');
     assert.equal(report.ok,false);
   }
+  const unavailable=await runDesktopSmoke({layer:'attachment',canvas:{getContext:()=>({})},prefix(watch){
+    const {firstFrame}=watch({lost:new Promise(()=>{}),createCommandEncoder:()=>({})},'menu');
+    firstFrame('background');firstFrame('submitted',Promise.resolve());
+  }});
+  assert.equal(unavailable.report.checks.menuPrefix.status,'failed');
+  assert.match(unavailable.report.checks.menuPrefix.error,/configuration/i);
   const {report}=await runDesktopSmoke({layer:'empty',prefix(watch){
     const {firstFrame}=watch({lost:new Promise(()=>{}),createCommandEncoder(){throw Error('encoder unavailable');}},'menu');
     firstFrame('background');firstFrame('submitted',Promise.resolve());

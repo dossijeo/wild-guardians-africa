@@ -13,7 +13,8 @@
   const uiDevices = [];
   // Keep assets and layout unchanged. Limit every RAF in this separate
   // process so a later submission cannot introduce the excluded layers.
-  const layer = ['clear', 'background', 'empty', 'texture', 'canvas'].includes(window.__desktopSmokeMenuLayer)
+  const directLayers = ['empty', 'texture', 'canvas', 'reconfigure', 'attachment'];
+  const layer = ['clear', 'background', ...directLayers].includes(window.__desktopSmokeMenuLayer)
     ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
     ? (report.checks.menuPrefix = {layer, omitted: 0}) : null;
@@ -29,8 +30,22 @@
         const {width, height} = canvas;
         const format = navigator.gpu.getPreferredCanvasFormat();
         prefix.attachment = {width, height, format};
-        const texture = layer === 'canvas' ? canvas.getContext('webgpu').getCurrentTexture()
-          : (target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT}));
+        let texture;
+        if (layer === 'texture') {
+          texture = target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT});
+        } else {
+          const context = canvas.getContext('webgpu');
+          if (layer === 'reconfigure' || layer === 'attachment') {
+            // Compare reconfiguration alone with changing just the usage mask.
+            // Each diagnostic runs in its own process and stops before navigation.
+            const config = context.getConfiguration?.();
+            if (!config || config.device !== device) throw Error('Menu canvas configuration unavailable');
+            const usage = layer === 'attachment' ? GPUTextureUsage.RENDER_ATTACHMENT : config.usage;
+            prefix.attachment = {width, height, format: config.format, originalUsage: config.usage, usage};
+            context.configure({...config, usage});
+          }
+          texture = context.getCurrentTexture();
+        }
         encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
           loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
       }
@@ -62,7 +77,7 @@
         }
         entry[phase + 'At'] ??= at();
         if (prefix && owner === 'menu' && phase === 'background') {
-          if (['empty', 'texture', 'canvas'].includes(layer)) {
+          if (directLayers.includes(layer)) {
             submitControl(device);
             return 'direct';
           }
