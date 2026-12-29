@@ -75,7 +75,9 @@ En la ruta inglesa de validación se elige Crecimiento con el puntero. Pulsar fu
 
 ## Guardado local de campañas
 
-Para la sesión C++ distribuible, crea el almacén con `campaignStore({native:true, module})`. Pasa el módulo de WebGPU ya inicializado. Antes de escribir en IndexedDB, el módulo comprueba la estructura del guardado con `wild::campaign::nativeSlot`, igual que Windows. La sesión verifica el mundo y reconstruye las reservas al cargar. El filtro no repara ni elimina filas antiguas.
+Para la sesión C++ distribuible, crea el almacén con `campaignStore({native:true, module})`. Pasa el módulo de WebGPU ya inicializado. El módulo comprueba la estructura de cada guardado con `wild::campaign::nativeSlot` antes de escribir en IndexedDB.
+
+Importa archivos externos con `store.importSlot(text, signal)`. Tras el control de estructura, una sesión C++ temporal reconstruye el mundo y las reservas sin avanzar el reloj ni pedir imágenes del terreno. El almacén conserva el texto original solo si la sesión publica el primer estado y se cierra correctamente. Usa `store.save(text, photo)` para guardar desde la partida en curso. Las dos operaciones conservan intactas las filas anteriores.
 
 Solo la prueba del cliente anterior usa `campaignStore()` sin parámetros. En ambos casos el menú y la sesión comparten el almacén. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga nativa comprueba los datos del tutorial del guardado para reanudarlo cuando corresponda. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
 

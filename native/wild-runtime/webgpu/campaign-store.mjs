@@ -1,4 +1,6 @@
 // Each slot is immutable, as in Profile::saveCopy. No runtime Node dependency.
+import {campaignChannel} from './campaign-channel.mjs';
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function idKey(id) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new TypeError('Invalid slot UUID');
@@ -52,6 +54,7 @@ export function campaignStore({native = false, module} = {}) {
   const databaseName = native ? 'wild-runtime-native-campaigns' : 'wild-runtime-campaigns';
   let closed = false, db, opening;
   const active = new Set();
+  const imports = new Set();
   function open() {
     if (closed) return Promise.reject(Error('Campaign store closed'));
     if (opening) return opening;
@@ -140,6 +143,7 @@ export function campaignStore({native = false, module} = {}) {
   function close() {
     if (closed) return;
     closed = true;
+    for (const channel of imports) channel.terminate();
     for (const tx of active) try {
         tx.abort()
       } catch {
@@ -148,23 +152,48 @@ export function campaignStore({native = false, module} = {}) {
     db?.close();
     db = undefined;
   }
+  function insert(text, {key, row}, preview) {
+    return transact('readwrite', (tx, done) => {
+      tx.objectStore('rows').add({key, row, preview});
+      tx.objectStore('saves').add({key, text});
+      done(row);
+    });
+  }
   return {
     native,
+    async importSlot(text, signal) {
+      if (closed) throw Error('Campaign store closed');
+      signal?.throwIfAborted();
+      const slot = inspect(text, native, module);
+      if (native) {
+        // Only external files need a trial restore. Never advance the clock
+        // or forward the trial frame to the renderer or the audio mixer.
+        const channel = campaignChannel({initialTerrain: false});
+        imports.add(channel);
+        signal?.addEventListener('abort', channel.terminate);
+        try {
+          const {state} = await channel.send({action: 'start', snapshot: text});
+          if (state.note) throw Error(state.note);
+          await channel.send({action: 'close'});
+        } finally {
+          signal?.removeEventListener('abort', channel.terminate);
+          imports.delete(channel);
+          channel.terminate();
+        }
+      }
+      signal?.throwIfAborted();
+      return insert(text, slot);
+    },
     async save(text, photo) {
-      const {key, row} = inspect(text, native, module);
-      const save = preview => transact('readwrite', (tx, done) => {
-        tx.objectStore('rows').add({key, row, preview});
-        tx.objectStore('saves').add({key, text});
-        done(row)
-      });
+      const slot = inspect(text, native, module);
       const preview = await Promise.resolve(photo).catch(() => null);
       if (preview instanceof Blob && preview.type === 'image/png' && preview.size <= 256 * 144 * 5) {
-        try { return await save(preview); } catch (e) {
+        try { return await insert(text, slot, preview); } catch (e) {
           if (e.name === 'ConstraintError' || closed) throw e;
           // Retry the atomic save without optional artwork on storage pressure.
         }
       }
-      return save();
+      return insert(text, slot);
     },
     photo(id) {
       const key = idKey(id);

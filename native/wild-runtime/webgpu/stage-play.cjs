@@ -133,6 +133,7 @@ function stage(graphics, engine, dest, resources, env = process.env) {
   for (const [file, source] of [['play.mjs', 'play.mjs'],
                                 ['campaign-session.mjs', 'campaign-session.mjs'],
                                 ['campaign-store.mjs', 'campaign-store.mjs'],
+                                ['slot-menu.mjs', 'slot-menu.mjs'],
                                 ['engine/campaign-worker.mjs', '../campaign-physics/native-worker.mjs']])
     if (!fs.readFileSync(files.get(file)).equals(fs.readFileSync(path.resolve(__dirname, source))))
       throw Error('Expected current native campaign entry point: ' + file);

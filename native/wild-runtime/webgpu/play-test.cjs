@@ -135,13 +135,23 @@ async function run() {
       window.state = {};
       window.contacts = [];
       const events = window.lifecycle = {started: 0, closed: 0};
+      const trials = window.trials = {started: 0, closed: 0};
       window.Worker = class extends Worker {
+        postMessage(message, ...rest) {
+          if (message.command?.action === 'start') {
+            this.trial = !message.initialTerrain;
+            if (this.trial) trials.started++;
+            else {
+              window.state = {};
+              events.started++;
+            }
+          }
+          super.postMessage(message, ...rest);
+        }
         constructor(...args) {
           super(...args);
-          window.state = {};
-          events.started++;
           this.addEventListener('message', ({data}) => {
-            if (!data.frame) return;
+            if (this.trial || !data.frame) return;
             const size = new DataView(data.frame).getUint32(4, true);
             const s = JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame, 12, size)));
             for (const list of [s.waterAudio, s.sowAudio, s.harvestAudio])
@@ -159,7 +169,7 @@ async function run() {
           });
         }
         terminate() {
-          events.closed++;
+          (this.trial ? trials : events).closed++;
           super.terminate();
         }
       };
@@ -348,9 +358,11 @@ async function run() {
         paths.filter(p => p === '/intro.mp4').length, openingRequests, 'Opening requested again on continue');
     const fixtures = process.env.WILD_NATIVE_HARVEST;
     if (fixtures) {
-      async function importSlot(snapshot) {
-        await click(640, 495);
-        await view('continue');
+      async function importSlot(snapshot, fromHome = true) {
+        if (fromHome) {
+          await click(640, 495);
+          await view('continue');
+        }
         const selecting = page.waitForEvent('filechooser', {timeout: 5000});
         await key('End'); // Import JSON is the final control on every page.
         await key('Enter');
@@ -386,16 +398,28 @@ async function run() {
         await wait(() => !state.reading);
         await leave();
       }
-      const invalid = JSON.parse(fs.readFileSync(path.join(fixtures, 'before-pick.json'), 'utf8'));
-      invalid.slotId = require('node:crypto').randomUUID();
-      delete invalid.villages;
+      const source = JSON.parse(fs.readFileSync(path.join(fixtures, 'before-pick.json'), 'utf8'));
       const before = await page.evaluate(storedSlots, {expected: count});
-      const rejected = page.waitForEvent('console', {
-        predicate: m => m.type() === 'warning' && m.text().includes('Expected native campaign'), timeout: 8000
-      });
-      await importSlot(invalid);
-      await rejected;
-      assert.deepEqual(await page.evaluate(storedSlots, {expected: count}), before);
+      for (const [i, gesture] of [
+        null,
+        {kind: 'growth', at: source.elapsed, origin: null},
+        {kind: 'growth', at: source.elapsed - 50, origin: null, contact: {x: 1, y: 0, z: 1}}
+      ].entries()) {
+        const invalid = {...source, slotId: require('node:crypto').randomUUID()};
+        if (gesture) invalid.activeGesture = gesture;
+        else delete invalid.villages;
+        const reason = gesture ? 'Invalid current cast' : 'Expected native campaign';
+        const rejected = page.waitForEvent('console', {
+          predicate: m => m.type() === 'warning' && m.text().includes(reason), timeout: 12000
+        });
+        await importSlot(invalid, i === 0);
+        await rejected;
+        assert.deepEqual(await page.evaluate(storedSlots, {expected: count}), before);
+        await key('Enter'); // Dismiss the error and keep the selector open.
+      }
+      const trials = await page.evaluate(() => window.trials);
+      assert.deepEqual(trials, {started: 4, closed: 4}); // Two good files and two invalid casts.
+      console.log('Import trials', trials, 'slots preserved', count);
       assert.equal(paths.filter(p => p === '/intro.mp4').length, openingRequests);
     }
     assert.deepEqual([...workerRequests], ['/engine/wild-native-worker.wasm']);

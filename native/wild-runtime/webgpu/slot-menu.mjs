@@ -196,7 +196,7 @@ function openMenu(
           if (closed) return;
           const state = JSON.parse(text);
           summary({id: state.slotId, day: state.day, biome: state.biome, culture: state.culture});
-          await store.save(text);
+          await store.importSlot(text, request.signal);
         }
       } catch (e) {
         if (!closed) {

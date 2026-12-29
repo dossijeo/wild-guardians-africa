@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**342 · Gestos del guía e importación web.** El guía lee los gestos y las poses de voz desde archivos o regiones del APK. Con `SDL_LOGGING=app=debug`, la línea `Guardian voice poses ready` muestra el tamaño de ambas tablas. En Windows, `--smoke-lesson` con la lección de crecimiento debe iniciar la locución una vez y omitirla al reabrir la lectura. En Android, con la traza activa, `WG_SLOW_RECORD` separa la preparación del dibujo cuando juntos superan 50 ms.
+
+En WebGPU, el selector comprueba cada importación con una sesión temporal antes de crear la ranura. Con `WILD_NATIVE_HARVEST` apuntando a las dos partidas de `--farm-saves`, `play-test.cjs` abre ambas, rechaza una copia sin aldeas y otras dos con un gesto incompleto o caducado. Las tres ranuras válidas se conservan y las cuatro sesiones temporales se cierran. El archivo sin aldeas se rechaza antes de iniciar una sesión.
+
 **341 · Comprobación de audio en SDL3.** Con `SDL_LOGGING=app=debug`, las líneas `WG_SESSION` incluyen los arranques de siembra, semillas, regadera, agua sobre el suelo, cosecha, extracción de raíces y recogida de caja. Los contadores corresponden a la sesión de audio actual.
 
 Con los dos archivos de `--farm-saves` de 339, ejecutar la aplicación de campaña de Windows con `--smoke-harvest-before before-pick.json` y luego con `--smoke-harvest-after after-pick.json`. En ambos casos debe verse la cosecha activa y el paso al transporte. El mezclador debe iniciar el sonido de cosecha una vez en la primera partida y ninguna en la segunda. La prueba con `SDL_AUDIO_DRIVER=dummy` permite comprobar los arranques pero no evaluar la mezcla audible.

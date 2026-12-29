@@ -22,7 +22,7 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   put(g, 'verify.cjs');
   put(g, 'raid-motion.json');
   put(g, 'effects/unlisted.opus');
-  const clients = ['play.mjs', 'campaign-session.mjs', 'campaign-store.mjs'];
+  const clients = ['play.mjs', 'campaign-session.mjs', 'campaign-store.mjs', 'slot-menu.mjs'];
   for (const n of clients) put(g, n, fs.readFileSync(path.join(__dirname, n)));
   for (const n of engineNames) put(e, n);
   const entry = fs.readFileSync(path.resolve(__dirname, '../campaign-physics/native-worker.mjs'));
