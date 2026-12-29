@@ -1,8 +1,10 @@
 # Impactos de campaña en C++ y WebAssembly
 
-## Prueba de campaña local sin Node en ejecución
+Para preparar la [aplicación de Windows con campaña C++](#aplicación-de-windows-con-campaña-c), usa `wild-campaign-package`. Las instrucciones de comparación con V8 y Node se conservan para contrastar resultados con la versión anterior.
 
-Con `WILD_CAMPAIGN_WASM_DIR`, `WILD_V8_ROOT`, `WILD_SHELL_TOOLS` y `WILD_SHELL_CAMPAIGN_DIR` configurados, la compilación predeterminada incluye `wild-campaign-app`. El paquete ejecutable se prepara aparte con `wild-campaign-package`. El objetivo explícito `wild-native` conserva la referencia anterior. `wild-legacy-control` compila además los controles que necesitan ese motor. CTest prepara estos controles cuando se selecciona una de sus pruebas. Las pruebas específicas de V8 pueden ejecutarse sin esa preparación. El destino `WILD_CAMPAIGN_APP_DIR` requiere V8 incluso si hay un ejecutable de Node disponible. Si un árbol de comparación anterior conserva ese destino en la caché, quítalo con `-U WILD_CAMPAIGN_APP_DIR` y configura la comparación explícita descrita más abajo.
+## Comparación local de la campaña anterior sin Node en ejecución
+
+Con `WILD_CAMPAIGN_WASM_DIR`, `WILD_V8_ROOT`, `WILD_SHELL_TOOLS` y `WILD_SHELL_CAMPAIGN_DIR` configurados, la compilación predeterminada incluye `wild-campaign-app`. La comparación se prepara aparte con `wild-campaign-v8-comparison`. El objetivo explícito `wild-native` conserva la referencia anterior. `wild-legacy-control` compila además los controles que necesitan ese motor. CTest prepara estos controles cuando se selecciona una de sus pruebas. Las pruebas específicas de V8 pueden ejecutarse sin esa preparación. La carpeta de comparación se indica con `WILD_V8_COMPARISON_DIR` y debe ser distinta de la aplicación nativa.
 
 El script `stage-app.cjs` exige seleccionar el anfitrión después de los cinco argumentos de entrada. Admite `--embedded <destino>`, `--embedded --preflight` y `--node-comparison <destino>`. La comprobación previa y la auditoría de la aplicación integrada verifican que el ejecutable importa `mini_racer.dll`. Una aplicación que lanza Node como proceso hijo también puede carecer de importaciones de Node. El análisis estático se complementa con la observación de procesos.
 
@@ -41,7 +43,19 @@ try {
 
 Usar d8 para Windows x64 (probado con 16.2.85) con archivos de confianza. El identificador de prueba procede del sistema al lanzar el proceso. La prueba necesita una incursión guardada con objetivo válido para ataque. Comprueba los recibos, el impacto, el fin de la recuperación y el avance hasta la contratación de la mañana en la partida original y en una sesión nueva tras guardar. Exige tanto el código de salida como la marca final porque una promesa sin resolver puede dejar la consola sin trabajo pendiente.
 
-## Aplicación Windows con anfitrión C++ de campaña
+## Aplicación de Windows con campaña C++
+
+El objetivo `wild-campaign-package` prepara el ejecutable SDL3 de `wild-campaign-cpp` con NativeSession, los recursos de ejecución y un perfil de prueba vacío. El destino debe ser una ruta absoluta nueva. Sobre una compilación nativa configurada con los datos del juego, ejecuta desde Wild Runtime lo siguiente.
+
+```powershell
+cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_APP_DIR=$APP"
+cmake --build "$NATIVE" --target wild-campaign-preflight
+cmake --build "$NATIVE" --target wild-campaign-package
+```
+
+El control previo comprueba la identificación del ejecutable, sus importaciones PE normales y diferidas, SDL3 y los archivos de movimiento. El empaquetador agrupa los recursos en WRS, verifica los miembros y emite `validation-stage.json` al final. El programa guarda en `private-profile` junto al ejecutable. Elige un destino distinto para cada ensayo. Node participa en la compilación. La aplicación ejecuta las reglas en C++ sin cargar un intérprete ni un módulo WASM.
+
+## Comparación privada con V8
 
 La opción privada de validación `WILD_V8_ROOT` enlaza el anfitrión C++ con la [API C de MiniRacer](https://github.com/bpcreech/PyMiniRacer/blob/v0.14.1/src/v8_py_frontend/exports.h) dentro de la aplicación. La campaña funciona sin lanzar Node ni otro proceso. El recolector de JavaScript y los dos módulos WASM siguen presentes. Los conversores, el empaquetado y parte de las pruebas siguen usando Node.
 
@@ -52,8 +66,8 @@ La ruta de consola `wild-v8` reutiliza esa biblioteca para contrastar guardados 
 En Windows x64, extraer el contenido de [mini_racer 0.14.1](https://pypi.org/project/mini-racer/0.14.1/) en una carpeta externa `$MR`. Archivo probado `mini_racer-0.14.1-py3-none-win_amd64.whl`, SHA256 `4abd58c62c9955988dbc0cbf5a798914334fe570d2b192f8890bec20135ab6d1`. CMake verifica la DLL y los datos ICU. Antes de emitir `validation-stage.json`, el empaquetador verifica además el archivo de licencia incluido, el registro de la rueda de Python, el ejecutable y los recursos de campaña. Rechaza los restos conocidos del anfitrión anterior. El comprobador permite revisar también paquetes previos sin el campo `host`. Las verificaciones de integridad no acreditan que estén cubiertas todas las licencias para distribución. Preparar el destino WASM y las herramientas externas con los comandos anteriores. Asignar rutas nuevas a `$LOCAL`, `$APP` y `$MEASURE` en cada empaquetado.
 
 ```powershell
-cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL" "-DWILD_V8_ROOT=$MR" "-DWILD_CAMPAIGN_APP_DIR=$APP"
-cmake --build "$NATIVE" --target wild-campaign-package wild-v8 wild-v8-session-test wild-v8-campaign-test wild-local-transport-test wild-v8-repeat-test
+cmake -S . -B "$NATIVE" "-DWILD_CAMPAIGN_WASM_DIR=$WASM" "-DWILD_SHELL_TOOLS=$TOOLS" "-DWILD_SHELL_CAMPAIGN_DIR=$LOCAL" "-DWILD_V8_ROOT=$MR" "-DWILD_V8_COMPARISON_DIR=$APP"
+cmake --build "$NATIVE" --target wild-campaign-v8-comparison wild-v8 wild-v8-session-test wild-v8-campaign-test wild-local-transport-test wild-v8-repeat-test
 ctest --test-dir "$NATIVE" -R "^wild-(v8-session|v8-campaign|v8-threaded|v8-repeat|audit-embedded|local-transport)-test$" --output-on-failure
 node campaign-physics/verify-embedded.cjs "$APP" "$MR"
 node campaign-physics/verify-embedded-test.cjs "$APP" "$MR"
@@ -255,7 +269,7 @@ Esta aproximación discreta puede omitir contactos rápidos o entre relojes desf
 
 ### Comprobación previa del host integrado
 
-Con WILD_V8_ROOT configurado, el objetivo explícito wild-campaign-preflight construye la aplicación y verifica las entradas antes de copiar los recursos. Se puede ejecutar aunque WILD_CAMPAIGN_APP_DIR no esté configurado o ya contenga una validación anterior. Comprueba el manifiesto, las fuentes incluidas, el origen de MiniRacer, ICU y su licencia, la coincidencia de los bancos de movimiento y la ausencia de Node en las importaciones PE normales y diferidas de los binarios seleccionados. Recorre solo las carpetas destinadas al paquete. El ejecutable de referencia puede coexistir en el árbol de compilación.
+Con WILD_V8_ROOT configurado, el objetivo explícito wild-v8-preflight construye la aplicación y verifica las entradas antes de copiar los recursos. Se puede ejecutar aunque WILD_V8_COMPARISON_DIR no esté configurado o ya contenga una validación anterior. Comprueba el manifiesto, las fuentes incluidas, el origen de MiniRacer, ICU y su licencia, la coincidencia de los bancos de movimiento y la ausencia de Node en las importaciones PE normales y diferidas de los binarios seleccionados. Recorre solo las carpetas destinadas al paquete. El ejecutable de referencia puede coexistir en el árbol de compilación.
 
 El empaquetado privado ejecuta la misma comprobación y mantiene la auditoría posterior sobre los archivos copiados. Node sigue siendo una herramienta del build. Este control no acredita cargas dinámicas, licencias completas, disponibilidad en otras máquinas ni distribución pública.
 

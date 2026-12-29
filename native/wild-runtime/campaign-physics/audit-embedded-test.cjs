@@ -26,6 +26,53 @@ function pe(importName) {
   return b;
 }
 const {test} = require('node:test');
+test('C++ SDL package is self contained and selects the native host only', t => {
+  const {runtimeAssets} = require('./preflight-embedded.cjs');
+  const {stageNative} = require('./stage-native.cjs');
+  const {readMember} = require('../resources/stage.cjs');
+  const root = fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-cpp-'));
+  t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+  const assets = path.join(root, 'art'), app = path.join(root, 'app.exe'), out = path.join(root, 'out');
+  fs.mkdirSync(assets);
+  const put = (name, data = name) => fs.writeFileSync(path.join(assets, name), data);
+  for (const name of runtimeAssets) {
+    if (path.extname(name)) put(name);
+    else fs.mkdirSync(path.join(assets, name));
+  }
+  for (const name of require('./web-resources.cjs').resources) put('motion-packs/' + name);
+  put('SDL3.dll', pe());
+  put('world/biome0.wgl');
+  put('ambient/sound.opus');
+  put('licenses/meshoptimizer.txt');
+  put('licenses/node.txt');
+  put('mini_racer.dll');
+  put('wild-native.exe');
+  put('engine.js');
+  const check = () => stageNative(app, assets, out);
+  for (const [dll, reason] of [['mini_racer.dll', /script host/], ['node.dll', /Node import/],
+                               ['SDL3.dll', /NativeSession executable/]]) {
+    fs.writeFileSync(app, pe(dll));
+    assert.throws(check, reason);
+  }
+  const exe = pe('SDL3.dll');
+  exe.write('Wild Engine NativeSession WGP1\0', 800);
+  fs.writeFileSync(app, exe);
+  put('world/legacy.wasm');
+  assert.throws(check, /runtime input/);
+  fs.unlinkSync(path.join(assets, 'world/legacy.wasm'));
+  assert.throws(() => stageNative(app, assets, path.join(assets, 'inside')), /inside runtime/);
+  assert(stageNative(app, assets, '--preflight').files > 22);
+  assert(!fs.existsSync(out));
+  assert.equal(check().authority, 'NativeSession');
+  assert.throws(check, /EEXIST/);
+  assert(readMember(path.join(out, 'world/biome0.wrs'), 'biome0.wgl').equals(Buffer.from('world/biome0.wgl')));
+  assert.equal(readMember(path.join(out, 'world/actors/lion.wrs'), 'lion.wgm2').toString(), 'motion-packs/lion.wgm2');
+  assert.deepEqual(fs.readdirSync(path.join(out, 'private-profile')), []);
+  for (const name of ['engine', 'mini_racer.dll', 'wild-native.exe', 'engine.js', 'licenses/node.txt'])
+    assert(!fs.existsSync(path.join(out, name)));
+  for (const name of ['wild-campaign-app.exe', 'licenses/meshoptimizer.txt', 'ambient/audio.wrs', 'validation-stage.json'])
+    assert(fs.existsSync(path.join(out, name)));
+});
 test('Audit embedded dependency inventory, imports and omitted files', t => {
   const temp =
       fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-audit-'));

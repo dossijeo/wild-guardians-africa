@@ -1,15 +1,16 @@
 set(WILD_CAMPAIGN_WASM_DIR "" CACHE PATH "Directory containing campaign physics WASM")
-set(WILD_CAMPAIGN_APP_DIR "" CACHE PATH "Fresh private output directory for the embedded SDL campaign")
+set(WILD_CAMPAIGN_APP_DIR "" CACHE PATH "Fresh private directory for the native C++ SDL campaign")
+set(WILD_V8_COMPARISON_DIR "" CACHE PATH "Fresh private output for an explicit V8 comparison only")
 set(WILD_NODE_COMPARISON_DIR "" CACHE PATH "Fresh private output for an explicit Node comparison only")
 set(WILD_V8_ROOT "" CACHE PATH "Private validation only: extracted MiniRacer 0.14.1 wheel for Windows x64")
-if(WILD_CAMPAIGN_APP_DIR AND NOT WILD_V8_ROOT)
-  message(FATAL_ERROR "WILD_CAMPAIGN_APP_DIR requires WILD_V8_ROOT. For a Node comparison use only WILD_NODE_COMPARISON_DIR.")
+if(WILD_V8_COMPARISON_DIR AND NOT WILD_V8_ROOT)
+  message(FATAL_ERROR "WILD_V8_COMPARISON_DIR requires WILD_V8_ROOT.")
 endif()
 if(WILD_NODE_COMPARISON_DIR AND WILD_V8_ROOT)
   message(FATAL_ERROR "WILD_NODE_COMPARISON_DIR requires a separate build without WILD_V8_ROOT.")
 endif()
-if((WILD_CAMPAIGN_APP_DIR OR WILD_NODE_COMPARISON_DIR OR WILD_V8_ROOT) AND NOT WILD_CAMPAIGN_WASM_DIR)
-  message(FATAL_ERROR "Campaign packaging and the V8 host require WILD_CAMPAIGN_WASM_DIR.")
+if((WILD_NODE_COMPARISON_DIR OR WILD_V8_ROOT) AND NOT WILD_CAMPAIGN_WASM_DIR)
+  message(FATAL_ERROR "Campaign comparisons require WILD_CAMPAIGN_WASM_DIR.")
 endif()
 function(wild_campaign_executable target directory authority)
   # Reuse the complete native application and the same art, but never inherit
@@ -43,6 +44,20 @@ function(wild_campaign_executable target directory authority)
 endfunction()
 
 wild_campaign_executable(wild-campaign-cpp campaign-cpp native)
+
+# The shipping path never depends on a staged comparison engine, even when
+# the same build tree has an opt-in validation host.
+set(native_stage "${CMAKE_CURRENT_LIST_DIR}/stage-native.cjs")
+add_custom_target(wild-campaign-preflight
+  COMMAND "${NODE_EXECUTABLE}" "${native_stage}" "$<TARGET_FILE:wild-campaign-cpp>"
+          "${WILD_RUNTIME_DIR}" --preflight
+  DEPENDS wild-campaign-cpp VERBATIM)
+if(WILD_CAMPAIGN_APP_DIR)
+  add_custom_target(wild-campaign-package
+    COMMAND "${NODE_EXECUTABLE}" "${native_stage}" "$<TARGET_FILE:wild-campaign-cpp>"
+            "${WILD_RUNTIME_DIR}" "${WILD_CAMPAIGN_APP_DIR}"
+    DEPENDS wild-campaign-cpp VERBATIM)
+endif()
 
 if(WILD_CAMPAIGN_WASM_DIR)
   # This is a private build target. Rebuild the graph on request to pick
@@ -173,15 +188,15 @@ if(WILD_CAMPAIGN_WASM_DIR)
     endif()
   endif()
   if(WILD_V8_ROOT)
-    add_custom_target(wild-campaign-preflight
+    add_custom_target(wild-v8-preflight
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
               "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} --preflight
       DEPENDS wild-campaign-app VERBATIM)
   endif()
-  if(WILD_CAMPAIGN_APP_DIR AND WILD_V8_ROOT)
-    add_custom_target(wild-campaign-package
+  if(WILD_V8_COMPARISON_DIR AND WILD_V8_ROOT)
+    add_custom_target(wild-campaign-v8-comparison
       COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/stage-app.cjs"
-              "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} "${WILD_CAMPAIGN_APP_DIR}"
+              "$<TARGET_FILE:wild-campaign-app>" "${WILD_RUNTIME_DIR}" ${campaign_host} "${WILD_V8_COMPARISON_DIR}"
       DEPENDS wild-campaign-app
       VERBATIM)
   endif()

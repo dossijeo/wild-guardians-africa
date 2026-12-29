@@ -22,7 +22,7 @@ try {
   // Invalid requests must fail before any build targets or input scans.
   const config = (flags, reason) => invoke(cmake,
       [...flags, '-P', path.join(__dirname, 'campaign-stage.cmake')], reason);
-  config(['-DWILD_CAMPAIGN_APP_DIR=app', '-DWILD_CAMPAIGN_WASM_DIR=physics'], /requires WILD_V8_ROOT/);
+  config(['-DWILD_V8_COMPARISON_DIR=app', '-DWILD_CAMPAIGN_WASM_DIR=physics'], /requires WILD_V8_ROOT/);
   config(['-DWILD_CAMPAIGN_APP_DIR=app', '-DWILD_V8_ROOT=v8'], /require WILD_CAMPAIGN_WASM_DIR/);
   config(['-DWILD_NODE_COMPARISON_DIR=node-app', '-DWILD_V8_ROOT=v8'], /requires a separate build/);
 

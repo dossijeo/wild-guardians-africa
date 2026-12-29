@@ -25,7 +25,7 @@ function checkBinary(file) {
     if (nodeRuntime.test(name)) throw Error('Unexpected Node import in ' + file + ': ' + name);
   return found;
 }
-function checkAssets(assets) {
+function checkAssets(assets, checkFile) {
   let files = 0, bytes = 0;
   function walk(root, file) {
     if (!selected(root, file)) return;
@@ -41,6 +41,7 @@ function checkAssets(assets) {
     if (nodeRuntime.test(name) || /\.(exe|m?js|cjs|node)$/i.test(name) ||
         (/\.dll$/i.test(name) && file !== path.join(assets, 'SDL3.dll')))
       throw Error('Unexpected executable in assets: ' + file);
+    checkFile?.(file);
     bytes += stat.size;
     files++;
   }

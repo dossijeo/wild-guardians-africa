@@ -37,6 +37,9 @@ class LivePipe : public wild::campaign::LocalTransport<CampaignHost> {
         const auto started = SDL_GetTicksNS();
         const auto *path = wild::resource::basePath();
         if (!path) throw std::runtime_error("Missing application path");
+#ifdef WILD_CPP_HOST
+        SDL_Log("Wild Engine NativeSession WGP1");
+#endif
         openAt(std::filesystem::u8path(path) / "engine");
         openNs = SDL_GetTicksNS() - started;
     }
