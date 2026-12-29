@@ -113,6 +113,19 @@ jobs:
               # Keep the order of the first surface failures without disclosing log text.
               $surfaceTrace = @()
               $markers = [ordered]@{
+                # Distinguish a missing backing factory from a later creation
+                # or presentation error. Only these fixed labels leave the runner.
+                factory = 'shared[_ ]?image[_ ]?factory'
+                stub = 'shared[_ ]?image[_ ]?stub'
+                noFactory = '(?:could not find|cannot find|unable to find|no) (?:a |suitable )*backing factory'
+                createFailed = '(?:unable|failed) to create|creation failed'
+                swapChain = 'swap[_ ]?chain'
+                composition = 'dcomp|directcomposition'
+                webgpu = 'webgpu'
+                scanout = 'scanout'
+                displayRead = 'display[_ ]?read'
+                bgra = 'bgra'
+                rgba = 'rgba'
                 d3d = 'd3d|dxgi'
                 vulkan = 'vulkan|vk_error_'
                 dawn = 'dawn'

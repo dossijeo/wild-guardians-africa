@@ -17,3 +17,13 @@ test('mutation and preparation annotations compose in the same Host response',()
  assert.match(observed,/metrics\.qaPresentationOpportunities\.push/,'retain early opportunities beyond the existing ring');
  assert.throws(()=>rewriteMutationCosts(source,'other'),/Unknown/);
 });
+test('detached commits and restored flight keep their original guards under observation',()=>{
+ const observe=owner=>rewriteMutationCosts(readFileSync(new URL('../src/'+paths[owner],import.meta.url),'utf8'),owner);
+ const admission=observe('admission');
+ assert.match(admission,/if\(source\)qaMutation\('before-quiesce',[^;]+;\s*if\(source\)receipt=await source\.quiesceGpuForMutation\(/);
+ assert.match(admission,/if\(receipt\)qaMutation\('quiesced',receipt\);\s*let consumed=false/);
+ assert.match(admission,/if\(receipt\)qaMutation\('before-release',receipt\);source\?\.releaseGpuAfterMutation\(/);
+ const bridge=observe('bridge');
+ assert.match(bridge,/if\(!cold\?\.flight\)\{qaMutation\('farm-projection'\);projectNativeFarmArrivalRouteExecution\([^;]+;\}qaMutation\('farm-binding'\);/);
+ assert.match(bridge,/captureNativeRoutePresentation=\(handle,homeBinding=null\)=>\{qaMutation\('route-presentation-start'\)/);
+});
