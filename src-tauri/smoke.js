@@ -13,7 +13,8 @@
   const uiDevices = [];
   // Keep assets and layout unchanged. Limit every RAF in this separate
   // process so a later submission cannot introduce the excluded layers.
-  const directLayers = ['empty', 'texture', 'canvas', 'reconfigure', 'attachment', 'acquire', 'detached'];
+  const configuredLayers = ['reconfigure', 'attachment', 'detached', 'opaque', 'alternate'];
+  const directLayers = ['empty', 'texture', 'canvas', 'acquire', ...configuredLayers];
   const layer = ['clear', 'background', ...directLayers].includes(window.__desktopSmokeMenuLayer)
     ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
@@ -36,8 +37,8 @@
           texture = target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT});
         } else {
           let context = canvas.getContext('webgpu');
-          if (layer === 'reconfigure' || layer === 'attachment' || layer === 'detached') {
-            // Compare reconfiguration alone with changing just the usage mask.
+          if (configuredLayers.includes(layer)) {
+            // Change one surface option at a time against the reconfigure control.
             // Each diagnostic runs in its own process and stops before navigation.
             const config = context.getConfiguration?.();
             if (!config || config.device !== device) throw Error('Menu canvas configuration unavailable');
@@ -47,8 +48,12 @@
               context = detachedCanvas.getContext('webgpu');
             }
             const usage = layer === 'attachment' ? GPUTextureUsage.RENDER_ATTACHMENT : config.usage;
-            prefix.attachment = {width, height, format: config.format, originalUsage: config.usage, usage};
-            context.configure({...config, usage});
+            const alphaMode = layer === 'opaque' ? 'opaque' : config.alphaMode;
+            const surfaceFormat = layer !== 'alternate' ? config.format :
+              config.format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
+            prefix.attachment = {width, height, originalFormat: config.format, format: surfaceFormat,
+              originalAlphaMode: config.alphaMode, alphaMode, originalUsage: config.usage, usage};
+            context.configure({...config, format: surfaceFormat, alphaMode, usage});
           }
           texture = context.getCurrentTexture();
         }

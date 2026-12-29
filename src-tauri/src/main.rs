@@ -53,6 +53,10 @@ fn main() {
                         let _ = webview.eval("window.__desktopSmokeMenuLayer = 'acquire';");
                     } else if std::env::args().any(|arg| arg == "--menu-detached") {
                         let _ = webview.eval("window.__desktopSmokeMenuLayer = 'detached';");
+                    } else if std::env::args().any(|arg| arg == "--menu-opaque") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'opaque';");
+                    } else if std::env::args().any(|arg| arg == "--menu-alternate") {
+                        let _ = webview.eval("window.__desktopSmokeMenuLayer = 'alternate';");
                     } else if std::env::args().any(|arg| arg == "--menu-clear") {
                         let _ = webview.eval("window.__desktopSmokeMenuLayer = 'clear';");
                     } else if std::env::args().any(|arg| arg == "--menu-background") {

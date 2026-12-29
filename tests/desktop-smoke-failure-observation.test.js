@@ -126,7 +126,7 @@ test('menu diagnostic observes only the first submission and exits before starti
 test('menu controls isolate acquisition, detached canvas, reconfiguration and attachment usage', async () => {
   const rust=await readFile(new URL('../src-tauri/src/main.rs',import.meta.url),'utf8');
   const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
-  for (const layer of ['empty','texture','canvas','reconfigure','attachment','acquire','detached']) {
+  for (const layer of ['empty','texture','canvas','reconfigure','attachment','acquire','detached','opaque','alternate']) {
     assert.ok(rust.includes('arg == "--menu-'+layer+'"'));
     assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'"+layer+"'"));
     const actions=[];
@@ -168,12 +168,18 @@ test('menu controls isolate acquisition, detached canvas, reconfiguration and at
       }
     }});
     const pass=layer==='acquire'?['commands']:[layer,'clear','store','end','commands'];
-    const config=['reconfigure','attachment','detached'].includes(layer)
-      ?['bgra8unorm',layer==='attachment'?16:17,'premultiplied']:[];
+    const format=layer==='alternate'?'rgba8unorm':'bgra8unorm';
+    const alpha=layer==='opaque'?'opaque':'premultiplied';
+    const config=['reconfigure','attachment','detached','opaque','alternate'].includes(layer)
+      ?[format,layer==='attachment'?16:17,alpha]:[];
     if(layer==='detached')config.unshift('clone','webgpu');
     if(config.length) {
       assert.equal(report.checks.menuPrefix.attachment.originalUsage,17);
       assert.equal(report.checks.menuPrefix.attachment.usage,layer==='attachment'?16:17);
+      assert.equal(report.checks.menuPrefix.attachment.originalFormat,'bgra8unorm');
+      assert.equal(report.checks.menuPrefix.attachment.format,format);
+      assert.equal(report.checks.menuPrefix.attachment.originalAlphaMode,'premultiplied');
+      assert.equal(report.checks.menuPrefix.attachment.alphaMode,alpha);
     }
     assert.deepEqual(actions,layer==='empty'?['commands']:layer==='texture'
       ?[1028,720,'bgra8unorm',16,...pass,'destroy']:['webgpu',...config,'acquire',...pass]);
