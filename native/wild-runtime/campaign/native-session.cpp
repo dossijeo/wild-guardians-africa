@@ -13,6 +13,7 @@
 #include "worker-contact.h"
 #include "encounter.h"
 #include "tutorial.h"
+#include "farm-contacts.h"
 #include "placement.h"
 #include "expansion.h"
 #include "../campaign-physics/frame-writer.h"
@@ -75,6 +76,7 @@ struct NativeSession::State {
     std::optional<terrain::Expansion> expanded;
     Placement placement{map};
     workforce::Arrivals arrivals;
+    presentation::FarmContacts fieldAudio;
     workforce::WorkRoutes routes;
     raids::Wave wave;
     micro::Director director;
@@ -403,7 +405,7 @@ struct NativeSession::State {
             lesson["hiringNarration"]=hiringNarration;
             extra["tutorial"]=std::move(lesson);
         }
-        auto actors=arrivals.visibleRows(game);
+        auto actors=action=="tutorialGuide"?arrivals.visibleRows(game):fieldAudio.project(game,arrivals,extra);
         wave.project(game,actors);
         if (action!="save" && action!="tutorialGuide" && action!="previewVillage")
             director.reconcile(game,note.empty() && action!="start" && action!="advance" &&

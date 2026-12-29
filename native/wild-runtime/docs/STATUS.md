@@ -1,5 +1,11 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**339 · Sonidos de las labores agrícolas.** La sesión C++ usa las duraciones de `worker.work_seconds` y los puntos de contacto de `content/manifests/farm-actions.json` para sincronizar los sonidos con los gestos de cada perfil. Al pausar se interrumpe el riego. Al reanudar puede volver a oírse la regadera sin repetir el golpe de agua sobre la tierra.
+
+Con `wild-native-session-test --farm-saves DIRECTORIO_NUEVO` se exportan dos partidas de la misma cosecha. Al pasar ese directorio en `WILD_FARM_SAVES` a la prueba de sesión nativa de WebGPU, la partida anterior a la recogida debe emitir una vez `farm_harvest_pick` y la posterior debe terminar el gesto sin repetirlo. La prueba comprueba los eventos enviados al reproductor. El volumen y la mezcla requieren escucha aparte.
+
+El control `--terrain-access` cubre una jornada local en siete poblados de seis biomas. Comprueba el riego, una recarga durante el transporte, una única entrega de 14 monedas y el regreso al poblado de origen.
+
 **336 · Continuidad al reabrir una ruta.** Cuando el punto de partida ya ha pasado el primer nodo de la cuadrícula, el planificador puede enlazar directamente con la siguiente celda si comprueba que todo el segmento es transitable y está permitido. Conserva los dos extremos de los pasos de puerta. En el tramo recto de apertura, reanudar al segundo ya permite recorrer los mismos 2,16 m a pie o 4,80 m a la carrera que en dos segundos sin interrupción. Los controles de Windows y Edge verifican el primer avance tras reabrir. En WebAssembly con Node, de 30 cortes a ambos lados de los límites de celda, 21 daban menos avance del esperado y ahora pasan los 30.
 
 Al cambiar los trayectos pueden variar el orden de las tareas y el resultado de las incursiones. Se repitió la prueba de sabana de 335 desde el día 6 y se alcanzó el día 101 con 576 entregas y 8 054 monedas. Los 19 controles de saldo conservan todos los asientos anteriores y cuadran con las operaciones de cada tramo.

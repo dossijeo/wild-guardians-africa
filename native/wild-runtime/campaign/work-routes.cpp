@@ -91,8 +91,7 @@ void beginWork(Json &game,Json &w) {
                                 target.at("z").get<double>()-w.at("z").get<double>());
     w["running"]=false;
     w["status"]="acting";
-    w["actionRemaining"]=(kind=="initial"?model::initialSeconds:kind=="water"?model::wateringSeconds:
-                         kind=="harvest"?model::harvestSeconds:kind=="repair"?model::repairSeconds:model::pickupSeconds)/clips.speed;
+    w["actionRemaining"]=model::job(kind).seconds/clips.speed;
 }
 
 bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &restored,Fertility &fertility) {

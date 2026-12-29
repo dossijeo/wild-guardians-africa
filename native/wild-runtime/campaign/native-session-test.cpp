@@ -1,4 +1,5 @@
 #include "micro-test.h"
+#include "farm-contacts-test.h"
 #include "crop-impact-test.h"
 #include "contact-test.h"
 #include "session-probe.h"
@@ -36,7 +37,9 @@ extern "C" int nav_intent_route_reservation_count();
 
 // Exercise the real protocol with deterministic timestamps, independently
 // of the render loop. The threaded test below exercises mailbox ownership.
-static void firstWater(const std::string &scene,const Json &options,const std::string &label) {
+static void exportSave(const std::filesystem::path &dir,const char *name,const Json &game);
+static void firstWater(const std::string &scene,const Json &options,const std::string &label,
+                       const std::filesystem::path &dir={}) {
     NativeSession engine("engine",".");
     unsigned sequence=0;
     auto send=[&](Json input) {
@@ -74,9 +77,19 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     double firstSecond=0,firstGrowth=0,firstTravel=0,interpolated=1e9;
     Json previous=first.at("actors"),departed=Json::object();
     bool walked=false,planted=false,watered=false;
+    std::map<std::string,int> contacts;
     double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
     for (int i=1;i<=2000;++i) {
         auto view=tick();
+        for (auto k:{"sowAudio","waterAudio","harvestAudio"})
+            if (view.contains(k)) for (const auto &event:view.at(k)) ++contacts[event.at("kind").get<std::string>()];
+        if (!dir.empty() && view.contains("harvestAudio")) for (const auto &event:view.at("harvestAudio")) {
+            const auto &kind=event.at("kind");
+            if (kind=="contact-start" || kind=="farm_harvest_pick") {
+                const auto save=send({{"action","save"}}).at("save").get<std::string>();
+                exportSave(dir,kind=="contact-start"?"before-pick":"after-pick",Json::parse(save));
+            }
+        }
         const auto &people=view.at("actors");
         const double now=i*.25;
         if (view.at("advanceAck").at("inputMicrosConsumed")!=250000 || view.at("advanceAck").at("inputSecondsConsumed")!=.25 ||
@@ -163,6 +176,9 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
             }
         } else if (paid) throw std::runtime_error("Lost payment");
         if (firstGrowth && departed.size()==4 && paid && people.empty() && now>=paid+2) {
+            if (contacts["farm_sow"]!=1 || contacts["farm_seeds_drop"]!=1 || contacts["farm_harvest_pick"]!=1 ||
+                !contacts["soil"] || contacts["soil"]!=contacts["can-start"] || contacts["can-stop"]!=contacts["can-start"])
+                throw std::runtime_error("Farm sound count: "+label+" "+Json(contacts).dump());
             if (home.size()!=4 || nav_intent_route_reservation_count() || spatial_body_count()!=baseline)
                 throw std::runtime_error("Unreleased roster: "+label);
             std::cout << "Home " << label << " retired=" << home.size() << " at=" << now << '\n';
@@ -1530,6 +1546,14 @@ static void harvestGroup() {
 }
 
 int main(int argc,char **argv) try {
+    test::farmContacts();
+    if (argc==3 && std::string(argv[1])=="--farm-saves") {
+        const auto dir=std::filesystem::u8path(argv[2]);
+        if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");
+        firstWater(worldSites[0][0],{{"enabled",true},{"language","es"},{"seen",Json::array()}},"contact",dir);
+        return 0;
+    }
+    if (argc==2 && std::string(argv[1])=="--farm-contacts") return 0;
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {

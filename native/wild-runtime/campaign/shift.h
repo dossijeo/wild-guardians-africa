@@ -1,15 +1,12 @@
 #pragma once
 #include "worker-view.h"
+#include "crop-growth.h"
 #include "campaign-draws.h"
 
 namespace wild::campaign::workforce {
-// Triggered when the daily shift starts, never when adding extra workers.
-// Uses the same generated crop durations as the placement view.
 inline double duration(const std::string &species) {
-    static constexpr std::pair<const char *,double> crops[] = {
-#include "crop-rules.inc"
-    };
-    for (auto [id, seconds] : crops) if (species == id) return seconds;
+    const auto seconds=growthSeconds(species);
+    if (seconds>0.) return seconds;
     throw std::invalid_argument("Unknown crop");
 }
 

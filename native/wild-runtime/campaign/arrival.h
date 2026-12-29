@@ -79,8 +79,9 @@ class Arrivals {
             if (pending(id) && place(w,nextBody,false)) waiting.erase(id);
         }
     }
-    Json visibleRows(const Json &game) const {
-        return model::workerRows(game, [&](const std::string &id){ return body(id) != 0; });
+    template<class Observe=model::IgnoreContacts>
+    Json visibleRows(const Json &game, Observe observe={}) const {
+        return model::workerRows(game, [&](const std::string &id){ return body(id) != 0; },observe);
     }
 };
 } // namespace wild::campaign::workforce

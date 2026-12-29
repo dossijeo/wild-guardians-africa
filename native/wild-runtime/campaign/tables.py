@@ -76,7 +76,31 @@ def posts(frame):
     return row(*result)
 
 
-def workers(actions, recovery, wages):
+def work_times(durations):
+    # The initial job plants and waters in succession. Sum the authored
+    # durations before converting them to the host's floating point format.
+    values = fields(durations, "plant water harvest pickup repair")
+    initial = Decimal(str(durations["plant"])) + Decimal(str(durations["water"]))
+    return f"{values}, {initial}"
+
+
+def farm_markers(actor, source):
+    # A model may have been repacked since calibration. Verify the authored
+    # gesture source and clip lengths, not the container hash.
+    require(any(s["sha256"] == source["scriptSha256"] for s in actor["exporterScripts"]),
+            "Wrong farm gesture source")
+    for clip in ("Plant", "Harvest", "Water"):
+        require(actor["actions"][clip]["duration"] == source["durations"][clip],
+                f"Stale {clip} contact markers")
+    f = source["fractions"]
+    values = fields(f, "sowStart seedDrop harvestContact pourStart pourEnd")
+    require(f["sowStart"] < f["seedDrop"] < 1 and f["harvestContact"] < 1
+            and f["pourStart"] < f["pourEnd"] <= 1, "Invalid farm contacts")
+    return "{" + values + "}"
+
+
+def workers(actions, recovery, wages, farm):
+    require(farm["schema"] == "wg-farm-actions/1", "Unsupported farm calibration")
     names = "Idle Walk_Skip Run Plant Water Harvest Carry_Crate Alert Fall Worker_GetUp Dig".split()
     result = []
     for profile in ("olderMale", "olderFemale", "youngMale", "youngFemale"):
@@ -90,7 +114,8 @@ def workers(actions, recovery, wages):
             clips.append(row(number(clip["duration"]), js(loop), sep=", "))
         speed = number(wages["young_work_speed"]) if profile.startswith("young") else 1
         bonus = js(profile.endswith("Male"))
-        result.append("    " + row(js(profile), speed, bonus, row(*clips, sep=", "), sep=", ") + ",")
+        result.append("    " + row(js(profile), speed, bonus, row(*clips, sep=", "),
+                                   farm_markers(actor, farm["sources"][profile]), sep=", ") + ",")
     return "\n".join(result)
 
 
@@ -302,7 +327,9 @@ def compile_data(balance, gates, content, translations):
         run_threshold=number(wages["run_start_pending_tasks_per_worker_over"], zero=True),
         worker_radius=number(tuning["worker"]["radius"]),
         exit_seconds=number(tuning["worker"]["recovery_exit_seconds"]),
-        workers=workers(load(manifests / "worker-actions.json"), load(manifests / "worker-recovery.json"), wages),
+        work_times=work_times(tuning["worker"]["work_seconds"]),
+        workers=workers(load(manifests / "worker-actions.json"), load(manifests / "worker-recovery.json"),
+                        wages, load(manifests / "farm-actions.json")),
         lessons=lessons(load(manifests / "guide-messages.json"), translations))
     source = Path(__file__).with_name("tables.h.in").read_text(encoding="utf-8")
     return Template(source).substitute(values)

@@ -2,7 +2,10 @@
   "schema": "wg-campaign/1",
   "wall": {"unit": 2.18, "collapse_fraction_remaining": 0.2, "collapse_seconds": 1.4},
   "center": {"first_placement_radius": 32},
-  "worker": {"radius": 0.28, "recovery_exit_seconds": 0.24},
+  "worker": {
+    "radius": 0.28, "recovery_exit_seconds": 0.24,
+    "work_seconds": {"plant": 3.8, "water": 3.4, "harvest": 3.6, "pickup": 1, "repair": 3.8}
+  },
   "shield": {"radius": 1.95},
   "guardian": {"release": 0.14, "impact": 0.24, "gesture_end": 1.74},
   "awakening": {

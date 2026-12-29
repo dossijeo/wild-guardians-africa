@@ -5,6 +5,43 @@ const fs = require('node:fs'), path = require('node:path');
 // or fallback spatial module is available on this server during this run.
 module.exports = async function verifyNative(page, dir) {
   const read = name => fs.readFileSync(path.join(dir, name + '.json'), 'utf8');
+  // Windows exports the same harvest on either side of the sound marker.
+  // Reopening reconstructs the active contact but must never replay a pick.
+  if (process.env.WILD_FARM_SAVES) {
+    const slots = ['before-pick','after-pick'].map(name =>
+      fs.readFileSync(path.join(process.env.WILD_FARM_SAVES, name+'.json'), 'utf8'));
+    const counts = await page.evaluate(async slots => {
+      const {campaignChannel} = await import('./campaign-channel.mjs');
+      const results = [];
+      for (const snapshot of slots) {
+        const {tasks,workers,time} = JSON.parse(snapshot);
+        const task = tasks.find(t => t.kind==='harvest');
+        const worker = workers.find(w => w.taskId===task.id && w.status==='acting');
+        const channel = campaignChannel({initialTerrain:false});
+        const send = async order => (await channel.send(order)).state;
+        const contacts = [];
+        try {
+          let view = await send({action:'start',snapshot});
+          for (let i=0; i<=16; ++i) {
+            if (i) view = await send({action:'advance',requestId:i,seconds:.25});
+            for (const event of view.harvestAudio ?? []) {
+              if (event.taskId!==task.id) continue;
+              if (event.workerId!==worker.id || event.targetId!==task.targetId ||
+                  (!i && event.kind!=='contact-start')) throw Error('Invalid farm cue '+JSON.stringify(event));
+              contacts.push(event.kind);
+            }
+          }
+          const expected = ['contact-start','contact-stop'];
+          if (!results.length) expected.splice(1,0,'farm_harvest_pick');
+          if (view.time!==time+4 || contacts.join()!==expected.join())
+            throw Error('Harvest restore mismatch '+JSON.stringify({time,now:view.time,contacts,expected}));
+          results.push(contacts);
+        } finally { await channel.send({action:'close'}); }
+      }
+      return results;
+    },slots);
+    console.log('Native harvest contacts',JSON.stringify(counts));
+  }
   if (process.env.WILD_HUD_PNG)
     await page.exposeFunction('captureNativeFarm', () =>
       page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG}).then(() => true));

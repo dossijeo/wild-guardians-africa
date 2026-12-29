@@ -65,6 +65,8 @@ inline constexpr Terms terms{$terms};
 inline constexpr double runThreshold = $run_threshold;
 inline constexpr double workerRadius = $worker_radius;
 inline constexpr double exitSeconds = $exit_seconds;
+struct WorkTimes { double plant, water, harvest, pickup, repair, initial; };
+inline constexpr WorkTimes workTimes{$work_times};
 inline constexpr WorkerClips workers[] = {
 $workers
 };

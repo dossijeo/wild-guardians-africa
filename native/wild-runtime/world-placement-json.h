@@ -1,5 +1,6 @@
 #pragma once
 #include "world-placement.h"
+#include "campaign/crop-growth.h"
 #include "world-gate.h"
 #include "../../src/world/wild-engine/spatial-worker-session.h"
 #include "../../src/world/wild-engine/spatial-gate-mechanisms-native.h"
@@ -56,15 +57,10 @@ inline bool optionalBool(const Json &v, const char *name, bool fallback, bool &o
     return true;
 }
 inline bool fraction(const std::string &species, double seconds, float &out) {
-    static const std::pair<const char *, double> rules[] = {
-#include "crop-rules.inc"
-    };
-    for (const auto &[id, duration] : rules)
-        if (species == id) {
-            out = float(std::clamp(seconds / duration, 0., 1.));
-            return true;
-        }
-    return false;
+    const auto duration = campaign::growthSeconds(species);
+    if (duration <= 0.) return false;
+    out = float(std::clamp(seconds / duration, 0., 1.));
+    return true;
 }
 inline int stage(float g) {
     constexpr float m[] = {.065f, .27f, .53f, .78f, 1.f};

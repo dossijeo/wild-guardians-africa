@@ -413,21 +413,24 @@ void fieldService(Replay &run,const nlohmann::json &farm) {
     std::cout<<"Field service: 32 assigned, 16 after local collapse\n";
 }
 
-// A dry plateau separated from the first village can be worked locally.
-// The seed cannot be charged until a center actually reaches the plot.
+// Clicks are relative to the accepted village entry, including shoreline corrections.
+struct FarmLayout { int centerX,centerZ,seedX,seedZ; };
 template<class Replay>
-void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *sample) {
+void independentShift(Replay &run,const nlohmann::json &settled,FarmLayout layout,bool isolated,nlohmann::json *sample) {
     using Json=nlohmann::json;
     auto check=[](bool ok,const char *reason) {
         if (!ok) throw std::runtime_error(std::string("Local shift: ")+reason);
     };
     const auto &village=settled.at("villages").back();
-    const Json sow={{"action","plant"},{"crop",0},{"x",-87.},{"z",25.}};
-    check(run.send(sow).at("note")=="rejected","accepted field across impassable terrain");
-    const Json rejected=run.save();
-    for (auto k:{"ledger","tasks","plants","nextId","structures"})
-        check(rejected.at(k)==settled.at(k),"failed order changed the world");
-    check(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("note")=="","center rejected");
+    const double ex=village.at("entry").at("x"),ez=village.at("entry").at("z");
+    const Json sow={{"action","plant"},{"crop",0},{"x",ex+layout.seedX},{"z",ez+layout.seedZ}};
+    if (isolated) {
+        check(run.send(sow).at("note")=="rejected","accepted field across impassable terrain");
+        const Json rejected=run.save();
+        for (auto k:{"ledger","tasks","plants","nextId","structures"})
+            check(rejected.at(k)==settled.at(k),"failed order changed the world");
+    }
+    check(run.send({{"action","center"},{"x",ex+layout.centerX},{"z",ez+layout.centerZ}}).at("note")=="","center rejected");
     const Json farm=run.save();
     const auto &center=farm.at("structures").back();
     check(center.at("villageId")==village.at("id"),"wrong supplier");
@@ -447,7 +450,7 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
               "displayed seed price or species differs from actual purchase");
     }
     run.start(farm);
-    fieldService(run,farm);
+    if (isolated) fieldService(run,farm);
     check(run.send(sow).at("note")=="","local seed rejected");
     check(run.send({{"action","extra"},{"crew",{1,0,0,0}},{"targetId",center.at("id")}}).at("workers")==1,
           "local reinforcement rejected");
@@ -470,7 +473,11 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
         check(run.save().at("ledger")==slot.at("ledger"),"repeated transaction after reload");
         if (step==1180) {
             const auto &door=village.at("entry");
-            check(w.at("status")=="home" && w.at("x")==door.at("x") && w.at("z")==door.at("z"),"wrong return");
+            // The navigation endpoint is stored in the physical body's float coordinates.
+            // A shoreline adjustment can give the village entry more precision than that.
+            check(w.at("status")=="home" && w.at("villageId")==village.at("id"),"wrong home village");
+            for (auto axis:{"x","z"})
+                check(w.at(axis).get<float>()==door.at(axis).get<float>(),"wrong return position");
             check(!carried.is_null() && slot.at("crates").size()==1,"missing harvest or carry");
             const auto &crate=slot.at("crates").front();
             const auto key="deliver:"+crate.at("id").get<std::string>();
@@ -480,7 +487,7 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
             std::cout<<"Independent shift: delivery +"<<earned<<", saved carrying, home at "<<slot.at("time")<<"\n";
         }
     }
-    lostSupplier(run,std::move(carried),sample);
+    if (isolated) lostSupplier(run,std::move(carried),sample);
 }
 
 // Give a real first center the resources and calendar of postgame. No
@@ -488,13 +495,14 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
 template<class Replay>
 void expansionTerrain(nlohmann::json *samples=nullptr) {
     using Json=nlohmann::json;
-    struct Request { int biome,culture; double x,z; bool adjust,isolated=false; };
+    struct Request { int biome,culture; double x,z; bool adjust; FarmLayout local; bool isolated=false; };
+    constexpr FarmLayout west{-3,4,0,7},east{3,4,7,0};
     const Request cases[]={
-        {0,0,108,24,false},{1,0,12,24,true},
-        {2,1,34,-2,false},{2,2,79,-17,false},
-        {3,2,24,84,true},{4,0,-87,18,false,true},{5,0,72,48,false}
+        {0,0,108,24,false,west},{1,0,12,24,true,west},
+        {2,1,34,-2,false,{-10,-12,-14,-8}},{2,2,79,-17,false,east},
+        {3,2,24,84,true,east},{4,0,-87,18,false,west,true},{5,0,72,48,false,west}
     };
-    for (auto [biome,culture,x,z,adjust,isolated]:cases) {
+    for (auto [biome,culture,x,z,adjust,layout,isolated]:cases) {
         Replay run;
         Json initial=Json::parse(worldSites[biome][culture]);
         const auto label=initial.at("biome").get<std::string>()+"/"+initial.at("culture").get<std::string>();
@@ -582,8 +590,8 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
             unchanged(saved,copy);
             saved=std::move(copy);
         }
+        independentShift(run,saved,layout,isolated,samples?&samples->back():nullptr);
         if (isolated) {
-            independentShift(run,saved,samples?&samples->back():nullptr);
             // Losing the only center must not lock expansion. Repeat without
             // an operational supplier and rebuild on the new plateau.
             auto ruined=before;

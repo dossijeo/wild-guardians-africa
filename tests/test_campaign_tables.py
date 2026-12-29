@@ -84,6 +84,27 @@ class Tables(unittest.TestCase):
         with self.assertRaises(ValueError):
             TOOLS["harvest_ratio"](self.balance)
 
+    def test_work_times(self):
+        times = TOOLS["load"](DATA / "balance/campaign.json")["worker"]["work_seconds"]
+        self.assertEqual(TOOLS["work_times"](times), "3.8, 3.4, 3.6, 1, 3.8, 7.2")
+        times.update(plant=2.3, water=0.1, pickup=0.7)
+        self.assertEqual(TOOLS["work_times"](times), "2.3, 0.1, 3.6, 0.7, 3.8, 2.4")
+        for key in times:
+            with self.assertRaises(ValueError):
+                TOOLS["work_times"]({**times, key: 0})
+
+    def test_farm_contacts(self):
+        actions = TOOLS["load"](DATA / "manifests/worker-actions.json")
+        markers = TOOLS["load"](DATA / "manifests/farm-actions.json")["sources"]
+        for profile, source in markers.items():
+            actor = actions[profile]
+            self.assertTrue(TOOLS["farm_markers"](actor, source))
+            for invalid in ({"scriptSha256": "wrong"}, {"durations": {"Plant": 0}},
+                            {"fractions": {**source["fractions"], "pourStart": 1}},
+                            {"fractions": {**source["fractions"], "seedDrop": 0.01}}):
+                with self.assertRaises(ValueError):
+                    TOOLS["farm_markers"](actor, {**source, **invalid})
+
     def test_posts(self):
         self.assertEqual(TOOLS["posts"]([[[-2, 1], [-1, 0]], [[2, 0], [1, 1]]]),
                          "{{-2,-1,0,1},{1,2,0,1}}")
