@@ -1,6 +1,9 @@
 #pragma once
 #include "animal-sampler.h"
 #include "animal-motion.h"
+#if defined(WILD_CAMPAIGN_FRAMES) && defined(WILD_CPP_HOST)
+#include "impact-assets.h"
+#endif
 #include "../resources/layout.h"
 #include "../campaign-loader.h"
 #include <array>
@@ -18,8 +21,20 @@ class AnimalBank {
     struct Loaded {
         std::shared_ptr<const AnimalMotion> data;
         AnimalSampler sampler;
+#if defined(WILD_CAMPAIGN_FRAMES) && defined(WILD_CPP_HOST)
+        std::shared_ptr<const ImpactAssets> impact;
+#endif
         Loaded(const std::filesystem::path &dir, const std::string &name)
-            : data(std::make_shared<const AnimalMotion>(dir, name)), sampler(data->asset, data->support) {}
+            : data(std::make_shared<const AnimalMotion>(dir, name)), sampler(data->asset, data->support) {
+#if defined(WILD_CAMPAIGN_FRAMES) && defined(WILD_CPP_HOST)
+            // Read on the bank worker, never in the contact frame.
+            try {
+                impact = std::make_shared<const ImpactAssets>(dir, data);
+            } catch (const std::exception &error) {
+                std::fprintf(stderr, "Animal impact %s: %s\n", name.c_str(), error.what());
+            }
+#endif
+        }
     };
     struct Draft {
         std::unique_ptr<Loaded> data;
@@ -132,6 +147,13 @@ class AnimalBank {
                 return states_[i] == State::ready && entries_[i] ? entries_[i]->data : nullptr;
         return {};
     }
+#if defined(WILD_CAMPAIGN_FRAMES) && defined(WILD_CPP_HOST)
+    std::shared_ptr<const ImpactAssets> impact(std::string_view species) const noexcept {
+        for (std::size_t i = 0; i < names_.size(); ++i)
+            if (names_[i] == species && entries_[i]) return entries_[i]->impact;
+        return {};
+    }
+#endif
     bool failed(std::string_view species) const noexcept {
         for (std::size_t i = 0; i < names_.size(); ++i)
             if (names_[i] == species)

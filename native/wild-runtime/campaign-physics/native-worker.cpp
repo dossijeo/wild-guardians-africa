@@ -53,7 +53,14 @@ struct Ground {
             if (water.size()+2+part.water.size()+samples*samples>4*1024*1024)
                 throw std::length_error("Water staging limit");
             water.insert(water.end(),{float(id),float(part.water.size())});
+            // The WebGPU packet carries tile-local XYZ, just like spatialChunkPayload.
+            // GroundPublication restores world coordinates once, before scattering.
+            const auto start=water.size();
             water.insert(water.end(),part.water.begin(),part.water.end());
+            for (size_t j=start;j<water.size();j+=3) {
+                water[j]-=x*World::side;
+                water[j+2]-=z*World::side;
+            }
             const auto first=water.size();
             water.resize(first+samples*samples);
             wild::spatial::sampleBedTile(x,z,water.data()+first);

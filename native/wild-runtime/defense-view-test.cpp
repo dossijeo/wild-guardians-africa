@@ -47,6 +47,18 @@ int main(int argc, char **argv) {
                                          json::array({"shield", 1, 2, 1, 3, 3}),
                                          json::array({"attack", 1, 2, 1, 4, 3})}), height, out));
     check(out.size() == 1 && out[0].kind == "blessing" && out[0].age == std::nextafter(3.f, 0.f));
+    auto lamp=json::array({"blessing",1,2,.75,.3,10,"plant-42",1.6,.5});
+    check(readDefenseEffects(json::array({lamp}),height,out) && out.size()==1 &&
+          out[0].blessingSeed==42 && out[0].blessingHeight==1.6f && out[0].blessingWeight==.5f);
+    for (auto col:{0,6,7,8}) {
+        auto bad=lamp;
+        if (col==0) bad[col]="shield";
+        if (col==6) bad[col]="";
+        if (col==7) bad[col]=-1;
+        if (col==8) bad[col]=1.01;
+        check(!readDefenseEffects(json::array({bad}),height,out) && out.size()==1 &&
+              out[0].blessingSeed==42);
+    }
     if (argc > 1) {
         std::ifstream input(argv[1]);
         check(bool(input));

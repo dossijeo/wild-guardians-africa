@@ -38,6 +38,7 @@ extern "C" {
 int spatial_body_remove(double);
 int spatial_body_count();
 int nav_animal_strike_snapshot(double);
+int nav_animal_guardian_interrupt_current(double,double,double,double);
 int nav_animal_crop_state(double);
 int nav_farm_birth_contact_current(double,double,double);
 int spatial_world_route_cached(float,float,float,float);
@@ -585,6 +586,7 @@ struct PendingBarrierProposal {
       std::shared_ptr<const NativeAnimalStrike> strike;
       std::optional<std::array<double,13>> finishedStrike;
       std::optional<std::array<double,11>> waiting;
+      uint64_t guardianRevocation=0;
     };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
@@ -2921,6 +2923,12 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
     if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body)return false;
+    if(member.guardianRevocation){
+      if(s.reservedBodies.count(member.body)||s.suspendedBodies.count(member.body)||
+         !nav_animal_guardian_interrupt_current(double(s.session),double(member.actor),
+           double(member.body),double(member.guardianRevocation)))return false;
+      continue;
+    }
     if(member.waiting){
       if(member.waiting->at(1)!=double(member.body)||animalWaveWaitSnapshot(s,member.actor)!=member.waiting)return false;
       continue;
@@ -2974,7 +2982,7 @@ static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal:
     // A restored wave can finish its strikes before any Retreat has started
     // route execution. The exact census already proves each body is held.
     const bool stationary=std::all_of(c.wave.begin(),c.wave.end(),[](const auto& member){
-      return member.pending||member.finishedStrike||member.waiting;
+      return member.pending||member.finishedStrike||member.waiting||member.guardianRevocation;
     });
     return (s.executionEnabled||stationary)&&centerRuinGatesCurrent(s,c,nullptr)&&centerRuinWaveCurrent(s,c);
   }
@@ -3054,6 +3062,12 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
   for(const auto& [actor,body]:s.liveAnimalWaveBodies){
     const auto it=s.activeIntents.find(actor);
     if(it==s.activeIntents.end()){
+      // Another animal can destroy the center while the guardian still
+      // holds this body. Recheck the same interruption before committing.
+      if(const auto* held=s.guardianSource(actor)){
+        c.wave.push_back({actor,body,0,0,nullptr,nullptr,nullptr,std::nullopt,std::nullopt,held->revocation});
+        continue;
+      }
       if(const auto wait=animalWaveWaitSnapshot(s,actor)){
         c.wave.push_back({actor,body,0,0,nullptr,nullptr,nullptr,std::nullopt,wait});
         continue;
@@ -3247,7 +3261,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
       if(flight!=s.reservedBodies.end()&&!checkAdvance(s.routeSlots[flight->second]))return -2;
     }
     for(const auto& member:c.wave){
-      if(member.pending||member.strike||member.finishedStrike||member.waiting)continue;
+      if(member.pending||member.strike||member.finishedStrike||member.waiting||member.guardianRevocation)continue;
       if(!checkAdvance(s.routeSlots[member.slot]))return -2;
     }
   }else if(!c.strike&&!checkAdvance(s.routeSlots[c.slot]))return -2;
@@ -3497,7 +3511,6 @@ int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const Spatia
   if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,rate,uint64_t(village),homeX,homeZ};
   return result;
 }
-extern "C" int nav_animal_guardian_interrupt_current(double,double,double,double);
 int stageGuardianShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
     SpatialWallShieldExpiry shield,double actor,double body,double revocation,double end){
   auto& s=state();

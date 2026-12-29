@@ -319,7 +319,7 @@ class LiveWorld {
                     h.message.clear();
                 }
             }
-            if (j.contains("hudFeedback")) feedbackHud.accept(j.at("hudFeedback"));
+            if (j.contains("hudFeedback")) feedbackHud.accept(j.at("hudFeedback"),spellOverlay);
             applyAudioEffects(j, controls.camera);
         }
         const auto at = j.at("elapsed").get<double>();
@@ -355,7 +355,10 @@ class LiveWorld {
                           : j.contains("nativeAnimals"))
             throw std::runtime_error("Invalid native animal marker");
 #endif
-        if (gap < 0) villageScene = {};
+        if (gap < 0) {
+            villageScene = {};
+            spellOverlay = {};
+        }
         before = visible;
         after.clear();
         if (!j.contains("gesture")) throw std::runtime_error("Missing campaign gesture");
@@ -416,7 +419,7 @@ class LiveWorld {
         const wild::render::ScenePublication scene{j, placed, &defense.at("effects"), elapsed,
             {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed}, interval,
             {&frame.cameraObstacles, &frame.items}};
-        if (!scene.present(&villageScene, before, after, effects, heightAt))
+        if (!scene.present(&villageScene, before, after, effects, heightAt, &spellOverlay))
             throw std::runtime_error("Invalid campaign effect, gesture or loose crate");
         blend = (h.hiring || h.paused) ? 1 : 0;
         if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
@@ -669,6 +672,7 @@ class LiveWorld {
         catch (const std::exception &e) { pendingMovie = 0; fail(h, e); }
     }
     TutorialPresentation reading;
+    wild::render::SpellOverlay spellOverlay;
     // View identity must come from the same publication/session selected by the
     // caller. This consumes no ordered effects and ignores duplicate/older views.
     bool projectPublished(Campaign &game, WorldFrame &frame, WorldControls &controls,
@@ -683,6 +687,7 @@ class LiveWorld {
         if (session != projectedSession) {
             // Actor ids restart with each campaign. Never interpolate from an old world.
             villageScene = {};
+            spellOverlay = {};
             visible.clear();
 #ifdef WILD_NATIVE_ANIMALS
             animalHits_.clear();
@@ -796,6 +801,7 @@ class LiveWorld {
         }
         sound.close();
         effects.clear();
+        spellOverlay = {};
         pipe->close();
         before.clear();
         after.clear();
@@ -959,7 +965,7 @@ class LiveWorld {
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);
-                    testing->feedbackSink([this](const Json &facts) { feedbackHud.accept(facts); });
+                    testing->feedbackSink([this](const Json &facts) { feedbackHud.accept(facts,spellOverlay); });
 #ifdef WILD_GAMEPLAY_MUSIC
                     testing->musicSink([this](const Json &publication, uint64_t session) {
                         if (session == sessionSerial)

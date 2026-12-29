@@ -1,5 +1,6 @@
 #pragma once
 #include "fall-recovery.h"
+#include "knockdown-time.h"
 #include "rise-grounding.h"
 #include "../physics/fall-rest.h"
 #include <vector>
@@ -30,12 +31,18 @@ class RecoveryInstance {
         return true;
     }
     bool fallStep(physics::TerrainView terrain) noexcept {
+        return fallStep([&](physics::Bodies &bodies) {
+            return physics::terrainStep(bodies, *fitted_, terrain, {0, -9.81, 0});
+        }, true);
+    }
+    template<class Step> bool fallStep(Step integrate, bool publish) noexcept {
         view_ = {};
         if (state_ != State::falling || !fitted_)
             return false;
-        if (!physics::terrainStep(bodies_, *fitted_, terrain, {0, -9.81, 0}) || !player_.follow(bodies_) ||
-            !evaluate(player_.view()) || !rest_.step(bodies_))
+        if (!integrate(bodies_) || !rest_.step(bodies_))
             return fail();
+        if (!publish) return true;
+        if (!player_.follow(bodies_) || !evaluate(player_.view())) return fail();
         view_ = player_.view();
         return true;
     }
@@ -51,12 +58,13 @@ class RecoveryInstance {
         return beginGround(surface, context);
     }
     bool riseStep(animation::Surface surface, void *context,
-                  const RiseContacts *contacts = nullptr) noexcept {
+                  const RiseContacts *contacts = nullptr, unsigned steps = 1) noexcept {
         view_ = {};
         // Retry a failed initial sample with beginRise(), never consume a tick for age zero.
-        if (state_ != State::rising || !surface || tick_ >= 243)
+        if (state_ != State::rising || !surface || !steps || steps > knockdown::riseTicks - unsigned(tick_) ||
+            (contacts && steps != 1))
             return false;
-        const int next = tick_ + 1;
+        const int next = tick_ + int(steps);
         const double age = double(next) / physics::FixedStep::hz;
         if (!player_.sampleRise(age) || !ground_.sample(player_.view(), age, surface, context, contacts))
             return false;

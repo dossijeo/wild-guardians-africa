@@ -179,6 +179,8 @@ async function play() {
         hud,
         store,
         english,
+        sound,
+        chapter: async options => (await import('./campaign-cinematic.mjs')).playCinematic(options),
         back,
         onError: failed,
         enterWorld: movie ? enterWorld : undefined,

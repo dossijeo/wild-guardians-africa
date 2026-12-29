@@ -10,6 +10,9 @@ using workforce::Json;
 template<class Height>
 inline void updateGesture(Json &gesture,const Json &events,double now,Height heightAt) {
     for (const auto &event:events) {
+        if ((event.at("type")=="BlessingRemoved" || event.at("type")=="BlessingDestroyed") &&
+            !gesture.is_null() && gesture.at("kind")=="awakening" &&
+            event.at("targetId")==gesture.at("targetId")) gesture=nullptr;
         if (event.at("type")!="SpellActivated") continue;
         const auto &p=event.at("presentation");
         Json contact=p.value("contact",Json(nullptr));
@@ -22,7 +25,8 @@ inline void updateGesture(Json &gesture,const Json &events,double now,Height hei
         gesture={{"kind",event.at("kind")},{"at",p.at("elapsed")},
                  {"origin",p.value("origin",Json(nullptr))},{"contact",std::move(contact)}};
     }
-    if (!gesture.is_null() && !guardian::gestureVisible(now-gesture.at("at").get<double>())) gesture=nullptr;
+    if (!gesture.is_null() && !guardian::gestureVisible(now-gesture.at("at").get<double>(),
+                                                      gesture.at("kind")=="awakening")) gesture=nullptr;
 }
 
 inline int dueAct(const Json &game) {

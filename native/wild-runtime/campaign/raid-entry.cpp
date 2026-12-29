@@ -7,6 +7,7 @@
 #include "farm-power.h"
 #include "shield.h"
 #include "guardian-origin.h"
+#include "../motion/knockdown-time.h"
 #include "structure-goal.h"
 #include "wall-defense.h"
 #include "../../../src/world/wild-engine/spatial-worker-session.h"
@@ -75,6 +76,8 @@ struct Formation {
             if (spatial::clearance({service,start},p)<=a.body+1.1 ||
                 spatial::clearance({start,exit},p)<=a.body+1.1) return false;
         for (const auto &other:sites) {
+            // A wall segment has one attack lease even when two bodies fit along it.
+            if (wall.id && wall.id==other.wall.id) return false;
             const double gap=a.body+other.species.body+spatial::attackSiteMargin;
             if (spatial::distance(other.service,service)<=gap ||
                 spatial::clearance({other.service,other.entry},service)<=gap ||
@@ -584,7 +587,10 @@ bool Wave::attack(Json &game,const Json &input,const std::string &command,Flight
         const Json hit={{"at",now},{"impactAt",impact},{"point",point},{"direction",direction},
                         {"intensity",1},{"ground",ground},{"health",health},{"origin",origin}};
         a.update(Json{{"magicHealth",health},{"magicImpact",hit},{"status",health==0?"retreating":"waiting"},
-                      {"magicStunUntil",simtime::after(now,std::max(species.stun,recipe::magicImpact))},
+                      // Reuse the persisted deadline and its existing route interruption.
+                      // It covers the whole flight, fall and rise, including the final retreat.
+                      {"magicStunUntil",std::max(simtime::after(now,species.stun),
+                                                 simtime::after(impact,motion::knockdown::seconds))},
                       {"attackId",nullptr},{"attackRemaining",0},{"hitApplied",false},{"targetId",nullptr}});
         workforce::Encounters::finish(game);
         game["guardianAttackStartedAt"]=now;
@@ -665,6 +671,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
         bool vacant=true;
         for (size_t j=0;j<starts.size();++j) if (j!=i && bodies[j]) {
             const auto &peer=animals[first+j];
+            if (next.wall.id && next.wall.id==starts[j].wall.id && peer.at("status")!="retreating") return false;
             const double gap=radius+peer.at("radius").get<double>()+spatial::attackSiteMargin;
             if (spatial::clearance({from,end},{peer.at("x"),peer.at("z")})<=gap ||
                 spatial::clearance({from,end},{starts[j].x,starts[j].z})<=gap) vacant=false;
@@ -961,6 +968,7 @@ void Wave::project(const Json &game,Json &actors) const {
         if (a.contains("magicImpact")) {
             actors.back()["radius"]=a.at("radius");
             actors.back()["magicImpact"]=a.at("magicImpact");
+            if (a.contains("magicStunUntil")) actors.back()["magicStunUntil"]=a.at("magicStunUntil");
         }
         if (a.at("status")=="attacking") for (auto key:{"animation","attackId","attackDuration","attackRemaining"})
             actors.back()[key]=a.at(key);

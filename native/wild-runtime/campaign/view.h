@@ -1,6 +1,7 @@
 #pragma once
 #include "startup-budget.h"
 #include "fertility.h"
+#include "blessing-lights.h"
 #include "../simulation-time.h"
 
 namespace wild::campaign {
@@ -124,7 +125,8 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         }
     }
     auto blessing = [&](const Json &v) {
-        out.at("effects").push_back(Json::array({"blessing",v.at("x"),v.at("z"),.75,std::fmod(now,3.),3}));
+        out.at("effects").push_back(Json::array({"blessing",v.at("x"),v.at("z"),.75,std::fmod(now,10.),10,
+                                                v.at("id"),presentation::lightHeight(v),1.}));
     };
     for (const auto &p : game.at("plants")) {
         if (!p.at("alive").get<bool>()) continue;

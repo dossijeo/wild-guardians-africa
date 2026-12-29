@@ -58,7 +58,27 @@ inline void checkCheckpoint(Json &game) {
     }
 }
 
+// These cues use the ordinary world effects bus, not worker tool contacts.
+// Match src/microevents/feedback.js. All unlisted opportunities stay silent.
+inline const char *touchSound(std::string_view type) {
+    if (type=="seeds" || type=="rareseed") return "farm_seeds_drop";
+    if (type=="grain") return "farm_sack_handle";
+    if (type=="weeds") return "farm_plant_pull";
+    if (type=="flower") return "farm_harvest_pick";
+    if (type=="fallingdebris") return "wall_debris_small";
+    return nullptr;
+}
+inline const char *finishSound(std::string_view type,int credit) {
+    if (type=="seeds" && credit>0) return "eco_gain";
+    if (type=="fireflies" || type=="spirit" || type=="star" || type=="pollen" || type=="rainbow")
+        return "spirit_touch";
+    return nullptr;
+}
+
 class Director {
+    std::string touched;
+    const char *contactCue=nullptr,*finishCue=nullptr;
+    Json receipt;
     // Observations expire with the view. A restored ticket cannot be settled
     // until the new display confirms its target is still visible.
     std::unordered_set<std::string> visible;
@@ -122,12 +142,23 @@ class Director {
                      {"targetId",target.at("id")},{"remainingMicros",d.duration*second}};
     }
 public:
+    // Consume once on the confirming reply. None of this belongs to a slot.
+    void publish(Json &reply) {
+        if (contactCue) reply.at("cues").push_back(contactCue);
+        if (finishCue) reply.at("cues").push_back(finishCue);
+        if (!receipt.is_null()) reply["microReceipt"]=std::move(receipt);
+        contactCue=finishCue=nullptr;
+    }
     // An observation cannot change economic preferences, discard a reserved
     // loss, choose an event or set its payment. Use the same validation and
     // settlement paths as an explicit command.
     void observe(Json &game,Json view) {
         if (!view.is_object()) throw std::invalid_argument("Invalid field of view");
-        std::string completed;
+        std::string contact,completed;
+        if (view.contains("contact")) {
+            contact=view.at("contact").get<std::string>();
+            view.erase("contact");
+        }
         if (view.contains("completed")) {
             completed=view.at("completed").get<std::string>();
             view.erase("completed");
@@ -141,6 +172,14 @@ public:
         view["economy"]=m==game.end() || m->at("economy")==true;
         view["losses"]=m!=game.end() && m->at("losses")==true;
         if (!command(game,std::move(view))) throw std::invalid_argument("Invalid field of view");
+        if (!moving && !contact.empty() && contact!=touched) {
+            const auto &active=game.at("wildMicro");
+            // Scheduling above has already checked visibility, pauses and eligibility.
+            if (active.contains("ticket") && active.at("ticket").at("id")==contact) {
+                touched=contact;
+                contactCue=touchSound(active.at("ticket").at("type").get_ref<const std::string &>());
+            }
+        }
         // An expired gesture has no effect on a subsequent ticket or the clock.
         if (!completed.empty()) command(game,{{"action","microSettle"},{"ticket",completed},{"outcome","completed"}});
     }
@@ -154,8 +193,12 @@ public:
             if (!m.contains("ticket") || m.at("ticket").at("id")!=input.at("ticket")) return false;
             const auto &t=m.at("ticket");
             auto *target=current(game,t);
-            if (target && input.at("outcome")=="completed")
-                settle(game,m,*find(t.at("type").get_ref<const std::string &>()),*target,true);
+            if (target && input.at("outcome")=="completed") {
+                const auto &type=t.at("type").get_ref<const std::string &>();
+                const int credit=settle(game,m,*find(type),*target,true);
+                receipt={{"ticket",t.at("id")},{"delta",credit}};
+                finishCue=finishSound(type,credit);
+            }
             cancel(m);
             return target!=nullptr;
         }

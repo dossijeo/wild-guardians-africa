@@ -1,6 +1,7 @@
 #pragma once
 #include "../motion/animal-motion.h"
 #include "../motion/animal-sampler.h"
+#include "../motion/impact-assets.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@ class MotionBank {
     struct Entry {
         std::shared_ptr<const wild::motion::AnimalMotion> motion;
         wild::motion::AnimalSampler sampler;
+        std::shared_ptr<const wild::motion::ImpactAssets> impact;
         Entry(std::shared_ptr<const wild::motion::AnimalMotion> data)
             : motion(std::move(data)), sampler(motion->asset, motion->support) {}
     };
@@ -42,8 +44,13 @@ class MotionBank {
     }
     bool ready(std::string_view species) const noexcept { return bool(share(species)); }
     bool failed() const noexcept { return failure_; }
+    std::shared_ptr<const motion::ImpactAssets> impact(std::string_view species) const noexcept {
+        const size_t i = index(species);
+        return i < entries_.size() && entries_[i] ? entries_[i]->impact : nullptr;
+    }
     bool install(std::string_view species, const std::uint8_t *motion, size_t motionBytes,
-                 const std::uint8_t *support, size_t supportBytes) noexcept {
+                 const std::uint8_t *support, size_t supportBytes,
+                 const std::array<wild::motion::ImpactAssets::Bytes, 4> *extras = nullptr) noexcept {
         size_t i = index(species);
         if (i == entries_.size())
             return false;
@@ -53,6 +60,9 @@ class MotionBank {
             auto data = std::make_shared<const wild::motion::AnimalMotion>(
                 std::string(species), motion, motionBytes, support, supportBytes);
             auto entry = std::make_unique<Entry>(std::move(data));
+            if (extras)
+                entry->impact = std::make_shared<const wild::motion::ImpactAssets>(
+                    entry->motion, (*extras)[0], (*extras)[1], (*extras)[2], (*extras)[3]);
             entries_[i] = std::move(entry);
             return true;
         } catch (...) {

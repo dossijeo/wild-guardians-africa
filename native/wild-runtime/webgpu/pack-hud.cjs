@@ -19,6 +19,7 @@ const names = new Set(home ? ['logo','full-biome0','white','panel','focus','butt
   'hud-magic-portrait', 'hud-magic-landscape', 'energy-ready', 'energy-base', 'hud-energy',
   'energy-fill', 'focus', 'notice', 'hud-raid', 'hud-center', 'hud-coin', 'sheet-card', 'sheet-chosen',
   'hud-raid-edge', 'hud-dawn', 'hud-nightfall', 'hud-critical', 'hud-victory', 'hud-defeat', 'hud-confirm',
+  'juice-growth', 'juice-multiply', 'juice-shield',
   'seed-light', ...Array.from({length:64},(_,i)=>'micro'+i),
   ...Array.from({length:8},(_,i)=>'hud-crop'+i), ...Array.from({length:4},(_,i)=>'spell'+i),
   ...Array.from({length:5},(_,i)=>'defense-wall'+i),

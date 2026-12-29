@@ -85,3 +85,28 @@ test('decode failures stay local; decoded cache evicts least recent clips', asyn
   assert.deepEqual(started, ['b','c','b','d','c']);
   sink.close();
 });
+
+test('microevent gain is shared only by authored clips and cleared at shutdown', async () => {
+  const starts = [], detached = [];
+  const context = Object.assign(new EventTarget(), {
+    state:'running', destination:{gain:{value:1}},
+    decodeAudioData:async data => ({id:data.id, length:128, numberOfChannels:1}),
+    createGain() {return {gain:{}, connect() {}, disconnect(){detached.push(this.gain.value);}};},
+    createBufferSource() {return {
+      connect(out) {this.out=out;}, disconnect() {}, stop() {},
+      start() {starts.push([this.buffer.id,this.out.gain.value]);}
+    };}
+  });
+  const sink=eventAudio(context,new Map([['farm_seeds_drop',1],['eco_gain',1],['ui_buy',1]]),{
+    gains:new Map([['farm_seeds_drop',.35],['eco_gain',.35]]),
+    async load(url) {
+      const id=url.pathname.split('/').pop().split('.')[0];
+      return {ok:true,headers:new Headers(),arrayBuffer:async()=>({byteLength:128,id})};
+    }
+  });
+  sink.accept(['farm_seeds_drop','eco_gain','ui_buy']);
+  await flush();
+  assert.deepEqual(starts,[['farm_seeds_drop',.35],['eco_gain',.35],['ui_buy',1]]);
+  sink.close();
+  assert.deepEqual(detached,[.35]);
+});

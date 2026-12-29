@@ -130,6 +130,11 @@ async function main() {
   const defenseSpells=expectedSpells.map((_,i)=>{
     const file=path.join(root,"public/content",`spell-${i}.svg`);inputs.push(file);return file;
   });
+  const spellOverlays = ["growth", "multiply", "shield"].map(id => {
+    const file = path.join(root, "public/content/game-juice", id + ".webp");
+    inputs.push(file);
+    return {id, file};
+  });
   ["young_man","young_woman","older_man","older_woman"].forEach((key,i) =>
     sprite("portrait"+i,assets["npc_"+key].src,240));
   JSON.parse(fs.readFileSync(rules,"utf8")).crops.forEach(({id},i) => sprite("crop"+i,crops[id],224));
@@ -154,6 +159,9 @@ async function main() {
   async function raw(name, input, metrics = {}) {
     const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     if (info.channels !== 4 || !info.width || !info.height || info.premultiplied || data.length !== info.width * info.height * 4) throw Error("Invalid RGBA " + name);
+    // The original spell borders peak at 26–29/255. Keep the centre clear.
+    if (name.startsWith("juice-"))
+      for (let k = 3; k < data.length; k += 4) data[k] = Math.min(76, Math.round(data[k] * 2.5));
     items.push({ name, w: info.width, h: info.height, data, advance: metrics.advance ?? 0, bearingX: metrics.bearingX ?? 0, bearingY: metrics.bearingY ?? 0 });
   }
   for (const [prefix, font] of [["b", banga], ["g", ga]]) for (const ch of chars) {
@@ -199,6 +207,7 @@ async function main() {
   await raw("focus", focus());
   const art=require('./hud-art.cjs');
   await art.panels(raw);
+  for (const {id, file} of spellOverlays) await raw("juice-" + id, file);
   for(const [id,file] of Object.entries(src.loadingFrames))await raw(id,await sharp(file).ensureAlpha().png().toBuffer());
   for (const {id,file,size} of hud) {
     // Keep only the illustrated calendar in the recessed day counter.
@@ -262,22 +271,40 @@ async function main() {
   }
   const width = 4096, pad = 2;
   items.sort((a, b) => b.h - a.h || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  // First-fit shelves: items are sorted by descending height, so later
-  // entries always fit in the unoccupied tail of a taller prior row.
-  const rows = [];
-  let height = pad;
+  // Lay each sprite in the highest, then leftmost available rectangle.
+  // Shelves strand room alongside the 640x360 spell borders. Reserve 576
+  // rows for the four 256x144 save previews in the ASTC4 mobile atlas.
+  const ceiling = 4096 - 4*144;
+  let free = [{x:pad, y:pad, right:width, bottom:ceiling}], height = pad;
   for (const item of items) {
-    if (item.w + pad * 2 > width || item.h + pad * 2 > 4096) throw Error("Sprite too large " + item.name);
-    let row = rows.find(row=>row.x + item.w + pad <= width);
-    if (!row) {
-      rows.push(row = {x:pad,y:height});
-      height += item.h + pad;
+    const w = item.w + pad, h = item.h + pad;
+    let slot;
+    for (const r of free) {
+      if (r.x+w > r.right || r.y+h > r.bottom) continue;
+      if (!slot || r.y < slot.y || (r.y === slot.y && r.x < slot.x)) slot = r;
     }
-    item.x = row.x;
-    item.y = row.y;
-    row.x += item.w + pad;
+    if (!slot) throw Error("Atlas has no room for " + item.name);
+    const {x,y} = slot, right = x+w, bottom = y+h;
+    item.x = x;
+    item.y = y;
+    height = Math.max(height, bottom);
+    // Split every available rectangle crossed by the new sprite. Retain
+    // overlapping candidates only if neither fully contains the other.
+    const next = [];
+    for (const r of free) {
+      if (r.x >= right || r.y >= bottom || r.right <= x || r.bottom <= y) {
+        next.push(r);
+        continue;
+      }
+      if (r.x < x) next.push({...r,right:x});
+      if (r.y < y) next.push({...r,bottom:y});
+      if (r.right > right) next.push({...r,x:right});
+      if (r.bottom > bottom) next.push({...r,y:bottom});
+    }
+    free = next.filter((a,i)=>!next.some((b,j)=>
+      a.x >= b.x && a.y >= b.y && a.right <= b.right && a.bottom <= b.bottom &&
+      (j < i || a.x > b.x || a.y > b.y || a.right < b.right || a.bottom < b.bottom)));
   }
-  if (height > 4096) throw Error("Atlas exceeds 4096");
   const pixels = Buffer.alloc(width * height * 4);
   for (const item of items) for (let rowIndex = 0; rowIndex < item.h; rowIndex++) item.data.copy(pixels, ((item.y + rowIndex) * width + item.x) * 4, rowIndex * item.w * 4, (rowIndex + 1) * item.w * 4);
   const header = Buffer.alloc(20 + items.length * 64);
@@ -301,6 +328,10 @@ async function main() {
   fs.writeFileSync(outArg, Buffer.concat([header, codec.encode(pixels)]));
   if (selftest) {
     const byName = new Map(items.map((item) => [item.name, item]));
+    for (const {id} of spellOverlays) {
+      const art = byName.get("juice-" + id);
+      if (art?.w !== 640 || art.h !== 360) throw Error("Invalid spell overlay " + id);
+    }
     const pixel = (name, x2, y2) => {
       const item = byName.get(name);
       return item.data.subarray((y2 * item.w + x2) * 4, (y2 * item.w + x2) * 4 + 4);

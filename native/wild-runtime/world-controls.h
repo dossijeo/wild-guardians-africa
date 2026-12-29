@@ -161,6 +161,7 @@ class WorldControls {
 
   public:
     bool allowsActing() const noexcept { return !reducedMotion; }
+    void setReducedMotion(bool reduced) noexcept { reducedMotion = reduced; }
     WorldCamera camera;
     void presentCamera(const WorldCamera &cam) { presented = cam; }
     const WorldCamera &presentedCamera() const { return presented ? *presented : camera; }
@@ -251,6 +252,7 @@ class WorldControls {
                mouse || touchCount() || targeting();
     }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
+    bool choosingSpell() const { return page == 7 && !live.hiring && !live.outcome; }
     // Presentation only; changing a page never consumes the tutorial ticket.
     // Standalone hosts provide the confirmed balance and own navigation.
     // Reuse the same cards, hiring rules and hit regions without a world camera.

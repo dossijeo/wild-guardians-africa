@@ -55,16 +55,18 @@ inline Json *anchor(Json &game,const Definition &d,const Json &id) {
         if (row.at("id")==id && eligible(row,d.wood)) return &row;
     return nullptr;
 }
-inline void settle(Json &game,Json &m,const Definition &d,Json &target,bool completed) {
+// Return only the credit committed by this ticket, never the frame balance delta.
+inline int settle(Json &game,Json &m,const Definition &d,Json &target,bool completed) {
     int ignored=m.at("ignored");
     m["ignored"]=completed?std::max(0,ignored-1):std::min(1000,ignored+1);
-    if (!m.at("economy").get<bool>()) return;
+    if (!m.at("economy").get<bool>()) return 0;
     if (completed) {
         if (auto *today=workforce::dailyRecord(game))
             (*today)["eventsCompleted"]=today->at("eventsCompleted").get<int>()+1;
         if (d.effect==Effect::coin && m.at("rewards")<cap(m,true)) {
             workforce::settleHud(game,m.at("ticket").at("id"),1);
             m["rewards"]=m.at("rewards").get<int>()+1;
+            return 1;
         }
     } else if (d.effect==Effect::harvestLoss && m.at("losses")==true && !target.contains("microLoss")) {
         const int used=m.at("reserved"),loss=std::min(localCap(target),cap(m,false)-used);
@@ -73,6 +75,7 @@ inline void settle(Json &game,Json &m,const Definition &d,Json &target,bool comp
             m["reserved"]=used+loss;
         }
     }
+    return 0;
 }
 
 // A loss follows the living crop across dawn. Apply today's cap once, after

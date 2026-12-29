@@ -35,6 +35,32 @@ int main(int argc, char **argv) {
     try {
         wild::webgpu::ActorView v;
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
+        for (int speed : {1, 5}) {
+            wild::webgpu::ActorView farm;
+            struct Hud {
+                std::string spriteName;
+                void sprite(const char *id, int, int, int, int, std::uint32_t) { spriteName = id; }
+            } hud;
+            J view = {{"elapsed", 10.}, {"actors", J::array()}, {"gesture", nullptr}};
+            check(farm.build(view, {}, height, false, speed), "empty farm");
+            view["gesture"] = {{"kind", "multiply"}, {"at", 10.}, {"origin", nullptr},
+                               {"contact", {{"x", 5}, {"y", 1}, {"z", 8}}}};
+            view["effects"] = J::array({J::array({"multiply", 5, 8, .65, .25, 15})});
+            view["elapsed"] = 10.25;
+            check(farm.build(view, {}, height, true, speed) && farm.effects.size() == 2 &&
+                  !farm.effects.front().reducedMotion && farm.effects.back().kind == "cast-multiply",
+                  "farm gesture at speed");
+            farm.spellOverlay.draw(hud, 800, 480, false, 0);
+            view["gesture"] = nullptr;
+            view["effects"][0][4] = 4;
+            view["elapsed"] = 14.;
+            view["reducedMotion"] = true;
+            check(farm.build(view, {}, height, true, speed) && farm.effects.size() == 1 &&
+                  farm.effects.front().reducedMotion && farm.effects.front().age == 4,
+                  "active bonus after the summon");
+            farm.spellOverlay.draw(hud, 800, 480, false, 6./speed);
+            check(hud.spriteName == (speed == 5 ? "juice-multiply" : ""), "overlay used simulation speed");
+        }
         // A paused command publishes time zero. Acquire the witness on
         // resume, not on the frozen frame or after a late publication.
         {

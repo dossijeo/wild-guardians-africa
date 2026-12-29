@@ -37,6 +37,9 @@ inline const ActorClip *actorClip(const ActorPackage &asset, const std::string &
     };
     if (const auto *exact = find(requested))
         return exact;
+    // Older WGA packages have the same Idle + Float + Mantle_Breeze base.
+    if (model == "guardian" && requested == "Spell_Awakening")
+        return find("Tutorial_Idle");
     const bool person = personModel(model);
     if (requested == "walk")
         return find(person ? "Walk_Skip" : "Walking");
@@ -330,6 +333,7 @@ inline bool uniforms(const ActorPackage &asset, const WorldActor &entity, const 
         material.pbr[0] = entity.time;
         material.pbr[1] = entity.y;
         material.pbr[3] = portrait                         ? 6.f
+                          : entity.clip == "Spell_Awakening" ? 8.f
                           : entity.clip == "Tutorial_Idle" ? 7.f
                           : entity.clip == "Spell_Attack"  ? 2.f
                           : entity.clip == "Spell_Shield"  ? 3.f

@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const effects = fs.readFileSync(path.join(__dirname, '../event-cues.inc'), 'utf8').trim().split(/\r?\n/).map(line => {
-  const cue = /^WILD_CUE\("([a-z_]+)", [123]\)$/.exec(line);
+  const cue = /^WILD_CUE\("([a-z_]+)", [123](?:, \.[0-9]+f)?\)$/.exec(line);
   if (!cue) throw Error('Invalid event cue ' + line);
   return 'effects/' + cue[1] + '.opus';
 });
@@ -15,7 +15,7 @@ const graphicsNames = [
   'score-window.mjs',
   'music-audio.mjs',
   'field-audio.mjs',
-  ...field,
+  ...field.filter(name => !effects.includes(name)),
   'event-audio.mjs',
   'event-catalog.mjs',
   ...effects,
@@ -31,6 +31,8 @@ const graphicsNames = [
   'tutorial-voice.mjs',
   'guide-audio.mjs',
   'campaign-channel.mjs',
+  'campaign-cinematic.mjs',
+  'chapter-session.mjs',
   'campaign-session.mjs',
   'campaign-store.mjs',
   'menu-input.mjs',
@@ -102,21 +104,38 @@ function addRuntimeFiles(add, g, e, a, t, resources, worker = e) {
   }
   for (const n of names) add('tutorial/' + n, t, n);
 }
+// Only ship files consumed by the chapter player. The native directory also
+// holds PCM duplicates, menu music, UI sounds and possibly stale layers.
+function addChapterFiles(add, media, parseTimeline) {
+  const timeline = path.join(media, 'timeline.wgm');
+  const stat = fs.lstatSync(timeline);
+  if (!stat.isFile() || stat.size > 1024*1024) throw Error('Invalid cinematic index');
+  const scenes = parseTimeline(fs.readFileSync(timeline));
+  const include = file => add('media/' + file, media, file);
+  include('timeline.wgm');
+  for (const {id, audio, layers} of scenes) {
+    for (const {file} of audio) include(file);
+    for (const {file} of layers) include(file);
+    include('guides/' + id + '.png');
+  }
+}
 // Keep the synchronous file-list harness independent of ESM on Node 20.
 // The release entry point additionally checks the actual worker banks.
 async function stageRelease(graphics, engine, dest, resources, env = process.env) {
   const {verifyWorkerBank} = await import('../actors/verify-worker-bank.mjs');
-  return stage(graphics, engine, dest, resources, env, verifyWorkerBank);
+  const {parseTimeline} = await import('./campaign-cinematic.mjs');
+  return stage(graphics, engine, dest, resources, env, verifyWorkerBank, parseTimeline);
 }
-function stage(graphics, engine, dest, resources, env = process.env, verifyWorkerBank) {
+function stage(graphics, engine, dest, resources, env = process.env, verifyWorkerBank, parseTimeline) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
         worker = fs.realpathSync(env.WILD_NATIVE_WORKER || e),
+        media = fs.realpathSync(env.WILD_MEDIA_DIR || path.join(e, 'media')),
         a = fs.realpathSync(env.WILD_ACTOR_DIR || path.join(g, 'actors')),
         t = fs.realpathSync(env.WILD_TUTORIAL_DIR || path.join(g, 'tutorial'));
   const out = path.join(fs.realpathSync(path.dirname(dest)), path.basename(dest));
   if (fs.existsSync(out)) throw Error('Destination already exists');
-  for (const source of [g, e, a, t, worker]) {
+  for (const source of [g, e, a, t, worker, media]) {
     const rel = path.relative(source, out);
     if (!rel || (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep)))
       throw Error('Destination overlaps source')
@@ -136,9 +155,12 @@ function stage(graphics, engine, dest, resources, env = process.env, verifyWorke
   add('index.html', g, 'play.html');
   add('licenses/bcdec.txt', path.resolve(__dirname, '../third_party/bcdec'), 'LICENSE.txt');
   addRuntimeFiles(add, g, e, a, t, resources, worker);
+  addChapterFiles(add, media, parseTimeline);
   // CMake copies these modules. An older client can lose tutorial focus or open the legacy store.
   for (const [file, source] of [['play.mjs', 'play.mjs'],
                                 ['campaign-session.mjs', 'campaign-session.mjs'],
+                                ['campaign-cinematic.mjs', 'campaign-cinematic.mjs'],
+                                ['chapter-session.mjs', 'chapter-session.mjs'],
                                 ['campaign-store.mjs', 'campaign-store.mjs'],
                                 ['slot-menu.mjs', 'slot-menu.mjs'],
                                 ['engine/campaign-worker.mjs', '../campaign-physics/native-worker.mjs']])
@@ -162,6 +184,7 @@ function stage(graphics, engine, dest, resources, env = process.env, verifyWorke
 }
 module.exports = {
   addRuntimeFiles,
+  addChapterFiles,
   stage,
   stageRelease,
   graphicsNames,

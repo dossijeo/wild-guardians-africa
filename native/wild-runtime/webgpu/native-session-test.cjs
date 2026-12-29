@@ -303,12 +303,17 @@ module.exports = async function verifyNative(page, dir) {
     // The test never requests a specific event or submits a credit.
     const point=await page.evaluate(async snapshot=>{
       const hud=window.presentation.hud;
-      const test=window.fieldCheck={completed:0};
+      const test=window.fieldCheck={completed:0,touches:0,payments:0,receipts:[]};
       const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
         back(){throw Error('Closed field scene');},onError:e=>{test.failure=e;},
         onState(state,command){
           test.latest=state;
           if(command?.microView?.completed) ++test.completed;
+          for(const cue of state.cues ?? []) {
+            if(cue==='farm_seeds_drop') ++test.touches;
+            if(cue==='eco_gain') ++test.payments;
+          }
+          if(state.microReceipt) test.receipts.push(state.microReceipt);
         }});
       const start=await session.ready;
       test.initial=start.money;
@@ -349,6 +354,9 @@ module.exports = async function verifyNative(page, dir) {
         if(test.completed!==1 || saved.money!==initial+1 || snapshot.wildMicro.rewards!==1 ||
            snapshot.wildMicro.ticket || snapshot.awakenings.current.eventsCompleted!==1)
           throw Error('Missing or repeated field reward');
+        if(test.touches!==1 || test.payments!==1 || test.receipts.length!==1 ||
+           test.receipts[0].delta!==1 || !snapshot.ledger.entries[test.receipts[0].ticket])
+          throw Error('Invalid microevent audio or receipt '+JSON.stringify([test.touches,test.payments,test.receipts]));
         return {initial,paid:saved.money,completed:test.completed};
       } finally {test.session.close();await window.presentation.finish();}
     });

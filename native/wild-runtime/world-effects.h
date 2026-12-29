@@ -1,6 +1,7 @@
 #pragma once
 #include "guardian-emit.h"
 #include "actor-catalog.h"
+#include "awakening-roots.h"
 #include <algorithm>
 #include <array>
 #include <tuple>
@@ -33,27 +34,33 @@ inline void appendThreatMarkers(const std::vector<ThreatMarker> &threatMarkers, 
 // camera move or a model upload. Append markers and beams in draw order.
 // Keep values only: never borrow an actor or a model across frames.
 class EffectMesh {
+    roots::Ground roots_;
     std::vector<WorldEffect> items_;
     std::vector<ThreatMarker> markers_;
     std::vector<DefenseVertex> vertices_;
     size_t ground_ = 0, beams_ = 0;
+    unsigned width_ = 0, height_ = 0;
     bool groundDirty_ = false, caster_ = false;
     std::string clip_;
     std::array<float, 7> pose_{};
 
     static auto fields(const WorldEffect &e) {
-        return std::tie(e.kind, e.x, e.y, e.z, e.radius, e.age, e.duration, e.toX, e.toY, e.toZ);
+        return std::tie(e.kind, e.x, e.y, e.z, e.radius, e.age, e.duration, e.toX, e.toY, e.toZ,
+                        e.reducedMotion, e.strikeYaw, e.blocked,
+                        e.blessingSeed,e.blessingHeight,e.blessingWeight);
     }
   public:
     const auto &effects() const { return items_; }
     const auto &vertices() const { return vertices_; }
     size_t beamCount() const { return beams_; }
-    void invalidate() { groundDirty_ = true; }
+    void invalidate() { groundDirty_ = true; roots_.invalidate(); }
 
     void publish(const std::vector<WorldEffect> &items) {
         const auto end = items.begin() + WorldEffect::fitting(items.size());
         if (std::equal(items.begin(), end, items_.begin(), items_.end(),
-                       [](const auto &a, const auto &b) { return fields(a) == fields(b); })) return;
+                       [](const auto &a, const auto &b) {
+                           return fields(a) == fields(b) && roots::same(a.roots,b.roots);
+                       })) return;
         items_.assign(items.begin(), end);
         groundDirty_ = true;
     }
@@ -62,7 +69,13 @@ class EffectMesh {
     // then clear its draw count, even if there is nothing to upload.
     template<class Terrain>
     bool prepare(const Terrain &surface, const std::vector<ThreatMarker> &markers,
-                 const WorldActor *guardian, const ActorPackage *asset, const WorldCamera &camera) {
+                 const WorldActor *guardian, const ActorPackage *asset, const WorldCamera &camera,
+                 unsigned width=1280, unsigned height=720) {
+        if (width_!=width || height_!=height || roots_.moved(camera)) {
+            width_=width;
+            height_=height;
+            groundDirty_=true;
+        }
         const bool casting = guardian && asset && !items_.empty() &&
                              CastSource::eligible(*guardian);
         std::array<float, 7> pose{};
@@ -75,7 +88,8 @@ class EffectMesh {
 
         const bool hadVertices = !vertices_.empty();
         if (groundDirty_) {
-            buildDefenseGeometry(items_, surface, vertices_);
+            buildDefenseGeometry(items_, surface, vertices_,width,height);
+            roots_.append(vertices_,items_,surface,camera);
             ground_ = vertices_.size();
             groundDirty_ = false;
         }

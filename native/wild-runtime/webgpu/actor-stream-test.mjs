@@ -265,9 +265,14 @@ function motionFixture(handler) {
     _wildMissingActor: () => missing,
     _wildActorName: id => names[id],
     UTF8ToString: x => x,
-    _wildReserveMotion: (a, b) => a === 3 && b === 2 ? 5000 : 0,
+    _wildReserveMotion: (...sizes) => {
+      assert.deepEqual(sizes, [3, 2, 32, 2, 32, 32]);
+      return 5000;
+    },
     _wildInstallMotion: id => {
       assert.deepEqual([...m.HEAPU8.slice(5000, 5005)], [1, 2, 3, 4, 5]);
+      assert.deepEqual([...m.HEAPU8.slice(5036, 5040)], [9, 4, 5, 9]);
+      assert.equal(m.HEAPU8[5102], 9);
       installed++;
       return 1
     },
@@ -288,16 +293,20 @@ const answer = url => new Response(new Uint8Array(
     url.pathname.endsWith('.wgm2')     ? [1, 2, 3] :
         url.pathname.endsWith('.wgs1') ? [4, 5] :
                                          Array(32).fill(9)));
-test('loads five motion pairs before models, humans excluded, base and metrics', async () => {
+test('loads five articulated rigs before models, sharing recovery data, humans excluded', async () => {
   const {s, calls, getInstalled} = motionFixture(answer);
   const result = await s.settle();
-  assert.deepEqual(result, {models: 6, bytes: 192, motionBytes: 25});
+  assert.deepEqual(result, {models: 6, bytes: 192, motionBytes: 259});
+  for (const suffix of ['json', 'bin'])
+    assert.equal(calls.filter(x => x.endsWith('/recovery.' + suffix)).length, 1);
   assert.equal(getInstalled(), 5);
   for (const name of ['buffalo', 'hyena', 'lion', 'rhino', 'warthog']) {
     const i = calls.findIndex(x => x.endsWith('/' + name + '.wgm2'));
     assert(i >= 0 && calls[i].startsWith('https://assets.example/other/packs/'));
     assert(calls[i + 1].endsWith('/' + name + '.wgs1'));
-    assert(calls[i + 2].endsWith('/actors/' + name + '.wga'));
+    assert(calls[i + 2].endsWith('/' + name + '.wgc1'));
+    assert(calls[i + 3].endsWith('/' + name + '.recovery.wgs1'));
+    assert(calls.findIndex(x => x.endsWith('/actors/' + name + '.wga')) > i + 3);
   }
   assert(!calls.some(x => x.endsWith('youngMale.wgm2')));
   s.close();
@@ -313,6 +322,18 @@ test('motion failure and oversize block model installation', async () => {
       () => new Response(new Uint8Array([1]), {headers: {'Content-Length': String(33 * 1024 * 1024)}}));
   await assert.rejects(f.s.settle(), /Motion file size/);
   f.s.close();
+});
+test('rejects oversized colliders and missing recovery clips before actor installation', async () => {
+  for (const [suffix, response, why] of [
+    ['.wgc1', new Response(null, {headers: {'Content-Length': String(72 + 32 + 4096 * 36 + 1)}}), /Motion file size/],
+    ['recovery.bin', new Response(null, {status: 404}), /Motion HTTP/]
+  ]) {
+    const f = motionFixture(url => url.pathname.endsWith(suffix) ? response : answer(url));
+    await assert.rejects(f.s.settle(), why);
+    assert.equal(f.getInstalled(), 0);
+    assert(!f.calls.some(x => x.endsWith('.wga')));
+    f.s.close();
+  }
 });
 test('closing while fetching motion aborts and never installs', async () => {
   let complete, signal;

@@ -28,6 +28,7 @@ for (const f of files.values()) fs.accessSync(f);
 const types = {
   '.wav': 'audio/wav',
   '.opus': 'audio/ogg',
+  '.png': 'image/png',
   '.wasm': 'application/wasm',
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
@@ -1552,6 +1553,15 @@ async function night() {
   }
 }
 async function run() {
+  const media = process.env.WILD_MEDIA_DIR || path.join(simulation, 'media');
+  if (process.env.WILD_MEDIA_DIR || fs.existsSync(media)) {
+    const {parseTimeline} = await import('./campaign-cinematic.mjs');
+    require('./stage-play.cjs').addChapterFiles((name, root, rel) => {
+      const file = path.join(root, rel);
+      if (!fs.lstatSync(file).isFile() || files.has('/' + name)) throw Error('Invalid chapter asset ' + name);
+      files.set('/' + name, file);
+    }, media, parseTimeline);
+  }
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
   try {

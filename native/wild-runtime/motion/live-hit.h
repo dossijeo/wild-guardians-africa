@@ -1,5 +1,6 @@
 #pragma once
 #include "../physics/impact.h"
+#include "knockdown-time.h"
 #include <json.hpp>
 #include <charconv>
 #include <cmath>
@@ -11,6 +12,7 @@ struct LiveHit {
     std::uint64_t id;
     physics::Hit hit;
     double key, radius;
+    bool knockdown = false;
 };
 inline bool readLiveHit(const nlohmann::json &row, std::uint64_t id, LiveHit &out) noexcept {
     try {
@@ -49,6 +51,10 @@ inline bool readLiveHit(const nlohmann::json &row, std::uint64_t id, LiveHit &ou
         value.key = number(impact, "at");
         auto cue = impact.find("impactAt");
         value.hit.at = cue == impact.end() || cue->is_null() ? value.key : number(impact, "impactAt");
+        // Earlier saves have only a brief stun. Never replay a new full fall
+        // for an old impact or a body that already resumed its route.
+        if (row.contains("magicStunUntil") && !row.at("magicStunUntil").is_null())
+            value.knockdown = number(row, "magicStunUntil") - value.hit.at >= knockdown::seconds - 1e-6;
         value.hit.point = point(impact.at("point"));
         value.hit.direction = point(impact.at("direction"));
         value.hit.ground = number(impact, "ground");

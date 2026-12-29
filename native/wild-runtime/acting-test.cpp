@@ -71,6 +71,20 @@ static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
             check(original[i].data==upload.matrices.slices[i].data,"tutorial changed");
             continue;
         }
+        // The ritual already contains the motion of the hands and feathers.
+        // Adding the four short casts' accents again would change that pose.
+        if(clip.name=="Spell_Awakening") {
+            const auto &slice=upload.matrices.slices[i];
+            check(i==5 && !clip.loop && clip.frames==84 && clip.layers==1 &&
+                  clip.bones.size()==37 && clip.emit.size()==84 && clip.times.size()==84 &&
+                  std::abs(clip.duration-2.8)<1e-5 && slice.data && slice.data==original[i].data &&
+                  slice.length==84*37*16*sizeof(float),"ritual clip changed during spell preparation");
+            for(size_t k=0;k<clip.frames;++k) {
+                check(std::abs(clip.times[k]-double(k)/30.)<1e-5,"ritual sample clock");
+                for(float value : clip.emit[k]) check(std::isfinite(value),"invalid ritual hand");
+            }
+            continue;
+        }
         bool changed=false;
         bool followed[4]{};
         for(size_t k=0;k<clip.frames;k++) {
@@ -320,7 +334,7 @@ static void guardianSockets(const fs::path &path) {
               "guardian eye triangle folded or stretched");
     }
 }
-static void guardian(const fs::path &path) {
+static void guardianTracksTest(const fs::path &path) {
     GuardianRig rig;
     std::array<float,96> rest{};
     for (size_t i=0;i<6;i++) {
@@ -4190,7 +4204,7 @@ int main(int argc,char **argv) {
         }
         check(argc==4,"expected guardian-tracks.json motion-packs-directory youngFemale.wga");
         guardianSockets(fs::u8path(argv[3]).parent_path() / "guardian.wga");
-        followPalmTest();guardian(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
+        followPalmTest();guardianTracksTest(argv[1]);cadence();spells();workers();beasts(argv[2]);lashes(argv[3]);
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderMale.wga");
         olderFarmer(fs::u8path(argv[3]).parent_path() / "olderFemale.wga");
         for (const char *id : {"olderMale", "olderFemale", "youngMale", "youngFemale"})

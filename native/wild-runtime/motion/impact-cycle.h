@@ -1,5 +1,6 @@
 #pragma once
 #include "impact-launch.h"
+#include "knockdown-time.h"
 #include "recovery-instance.h"
 #include "../physics/fixed-step.h"
 #include <algorithm>
@@ -7,7 +8,8 @@
 #include <cstdint>
 
 namespace wild::motion {
-// Visual test cycle: fallTicks is chosen by the caller, not a game rule.
+// The caller chooses the fall duration. The campaign shares its deadline
+// with the headless authority through knockdown-time.h.
 // This object owns the fitted launch borrowed by RecoveryInstance.
 class ImpactCycle {
     ImpactLaunch launch_;
@@ -30,7 +32,7 @@ class ImpactCycle {
     ImpactCycle(const ImpactCycle &) = delete;
     ImpactCycle &operator=(const ImpactCycle &) = delete;
     bool start(std::uint64_t id, const PoseView &pose, const physics::Hit &hit, double heading,
-               unsigned fallTicks = 150) noexcept {
+               unsigned fallTicks = knockdown::fallTicks) noexcept {
         reset();
         if (!id || !fallTicks || !launch_.prepare(pose, hit, heading) ||
             !recovery_.start(pose, launch_.frame(), launch_.fitted()))
@@ -48,12 +50,18 @@ class ImpactCycle {
             return true;
         if (!clock_.add(dt))
             return fail();
-        const std::uint64_t end = std::uint64_t(fallTicks_) + 243;
+        const std::uint64_t end = std::uint64_t(fallTicks_) + knockdown::riseTicks;
         const auto limit = static_cast<unsigned>(std::min<std::uint64_t>(budget, end - ticks_));
+        const auto finalTick = ticks_ + std::min<std::uint64_t>(clock_.pending(), limit);
+        unsigned riseSteps = 0;
         bool ok = true;
         clock_.run(limit, [&](std::uint64_t, double) noexcept {
             if (ticks_ < fallTicks_) {
-                if (!recovery_.fallStep(terrain)) {
+                // At high speed or after restoring a save, integrate every
+                // body step but skin only the pose that can be displayed.
+                if (!recovery_.fallStep([&](physics::Bodies &bodies) {
+                        return launch_.terrainStep(bodies, terrain, {0, -9.81, 0});
+                    }, ticks_ + 1 == finalTick)) {
                     ok = false;
                     return false;
                 }
@@ -61,9 +69,12 @@ class ImpactCycle {
                     ok = false;
                     return false;
                 }
-            } else if (!recovery_.riseStep(surface, context)) {
-                ok = false;
-                return false;
+            } else {
+                ++riseSteps;
+                if (ticks_ + 1 == finalTick && !recovery_.riseStep(surface, context, nullptr, riseSteps)) {
+                    ok = false;
+                    return false;
+                }
             }
             ++ticks_;
             return true;

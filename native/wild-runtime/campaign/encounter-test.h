@@ -1,5 +1,6 @@
 #pragma once
 #include "native-slot.h"
+#include "../animal-strike.h"
 #include <iostream>
 
 extern "C" int spatial_body_count();
@@ -72,7 +73,26 @@ template<class Replay> void combatChecks(nlohmann::json scene,const nlohmann::js
             if (frame.at("raid")!=true || !reached()) throw std::runtime_error("Missed combat checkpoint");
             if (mode==6) frame=step(++n,.125);
         }
-        const auto cut=sample(frame);
+        auto cut=sample(frame);
+        // A pending wind-up must resume exactly. A committed impact belongs
+        // only to the original presentation, never to the reopened session.
+        // Normalize the expectation only, so a replayed effect fails the test.
+        if (mode>=5) {
+            auto &defense=cut.at("defense");
+            auto effects=defense.value("animalStrikes",Json::array());
+            size_t committed=0;
+            for (auto it=effects.begin();it!=effects.end();) {
+                const auto *art=strike::find(it->at(1).template get<std::string>());
+                const double t=it->at(5);
+                if (!art || !(t>=0 && t<art->duration)) throw std::runtime_error("Invalid strike clock");
+                if (t<art->contact) { ++it; continue; }
+                ++committed;
+                it=effects.erase(it);
+            }
+            if (mode==5 && committed!=1) throw std::runtime_error("Expected one committed strike");
+            if (effects.empty()) defense.erase("animalStrikes");
+            else defense["animalStrikes"]=std::move(effects);
+        }
         auto saved=run.save();
         if (saved.contains("events")) throw std::runtime_error("Event history in snapshot");
         const auto &record=saved.at("wildEncounter");

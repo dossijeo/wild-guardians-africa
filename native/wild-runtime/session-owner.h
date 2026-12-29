@@ -615,7 +615,7 @@ template <class Transport> class SessionOwner {
             auto k = it.key();
             if (k == "action")
                 continue;
-            if (a == "attack" && k == "attackView" && wild::campaign::validAttackView(it.value()))
+            if ((a == "attack" || a == "bless") && k == "attackView" && wild::campaign::validAttackView(it.value()))
                 continue;
             if (a == "tutorialGuide" && k == "toolKind")
                 continue;

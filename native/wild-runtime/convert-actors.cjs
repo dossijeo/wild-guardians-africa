@@ -50,6 +50,8 @@ const plans = [...workers, ...animals].map(plan);
 const encoderPath = add(path.join(root, 'tools/encode-native-texture.mjs'));
 add(path.join(root, 'tools/experiments/pack_native_bc7.mjs'));
 add(require.resolve('./bake-guardian.cjs'));
+for (const name of ['guardian-pose','guardian-lap-pose','guardian-spell-wind'])
+  add(path.join(root,'src/rendering',name+'.js'));
 plans.push({id:'guardian',glb:add(path.join(publicRoot,'content/guardian/guardian.glb')),
   hands:add(path.join(root,'src/rendering/guardian-hand-emitters.js'))});
 const actionsFile = add(path.join(publicRoot, 'content/worker-actions.json'));

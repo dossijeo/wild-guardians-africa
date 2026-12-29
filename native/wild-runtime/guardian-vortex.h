@@ -1,5 +1,6 @@
 #pragma once
 #include "world-frame.h"
+#include "guardian-gesture-clock.h"
 #include <algorithm>
 namespace wild::defense {
 struct GuardianVortex {
@@ -20,7 +21,10 @@ inline GuardianVortex guardianVortex(const WorldActor &a, const float *vp, bool 
                      {.479f, .847f, .617f, continuous ? .7f : a.time},
                      {span, -span * .5f, radius, portrait ? 1.f : 0.f},
                      {1.f / width, 1.f / height, moteScale, 0}};
-    if (!continuous) {
+    if (a.clip == "Spell_Awakening") {
+        u.origin[3] = u.tint[3] = a.time * guardian::gestureDuration / guardian::ritualDuration;
+        u.tint[0] = .13843f; u.tint[1] = 1.f; u.tint[2] = .70110f;
+    } else if (!continuous) {
         struct Tint {
             float x, y, z;
         };

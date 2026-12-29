@@ -124,7 +124,7 @@ int main() {
     for (const char *x : {"attack", "growth", "multiply", "bless", "repair", "removeWall", "harvest"}) {
         c.action = x;
         J expected={{"action",x},{"targetId","target-19"}};
-        if (c.action=="attack") expected["attackView"]=J::array({c.camera.x,c.camera.y,c.camera.z,c.camera.yaw,
+        if (c.action=="attack" || c.action=="bless") expected["attackView"]=J::array({c.camera.x,c.camera.y,c.camera.z,c.camera.yaw,
             c.camera.pitch,c.camera.distance,1280,720});
         CHECK(submit(A::controls(session, id++, c), expected));
     }

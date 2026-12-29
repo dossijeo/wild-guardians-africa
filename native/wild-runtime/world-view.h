@@ -677,6 +677,8 @@ class WorldView {
 #endif
         if (reveal.moving())
             return true;
+        live.feedbackHud.drawSpells(ui, live.spellOverlay, w, h, card.active || (modal && !controls.choosingSpell()) ||
+                                          layout.reading || suspended || !controls.live.active || controls.live.paused);
         if (card.active)
             card.draw(ui, menu, w, h);
         else

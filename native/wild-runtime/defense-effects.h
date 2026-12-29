@@ -1,6 +1,7 @@
 #pragma once
 #include "world-frame.h"
 #include "world-surface.h"
+#include "animal-strike-draw.h"
 #include "field-geometry.h"
 #include <algorithm>
 #include <cmath>
@@ -121,9 +122,99 @@ struct DefenseTerrain {
         return wild::TerrainSurface{chunks}.height(x, z, fallback);
     }
 };
+// The agricultural "heal" ribbons in vfx-native.js are anchored to the plant,
+// independently of the shorter guardian summon. Reconstruct them from confirmed
+// age, including on restore. No particle history, RNG or extra draw calls.
+template<class Terrain>
+inline void cropVortex(std::vector<DefenseVertex> &out, const WorldEffect &e, const Terrain &terrain,
+                       float visibility) {
+    constexpr float pi = 3.14159265359f;
+    const bool grow = e.kind == "growth";
+    const float r = grow ? .51f : .92f, g = grow ? .85f : .76f, b = grow ? .72f : .54f;
+    const float scale = e.radius / .79f, turn = e.reducedMotion ? 0.f : e.age * 1.7f;
+    auto at = [&](float dx, float dz, float height, float alpha) {
+        const float x = e.x + dx*scale, z = e.z + dz*scale;
+        return DefenseVertex{x, terrain.height(x, z, e.y) + height, z, r, g, b, alpha*visibility};
+    };
+    // Both arms share their angular samples. Tilt the strip outwards so the
+    // spiral is readable both from above and from a low camera.
+    DefenseVertex low[2]{}, high[2]{};
+    constexpr int steps = 20;
+    for (int i = 0; i <= steps; ++i) {
+        const float u = float(i)/steps, angle = 2.2f*pi*u + turn;
+        const float c = std::cos(angle), s = std::sin(angle);
+        const float width = .045f * (.035f + std::max(0.f, std::sin(pi*u)));
+        for (int arm = 0; arm < 2; ++arm) {
+            const float side = arm ? -1.f : 1.f;
+            const float radius = side * (.55f - .2f*u);
+            auto a = at(c*radius, s*radius, .18f + 1.6f*u, .57f), d = a;
+            a.x += side*c*width; a.y -= width; a.z += side*s*width;
+            d.x -= side*c*width; d.y += width; d.z -= side*s*width;
+            if (i) out.insert(out.end(), {low[arm], high[arm], a, a, high[arm], d});
+            low[arm] = a;
+            high[arm] = d;
+        }
+    }
+    if (e.reducedMotion) return;
+    auto diamond = [&](DefenseVertex center, float dx, float dz, float h) {
+        auto top = center, bottom = center, left = center, right = center;
+        top.y += h; bottom.y -= h;
+        left.x -= dx; left.z -= dz;
+        right.x += dx; right.z += dz;
+        out.insert(out.end(), {top, left, bottom, bottom, right, top});
+    };
+    for (int i = 0; i < 14; ++i) {
+        const float u = std::fmod(.3f*e.age + i/14.f, 1.f), angle = turn + 2.4f*i;
+        const float c = std::cos(angle), s = std::sin(angle), radius = .6f - .24f*u;
+        auto mote = at(radius*c, radius*s, .2f + 1.95f*u, .88f*std::sin(pi*u));
+        mote.r = grow ? .83f : 1.f;
+        mote.g = grow ? 1.f : .89f;
+        diamond(mote, -.04f*s, .04f*c, .06f);
+    }
+    const float t = std::fmod(e.age - .65f, 3.f);
+    if (t <= 0 || t >= 2.8f) return;
+    for (int i = 0; i < 7; ++i) {
+        const float angle = 2*pi*i/7, radius = .55f + .11f*t;
+        const auto leaf = at(radius*std::cos(angle), radius*std::sin(angle),
+                             .1f + .45f*t*(2.8f-t), .72f*std::sin(pi*t/2.8f));
+        diamond(leaf, .055f*std::cos(angle+2*t), .055f*std::sin(angle+2*t), .11f);
+    }
+}
+// A negative tag below the guide's -1 reserves a camera-facing particle.
+// Each corner carries its signed UV and inverse drawing-buffer dimensions.
+// The ordinary guide, shield and spell layouts remain unchanged.
+inline void blessingSprites(const WorldEffect &e, unsigned width, unsigned height,
+                            std::vector<DefenseVertex> &out) {
+    if (!width || !height || !(e.blessingWeight>0) || e.age>=e.duration) return;
+    const bool plant=e.blessingHeight>0;
+    const float h=plant?std::max(.2f,e.blessingHeight):1.f;
+    const float sx=1.f/width, sy=1.f/height, motion=e.reducedMotion?0.f:1.f;
+    for (int i=0;i<(plant?19:16);++i) {
+        const bool aura=i>=16;
+        const double seed=double(e.blessingSeed)*19+i;
+        // Reduced motion fixes the position, never the light's phase.
+        const double clock=seed*.381966+double(e.age)*.10;
+        const float phase=float(clock-std::floor(clock));
+        const double angle=seed*2.39996+motion*phase*2.;
+        // Keep the particles clear of the thorns. Reduced motion keeps a
+        // stationary distribution instead of stacking all sparks in the wood.
+        const float orbit=plant?.46f:.64f;
+        const float radius=aura?0.f:orbit;
+        const float x=e.x+radius*float(std::cos(angle)), z=e.z+radius*float(std::sin(angle));
+        const float rise=e.reducedMotion?(i+.5f)/16.f:phase;
+        const float y=e.y+(aura?.22f*h+(i-16)*.28f*h:
+            (plant?.22f*h+.16f:.56f)+rise*std::max(.72f,h*1.4f));
+        const float alpha=e.blessingWeight*(aura?.16f:.95f*std::sin(phase*3.14159265f));
+        auto corner=[&](float u,float v) {
+            return DefenseVertex{x,y,z,u,v,h,alpha,sx,sy,0,aura?-3.f:-2.f};
+        };
+        const auto a=corner(-1,-1), b=corner(1,-1), c=corner(1,1), d=corner(-1,1);
+        out.insert(out.end(),{a,b,c,a,c,d});
+    }
+}
 template<class Terrain>
 inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const Terrain &terrain,
-                                 std::vector<DefenseVertex> &out) {
+                                 std::vector<DefenseVertex> &out, unsigned width=1280, unsigned height=720) {
     out.clear();
     constexpr float pi = 3.14159265359f;
     auto tri = [&](DefenseVertex a, DefenseVertex b, DefenseVertex c) {
@@ -137,6 +228,29 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
               std::isfinite(e.toY) && std::isfinite(e.toZ)) ||
             e.radius <= 0 || e.radius > 100 || e.age < 0 || e.duration <= 0)
             continue;
+        if (e.kind.rfind("beast-",0)==0) {
+            wild::strike::draw(e,terrain,out);
+            continue;
+        }
+        // Confirmed contact is a horizontal torus, independent of model residency.
+        // No beam or aura belongs to this cast.
+        if (e.kind=="cast-awakening") {
+            const float dt=e.age-2.05f;
+            if (dt>=0 && dt<.5f) {
+                const float f=dt*2,alpha=.85f*(1-f*f*(3-2*f));
+                const float radius=e.radius+(e.reducedMotion?0.f:dt*4);
+                auto point=[&](int i,int j) {
+                    const float u=i*2*pi/32,v=j*2*pi/5,r=radius*(1+.045f*std::cos(v));
+                    return DefenseVertex{e.toX+r*std::cos(u),e.toY+.1f+radius*.045f*std::sin(v),
+                                         e.toZ+r*std::sin(u),.34f,1.f,.86f,alpha};
+                };
+                for (int i=0;i<32;++i) for (int j=0;j<5;++j) {
+                    const auto a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+                    tri(a,b,c);tri(a,c,d);
+                }
+            }
+            continue;
+        }
         if ((e.kind == "shield" || e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") &&
             e.age >= e.duration)
             continue;
@@ -296,24 +410,26 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
             ring(e.x, e.z, e.radius, .075f, e.kind == "invalid" ? 1.f : .95f,
                  e.kind == "invalid" ? .20f : .81f, e.kind == "invalid" ? .12f : .32f, .8f * pulse);
         else if (e.kind == "blessing") {
-            // Persistent blessings breathe in place, never replaying a cast on wrap.
-            const float breath = .5f + .5f * std::sin(2*pi*t + e.x + e.z);
-            ring(e.x, e.z, e.radius * (.88f + .08f*breath), .036f, 1.f, .84f, .38f, .4f + .21f*breath);
-        } else if (e.kind == "attack" || e.kind == "growth" || e.kind == "multiply") {
-            const bool attack = e.kind == "attack", grow = e.kind == "growth";
-            if (!attack && e.age < 1.4f) {
+            blessingSprites(e,width,height,out);
+        } else if (e.kind == "growth" || e.kind == "multiply") {
+            const bool grow = e.kind == "growth";
+            if (!e.reducedMotion && e.age < 1.4f) {
                 const float u = e.age / 1.4f;
                 ring(e.x, e.z, e.radius, .025f, grow ? .55f : .9f, grow ? 1.f : .71f, grow ? .83f : 1.f,
                      .74f * (1-u)*(1-u));
                 ring(e.x, e.z, .14f + .45f*u, .043f, 1.f, .86f, .38f, .85f * (1-u));
             }
-            float phase = attack ? t : std::fmod(e.age * .35f, 1.f);
-            float fade = attack ? (1 - t) * (1 - t)
-                                : std::min(1.f, (e.duration - e.age) * 3.f) * (1 - phase) * .7f,
-                  rad = e.radius * (.15f + .85f * phase);
-            ring(e.x, e.z, rad, .07f, grow ? .42f : 1.f, grow ? 1.f : .70f, grow ? .56f : .20f, .75f * fade);
-            ring(e.x, e.z, rad * .66f, .035f, grow ? .65f : 1.f, grow ? 1.f : .9f, grow ? .68f : .45f,
-                 .48f * fade);
+            const float u = std::clamp(2.f*std::min(e.age - .3f, e.duration - e.age), 0.f, 1.f);
+            const float visibility = u*u*(3.f-2.f*u);
+            if (visibility > 0) {
+                ring(e.x, e.z, e.radius * (.775f/.79f), e.radius * (.015f/.79f),
+                     grow ? .51f : .92f, grow ? .85f : .76f, grow ? .72f : .54f, .5f*visibility);
+                cropVortex(out, e, terrain, visibility);
+            }
+        } else if (e.kind == "attack") {
+            const float fade = (1 - t) * (1 - t), rad = e.radius * (.15f + .85f * t);
+            ring(e.x, e.z, rad, .07f, 1.f, .70f, .20f, .75f * fade);
+            ring(e.x, e.z, rad * .66f, .035f, 1.f, .9f, .45f, .48f * fade);
         }
     }
 }

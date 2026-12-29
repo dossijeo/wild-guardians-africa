@@ -8,6 +8,9 @@
 #include <cstddef>
 #include <vector>
 #include <string>
+#include <memory>
+
+namespace wild::roots { struct Plan; }
 
 struct WorldProp {
     float x = 0, y = 0, z = 0, scale = 1, yaw = 0, radius = 0;
@@ -36,6 +39,7 @@ struct WorldActor {
     enum class Stance : uint8_t { none, enter, pause, leave };
     Stance stance = Stance::none; // Render cue from a confirmed, non-physical animal row.
     bool castActing = false; // Confirmed summoned Guardian, independent of the speaking guide.
+    float ritualX = 0, ritualY = 0, ritualZ = 0; // Command-time bend of the leaf path, in metres.
     // Presentation only. Never feed into work clocks, movement or ownership.
     struct LoadCue {
         bool pickup = false, carry = false, field = false, furrow = false;
@@ -94,6 +98,12 @@ struct WorldEffect {
     }
     std::string kind;
     float x = 0, y = 0, z = 0, radius = 1, age = 0, duration = 1, toX = 0, toY = 0, toZ = 0;
+    bool reducedMotion = false;
+    float strikeYaw = 0;
+    bool blocked = false;
+    unsigned blessingSeed = 0;
+    float blessingHeight = 0, blessingWeight = 1;
+    std::shared_ptr<const wild::roots::Plan> roots{};
 };
 struct WorldFrame {
     uint32_t seed = 0;

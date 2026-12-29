@@ -13,7 +13,9 @@ inline void save(Json &copy,const raids::Wave &wave,const Json &gesture) {
     for (auto &row:copy.at("structures")) row.erase("collapseRemaining");
     for (auto &worker:copy.at("workers"))
         for (auto key:{"path","taskApproach","deliveryApproach"}) worker.erase(key);
-    if (!gesture.is_null()) copy["activeGesture"]=gesture;
+    // A blessing is already committed. On normal reload show its persistent
+    // appearance directly, without replaying the presentation-only ritual.
+    if (!gesture.is_null() && gesture.at("kind")!="awakening") copy["activeGesture"]=gesture;
     if (!workforce::present(copy,"raid")) return;
     auto &raid=copy.at("raid");
     raid.erase("reservations");

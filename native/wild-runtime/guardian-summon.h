@@ -91,7 +91,8 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     if (!number(gesture.at("at"), at))
         return false;
     const auto &kind = gesture.at("kind").get_ref<const std::string &>();
-    if (kind != "shield" && kind != "growth" && kind != "multiply" && kind != "attack")
+    const bool ritual = kind == "awakening";
+    if (!ritual && kind != "shield" && kind != "growth" && kind != "multiply" && kind != "attack")
         return false;
     float tx, ty, tz, ox = 0, oy = 0, oz = 0;
     const auto &contact = gesture.at("contact");
@@ -104,7 +105,7 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     const double since = elapsed - at;
     if (!std::isfinite(since))
         return false;
-    if (!wild::guardian::gestureVisible(since)) {
+    if (!wild::guardian::gestureVisible(since, ritual)) {
         actor = WorldActor{};
         effect = WorldEffect{};
         return true;
@@ -112,7 +113,8 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     WorldActor spirit;
     spirit.id = "summoned-guardian";
     spirit.model = "guardian";
-    spirit.clip = kind == "shield"     ? "Spell_Shield"
+    spirit.clip = ritual               ? "Spell_Awakening"
+                  : kind == "shield"   ? "Spell_Shield"
                   : kind == "growth"   ? "Spell_Grow"
                   : kind == "multiply" ? "Spell_Multiply"
                                        : "Spell_Attack";
@@ -134,6 +136,18 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
     spirit.castActing = castActing;
     spirit.scale = 2.4f;
     WorldEffect cast{"cast-" + kind, spirit.x, spirit.y, spirit.z, 1.f, spirit.time, wild::guardian::gestureDuration, tx, ty, tz};
+    if (ritual) {
+        if (origin.is_null() || !coordinate(gesture,"yaw",spirit.yaw) ||
+            !coordinate(gesture,"radius",cast.radius) || cast.radius < .8f || cast.radius > 1.8f ||
+            !gesture.contains("arc")) return false;
+        const auto &arc=gesture.at("arc");
+        if (!coordinate(arc,"x",spirit.ritualX) || !coordinate(arc,"y",spirit.ritualY) ||
+            !coordinate(arc,"z",spirit.ritualZ) || std::hypot(spirit.ritualX,spirit.ritualZ)>10.01f ||
+            spirit.ritualY<0 || spirit.ritualY>6) return false;
+        cast.duration=wild::guardian::ritualDuration;
+        spirit.y+=.16f*std::sin(spirit.time*3.14159265f/cast.duration);
+        cast.y=spirit.y;
+    }
     actor = std::move(spirit);
     effect = std::move(cast);
     return true;

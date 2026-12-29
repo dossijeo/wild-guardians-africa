@@ -54,6 +54,7 @@ inline bool validVillage(const nlohmann::json &state, double elapsed) {
 }
 struct ActorView {
     acting::VillageScene village;
+    render::SpellOverlay spellOverlay;
     bool animateAnimals = false;
     double elapsed = 0;
     std::string session;
@@ -155,12 +156,13 @@ struct ActorView {
             const bool hasVillage = hud != state.end() && hud->is_object();
             if (!hasVillage || sessionId != session || span < 0)
                 village = {};
+            if (sessionId != session || span < 0) spellOverlay = {};
             const auto published = state.find("effects");
             const render::ScenePublication scene{state, state, published == state.end() ? nullptr : &*published,
                 elapsed, {hasVillage && hud->value("raid", true), hasVillage && state.value("hiring", false),
                           paused || (hasVillage && state.value("paused", false)), enabled, speed},
                 {span, 0, previousDrawn && sessionId == session}, site};
-            if (!scene.present(hasVillage ? &village : nullptr, actors, next, nextEffects, heightAt))
+            if (!scene.present(hasVillage ? &village : nullptr, actors, next, nextEffects, heightAt, &spellOverlay))
                 return false;
             animateAnimals = animate;
             effects.swap(nextEffects);

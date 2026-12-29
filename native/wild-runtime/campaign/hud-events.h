@@ -28,7 +28,11 @@ class HudEvents {
         }
         for (const auto &event : events) {
             const auto &type = event.at("type");
-            if (type == "RaidSpawned") out["raid"] = true;
+            if (type == "SpellActivated") {
+                const auto &kind = event.at("kind");
+                if (kind == "growth" || kind == "multiply" || kind == "shield") out["spell"] = kind;
+            }
+            else if (type == "RaidSpawned") out["raid"] = true;
             else if (type == "NightStarted") out["nightfall"] = true;
             else if (type == "CampaignWon") out["victory"] = true;
             else if (type == "GameOver") out["defeat"] = true;

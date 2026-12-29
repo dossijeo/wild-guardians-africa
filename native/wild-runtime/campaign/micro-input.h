@@ -9,6 +9,9 @@ namespace wild::campaign::micro {
 inline void queueObservation(std::optional<nlohmann::json> &pending,nlohmann::json view) {
     if (pending && pending->contains("completed") && !view.contains("completed"))
         view["completed"]=std::move(pending->at("completed"));
+    if (pending && pending->contains("contact") && !view.contains("contact") &&
+        !view.value("moving",false) && !view.value("blocked",false))
+        view["contact"]=std::move(pending->at("contact"));
     pending=std::move(view);
 }
 

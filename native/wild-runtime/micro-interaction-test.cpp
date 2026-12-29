@@ -1,6 +1,7 @@
 #include "micro-interaction.h"
 #include "campaign/micro-catalog.h"
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <set>
 #include <utility>
@@ -47,6 +48,63 @@ void catalogue() {
     }
     require(unique.size()==std::size(wild::campaign::micro::catalogue),"missing art");
 }
+void feedback() {
+    int families[6]{};
+    for (const auto &row:styles) {
+        const auto cue=cueFor(row.type);
+        const int group=cue.glow ? 1 : cue.cell==7 ? 0 : cue.cell==32 ? 2 :
+                        cue.cell==45 ? 3 : cue.cell==24 ? 4 : cue.cell==18 ? 5 : -1;
+        require(group>=0,"missing feedback family");
+        ++families[group];
+    }
+    const int expected[]={8,5,1,15,10,1};
+    require(std::equal(std::begin(families),std::end(families),std::begin(expected)) &&
+            cueFor("flower").cell==7 && cueFor("butterflies").cell==7,"feedback overrides");
+    std::array<Piece,1> pieces{};
+    Feedback feedback;
+    feedback.elapsed=.3f;
+    pieces[0].progress=.17f;
+    feedback.record(0,pieces[0]);
+    require(feedback.marks[0].at<0,"early feedback");
+    pieces[0].progress=.18f;
+    pieces[0].x=16;
+    feedback.record(0,pieces[0]);
+    pieces[0].x=80;
+    pieces[0].progress=.19f;
+    feedback.elapsed=.4f;
+    feedback.record(0,pieces[0]);
+    for (bool reduced : {false,true}) {
+        int n=0;
+        feedback.draw(cueFor("weeds"),pieces,1,0,reduced,[&](Cue c,float x,float,float size,float alpha){
+            require(c.cell==45 && size>0 && alpha>0 && alpha<=.7f,"dust shape");
+            if (!n) require(std::abs(x-16-(reduced?.8f:3.2f))<.001f,"moving mark or wrong speed");
+            ++n;
+        });
+        require(n==3,"expected a triplet");
+    }
+    feedback.elapsed=.8f;
+    feedback.draw(cueFor("birds"),pieces,1,0,false,[](auto...){require(false,"expired mark");});
+    Interaction hint;
+    hint.bind("novice","flower");
+    for (int i=0;i<25;++i) hint.update(.1f);
+    require(hint.hint(0,false)>1 && hint.hint(hint.modeBit(),false)==1 && hint.hint(0,true)==1,
+            "unlearned gesture hint");
+    require(hint.begin(0,0) && hint.hint(0,false)==1,"claimed gesture still hinted");
+    Interaction star;
+    star.bind("tap","star");
+    star.update(.08f,true);
+    require(star.begin(0,0),"star claim");
+    star.update(.05f,true);
+    require(star.takeCompletion()=="tap","star completion changed");
+    Afterglow tail;
+    star.snapshot(tail);
+    star.clear();
+    int marks=0;
+    tail.draw(true,[&](Cue cue,float,float,float,float){require(cue.glow,"magic"); ++marks;});
+    require(marks==4,"progress and final scatter lost on ticket removal");
+    tail.step(.56f,true);
+    tail.draw(false,[](auto...){require(false,"late scatter");});
+}
 void movement() {
     Interaction gesture;
     gesture.bind("a","flower");
@@ -83,6 +141,7 @@ void movement() {
 int main() {
     try {
         catalogue();
+        feedback();
         movement();
         std::cout<<std::size(wild::hud::micro::styles)<<" interactive events, holds, taps and sweeps passed\n";
         return 0;

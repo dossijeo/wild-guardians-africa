@@ -1,4 +1,5 @@
 #pragma once
+#include "micro-feedback.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -65,8 +66,29 @@ struct Piece {
     bool grabbed=false;
 };
 
+// This snapshot has no ticket, input state or authority. Keep it only
+// through the short fade that follows an actual completion gesture.
+struct Afterglow {
+    Feedback feedback;
+    std::array<Piece,Feedback::limit> pieces{};
+    Cue cue{};
+    int count=0;
+    float ending=0;
+    void step(float dt,bool visible) {
+        if (!count) return;
+        if (std::isfinite(dt) && dt>0) ending+=dt;
+        if (!visible || ending>=.55f) count=0;
+    }
+    template<class Emit> void draw(bool reduced,Emit emit) const {
+        if (count) feedback.draw(cue,pieces,count,ending,reduced,emit);
+    }
+};
+
 class Interaction {
     static constexpr int limit=24;
+    static_assert(limit==Feedback::limit);
+    Feedback feedback;
+    bool engaged=false;
     std::array<Piece,limit> pieces{};
     const Art *art=nullptr;
     std::string ticket;
@@ -118,11 +140,13 @@ class Interaction {
         if (i<0) return false;
         hold=0;
         down=true;
+        engaged=true;
         startX=mx=x;
         startY=my=y;
         auto &p=pieces[i];
         p.grabbed=true;
         p.progress=clamp(p.progress+art->tap);
+        feedback.record(i,p);
         return true;
     }
     void release() {
@@ -181,6 +205,7 @@ class Interaction {
                     break;
                 default:break;
                 }
+                feedback.record(i,p);
             }
         }
         mx=x; my=y;
@@ -188,6 +213,7 @@ class Interaction {
     void update(float seconds,bool reducedMotion=false) {
         if (!art || submitted || !std::isfinite(seconds) || seconds<=0) return;
         const float dt=std::min(seconds,.1f);
+        feedback.elapsed+=seconds;
         if (!reducedMotion) clock+=dt;
         if (down) hold+=dt;
         for(int i=0;i<art->count;++i) {
@@ -204,6 +230,7 @@ class Interaction {
                 if (hold>.2f && std::hypot(mx-startX,my-startY)<=12)
                     p.progress=clamp(p.progress+dt/1.5f);
             }
+            feedback.record(i,p);
             if (!reducedMotion && !p.grabbed && art->frames>1 && art->gesture!=Gesture::Rub) {
                 p.x+=dt*24*std::cos(clock*2+p.phase);
                 p.y+=dt*14*std::sin(clock*3+p.phase);
@@ -221,6 +248,21 @@ class Interaction {
         submitted=true;
         release();
         return ticket;
+    }
+    unsigned modeBit() const { return art ? 1u<<unsigned(art->gesture) : 0u; }
+    float hint(unsigned learned,bool reduced) const {
+        const float t=feedback.elapsed;
+        if (!art || engaged || reduced || (learned&modeBit()) || t<=2.3f || t>=4.f) return 1.f;
+        return 1.f+.035f*std::sin((t-2.3f)*8.f);
+    }
+    bool isGatherTarget(int cell) const {
+        return art && art->gesture==Gesture::Gather && (cell==53 || cell==34);
+    }
+    template<class Emit> void drawFeedback(bool reduced,Emit emit) const {
+        if (art && !submitted) feedback.draw(cueFor(art->type),pieces,art->count,0,reduced,emit);
+    }
+    void snapshot(Afterglow &out) const {
+        if (submitted && art) out={feedback,pieces,cueFor(art->type),art->count,.001f};
     }
     template<class Sprite> void draw(Sprite sprite) const {
         if (!art || submitted) return;

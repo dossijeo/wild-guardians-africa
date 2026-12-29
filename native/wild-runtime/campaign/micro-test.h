@@ -56,17 +56,32 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     auto observed=run.send({{"action","advance"},{"seconds",.25},{"microView",observation}});
     require(observed.at("defense").at("microevent")==observed.at("microevent") &&
         observed.at("microevent").at("remainingMicros")==5750000,"First visible frame lost its ticket");
+    auto soundCount=[](const Json &reply,const char *id) {
+        const auto &cues=reply.at("cues");
+        return std::count(cues.begin(),cues.end(),id);
+    };
+    require(!soundCount(observed,"farm_seeds_drop") && !observed.contains("microReceipt"),"Load replayed contact");
+    auto touch=observation;
+    touch["contact"]="micro:1";
+    const auto press=run.send({{"action","advance"},{"seconds",.05},{"microView",touch}});
+    const auto hold=run.send({{"action","advance"},{"seconds",.05},{"microView",touch}});
+    require(soundCount(press,"farm_seeds_drop")==1 && !soundCount(hold,"farm_seeds_drop") &&
+            !soundCount(press,"eco_gain") && !press.contains("microReceipt"),"Repeated or unearned sound");
     auto hidden=observation;
     hidden["visible"]=Json::array();
     auto unseen=run.send({{"action","advance"},{"seconds",.25},{"microView",hidden}});
     require(!unseen.contains("microevent") && !unseen.at("defense").contains("microevent") &&
         coins(run.save().at("ledger"))==balance,"Hidden ticket still displayed");
     run.start(active);
-    auto gesture=observation;
+    auto gesture=touch;
     gesture["completed"]="micro:1";
     auto collect=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
+    require(soundCount(collect,"farm_seeds_drop")==1 && soundCount(collect,"eco_gain")==1 &&
+            collect.at("microReceipt")==Json{{"ticket","micro:1"},{"delta",1}},"Missing receipt or confirmed sounds");
     require(!collect.contains("microevent") && collect.at("money")==balance+1,"Gesture not settled");
     auto repeat=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
+    require(!soundCount(repeat,"eco_gain") && !soundCount(repeat,"farm_seeds_drop") &&
+            !repeat.contains("microReceipt"),"Replayed receipt or sound");
     require(repeat.at("money")==balance+1 && repeat.at("elapsed")>collect.at("elapsed"),
         "Late gesture charged again or stalled the clock");
     issue(1,100,"seeds");
@@ -89,7 +104,9 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     run.send(view);
     require(run.send(hit).at("note")=="rejected" && !advance(1).contains("microevent"),"Replayed payment");
     issue(1,99,"seeds");
-    run.send(hit);
+    const auto capped=run.send(hit);
+    require(!soundCount(capped,"eco_gain") && capped.at("microReceipt").at("delta")==0,
+            "Budget exhaustion sounded like a payment");
     require(coins(run.save().at("ledger"))==balance,"Budget exceeded");
     issue(8,800,"butterflies");
     run.send(hit);

@@ -12,6 +12,7 @@ const types = {
   '.json': 'application/json',
   '.wav': 'audio/wav',
   '.opus': 'audio/ogg',
+  '.png': 'image/png',
   '.wrs': 'application/octet-stream',
   '.mp4': 'video/mp4'
 };

@@ -193,7 +193,8 @@ bool compose(Commands &gpu, const Layers &layers, const float *vp) {
     if (layers.water && !gpu.water()) return false;
     if (layers.effects && !gpu.effects()) return false;
     auto halo = [&](const WorldActor &actor, bool portrait) {
-        if (actor.model != "guardian" || (actor.clip != "Tutorial_Idle" && actor.time >= 2.2f))
+        if (actor.model != "guardian" || (actor.clip != "Tutorial_Idle" &&
+            actor.time >= (actor.clip=="Spell_Awakening" ? guardian::ritualDuration : guardian::gestureDuration)))
             return true;
         const auto u = defense::guardianVortex(actor, vp, portrait,
             portrait ? layers.portraitWidth : layers.width, portrait ? layers.portraitHeight : layers.height);

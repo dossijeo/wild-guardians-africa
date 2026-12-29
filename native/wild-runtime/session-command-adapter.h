@@ -103,7 +103,7 @@ class SessionCommandAdapter {
             if (c.targetId.empty())
                 return {Error::invalidData, {}};
             Json payload = {{"action", action}, {"targetId", c.targetId}};
-            if (action == "attack") c.appendAttackView(payload);
+            if (action == "attack" || action == "bless") c.appendAttackView(payload);
             return checkedPayload(std::move(payload));
         }
         return {Error::unsupported, {}};

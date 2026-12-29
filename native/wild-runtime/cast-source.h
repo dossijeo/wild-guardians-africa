@@ -18,6 +18,16 @@ struct CastSource {
         return result;
     }
     bool present() const { return index != SIZE_MAX; }
+    // Keep the ceremony facing the actual view even if the player orbits
+    // after confirmation. Affect the renderer's copy, never the command.
+    bool faceRitual(std::vector<WorldActor> &rows,float eyeX,float eyeZ) const {
+        if (index>=rows.size() || rows[index].clip!="Spell_Awakening") return false;
+        auto &a=rows[index];
+        const float yaw=std::atan2(eyeX-a.x,eyeZ-a.z);
+        if (!std::isfinite(yaw) || yaw==a.yaw) return false;
+        a.yaw=yaw;
+        return true;
+    }
     void observe(const WorldActor &a, size_t i) {
         if (index == SIZE_MAX && eligible(a)) index = i;
     }

@@ -27,7 +27,59 @@ void check(bool good,const char *label) {
 }
 }
 
+static void chain(int hz,int speed) {
+    struct Overlay {
+        int alpha=0,layers=0;
+        std::string last;
+        void sprite(const char *id,int,int,int,int,uint32_t color) {
+            alpha+=int(color&255);
+            ++layers;
+            last=id;
+        }
+    };
+    wild::HudFeedback f;
+    wild::render::SpellOverlay spells;
+    const int casts[]={0,7,15,17,19,20,62,100};
+    const char *kinds[]={"growth","growth","multiply","shield","multiply","multiply","growth","shield"};
+    int intervals=0,previous=0,jump=0;
+    for (int i=0;i<=15*hz;++i) {
+        const double t=double(i)/hz;
+        // The power selection page suspends simulation but still draws the chain.
+        const bool page=t>=3 && t<4;
+        for (int c=0;c<8;++c)
+            if (i*10==hz*casts[c]) f.accept({{"spell",kinds[c]}},spells,1000*t);
+        spells.observe("growth",speed*(t-std::clamp(t-3.,0.,1.)),t);
+        f.update(page,false,false,false,1000*t);
+        Overlay p;
+        f.drawSpells(p,spells,1280,720,false);
+        if (p.alpha && !previous) ++intervals;
+        jump=std::max(jump,std::abs(p.alpha-previous));
+        previous=p.alpha;
+        if (page) check(p.alpha==255 && p.last=="juice-multiply","chain lost in spell picker");
+        check(p.layers<=3 && p.alpha<=256,"stacked spell borders");
+        check(spells.animating()==(t<15),"selector refresh lifetime");
+    }
+    check(intervals==1 && !previous && jump<=360/hz+1,"spell chain discontinuity");
+    std::cout << hz << " Hz x" << speed << " intervals=" << intervals << " maxDelta=" << jump << '\n';
+    // No intervening presentation or simulation tick. The last confirmed kind wins.
+    f.accept({{"spell","growth"}},spells,16000);
+    f.accept({{"spell","shield"},{"nightfall",true}},spells,16000);
+    for (double t:{16000.,17200.}) {
+        f.update(false,false,false,false,t);
+        Painter p;
+        f.drawSpells(p,spells,1280,720,false);
+        f.draw(p,Camera{},1280,720,false);
+        if (t>16000) check(p.layer=="juice-shield","same tick, nightfall priority");
+    }
+    f.accept({{"raid",true}},spells,17300);
+    f.update(false,false,false,false,17300);
+    Overlay p;
+    f.drawSpells(p,spells,1280,720,false);
+    check(!spells.animating() && !p.layers,"urgent layer priority");
+}
+
 int main() {
+    for (int hz:{30,60,120}) for (int speed:{1,5}) chain(hz,speed);
     wild::campaign::presentation::HudEvents source;
     J game={{"day",1},{"plants",J::array({{{"id","p"},{"x",0},{"z",0}}})}};
     auto publish=[&](J events) {
@@ -35,6 +87,10 @@ int main() {
         source.publish(reply,game,events,[](float,float){return -.12f;});
         return reply.contains("hudFeedback")?reply.at("hudFeedback"):J::object();
     };
+    for (auto k:{"growth","shield","multiply","attack"}) {
+        const auto f=publish(J::array({{{"type","SpellActivated"},{"kind",k}}}));
+        check(f.value("spell","")==(std::string(k)=="attack"?"":k),"confirmed spell selection");
+    }
     game["_commandPayments"]={10,-6,4,-3};
     auto facts=publish(J::array({{{"type","CropPlaced"},{"targetId","p"}}}));
     check(!game.contains("_commandPayments") && publish(nullptr).empty(),"command history replayed");

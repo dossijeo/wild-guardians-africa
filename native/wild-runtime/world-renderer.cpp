@@ -1737,9 +1737,12 @@ bool WorldRenderer::Impl::defenseInit() {
     return vortexPipeline != nullptr;
 }
 bool WorldRenderer::Impl::defensePrepare(SDL_GPUCommandBuffer *cmd, const WorldCamera &camera) {
+    const float horizontal=camera.distance*std::cos(camera.pitch);
+    castSource.faceRitual(worldActors,camera.x+horizontal*std::sin(camera.yaw),
+                         camera.z+horizontal*std::cos(camera.yaw));
     const auto *guardian = castSource.get(worldActors);
     effectMesh.prepare(defenseTerrain, threatMarkers, guardian,
-        guardian ? &actorAssets[wild::actors::guardianId]->data : nullptr, camera);
+        guardian ? &actorAssets[wild::actors::guardianId]->data : nullptr, camera,width,height);
     // A recorded SDL copy may still be cancelled with its command buffer.
     const auto &verts = effectMesh.vertices();
     defenseCount = Uint32(verts.size());

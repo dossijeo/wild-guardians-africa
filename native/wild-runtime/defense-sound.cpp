@@ -13,9 +13,10 @@ namespace {
 struct Cue {
     const char *name;
     int rank;
+    float gain = 1.f;
 };
 constexpr Cue cues[] = {
-#define WILD_CUE(name, rank) {name, rank},
+#define WILD_CUE(...) {__VA_ARGS__},
 #include "event-cues.inc"
 #undef WILD_CUE
 };
@@ -52,6 +53,7 @@ struct DefenseSound::Impl {
     std::unordered_map<std::string, Uint64> last;
     std::array<SDL_AudioStream *, 4> streams{};
     std::array<int, 4> streamPriority{};
+    std::array<float, 4> streamGain{};
     std::thread thread;
     bool active = false, paused = false, stop = false, deviceFailed = false;
     float gain = 1;
@@ -145,9 +147,9 @@ void DefenseSound::open(float gain) {
         p.deviceFailed = false;
         p.active = true;
     }
-    for (auto *s : p.streams)
-        if (s)
-            SDL_SetAudioStreamGain(s, p.gain);
+    for (size_t i = 0; i < p.streams.size(); ++i)
+        if (p.streams[i])
+            SDL_SetAudioStreamGain(p.streams[i], p.gain * p.streamGain[i]);
 }
 bool DefenseSound::play(const std::string &cue) {
     auto &p = *impl;
@@ -242,7 +244,12 @@ void DefenseSound::pump() {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio unavailable: %s", SDL_GetError());
             continue;
         }
-        SDL_SetAudioStreamGain(stream, p.gain);
+        for (const auto &cue : cues)
+            if (r->cue == cue.name) {
+                p.streamGain[slot] = cue.gain;
+                break;
+            }
+        SDL_SetAudioStreamGain(stream, p.gain * p.streamGain[slot]);
         if (!SDL_PutAudioStreamData(stream, r->clip->data.data(), int(r->clip->data.size())) ||
             !SDL_ResumeAudioStreamDevice(stream)) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "Defense audio playback failed: %s", SDL_GetError());

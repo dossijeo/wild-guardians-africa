@@ -116,6 +116,54 @@ async function bakeGuardian(plan,bytes,loader,three){
     if(!palette.every(Number.isFinite))throw Error('Nonfinite tutorial Guardian pose');
     clips.push({channels,sourceSha256,matrices:Buffer.from(palette.buffer),descriptor:{name:'Tutorial_Idle',pointing,frames,sampleRate,sampleTimes,duration,playback:'loop',layers:1,bones,matrixCount:frames*bones.length,attachments:[]}});
   }
+  // The fifth summon uses the original ungestured mixer, followed by
+  // the authored lap pose and wind. Keep the four casts and guide intact.
+  {
+    const source=name=>import(new URL(name+'.js',require('node:url').pathToFileURL(plan.hands)));
+    const {GuardianLapPose}=await source('guardian-lap-pose');
+    const {GuardianPose}=await source('guardian-pose');
+    const {spellWindBinding}=await source('guardian-spell-wind');
+    const duration=2.8, frames=Math.round(duration*sampleRate);
+    const sampleTimes=Array.from({length:frames},(_,i)=>i/sampleRate);
+    const mixer=new three.AnimationMixer(gltf.scene);
+    const actions=['Idle','Float','Mantle_Breeze'].map(name=>
+      mixer.clipAction(three.AnimationClip.findByName(gltf.animations,name)).play());
+    // Both the targets and the reach clamp in GuardianLapPose use metres.
+    // Solve at world scale, then restore model space before sampling.
+    const group=new three.Group();
+    const initialScale=gltf.scene.scale.clone();
+    const lap=new GuardianLapPose(gltf.scene,group),pose=new GuardianPose(gltf.scene,mixer),wind=[];
+    gltf.scene.traverse(bone=>{
+      if(!bone.isBone)return;
+      const binding=spellWindBinding(bone);
+      if(binding)wind.push(binding);
+    });
+    if(lap.sides.length!==2||!wind.length)throw Error('Missing ritual rig');
+    const ease=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
+    const palette=new Float32Array(frames*bones.length*16),emit=[];
+    for(const [frame,age] of sampleTimes.entries()){
+      const focus=ease((age-.2)/.45)*(1-ease((age-2.05)/.45));
+      for(const action of actions)action.time=age%action.getClip().duration;
+      pose.update();
+      gltf.scene.scale.setScalar(2.4);
+      gltf.scene.updateMatrixWorld(true);
+      lap.update(focus);
+      gltf.scene.scale.copy(initialScale);
+      for(const {bone,phase} of wind){
+        bone.rotation.z+=.08*focus*Math.sin(age*5-phase);
+        bone.rotation.x+=.1*focus*Math.sin(age*4-phase);
+      }
+      gltf.scene.updateMatrixWorld(true);
+      skeleton.update();
+      emit.push(hands.flatMap(h=>guardianHandPosition(emitters,h,new three.Vector3()).toArray()));
+      palette.set(skeleton.boneMatrices,frame*bones.length*16);
+    }
+    mixer.stopAllAction();
+    if(!palette.every(Number.isFinite)||!emit.every(v=>v.every(Number.isFinite)))throw Error('Nonfinite ritual pose');
+    clips.push({channels,sourceSha256,matrices:Buffer.from(palette.buffer),
+      descriptor:{name:'Spell_Awakening',frames,sampleRate,sampleTimes,duration,playback:'once',layers:1,bones,
+        matrixCount:frames*bones.length,attachments:[],emit}});
+  }
   return {gltf,clips};
 }
 module.exports=bakeGuardian;

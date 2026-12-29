@@ -10,10 +10,22 @@ export async function decodeEffect(context, load, id, signal) {
 
 // Browser sink for confirmed one-shots. The guide owns the shared AudioContext.
 // No audio promise is returned to the clock or to the command channel.
-export function eventAudio(context, catalog, {load = fetch, now = () => performance.now(), warn = console.warn} = {}) {
+export function eventAudio(context, catalog, {gains, load = fetch, now = () => performance.now(), warn = console.warn} = {}) {
   const capacity = 16 * 1024 * 1024, deadline = 500, interval = 180;
   const decoded = new Map(), pending = new Map(), last = new Map(), voices = new Map();
   let bytes = 0, closed = false;
+  const levels = new Map();
+  function output(id) {
+    const value = gains?.get(id);
+    if (value === undefined) return context.destination;
+    if (!levels.has(value)) {
+      const node = context.createGain();
+      node.gain.value = value;
+      node.connect(context.destination);
+      levels.set(value, node);
+    }
+    return levels.get(value);
+  }
 
   function audible() {
     return !closed && context.state === 'running' && !globalThis.document?.hidden;
@@ -40,7 +52,7 @@ export function eventAudio(context, catalog, {load = fetch, now = () => performa
     }
     const source = context.createBufferSource();
     source.buffer = clip;
-    source.connect(context.destination);
+    source.connect(output(id));
     source.onended = () => {
       voices.delete(source);
       source.disconnect();
@@ -139,6 +151,8 @@ export function eventAudio(context, catalog, {load = fetch, now = () => performa
       globalThis.document?.removeEventListener('visibilitychange', visibility);
       context.removeEventListener('statechange', visibility);
       clear();
+      for (const node of levels.values()) node.disconnect();
+      levels.clear();
       decoded.clear();
       bytes = 0;
     }

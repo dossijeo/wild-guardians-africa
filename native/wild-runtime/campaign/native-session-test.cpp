@@ -19,6 +19,7 @@
 #include "expansion-access-test.h"
 #include "collapse-test.h"
 #include "../scene-publication.h"
+#include "animal-strikes.h"
 #include "../motion/campaign-animal.h"
 #include "../motion/live-hit.h"
 #include "preparation-clock-test.h"
@@ -546,6 +547,17 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
             if (dt<=0 || dt>.25 || std::abs(last+dt-at)>1e-8 || std::abs(response.at("time").get<double>()-at)>1e-8)
                 throw std::runtime_error("Incorrect attack clock");
             const auto &center=response.at("placed").at("structures").at(0);
+            auto checkStrike=[&](const std::string &key, bool hit) {
+                const auto &plans=response.at("defense").at("animalStrikes");
+                size_t matches=0;
+                for (const auto &row:plans) if (row.at(0)==key) {
+                    ++matches;
+                    const auto *art=wild::strike::find(row.at(1).get<std::string>());
+                    if (!art || (row.at(5).get<double>()>=art->contact)!=hit || row.at(6)!=false)
+                        throw std::runtime_error("Wrong animal VFX phase");
+                }
+                if (matches!=1) throw std::runtime_error("Missing or repeated animal VFX");
+            };
             if (response.at("raid")==false) {
                 if (attacks.size()!=2 || hp!=560 || center.at("hp")!=560 || due || retreat<5 || spatial_body_count()!=0 ||
                     nav_intent_route_reservation_count()!=0 || !response.at("actors").empty() ||
@@ -607,6 +619,7 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
             if (leaving) retreat+=distance;
             else walked+=distance;
             if (center.at("hp")!=hp) {
+                checkStrike(attack,true);
                 if (!due || std::abs(due-at)>1e-8 || hp-center.at("hp").get<double>()!=20 ||
                     walked<1 || a.at("status")=="attacking") throw std::runtime_error("Unexpected impact "+center.dump());
                 hp=center.at("hp");
@@ -622,6 +635,7 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
             }
             if (a.at("status")=="attacking") {
                 const double remaining=a.at("attackRemaining"),duration=a.at("attackDuration");
+                checkStrike(a.at("attackId").get<std::string>(),false);
                 if (!due) {
                     if (!dir.empty() && attacks.empty()) {
                         const auto strike=send({{"action","save"}});
@@ -875,7 +889,7 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
         wild::motion::CampaignAnimal animal{};
         wild::motion::LiveHit hit{};
         if (wild::motion::readCampaignAnimal(target(v),animal)!=wild::motion::AnimalRead::ready ||
-            !wild::motion::readLiveHit(target(v),animal.state.id,hit))
+            !wild::motion::readLiveHit(target(v),animal.state.id,hit) || !hit.knockdown)
             throw std::runtime_error("Invalid guardian impact for motion");
         const double now=v.at("elapsed");
         const wild::render::ScenePublication scene{v,v.at("placed"),&v.at("defense").at("effects"),
@@ -940,10 +954,63 @@ static void guardianAttack(Json scene,const std::string &species,int casts,int b
             throw std::runtime_error("Cast moved before contact");
         if (target(view).at("x")!=x || target(view).at("z")!=z || hp(view)!=castHp ||
             view.at("defense").at("effects").empty()) throw std::runtime_error("Impact moved before contact");
-        if (n+1<casts) {
-            for (int i=0;i<12 && view.at("defense").at("enabled")[3]==false;++i) view=step(.125);
-            if (view.at("defense").at("enabled")[3]!=true) throw std::runtime_error("Stuck guardian gesture");
+        const auto until=wild::simtime::after(at,6.79);
+        const auto health=target(view).at("magicImpact").at("health");
+        auto locked=[&] {
+            const auto &a=target(view);
+            if (a.at("magicStunUntil")!=until || a.at("magicImpact").at("health")!=health ||
+                view.at("defense").at("beasts").front()[4]!=false ||
+                view.at("defense").at("enabled")[3]!=false || hp(view)!=castHp)
+                throw std::runtime_error("Guardian lost recovery ownership");
+            const auto rejected=replay.send(cast);
+            if (rejected.at("note")!="rejected" || target(rejected).at("magicImpact")!=a.at("magicImpact"))
+                throw std::runtime_error("Second hit before standing");
+        };
+        locked();
+        if (!n && !boundary && species=="hyena") {
+            const auto current=replay.save();
+            auto legacy=current;
+            legacy.at("raid").at("animals").front()["magicStunUntil"]=wild::simtime::after(at,.7);
+            const auto old=replay.start(legacy);
+            wild::motion::LiveHit read{};
+            wild::motion::CampaignAnimal animal{};
+            if (wild::motion::readCampaignAnimal(target(old),animal)!=wild::motion::AnimalRead::ready ||
+                !wild::motion::readLiveHit(target(old),animal.state.id,read) || read.knockdown ||
+                !old.at("impactOwners").at("rows").empty() || !old.at("palettes").empty() ||
+                replay.save().at("saveVersion")!=current.at("saveVersion"))
+                throw std::runtime_error("Old brief stun became a new fall");
+            view=replay.start(current);
+            locked();
         }
+        // The authority receives simulation time. Exercise 1x and 5x packets
+        // beyond the 1.74 s gesture, during the fall and during the rise.
+        const auto packet=n%2 ? .125 : .025;
+        auto reach=[&](double age) {
+            const auto end=wild::simtime::ticks(at)+240000+wild::simtime::ticks(age);
+            while (wild::simtime::ticks(view.at("elapsed"))<end)
+                view=step(wild::simtime::seconds(std::min(wild::simtime::ticks(packet),
+                                                          end-wild::simtime::ticks(view.at("elapsed")))));
+        };
+        reach(2.);
+        locked();
+        reach(4.5);
+        locked();
+        if (!n && !boundary) {
+            const auto save=replay.save();
+            view=replay.start(save);
+            locked();
+            if (view.at("elapsed")!=wild::simtime::after(at,4.74))
+                throw std::runtime_error("Reload restarted guardian recovery");
+        }
+        reach(6.549999);
+        locked();
+        view=step(.000001);
+        const auto &remaining=view.at("defense").at("beasts");
+        const bool available=n+1<casts;
+        if (view.at("elapsed")!=until || (available && remaining.empty()) ||
+            (!remaining.empty() && (target(view).contains("magicStunUntil") || remaining.front()[4]!=available)) ||
+            view.at("defense").at("enabled")[3]!=available)
+            throw std::runtime_error("Incorrect standing or final retreat boundary");
     }
     const auto retired=hp(view);
     for (int i=0;i<240 && view.at("raid")==true;++i) view=step(.125);
@@ -1041,6 +1108,7 @@ static void farmPowers(Json scene,const Json &order) {
         WorldEffect beam;
         auto ground=[](float,float){return 1.f;};
         if (reply.at("note")!="" ||
+            reply.at("hudFeedback").at("spell")!=kind ||
             !readGuardianSummon(reply.at("gesture"),reply.at("elapsed"),ground,true,actor,beam) ||
             actor.id!="summoned-guardian" || actor.clip!=clip || actor.time!=0 ||
             beam.kind!="cast-"+kind || !std::isfinite(beam.toY))
@@ -1049,6 +1117,7 @@ static void farmPowers(Json scene,const Json &order) {
     const auto activated=replay.send(growth);
     checkGesture(activated,"growth","Spell_Grow");
     const auto rejected=replay.send(multiply);
+    if (rejected.contains("hudFeedback")) throw std::runtime_error("Rejected spell notified");
     if (initial<=0 || rejected.at("note")!="rejected" || rejected.at("gesture")!=activated.at("gesture"))
         throw std::runtime_error("Growth or overlap");
     Json frame;
@@ -1565,7 +1634,44 @@ static void harvestGroup() {
         throw std::runtime_error("Duplicate harvest");
 }
 
+static void checkAnimalStrikeFacts() {
+    using wild::campaign::presentation::AnimalStrikes;
+    for (const auto &art:wild::strike::definitions) {
+        const auto id="attack-23";
+        const Json target={{"kind","wall"},{"id","wall-1"},{"x",0.},{"z",0.},{"status","intact"}};
+        const Json a={{"species",std::string(art.species)},{"x",4.},{"z",0.},{"heading",0.},
+                      {"attackId",id},{"targetId","wall-1"},{"status","attacking"},{"hitApplied",false},
+                      {"hitsRemaining",2},{"attackDuration",2.},{"attackRemaining",1.}};
+        Json game={{"elapsed",10.},{"raid",{{"animals",Json::array({a})}}},
+                   {"structures",Json::array({target})},{"plants",Json::array()},{"spells",Json::array()}};
+        auto sample=[&](AnimalStrikes &s,const Json &events=Json::array()){
+            Json d=Json::object();
+            s.publish(d,game,events);
+            return d.value("animalStrikes",Json::array());
+        };
+        AnimalStrikes s,restored;
+        const auto warning=sample(s);
+        if (warning.size()!=1 || warning[0][5]!=art.contact*.5 || warning!=sample(restored) ||
+            std::abs(warning[0][2].get<double>()-1.2)>1e-8)
+            throw std::runtime_error("Missing or repeated warning on restore");
+        game["raid"]=nullptr;
+        if (!sample(s,Json::array({Json{{"type","AnimalLogicalMiss"}}})).empty())
+            throw std::runtime_error("Phantom animal impact");
+        const Json shield={{"x",0.},{"z",0.},{"radius",1.95}};
+        const Json hit={{"type","AnimalLogicalHit"},{"species",std::string(art.species)},{"attackId",id},
+            {"presentation",{{"version",1},{"elapsed",10.},{"animal",a},{"target",target},{"shield",shield}}}};
+        const auto contact=sample(s,Json::array({hit,hit}));
+        if (contact.size()!=1 || contact[0][5]!=art.contact || contact[0][6]!=true ||
+            std::abs(contact[0][2].get<double>()-1.95)>1e-8 || sample(s)!=contact ||
+            sample(s,Json::array({hit}))!=contact || !sample(restored).empty())
+            throw std::runtime_error("Animal hit ownership or clock");
+        game["elapsed"]=15.;
+        if (!sample(s).empty() || !sample(s,Json::array({hit})).empty())
+            throw std::runtime_error("Expired animal hit");
+    }
+}
 int main(int argc,char **argv) try {
+    checkAnimalStrikeFacts();
     test::farmContacts();
     test::fieldEffects();
     if (argc==3 && std::string(argv[1])=="--farm-saves") {
@@ -1575,6 +1681,23 @@ int main(int argc,char **argv) try {
         return 0;
     }
     if (argc==2 && std::string(argv[1])=="--farm-contacts") return 0;
+    if (argc==2 && std::string(argv[1])=="--guardian") {
+        // Build the first hiring checkpoint without a V8 replay or user save.
+        FarmReplay setup;
+        setup.engine=std::make_unique<NativeSession>("engine",".");
+        const Json options{{"enabled",true},{"language","es"},{"seen",Json::array()}};
+        setup.send({{"action","start"},{"snapshot",worldSites[0][0]},{"tutorial",options}});
+        setup.send({{"action","tutorialDismiss"},{"messageId","basic.introduction"}});
+        setup.send({{"action","recommended"}});
+        const auto at=setup.send({{"action","tutorialGuide"},{"toolKind","plant"}})
+                           .at("guide").at("target").at("position");
+        if (setup.send({{"action","plant"},{"crop",0},{"x",at[0]},{"z",at[2]}}).at("hiring")!=true)
+            throw std::runtime_error("Missing guardian checkpoint");
+        const auto saved=setup.save();
+        setup.engine.reset();
+        guardianAttacks(saved);
+        return 0;
+    }
     if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {

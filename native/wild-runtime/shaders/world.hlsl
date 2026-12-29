@@ -10,6 +10,21 @@ struct DefenseOut{float4 p:SV_Position;float4 color:TEXCOORD0;float4 normalTime:
 DefenseOut defenseVS(DefenseIn i){
     DefenseOut o;
     o.p=mul(vp,float4(i.p,1));o.color=i.color;o.normalTime=i.normalTime;o.world=i.p;
+    if(i.normalTime.w < -1.5){
+        // Signed corners span a full reference diameter plus ten pixels
+        // of local glow on each side. Depth is the unmodified source depth.
+        float depth=max(.1,o.p.w);
+        float size=i.normalTime.w < -2.5 ? clamp(850*i.color.z/depth,6,160) : clamp(168/depth,5,16);
+        // Trade the imperceptible outer glow for a broader core, without
+        // increasing fragment coverage at any camera distance.
+        float extent=(i.normalTime.w < -2.5 ? size : clamp(95/depth,2,11))+20;
+        o.p.xy+=i.color.xy*i.normalTime.xy*extent*o.p.w;
+        o.normalTime.xy=i.color.xy*(extent/size);
+        // Variance of the authored five-tap blur with a three-pixel step.
+        float variance=size*size/40;
+        o.normalTime.z=variance/(variance+24.1);
+        return o;
+    }
     // D3D perspective Z = A - B / depth, B = near*far/(far-near).
     // Pull guide depth towards the viewer by 0.85 m, preserving screen XY.
     if(i.normalTime.w<0 && o.p.w>1) o.p.z-=(.1*450/449.9)*.85/(o.p.w-.85);
@@ -30,6 +45,17 @@ float4 defensePS(DefenseOut i):SV_Target {
     float2 hp=abs(uv-float2(rx*1.5,(rz+rx*.5)*1.7320508));
     float edge=abs(max(hp.y,hp.x*.8660254+hp.y*.5)-.8660254);
     float grid=(1-smoothstep(.018,max(fwidth(edge),.008)+.038,edge))*(1-smoothstep(.9,.995,n.y));
+    if(i.normalTime.w < -1.5){
+        // Local approximation of AwakeningGlow. Keep the existing alpha
+        // blend and leave unrelated turquoise surfaces untouched.
+        float r2=dot(i.normalTime.xy,i.normalTime.xy);
+        float core=exp(-28*r2), body=exp(-5*r2)*(1-smoothstep(.7,1,sqrt(r2)));
+        float k=i.normalTime.z;
+        float glow=1.5*k*exp(-5*k*r2);
+        float3 tint=i.normalTime.w < -2.5 ? float3(.02,1,.70) : float3(.18,.95,.75)+.75*core;
+        float3 rgb=(body*tint+glow*float3(.015,1,.68))/max(body+glow,.00001);
+        return float4(sqrt(saturate(rgb)),saturate(i.color.a*(body+glow)));
+    }
     float4 shaded=float4(i.color.rgb*(rim*.62+grid*.12+.74),clamp(i.color.a*(rim*.72+grid*.23+scan*.022+.032),0,.85));
     return plain?i.color:shaded;
 }
@@ -438,8 +464,16 @@ float4 actorPS(ActorOut i,bool front:SV_IsFrontFace):SV_Target{
   float glowTime=(age-(attack?.24:.48))/.14,glow=.13+.65*exp(-glowTime*glowTime);
   float reveal=1.12*(attack?smoothstep(.02,.14,age):smoothstep(.16,.56,age));
   float dissolve=smoothstep(1.5,2.2,age)*1.05;
-  if(actorPbr.w>6.5){tint=1;glow=.08;reveal=1.12;dissolve=0;}
+  bool ritual=actorPbr.w>7.5;
+  if(ritual){
+   tint=float3(.13843,1,.70110);
+   float pulse=(age-2.05)/.13;
+   glow=.12+.65*exp(-pulse*pulse);
+   reveal=1.12*smoothstep(.08,.48,age);
+   dissolve=1.05*smoothstep(2.35,2.8,age);
+  }else if(actorPbr.w>6.5){tint=1;glow=.08;reveal=1.12;dissolve=0;}
   float noise=frac(sin(dot(floor(i.world*55),float3(12.9898,78.233,37.719)))*43758.5453);
+  if(ritual)clip(smoothstep(0,.25,age)*(1-smoothstep(2.35,2.8,age))-noise);
   float boundary=h*.75+noise*.25;
   clip(boundary+.02-dissolve);
   float shade=smoothstep(-.15,.75,dot(n,sun)),rim=pow(saturate(1-abs(dot(n,view))),2);

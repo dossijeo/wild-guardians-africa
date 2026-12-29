@@ -124,7 +124,9 @@ inline void followPitch(float *frame, float inner, float outer) noexcept {
     }
 }
 inline size_t prepare(const ActorPackage &asset, ActorUpload &upload, std::vector<float> &scratch) {
-    if (asset.clips.size() != 5 || upload.matrices.slices.size() < 5 || !asset.pointing)
+    if ((asset.clips.size() != 5 &&
+         (asset.clips.size() != 6 || asset.clips.back().name != "Spell_Awakening")) ||
+        upload.matrices.slices.size() < asset.clips.size() || !asset.pointing)
         return 0;
     constexpr size_t stride = 37 * 16, size = 66 * stride;
     size_t slots[4]{}, count = 0;

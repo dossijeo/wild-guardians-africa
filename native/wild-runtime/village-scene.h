@@ -282,7 +282,7 @@ class VillageScene {
         const bool continuousActing = h.enabled && poseSpan(window, h.speed) > 0 && !h.hiring && !h.paused;
         const auto *spell = gesture.is_null() ? nullptr : gesture.at("kind").get_ptr<const std::string *>();
         const bool agricultural = !h.hiring && h.speed < 5 && !h.raid && spell &&
-                                  (*spell == "growth" || *spell == "multiply");
+                                  (*spell == "growth" || *spell == "multiply" || *spell == "awakening");
         const double started = agricultural ? gesture.at("at").get<double>() : -1;
         const double age = elapsed - started;
         const bool castLook = !h.paused && agricultural && started != lastGesture && started >= nextGlance && age >= 0 && age < .25;

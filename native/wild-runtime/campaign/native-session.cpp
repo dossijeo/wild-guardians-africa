@@ -1,5 +1,6 @@
 #include "native-session.h"
 #include "native-slot.h"
+#include "ritual-plan.h"
 #include "dawn.h"
 #include "repair.h"
 #include "manual-harvest.h"
@@ -8,6 +9,8 @@
 #include "shield.h"
 #include "../simulation-time.h"
 #include "presentation-events.h"
+#include "animal-strikes.h"
+#include "blessing-lights.h"
 #include "hud-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
@@ -77,6 +80,8 @@ struct NativeSession::State {
     bool music=false;
     std::optional<Tutorial> tutorial;
     Json hiringNarration,gesture;
+    presentation::AnimalStrikes animalStrikes;
+    presentation::BlessingLights blessingLights;
     std::optional<terrain::Expansion> expanded;
     Placement placement{map};
     workforce::Arrivals arrivals;
@@ -316,6 +321,7 @@ struct NativeSession::State {
         } else if (action=="bless") {
             if (!routes.bless(game,input.value("targetId",std::string{}),identity+"-"+std::to_string(sequence+1)))
                 note="rejected";
+            else gesture=ritual::begin(game,input,spatial_surface_anywhere);
         } else if (action=="shield") {
             if (!shield::cast(game,input,identity+"-"+std::to_string(sequence+1))) note="rejected";
         } else if (action=="attack") {
@@ -477,9 +483,12 @@ struct NativeSession::State {
         const Json empty;
         const auto &events=batch==game.end()?empty:*batch;
         presentation::updateGesture(gesture,events,game.at("elapsed"),spatial_surface_anywhere);
+        animalStrikes.publish(reply.at("defense"),game,events);
+        blessingLights.publish(reply.at("defense").at("effects"),events,game.at("elapsed"));
         reply["gesture"]=gesture;
         presentation::publish(reply,game,events,sequence+1,action=="start",
                               music && action!="tutorialGuide");
+        director.publish(reply);
         fieldEffects.project(reply,game,events,spatial_fluid_level_anywhere);
         if (!events.empty() && input.value("observeEvents",false)) reply["observedEvents"]=events;
         receivers.publish(reply,game,events,workforce::model::pressure::collapseSeconds);

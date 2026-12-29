@@ -23,24 +23,33 @@ class ActorMotion {
     std::string session_;
     double elapsed_ = 0;
     std::vector<uint8_t> staging_;
-    size_t split_ = 0;
+    std::array<unsigned, 6> lengths_{};
 
   public:
-    uint8_t *reserve(unsigned motionSize, unsigned supportSize) {
-        if (!motionSize || !supportSize || motionSize > 32u * 1024 * 1024 || supportSize > 8u * 1024 * 1024 ||
-            split_)
-            return nullptr;
-        split_ = motionSize;
-        staging_.resize(motionSize + supportSize);
+    uint8_t *reserve(unsigned motionSize, unsigned supportSize, unsigned collider = 0, unsigned recovery = 0,
+                     unsigned manifest = 0, unsigned clips = 0) {
+        const unsigned mib = 1u << 20;
+        const bool extra = collider || recovery || manifest || clips;
+        if (!motionSize || !supportSize || motionSize > 32 * mib || supportSize > 8 * mib || !staging_.empty() ||
+            (extra && (!collider || collider > 72 + 32 + 4096 * 36 || !recovery || recovery > 8 * mib ||
+                       !manifest || manifest > mib || !clips || clips > 8 * mib))) return nullptr;
+        lengths_ = {motionSize, supportSize, collider, recovery, manifest, clips};
+        staging_.resize(motionSize + supportSize + collider + recovery + manifest + clips);
         return staging_.data();
     }
     bool install(const char *species) {
-        if (!species || !split_)
+        if (!species || staging_.empty())
             return false;
-        auto split = std::exchange(split_, 0);
         std::vector<uint8_t> bytes;
         bytes.swap(staging_);
-        if (!bank_.install(species, bytes.data(), split, bytes.data() + split, bytes.size() - split))
+        std::array<motion::ImpactAssets::Bytes, 4> extras{};
+        size_t cursor = lengths_[0] + lengths_[1];
+        for (size_t i = 0; i < extras.size(); ++i) {
+            extras[i] = {bytes.data() + cursor, lengths_[i + 2]};
+            cursor += lengths_[i + 2];
+        }
+        if (!bank_.install(species, bytes.data(), lengths_[0], bytes.data() + lengths_[0], lengths_[1],
+                           lengths_[2] ? &extras : nullptr))
             return false;
         if (!draw_) {
             draw_ = std::make_unique<motion::AnimalDraw>();

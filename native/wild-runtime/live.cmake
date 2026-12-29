@@ -85,7 +85,8 @@ wild_scene_resources(defense convert-defense
     wall_hit_thorns.opus wall_hit_wood.opus wall_hit_stone.opus wall_hit_adobe.opus
     wall_hit_reinforced_adobe.opus wall_collapse_full.opus npc_hit.opus npc_fall.opus beast_hit_character.opus game_farmer_hurt.opus
     ui_buy.opus farm_crop_to_crate.opus eco_crop_sold.opus farm_crate_move.opus farm_watering_can.opus farm_water_soil.opus farm_sow.opus farm_seeds_drop.opus
-    farm_harvest_pick.opus farm_plant_pull.opus eco_item_pickup.opus)
+    farm_harvest_pick.opus farm_plant_pull.opus eco_item_pickup.opus
+    eco_gain.opus spirit_touch.opus farm_sack_handle.opus wall_debris_small.opus)
 add_custom_target(wild-bcdec-license
   COMMAND ${CMAKE_COMMAND} -E make_directory "${WILD_RUNTIME_DIR}/licenses"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bcdec/LICENSE.txt"

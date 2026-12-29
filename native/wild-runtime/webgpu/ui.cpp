@@ -307,7 +307,7 @@ struct Screen {
         effectMesh.publish(wild::render::composeEffects(guideEffects, actors.effects(), aim, travel,
             flight, drawnCamera, width, height, [this](float x, float z) { return heightAt(x, z); }));
         if (effectMesh.prepare(wild::TerrainSurface{tiles}, actors.markers(), actors.guardian(),
-                               actors.guardianAsset(), drawnCamera) && !defense.update(effectMesh.vertices())) {
+                               actors.guardianAsset(), drawnCamera,width,height) && !defense.update(effectMesh.vertices())) {
             effectMesh.invalidate();
             return nullptr;
         }
@@ -827,8 +827,9 @@ EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     return 1;
 }
 EMSCRIPTEN_KEEPALIVE const char *wildActorName(unsigned id) { return wild::webgpu::ActorScene::name(id); }
-EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveMotion(unsigned a, unsigned b) {
-    return screen ? screen->actors.reserveMotion(a, b) : nullptr;
+EMSCRIPTEN_KEEPALIVE uint8_t *wildReserveMotion(unsigned motion, unsigned support, unsigned collider,
+                                               unsigned recovery, unsigned manifest, unsigned clips) {
+    return screen ? screen->actors.reserveMotion(motion, support, collider, recovery, manifest, clips) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE int wildInstallMotion(unsigned id) { return screen && screen->actors.installMotion(id); }
 EMSCRIPTEN_KEEPALIVE int wildMissingActor() { return screen ? screen->actors.missing() : -1; }
@@ -1014,18 +1015,20 @@ EMSCRIPTEN_KEEPALIVE int wildGuideSpeaking() { return screen && screen->actors.g
 EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.guiding(); }
 EMSCRIPTEN_KEEPALIVE int wildFeedback(unsigned size) {
     if (!screen || size > screen->staging.size()) return 0;
-    if (!size) { screen->feedbackHud = {}; return 1; }
+    if (!size) { screen->feedbackHud = {}; screen->actors.spellOverlay() = {}; return 1; }
     try {
         const auto facts = nlohmann::json::parse(screen->staging.begin(), screen->staging.begin()+size);
         if (!facts.is_object()) return 0;
-        screen->feedbackHud.accept(facts);
+        screen->feedbackHud.accept(facts,screen->actors.spellOverlay());
         return 1;
     } catch (const nlohmann::json::exception &) {
         return 0;
     }
 }
 EMSCRIPTEN_KEEPALIVE int wildFeedbackMoving() {
-    return screen && screen->terrainReady && screen->feedbackHud.animating();
+    // The powers menu suspends campaign ticks but not the real-time crossfade.
+    return screen && screen->terrainReady &&
+           (screen->feedbackHud.animating() || screen->actors.spellOverlay().animating());
 }
 EMSCRIPTEN_KEEPALIVE int wildRaidMoving() {
     return screen && screen->player && screen->terrainReady && screen->raidFrame.moving();
@@ -1167,8 +1170,10 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         return screen->submit(width, height, nullptr, 0, &scene, world);
     auto &ui = screen->ui;
     ui.begin();
-    screen->feedbackHud.draw(ui,screen->drawnCamera,sw,sh,english != 0);
     auto &actions = screen->actors.actions;
+    screen->feedbackHud.drawSpells(ui, screen->actors.spellOverlay(), sw, sh,
+        !screen->player || (modal && !actions.choosingSpell()) || layout.reading || screen->paused);
+    screen->feedbackHud.draw(ui,screen->drawnCamera,sw,sh,english != 0);
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {
         drawHudHeader(ui, sw, sh, day, time, money, english != 0, actions.dayClock());

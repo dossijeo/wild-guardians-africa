@@ -267,13 +267,17 @@ static void sessionKeyboard() {
     check(c.sessionKey(1)==-2 && c.testLiveFocus()==10, "tab focuses first");
     check(c.sessionKey(3)==10, "enter dispatches focused menu");
     c.sessionInput(g,10,0,0,[](float&,float&){return false;});
-    check(c.bloqueaReloj(), "menu modal opens");
+    check(c.bloqueaReloj() && !c.choosingSpell(), "menu modal opens");
     check(c.sessionKey(1)==-2 && c.testLiveFocus()>0, "tab focuses visible modal item");
     const int focused=c.testLiveFocus(); check(c.sessionKey(3)==focused, "enter dispatches modal focus");
     check(c.sessionKey(2)==-2 && c.testLiveFocus()!=focused, "reverse cycles modal");
     c.sessionInput(g,0,0,0,[](float&,float&){return false;});
     check(!c.bloqueaReloj(), "modal closes");
     check(c.sessionKey(3)==-2, "stale focus cannot dispatch");
+    c.sessionInput(g,21,0,0,[](float&,float&){return false;});
+    check(c.bloqueaReloj() && c.choosingSpell(), "power picker keeps the overlay during simulation pause");
+    c.sessionInput(g,0,0,0,[](float&,float&){return false;});
+    check(!c.choosingSpell(), "power picker closes");
     c.sessionInput(g,13,0,0,[](float&,float&){return false;});
     check(c.sessionKey(3)==6, "enter selects screen center while targeting");
     c.sessionInput(g,19,0,0,[](float&,float&){return false;});
@@ -1182,6 +1186,21 @@ int main() {
             float heightAt(float,float) const {return 2.f;}
         } host;
         wild::webgpu::ActionHud hud;
+        {
+            wild::webgpu::ActionHud fieldHud;
+            auto fieldDefense=defense;
+            fieldDefense["fieldGestures"]=true;
+            Rows fieldState={{"hud",{{"center",true},{"energy",75},{"defense",fieldDefense}}}};
+            for (bool reduced : {false,true,false}) {
+                if (reduced) fieldState["reducedMotion"]=true;
+                else fieldState.erase("reducedMotion");
+                check(fieldHud.apply(fieldState,[](float,float){return 2.f;}),"web field update");
+                ui.begin();
+                check(fieldHud.draw(ui,390,844,20,0,500,false,true,false,1,host.orbitCamera),"web field draw");
+                fieldHud.observe(.04f);
+                check(fieldHud.testFieldReduced()==reduced,"web field motion preference follows publication");
+            }
+        }
         auto d=defense;
         d["waveIndex"]=2;
         d["beasts"]={{"a",0,7.8489,1.1,true},{"b",0,-7.8489,1.1,true},
@@ -1483,7 +1502,12 @@ int main() {
             e.tfinger.fingerID=id;
             field.event(e);
         };
+        check(!display.begin(0,0) && !display.observation(),"miss claimed a microevent");
         touch(SDL_EVENT_FINGER_DOWN,10);
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->value("contact","")=="micro:5" && !sample->contains("completed"),
+              "first deliberate microevent contact missing");
         touch(SDL_EVENT_FINGER_UP,11);
         check(display.held(),"other pointer cannot release field");
         touch(SDL_EVENT_FINGER_CANCELED,10);
@@ -1495,10 +1519,31 @@ int main() {
         }
         touch(SDL_EVENT_FINGER_UP,12);
         sample=display.observation();
-        check(sample && sample->value("completed","")=="micro:5" && !display.held(),
+        check(sample && sample->value("completed","")=="micro:5" && !sample->contains("contact") && !display.held(),
             "hold submits only the observed ticket");
         field.observeField(.1f,false);
         check(!display.observation() && field.sessionHit(640,360)!=180,"no reissue on retained frame");
+        message["microevent"]["id"]="micro:star";
+        message["microevent"]["type"]="star";
+        display.read(message);
+        field.observeField(.05f,false);
+        touch(SDL_EVENT_FINGER_DOWN,14);
+        touch(SDL_EVENT_FINGER_UP,14);
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->value("completed","")=="micro:star","missing star observation");
+        auto acknowledged=message;
+        acknowledged.erase("microevent");
+        display.read(acknowledged);
+        field.observeField(.05f,false);
+        ui.begin();
+        display.draw(ui);
+        check(ui.vertices.size()==24 && !display.held() && !display.observation() &&
+              field.sessionHit(640,360)!=180,"visual fade retained a hit, lost a mark or repeated completion");
+        for (int i=0;i<6;++i) field.observeField(.1f,false);
+        ui.begin();
+        display.draw(ui);
+        check(ui.vertices.empty() && !display.observation(),"stale microevent fade");
         message["microevent"]["id"]="micro:6";
         message["microevent"]["type"]="seeds";
         display.read(message);
@@ -1510,7 +1555,7 @@ int main() {
         touch(SDL_EVENT_FINGER_DOWN,13);
         field.observeField(.05f,true);
         sample=display.observation();
-        check(!display.held() && sample && sample->at("blocked")==true && sample->at("visible").empty(),
+        check(!display.held() && sample && sample->at("blocked")==true && !sample->contains("contact") && sample->at("visible").empty(),
               "covering a target cancels capture");
         touch(SDL_EVENT_FINGER_UP,13);
         field.live.speed=5;

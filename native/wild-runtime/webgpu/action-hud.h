@@ -38,6 +38,7 @@ class ActionHud {
             view.workers = h.value("workers", 0);
             view.plants = h.value("plants", 0);
             readHudDefense(live, h.at("defense"), height);
+            controls.setReducedMotion(state.value("reducedMotion", false));
             available = true;
             return true;
         } catch (...) {
@@ -69,6 +70,10 @@ class ActionHud {
         return drawn && (controls.targeting() || controls.showingProposal()) ? &controls : nullptr;
     }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
+    bool choosingSpell() const { return drawn && controls.choosingSpell(); }
+#ifdef WILD_HUD_TEST
+    bool testFieldReduced() const { return controls.live.field.testReducedMotion(); }
+#endif
     const char *observe(float dt) {
         if (!drawn) return nullptr;
         controls.observeField(dt,false);

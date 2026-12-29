@@ -59,6 +59,17 @@ int main() {
         d.open(1);
         d.pump();
         ok(d.stats().queued == 0, "session leak");
+        d.suspend(true);
+        ok(!d.play("farm_seeds_drop"), "paused field contact");
+        d.suspend(false);
+        ok(d.play("farm_seeds_drop") && d.play("eco_gain"), "admit microevent contact and credit");
+        d.open(.7f);
+        for (int i = 0; i < 200 && d.stats().played < 2; ++i) {
+            d.pump();
+            SDL_Delay(2);
+        }
+        ok(d.stats().recent == std::vector<std::string>({"farm_seeds_drop", "eco_gain"}), "field order");
+        d.open(.5f);
         d.close();
         Gate delayed;
         DefenseSound late([&](const auto &, SDL_AudioSpec &spec, std::vector<Uint8> &bytes) {

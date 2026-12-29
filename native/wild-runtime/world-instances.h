@@ -54,7 +54,7 @@ class CropPulses {
   public:
     explicit CropPulses(const std::vector<WorldEffect> &effects) {
         for (const auto &e : effects)
-            if ((e.kind == "growth" || e.kind == "multiply") && e.age >= 0 && e.age < 1.75f &&
+            if (!e.reducedMotion && (e.kind == "growth" || e.kind == "multiply") && e.age >= 0 && e.age < 1.75f &&
                 e.radius > 0 && e.age < e.duration) {
                 if (count < 4) pulses[count++] = &e;
                 else {

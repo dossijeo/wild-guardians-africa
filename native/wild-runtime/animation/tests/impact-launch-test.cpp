@@ -135,10 +135,13 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     auto irregular = std::make_unique<motion::ImpactSequence>(asset, colliders, recovery, recoverySupport);
     auto brace = std::make_unique<motion::BracePose>(asset, playerLinks);
     auto generic = std::make_unique<motion::GenericRise>(asset, playerLinks, recoverySupport);
+    std::vector<motion::JointMatrix> standing(asset.rig.jointCount());
     const auto before = allocation_test::calls;
     require(!cycle->start(0, pose, hit, 0.), "zero actor accepted");
     require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "cycle start");
     require(cycle->ticks() == 0 && !cycle->complete() && cycle->actorPalette().data, "initial palette");
+    const auto poseBytes = standing.size() * sizeof(motion::JointMatrix);
+    std::memcpy(standing.data(), cycle->actorPalette().data, poseBytes);
     require(cycle->advance(nanoseconds(0), 150, terrain, flat, nullptr) && cycle->ticks() == 0,
             "pause advanced time");
     require(cycle->advance(seconds(1), 0, terrain, flat, nullptr) && cycle->ticks() == 0 &&
@@ -147,6 +150,8 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(cycle->advance(nanoseconds(0), 60, terrain, flat, nullptr) && cycle->ticks() == 60 &&
                 cycle->pending() == 0,
             "debt not consumed");
+    require(cycle->actorPalette().data && std::memcmp(standing.data(), cycle->actorPalette().data, poseBytes),
+            "impact kept the standing pose");
     require(cycle->advance(milliseconds(1500), 90, terrain, flat, nullptr) && cycle->ticks() == 150 &&
                 !cycle->complete() && cycle->actorPalette().data,
             "missing age-zero recovery pose");
@@ -163,6 +168,18 @@ static void checkCycle(const fs::path &directory, const animation::MotionAsset &
     require(a.id == b.id && a.origin == b.origin && a.count == b.count && a.data && b.data &&
                 std::memcmp(a.data, b.data, a.count * sizeof(motion::JointMatrix)) == 0,
             "cadence changed final palette");
+    // At 5x a 25 ms frame advances by 125 ms. Loading in the middle of
+    // the authored rise must reconstruct this same palette in one call.
+    require(cycle->start(71, pose, hit, 0.) && cadence->start(71, pose, hit, 0.), "restore cycle start");
+    for (int i = 0; i < 36; ++i)
+        require(cycle->advance(milliseconds(125), 8, terrain, flat, nullptr), "5x cycle failed");
+    require(cadence->advance(milliseconds(4500), 270, terrain, flat, nullptr), "restore cycle failed");
+    const auto continuous = cycle->actorPalette(), restored = cadence->actorPalette();
+    require(cycle->ticks() == 270 && cadence->ticks() == 270 && !cycle->complete() && !cadence->complete() &&
+                continuous.origin == restored.origin && continuous.data && restored.data &&
+                continuous.count == standing.size() && restored.count == standing.size() &&
+                std::memcmp(continuous.data, restored.data, poseBytes) == 0,
+            "restored recovery differs from 5x playback");
     cycle->reset();
     require(!cycle->actorPalette().data && !cycle->complete() && cycle->ticks() == 0 && cycle->pending() == 0,
             "reset retained state");

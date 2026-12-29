@@ -48,19 +48,35 @@ export function actorStream(
       throw Error('Motion file size ' + name);
     return data;
   }
+  let rise;
   async function loadMotion(id, name) {
     if (!species.has(name) || installed.has(name)) return;
     const motion = await motionFile(name, '.wgm2', 32 * 1024 * 1024);
     if (closed) return;
     const support = await motionFile(name, '.wgs1', 8 * 1024 * 1024);
     if (closed) return;
-    const ptr = module._wildReserveMotion(motion.byteLength, support.byteLength);
+    const [collider, recovery] = await Promise.all([
+      motionFile(name, '.wgc1', 72 + 32 + 4096 * 36),
+      motionFile(name, '.recovery.wgs1', 8 * 1024 * 1024)
+    ]);
+    if (closed) return;
+    if (!rise) {
+      rise = await Promise.all([motionFile('recovery', '.json', 1024 * 1024),
+                                motionFile('recovery', '.bin', 8 * 1024 * 1024)]);
+      if (closed) return;
+      motionBytes += rise[0].byteLength + rise[1].byteLength;
+    }
+    const parts = [motion, support, collider, recovery, ...rise];
+    const ptr = module._wildReserveMotion(...parts.map(p => p.byteLength));
     if (!ptr) throw Error('Motion allocation ' + name);
-    module.HEAPU8.set(motion, ptr);
-    module.HEAPU8.set(support, ptr + motion.byteLength);
+    let offset = ptr;
+    for (const part of parts) {
+      module.HEAPU8.set(part, offset);
+      offset += part.byteLength;
+    }
     if (!module._wildInstallMotion(id)) throw Error('Cannot install motion ' + name);
     installed.add(name);
-    motionBytes += motion.byteLength + support.byteLength;
+    motionBytes += motion.byteLength + support.byteLength + collider.byteLength + recovery.byteLength;
   }
   function submit() {
     if (!latest) return;

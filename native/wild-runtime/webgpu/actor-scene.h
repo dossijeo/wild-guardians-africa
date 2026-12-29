@@ -207,6 +207,7 @@ class ActorScene {
         return pass.drawRange(encoder, draws_, worldCount_, draws_.size(), guidePasses_);
     }
     const std::vector<WorldEffect> &effects() const { return view_.effects; }
+    wild::render::SpellOverlay &spellOverlay() { return view_.spellOverlay; }
     bool initialized = false;
     static const char *name(unsigned id) { return id < capacity ? actorNames[id] : nullptr; }
     bool summoned() const {
@@ -226,7 +227,10 @@ class ActorScene {
         pendingFace_.clear();
         return true;
     }
-    uint8_t *reserveMotion(unsigned a, unsigned b) { return motion_.reserve(a, b); }
+    uint8_t *reserveMotion(unsigned motion, unsigned support, unsigned collider, unsigned recovery,
+                           unsigned manifest, unsigned clips) {
+        return motion_.reserve(motion, support, collider, recovery, manifest, clips);
+    }
     bool installMotion(unsigned id) { return name(id) && isAnimal(id) && motion_.install(name(id)); }
     uint8_t *reserveBinary(unsigned n) {
         if (!n || n > 4u * 1024u * 1024u)
@@ -315,6 +319,7 @@ class ActorScene {
     }
     template <class Surface>
     bool prepare(wild::WorldScene &scene, const Surface &surface, const std::vector<WorldItem> &items, bool showGuide, float seconds, std::uint64_t now) {
+        if (castSource_.faceRitual(view_.actors,scene.eyeNight[0],scene.eyeNight[2])) projectionDirty_=true;
         if (dirty_ || projectionDirty_) {
             if (!buildDraws(surface, items))
                 return false;

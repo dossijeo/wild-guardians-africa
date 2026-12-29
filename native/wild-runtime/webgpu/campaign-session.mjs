@@ -1,3 +1,4 @@
+import {chapterSession} from './chapter-session.mjs';
 import {campaignChannel} from './campaign-channel.mjs';
 import {campaignPlayback} from './campaign-playback.mjs';
 import {tutorialInput} from './tutorial-input.mjs';
@@ -11,6 +12,8 @@ export function campaignSession({
   snapshot,
   generateVillage = false,
   english = false,
+  chapter,
+  sound = false,
   store,
   slotId,
   tutorial,
@@ -34,6 +37,7 @@ export function campaignSession({
   function close() {
     if (closed) return;
     closed = true;
+    chapters?.close();
     channel.terminate();
     controls?.close();
     playback?.close();
@@ -74,7 +78,7 @@ export function campaignSession({
   function publish(state) {
     if (closed) return;
     try {
-      controls.publish(state);
+      controls?.publish(state);
       latest = state;
       if (state.save) {
         latest = {...state};
@@ -84,6 +88,7 @@ export function campaignSession({
       hud.publish(latest, width, height, english, publishedBinary);
       onState?.(state, command, binary);
       command = binary = undefined;
+      chapters?.observe(state);
     } catch (error) {
       fail(error);
     }
@@ -130,6 +135,29 @@ export function campaignSession({
       onSaved?.(row);
     }
   }
+  function attachInput() {
+    controls = tutorialInput(canvas, hud, guide, playback, {
+      save: save || store ? saveCopy : undefined,
+      back() {
+        close();
+        back();
+      }
+    });
+  }
+  const chapters = chapter && chapterSession({
+    play: chapter, send, fail, english, sound,
+    hold() {
+      controls.close();
+      controls = undefined;
+    },
+    release(state) {
+      if (closed) return;
+      attachInput();
+      playback.update(state);
+      publish(state);
+      if (!closed && controls) canvas.focus?.({preventScroll:true});
+    }
+  });
   async function start() {
     if (restoring) {
       snapshot = await store.load(slotId);
@@ -188,13 +216,7 @@ export function campaignSession({
     }
     hud.startActors();
     playback = campaignPlayback(module, send, publish, fail, hud.player, hud.pauseField);
-    controls = tutorialInput(canvas, hud, guide, playback, {
-      save: save || store ? saveCopy : undefined,
-      back() {
-        close();
-        back();
-      }
-    });
+    attachInput();
     playback.update(first);
     publish(first);
     checkOpen();

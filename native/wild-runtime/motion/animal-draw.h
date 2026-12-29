@@ -12,6 +12,9 @@
 #include "arrival-stop.h"
 #include "live-animal.h"
 #include "live-hit.h"
+#if defined(WILD_CAMPAIGN_FRAMES) && (defined(WILD_CPP_HOST) || defined(__EMSCRIPTEN__))
+#include "guardian-fall.h"
+#endif
 #include "palette-batch.h"
 #include "sample-rows.h"
 #include "../world-frame.h"
@@ -32,7 +35,10 @@ class AnimalDraw {
         WorldActor::Stance stance=WorldActor::Stance::none;
         double since=0, stillSince=-1;
         ArrivalStop stop{};
-        void retire() noexcept { id = 0; stance=WorldActor::Stance::none; stillSince=-1; stop={}; }
+#if defined(WILD_CAMPAIGN_FRAMES) && (defined(WILD_CPP_HOST) || defined(__EMSCRIPTEN__))
+        std::unique_ptr<GuardianFall> fall;
+#endif
+        void retire() noexcept { *this = Slot{}; }
     };
     PaletteBatch batch_{maxActors, maxActors * maxJoints, 0};
     SampleRows rows_{};
@@ -52,6 +58,24 @@ class AnimalDraw {
     void resetFrame() noexcept {
         rows_.clear();
         batch_.reset();
+    }
+    // The logical footprint can still be interpolating. Anchor the batch
+    // to the presented row while preserving each physical world joint.
+    bool appendAnchored(std::size_t index, const WorldActor &actor, ActorPalette pose,
+                        std::array<JointMatrix,maxJoints> &copy) noexcept {
+        if (pose.id != actor.sampleId || !pose.data || !pose.count || pose.count > maxJoints)
+            return false;
+        if (pose.origin[0] != actor.x || pose.origin[2] != actor.z) {
+            for (std::size_t j = 0; j < pose.count; ++j) {
+                copy[j] = pose.data[j];
+                copy[j].v[12] += float(pose.origin[0] - actor.x);
+                copy[j].v[14] += float(pose.origin[2] - actor.z);
+            }
+            pose.origin[0] = actor.x;
+            pose.origin[2] = actor.z;
+            pose.data = copy.data();
+        }
+        return batch_.appendPalette(pose.id, pose.origin, pose.data, pose.count) && rows_.add(index, batch_);
     }
 
   public:
@@ -209,6 +233,26 @@ class AnimalDraw {
                     hit = &h;
                     break;
                 }
+            std::array<JointMatrix,maxJoints> copy;
+#if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
+            if (hit) exits.onHit(actor.sampleId, hit->hit.at);
+#endif
+#if defined(WILD_CAMPAIGN_FRAMES) && (defined(WILD_CPP_HOST) || defined(__EMSCRIPTEN__))
+            if (hit && hit->knockdown && elapsed >= hit->hit.at) {
+                if (!slot->fall || slot->fall->key != hit->key) {
+                    if (auto assets = bank.impact(actor.model))
+                        slot->fall = std::make_unique<GuardianFall>(std::move(assets), *hit, *sampler,
+                                                                   actor.yaw, surface, &context, frame);
+                }
+                if (slot->fall) {
+                    const auto pose = slot->fall->sample(elapsed - hit->hit.at, surface, &context);
+                    if (pose.data) {
+                        if (!appendAnchored(i, actor, pose, copy)) return fail();
+                        continue;
+                    }
+                }
+            } else slot->fall.reset();
+#endif
             if (!sampler->sampleAction(actor.sampleId, actionName(actor.clip), actor.time, actor.x, actor.z,
                                        actor.yaw, surface, &context, &histories_[slot - slots_.data()],
                                        hit ? &hit->hit : nullptr, elapsed, hit ? hit->radius : .7,
@@ -224,29 +268,9 @@ class AnimalDraw {
             for (double v : row.origin)
                 if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
                     return fail();
-            std::array<JointMatrix,maxJoints> copy;
 #if defined(WILD_RAID_VIEW_TEST) || defined(WILD_CAMPAIGN_FRAMES)
-            if (hit)
-                exits.onHit(actor.sampleId, hit->hit.at);
             if (const auto mixed = exits.sample(actor.sampleId, sampler->launchPose(), elapsed); mixed.data) {
-                if (mixed.count != row.count)
-                    return fail();
-                // The logical footprint can already be moving. Anchor the
-                // batch to that row while preserving each blended world joint.
-                auto origin = mixed.origin;
-                auto data = mixed.data;
-                if (origin[0] != row.origin[0] || origin[2] != row.origin[2]) {
-                    for (std::size_t j = 0; j < mixed.count; ++j) {
-                        copy[j] = data[j];
-                        copy[j].v[12] += float(origin[0] - row.origin[0]);
-                        copy[j].v[14] += float(origin[2] - row.origin[2]);
-                    }
-                    origin[0] = row.origin[0];
-                    origin[2] = row.origin[2];
-                    data = copy.data();
-                }
-                if (!batch_.appendPalette(mixed.id, origin, data, mixed.count) ||
-                    !rows_.add(i, batch_))
+                if (mixed.count != row.count || !appendAnchored(i, actor, mixed, copy))
                     return fail();
                 continue;
             }

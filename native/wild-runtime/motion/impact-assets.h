@@ -7,6 +7,7 @@
 namespace wild::motion {
 // Immutable species resources can be shared by independent actor workspaces.
 struct ImpactAssets {
+    struct Bytes { const std::uint8_t *data; std::size_t size; };
     const std::shared_ptr<const AnimalMotion> motion;
     const physics::ColliderAsset colliders;
     const animation::RecoveryClip clip;
@@ -32,6 +33,16 @@ struct ImpactAssets {
     }
 
   public:
+    ImpactAssets(std::shared_ptr<const AnimalMotion> source, Bytes collider, Bytes support, Bytes manifest,
+                 Bytes clips)
+        : motion(std::move(source)), colliders(physics::readColliders(collider.data, collider.size)),
+          clip(animation::readRecovery(std::string(reinterpret_cast<const char *>(manifest.data), manifest.size),
+                                       clips.data, clips.size, checked(motion).asset.species, checked(motion).asset.boneNames)),
+          recovery(AnimalMotion::supportFromMemory(support.data, support.size)) {
+        const auto &name = motion->asset.species;
+        if (colliders.species != name || clip.species != name || recovery.species != name)
+            throw std::invalid_argument("Impact asset species mismatch");
+    }
     ImpactAssets(const std::filesystem::path &packs, std::shared_ptr<const AnimalMotion> source)
         : motion(std::move(source)), colliders(loadCollider(packs, checked(motion).asset.species)),
           clip(loadClip(packs, checked(motion).asset)),

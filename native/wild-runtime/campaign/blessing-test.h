@@ -8,6 +8,34 @@
 #include <utility>
 
 namespace wild::campaign::test {
+inline void blessingLightClock() {
+    using J=nlohmann::json;
+    presentation::BlessingLights lights;
+    auto publish=[](presentation::BlessingLights &owner,double now,bool live,const char *event=nullptr){
+        J rows=J::array(),events=J::array();
+        if (live) rows.push_back(J::array({"blessing",2,3,.75,std::fmod(now,10.),10,"plant-42",1.3,1.}));
+        if (event) events.push_back({{"type",event},{"targetId","plant-42"},{"presentation",{{"elapsed",now}}}});
+        owner.publish(rows,events,now);
+        return rows;
+    };
+    const auto pending=publish(lights,8.,true,"BlessingApplied");
+    if (pending.at(0).at(8)!=0 || pending!=publish(lights,8.,true) ||
+        publish(lights,10.049999,true).at(0).at(8)!=0 ||
+        publish(lights,10.05,true).at(0).at(8)!=1)
+        throw std::runtime_error("Awakening light clock or pause");
+    const auto lost=publish(lights,11.,false,"BlessingDestroyed");
+    if (lost.size()!=1 || lost.at(0).at(8)!=1 || lost!=publish(lights,11.,false) ||
+        std::abs(publish(lights,11.325,false).at(0).at(8).get<double>()-.5)>1e-8 ||
+        !publish(lights,11.65,false).empty())
+        throw std::runtime_error("Blessing fade");
+    publish(lights,12.,true,"BlessingApplied");
+    if (!publish(lights,13.,false,"BlessingRemoved").empty())
+        throw std::runtime_error("Hidden blessing flashed on loss");
+    presentation::BlessingLights restored;
+    if (publish(restored,12.,true).at(0).at(8)!=1 ||
+        publish(restored,12.,false,"BlessingRemoved").size()!=1)
+        throw std::runtime_error("Restored blessing hidden or replayed");
+}
 inline void blessingLoss() {
     using Json=nlohmann::json;
     for (bool plant:{true,false}) for (bool removed:{true,false}) {
@@ -66,10 +94,17 @@ template<class Replay> auto chargeAtDawn(nlohmann::json before) {
     const auto spent=replay.send(cast);
     if (spent.at("note")!="" || spent.at("energy")!=0 || cues(spent)!=1)
         throw std::runtime_error("Awakening feedback");
+    const auto &ritual=spent.at("gesture");
+    if (ritual.at("kind")!="awakening" || ritual.at("targetId")!=cast.at("targetId") ||
+        ritual.at("at")!=spent.at("elapsed") || ritual.at("contact").at("x")!=options.at(0).at(1) ||
+        ritual.at("contact").at("z")!=options.at(0).at(2))
+        throw std::runtime_error("Awakening did not follow the confirmed plant");
     const auto saved=replay.save();
     const auto restored=replay.start(saved);
     const auto repeated=replay.send(cast);
     const auto final=replay.save();
+    if (saved.contains("activeGesture") || !restored.at("gesture").is_null() ||
+        !repeated.at("gesture").is_null()) throw std::runtime_error("Replayed ritual");
     if (restored.at("energy")!=0 || restored.at("defense").at("canBless")!=false ||
         cues(restored) || cues(repeated) || repeated.at("note")!="rejected" ||
         final.at("commandIds").size()!=ready.at("commandIds").size()+1 ||
@@ -240,6 +275,10 @@ template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann:
         const auto power=pass?"multiply":"growth";
         if (replay.send({{"action",power},{"targetId",id}}).at("note")!="") throw std::runtime_error("No boost");
         const Json activated=replay.send(cast);
+        blessingLightClock();
+        const auto &light=activated.at("defense").at("effects").front();
+        if (light.size()!=9 || light.at(6)!=id || light.at(7)<.2 || light.at(8)!=0)
+            throw std::runtime_error("Light before awakening pulse");
         if (activated.at("defense").contains("blessingTerms")) throw std::runtime_error("Spent preview retained");
         if (activated.at("note")!="" || activated.at("defense").at("canBless")!=false ||
             activated.at("defense").at("effects").front().at(0)!="blessing")

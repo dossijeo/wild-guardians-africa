@@ -1,5 +1,6 @@
 #pragma once
 #include "hud-header.h"
+#include "spell-overlay.h"
 #include "world-camera.h"
 #include <json.hpp>
 #include <array>
@@ -70,6 +71,22 @@ class HudFeedback {
   public:
     static double clockMs() {
         return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+    void accept(const nlohmann::json &facts, render::SpellOverlay &spells, double now=clockMs()) {
+        if (facts.contains("spell"))
+            spells.confirm(facts.at("spell").get_ref<const std::string &>(), now/1000.);
+        accept(facts,now);
+    }
+    // Only one full-screen effect. Danger, dawn and results outrank magic,
+    // which in turn replaces the nightfall border. Keep other HUD cues.
+    template<class UI>
+    void drawSpells(UI &ui,render::SpellOverlay &spells,int w,int h,bool blocked) {
+        if (priority(active)>priority(Layer::nightfall)) {
+            spells.interrupt();
+            return;
+        }
+        spells.draw(ui,w,h,blocked,time/1000.);
+        if (spells.animating()) active=Layer::none;
     }
     void accept(const nlohmann::json &facts, double now=clockMs()) {
         if (facts.contains("nightfall")) request(Layer::nightfall,now);

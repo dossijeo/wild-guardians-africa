@@ -24,6 +24,12 @@ int main() {
     check(readLiveHit(row, 42, hit) && hit.id == 42 && hit.key == 5 && hit.hit.at == 5.24 &&
               hit.radius == .7 && hit.hit.point[2] == 3 && hit.hit.direction[1] == -1,
           "valid impact");
+    check(!hit.knockdown, "old hit without deadline");
+    row["magicStunUntil"] = 5.75;
+    check(readLiveHit(row, 42, hit) && !hit.knockdown, "old short stun");
+    row["magicStunUntil"] = 11.79;
+    check(readLiveHit(row, 42, hit) && hit.knockdown, "full fall and rise");
+    row.erase("magicStunUntil");
     row["magicImpact"].erase("impactAt");
     check(readLiveHit(row, 42, hit) && hit.hit.at == 5 && hit.key == 5, "fallback time");
     auto bad = [&](const json &input, std::uint64_t id, const char *name) {
