@@ -119,8 +119,8 @@ struct CameraFocus {
             const float tanY=std::tan(worldHalfFov), tanX=tanY*std::max(1,width)/std::max(1,height);
             const float fit=guideFit(cam.distance*tanY,cam.distance*tanX,cp,sp,tanX,tanY,cam.distance,hud);
             const float reach=cam.distance*cp, y=guideLift*fit;
-            const float gap=hud.opposite?-guideGap:guideGap;
-            const float x=-gap*fit*sz, z=gap*fit*sx;
+            const float gap=guideSide(fit,cam.distance,sp,tanX,hud);
+            const float x=-gap*sz, z=gap*sx;
             // A nearby eave occupies more of the frame. Allow up to
             // another ten degrees at close range, fading out by 20 m.
             const float extra=std::clamp((20.f-cam.distance)*.25f,0.f,1.f);

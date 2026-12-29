@@ -59,7 +59,7 @@ inline float guideFit(float headroom, float lateral, float cp, float sp, float t
             // column as the face. Keep the arm, fit under the row.
             if (hud.right>.5f) {
                 const float margin = (2*hud.rail-1)*(gap-.17f*size)/(gap+lift*sp*room+.38f*size) - (2*hud.right-1);
-                const float u = std::clamp(std::min(margin/.055f,(.234f-hud.header)/.022f),0.f,1.f);
+                const float u = std::clamp(std::min(margin/.055f,(.25f-hud.header)/.015f),0.f,1.f);
                 const float belowRow = std::min(fit,std::max(.075f,lowerFit));
                 fit = belowRow + (fit-belowRow)*u*u*(3-2*u);
             }
@@ -71,6 +71,17 @@ inline float guideFit(float headroom, float lateral, float cp, float sp, float t
         }
     }
     return fit;
+}
+// Use the same lateral offset when testing a roof and sampling the ground.
+inline float guideSide(float fit, float distance, float sp, float tanX, GuideInset hud) {
+    const float gap=guideGap*fit;
+    if (!hud.opposite) return gap;
+    if (hud.right<=.5f || hud.rail<=.69f) return -gap;
+    const float face=guideSize*fit;
+    const float depth=distance-guideLift*fit*sp;
+    const float low=depth*tanX*(2*hud.right-1)+.17f*face;
+    const float high=(depth-.40f*face*sp)*tanX*(2*hud.rail-1)-.17f*face;
+    return -std::max(gap,std::min(low,high));
 }
 template <class Camera, class Rect, class Height>
 GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, int h, const Rect &portrait,
@@ -90,14 +101,14 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float targetDepth = cam.distance - along * cp - (ty - cam.y) * sp;
     const float targetUp = (ty - cam.y) * cp - along * sp;
     const float targetSide = (tx - cam.x) * cy - (tz - cam.z) * sy;
-    constexpr float size = guideSize, gap = guideGap, lift = guideLift, arc = 1.65f;
+    constexpr float size = guideSize, lift = guideLift, arc = 1.65f;
     // Allow the portrait half-height plus room for the halo and head motion.
     constexpr float radius = guideRadius;
     const float headroom = targetDepth * tanY - targetUp;
     const float lateral = targetDepth * tanX - std::abs(targetSide);
     const float fit = guideFit(headroom,lateral,cp,sp,tanX,tanY,cam.distance,hud);
-    const float sideGap = hud.opposite ? -gap : gap;
-    const float endX = tx - sideGap * fit * rightX, endZ = tz - sideGap * fit * rightZ;
+    const float sideGap = guideSide(fit,cam.distance,sp,tanX,hud);
+    const float endX = tx - sideGap * rightX, endZ = tz - sideGap * rightZ;
     const float endY = std::max(ty, heightAt(endX, endZ)) + lift * fit;
     auto smooth = [](float v) {
         v = std::clamp(v, 0.f, 1.f);
@@ -118,8 +129,8 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float reach = (hud.opposite?3.35f:2.55f) + adjust *
         (9.6f/(1.f+45.f*u*u) - 1.53f);
     const float lead = hud.right>0 ? wide*std::max(0.f,-side)*u*(1-u)*reach : 0.f;
-    const float x = startX + (endX - startX) * u + cy*lead;
-    const float z = startZ + (endZ - startZ) * u - sy*lead;
+    float x = startX + (endX - startX) * u + cy*lead;
+    float z = startZ + (endZ - startZ) * u - sy*lead;
     // Bound the parabolic rise by the clearance of the straight line
     // at both ends. The minimum of lerp(a,b,u)/(4*u*(1-u)) is
     // (sqrt(a)+sqrt(b))²/4. This avoids clipping the trajectory mid-flight.
@@ -134,7 +145,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     if (framing > 0) {
         const float freePeak = peak;
         const float sideStart = depth * tanX - std::abs(side) - initial * .48f;
-        const float sideEnd = lateral - gap * fit - (endY - ty) * sp * tanX - size * fit * .48f;
+        const float sideEnd = lateral - std::abs(sideGap) - (endY - ty) * sp * tanX - size * fit * .48f;
         const float room = std::sqrt(std::max(0.f, sideStart)) + std::sqrt(std::max(0.f, sideEnd));
         // Leave a small rounding margin at the lateral tangent.
         peak = std::min(peak, .2499f * room * room / (sp * tanX));
@@ -150,8 +161,35 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float crowded = std::max(wide*smooth((hud.bottom-.35f)/.065f),
                                    smooth((hud.right-.41f)/.08f)*smooth((hud.bottom-.25f)/.08f));
     peak *= 1.f - (hud.opposite?.98f:.8f)*std::max(crowded,smooth((hud.header-.14f)/.04f));
-    const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
+    float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
+    // In low windows, pass below the confirmation row and then between
+    // the row and the action column. Work in the camera plane so the
+    // arc still meets the original portrait and the terrain sample.
+    if (hud.opposite && hud.right>.46f && hud.rail>.69f && u<1.f) {
+        const float endAlong=(endX-cam.x)*sy+(endZ-cam.z)*cy;
+        const float endSide=(endX-cam.x)*cy-(endZ-cam.z)*sy;
+        const float finalDepth=cam.distance-endAlong*cp-(endY-cam.y)*sp;
+        const float corridor=smooth((.10f*cam.distance-std::abs(targetSide))/std::max(.01f,.06f*cam.distance))*
+                             smooth((finalDepth-.25f*cam.distance)/std::max(.01f,.25f*cam.distance));
+        const float sideAt=side*(1-u)+endSide*u+lead;
+        const float depthAt=depth*(1-u)+finalDepth*u-peak*4*u*(1-u)*sp;
+        const float width=depthAt*tanX;
+        const float low=width*(2*hud.right-1)+.17f*scale;
+        const float high=(depthAt-.4f*scale*sp)*tanX*(2*hud.rail-1)-.17f*scale;
+        const float arrive=endSide*depthAt/std::max(.1f,finalDepth);
+        const float safe=std::clamp(arrive,std::min(low,high),high);
+        const float start=side*depthAt/std::max(.1f,depth);
+        const float pass=smooth(age/.48f);
+        const float shift=(start+(safe-start)*pass-sideAt+(arrive-safe)*smooth((age-.68f)/.17f))
+                         *smooth((hud.right-.48f)/.02f);
+        const float faceY=up*(1-u)+((endY-cam.y)*cp-endAlong*sp)*u+(peak*4*u*(1-u)+.39f*scale)*cp;
+        const float under=(depthAt-.39f*scale*sp)*tanY*(1-2*hud.bottom);
+        const float down=std::max(0.f,faceY-under)*smooth((hud.right-.46f)/.02f)*smooth(u/.003f)*(1-smooth((age-.4f)/.40f));
+        x+=corridor*(cy*shift+sy*sp*down);
+        z+=corridor*(cy*sp*down-sy*shift);
+        y-=corridor*cp*down;
+    }
     // Start parallel to the portrait plane, including from steep overhead views.
     // Turn toward the viewer before the arm starts to reach.
     const float align = reduced ? 0.f : 1 - smooth(age / .3f);

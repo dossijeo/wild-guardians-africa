@@ -1,6 +1,7 @@
 #define WILD_HUD_TEST 1
 #include "world-controls.h"
 #include "ui-space.h"
+#include "tutorial-panel.h"
 #include "hud-defense.h"
 #include <json.hpp>
 #include "webgpu/tutorial-hud.h"
@@ -77,6 +78,31 @@ static void scaledHud() {
     }
 }
 static void placementHud(WildUI &ui) {
+    // In a low window the arc crosses the confirmation row before
+    // reaching the shoulder. Check both edges as well as the final eyes.
+    for (auto [w,h] : {std::pair{380,245},{390,250},{390,260},{412,280},{433,300}}) {
+        const wild::HudActions actions(w,h,false);
+        const auto controls=actions.placement(true);
+        const auto inset=wild::guideInset(actions);
+        TutorialPresentation reading;
+        TutorialPanel panel(reading);
+        const auto origin=panel.prepare(w,h,0,false).origin;
+        for(float pitch : {.25f,.41f,.72f,1.37f}) {
+            WorldCamera cam{0,.18f,0,0,pitch,14};
+            const auto floor=[](float,float){return 0.f;};
+            wild::liftCamera(cam,floor);
+            for (float t : {.14f,.22f,.33f,.54f,.65f,.85f}) {
+                const auto f=wild::guideFlight(0,.025f,0,cam,w,h,origin,t,t,false,floor,1,inset);
+                for(float dx : {-.16f,0.f,.16f}) {
+                    auto p=wild::render::projectGuide(f.x+dx*f.scale,
+                        f.y+(dx==0?.28f:.39f)*f.scale,f.z,cam,w,h);
+                    check(p && p->x<actions.rect(17).x && actions.groundAt(p->x,p->y,controls),
+                          "compact flight crosses a button");
+                }
+                check(f.targetX==0 && f.targetZ==0,"compact flight changed site");
+            }
+        }
+    }
     // A one-pixel resize must not reseat a pointing guide. A new
     // target still gets a fresh choice, including after a hidden frame.
     for (bool reduced : {false,true}) {
