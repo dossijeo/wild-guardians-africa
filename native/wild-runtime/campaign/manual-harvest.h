@@ -67,7 +67,7 @@ inline ManualHarvestResult manualHarvest(Json &game, const std::string &command,
     for (const auto &row:order) {
         auto &p=game.at("plants")[row.second];
         p["harvestRequested"]=true;
-        enqueueFieldOnce(game,p,"harvest");
+        enqueueFieldOnce(game,p,"harvest",true);
     }
     publishEvent(game,{{"type","HarvestRequested"},{"targetId",target},{"count",order.size()}});
     game.at("commandIds").push_back(command);

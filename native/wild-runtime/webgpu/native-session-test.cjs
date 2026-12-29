@@ -592,6 +592,68 @@ module.exports = async function verifyNative(page, dir) {
       console.log('Reopened payroll with seed reserve, paid balance',balance);
       await page.reload();
       await page.locator('output[data-status="pass"]').waitFor();
+      // The Windows fixture has two ripe plots, a single worker, and no
+      // cash. Choose the second through the real HUD before dispatch.
+      await page.evaluate(async snapshot=>{
+        const hud=window.presentation.hud;
+        const test=window.harvestCheck={};
+        const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+          back(){throw Error('Closed harvest scene');},onError:e=>{test.failure=e;}});
+        const start=await session.ready;
+        if(!session.playback.control(11) || start.money!==0 || start.defense.harvest?.length!==2)
+          throw Error('Missing harvest offers');
+        const {tasks,plants}=JSON.parse(snapshot);
+        const crop=plants.find(p=>p.id===tasks[1].targetId);
+        test.id=crop.id;
+        if(!hud.camera(5,crop.x,crop.z) || !hud.camera(3,10)) throw Error('Cannot focus crop');
+        await hud.settlePlacement();
+        await hud.settleActors();
+        for(const id of [14,48]){
+          if(hud.panelInput(id)) throw Error('Submitted before choosing a crop');
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(test.failure) throw test.failure;
+        }
+      },JSON.stringify(island.choice));
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-harvest.png')});
+      const choice=await page.evaluate(async()=>{
+        const {session,id}=window.harvestCheck;
+        let saved;
+        try {
+          const order=window.presentation.hud.panelInput(6,640,350);
+          if(order?.action!=='harvest' || order.targetId!==id) throw Error('Wrong harvest '+JSON.stringify(order));
+          const accepted=await session.playback.issue(order);
+          if(accepted.note || accepted.money!==0 || accepted.defense.harvest?.length!==1 ||
+             accepted.defense.harvest.includes(id)) throw Error('Stale harvest offer');
+          saved=(await session.playback.issue({action:'save'})).save;
+        } finally {session.close();await window.presentation.finish();}
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const channel=campaignChannel({initialTerrain:false});
+        const send=async order=>(await channel.send(order)).state;
+        const save=async()=>JSON.parse((await send({action:'save'})).save);
+        try {
+          const start=await send({action:'start',snapshot:saved});
+          if(start.note || start.defense.harvest?.length!==1) throw Error('Lost selection on reload');
+          const tasks=JSON.parse(saved).tasks;
+          const preferred=tasks.find(t=>t.targetId===id);
+          if(tasks.length!==2 || !preferred?.preferred) throw Error('Missing or duplicated work');
+          let assigned=false,money=0;
+          for(let requestId=1;requestId<=480 && money<28;++requestId) {
+            money=(await send({action:'advance',seconds:.25,requestId})).money;
+            if(!assigned) {
+              const job=(await save()).workers.at(-1).taskId;
+              if(!job) continue;
+              if(job!==preferred.id) throw Error('Wrong first assignment');
+              assigned=true;
+            }
+          }
+          if(!assigned || money!==28 || (await save()).tasks.length) throw Error('Two deliveries expected');
+          return {id,money};
+        } finally {await channel.send({action:'close'});}
+      });
+      console.log('Reopened HUD harvest choice',choice);
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
       if (process.env.WILD_HUD_PNG) {
         const image=await page.evaluate(async snapshot=>{
           const hud=window.presentation.hud;

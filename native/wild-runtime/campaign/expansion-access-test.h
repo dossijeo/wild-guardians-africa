@@ -84,6 +84,78 @@ void parallelShift(Replay &run,nlohmann::json shift,std::int64_t income) {
     }
 }
 
+// Two ripe, separate plots on one bank. One available worker. Move the
+// last payroll across dawn so the actual service and hiring code builds
+// the queue. The manual choice must survive a save before dispatch.
+template<class Replay>
+void harvestChoice(Replay &run,nlohmann::json night,nlohmann::json *sample) {
+    using Json=nlohmann::json;
+    auto require=[](bool pass,const char *reason) {
+        if (!pass) throw std::runtime_error(std::string("Harvest choice: ")+reason);
+    };
+    night["crates"]=Json::array();
+    auto &buildings=night.at("structures");
+    buildings.back().update({{"status","ruined"},{"hp",0},{"transitionMicros",0}});
+    auto &plants=night.at("plants");
+    plants.front().update({{"alive",true},{"centerId",nullptr},{"harvestRequested",false}});
+    Json other=plants.front();
+    auto &next=night.at("nextId");
+    other["id"]="plant-"+std::to_string(next.get<std::uint64_t>());
+    next=next.get<std::uint64_t>()+1;
+    other["z"]=19.;
+    plants.push_back(other);
+    auto &ledger=night.at("ledger");
+    auto &grant=ledger.at("entries").at("profit").at("n");
+    grant=std::to_string(std::stoll(grant.get<std::string>())+830-workforce::coins(ledger));
+    ledger.at("balance")["n"]="830";
+    run.start(night);
+    auto step=[&] {return run.send({{"action","advance"},{"seconds",.25}});};
+    require(step().at("hiring")==true,"unavailable shift");
+    require(run.send({{"action","hire"},{"crew",{0,0,1,0}}}).at("money")==800,"hire");
+    const auto &site=buildings.back();
+    require(run.send({{"action","center"},{"x",site.at("x")},{"z",site.at("z")}}).at("note")=="rejected",
+            "funded unreachable crops");
+    const auto placed=run.send({{"action","center"},{"x",-90.},{"z",22.}});
+    require(placed.at("money")==0,"missing local center");
+    require(placed.at("defense").at("harvest").size()==2,"unavailable crops");
+    auto ready=run.save();
+    ready.at("dayPlan")["done"]=true;
+    require(ready.at("tasks").size()==2,"unclaimed tasks");
+    if (sample) (*sample)["choice"]=ready;
+    const auto first=ready.at("tasks").front(),second=ready.at("tasks").back();
+    const auto request=Json{{"action","harvest"},{"targetId",second.at("targetId")}};
+    for (bool manual:{false,true}) {
+        run.start(ready);
+        if (manual) {
+            const auto sent=run.send(request);
+            require(sent.at("note")=="" && sent.at("defense").at("harvest").size()==1,"missing choice");
+            const auto snapshot=run.save();
+            require(snapshot.at("tasks").size()==2 && snapshot.at("ledger")==ready.at("ledger"),"duplicate work");
+            run.start(snapshot);
+        }
+        Json world;
+        for (int i=0;i<120;++i) {
+            step();
+            world=run.save();
+            if (workforce::present(world.at("workers").back(),"taskId")) break;
+        }
+        auto task=world.at("workers").back().at("taskId");
+        require(task==(manual?second:first).at("id"),"incorrect dispatch");
+        if (!manual) continue;
+        run.send({{"action","harvest"},{"targetId",first.at("targetId")}});
+        step();
+        require(run.save().at("workers").back().at("taskId")==task,"displaced active worker");
+        for (int i=0;i<350;++i) {
+            if (step().at("money")>=28) break;
+        }
+        const auto settled=run.save();
+        require(settled.at("tasks").empty() && workforce::coins(settled.at("ledger"))==28,"settlement");
+        run.start(settled);
+        require(step().at("money")==28,"repeated settlement");
+    }
+    std::cout<<"Harvest choice: 2 plots, priority restored, active trip retained, 2 deliveries\n";
+}
+
 // Start the same real two-bank snapshot just before dawn with a balanced
 // test endowment. Gross cash, a reachable seed and a stranded box differ.
 template<class Replay>
@@ -258,6 +330,7 @@ void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
           !workforce::present(shift.at("crates").front(),"centerId"),"payroll reassigned stranded cargo");
     parallelShift(run,shift,income);
     startupBudget(run,state);
+    harvestChoice(run,state,sample);
     std::cout<<"Independent farm: drop, loss, 2 reloads, replacement +"<<income<<", stranded through hiring\n";
 }
 

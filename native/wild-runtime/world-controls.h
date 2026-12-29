@@ -32,7 +32,7 @@ struct LiveHud {
          raid = false, extra = false;
     int speed = 1;
     int youngWage = 40, olderWage = 30, hiringReserve = 0;
-    std::vector<LiveTarget> beasts, crops;
+    std::vector<LiveTarget> beasts, crops, harvest;
     std::vector<LiveTarget> blessings, repairs, removals;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
@@ -164,7 +164,11 @@ class WorldControls {
         if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
             return;
         if (tool >= 5) {
-            const auto &list = tool == 10 ? live.removals : tool == 9 ? live.repairs : tool == 8 ? live.blessings : tool == 7 ? live.beasts : live.crops;
+            const auto &list = tool == 11 ? live.harvest
+                             : tool == 10 ? live.removals
+                             : tool == 9  ? live.repairs
+                             : tool == 8  ? live.blessings
+                             : tool == 7  ? live.beasts : live.crops;
             if (const auto *selected = targetAt(u, v, list))
                 out.push_back({"aim", selected->x, selected->y, selected->z, std::max(.65f, selected->radius)});
             return;
@@ -844,7 +848,10 @@ class WorldControls {
                 if (id == 102 && !repairAvailable()) id = 103;
                 v.push_back({id, grid.tile(i)});
             }
-            add(81, W / 2 - 65, grid.y + grid.h - grid.bottom + (grid.top < 43 ? 4 : 9), 130, 44);
+            const float bottom = grid.y + grid.h - grid.bottom + (grid.top < 43 ? 4 : 9);
+            const bool canHarvest = page == 2 && !live.harvest.empty();
+            add(81, W / 2 - (canHarvest ? 134 : 65), bottom, 130, 44);
+            if (canHarvest) add(48, W / 2 + 4, bottom, 130, 44);
             return v;
         }
         if (page == 9 || page == 10 || page == 4) {
@@ -1021,6 +1028,13 @@ class WorldControls {
             action = "recommended";
             return;
         }
+        if (id == 48 && page == 2 && !live.harvest.empty()) {
+            tool = 11;
+            page = 0;
+            pointerAim = showFocus = false;
+            feedback.clear();
+            return;
+        }
         if (id >= 40 && id < 48) {
             crop = id - 40;
             tool = 2;
@@ -1192,6 +1206,13 @@ class WorldControls {
         return performPick(x, y, [&] { return pickGround(x, y); });
     }
     template<class Ground> bool performPick(float x, float y, Ground ground) {
+        if (tool == 11) {
+            if (!pickTarget(x,y,live.harvest)) return false;
+            action = "harvest";
+            tool = 0;
+            pointerAim = false;
+            return true;
+        }
         if (tool == 10) {
             const auto *selected = targetAt(x, y, live.removals);
             if (!live.canWall || !selected) return false;
@@ -1536,6 +1557,10 @@ class WorldControls {
             const char *wallEN[] = {"Thorns", "Wood", "Adobe", "Reinforced", "Stone"};
             for (const auto &item : items) {
                 int id = item.id;
+                if (id == 48) {
+                    button(item, english ? "Harvest" : "Cosechar", true);
+                    continue;
+                }
                 if (id == 81) {
                     button(item, english ? "Close" : "Cerrar");
                     continue;
@@ -1791,6 +1816,7 @@ class WorldControls {
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 11 ? (english ? "Pick a ripe crop to harvest first" : "Elige qué cultivo maduro cosechar primero")
                       : tool == 10 ? (english ? "Choose a wall section to remove" : "Elige el tramo que quieres retirar")
                       : tool == 9 ? (english ? "Choose a damaged structure" : "Elige una estructura dañada")
                                   : (english ? "Choose a crop" : "Elige un cultivo");

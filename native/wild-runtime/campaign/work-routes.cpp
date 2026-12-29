@@ -570,8 +570,14 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         if (!collection && t.at("kind")!="initial" && t.at("kind")!="water") continue;
         const auto id=key(t.at("id"));
         jobs.emplace(id,&t);
-        if (collection) plan.collection(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
-        else plan.irrigation(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
+        if (collection) {
+            // The planner already accepts an order and a tie-break. An
+            // explicit harvest has precedence, then original queue order.
+            const bool preferred=t.at("kind")=="harvest" && t.value("preferred",false);
+            const double created=t.at("created");
+            plan.collection(id,key(t.at("centerId")),key(t.at("targetId")),
+                            preferred ? -1. : created,preferred ? created : rank(id));
+        } else plan.irrigation(id,key(t.at("centerId")),key(t.at("targetId")),t.at("created"),rank(id));
     }
     spatial::WorkerPlan retired;
     std::vector<Json*> carriers,returning;

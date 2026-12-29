@@ -1,5 +1,6 @@
 #pragma once
 #include "world-controls.h"
+#include <unordered_set>
 
 namespace wild {
 template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &d, Height height) {
@@ -33,6 +34,12 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     };
     targets("beasts", h.beasts);
     targets("crops", h.crops);
+    h.harvest.clear();
+    if (d.contains("harvest")) {
+        const auto ids=d.at("harvest").template get<std::unordered_set<std::string>>();
+        for (const auto &crop : h.crops)
+            if (crop.eligible && ids.count(crop.id)) h.harvest.push_back(crop);
+    }
     targets("blessings", h.blessings);
     h.removals.clear();
     if (h.canWall && d.contains("removals")) targets("removals", h.removals, true);

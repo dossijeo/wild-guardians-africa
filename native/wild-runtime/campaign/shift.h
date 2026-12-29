@@ -40,11 +40,15 @@ inline void enqueueTask(Json &game, const std::string &center, const std::string
 
 // Both the growth boundary and a manual request can reach the same
 // plant. Preserve the active task, including its worker and service time.
-inline bool enqueueFieldOnce(Json &game,const Json &plant,const char *kind) {
+inline bool enqueueFieldOnce(Json &game,const Json &plant,const char *kind,bool prefer=false) {
     const auto &id=plant.at("id");
-    for (const auto &task:game.at("tasks"))
-        if (task.at("kind")==kind && task.at("targetId")==id) return false;
+    for (auto &task:game.at("tasks")) {
+        if (task.at("kind")!=kind || task.at("targetId")!=id) continue;
+        if (prefer && !present(task,"workerId")) task["preferred"]=true;
+        return false;
+    }
     enqueueTask(game,plant.at("centerId"),kind,id);
+    if (prefer) game.at("tasks").back()["preferred"]=true;
     return true;
 }
 

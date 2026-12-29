@@ -376,15 +376,18 @@ struct NativeSession::State {
                 action!="tutorialUpdate" && action!="microSchedule" && action!="microSettle" && action!="microDisable");
         auto reply=workdayView(game,std::move(actors));
         if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
-        // Keep the sowing hint when a second center is out of budget.
         auto &defense=reply.at("defense");
-        if (defense.at("canWall")==true) {
+        if (Permissions(game).work()) {
+            for (const auto &task:game.at("tasks"))
+                if (task.at("kind")=="harvest" && !workforce::present(task,"workerId") && !task.value("preferred",false))
+                    defense["harvest"].push_back(task.at("targetId"));
             for (const auto &s:game.at("structures")) {
                 if (s.at("kind")!="wall") continue;
                 defense["removals"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.2,true,
                     walls::refund(s),workforce::present(s,"blessing")}));
             }
         }
+        // Keep the sowing hint when a second center is out of budget.
         if (defense.contains("unservedCrate") && activeCenter(game) &&
             !dawn::canPlace(game,false,workforce::model::centerPrice))
             defense.erase("unservedCrate");
