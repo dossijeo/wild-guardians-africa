@@ -1106,7 +1106,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
             modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
-        const auto inset = cue ? wild::guideInset(wild::HudActions(sw,sh,false).placement(true).hint,sw,sh)
+        const auto inset = cue ? wild::guideInset(wild::HudActions(sw,sh,false))
                                : wild::GuideInset{};
         if (cue) {
             if (cue->started) {

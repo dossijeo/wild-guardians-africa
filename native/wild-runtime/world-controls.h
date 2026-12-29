@@ -488,7 +488,7 @@ class WorldControls {
         if (guide)
             cameraFocus.clearSight(camera,world->heightAt(x,z),world->cameraObstacles,
                                    world->biome,world->chunks,world->items,width,height,
-                                   wild::guideInset(wild::HudActions(width,height,live.extra).placement(true).hint,width,height));
+                                   wild::guideInset(wild::HudActions(width,height,live.extra)));
         if (reducedMotion) {
             cameraFocus.advance(camera, 0);
             correctHeight();

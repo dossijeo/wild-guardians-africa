@@ -6,11 +6,14 @@ namespace wild {
 inline constexpr float guideGap = 2.55f, guideLift = 2.54f;
 // Lower right corner of the placement overlay in viewport fractions.
 struct GuideInset {
-    float right=0, bottom=0;
+    float right=0, bottom=0, header=0;
 };
-template<class Rect>
-GuideInset guideInset(const Rect &hint, int w, int h) {
-    return {(hint.x+hint.w+3)/std::max(1,w),(hint.y+hint.h+3)/std::max(1,h)};
+template<class Actions>
+GuideInset guideInset(const Actions &actions) {
+    const auto hint = actions.guideBounds();
+    const int w = actions.width, h = actions.height;
+    const float header = actions.headerBottom()+3;
+    return {(hint.x+hint.w+3)/std::max(1,w),(hint.y+hint.h+3)/std::max(1,h),header/std::max(1,h)};
 }
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
@@ -39,7 +42,12 @@ inline float guideFit(float headroom, float lateral, float cp, float sp, float t
         const float below=std::max(0.f,1-2*hud.bottom)*tanY;
         const float rightFit=distance*sideRoom/(gap+lift*sp*sideRoom+.24f*size);
         const float lowerFit=distance*below/(lift*(cp+sp*below)+.52f*size);
-        fit=std::min(fit,std::max({.1f,rightFit,lowerFit}));
+        fit=std::min(fit,std::max({.075f,rightFit,lowerFit}));
+        if (hud.header>0) {
+            const float topRoom=std::max(0.f,1-2*hud.header)*tanY;
+            const float headerFit=distance*topRoom/(lift*(cp+sp*topRoom)+.52f*size);
+            fit=std::min(fit,std::max(.1f,headerFit));
+        }
     }
     return fit;
 }
@@ -113,7 +121,9 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
         }
         peak += (freePeak - peak) * (1.f - framing);
     }
-    peak *= 1.f - .8f*wide*smooth((hud.bottom-.35f)/.065f);
+    const float crowded = std::max(wide*smooth((hud.bottom-.35f)/.065f),
+                                   smooth((hud.right-.41f)/.08f)*smooth((hud.bottom-.25f)/.08f));
+    peak *= 1.f - .8f*std::max(crowded,smooth((hud.header-.14f)/.04f));
     const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
     // Start parallel to the portrait plane, including from steep overhead views.

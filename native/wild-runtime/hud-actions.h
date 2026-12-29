@@ -75,13 +75,21 @@ struct HudActions {
     struct Placement {
         Rect cancel, accept, hint;
     };
+    // A compact portrait launches above the lower left corner. Keep
+    // the instruction below it and the middle of the field tappable.
+    float headerBottom() const { return hudHeaderLayout(width,height).bottom(); }
+    bool lowerHint() const { return width < 690 && height < 360; }
+    Rect guideBounds() const {
+        const auto controls = placement(true);
+        return lowerHint() ? controls.accept : controls.hint;
+    }
     Placement placement(bool offerSite) const {
         const float y = hudHeaderLayout(width, height).bottom() + 8;
         // Keep the central area clear for the pointing guardian beside the site.
         const float edge = std::min(rect(17).x - 12, std::max(214.f, width * .40f));
         return {{12, y, 110, 44},
                 offerSite ? Rect{128, y, std::min(175.f, edge - 128), 44} : Rect{},
-                {12, y + 52, std::min(304.f, edge - 12), 39}};
+                {12, lowerHint() ? height - 94.f : y + 52, std::min(lowerHint() ? width*.34f-12 : 304.f, edge - 12), 39}};
     }
     bool groundAt(float x, float y, const Placement &p) const {
         return x >= 0 && x < width && y > hudHeaderLayout(width, height).bottom() && y < height &&
@@ -94,6 +102,18 @@ struct HudActions {
     }
     static void drawHint(WildUI &ui, Rect r, const std::string &text) {
         ui.sprite("notice", r.x, r.y, r.w, r.h);
+        if (r.w < 188 && !text.empty()) {
+            const auto middle = text.size()/2;
+            auto split = text.rfind(' ', middle);
+            const auto next = text.find(' ', middle);
+            if (next != std::string::npos && (split == std::string::npos || next-middle < middle-split))
+                split = next;
+            if (split != std::string::npos) {
+                ui.text(text.substr(0,split), r.x+r.w/2, r.y+12, 13, r.w-16, 0xffedc6ff);
+                ui.text(text.substr(split+1), r.x+r.w/2, r.y+27, 13, r.w-16, 0xffedc6ff);
+                return;
+            }
+        }
         ui.text(text, r.x + r.w / 2, r.y + r.h / 2, 15, r.w - 38, 0xffedc6ff);
     }
     static void drawPlacementButton(WildUI &ui, Rect r, bool accept, int tool, bool en, bool focused,

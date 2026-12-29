@@ -172,7 +172,9 @@ struct GuideTravel {
     // Hiding the HUD suspends the current target. Losing it ends this trip.
     bool update(std::uint64_t target, bool hidden, float dt, bool reduceMotion = false) {
         if (!target || target != sequence || reduceMotion) offset.reset();
-        reduced = reduceMotion;
+        // Once the guide has appeared at full reach, a preference change
+        // must not replay takeoff or pull the arm back on this same trip.
+        reduced = reduceMotion || (reduced && target && target == sequence);
         dt = std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
         elapsed += dt;
         if (!target) { sequence = 0; age = 0; return false; }

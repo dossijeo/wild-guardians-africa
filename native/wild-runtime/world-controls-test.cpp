@@ -75,7 +75,22 @@ static void scaledHud() {
     }
 }
 static void placementHud(WildUI &ui) {
-    for (auto [w,h] : {std::pair{320,240}, {390,844}, {616,408}, {725,408}, {1280,720}}) {
+    for (auto [w,h] : {std::pair{320,240}, {390,270}, {412,280}, {390,320}, {520,240}, {568,320}}) {
+        const wild::HudActions actions(w,h,false);
+        const auto controls = actions.placement(true);
+        const auto inset = wild::guideInset(actions);
+        for (float distance : {4.f,14.f,25.f}) {
+            WorldCamera cam{0,.18f,0,0,.72f,distance};
+            const auto floor = [](float,float){ return 0.f; };
+            wild::liftCamera(cam,floor);
+            const auto site = wild::render::projectGuide(0,0,0,cam,w,h);
+            check(site && actions.groundAt(site->x,site->y,controls), "centred site is tappable");
+            const auto pose = wild::guideFlight(0,.025f,0,cam,w,h,controls.hint,1,0,true,floor,1,inset);
+            const auto eye = wild::render::projectGuide(pose.x,pose.y+.28f*pose.scale,pose.z,cam,w,h);
+            check(eye && actions.groundAt(eye->x,eye->y,controls), "compact hint clears face");
+        }
+    }
+    for (auto [w,h] : {std::pair{320,240}, {390,270}, {412,280}, {390,320}, {520,240}, {390,844}, {616,408}, {725,408}, {1280,720}}) {
         const wild::HudActions actions(w, h, false);
         const auto placement = actions.placement(true);
         const auto center = [](auto r) { return std::pair{r.x + r.w*.5f, r.y + r.h*.5f}; };
@@ -95,7 +110,8 @@ static void placementHud(WildUI &ui) {
         Campaign view;
         controls.sessionInput(view,13,0,0,[](float&,float&){return false;});
         check(controls.sessionHit(cx,cy)==19 && controls.sessionHit(ax,ay)==20 &&
-              controls.sessionHit(hx,hy)==0 && controls.sessionHit(8,10)==0, "live placement regions");
+              controls.sessionHit(hx,hy)==0 && controls.sessionHit(8,10)==0 &&
+              controls.sessionHit(w*.5f,h*.5f)==6, "live placement regions");
         controls.sessionInput(view,19,cx,cy,[](float&,float&){return false;});
         controls.sessionInput(view,20,ax,ay,[](float&,float&){return false;});
         check(controls.action.empty(), "stale recommendation ignored");
@@ -112,7 +128,8 @@ static void placementHud(WildUI &ui) {
             check(!guide.hit(ax,ay), "ignore stale layout before draw");
             guide.drawControls(ui,w,h,0);
             check(guide.hit(cx,cy)==5 && guide.hit(ax,ay)==4 && guide.hit(hx,hy)==0 &&
-                  guide.hit(8,10)==0 && guide.hit(6,h-75)==6, "guided placement regions");
+                  guide.hit(8,10)==0 && guide.hit(6,h-75)==6 && guide.hit(w*.5f,h*.5f)==6,
+                  "guided placement regions");
             for (int id : {10,17,13,14,21,23}) {
                 const auto [x,y] = center(actions.rect(id));
                 check(guide.hit(x,y)==0, "disabled column cannot place on ground");

@@ -581,7 +581,8 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
     // These handovers cross clips without a normal step blend. Keep
     // the eyes and effort with the hands. Never open an extra stream.
     if(pouring || (a.load.carry && p.clip=="harvest" && (p.load.pickup||p.load.field)) ||
-       (a.clip=="idle" && a.load.release>0 && p.clip=="carry")) {
+       (a.clip=="idle" && a.load.release>0 && (p.clip=="carry" ||
+         (p.clip=="run" && p.step.pickupDash && a.step.halt==Step::box)))) {
         if (a.blink>0) a.blink+=(p.blink-a.blink)*tail;
         a.gazeX+=(p.gazeX-a.gazeX)*tail;
         a.gazeY+=(p.gazeY-a.gazeY)*tail;
@@ -787,6 +788,12 @@ inline void expressWork(WorldActor &actor, bool raid, double elapsed = -1.) noex
     if (fleeing) {
         actor.mouth = .36f+.20f*effort;
         actor.smile = -.55f;
+    } else if (raid && actor.step.pickupDash && actor.clip=="idle" && actor.load.release>0) {
+        // A blocked escape is still part of the alarm. Retain the brow
+        // through the first weight transfer, then settle with the hands.
+        // Leave the mouth stream to the destination's mood.
+        const float u=std::clamp((actor.load.release-.35f)/.65f,0.f,1.f);
+        actor.smile=-.55f*(1.f-u*u*(3.f-2.f*u));
     } else if (actor.clip == "carry" || actor.clip == "Dig" || actor.clip == "harvest") {
         actor.mouth = (.24f-.12f*actor.energy())*effort;
         actor.smile = effortSmile(actor,effort);

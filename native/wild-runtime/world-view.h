@@ -601,7 +601,7 @@ class WorldView {
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
         const auto guide = layout.portrait();
         renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds());
-        const auto inset = cue ? wild::guideInset(wild::HudActions(w,h,controls.live.extra).placement(true).hint,w,h)
+        const auto inset = cue ? wild::guideInset(wild::HudActions(w,h,controls.live.extra))
                                : wild::GuideInset{};
         const auto flight = travel.flight(cue, camera, layout.origin, ground, &controls.guideFocus(), inset);
         if (flight) renderer.tutorialFlight(*flight);

@@ -78,6 +78,18 @@ int main() {
         CHECK(travel.update(10, false, 0) && launch().time > portrait && travel.age == 0);
         CHECK(!travel.update(0, true, .05f, true) && travel.seconds() == 0);
         CHECK(travel.update(11, false, .01f, true) && launch().time == 0 && launch().weight == 1);
+        // A resize can republish the same site after reduced motion is disabled.
+        const auto settled = launch();
+        CHECK(!travel.update(11, false, .04f, false));
+        const auto retained = launch();
+        CHECK(retained.weight == 1 && retained.time == 0 && retained.tilt == 0 &&
+              retained.x == settled.x && retained.y == settled.y && retained.z == settled.z &&
+              retained.scale == settled.scale && retained.viewerLift == settled.viewerLift);
+        CHECK(!travel.update(11, true, .04f, false) && !travel.update(11, false, 0, false));
+        CHECK(launch().weight == 1 && launch().time == 0);
+        CHECK(travel.update(12, false, .01f, false) && launch().weight == 0 && launch().time > portrait);
+        CHECK(!travel.update(12, false, .01f, true) && launch().weight == 1);
+        CHECK(!travel.update(12, false, .01f, false) && launch().weight == 1);
         CHECK(!travel.update(0, false, 0) && travel.seconds() > portrait);
         auto focused = cam;
         wild::render::focusCamera(focused, 0, 0, 4, 2, wild::render::focusDuration / 2);

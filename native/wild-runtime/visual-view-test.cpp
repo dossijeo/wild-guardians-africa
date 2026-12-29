@@ -292,6 +292,24 @@ int main() {
                       direct.step.haltAge==stopped.step.haltAge && direct.load.lastPhase==lift.time &&
                       direct.load.planted==stopped.load.planted && direct.load.rise==lift.load.rise &&
                       direct.load.release==stopped.load.release,"Skipped alarm lost the interrupted lift");
+                check(stopped.smile==same.smile && stopped.smile==direct.smile &&
+                      stopped.smile<-.5f && stopped.mouth==0 && direct.mouth==0,
+                      "Blocked escape erased concern or opened a mouth stream");
+                auto face=same;
+                face.gazeX=.37f;face.gazeY=-.28f;face.blink=.70f;
+                auto edgeFace=stopped;
+                interpolateLoad(face,edgeFace,1,.04f);
+                check(edgeFace.gazeX==face.gazeX && edgeFace.gazeY==face.gazeY && edgeFace.mouth==0,
+                      "Blocked escape dropped the gaze or replayed breathing");
+                auto tired=stopped;
+                tired.blink=.20f;tired.mouth=.12f;
+                interpolateLoad(face,tired,.5f,.04f);
+                check(std::abs(tired.blink-.45f)<.00001f &&
+                      std::abs(tired.mouth-(face.mouth+.12f)*.5f)<.00001f &&
+                      std::abs(tired.gazeY+.14f)<.00001f,"Blocked expression skipped the midpoint");
+                const auto repeat=publish(stopped,blocked,paused,{0,0,true});
+                check(repeat.smile==stopped.smile && repeat.load.release==stopped.load.release,
+                      "Pause consumed the blocked expression");
                 const auto retry=publish(direct,run,raid,tick);
                 check(retry.step.pickupDash && retry.load.release==direct.load.release &&
                       retry.step.haltAge==direct.step.haltAge && !retry.load.carry,"Retry replayed the crate");
@@ -320,6 +338,10 @@ int main() {
                           "Restart advanced before the first displacement");
                     const auto held=publish(waiting,ready,raid,{0,0,true});
                     const auto back=publish(held,blocked,raid,tick);
+                    auto edgeBack=back;
+                    interpolateLoad(held,edgeBack,1,.04f);
+                    check(std::abs(edgeBack.smile-held.smile)<.00001f,
+                          "Second reservation cut the prior expression");
                     check(held.step.age==0 && held.step.pickupDash && back.load.lastPhase==lift.time &&
                           back.load.release>waiting.load.release,"Second hold rewound the lift");
                     check(!publish(waiting,ready,paused,{0,0,true}).step.pickupDash,
@@ -328,7 +350,13 @@ int main() {
                     other.id="replacement";
                     check(!publish(other,run,raid,tick).step.pickupDash,"Another worker inherited the wait");
                 }
-                for(int n=0;n<9;++n) stopped=publish(stopped,blocked,raid,tick);
+                for(int n=0;n<9;++n) {
+                    const float priorSmile=stopped.smile;
+                    stopped=publish(stopped,blocked,raid,tick);
+                    check(stopped.smile>=priorSmile && stopped.smile-priorSmile<.15f,
+                          "Blocked concern snapped before release");
+                }
+                check(stopped.smile==0 && stopped.mouth==0,"Idle kept stale alarm expression");
                 check(!stopped.step.pickupDash && !stopped.load.carry, "Blocked escape never settled");
                 auto edge=resumed;
                 interpolateStep(same,edge,1);
