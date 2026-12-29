@@ -12,11 +12,19 @@ namespace wild::campaign::workforce {
 // Voluntary removal and destruction consume the same outstanding charge.
 inline void loseBlessing(Json &game,Json &row,bool removed) {
     if (!present(row,"blessing")) return;
+    // Crops have species and growth, but no structure kind. Keep the
+    // presentation source consistent with WorkRoutes::bless.
+    const bool plant=row.contains("species");
+    const auto kind=plant?Json("plant"):row.at("kind");
+    Json source={{"id",row.at("id")},{"kind",kind},{"x",row.at("x")},{"z",row.at("z")}};
+    if (plant) {
+        source["species"]=row.at("species");
+        source["growth"]=row.at("growth");
+    }
     auto &a=game.at("awakenings");
     a["destroyed"]=a.value("destroyed",0)+1;
-    Json source={{"id",row.at("id")},{"kind",row.at("kind")},{"x",row.at("x")},{"z",row.at("z")}};
     publishEvent(game,{{"type",removed?"BlessingRemoved":"BlessingDestroyed"},{"targetId",row.at("id")},
-        {"kind",row.at("kind")},{"blessing",row.at("blessing")},{"removed",removed},
+        {"kind",kind},{"blessing",row.at("blessing")},{"removed",removed},
         {"presentation",{{"x",row.at("x")},{"z",row.at("z")},{"elapsed",game.at("elapsed")},{"source",source}}}});
     row.erase("blessing");
 }

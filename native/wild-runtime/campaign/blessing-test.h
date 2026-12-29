@@ -1,5 +1,6 @@
 #pragma once
 #include "harvest.h"
+#include "fertility.h"
 #include "view.h"
 #include <algorithm>
 #include <array>
@@ -7,6 +8,31 @@
 #include <utility>
 
 namespace wild::campaign::test {
+inline void blessingLoss() {
+    using Json=nlohmann::json;
+    for (bool plant:{true,false}) for (bool removed:{true,false}) {
+        Json game={{"elapsed",23923.57},{"sequence",17},{"_commandEvents",Json::array()},
+                   {"awakenings",{{"total",2},{"destroyed",0}}}};
+        Json row={{"id",plant?"plant-2818":"structure-2"},{"x",77.5},{"z",6},
+                  {"blessing",{{"ordinal",1},{"day",39}}}};
+        if (plant) row.update(Json{{"species","girasol"},{"growth",180},{"alive",false}});
+        else row["kind"]="wall";
+        const auto expected=row.at("blessing");
+        workforce::loseBlessing(game,row,removed);
+        workforce::loseBlessing(game,row,removed);
+        const auto &events=game.at("_commandEvents");
+        if (row.contains("blessing") || game.at("awakenings").at("destroyed")!=1 ||
+            game.at("sequence")!=18 || events.size()!=1) throw std::runtime_error("Repeated blessing loss");
+        const auto &e=events.front(),&source=e.at("presentation").at("source");
+        if (e.at("type")!=(removed?"BlessingRemoved":"BlessingDestroyed") ||
+            e.at("targetId")!=row.at("id") || e.at("kind")!=(plant?"plant":"wall") ||
+            e.at("blessing")!=expected || e.at("removed")!=removed || source.at("kind")!=e.at("kind") ||
+            source.at("id")!=row.at("id") || source.contains("species")!=plant ||
+            source.contains("growth")!=plant || (plant && (source.at("species")!="girasol" ||
+            source.at("growth")!=180 || row.contains("kind"))))
+            throw std::runtime_error("Invalid blessing loss source");
+    }
+}
 // Replay the last tick of a normal night twice. The first run is untouched.
 // For the boundary replay only, start one point short and let the recorded
 // harvest, defense and settlement supply the final point.
@@ -114,6 +140,7 @@ template<class Replay> auto chargeAtDawn(nlohmann::json before) {
 }
 
 template<class Replay> void blessingControl(nlohmann::json scene,const nlohmann::json &order) {
+    blessingLoss();
     using namespace workforce;
     using Json=nlohmann::json;
     const auto id=scene.at("plants").front().at("id");
