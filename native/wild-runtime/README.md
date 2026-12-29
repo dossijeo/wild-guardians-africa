@@ -10,9 +10,9 @@ La aplicación de Windows x64 usa C++, SDL3, SDL_GPU y Direct3D 12 para la venta
 
 Descomprime el ZIP y ejecuta `wild-native.exe`. Mantén a su lado la DLL, los tres archivos de recursos y las carpetas `media`, `loading`, `defense`, `tutorial`, `world`, `engine` y `licenses`. Hace falta un controlador compatible con D3D12 y la biblioteca del sistema `D3DCompiler_47.dll`.
 
-La build genera `tutorial/index.json` y 40 WAV mono de 24 kHz. Para probar el tutorial durante la partida, establece `$env:WG_NATIVE_TUTORIAL="1"` en PowerShell antes de lanzar el ejecutable y pulsa Jugar. El guardián 3D aparece a la izquierda del mensaje. Al activar la construcción del primer centro o la siembra inicial, puede volar hasta el lugar recomendado y señalarlo con la mano. Tú decides dónde colocar cada elemento. Toca o haz clic en el texto para avanzar. Con teclado, pulsa F6 para enfocar el mensaje y después Intro o Espacio. Si aparece Omitir, puedes seleccionarlo o pulsar S con el mensaje enfocado. La contratación no espera a la voz. Puedes quitar la variable con `Remove-Item Env:WG_NATIVE_TUTORIAL`. Esta vista previa es opcional mientras se completa la guía visual.
+La build genera `tutorial/index.json` y 40 WAV mono de 24 kHz. Para probar el tutorial durante la partida, establece `$env:WG_NATIVE_TUTORIAL="1"` en PowerShell antes de lanzar el ejecutable y abre una partida nueva. El guardián 3D aparece a la izquierda del mensaje. Al activar la construcción del primer centro o la siembra inicial, puede volar hasta el lugar recomendado y señalarlo con la mano. Tú decides dónde colocar cada elemento. Toca o haz clic en el texto para avanzar. Con teclado, pulsa F6 para enfocar el mensaje y después Intro o Espacio. Si aparece Omitir, puedes seleccionarlo o pulsar S con el mensaje enfocado. La contratación no espera a la voz. Puedes quitar la variable con `Remove-Item Env:WG_NATIVE_TUTORIAL`. Esta vista previa es opcional mientras se completa la guía visual.
 
-- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Elige **Ver poblado** para una visita con casas o **Terreno al azar** para un paisaje sin asentamiento, con semilla nueva. Intro sobre una cultura abre su poblado. Al terminar el jardín se crea una ranura.
+- **Juego nuevo** combina seis biomas y cinco culturas. Puedes ampliar cada imagen antes de elegir. Elige **Ver poblado** para empezar en un asentamiento fijo o **Terreno al azar** para buscar otro emplazamiento con semilla nueva. Intro sobre una cultura abre su poblado. La ranura se crea cuando la campaña acepta el mundo inicial.
 - **Continuar** permite consultar las ranuras, importar una copia JSON de campaña o borrar una ranura local con confirmación. También puedes arrastrar un JSON al menú. La versión nativa guarda los datos por separado en el directorio de preferencias de SDL, bajo `Wild Guardians/Wild Native`. Para pruebas, `WG_NATIVE_PROFILE` permite elegir otro directorio. La aplicación no lee IndexedDB.
 - **Opciones** conserva idioma, música, volumen, iluminación, luciérnagas, movimiento, calidad del menú y preferencias de calidad y resolución para el mundo.
 - **Biblioteca** reúne tres laboratorios 3D, cinemáticas, dos galerías y los créditos tipográficos. Consulta los detalles más abajo.
@@ -28,24 +28,23 @@ Juego nuevo, Continuar e Importar abren una parcela con cuatro plantas de maíz.
 
 La lectura del archivo y el cálculo de terreno se hacen en segundo plano. El porcentaje sigue el crecimiento del jardín. La transición espera a que el mundo y sus recursos estén preparados.
 
-## Explorar el mundo
+## Entrar en la partida
 
-Antes de pulsar **Jugar**, el reloj y el saldo corresponden al instante del guardado. Puedes recorrer una zona de 240 × 240 metros. La cámara se desplaza hasta 48 metros por eje desde su punto de partida. La simulación permanece detenida y la visita no cambia el progreso.
+Al terminar la carga entras directamente en el poblado. Si eliges una ranura en **Continuar**, recuperas el día, la hora, el saldo y las pausas de la partida. La carga no crea otra ranura ni vuelve a reproducir el prólogo. Si el guardado es incompatible o la partida ya terminó, verás un aviso en el selector. El archivo original se conserva.
 
 | Acción | Ratón o pantalla táctil | Teclado |
 | --- | --- | --- |
-| Desplazar | Arrastrar con el botón izquierdo o un dedo | Flechas |
-| Girar | Arrastrar con el botón derecho o girar con dos dedos | Q y E |
+| Desplazar | Arrastrar con el botón izquierdo o con dos dedos | Flechas |
+| Girar e inclinar | Arrastrar con el botón derecho o con un dedo | Q y E para girar |
 | Acercar y alejar | Rueda o pinza | + y − |
-| Recuperar encuadre | Centrar | R |
-| Consultar la partida | Información | Tab hasta Información e Intro |
-| Cerrar la ficha o salir del mundo | Volver | Esc |
+| Consultar la partida | Menú → Información de partida | I |
+| Salir de la partida | Menú → Volver al menú → Volver | Esc abre el menú si no hay herramientas ni fichas abiertas |
 
-Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La compilación combina las semillas, posiciones y orientaciones de `content/manifests/site-previews.json` con las geometrías de `public/content/villages.json`. El generador de terreno C++ usa la semilla elegida. Dos visitas nuevas al mismo poblado comparten terreno y tienen ranuras independientes. La opción de terreno al azar busca un asentamiento al iniciar la sesión.
+Cada una de las 30 parejas de bioma y cultura tiene un emplazamiento fijo. La compilación combina las semillas, posiciones y orientaciones de `content/manifests/site-previews.json` con las geometrías de `public/content/villages.json`. El generador de terreno C++ usa la semilla elegida. Dos partidas nuevas en el mismo poblado comparten terreno y tienen ranuras independientes. La opción de terreno al azar busca un asentamiento al iniciar la sesión.
 
 ## Jugar en el poblado
 
-1. Pulsa **Jugar** o **G**. El modo de exploración sigue disponible para terrenos libres, partidas terminadas y guardados sin los datos necesarios para reanudar.
+1. Si acabas de empezar, localiza la caja del poblado. Pulsa **R** para recuperar el encuadre inicial.
 2. Pulsa **Construir** o **B** y señala una zona libre. También puedes pulsar **N** para usar el lugar recomendado. La cámara se acercará al centro.
 3. Pulsa **Cultivar** o **C**, elige una semilla y señala dónde quieres plantarla. Con teclado puedes usar **Tab** e **Intro** para elegir, desplazar la cámara con las flechas y pulsar **Intro** sobre el terreno marcado por la cruz. Al plantar por primera vez se abre la contratación. Suma trabajadores con **+** y confirma. Puedes ampliar el equipo con **H** mientras esté disponible.
 4. En la barra de reproducción de la esquina inferior derecha, el botón izquierdo pausa o reanuda la partida. El derecho alterna entre 1x, 2x y 5x. También puedes usar **P** y **X**. **R** centra la cámara e **I** abre Información.

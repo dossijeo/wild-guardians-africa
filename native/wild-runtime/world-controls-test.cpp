@@ -420,7 +420,7 @@ int main() {
     check(!c.info, "other finger cannot activate");
     e.tfinger.fingerID = 7;
     c.event(e);
-    check(c.info, "touch info");
+    check(!c.info && !c.back && c.action.empty(), "terrain tap cannot open campaign information");
     c.cancelPointer();
     c.info = false;
     e = {};
@@ -436,7 +436,7 @@ int main() {
     e.button.x = 195;
     e.button.y = 820;
     c.event(e);
-    check(c.info, "pointer activates once");
+    check(!c.info && !c.back && c.action.empty(), "terrain click cannot open campaign information");
     c.back = false;
     key(c, SDLK_ESCAPE);
     check(c.back, "escape back");
@@ -491,15 +491,35 @@ int main() {
         ui.begin(); hiring.drawControls(ui,1280,720,0);
         check(!hiring.hire(83) && hiring.leaveAccepted(), "confirm exits without hiring");
     }
+    // The slot already requested start. No second set of controls should
+    // exist before the first publication, even after the reveal has ended.
+    c.live.available = true;
+    c.live.busy = true;
+    ui.begin();
     c.draw(ui);
+    check(c.testControls().empty(), "no entry controls during launch");
+    key(c, SDLK_TAB);
+    key(c, SDLK_RETURN);
+    key(c, SDLK_SPACE);
+    key(c, SDLK_G);
+    check(!c.info && !c.back && c.action.empty(), "no secondary launch shortcuts");
 #ifdef WORLD_UI_TEST_CAPTURE
-    check(ui.last.find("Gran cañón") != std::string::npos && ui.last.find("07:05") != std::string::npos,
-          "ES biome and clock");
+    check(ui.last.empty(), "no entry panel during launch");
+#else
+    check(ui.vertices.empty(), "no entry panel during launch");
+#endif
+    c.live.busy = false;
+    c.live.active = true;
+#ifdef WORLD_UI_TEST_CAPTURE
+    c.draw(ui);
+    check(ui.last.find("Día 73") != std::string::npos && ui.last.find("07:05") != std::string::npos,
+          "ES live day and clock");
     p.english = true;
     c.open(f, g, p);
+    c.live.active = true;
     ui.last.clear();
     c.draw(ui);
-    check(ui.last.find("Grand Canyon") != std::string::npos, "EN biome");
+    check(ui.last.find("Day 73") != std::string::npos, "EN live day");
 #else
     for (auto size : {std::pair<int, int>{1280, 720}, {740, 360}, {390, 844}}) {
         c.resize(size.first, size.second);
@@ -522,13 +542,14 @@ int main() {
     ui.begin();
     p.english = true;
     c.open(f, g, p);
+    c.live.active = true;
     c.draw(ui);
     bool differs = es.size() != ui.vertices.size();
     for (size_t i = 0; !differs && i < es.size(); ++i)
         differs = es[i].u != ui.vertices[i].u || es[i].v != ui.vertices[i].v;
     check(differs, "real ES and EN text differ");
     ui.begin();
-    ui.text("Exploración · Gran cañón", 200, 200, 20, 350);
+    ui.text("Información · Gran cañón", 200, 200, 20, 350);
     check(ui.vertices.size() >= 120, "accented text creates real glyph vertices");
 #endif
     check(g.day == 73 && g.money == 626 && g.time == 0, "read-only campaign");
@@ -595,10 +616,11 @@ int main() {
     c.resize(1280, 720);
     c.open(f, g, p);
     c.live.available = true;
-    press(90);
-    check(c.action == "play", "play action");
-    c.action.clear();
+    check(c.testControls().empty() && !c.sessionHit(640, 633), "former play area is empty");
     c.live.active = true;
+    key(c, SDLK_I);
+    check(c.info && !c.back, "in-game information is still available");
+    c.info = false;
     c.live.canCenter = true;
     c.live.extra = true;
     check(!c.bloqueaReloj(), "clock runs during exploration");

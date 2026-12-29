@@ -119,7 +119,10 @@ async function play() {
     [canvas.width, canvas.height] = viewport();
     for (;;) {
       const common = {module, canvas, english, sound, store, resume, onPreferences: preferences};
-      const action = await select(homeMenu(common), 'home', message);
+      // A rejected save belongs back in the slot selector. Consume the
+      // message once so Back still exits the selector on the next iteration.
+      const slotError = resume && message ? message : '';
+      const action = slotError ? 'continue' : await select(homeMenu(common), 'home', message);
       if (!action || stopped) return;
       resume = action === 'continue';
       message = '';
@@ -138,7 +141,7 @@ async function play() {
               console.warn(error);
             }
           }),
-          resume ? 'continue' : 'new');
+          resume ? 'continue' : 'new', slotError);
       if (stopped) return;
       if (result) return resume ? {slotId: result} : result;
     }

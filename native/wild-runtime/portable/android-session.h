@@ -370,10 +370,8 @@ class AndroidSession {
         if (picking) pollImport();
         if (media.active) return true;
         if (film && !opening) finishFilm();
-        // A terrain preview is not an acknowledgement from NativeSession.
-        // Leave the import private until the first live publication. On
-        // cancellation or failure leaveScene discards the staged file.
-        if (!opening && world && pending && world->importAccepted()) {
+        // Check loads too, even though a resumed slot has nothing to publish.
+        if (!opening && world && world->sessionAccepted() && pending) {
             pending->publish();
             pending.reset();
         }
@@ -422,8 +420,8 @@ class AndroidSession {
             }
         }
         if (!world || !world->ready() || !ended) return false;
-        if (!fresh && pending->staged()) {
-            world->open(pending->take(), menu, false, profile);
+        if (pending->staged()) {
+            world->open(pending->take(), menu, fresh, profile);
         } else {
             world->open(pending->finish(), menu, fresh, profile);
             pending.reset();
@@ -446,7 +444,12 @@ class AndroidSession {
                 opening = false;
                 finishFilm();
             } else {
+                const bool resume = !fresh && (world || pending);
                 leaveScene();
+                if (resume && home) {
+                    menu.show("continue", menu.continueFocus());
+                    home->journey.go(journeyDoor(menu.screen), home->time, true);
+                }
             }
             if (home) menu.showError(menu.english ? "Could not load the selection" : "No se pudo cargar la selección");
             return true;

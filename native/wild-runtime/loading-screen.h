@@ -83,12 +83,12 @@ class LoadingScreen {
     }
     void stopAmbient() { sound.stop(); }
     void cancel() {
+        draft.reset();
         if (!active)
             return;
         active = false;
         movie.reset();
         loader.cancel();
-        draft.reset();
         sound.stop();
     }
     void event(const SDL_Event &ev, int width, int height) {
@@ -179,16 +179,24 @@ class LoadingScreen {
             renderer.draw(cmd, pass, w, h, opacity);
     }
     bool complete() const { return active && transition >= 1.f; }
+    void acceptSession() {
+        if (draft) {
+            draft->publish();
+            draft.reset();
+        }
+    }
     Campaign finish() {
         if (!complete() || !draft)
             throw std::logic_error("Incomplete loading");
-        auto state = draft->finish();
+        // A ready landscape does not imply a successful start. Publish a new
+        // or imported slot only when the session has accepted its snapshot.
+        auto state = draft->take();
+        if (!draft->staged()) draft.reset();
         if (movie) {
             SDL_Log("Opening complete time=%.3f", movie->time());
             movie.reset();
         } else
             SDL_Log("garden complete plants=%zu", plantCount());
-        draft.reset();
         active = false; // keep the ambient loop through the world transition
         return state;
     }

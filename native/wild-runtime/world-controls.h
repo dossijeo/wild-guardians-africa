@@ -96,7 +96,7 @@ class WorldControls {
         bool hit(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
     };
     std::array<Point, 2> touches{};
-    int width = 1280, height = 720, mouse = 0, armed = -1, focus = 0;
+    int width = 1280, height = 720, mouse = 0;
     float lastX = 0, lastY = 0;
     bool arrows[4] = {}, rotateKeys[2] = {}, english = false, showFocus = false;
     bool reducedMotion = false;
@@ -121,26 +121,6 @@ class WorldControls {
     const WorldFrame *world = nullptr;
     const Campaign *game = nullptr;
     static constexpr float pi = 3.14159265358979323846f;
-    Rect button(int id) const {
-        float bw = std::min(130.f, std::max(80.f, width * .29f)), bh = 44.f, gap = 8.f;
-        return {width * .5f + (id - 1) * (bw + gap) - bw * .5f, float(height) - bh - 12, bw, bh};
-    }
-    int hit(float x, float y) const {
-        if (live.active || live.hiring) return -1;
-        for (int i = 0; i < 3; i++)
-            if (button(i).hit(x, y))
-                return i;
-        return -1;
-    }
-    void activate(int id) {
-        if (live.active || live.hiring) return;
-        if (id == 0)
-            recenter();
-        else if (id == 1)
-            info = true;
-        else if (id == 2)
-            back = true;
-    }
     void pan(float dx, float dy) {
         if (dx != 0 || dy != 0) { cameraFocus.cancel(); eventFrame.interrupt(); }
         wild::panCamera(camera, homeX, homeZ, dx, dy);
@@ -163,11 +143,6 @@ class WorldControls {
                 i = j;
         if (i < 0)
             return;
-        if (armed >= 0) {
-            touches[i].x = x;
-            touches[i].y = y;
-            return;
-        }
         if (x != touches[i].x || y != touches[i].y) eventFrame.interrupt();
         if (touchCount() == 1) {
             cameraFocus.cancel();
@@ -457,7 +432,6 @@ class WorldControls {
         crew = {};
         feedback.clear();
         wasHiring = false;
-        focus = 0;
         showFocus = false;
         cancelPointer();
         recenter();
@@ -531,7 +505,6 @@ class WorldControls {
         liveDragged = false;
         groundGesture = false;
         mouse = 0;
-        armed = -1;
         for (auto &p : touches)
             p.active = false;
         for (bool &b : arrows)
@@ -570,17 +543,6 @@ class WorldControls {
                     zoom(1);
                 else if (k == SDLK_MINUS || k == SDLK_KP_MINUS)
                     zoom(-1);
-                else if (k == SDLK_TAB) {
-                    if (showFocus)
-                        focus = (focus + ((e.key.mod & SDL_KMOD_SHIFT) ? 2 : 1)) % 3;
-                    else {
-                        focus = (e.key.mod & SDL_KMOD_SHIFT) ? 2 : 0;
-                        showFocus = true;
-                    }
-                } else if ((k == SDLK_RETURN || k == SDLK_SPACE) && !mouse && touchCount() == 0) {
-                    showFocus = true;
-                    activate(focus);
-                }
             }
             return;
         }
@@ -595,32 +557,23 @@ class WorldControls {
             mouse = e.button.button;
             lastX = e.button.x;
             lastY = e.button.y;
-            armed = mouse == SDL_BUTTON_LEFT ? hit(lastX, lastY) : -1;
             showFocus = false;
-            if (armed >= 0)
-                focus = armed;
             return;
         }
         if (e.type == SDL_EVENT_MOUSE_MOTION && mouse) {
             float x = e.motion.x, y = e.motion.y;
-            if (armed < 0) {
-                // Hit tests use HUD units. Mouse camera sensitivity uses window pixels.
-                const float dx = (x - lastX) * pixelsPerUnit, dy = (y - lastY) * pixelsPerUnit;
-                if (mouse == SDL_BUTTON_LEFT)
-                    pan(dx, dy);
-                else
-                    orbit(dx, dy);
-            }
+            // Mouse camera sensitivity uses window pixels.
+            const float dx = (x - lastX) * pixelsPerUnit, dy = (y - lastY) * pixelsPerUnit;
+            if (mouse == SDL_BUTTON_LEFT)
+                pan(dx, dy);
+            else
+                orbit(dx, dy);
             lastX = x;
             lastY = y;
             return;
         }
         if (e.type == SDL_EVENT_MOUSE_BUTTON_UP && mouse == e.button.button) {
-            int action = armed;
             mouse = 0;
-            armed = -1;
-            if (action >= 0 && button(action).hit(e.button.x, e.button.y))
-                activate(action);
             return;
         }
         if (e.type == SDL_EVENT_FINGER_DOWN) {
@@ -632,13 +585,7 @@ class WorldControls {
             for (auto &p : touches)
                 if (!p.active) {
                     p = {e.tfinger.fingerID, e.tfinger.x * width, e.tfinger.y * height, true};
-                    if (touchCount() == 1) {
-                        armed = hit(p.x, p.y);
-                        showFocus = false;
-                        if (armed >= 0)
-                            focus = armed;
-                    } else
-                        armed = -1;
+                    showFocus = false;
                     break;
                 }
             return;
@@ -650,13 +597,7 @@ class WorldControls {
         if (e.type == SDL_EVENT_FINGER_UP || e.type == SDL_EVENT_FINGER_CANCELED) {
             for (auto &p : touches)
                 if (p.active && p.id == e.tfinger.fingerID) {
-                    int action = armed;
-                    bool cancel = e.type == SDL_EVENT_FINGER_CANCELED;
                     p.active = false;
-                    armed = -1;
-                    if (!cancel && action >= 0 &&
-                        button(action).hit(e.tfinger.x * width, e.tfinger.y * height))
-                        activate(action);
                     break;
                 }
             return;
@@ -699,47 +640,8 @@ class WorldControls {
         correctHeight();
     }
     void draw(WildUI &ui, bool assetWarning = false, bool reading = false) const {
-        if (!game)
-            return;
-        if (live.active || live.hiring) {
+        if (game && (live.active || live.hiring))
             drawLive(ui, assetWarning, reading);
-            return;
-        }
-        static const char *esBiome[] = {"Sabana",   "Gran río",   "Manglares",
-                                        "Volcanes", "Gran cañón", "Desierto"};
-        static const char *enBiome[] = {"Savanna",   "Great River",  "Mangroves",
-                                        "Volcanoes", "Grand Canyon", "Desert"};
-        int idx = std::clamp(game->biome, 0, 5), day = game->day, money = game->money;
-        std::string biome = english ? enBiome[idx] : esBiome[idx];
-        const int minutes = HudClock{}.minuteAt(game->time);
-        char buffer[8];
-        std::snprintf(buffer, sizeof(buffer), "%02d:%02d", minutes / 60, minutes % 60);
-        std::string clock(buffer);
-        float w = std::max(1.f, std::min(float(width) - 24.f, 530.f)), x = (width - w) * .5f;
-        // La placa usa los mismos filetes y madera del atlas de botones.
-        ui.sprite("button", x, 10, w, 66, 0xe6ddc9f2);
-        ui.text((english ? "EXPLORE  ·  " : "EXPLORACIÓN  ·  ") + biome, width * .5f, 30, 18, w - 36,
-                0xffd989ff, true);
-        std::string status = (english ? "Day " : "Día ") + std::to_string(day) + "   ·   " + clock +
-                             "   ·   " + (english ? "Balance " : "Saldo ") + std::to_string(money);
-        ui.text(live.message.empty() ? status : live.message, width * .5f, 55, 18, w - 34, 0xfff4d2ff);
-        const char *es[] = {"Centrar", "Información", "Volver"};
-        const char *en[] = {"Center", "Information", "Back"};
-        for (int i = 0; i < 3; i++) {
-            auto r = button(i);
-            ui.sprite(i == 1 ? "primary" : "button", r.x, r.y, r.w, r.h,
-                      armed == i ? 0xbcc3aaff : 0xffffffff);
-            if (showFocus && focus == i)
-                ui.sprite("focus", r.x, r.y, r.w, r.h);
-            ui.text(english ? en[i] : es[i], r.x + r.w / 2, r.y + r.h / 2, 18, r.w * .84f);
-        }
-        if (live.available) {
-            auto r = playRect();
-            ui.sprite("primary", r.x, r.y, r.w, r.h);
-            const char *label =
-                live.busy ? (english ? "Starting..." : "Iniciando...") : (english ? "Play" : "Jugar");
-            ui.text(label, r.x + r.w / 2, r.y + r.h / 2, 19, r.w * .84f);
-        }
     }
 
   private:
@@ -748,7 +650,6 @@ class WorldControls {
         int id;
         Rect r;
     };
-    Rect playRect() const { return {width * .5f - 72.f, float(height) - 110.f, 144.f, 46.f}; }
     bool modal() const { return live.outcome || live.hiring || page != 0; }
     using Header = HudHeaderLayout;
     Header header() const { return hudHeaderLayout(width, height); }
@@ -934,11 +835,7 @@ class WorldControls {
     }
     std::vector<HudItem> liveItems() const {
         std::vector<HudItem> v;
-        if (!live.active && !live.hiring) {
-            if (live.available)
-                v.push_back({90, playRect()});
-            return v;
-        }
+        if (!live.active && !live.hiring) return v;
         auto add = [&](int id, float x, float y, float w, float h) { v.push_back({id, {x, y, w, h}}); };
         const float W = float(width), H = float(height);
         if (live.outcome) {
@@ -1126,10 +1023,6 @@ class WorldControls {
             wallStarted = false;
             tool = 0;
             feedback.clear();
-        }
-        if (id == 90) {
-            action = "play";
-            return;
         }
         if (id == 10) {
             cancelPointer();
@@ -1521,10 +1414,6 @@ class WorldControls {
         bool active = live.active || live.hiring;
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
             auto k = e.key.key;
-            if (k == SDLK_G && !active && live.available) {
-                choose(90);
-                return true;
-            }
             if (active) {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {

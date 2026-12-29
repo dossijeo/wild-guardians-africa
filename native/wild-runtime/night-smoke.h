@@ -5,7 +5,6 @@
 // All inputs use normal WorldView controls. No simulation delta is injected.
 struct NightSmoke {
     enum class Result { pending, failed, passed, reload };
-    bool playSent = false;
 #ifdef WILD_CPP_HOST
     bool requestedSave = false, reopened = false;
     bool expansion = false, gate = false, lesson = false;
@@ -253,7 +252,6 @@ struct NightSmoke {
         }
         if (!controls.live.saveConfirmation) return Result::failed;
         reopened=true;
-        playSent=false;
         lastProgressNs=0;
         return Result::reload;
     }
@@ -309,13 +307,7 @@ struct NightSmoke {
             input.key.key = code;
             view.event(input, w, h);
         };
-        if (!hud.active) {
-            if (!playSent) {
-                playSent = true;
-                key(SDLK_G);
-            }
-            return Result::pending;
-        }
+        if (!hud.active) return Result::failed;
 #ifdef WILD_CPP_HOST
         if (field) return harvestSeeds(view,w,h,now);
         if (expectedPick >= 0) return harvestContact(view);
@@ -345,7 +337,6 @@ struct NightSmoke {
         if (!reopened) {
             if (!hud.saveConfirmation) return Result::failed;
             reopened = true;
-            playSent = false;
             lastProgressNs = 0;
             return Result::reload;
         }

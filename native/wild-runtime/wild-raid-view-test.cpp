@@ -280,7 +280,6 @@ struct RaidViewProbe {
         return mask;
     }
     static bool nativeEnabled(const WorldView &view) { return bool(view.animalDraw); }
-    static bool revealing(const WorldView &view) { return view.reveal.moving(); }
     static void report(const WorldView &view) {
         const auto &hud = view.controls.live;
         const auto *batch = view.animalDraw ? view.animalDraw->batch() : nullptr;
@@ -427,11 +426,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
     view.open(std::move(game), settings, false, storage.profile);
     if (!RaidViewProbe::nativeEnabled(view))
         throw std::runtime_error("Default native animal activation unavailable");
-    SDL_Event play{};
-    play.type = SDL_EVENT_KEY_DOWN;
-    play.key.key = SDLK_G;
-    play.key.down = true;
-    bool sent = false;
+    if (view.startFailed()) throw std::runtime_error("Saved raid launch rejected");
     // Inspect the start publication. Do not accumulate simulation time while
     // waiting for assets. Only the test controls the supplied delta.
     const char *tracePath = SDL_getenv("WG_RAID_FRAME_TRACE");
@@ -451,11 +446,7 @@ void run(SDL_GPUDevice *device, const fs::path &snapshot, const char *output) {
             RaidViewProbe::report(view);
             throw std::runtime_error("Raid not ready");
         }
-        // Even reduced motion has a short reveal that consumes input.
-        if (!sent && !RaidViewProbe::revealing(view)) {
-            view.event(play, 640, 360);
-            sent = true;
-        }
+        if (view.startFailed()) throw std::runtime_error("Saved raid did not activate");
         const auto dayTime = RaidViewProbe::campaignTime(view);
         const auto calls0 = allocation_test::calls;
         const auto advanceStart = Clock::now();

@@ -40,8 +40,8 @@ class AndroidCampaign {
             if (view.ready()) view.renderer.trimGeometry();
         } else if (active() && width && height) view.event(event, width, height);
     }
-    bool importAccepted() const {
-        if (!view.sessionAvailable()) throw std::runtime_error("Imported campaign rejected");
+    bool sessionAccepted() const {
+        if (view.startFailed()) throw std::runtime_error("Campaign start failed");
         return view.sessionActive();
     }
     int movie() const { return view.campaignMovie(); }

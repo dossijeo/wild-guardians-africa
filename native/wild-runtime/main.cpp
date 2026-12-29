@@ -359,6 +359,7 @@ struct App {
         loading.cancel();
         loading.stopAmbient();
         world.close();
+        refresh();
         audio();
         wildMenu.cancelPointer();
         if (loading.source == LoadingScreen::Source::Import)
@@ -803,6 +804,7 @@ int main(int argc, char **argv) {
                         bool fresh = app.world.fresh();
                         app.world.event(scaled, pixelW, pixelH);
                         if (!app.world.active) {
+                            app.loading.cancel();
                             app.loading.stopAmbient();
                             app.refresh();
                         }
@@ -971,7 +973,13 @@ int main(int argc, char **argv) {
                 app.world.finishCampaignMovie();
             }
             app.world.advance(dt);
-            if (const int act = app.world.campaignMovie(); act && !app.campaignFilm) {
+            try {
+                if (app.world.startFailed()) throw std::runtime_error("Campaign start failed");
+                if (app.world.sessionActive()) app.loading.acceptSession();
+            } catch (const std::exception &e) {
+                app.loadingFailed(e);
+            }
+            if (const int act = app.world.campaignMovie(); app.world.active && act && !app.campaignFilm) {
                 app.campaignFilm = app.media.open(act, app.wildMenu.english);
                 app.audio();
                 if (!app.campaignFilm) {
@@ -1064,7 +1072,9 @@ int main(int argc, char **argv) {
         if (app.world.active && !app.campaignFilm && !app.world.prepare(cmd, app.ui, app.wildMenu, int(width), int(height), dt)) {
             SDL_Log("World: %s", app.world.renderer.error.c_str());
             app.world.close();
+            app.loading.cancel();
             app.loading.stopAmbient();
+            app.refresh();
             app.audio();
             app.wildMenu.showError(app.wildMenu.english ? "Could not display the world."
                                                         : "No se pudo mostrar el mundo.");

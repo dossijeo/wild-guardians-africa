@@ -130,8 +130,12 @@ class WorldView {
     int campaignMovie() const { return live.movie(); }
     void finishCampaignMovie() { live.endMovie(controls.live); }
     bool fresh() const { return card.fresh; }
-    bool sessionAvailable() const { return controls.live.available; }
+    // A request owns busy until the first publication. A failed dispatch
+    // or a rejected start releases it without activating the campaign.
     bool sessionActive() const { return controls.live.active; }
+    bool startFailed() const {
+        return active && !sessionActive() && (!controls.live.available || !controls.live.busy);
+    }
     friend struct NightSmoke;
     bool showingIntroduction() const { return introDrawn; }
     bool ready() const { return bool(frame); }
@@ -338,10 +342,12 @@ class WorldView {
         itemsChanged = false;
         elapsed = 0;
         reveal.start(settings.reduced);
-        if(fresh && controls.live.available){
-            controls.action="play";
-            live.command(controls,card.game);
-        }
+        // Opening and resuming share one launch path. Only a new campaign
+        // should receive the fresh tutorial policy, prologue and first photo.
+        if (!controls.live.available) throw std::runtime_error("Campaign is not playable");
+        controls.action = "play";
+        live.command(controls, card.game);
+        if (startFailed()) throw std::runtime_error("Campaign start rejected");
         travel = {};
     }
     void suspend(bool paused) {
@@ -477,7 +483,7 @@ class WorldView {
             close();
     }
     void advance(float dt) {
-        if (photos && !photos->firstSite.empty() && !reveal.moving()) photograph(true);
+        if (sessionActive() && photos && !photos->firstSite.empty() && !reveal.moving()) photograph(true);
         // Keep the latest full publication across skipped presents.
         itemsChanged |= live.advance(card.game, *frame, controls, card.active, dt);
         if (frame->landscapeRevision != landscapeRevision) {
