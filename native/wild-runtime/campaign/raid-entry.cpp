@@ -900,9 +900,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             // A second formation can arrive before civilian work resumes.
             // Transfer its previously orphaned work at the loss boundary.
             if (center.at("status")=="ruined") {
-                spatial::WorkerPlan retired;
-                for (const auto &t:game.at("tasks")) retired.removeTask(number(t.at("id")));
-                if (!retired.apply()) throw std::runtime_error("Old work orders still active");
+                workforce::WorkRoutes::retireOrders(game);
                 dawn::reassignFarm(game,farmService);
                 for (auto &worker:game.at("workers")) {
                     if (worker.at("centerId")!=center.at("id")) continue;

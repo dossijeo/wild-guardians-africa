@@ -665,6 +665,42 @@ static void exportGate(const std::filesystem::path &dir) {
     throw std::runtime_error("No night encounter after building");
 }
 
+static void shiftBoundary(Json game) {
+    game["pauses"]=Json::array();
+    game["initialPreparation"]=false;
+    game["hiringPaidDay"]=game.at("day");
+    FarmReplay run;
+    // The last arrival cannot reach the first field before shift end.
+    // The next roster must receive exactly one order for the same crop.
+    for (bool reopen:{false,true}) {
+        auto late=game;
+        late["time"]=late["elapsed"]=249.875;
+        late["dayPlan"]=nullptr;
+        late["nightPlan"]={{"at",320.},{"done",true}};
+        const auto oldId=late.at("tasks").front().at("id");
+        const auto crop=late.at("tasks").front().at("targetId");
+        run.start(late);
+        if (run.send({{"action","extra"},{"crew",{0,0,1,0}}}).at("note")!="")
+            throw std::runtime_error("Late arrival rejected");
+        run.send({{"action","advance"},{"seconds",.125}});
+        run.send({{"action","advance"},{"seconds",350.}});
+        auto fresh=run.save();
+        if (fresh.at("day")!=2 || fresh.at("tasks").size()!=1 || fresh.at("tasks").front().at("id")==oldId)
+            throw std::runtime_error("Field order was not rebuilt at dawn");
+        if (reopen) run.start(fresh);
+        if (run.send({{"action","hire"},{"crew",{0,0,1,0}}}).at("note")!="")
+            throw std::runtime_error("Second shift rejected");
+        run.send({{"action","advance"},{"seconds",.25}});
+        const auto roster=run.save();
+        if (roster.at("tasks").size()!=1 || roster.at("tasks").front().at("id")==oldId ||
+            roster.at("tasks").front().at("targetId")!=crop ||
+            roster.at("workers").front().at("taskId")!=roster.at("tasks").front().at("id") ||
+            roster.at("tasks").front().at("workerId")!=roster.at("workers").front().at("id"))
+            throw std::runtime_error("Stale field reservation at dawn");
+        std::cout<<"Field order reassigned at dawn reopened="<<reopen<<std::endl;
+    }
+}
+
 static void restoredEncounter(Json scene) {
     scene.update(Json{{"time",420.0312499},{"elapsed",420.0312499},{"initialPreparation",false},
         {"hiringPaidDay",1},{"dayPlan",nullptr},{"pauses",Json::array()},
@@ -1463,7 +1499,9 @@ int main(int argc,char **argv) try {
     }
     if (argc==3 && std::string(argv[2])=="--crop") {
         std::ifstream input(argv[1]);
-        test::cropAttack<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
+        const auto farm=Json::parse(input).at(0).at("snapshot");
+        shiftBoundary(farm);
+        test::cropAttack<FarmReplay>(farm);
         return 0;
     }
     if ((argc==3 || argc==4) && std::string(argv[2])=="--lessons") {
@@ -1639,6 +1677,7 @@ int main(int argc,char **argv) try {
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        shiftBoundary(cases.front().at("snapshot"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));
         mixedWave(cases.front().at("snapshot"));

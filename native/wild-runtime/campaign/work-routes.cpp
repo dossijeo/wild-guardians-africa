@@ -283,6 +283,15 @@ void WorkRoutes::interrupt(Json &w) {
     }
 }
 
+// Dawn and the loss of a center rebuild the list of available jobs.
+// Remove the old offers before those identifiers leave the campaign.
+// Home routes and the physical owners of the fields remain live.
+void WorkRoutes::retireOrders(const Json &game) {
+    spatial::WorkerPlan retired;
+    for (const auto &t:game.at("tasks")) retired.removeTask(key(t.at("id")));
+    if (!retired.apply()) throw std::runtime_error("Old work orders still active");
+}
+
 void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget) {
     // Release only jobs for the replaced object. All unrelated cargo and service
     // reservations keep their owner and their confirmed progress.

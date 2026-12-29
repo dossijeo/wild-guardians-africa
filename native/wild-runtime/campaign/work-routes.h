@@ -39,6 +39,7 @@ class WorkRoutes {
     WorkRoutes(const WorkRoutes &)=delete;
     WorkRoutes &operator=(const WorkRoutes &)=delete;
     void resume(Json &game);
+    static void retireOrders(const Json &game);
     void releaseJobs(Json &game,const std::string &id,bool removeTarget=false);
     void releaseCrop(Json &game,Json &crop,bool removed);
     bool bless(Json &game,const std::string &id,const std::string &command);

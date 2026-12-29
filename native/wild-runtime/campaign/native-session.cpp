@@ -205,6 +205,7 @@ struct NativeSession::State {
             constexpr Tick endCycle=workforce::model::calendar::cycleSeconds*second;
             if (now>=endCycle) {
                 placement.prepareMotion(game);
+                routes.retireOrders(game);
                 dawn::closeNight(game,farmService);
                 routes.plotsChanged();
                 return requested-left;

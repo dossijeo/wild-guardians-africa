@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**332 · Cambio de turno.** Al amanecer, el planificador retira los encargos del turno anterior antes de reconstruir la cola de trabajo. Así se conservan las rutas de regreso y se evita asignar una tarea que ya no existe. Se usa la misma operación al perder un centro. El control contrata a 125 ms del final del turno y comprueba que al día siguiente un único trabajador recibe un encargo nuevo para la misma planta, tanto al continuar como al volver a cargar la partida.
+
 **331 · Importación de partidas en WebGPU.** El almacén de la campaña C++ valida la estructura con `nativeSlot` antes de abrir una transacción de escritura. En Edge se descartaron las partidas de incursión sin órdenes, con pasos antiguos, sin aldeas, con resultado final o de versión 1. Se recuperaron sin cambios la partida válida de Windows y una variante con texto Unicode. Las partidas ya almacenadas se conservan. La sesión sigue comprobando la coherencia del mundo al abrirlo.
 
 **330 · Jornal mínimo y Despertar.** La reserva para contratar y el aviso al reparar usan el menor de los dos salarios de la campaña. El HUD calcula el porcentaje sobre la carga máxima y solo muestra el 100 % cuando la carga está completa. La oferta muestra las bonificaciones de una fuente de bendición y desactiva la confirmación si se pierde el objetivo.
