@@ -12,8 +12,8 @@ import {deserialize} from '../src/persistence/snapshots.js';
 
 function fixture(){
  const state=Game.newGame({seed:712,slotId:'checkpoint-fixture'});state.day=3;state.time=20;
- state.workers=[{id:'worker-1',x:3,z:4,status:'idle',profile:'olderFemale',contractDay:3,taskId:null}];
- state.tasks=[{id:'task-2',targetId:'crop-3',blocked:true,workerId:null}];
+ state.workers=[{id:`worker-${state.nextId++}`,x:3,z:4,status:'idle',profile:'olderFemale',contractDay:3,taskId:null}];
+ state.tasks=[{id:`task-${state.nextId++}`,targetId:'crop-3',blocked:true,workerId:null}];
  return {state,nav:{config:{seed:'712'},profile:{density:1},activeBounds:[-32,-32,32,32],raidView:{eye:{x:2,z:3},target:{x:1,z:1}}},live:{tasks:{blocked:128}}};
 }
 test('checkpoint captures only new backlogs at throttled boundaries and owns no live references',()=>{
