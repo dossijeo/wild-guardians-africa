@@ -601,6 +601,48 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
             const auto rebuilt=run.save();
             check(rebuilt.at("structures").back().at("villageId")==rebuilt.at("villages").back().at("id"),
                   "rebuilt center supplied across canyon");
+            // Even after paying today's crew, a discretionary purchase must
+            // leave enough to restore production, or the wage floor if higher.
+            for (const bool lost:{false,true}) {
+                const int floor=lost?805:30;
+                for (int balance:{50029,50030,50804,50805}) {
+                    auto night=lost?ruined:before;
+                    night.update({{"time",599.875},{"elapsed",60599.875},
+                                  {"nightPlan",{{"at",360},{"done",true}}}});
+                    auto &ledger=night.at("ledger");
+                    auto &grant=ledger.at("entries").at("profit").at("n");
+                    grant=std::to_string(std::stoll(grant.template get<std::string>())+balance+30-workforce::coins(ledger));
+                    ledger.at("balance")["n"]=std::to_string(balance+30);
+                    run.start(night);
+                    const auto dawn=run.send({{"action","advance"},{"seconds",.25}});
+                    check(dawn.at("day")==102 && dawn.at("hiringReserve")==(lost?805:5),"wrong dawn reserve");
+                    const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
+                    check(paid.at("money")==balance && paid.at("hiring")==false,"wage not paid");
+                    const auto prior=run.save();
+                    const auto quote=request(false,x,z);
+                    const bool allow=balance-50000>=floor;
+                    check(quote.at("valid")==true && quote.at("affordable")==allow,"unsafe foundation offer");
+                    unchanged(prior,run.save());
+                    const auto order=request(true,x,z);
+                    const auto after=run.save();
+                    check(order.at("valid")==allow && order.at("affordable")==allow &&
+                          after.at("villages").size()==(allow?2:1),"unsafe foundation charge");
+                    if (!allow) {
+                        auto copy=after;
+                        for (auto k:{"slotId","savedAt"}) copy.at(k)=prior.at(k);
+                        check(copy==prior,"rejected purchase changed the campaign");
+                    }
+                    const int left=balance-(allow?50000:0);
+                    check(run.start(after).at("money")==left,"wrong balance after foundation reload");
+                    const auto &center=night.at("structures").front();
+                    const double cx=center.at("x"),cz=center.at("z");
+                    if (lost)
+                        check(run.send({{"action","center"},{"x",cx},{"z",cz}}).at("note")=="","rebuild blocked");
+                    const auto seed=run.send({{"action","plant"},{"crop",0},{"x",cx-6},{"z",cz}});
+                    check(seed.at("note")=="" && seed.at("money")==left-(lost?805:5),"seed blocked after expansion");
+                }
+            }
+            std::cout<<"Expansion budget: 8 offers, orders, reloads and sowings\n";
         }
         std::cout<<"Expansion "<<label<<" shift="<<moved<<" purchased and reloaded twice\n";
     }

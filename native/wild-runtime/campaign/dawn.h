@@ -121,8 +121,17 @@ inline int startupCost(const Json &game) {
     return (center?0:model::centerPrice)+seed;
 }
 
+inline constexpr int wageFloor=std::min(model::terms.young,model::terms.older);
+
 inline int minimum(const Json &game) {
-    return startupCost(game)+std::min(model::terms.young,model::terms.older);
+    return startupCost(game)+wageFloor;
+}
+
+// Discretionary spending must leave a route back to production. Before
+// payroll the crew still needs paying. Afterwards, do not charge it twice.
+inline int spendingReserve(const Json &game) {
+    if (game.at("hiringPaidDay")!=game.at("day")) return minimum(game);
+    return std::max(wageFloor,startupCost(game));
 }
 
 // The normal reserve remains in force for discretionary purchases. Never
@@ -130,7 +139,7 @@ inline int minimum(const Json &game) {
 inline bool canPlace(const Json &game,bool plant,int price) {
     const auto balance=workforce::coins(game.at("ledger"));
     if (balance<price) return false;
-    if (balance-price>=std::min(model::terms.young,model::terms.older)) return true;
+    if (balance-price>=wageFloor) return true;
     if (game.at("hiringPaidDay")!=game.at("day")) return false;
     if (plant) return price==cheapestSeed() && !hasProduce(game,true);
     return !activeCenter(game) && balance>=startupCost(game);

@@ -1,4 +1,5 @@
 #include "expansion.h"
+#include "dawn.h"
 #include "placement.h"
 #include "dry-placement.h"
 #include "farm-access.h"
@@ -202,8 +203,7 @@ Json Placement::village(Json &game,const Json &input,const std::string &command)
     const auto at=location(input);
     if (!map.covers(at[0],at[1])) return result;
     const bool preview=input.at("action")=="previewVillage";
-    const auto reserve=std::min(workforce::model::terms.young,workforce::model::terms.older);
-    result["affordable"]=workforce::coins(ledger)-reserve>=*price;
+    result["affordable"]=workforce::coins(ledger)-dawn::spendingReserve(game)>=*price;
     if (!preview && (!result.at("affordable").get<bool>() || input.at("action")!="foundVillage")) return result;
 
     prepareMotion(game);
