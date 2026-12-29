@@ -162,9 +162,9 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     };
     // Both the outward and the interrupted path use the very same anchors.
     auto launch = [&](const ActorClip &stride, Step step, float target, unsigned origin,
-                      float begin, float span, float u, float last = 0.f) -> Sample {
+                      float begin, float span, float u, float last = 0.f, float firstKey = .16f) -> Sample {
         for (unsigned l = 3; l > 0; --l) {
-            float k = begin + (1 - begin) * (l == 3 ? .16f : l == 2 ? .50f : .82f);
+            float k = begin + (1 - begin) * (l == 3 ? firstKey : l == 2 ? .50f : .82f);
             float time = target - (1 - k) * span * (step == Step::walk ? 1.5f : 1.f);
             const auto next = at(stride, time, l);
             if (u <= k) {
@@ -267,6 +267,17 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
     }
     const auto hold = poses.rise + CratePoses::riseSteps * CratePoses::loaded;
     if (from==Step::box && poses.carryEnd && cue.halt==Step::box) {
+        // The root already moves at evacuation speed. Resolve the visible
+        // lift pair, then lower the arms while taking the first step.
+        if (cue.pickupDash && to==Step::run) {
+            const auto pose = poses.launchPose(cue.planted,a.load.rise,cue.phase,cue.haltAge,cue.haltTarget);
+            const bool right = pose.mix>=.5f;
+            constexpr float resolve=.016f;
+            if (cue.age<resolve)
+                return {pose.a,pose.b,pose.mix+(float(right)-pose.mix)*(cue.age/resolve)};
+            return launch(clip,to,cue.target,right ? pose.b : pose.a,0,settle-resolve,
+                          (cue.age-resolve)/(settle-resolve),0,.275f);
+        }
         const float progress = (cue.age-.012f)/(.30f*(settle-.012f));
         if (progress < 1)
             return poses.interruptedLift(a,cue.phase,cue.planted,cue.age/.012f,std::max(0.f,progress));

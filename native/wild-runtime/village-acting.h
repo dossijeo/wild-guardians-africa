@@ -196,7 +196,9 @@ inline void projectStep(WorldActor &a, const WorldActor &p, float span) noexcept
         a.step.age += span;
         return;
     }
-    if (span <= 0 || span > .125f || (from == Step::box && p.load.rise < 1)) return;
+    if (span <= 0 || span > .125f) return;
+    if (from==Step::box && p.load.rise<1 &&
+        (!p.load.carry || (p.load.planted>0 && p.load.planted<1 && p.step.from!=Step::box))) return;
     const float rate = to == Step::walk ? 1.5f : 1.f;
     // After the shared arm release the first stride is still blending.
     // Redirect its displayed rows instead of starting from raw locomotion.
@@ -272,6 +274,8 @@ inline void interpolateStep(const WorldActor &p, WorldActor &a, float tail) noex
             ? resumedWork(a.step.from, workerStep(p.clip), workerStep(a.clip), p.step.age) :
         a.step.from==Step::box && p.clip=="idle" ? releaseAge(p.load.release) : 0.f;
     a.step.age += (start - a.step.age)*tail;
+    // Keep the established alarm interpolation in interruptWork.
+    if (a.step.pickupDash) return;
     if (p.clip != a.clip) {
         // Start on the displayed foot and keep the furrow offset at zero
         // there. The confirmed target and all subsequent samples stay live.
@@ -309,26 +313,79 @@ inline void followPath(WorldActor &a,const WorldActor &p,float span,float travel
 
 // A late join or ambiguous interval leaves the normal Harvest untouched.
 inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span,
-                                    bool pathLook=true) noexcept {
+                                    bool pathLook=true, bool escapeOnly=false, bool resumeOnly=false) noexcept {
     if(!worker(a) || (a.clip!="plant" && a.clip!="harvest" && a.clip!="water" && workerStep(a.clip)==Step::none))return;
     auto it=std::find_if(before.begin(),before.end(),[&](const auto& p){return p.id==a.id;});
     if(it==before.end()||!worker(*it)||it->model!=a.model||it->faceTraits!=a.faceTraits)return;
     const auto &p=*it;
     float dx=p.x-a.x,dz=p.z-a.z;
-    if(dx*dx+dz*dz>1.f)return;
+    const float travel=dx*dx+dz*dz;
+    if(travel>1.f)return;
+    if (escapeOnly) {
+        if (a.id.empty() || (resumeOnly && !p.step.pickupDash)) return;
+        // An alarm publishes returning before the route is reserved. A
+        // blocked reservation can go straight to Idle on the next tick.
+        const bool waiting = p.clip=="run" && p.step.pickupDash &&
+                             p.step.from==Step::box && p.step.age==0;
+        const bool releasing = p.clip=="idle" && p.step.pickupDash &&
+                               p.load.release>0 && p.load.release<1;
+        if (a.clip=="idle" && (waiting || releasing) && travel==0 && span<=.125f) {
+            a.load=p.load;
+            if (waiting) {
+                a.load.lastPhase=p.step.phase;
+                a.load.planted=p.step.planted;
+            }
+            a.load.release=std::clamp(a.load.release+span/.35f,.000001f,1.f);
+            a.step.pickupDash=a.load.release<1;
+            a.step.halt=Step::box;
+            a.step.haltAge=p.step.haltAge;
+            a.step.haltTarget=p.step.haltTarget;
+            return;
+        }
+        if (a.clip!="run") return;
+        if (waiting && travel==0 && p.time==a.time) {
+            a.step=p.step;
+            a.load=p.load;
+            return;
+        }
+        const bool start = p.clip=="carry" && p.load.carry && p.load.rise<1.f &&
+            p.load.planted>0 && (p.step.from==Step::box || (p.load.planted==1 && p.step.from==Step::none)) &&
+            span<=.125f && (span>0 || travel==0);
+        if (start && travel==0) {
+            // Keep the two visible lift rows, without the crate. Only the
+            // first displacement should consume the launch curve.
+            a.step={Step::box,p.time,a.time+stepDuration(Step::box,Step::run)-.035f,0,p.load.planted};
+            a.step.halt=Step::box;
+            a.step.haltAge=p.step.from==Step::box ? p.step.phase : p.load.rise;
+            a.step.haltTarget=p.step.target;
+            a.step.pickupDash=true;
+            a.load.rise=p.load.rise;
+            return;
+        }
+        const bool resume = p.clip=="run" && p.step.pickupDash && p.step.from==Step::box &&
+            p.step.age<stepDuration(Step::box,Step::run) && (span>0 || (travel==0 && p.time==a.time));
+        if (!start && !resume) return;
+    }
     projectStep(a,p,span);
     if (pathLook) followPath(a,p,span,dx*dx+dz*dz);
     // A delivery can interrupt the first stride out of a queue. The box
     // route has no stop redirect, so retain its interrupted clocks here.
     if (a.clip=="idle" || (a.clip!="carry" && a.step.from==Step::box)) {
+        // A pickup can be interrupted before the first stride exists.
+        // At zero travel the launch curve starts on the exact lift pair.
+        const bool lifting = p.clip=="carry" && p.load.carry && p.load.planted==1 &&
+                             p.load.rise<1 && p.step.from==Step::none;
         const bool leaving = p.clip=="carry" && p.step.from==Step::box &&
                              p.load.planted>0 && (p.load.planted<1 || p.load.rise<1);
-        if (leaving || (p.step.halt==Step::box &&
+        if (lifting || leaving || (p.step.halt==Step::box &&
                         ((p.load.release>0 && p.load.release<.34f) || a.step.from==Step::box))) {
             a.step.halt = Step::box;
-            a.step.haltAge = leaving ? p.step.phase : p.step.haltAge;
+            a.step.haltAge = lifting ? p.load.rise : leaving ? p.step.phase : p.step.haltAge;
             a.step.haltTarget = leaving ? p.step.target : p.step.haltTarget;
             a.load.rise = p.load.rise;
+            if (a.clip=="run" && a.step.from==Step::box && (lifting || leaving) &&
+                p.load.rise<1.f && dx*dx+dz*dz>1.e-8f)
+                a.step.pickupDash=true;
         }
     }
     if(span==0){
@@ -448,7 +505,7 @@ enum class Notice { arrival, repair, blessing };
 // channels already evaluated on the destination worker.
 inline void interruptWork(const WorldActor &p, WorldActor &a, float tail) noexcept {
     if (p.clip==a.clip || (a.clip!="alert" && a.clip!="run") ||
-        a.step.from!=Step::none || a.model!=p.model || a.faceTraits!=p.faceTraits ||
+        (a.step.from!=Step::none && !a.step.pickupDash) || a.model!=p.model || a.faceTraits!=p.faceTraits ||
         !worker(a) || !worker(p)) return;
     if (p.clip!="carry" && p.clip!="plant" && p.clip!="water" && p.clip!="harvest" &&
         p.clip!="Dig" && p.clip!="idle" && p.clip!="alert" &&

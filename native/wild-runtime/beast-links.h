@@ -277,6 +277,7 @@ class BeastLinks {
         s.x = actor.x;
         s.z = actor.z;
         const double dt = now - s.at;
+        const float residual = s.corner;
         if (clip == prev && !attack(clip) && previousStance == actor.stance &&
             distance2 < 1.f && (s.corner || distance2 > .000001f) && dt > 0) {
             const float arc = std::remainder(s.last.heading + s.corner - key.heading, 6.2831853f);
@@ -378,6 +379,11 @@ class BeastLinks {
                     if ((prev == Clip::walk || attack(prev)) && clip == Clip::run && actor.stance == State::leave &&
                         dt > 0 && distance2 > .000001f && distance2 < 1.f) {
                         s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
+                        // A reversal should not finish a bend the body never showed.
+                        // Retire only the part that shortens the new turn, without
+                        // adding a full revolution or reversing past its destination.
+                        if (prev == Clip::walk && residual * s.turn < 0.f)
+                            s.turn += std::clamp(residual, -std::abs(s.turn), std::abs(s.turn));
                     }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);

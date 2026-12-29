@@ -58,6 +58,121 @@ int main() {
         SDL_SetMainReady();
         SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         check(SDL_Init(0), SDL_GetError());
+        // A confirmed escape drops the attachment but keeps the interrupted pickup pose.
+        for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            using namespace wild::acting;
+            VillageScene scene;
+            std::vector<WorldEffect> effects;
+            WorldActor workerRow;
+            workerRow.id="worker-1"; workerRow.model=model; workerRow.faceTraits=42;
+            auto publish=[&](WorldActor previous, WorldActor current, VillageScene::Options options,
+                             VillageScene::Interval interval) {
+                WorldActor other=previous;
+                other.id="worker-2";
+                std::vector<WorldActor> before{other,previous}, after{current};
+                scene.present(J::object(),14.,options,interval,before,after,effects,[](float,float){return 0.f;});
+                return after.front();
+            };
+            const VillageScene::Options field{false,false,false,true,1}, raid{true,false,false,true,1};
+            const VillageScene::Interval tick{.04,0,true};
+            const bool young=workerRow.model.find("young")==0;
+            auto last=workerRow;
+            last.clip="harvest";
+            for (int n=1;n<=(young?16:24);++n) {
+                auto crop=workerRow;
+                crop.clip="harvest";crop.time=.04f*n*(young?5.4f:3.6f);
+                last=publish(last,crop,field,tick);
+            }
+            check(last.load.pickup,"Pickup cadence lost");
+            auto box=workerRow;box.clip="carry";box.time=.35f;
+            const auto lift=publish(last,box,field,tick);
+            check(lift.load.carry && lift.load.rise<1,"Missing lift before raid");
+            auto run=workerRow;run.clip="run";run.time=.04f;run.z=.096f;
+            auto prior=lift;prior.gazeX=.52f;prior.smile=.3f;
+            const auto escape=publish(prior,run,raid,tick);
+            check(escape.step.pickupDash && !escape.load.carry && escape.clip=="run" &&
+                  escape.z==run.z && escape.time==run.time && escape.smile<0,"Raid lost moving pickup");
+            auto shown=escape;
+            interpolateStep(prior,shown,.5f);
+            interruptWork(prior,shown,.5f);
+            check(std::abs(shown.gazeX-.13f)<.00001f && shown.smile<0 &&
+                  std::abs(shown.step.age-.02f)<.00001f,"Escape changed alarm expression");
+            auto paused=raid;paused.paused=true;
+            const auto freeze=publish(escape,run,paused,{0,0,true});
+            check(freeze.step.pickupDash && freeze.step.age==escape.step.age,"Pause dropped pickup");
+            auto forward=freeze;
+            for (int n=2;n<=9;++n) {
+                auto next=run;next.z*=n;next.time*=n;
+                forward=publish(forward,next,raid,tick);
+                check(forward.step.pickupDash==(n<=8),"Incorrect escape duration");
+            }
+            auto still=run;still.z=0;
+            // The alarm can publish Run before the route has been reserved.
+            // No root advance is required until the next publication.
+            auto steady=lift;
+            steady.load.rise=1;
+            check(!publish(steady,still,raid,tick).step.pickupDash,
+                  "Completed pickup restarted during alarm");
+            for (double gap : {0., .04}) {
+                auto ready=still;
+                ready.time=0;
+                const auto start=publish(lift,ready,raid,{gap,0,true});
+                check(start.step.from==Step::box && start.step.pickupDash && !start.load.carry &&
+                      start.step.age==0.f && start.load.rise==lift.load.rise,
+                      "Alarm dropped the pose before root motion");
+                auto other=start;
+                other.id="worker-3";
+                std::vector<WorldActor> oldRows{other,lift},newRows{ready};
+                scene.present(J::object(),14.,paused,{0,0,true},oldRows,newRows,effects,
+                              [](float,float){return 0.f;});
+                check(!newRows.front().step.pickupDash, "Paused neighbor started pickup");
+                auto same=publish(start,ready,paused,{0,0,true});
+                check(same.step.pickupDash && same.step.age==start.step.age &&
+                      same.step.target==start.step.target,"Duplicate alarm changed pose");
+                auto resumed=publish(same,run,raid,tick);
+                check(resumed.step.pickupDash && std::abs(resumed.step.age-.04f)<.00001f &&
+                      resumed.step.target==start.step.target && resumed.time==run.time,
+                      "Escape restarted at the first displacement");
+                auto blocked=workerRow;
+                blocked.clip="idle";
+                auto stopped=publish(same,blocked,raid,tick);
+                check(stopped.step.halt==Step::box && stopped.load.release>0 &&
+                      stopped.load.lastPhase==lift.time && stopped.load.rise==lift.load.rise &&
+                      !stopped.load.carry, "Blocked escape lost the pose");
+                for(int n=0;n<9;++n) stopped=publish(stopped,blocked,raid,tick);
+                check(!stopped.step.pickupDash && !stopped.load.carry, "Blocked escape never settled");
+                auto edge=resumed;
+                interpolateStep(same,edge,1);
+                check(std::abs(edge.step.age-same.step.age)<.00001f &&
+                      edge.step.phase==same.step.phase && edge.load.rise==same.load.rise,
+                      "First escape interval changed the lift");
+            }
+            check(publish(lift,still,paused,{0,0,true}).step.from==Step::none,
+                  "A pause started a new escape");
+            for (auto clip:{"walk","water","plant","harvest","Dig","idle"}) {
+                auto p=workerRow;p.clip=clip;
+                check(publish(p,run,raid,tick).step.from==Step::none &&
+                      publish(lift,p,raid,tick).step.from==Step::none,"Raid bridged another task");
+            }
+            for (int change=0;change<7;change++) {
+                auto p=lift;
+                if(change==0)p.id="worker-3";
+                if(change==1)p.faceTraits++;
+                if(change==2)p.model="other";
+                if(change==3)p.motionId=5;
+                if(change==4)p.sampleId=2;
+                if(change==5)p.load.rise=1;
+                if(change==6)p.bones.resize(16);
+                check(publish(p,run,raid,tick).step.from==Step::none,"Unrelated escape owner");
+            }
+            for (auto opt:{paused,VillageScene::Options{true,true,false,true,1},
+                           VillageScene::Options{true,false,false,false,1},
+                           VillageScene::Options{true,false,false,true,5}})
+                check(publish(lift,run,opt,tick).step.from==Step::none,"Inactive pickup bridge");
+            check(publish(lift,run,raid,{0,0,true}).step.from==Step::none &&
+                  publish(lift,run,raid,{.04,0,false}).step.from==Step::none &&
+                  publish(lift,run,raid,{.26,0,true}).step.from==Step::none,"Stale pickup bridge");
+        }
         // A confirmed pour reuses splash vertices without retargeting the face.
         {
             WorldActor a;

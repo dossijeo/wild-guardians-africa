@@ -122,13 +122,22 @@ class VillageScene {
                         const std::vector<WorldActor> &before, std::vector<WorldActor> &after) {
         if (h.speed >= 5) return;
         const bool active = h.enabled && !h.hiring;
-        const bool bridge = active && !h.raid && window.previousShown && window.gap >= 0 && window.gap <= .25;
+        const bool continuous = active && window.previousShown && window.gap >= 0 && window.gap <= .25;
+        const bool bridge = continuous && !h.raid;
+        // A dropped crate owns no pose from this point. Let only the
+        // interrupted pickup join an escape, never ordinary raid work.
+        const bool escape = continuous && h.raid && (!h.paused || window.gap==0) &&
+            std::any_of(before.begin(),before.end(),[&](const WorldActor &p) {
+                return p.step.pickupDash || (!h.paused && p.load.carry && p.load.rise<1.f);
+            });
         const float span = poseSpan(window, h.speed);
         const auto emotions = j.find("emotions");
         for (auto &row : after) {
             if (!worker(row)) continue;
             row.blink = blinkAt(row.faceTraits, elapsed);
             if (bridge) projectWorkerTransition(row, before, span, !h.paused || window.gap==0);
+            else if (escape && (row.clip=="run" || row.clip=="idle"))
+                projectWorkerTransition(row,before,span,false,true,h.paused);
             // Only idle observers follow a cast. Keep route and crop
             // focus continuous for workers already on task.
             row.load.field = active && !h.raid && fieldTask(row);

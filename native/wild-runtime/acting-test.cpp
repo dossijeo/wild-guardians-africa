@@ -1158,6 +1158,32 @@ static void beasts(const fs::path& path) {
         check(canonical(clock+.24) && calls==allocation_test::calls,"Retreat failed to settle");
         clock+=1;
     }
+    // Reverse an unfinished route bend with a moving retreat.
+    for (float turn : {-1.35f, 1.35f}) for (int ms : {10,20,40}) {
+        links->clear();
+        draw.clear();
+        const double step = ms*.001;
+        for (auto &a : actors) {
+            a.clip="walk"; a.stance=State::none; a.time=.32f; a.yaw=0;
+        }
+        show(clock);
+        for (auto &a : actors) {
+            a.time=.36f; a.yaw=turn; a.z+=.04f;
+        }
+        out=show(clock+step);
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        const auto calls=allocation_test::calls;
+        for (auto &a : actors) {
+            a.clip="run"; a.stance=State::leave; a.time=float(step); a.yaw=turn>0 ? -.7f : .7f; a.z-=float(3.8*step);
+        }
+        out=show(clock+2*step);
+        for (size_t j=0;j<original.size();++j)
+            for (int k=0;k<12;++k)
+                check(std::abs(out->data()[j].v[k]-original[j].v[k])<.0001f,"Lost bend on retreat");
+        for (int i=1;i<=200/ms;++i) out=show(clock+(2+i)*step);
+        check(out==draw.batch() && calls==allocation_test::calls,"Retreat after bend did not settle");
+        clock+=1;
+    }
     // A route reversal rotates the travelling body over several samples.
     // Repeated presentation must not spend any more of that turn.
     for (const char *clip : {"walk","run"}) for (int ms : {10,20,40}) {
@@ -1891,6 +1917,89 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         moving.time=1.5f;
         projectWorkerTransition(moving,{queued},gap);
         check(moving.step.from==Step::none,"Rewind acquired a gate anchor");
+    }
+    // An alarm or delivery can pre-empt a pickup before the box reaches the chest.
+    for (bool moving : {false,true}) {
+        WorldActor picked;
+        picked.model=model;
+        picked.faceTraits=3;
+        picked.clip="harvest";
+        picked.time=3.5f;
+        picked.load.pickup=true;
+        for (int n=1;n<=4;++n) {
+            WorldActor lift;
+            lift.model=model;
+            lift.faceTraits=3;
+            lift.clip="carry";
+            lift.z=moving ? n*.0432f : 0.f;
+            lift.time=std::fmod(2.74f+(moving ? n*.06f : 0.f),2.875f);
+            projectWorkerTransition(lift,{picked},.04f);
+            wild::actors::Sample held;
+            check(lift.load.rise<1 && wild::actors::sample(data,lift,held,&shared),"Missing pickup");
+            for (auto dest : {"idle","walk","run"}) {
+                WorldActor out;
+                out.model=model;
+                out.faceTraits=3;
+                out.clip=dest;
+                out.z=lift.z+(out.clip=="run" ? .096f : 0.f);
+                out.time=.04f;
+                projectWorkerTransition(out,{lift},.04f);
+                check(out.step.pickupDash==(out.clip=="run"),"Wrong escape after pickup");
+                if (out.step.pickupDash) {
+                    auto next=out;
+                    next.load={};
+                    next.step={};
+                    next.z+=.096f;
+                    next.time+=.04f;
+                    projectWorkerTransition(next,{out},.04f);
+                    const auto &run=data.clips.at(shared.stepIndex[unsigned(Step::run)-1]);
+                    const auto first=shared.offset(run,3,0);
+                    check(next.step.pickupDash && wild::actors::sample(data,next,sample,&shared) &&
+                          sample.lowerB>=first && sample.lowerB<first+run.frames*CratePoses::skeleton,
+                          "Feet held still during escape");
+                    auto still=out;
+                    still.z=lift.z;
+                    still.step={};
+                    still.load={};
+                    projectWorkerTransition(still,{lift},.04f);
+                    check(!still.step.pickupDash,"Stationary release advanced");
+                    for (float phase : {0.f,.44f}) {
+                        auto prior=lift;
+                        prior.id="porter";
+                        still.id=prior.id;
+                        still.time=phase;
+                        still.step={};
+                        still.load={};
+                        projectWorkerTransition(still,{prior},0,false,true);
+                        auto matches=[&](const WorldActor &row) {
+                            return !row.load.carry && wild::actors::sample(data,row,sample,&shared) &&
+                                   held.lowerA==sample.lowerA && held.lowerB==sample.lowerB &&
+                                   std::abs(held.fraction-sample.fraction)<.0001f;
+                        };
+                        check(still.step.pickupDash && matches(still),"Alarm before first stride");
+                        for (bool blocked : {false,true}) {
+                            WorldActor destRow;
+                            destRow.model=model;
+                            destRow.id=prior.id;
+                            destRow.faceTraits=3;
+                            destRow.clip=blocked ? "idle" : "run";
+                            destRow.z=still.z+(blocked ? 0.f : .096f);
+                            destRow.time=blocked ? 1.36f : phase+.04f;
+                            projectWorkerTransition(destRow,{still},.04f,false,true);
+                            interpolateLoad(still,destRow,1.f,.04f);
+                            interpolateStep(still,destRow,1.f);
+                            check(matches(destRow),"Reservation changed lift pose");
+                        }
+                    }
+                }
+                interpolateLoad(lift,out,1.f);
+                interpolateStep(lift,out,1.f);
+                check(!out.load.carry && wild::actors::sample(data,out,sample,&shared) &&
+                      held.lowerA==sample.lowerA && held.lowerB==sample.lowerB &&
+                      std::abs(held.fraction-sample.fraction)<.0001f,"Jump leaving interrupted pickup");
+            }
+            picked=lift;
+        }
     }
     // Interrupt a launch from a queue during each part of the transfer.
     for (float span : {.04f,.05f,.08f}) {
