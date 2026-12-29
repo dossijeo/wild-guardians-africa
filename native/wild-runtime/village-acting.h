@@ -472,8 +472,15 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
         if (a.load.pickup) a.load.lastPhase=p.load.pickup ? p.load.lastPhase : p.time;
     }else if(a.clip=="carry"){
         const bool pickup=p.clip=="harvest"&&p.load.pickup&&p.time>2.2f;
-        const bool crop=p.clip=="harvest" && p.load.field && !p.load.pickup &&
-                        p.time>=3.41f && p.time<=3.6f;
+        bool crop=p.clip=="harvest" && p.load.field && !p.load.pickup &&
+                  p.time>=3.375f && p.time<=3.6f;
+        // A missed publication can skip the last fraction of the grip.
+        // Both soles already match the hold here. Only bridge a stationary
+        // confirmation when enough work time elapsed to finish this crop.
+        if (crop && p.time<3.41f) {
+            const float rate=a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
+            crop=travel<1.e-8f && span<=.25f && p.time+rate*span>=3.6f-.00001f;
+        }
         if(!pickup&&!crop&&p.clip!="carry")return;
         const bool still=dx*dx+dz*dz<1e-8f && (pickup||crop||p.time==a.time);
         a.load.carry=true;

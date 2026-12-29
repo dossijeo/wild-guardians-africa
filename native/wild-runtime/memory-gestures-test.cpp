@@ -59,6 +59,41 @@ int main(int argc, char **argv) {
         const auto cue = m.sample("ES_02", "es", 6.42, 6.42, true, false);
         check(cue && cue->gestureWeight > 0, "missing spoken gesture");
         std::vector<float> composed, expected, pointing;
+        // ES_03 starts celebrating behind Explain. The authored gesture is
+        // already settling by the time the portrait reaches full weight.
+        {
+            auto visible = m.sample("ES_03","es",1.9,1.9,true,false).value();
+            auto disk = f.sample("ES_03","es",1.9,1.9,true,false).value();
+            check(visible.accentDelay == disk.accentDelay && std::abs(visible.accentDelay-.2052f)<1e-5f &&
+                  std::abs(visible.gestureTime-4.*.913/1.5)<1e-5 && visible.gestureWeight==1.f,
+                  "hidden celebration changed track time or lost lift");
+            const auto u = float(visible.gestureTime/4.)-visible.accentDelay;
+            const auto a = wild::acting::accent(visible.clip,u,1.f,0,visible.phrase);
+            check(a.pitch<-.095f && a.innerTips>.13f && a.tips<.14f,"celebration accents out of order");
+            auto original = visible;
+            original.accentDelay = 0;
+            auto compare = [&](const wild::GuideFlight *flight) {
+                check(wild::guidePalette(composed,*idle,p.pointing.get(),&memory,&visible,1.9f,flight) &&
+                      wild::guidePalette(expected,*idle,p.pointing.get(),&file,&original,1.9f,flight),
+                      "missing celebration");
+            };
+            compare(nullptr);
+            check(composed.size()==37*16 && expected.size()==composed.size(),"celebration rig");
+            auto same = [&](int joint) {
+                return std::equal(composed.begin()+16*joint,composed.begin()+16*(joint+1),
+                                  expected.begin()+16*joint);
+            };
+            check(same(0) && same(1) && same(15) && same(19) && !same(2) && !same(6) &&
+                  !same(16) && !same(20),"unexpected celebration pose");
+            wild::GuideFlight aim{0,1,0,0,2.4f,1.9f,1,2,0,3};
+            compare(&aim);
+            check(composed==expected,"celebration moved full aim");
+            check(!m.sample("ES_03","es",14,14,true,false)->accentDelay &&
+                  !m.sample("ES_03","es",1.9,1.9,true,true)->accentDelay &&
+                  !m.sample("ES_03","es",1.9,1.9,false,false)->accentDelay &&
+                  !m.sample("ES_20","es",7,7,true,false)->accentDelay,
+                  "accent delay leaked outside a clipped celebration");
+        }
         wild::GuideFlight launch{0, 1, 0, 0, 2.4f, 6.42f, 0, 2, 0, 3};
         check(wild::guidePalette(expected, *idle, p.pointing.get(), &file, &*cue, launch.time, nullptr) &&
                   wild::guidePalette(composed, *idle, p.pointing.get(), &memory, &*cue, 0, &launch) &&
@@ -132,6 +167,7 @@ int main(int argc, char **argv) {
                         check(bool(a) == bool(b), "presence mismatch");
                         if (a) {
                             check(a->clip == b->clip && a->gestureTime == b->gestureTime &&
+                                      a->accentDelay == b->accentDelay &&
                                       a->gestureWeight == b->gestureWeight && a->idleTime == b->idleTime &&
                                       a->floatTime == b->floatTime && a->mantleTime == b->mantleTime &&
                                       a->idleWeight == b->idleWeight && a->floatWeight == b->floatWeight &&

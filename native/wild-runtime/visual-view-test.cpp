@@ -142,7 +142,21 @@ int main() {
             auto box=workerRow;box.clip="carry";box.time=.35f;
             {
                 auto crop=workerRow;
-                crop.clip="harvest";crop.time=3.525f;crop.load.field=true;
+                crop.clip="harvest";crop.time=3.375f;crop.load.field=true;
+                const VillageScene::Interval skipped{young?.15:.225,0,true};
+                auto still=box;still.time=0;
+                const auto grip=publish(crop,still,field,skipped);
+                check(grip.load.carry && grip.load.planted==1 && grip.load.rise==1 &&
+                      grip.time==0,"Skipped crop grabbed a walking crate");
+                auto firstStep=still;firstStep.x=.0432f;firstStep.time=.06f;firstStep.yaw=2.7f;
+                const auto moving=publish(grip,firstStep,field,tick);
+                check(moving.step.from==Step::box && std::abs(moving.yaw-.72f)<.00001f,
+                      "Skipped crop lost launch or pivot");
+                check(!publish(crop,still,field,tick).load.carry &&
+                      !publish(crop,firstStep,field,skipped).load.carry,"Ambiguous crop took the hold");
+                crop.time=3.35f;
+                check(!publish(crop,still,field,skipped).load.carry,"Early hands took a crate");
+                crop.time=3.525f;
                 auto start=box;
                 start.x=.0432f;start.time=.06f;start.yaw=2.7f;
                 const auto turn=publish(crop,start,field,tick);
@@ -329,7 +343,7 @@ int main() {
         }
         // A passer-by already carries another crate closer to the plant.
         // Lock the reaction on the new carrier even across a draw-order change.
-        for (bool reverse : {false,true}) {
+        for (bool skipped : {false,true}) for (bool reverse : {false,true}) {
             wild::acting::VillageScene scene;
             std::vector<WorldActor> before(2), after;
             std::vector<WorldEffect> effects;
@@ -339,7 +353,8 @@ int main() {
                 p.faceTraits=42+n;
                 p.model=n?"olderFemale":"youngMale";
                 p.clip=n?"carry":"harvest";
-                p.time=n?.7f:3.54f;
+                p.time=n?.7f:(skipped?3.375f:3.54f);
+                p.load.field=skipped && !n;
                 p.x=n?.38f:.94f;
             }
             const auto start=before;
@@ -350,8 +365,10 @@ int main() {
                 after[0].x+=.04f*tick;
                 if (reverse != bool(tick%2)) std::swap(after[0],after[1]);
                 const J cue={{"village",J::array({J::array({"lift",0,0,tick*.04,.55})})}};
-                scene.present(cue,12.+.04*tick,{false,false,false,true,1},{.04,0,true},
+                scene.present(cue,12.+.04*tick,{false,false,false,true,1},{skipped && !tick?.15:.04,0,true},
                               before,after,effects,[](float,float){return 0.f;});
+                if (skipped && !tick)
+                    check(after[reverse].load.planted==1,"Lift marker lost the planted grip");
                 before=after;
             }
             check(after[reverse].gazeY<0 && !after[!reverse].gazeY,

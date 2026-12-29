@@ -235,9 +235,10 @@ class GuardianVoicePose {
     // Window thread only. Reuse scratch space and the caller’s palette across frames.
     void sample(std::vector<float> &output, double visualTime, const std::string &gesture, double gestureTime,
                 float weight, bool reducedMotion = false, bool acting = false, unsigned explanation = 0,
-                wild::acting::Phrase phrase = wild::acting::Phrase::Original, float pointing = 0.f) {
+                wild::acting::Phrase phrase = wild::acting::Phrase::Original, float pointing = 0.f,
+                float accentDelay = 0.f) {
         if (!std::isfinite(visualTime) || visualTime < 0 || !std::isfinite(gestureTime) || gestureTime < 0 ||
-            !std::isfinite(pointing) || !std::isfinite(weight) || weight < 0 || weight > 1)
+            !std::isfinite(accentDelay) || !std::isfinite(pointing) || !std::isfinite(weight) || weight < 0 || weight > 1)
             throw std::runtime_error("Invalid sample time or weight");
         if (weight > 0 && gesture != "Explain" && gesture != "Warning" && gesture != "Enthusiasm")
             throw std::runtime_error("Invalid gesture");
@@ -247,6 +248,7 @@ class GuardianVoicePose {
         if (!acting || reducedMotion || weight <= 0) phrase = Phrase::Original;
         const auto *spoken = acting && !reducedMotion && weight > 0 ? &clips_.at(gesture) : nullptr;
         const float phase = spoken ? float(gestureTime / spoken->duration) : 0;
+        const float accentPhase = phase - accentDelay * std::clamp(1.f-pointing,0.f,1.f);
         double delay = 0;
         float liftL = 0, liftR = 0, wrist = 0;
         // Flight starts in the portrait pose. Yield the spoken accents as
@@ -280,8 +282,8 @@ class GuardianVoicePose {
             // The authored hand tracks are constant. Let the palm finish
             // after the elbow, easing out before the pointing solve.
             if (spoken->stillHands==3) {
-                const float arc = wild::acting::beat(phase,.10f,.51f,.54f,.91f);
-                const float settle = wild::acting::beat(phase,.66f,.81f,.82f,.98f);
+                const float arc = wild::acting::beat(accentPhase,.10f,.51f,.54f,.91f);
+                const float settle = wild::acting::beat(accentPhase,.66f,.81f,.82f,.98f);
                 const float reach = gesture=="Warning" ? .075f : .145f;
                 wrist = speech*speech*weight*(.023f*settle-reach*arc);
             }
@@ -355,7 +357,7 @@ class GuardianVoicePose {
             // Keep the eye and feather vocabulary, including at full aim.
             if (phrase == Phrase::Caution) phrase = Phrase::Warn;
             if (phrase == Phrase::Encourage) phrase = Phrase::Celebrate;
-            const auto a=wild::acting::accent(gesture,phase,weight,explanation,phrase);
+            const auto a=wild::acting::accent(gesture,accentPhase,weight,explanation,phrase);
             if (leftShoulder>=0) wild::acting::turnJoint(nodes[leftShoulder].q,2,-liftL);
             if (rightShoulder>=0) wild::acting::turnJoint(nodes[rightShoulder].q,2,liftR);
             if (wrist && leftHand>=0 && rightHand>=0) {

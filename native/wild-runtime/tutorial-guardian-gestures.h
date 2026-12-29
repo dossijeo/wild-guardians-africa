@@ -31,6 +31,7 @@ struct GuardianGestureSample {
     bool requiresUnbakedGesture = false;
     wild::acting::Phrase phrase = wild::acting::Phrase::Original;
     unsigned explanation = 0; // Zero-based within the current line.
+    float accentDelay = 0; // Portrait offset in normalized clip time.
 };
 
 class GuardianGestureBank {
@@ -141,6 +142,11 @@ class GuardianGestureBank {
                     if (s.clip=="Explain") s.explanation=explanations;
                     constexpr double rise = .35, fall = .45, full = rise + fall;
                     const double span = event.end - onset;
+                    // Recover the lift before the feather and palm follow-through.
+                    // Keep the original track clock and let the existing fade
+                    // absorb the tail. Very short fragments have no room.
+                    if (onset > event.start && span >= full && event.clip == "Enthusiasm")
+                        s.accentDelay = float(std::min(.22, .60*(onset-event.start)/(event.end-event.start)));
                     double strength = std::min({1.0, (voiceTime - onset) / rise, (event.end - voiceTime) / fall});
                     if (span < full) {
                         // A truncated cue reverses mid-fade. Average the two

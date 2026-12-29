@@ -48,7 +48,8 @@ inline bool guidePalette(std::vector<float> &bones, const ActorClip &clip, const
     const bool spoken = voice && cue && cue->gestureWeight > 0;
     if (spoken) {
         voice->sample(bones, clock, cue->clip, cue->gestureTime, cue->gestureWeight,
-                      false, true, cue->explanation, cue->phrase, flight ? flight->weight : 0.f);
+                      false, true, cue->explanation, cue->phrase, flight ? flight->weight : 0.f,
+                      cue->accentDelay);
         if (bones.size() != clip.bones.size() * 16)
             return false;
     }
