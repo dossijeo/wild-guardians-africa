@@ -73,7 +73,9 @@ En la ruta inglesa de validación se elige Crecimiento con el puntero. Pulsar fu
 
 ## Guardado local de campañas
 
-El anfitrión crea un `store` con `campaignStore()` de `campaign-store.mjs` y lo comparte entre el menú y la sesión. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga por identificador desactiva el tutorial por defecto. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
+Para la sesión C++ de prueba, crea el almacén con `campaignStore({native:true, module})`. Pasa el módulo de WebGPU ya inicializado. Antes de escribir en IndexedDB, el módulo comprueba la estructura del guardado con `wild::campaign::nativeSlot`, igual que Windows. La sesión verifica el mundo y reconstruye las reservas al cargar. El filtro no repara ni elimina filas antiguas.
+
+El anfitrión del cliente anterior crea un `store` con `campaignStore()` de `campaign-store.mjs` y lo comparte entre el menú y la sesión. En una partida nueva entrega `store` y `snapshot`. Para continuar entrega `store` y `slotId`, sin `snapshot`. La carga por identificador desactiva el tutorial por defecto. El anfitrión cierra el almacén al terminar de usarlo, después de las operaciones pendientes.
 
 `store.list()` lee solo los resúmenes, ordenados por fecha de guardado local. Cada resumen incluye id, updated, day, nights, biome y culture. `store.load(id)` devuelve el texto original. `store.save(text)` añade una nueva copia con el UUID del motor. El texto y el resumen se añaden o se borran juntos en IndexedDB mediante una transacción. Las colisiones se rechazan. El anfitrión debe confirmar con el jugador antes de llamar a `store.erase(id)`.
 

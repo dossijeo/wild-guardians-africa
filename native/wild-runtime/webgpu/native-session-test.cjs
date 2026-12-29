@@ -25,8 +25,7 @@ module.exports = async function verifyNative(page, dir) {
         await page.locator('#wild').click({position:{x:150,y:120}});
         const info = await page.evaluate(async ({text, language, resume}) => {
           if (!await window.unlocked) throw Error('Cannot enable guide audio');
-          const {campaignStore} = await import('./campaign-store.mjs');
-          const store = campaignStore({native:true});
+          const store = window.nativeStore();
           const row = await store.save(text);
           const hud = window.presentation.hud;
           let failure;
@@ -1183,7 +1182,7 @@ module.exports = async function verifyNative(page, dir) {
     if (record?.version !== 2 || 'origin' in record || 'steps' in record || 'events' in cut ||
         'reservations' in cut.raid || cut.raid.animals.some(a => 'path' in a || 'reservation' in a))
       throw Error('Expected only current encounter state');
-    const store = campaignStore({native:true});
+    const store = window.nativeStore();
     const legacy = campaignStore();
     let slot;
     try {
@@ -1192,11 +1191,23 @@ module.exports = async function verifyNative(page, dir) {
         throw Error('Changed native slot');
       if ((await legacy.list()).some(s => s.id === slot.id))
         throw Error('Native slot leaked into legacy menu');
-      for (const [db, text] of [[legacy, saved], [store, JSON.stringify({...cut,wildEncounter:{version:1}})]]) {
+      // Unique IDs ensure a duplicate key cannot conceal an invalid import.
+      const bad = [
+        {wildEncounter:{...cut.wildEncounter,version:1}},
+        {wildEncounter:{...cut.wildEncounter,orders:undefined}},
+        {wildEncounter:{...cut.wildEncounter,steps:[]}},
+        {villages:undefined}, {villages:[]}, {result:'defeat'},
+        {workerPhysicsCheckpoint:{}}, {workerNativeAuthorityCheckpoint:null}
+      ];
+      const prior=await store.list();
+      for (const [db,text] of [[legacy,saved],...bad.map(change=>
+        [store,JSON.stringify({...cut,...change,slotId:crypto.randomUUID()})])]) {
         let rejected = false;
         try { await db.save(text); } catch (e) { rejected = e instanceof TypeError; }
         if (!rejected) throw Error('Accepted incompatible save');
       }
+      if (JSON.stringify(await store.list())!==JSON.stringify(prior) || await store.load(slot.id)!==saved)
+        throw Error('Rejected import changed native slots');
     } finally {store.close();legacy.close();}
     let state = await start(saved);
     if (!state.raid || state.time!==night.time || state.money!==night.money || state.cues.length)
@@ -1234,8 +1245,7 @@ module.exports = async function verifyNative(page, dir) {
   await page.reload();
   await page.locator('output[data-status="pass"]').waitFor();
   const dawn=await page.evaluate(async slotId=>{
-    const {campaignStore} = await import('./campaign-store.mjs');
-    const store = campaignStore({native:true});
+    const store = window.nativeStore();
     let latest, failure;
     const session=window.openCampaign({
       store,slotId,tutorial:false,width:1280,height:720,

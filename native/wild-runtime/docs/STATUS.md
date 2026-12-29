@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**331 · Importación de partidas en WebGPU.** El almacén de la campaña C++ valida la estructura con `nativeSlot` antes de abrir una transacción de escritura. En Edge se descartaron las partidas de incursión sin órdenes, con pasos antiguos, sin aldeas, con resultado final o de versión 1. Se recuperaron sin cambios la partida válida de Windows y una variante con texto Unicode. Las partidas ya almacenadas se conservan. La sesión sigue comprobando la coherencia del mundo al abrirlo.
+
 **330 · Jornal mínimo y Despertar.** La reserva para contratar y el aviso al reparar usan el menor de los dos salarios de la campaña. El HUD calcula el porcentaje sobre la carga máxima y solo muestra el 100 % cuando la carga está completa. La oferta muestra las bonificaciones de una fuente de bendición y desactiva la confirmación si se pierde el objetivo.
 
 Windows exportó una partida al amanecer del día 2, justo después de pasar de 99 a 100. En el recorrido de prueba del núcleo C++ en Edge, cancelar conservó la carga. Confirmar bendijo la planta elegida una vez. Al guardar y reabrir, la carga seguía a cero y el sonido de activación no se solicitó de nuevo.

@@ -6,6 +6,7 @@
 import {createHud} from './hud.mjs';
 import {slotMenu,newCampaignMenu} from './slot-menu.mjs';
 import {campaignSession} from './campaign-session.mjs';
+import {campaignStore} from './campaign-store.mjs';
 const output = document.querySelector('#result'), canvas=document.querySelector('#wild');
 async function render() {
   const adapter = await navigator.gpu?.requestAdapter();
@@ -107,6 +108,7 @@ async function render() {
   const restored=await check(state,1280,720);
   if(first.hash!==restored.hash||first.hash===portrait.hash)throw Error('HUD resize mismatch');
   window.newCampaign=options=>newCampaignMenu({module,canvas,...options});
+  window.nativeStore=()=>campaignStore({native:true,module});
   window.openSlots=options=>slotMenu({module,canvas,...options});
   window.openCampaign=options=>campaignSession({module,canvas,hud,...options});
   // Hold just the placement commit across one draw, as when a page arrives

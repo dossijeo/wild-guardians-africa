@@ -1,4 +1,5 @@
 #include "../wild-ui.h"
+#include "../campaign/native-slot.h"
 #include "../hud-header.h"
 #include "ui-pass.h"
 #include "slot-menu.h"
@@ -505,6 +506,8 @@ struct Screen {
 std::unique_ptr<Screen> screen;
 std::unique_ptr<uint8_t[]> upload;
 size_t bytes = 0;
+std::unique_ptr<uint8_t[]> slotBuffer;
+size_t slotBytes = 0;
 } // namespace
 
 extern "C" {
@@ -567,6 +570,26 @@ EMSCRIPTEN_KEEPALIVE int wildSky() {
     screen->skyReady = screen->sky.init(screen->device, screen->format, skyVertex, skyFragment, data.get(),
                                         data.get() + panoramaSize);
     return screen->skyReady;
+}
+// Synchronous slot inspection can run in the menu or during play. Do not
+// borrow the renderer's staging buffers while an asset upload is pending.
+EMSCRIPTEN_KEEPALIVE uint8_t *wildNativeSlotBuffer(unsigned size) {
+    slotBuffer.reset();
+    slotBytes = 0;
+    if (!size || size > 64u * 1024u * 1024u) return nullptr;
+    slotBuffer.reset(new (std::nothrow) uint8_t[size]);
+    if (slotBuffer) slotBytes = size;
+    return slotBuffer.get();
+}
+EMSCRIPTEN_KEEPALIVE int wildNativeSlot() {
+    auto data = std::move(slotBuffer);
+    if (!data) return 0;
+    try {
+        const auto game = nlohmann::json::parse(data.get(), data.get() + slotBytes, nullptr, false);
+        return !game.is_discarded() && wild::campaign::nativeSlot(game);
+    } catch (const std::exception &) {
+        return 0;
+    }
 }
 EMSCRIPTEN_KEEPALIVE uint8_t *wildSlotBuffer(unsigned size) {
     if (!screen || screen->terrainReady || !size || size > 8 * 1024 * 1024)

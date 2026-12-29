@@ -4,7 +4,7 @@ function idKey(id) {
   if (typeof id !== 'string' || !uuid.test(id)) throw new TypeError('Invalid slot UUID');
   return id.toLowerCase();
 }
-function inspect(text, native) {
+function inspect(text, native, module) {
   if (typeof text !== 'string' || !text) throw new TypeError('Invalid campaign text');
   const j = JSON.parse(text);
   if (!j || typeof j !== 'object' || Array.isArray(j) || j.saveVersion !== 1 ||
@@ -16,9 +16,13 @@ function inspect(text, native) {
   // Match the slot family before publishing a row. The session itself
   // validates the world and reconstructs its spatial reservations on load.
   if (native) {
-    if (j.wildSession !== 1 || 'workerNativeAuthorityCheckpoint' in j ||
-        (j.raid != null ? j.wildEncounter?.version !== 2 : 'wildEncounter' in j))
-      throw new TypeError('Expected native campaign');
+    if (j.wildSession !== 1) throw new TypeError('Expected native campaign');
+    // Keep the fill and check synchronous. C++ consumes and frees the buffer.
+    const bytes = new TextEncoder().encode(text);
+    const ptr = module._wildNativeSlotBuffer(bytes.length);
+    if (!ptr) throw new RangeError('Invalid native campaign size');
+    module.HEAPU8.set(bytes, ptr);
+    if (!module._wildNativeSlot()) throw new TypeError('Expected native campaign');
   } else if (!j.workerNativeAuthorityCheckpoint || typeof j.workerNativeAuthorityCheckpoint !== 'object' ||
              Array.isArray(j.workerNativeAuthorityCheckpoint) || 'wildSession' in j) {
     throw new TypeError('Invalid campaign summary');
@@ -42,7 +46,9 @@ function inspect(text, native) {
     }
   };
 }
-export function campaignStore({native = false} = {}) {
+export function campaignStore({native = false, module} = {}) {
+  if (native && (!module?._wildNativeSlotBuffer || !module._wildNativeSlot))
+    throw new TypeError('Missing native campaign validator');
   const databaseName = native ? 'wild-runtime-native-campaigns' : 'wild-runtime-campaigns';
   let closed = false, db, opening;
   const active = new Set();
@@ -145,7 +151,7 @@ export function campaignStore({native = false} = {}) {
   return {
     native,
     async save(text, photo) {
-      const {key, row} = inspect(text, native);
+      const {key, row} = inspect(text, native, module);
       const save = preview => transact('readwrite', (tx, done) => {
         tx.objectStore('rows').add({key, row, preview});
         tx.objectStore('saves').add({key, text});
