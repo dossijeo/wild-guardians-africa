@@ -319,6 +319,31 @@ inline void followPath(WorldActor &a,const WorldActor &p,float span,float travel
     if (std::abs(a.gazeX)<.002f) a.gazeX=0;
 }
 
+// Only in Carry, lastPhase holds the remaining crop pivot in seconds.
+// Pickup uses it in Harvest, and a release replaces it with the Carry
+// sample. No additional actor state or second interpolation of the root.
+inline constexpr float cropPivot = .15f;
+inline bool inCropPivot(const WorldActor &p) noexcept {
+    return p.load.carry && p.load.lastPhase>0 &&
+           (p.load.lastPhase<cropPivot || (p.load.lastPhase==cropPivot && p.step.from==Step::box));
+}
+inline void turnFromCrop(WorldActor &a,const WorldActor &p,float span,float travelSq,bool crop,bool still) noexcept {
+    if (!crop && !(p.load.carry && p.load.lastPhase>0 && p.clip=="carry")) return;
+    const bool turning = !crop && inCropPivot(p);
+    if (!turning && still) {
+        // The confirmation of the pick can precede route assignment by
+        // one publication. A longer wait belongs to the gate.
+        if (crop) a.load.lastPhase=cropPivot;
+        return;
+    }
+    const float left = turning ? p.load.lastPhase : cropPivot;
+    if (span+.000001f>=left || (!turning && (span>.125f || travelSq<1.e-8f || a.step.from!=Step::box))) return;
+    const float arc=std::remainder(a.yaw-p.yaw,6.2831853f);
+    if (!turning && std::abs(arc)<1.4f) return;
+    a.yaw=p.yaw+arc*(span/left);
+    a.load.lastPhase=left-span;
+}
+
 // A late join or ambiguous interval leaves the normal Harvest untouched.
 inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>& before,float span,
                                     bool pathLook=true, bool escapeOnly=false, bool resumeOnly=false) noexcept {
@@ -431,7 +456,10 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     if(span==0){
         if(p.clip==a.clip&&p.time==a.time&&dx==0&&dz==0) {
             a.load=p.load;
-            if (a.clip=="carry" && p.step.from==Step::box) a.step=p.step;
+            if (a.clip=="carry") {
+                if (p.step.from==Step::box) a.step=p.step;
+                if (inCropPivot(p)) a.yaw=p.yaw;
+            }
         }
         return;
     }
@@ -489,6 +517,7 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
             const float lift = pickup ? 0.f : p.step.from==Step::box ? p.step.phase : p.load.rise;
             a.step={Step::box,lift,phase,0,0};
         }
+        turnFromCrop(a,p,span,travel,crop,still);
     }else if(a.clip=="idle"){
         if(p.clip=="carry"){
             a.load.release=std::min(1.f,span/.35f);
@@ -528,6 +557,12 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
         a.gazeY+=(p.gazeY-a.gazeY)*tail;
         a.smile+=(p.smile-a.smile)*tail;
         if (a.mouth>0) a.mouth+=(p.mouth-a.mouth)*tail;
+    }
+    // A new publication may arrive before the first or final arc has
+    // finished. Resume from the displayed angle and its matching clock.
+    if (a.load.carry && (a.load.lastPhase>0 || inCropPivot(p)) && a.clip=="carry") {
+        const float left=p.clip=="carry" ? p.load.lastPhase : cropPivot;
+        a.load.lastPhase+=(left-a.load.lastPhase)*tail;
     }
     if(a.load.carry&&(a.load.planted>0||p.load.planted>0||a.load.rise<1)){
         const bool picking=p.clip=="harvest"&&p.load.pickup;

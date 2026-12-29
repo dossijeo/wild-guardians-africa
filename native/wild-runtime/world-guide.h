@@ -52,20 +52,24 @@ struct CameraFocus {
     }
     // Plan once, on guide acquisition. Manual input cancels this pitch
     // adjustment along with the pan. Never steer through a target's own box.
-    template<class Chunks>
-    void clearCanyon(const WorldCamera &cam, float ground, const CameraObstacles &catalog,
-                     const Chunks &chunks) {
+    template<class Chunks, class Items>
+    void clearSight(const WorldCamera &cam, float ground, const CameraObstacles &catalog,
+                    unsigned biome, const Chunks &chunks, const Items &items) {
         if (!framing || !std::isfinite(ground) || !(cam.distance > 0)) return;
         const float sx=std::sin(cam.yaw), sz=std::cos(cam.yaw);
-        const float reach=cam.distance*std::cos(initialPitch+lift);
-        for (const auto &chunk : chunks) for (const auto &p : chunk.props) {
-            if (p.slot<2 || p.slot>4 || !(p.scale>0)) continue;
-            const auto &box=catalog.props[p.slot];
-            if (!(box.top>0)) continue;
-            const float top=p.y+box.top*p.scale-ground;
-            const float x=p.x-destX, z=p.z-destZ;
-            const float limit=reach+(box.x+box.z)*p.scale;
-            if (!(top>0) || std::abs(x)>limit || std::abs(z)>limit) continue;
+        struct Ray {
+            float x,z,y,dx,dz,reach,slope,ceiling;
+        };
+        const Ray marker{0,0,0,sx,sz,cam.distance*std::cos(initialPitch+lift),
+                         std::tan(initialPitch+lift),1.37f};
+        auto clear=[&](const Ray &ray,const auto &p,const CameraObstacles::Box &box,float stretch,
+                       const CameraObstacles::Building *roof) {
+            if (!(p.scale>0 && stretch>0 && box.top>0)) return;
+            const float reach=ray.reach, slope=ray.slope;
+            const float top=p.y+box.top*p.scale-ground-ray.y;
+            const float x=p.x-destX-ray.x, z=p.z-destZ-ray.z;
+            const float limit=reach+(box.x*stretch+box.z)*p.scale;
+            if (!(top>0) || std::abs(x)>limit || std::abs(z)>limit) return;
             const float c=std::cos(p.yaw), s=std::sin(p.yaw);
             float enter=0, leave=reach;
             auto slab=[&](float center,float dir,float half) {
@@ -75,14 +79,46 @@ struct CameraFocus {
                 leave=std::min(leave,std::max(a,b));
                 return enter<leave;
             };
-            if (!slab(x*c-z*s,sx*c-sz*s,box.x*p.scale) ||
-                !slab(x*s+z*c,sx*s+sz*c,box.z*p.scale) || !(enter>0)) continue;
+            const float dx=x*c-z*s, dz=x*s+z*c, ux=ray.dx*c-ray.dz*s, uz=ray.dx*s+ray.dz*c;
+            if (!slab(dx,ux,box.x*p.scale*stretch) || !slab(dz,uz,box.z*p.scale) || !(enter>0)) return;
+            if (roof) {
+                if (enter*slope>=top) return;
+                // Minimise height + absolute local offset on the ray. Its
+                // minimum lies at an endpoint or where the offset is zero.
+                auto above=[&](float center,float dir,float scale,float bound) {
+                    const float t=std::abs(dir)<1.e-6f ? enter : std::clamp(center/dir,enter,leave);
+                    auto height=[&](float u){return u*slope+std::abs(center-u*dir)/scale;};
+                    return std::min(height(enter),height(t))>p.y+bound*p.scale-ground-ray.y;
+                };
+                if (above(dx,ux,stretch,roof->roofX) || above(dz,uz,1.f,roof->roofZ)) return;
+            }
             // Either see over the top, or shorten the horizontal projection
             // until the eye is on the marker side of the obstruction.
             const float edge=std::max(.01f,enter-.8f);
-            const float pitch=std::min({1.37f,std::atan2(top+.45f,edge),
+            const float pitch=std::min({ray.ceiling,std::atan2(top+.45f+ray.y*edge/reach,edge),
                                         std::acos(std::min(1.f,edge/cam.distance))});
             lift=std::max(lift,pitch-initialPitch);
+        };
+        if (biome==4)
+            for (const auto &chunk : chunks) for (const auto &p : chunk.props)
+                if (p.slot>=2 && p.slot<=4) clear(marker,p,catalog.props[p.slot],1.f,nullptr);
+        auto buildings=[&](const Ray &ray) {
+            for (const auto &p : items) {
+                if (p.mesh.empty() || (p.mesh[0]!='u' && p.mesh[0]!='h')) continue;
+                const auto it=catalog.buildings.find(p.mesh);
+                if (it!=catalog.buildings.end()) clear(ray,p,it->second,p.scaleX,&it->second);
+            }
+        };
+        buildings(marker);
+        // The guide stands beside the marker. At full size a nearby roof
+        // can still hide him after the first ray clears a distant tower.
+        // Leave close shots to guideFlight's viewport-dependent fit.
+        const float angle=initialPitch+lift;
+        if (cam.distance>=16.f && angle<1.37f && !catalog.buildings.empty()) {
+            const float reach=cam.distance*std::cos(angle);
+            const float x=-guideGap*sz, z=guideGap*sx;
+            buildings({x,z,guideLift,sx-x/reach,sz-z/reach,reach,std::tan(angle)-guideLift/reach,
+                       std::min(1.37f,angle+.5f*worldHalfFov)});
         }
     }
     void advance(WorldCamera &cam, float dt) {

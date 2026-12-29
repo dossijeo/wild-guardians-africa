@@ -266,6 +266,9 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       if (!closed) module._wildFieldPointer(phase,x,y);
     },
     panelOpen: () => !closed && !!module._wildPanelOpen(),
+    raidHold(held) {
+      if (!closed) module._wildRaidHold(+held);
+    },
     panelHold(id) {
       if (closed) return;
       module._wildPanelHold(id);

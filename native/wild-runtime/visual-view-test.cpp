@@ -140,6 +140,47 @@ int main() {
             }
             check(last.load.pickup,"Pickup cadence lost");
             auto box=workerRow;box.clip="carry";box.time=.35f;
+            {
+                auto crop=workerRow;
+                crop.clip="harvest";crop.time=3.525f;crop.load.field=true;
+                auto start=box;
+                start.x=.0432f;start.time=.06f;start.yaw=2.7f;
+                const auto turn=publish(crop,start,field,tick);
+                check(std::abs(turn.yaw-.72f)<.00001f,"Missing pivot out of crop");
+                const auto hold=publish(turn,start,field,{0,0,true});
+                check(hold.yaw==turn.yaw,"Repeat completed the pivot");
+                auto partial=turn;
+                partial.yaw*=.5f;
+                partial.x*=.5f;
+                interpolateLoad(crop,partial,.5f,.04f);
+                start.x*=2;start.time*=2;
+                const auto next=publish(partial,start,field,{.04,.02f,true});
+                check(std::abs(next.yaw-1.44f)<.00001f,"Early publication reset the pivot");
+                auto interrupted=start;
+                interrupted.x=turn.x;interrupted.time=turn.time;
+                const auto block=publish(turn,interrupted,field,tick);
+                check(std::abs(block.yaw-1.44f)<.00001f,"Blocked pivot snapped");
+                const auto block2=publish(block,interrupted,field,tick);
+                check(std::abs(block2.yaw-2.16f)<.00001f,"Blocked pivot lost remaining time");
+                const auto done=publish(block2,interrupted,field,tick);
+                check(done.yaw==interrupted.yaw && done.load.lastPhase==0,"Blocked pivot did not finish");
+                auto stopped=box;
+                stopped.time=0;
+                const auto first=publish(crop,stopped,field,tick);
+                const auto queued=publish(first,stopped,field,tick);
+                check(publish(queued,start,field,tick).yaw==start.yaw,"Gate started a crop pivot");
+                check(publish(last,start,field,tick).yaw==start.yaw,"Ground pickup started a pivot");
+                auto off=field;off.enabled=false;
+                check(publish(crop,start,off,tick).yaw==start.yaw,"Reduced motion started a pivot");
+                auto escapeRow=start;escapeRow.clip="run";
+                check(publish(turn,escapeRow,raid,tick).yaw==escapeRow.yaw,"Raid inherited pivot");
+                auto idle=workerRow;idle.clip="idle";idle.yaw=2.7f;
+                check(publish(turn,idle,field,tick).yaw==idle.yaw,"Delivery inherited crop pivot");
+                start.yaw=-2.7f;
+                check(std::abs(publish(crop,start,field,tick).yaw+.72f)<.00001f,"Mirrored pivot");
+                start.yaw=.3f;
+                check(publish(crop,start,field,tick).yaw==start.yaw,"Ordinary heading lagged");
+            }
             const auto lift=publish(last,box,field,tick);
             check(lift.load.carry && lift.load.rise<1,"Missing lift before raid");
             auto run=workerRow;run.clip="run";run.time=.04f;run.z=.096f;
@@ -903,6 +944,49 @@ int main() {
         hud.paused=false;
         auto& row=grow["actors"][0];
         row[2]="harvest";
+        // Crop route turn, native-saves330, translated into the test terrain.
+        // Match both publication traces, with and without a stationary Carry sample.
+        {
+            const auto saved=row;
+            constexpr float source=1.2570495f, goal=-1.57079633f;
+            for (int wait:{0,1}) {
+                const double at=38.35+.30*wait;
+                row=J::array({"worker-12","youngFemale","harvest",2.,4.,source,3.525,0,"person-11"});
+                partialStep(at,3.525,1);
+                check(world.actors()[0].load.field && !world.actors()[0].load.pickup,"Missing crop");
+                row[2]="carry";
+                if (wait) {
+                    partialStep(at+.05,0,1);
+                    const auto &p=world.actors()[0];
+                    check(p.load.carry && p.load.planted==1 && p.load.rise==1 && p.yaw==source,
+                          "First stationary Carry changed the root");
+                }
+                row[3]=1.946;
+                row[5]=goal;
+                partialStep(at+.05*(1+wait),.075,0);
+                for (int n=0;n<=5;++n) {
+                    if (n) world.interpolatePublished(frame,.010f);
+                    const auto &a=world.actors()[0];
+                    const float u=n*.2f;
+                    check(a.load.carry && a.step.from==WorldActor::Step::box &&
+                          std::abs(a.step.target-.1935f)<.00001f &&
+                          std::abs(a.x-(2.f-.054f*u))<.00001f &&
+                          std::abs(a.time-.075f*(wait?u:1.f))<.00001f &&
+                          std::abs(a.load.planted-(1.f-.05f*u/.17f))<.00001f,
+                          "Wrong crop stride anchor, clock or root");
+                    check(std::abs(a.yaw-(source+(goal-source)*u/3.f))<.00001f,
+                          "Crop pivot completed in one publication");
+                }
+                for (int n=2;n<=3;++n) {
+                    row[3]=2.-.054*n;
+                    partialStep(at+.05*(n+wait),.075*n,1);
+                    const auto &a=world.actors()[0];
+                    check(std::abs(a.yaw-(source+(goal-source)*n/3.f))<.00001f &&
+                          std::abs(a.time-.075f*n)<.00001f,"Lost crop pivot or phase");
+                }
+            }
+            row=saved;
+        }
         partialStep(39.,0,1);
         partialStep(39.05,.075,1);
         check(!world.actors()[0].load.pickup,"Ordinary harvest changed");

@@ -1218,6 +1218,107 @@ static void beasts(const fs::path& path) {
             check(out==draw.batch() && calls==allocation_test::calls,"Retarget did not settle or allocated");
             clock+=1;
         }
+    // The two wave132 boars entered Weapon_Combo on opposite arcs.
+    // Compare against a straight approach at each identical local pose.
+    for (float walk : {.13f,.723f}) for (float arc : {-2.80581f,2.46526f,3.1414f,-3.1414f}) for (float late : {0.f,.04f}) {
+        motion::JointMatrix reference[7][5]{};
+        check(actors.size()==5,"combo fixture");
+        for (int pass=0;pass<2;++pass) {
+            links->clear();
+            draw.clear();
+            const float start=arc<0 ? -2.953772f : -2.988858f;
+            for (auto &a:actors) {
+                a.clip="walk"; a.stance=State::none; a.time=walk; a.yaw=start;
+            }
+            show(clock);
+            const auto alloc=allocation_test::calls;
+            for (int k=0;k<7;++k) {
+                // Initial publication is one third of the way to its final yaw.
+                // Nudge the two near-opposite goals across the branch cut.
+                const float delta=arc*(k ? 1.f : 1.f/3) +
+                    (k>=2 && std::abs(arc)>3.14f ? std::copysign(.0004f,arc) : 0.f);
+                const double t=clock+.01+.04*k;
+                for (auto &a:actors) {
+                    a.clip="Weapon_Combo"; a.time=late+.04f*k;
+                    a.yaw=std::remainder(start+(pass ? delta : 0.f),6.2831853f);
+                }
+                out=show(t);
+                for (size_t i=0;i<actors.size();++i) {
+                    check(out->origin(i)==draw.batch()->origin(i),"combo shifted contact");
+                    auto &ref=reference[k][i];
+                    const auto &joint=out->data()[out->offset(i)];
+                    if (!pass) { ref=joint; continue; }
+                    const double u=std::min(1.,.04*k/.175);
+                    const double w=!late && walk>.65f && arc>0 && actors[i].model=="warthog" ? u*u*(3-2*u) : 1.;
+                    double dot=0,cross=0;
+                    for (int j=0;j<12;j+=4) {
+                        dot+=ref.v[j]*joint.v[j]+ref.v[j+2]*joint.v[j+2];
+                        cross+=ref.v[j+2]*joint.v[j]-ref.v[j]*joint.v[j+2];
+                    }
+                    check(std::abs(std::remainder(std::atan2(cross,dot)-delta*w,6.283185307))<.0002,
+                          "combo pivot reversed or changed active attack");
+                }
+                if (k==2) {
+                    std::memcpy(original.data(),out->data(),original.size()*64);
+                    out=show(t);
+                    check(!std::memcmp(original.data(),out->data(),original.size()*64),"paused combo pivot");
+                }
+            }
+            check(out==draw.batch(),"combo missed aim deadline");
+            check(alloc==allocation_test::calls,"combo allocated");
+            clock+=1;
+        }
+    }
+    // Cancel a partially published combo without replacing the displayed
+    // yaw with either the attack aim or the next route's bearing.
+    for (int route=0;route<4;++route) for (float phase : {0.f,.04f,.08f}) {
+        links->clear();
+        draw.clear();
+        for (auto &a:actors) {
+            a.clip="walk"; a.stance=State::none; a.time=.723f; a.yaw=-2.988858f;
+        }
+        show(clock);
+        for (auto &a:actors) { a.clip="Weapon_Combo"; a.time=0; a.yaw=-2.167105f; }
+        out=show(clock+.01);
+        const double t=clock+.01+phase;
+        if (phase) {
+            for (auto &a:actors) { a.time=phase; a.yaw=-.523599f; }
+            out=show(t);
+        }
+        std::memcpy(original.data(),out->data(),original.size()*64);
+        const auto calls=allocation_test::calls;
+        for (auto &a:actors) {
+            a.clip=route==3?"run":"walk";
+            a.stance=route==3?State::leave:route==1?State::pause:State::none;
+            a.time=route==1?0.f:.16f;
+            if (route==2) { a.yaw+=.8f; a.z+=.03f; }
+        }
+        out=show(t+.02);
+        for (size_t i=0;i<actors.size();++i) if (actors[i].model=="warthog") {
+            check(out->origin(i)==draw.batch()->origin(i),"combo cancellation displaced root");
+            for (size_t j=out->offset(i);j<out->offset(i)+out->count(i);++j)
+                for (int n=0;n<16;++n)
+                    check(std::abs(original[j].v[n]-out->data()[j].v[n])<.0002f,"cancelled combo snapped");
+            std::memcpy(original.data(),out->data(),original.size()*64);
+            out=show(t+.02);
+            check(!std::memcmp(original.data()+out->offset(i),out->data()+out->offset(i),out->count(i)*64),
+                  "paused combo cancellation changed");
+        }
+        for (int j=1;j<=6;++j) out=show(t+.02+.04*j);
+        if (route==0 || route==2) check(out==draw.batch(),"cancelled combo held aim");
+        check(calls==allocation_test::calls,"combo cancellation allocated");
+        clock+=1;
+    }
+    // A skipped publication can reach the last preparation sample in one draw.
+    links->clear();
+    draw.clear();
+    for (auto &a:actors) { a.clip="walk"; a.time=.723f; a.yaw=-2.988858f; }
+    show(clock);
+    for (auto &a:actors) { a.clip="Weapon_Combo"; a.time=0; a.yaw=-.523599f; }
+    check(!canonical(clock+.01),"missing first combo blend");
+    for (auto &a:actors) a.time=.22f;
+    check(canonical(clock+.05),"combo pivot delayed published aim");
+    clock+=1;
     // A retreat can publish its first displacement and new bearing together.
     // Retain the displayed bearing from a walk as well as a completed strike.
     for(const char *prior:{"Weapon_Combo","Weapon_Combo_2","Right_Hand_Sword_Slash",

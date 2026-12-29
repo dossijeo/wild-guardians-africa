@@ -121,6 +121,45 @@ test('a native guide query keeps the placement tool and clock stopped until plan
     c.session.close();
   }
 });
+test('a confirmed guide placement keeps the last orbit before publishing the tool change', async () => {
+  for (const tool of ['center', 'plant']) for (const reject of [false, true]) {
+    const events = [];
+    let orbit = 60;
+    const c = context({tutorial: true, hud: {
+      camera(action) { events.push([action, orbit]); return true; },
+      publish() { events.push('publish'); }
+    }});
+    const site = {...base, workers: 0, day: 1, center: tool === 'plant'};
+    const tutorial = {profileRecords: [], presentation: null};
+    c.worker.reply({...site, tutorial}, [], ground);
+    await c.session.ready;
+    try {
+      const key = key => c.canvas.ownerDocument.defaultView.emit('keydown', {key, preventDefault() {}});
+      key(tool === 'center' ? 'b' : 'c');
+      await tick();
+      c.worker.reply({...site, guide: {toolKind: tool, sequence: 4,
+                                      target: {target: tool + '-site', position: [83, 7, 0]}}});
+      await tick();
+      events.length = 0;
+      orbit = 71;
+      key('Enter');
+      key('Enter');
+      await tick();
+      assert.equal(c.worker.sent.length, 3);
+      assert.equal(c.worker.sent.at(-1).command.action, tool);
+      assert.deepEqual(events, []);
+      orbit = 83;
+      const accepted = tool === 'center' ? {center: true} : {placed: {plants: [{x: 83, z: 0}]}};
+      c.worker.reply({...site, tutorial, ...(reject ? {note: 'blocked'} : accepted)});
+      await tick();
+      c.session.resize(960, 540);
+      assert.deepEqual(events, reject ? ['publish', 'publish'] : [[7, 83], 'publish', 'publish']);
+      assert.deepEqual(c.errors, []);
+    } finally {
+      c.session.close();
+    }
+  }
+});
 test('effects follow replies once, never the initial snapshot, resize or teardown', async () => {
   const audio = [];
   const c = context({hud: {guideHit: () => 80, acceptEffects: ids => audio.push(...ids),

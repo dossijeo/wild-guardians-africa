@@ -17,7 +17,10 @@ struct CameraObstacles {
         float x = 0, z = 0, top = 0;
     };
     std::array<Box, 20> props{};
-    std::unordered_map<std::string, Box> buildings;
+    // Roof support planes in local space. Linear bounds on the vertices
+    // also enclose every triangle, including overhanging eaves.
+    struct Building : Box { float roofX = 0, roofZ = 0; };
+    std::unordered_map<std::string, Building> buildings;
     // The canyon replaces vegetation slots with a mesa, a spire and an arch.
     // Use the presentation biome index, as for the basin and shelter below.
     static bool solid(int i, unsigned biome) {
@@ -35,7 +38,7 @@ struct CameraObstacles {
             if (!solid(slot, biome)) return;
         }
         if (!positions || !count || stride < 3*sizeof(float)) return;
-        Box b{};
+        Building b{};
         for (size_t i = 0; i < count; ++i) {
             float p[3];
             std::memcpy(p, static_cast<const unsigned char *>(positions) + i*stride, sizeof(p));
@@ -43,6 +46,10 @@ struct CameraObstacles {
             b.x = std::max(b.x, std::abs(p[0]));
             b.z = std::max(b.z, std::abs(p[2]));
             b.top = std::max(b.top, p[1]);
+            if (building) {
+                b.roofX = std::max(b.roofX, p[1]+std::abs(p[0]));
+                b.roofZ = std::max(b.roofZ, p[1]+std::abs(p[2]));
+            }
         }
         if (building) buildings[std::string(name)] = b;
         else props[slot] = b;

@@ -99,6 +99,13 @@ export function campaignSession({
         state = await send({action: 'tutorialUpdate', narrating: null});
         command = input;
       }
+      // The pan can advance while awaiting the worker. Hold its last orbit
+      // now, while the old site's sequence still owns the drawn frame.
+      const hint = latest?.guide;
+      const at = hint?.target?.position;
+      if (!state.note && (input.action === 'center' || input.action === 'plant') &&
+          hint?.toolKind === input.action && at && input.x === at[0] && input.z === at[2])
+        hud.camera?.(7);
       playback.update(state);
       publish(state);
     } catch (error) {

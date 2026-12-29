@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 namespace wild {
+inline constexpr float guideGap = 2.55f, guideLift = 2.54f;
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
     float targetX, targetY, targetZ;
@@ -31,7 +32,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float targetDepth = cam.distance - along * cp - (ty - cam.y) * sp;
     const float targetUp = (ty - cam.y) * cp - along * sp;
     const float targetSide = (tx - cam.x) * cy - (tz - cam.z) * sy;
-    constexpr float size = 4.08f, gap = 2.55f, lift = 2.54f, arc = 1.65f;
+    constexpr float size = 4.08f, gap = guideGap, lift = guideLift, arc = 1.65f;
     // Allow the portrait half-height plus room for the halo and head motion.
     constexpr float radius = .60f * size;
     const float headroom = targetDepth * tanY - targetUp;

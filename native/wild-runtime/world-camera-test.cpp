@@ -59,7 +59,7 @@ static void canyonZoom() {
                     wild::render::CameraFocus focus;
                     auto plan=[&](bool guide,bool reduced) {
                         focus.start(cam,gx,gz,reduced,guide);
-                        focus.clearCanyon(cam,0,frame.cameraObstacles,frame.chunks);
+                        focus.clearSight(cam,0,frame.cameraObstacles,frame.biome,frame.chunks,frame.items);
                     };
                     plan(false,false);
                     check(!focus.lift,"non-guide camera moved");
@@ -72,7 +72,7 @@ static void canyonZoom() {
                     check(tilt>0,"canyon marker hidden");
                     if (!yaw) {
                         auto alt=focus;alt.lift=0;
-                        alt.clearCanyon(cam,0,web.catalog,web.rocks);
+                        alt.clearSight(cam,0,web.catalog,frame.biome,web.rocks,frame.items);
                         check(alt.lift==tilt,"retained web props missed canyon focus");
                     }
                     auto interrupted=cam;
@@ -117,7 +117,7 @@ static void canyonGuide() {
     auto plan=[&]() {
         wild::render::CameraFocus focus;
         focus.start(cam,-27.914009f,20.295039f,false,true);
-        focus.clearCanyon(cam,3.708148f,frame.cameraObstacles,frame.chunks);
+        focus.clearSight(cam,3.708148f,frame.cameraObstacles,frame.biome,frame.chunks,frame.items);
         return cam.pitch+focus.lift;
     };
     check(std::abs(plan()-.92264f)<.001f,"spire occluded first centre");
@@ -126,6 +126,51 @@ static void canyonGuide() {
     cam.pitch=.64f;
     cam.distance=25;
     check(plan()==cam.pitch,"rock beyond camera moved guide view");
+}
+static void villageSight() {
+    WorldFrame frame{};
+    auto &catalog=frame.cameraObstacles;
+    // Suajili B and C. Compact support points preserve the measured roof bounds.
+    const float tower[][3]={{2.320f,0,1.596f},{.11243f,8.70321f,.34618f}};
+    const float home[][3]={{4.31103f,0,3.55135f},{3.17847f,8,3.28084f}};
+    catalog.add("unit:suajili-05",tower,2,sizeof(tower[0]));
+    catalog.add("house:suajili",home,2,sizeof(home[0]));
+    auto plan=[&](float x,float z,float yaw,float pitch,bool guide=true,bool reduced=false) {
+        WorldCamera cam{60,0,0,yaw,pitch,25};
+        wild::render::CameraFocus focus;
+        focus.start(cam,x,z,reduced,guide);
+        focus.clearSight(cam,6.991f,catalog,frame.biome,frame.chunks,frame.items);
+        if (reduced) focus.advance(cam,0);
+        else for (int i=0;i<7;++i) focus.advance(cam,.1f);
+        check(cam.x==x && cam.z==z && cam.yaw==yaw && cam.distance==25,"village orbit drift");
+        return cam.pitch;
+    };
+    frame.items.push_back({"unit:suajili-05",72.389f,7.003f,-3.802f});
+    check(plan(83,0,-1.914f,.41f)>.79f,"tower hides guide");
+    check(plan(83,0,-1.914f,.72f)==.72f,"empty tower corner");
+    check(plan(83,0,-1.914f,.41f,false)==.41f,"manual tower focus");
+    frame.items.push_back({"house:suajili",83,7.003f,0});
+    check(plan(82.5f,7.5f,3.08f,.41f,true,true)>1.11f,"house hides planting site");
+    check(plan(82.5f,7.5f,3.08f,1.1f)==1.1f,"empty roof corner");
+    check(plan(82.5f,7.5f,.5f,.72f)==.72f,"clear planting view");
+    for (bool reduced : {false,true}) {
+        const float side=plan(82.5f,7.5f,-2.268928f,.41f,true,reduced);
+        check(side>.72f && side<.76f,"house hides guide beside clear planting marker");
+    }
+    check(plan(83,0,0,.41f)==.41f,"own house");
+    frame.items.clear();
+    frame.items.push_back({"house:suajili",0,7.003f,26});
+    auto &item=frame.items.back();
+    item.yaw=1.57079633f;
+    check(plan(0,0,0,.41f)==.41f,"clear distant roof");
+    item.scaleX=5;
+    check(plan(0,0,0,.41f)>.41f,"rotated long roof");
+    item.mesh="crop:test";
+    frame.chunks.resize(1);
+    frame.chunks[0].props.push_back({0,7,10,1,0,0,3});
+    catalog.props[3]={2,2,20};
+    frame.biome=0;
+    check(plan(0,0,0,.41f)==.41f,"savanna vegetation used canyon bounds");
 }
 static void obstacleCamera() {
     WorldFrame frame{};
@@ -195,6 +240,7 @@ static void obstacleCamera() {
 }
 int main() {
     try {
+        villageSight();
         obstacleCamera();
         canyonZoom();
         canyonGuide();

@@ -200,6 +200,7 @@ struct Screen {
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
     wild::render::EventFrame raidFrame;
+    bool raidHeld = false;
 
     bool moveCamera(int action, float dx, float dy, float oldX, float oldY,
                     float otherX = 0, float otherY = 0) {
@@ -962,6 +963,12 @@ EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
     return screen && screen->player && std::isfinite(x) && std::isfinite(y) &&
            screen->actors.actions.aim(x / screen->hudSpace.scale, y / screen->hudSpace.scale);
 }
+// A press blocks only the current alert. Actual gestures take ownership in moveCamera.
+EMSCRIPTEN_KEEPALIVE void wildRaidHold(int held) {
+    if (!screen) return;
+    screen->raidHeld = held != 0;
+    if (held) screen->raidFrame.cancel();
+}
 EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
     if (screen) screen->actors.actions.hold(id);
 }
@@ -1087,7 +1094,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->guideLast = now;
         if (screen->player && focus == screen->focus &&
             actors.actions.raidView(screen->raidFrame,cam,width,height,delta,actors.reducedMotion(),
-                modal || layout.reading || goal.has_value() || screen->reveal.moving() || actors.summoned(),
+                screen->raidHeld || modal || layout.reading || goal.has_value() ||
+                screen->reveal.moving() || actors.summoned(),
                 screen->paused)) {
             if (!wild::liftCamera(cam,ground)) return 0;
             screen->manualCamera = cam;
@@ -1101,9 +1109,8 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         if (cue) {
             if (cue->started) {
                 screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced, true);
-                if (screen->biome==4)
-                    screen->guideFocus.clearCanyon(cam,ground(cue->x,cue->z),screen->solids.catalog,
-                                                   screen->solids.rocks);
+                screen->guideFocus.clearSight(cam,ground(cue->x,cue->z),screen->solids.catalog,
+                                              screen->biome,screen->solids.rocks,screen->current.items());
             }
             if (screen->manualSequence != travel.sequence) {
                 screen->guideFocus.advance(cam, delta);

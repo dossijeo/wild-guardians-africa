@@ -42,7 +42,7 @@ class BeastLinks {
         float turn = 0, corner = 0, x = 0, z = 0;
         double arrivalUntil = -1, at = 0, since = 0, still = -1, start = 0, span = 0;
         unsigned seen = 0;
-        bool clothOnly = false;
+        bool clothOnly = false, pivot = false;
     };
     std::array<Slot, 128> slots{};
     // Joint indices and inverse-bind pivot are immutable for this resident
@@ -362,6 +362,12 @@ class BeastLinks {
                                 now > s.at && s.last.phase + .125 >=
                                     animation::actionDuration(actor.model, names[unsigned(clip)]);
             s.clothOnly = repeat;
+            const bool cancelPivot = s.pivot && s.span && s.turn && !attack(clip) && distance2 < 1.f;
+            // A boar can arrive facing away from its crop. Only a fresh
+            // combo from settled walking may spend its preparation turning.
+            s.pivot = kind == 3 && travelling && prev == Clip::walk && clip == Clip::combo &&
+                      actor.time == 0 && !s.span && !residual && distance2 < .01f &&
+                      s.last.phase >= .65f && s.last.phase <= .95f;
             const float previous = float(progress(s));
             const float orientation = float(bearing(s, previous));
             s.span = 0;
@@ -373,7 +379,7 @@ class BeastLinks {
                 // keep its absolute deadline, even on a delayed first sample.
                 if (!attack(clip) || actor.time < window) {
                     hold(s, previous, orientation);
-                    // Ease only locomotion turns. Keep attacks aimed at the actual target.
+                    // Late strikes and interruptions use the published aim immediately.
                     s.turn = (gait || stopping || departing) && !attack(clip)
                                  ? std::clamp(std::remainder(s.from.heading - key.heading, 6.2831853f), -.72f,
                                               .72f)
@@ -390,10 +396,27 @@ class BeastLinks {
                         if (prev == Clip::walk && residual * s.turn < 0.f)
                             s.turn += std::clamp(residual, -std::abs(s.turn), std::abs(s.turn));
                     }
+                    // hold() retained the drawn pivot. The route limiter used
+                    // the published attack aim, so do not add that turn twice.
+                    if (cancelPivot) {
+                        s.corner = 0;
+                        s.turn = std::remainder(s.from.heading - key.heading, 6.2831853f);
+                    }
                     s.span = window;
                     s.start = now - (attack(clip) ? actor.time : 0);
                 }
             }
+        }
+        // The view can still be interpolating yaw after phase zero. Track
+        // the continuous arc from the held walk across the +/-pi seam.
+        // The existing combo blend retires it at the original deadline.
+        if (s.pivot && s.span && (change || key.heading != s.last.heading)) {
+            // The authored wind-up already turns the hips about -76 degrees.
+            // Only counter that turn on the trailing step. Adding to it drags
+            // the planted hoof. Decide on the first nonzero heading sample.
+            const float delta=std::remainder(s.from.heading-key.heading-s.turn,6.2831853f);
+            if (!s.turn && delta>0) s.pivot=false;
+            else s.turn+=delta;
         }
         s.at = now;
         s.last = key;
@@ -615,7 +638,8 @@ class BeastLinks {
                     for (int k = 0; k < 10; ++k)
                         anchor[j][k] = float(local[j].v[k]);
                 // Match the precision of a repeated draw at the same clock.
-                if (turningRetreat(s))
+                if (turningRetreat(s) ||
+                    (s.last.clip == Clip::walk && s.from.clip == Clip::combo && s.turn))
                     for (size_t j = 0; j < n; ++j)
                         for (int k = 0; k < 10; ++k)
                             local[j].v[k] = anchor[j][k];

@@ -484,6 +484,78 @@ test('unguided campaigns can hire without a tutorial projection', async () => {
   f.input.close();
 });
 
+test('a held campaign pointer blocks only the current alert until it is released', () => {
+  const {input, win, canvas, hud} = fixture();
+  input.close();
+  const events = [];
+  let hit = 0, active = true;
+  hud.guideHit = () => hit;
+  hud.raidHold = on => events.push(on);
+  hud.panelHold = id => events.push('hold' + id);
+  hud.panelInput = id => { events.push('button' + id); };
+  hud.panelOpen = () => false;
+  hud.camera = action => { events.push('move' + action); return true; };
+  const play = {get active() { return active; }, setPanel() {}};
+  const session = tutorialInput(canvas, hud, assert.fail, play, {back: assert.fail});
+  const pointer = (kind, x = 120, button = 2, id = 1, type = 'mouse') =>
+    canvas.emit(kind, {pointerId: id, button, clientX: x, clientY: 110, pointerType: type});
+  const publish = waveIndex => session.publish({day: 2, center: true, hiring: false, raid: waveIndex >= 0,
+                                               defense: {waveIndex}});
+  const expect = (...calls) => assert.deepEqual(events.splice(0), calls);
+  publish(-1);
+  pointer('pointerdown', 120, 0);
+  pointer('pointerup', 120, 0);
+  expect(true, false); // No orbit change and no permanent manual ownership.
+  publish(0);
+  pointer('pointerdown');
+  pointer('pointermove', 130);
+  publish(1);
+  pointer('pointercancel', 120, 2, 9);
+  expect(true);
+  pointer('pointerup');
+  publish(2);
+  expect(false);
+  for (const end of ['pointercancel', 'lostpointercapture', 'blur']) {
+    pointer('pointerdown');
+    if (end === 'blur') win.emit(end);
+    else pointer(end);
+    pointer('pointerup');
+    expect(true, false);
+  }
+  pointer('pointerdown');
+  pointer('pointermove', 131);
+  pointer('pointerup', 131);
+  expect(true, 'move2', false);
+  pointer('pointerdown', 120, 0, 1, 'touch');
+  pointer('pointerdown', 150, 0, 2, 'touch');
+  pointer('lostpointercapture', 150, 0, 2, 'touch');
+  pointer('pointerup', 120, 0, 1, 'touch');
+  expect(true, false);
+  pointer('pointerdown', 120, 0);
+  hit = 22;
+  pointer('pointerup', 120, 0);
+  expect(true, false); // A button appearing under a press is not a click.
+  pointer('pointerdown');
+  expect(); // Right click on a HUD button is ignored.
+  pointer('pointerdown', 120, 0);
+  pointer('pointerup', 120, 0);
+  expect(true, false, 'button22');
+  hit = 23;
+  pointer('pointerdown', 120, 0);
+  win.emit('blur');
+  expect(true, 'hold23', false, 'hold-1');
+  hit = 0;
+  active = false;
+  pointer('pointerdown');
+  pointer('pointerup');
+  expect();
+  active = true;
+  pointer('pointerdown');
+  active = false;
+  session.close();
+  expect(true, false);
+});
+
 test('campaign keys honor HUD focus, camera centre and exclusive pointer ownership', () => {
   const {input, win, canvas, hud} = fixture();
   input.close();

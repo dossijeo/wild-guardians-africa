@@ -485,8 +485,9 @@ class WorldControls {
             homeZ = z;
         }
         cameraFocus.start(camera, x, z, reducedMotion, guide);
-        if (guide && world->biome==4)
-            cameraFocus.clearCanyon(camera,world->heightAt(x,z),world->cameraObstacles,world->chunks);
+        if (guide)
+            cameraFocus.clearSight(camera,world->heightAt(x,z),world->cameraObstacles,
+                                   world->biome,world->chunks,world->items);
         if (reducedMotion) {
             cameraFocus.advance(camera, 0);
             correctHeight();

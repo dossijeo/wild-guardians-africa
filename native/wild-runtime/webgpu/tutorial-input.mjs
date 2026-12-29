@@ -48,6 +48,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
   function releasePointer() {
     if (held?.kind === 180) fieldPointer(0);
     const button = held?.button;
+    if (held?.raidHold) hud.raidHold?.(false);
     held = null;
     if (button) hud.panelHold?.(-1);
   }
@@ -243,7 +244,9 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (e.isPrimary === false || (!terrain && (!kind || e.button !== 0)) ||
           (kind === 2 && !current?.canSkip)) return;
       held = {pointer: e.pointerId, kind, key: keyOf(current), x: e.clientX, y: e.clientY,
-              terrain, button: !current && playback?.active && kind === 23, touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+              terrain, raidHold: !current && playback?.active, button: !current && playback?.active && kind === 23,
+              touch: e.pointerType === 'touch', orbit: e.button === 2, drag: false};
+      if (held.raidHold) hud.raidHold?.(true);
       if (held.button) hud.panelHold?.(kind);
       if (kind === 180) fieldPointer(1,e);
     }
