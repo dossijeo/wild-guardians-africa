@@ -419,7 +419,7 @@ class LiveWorld {
         if (!visualOnly && (sent == "recommended" || sent == "center") && note.empty()) {
             for (const auto &s : placed.at("structures"))
                 if (s.at("kind") == "center" && s.at("status") == "intact") {
-                    controls.focusCenter(s.at("x").get<float>(), s.at("z").get<float>());
+                    controls.focusVillage(s.at("x").get<float>(), s.at("z").get<float>());
                     break;
                 }
         }
@@ -558,7 +558,7 @@ class LiveWorld {
         if (pendingFocus && h.center) {
             for (auto &item : frame.items)
                 if (item.mesh.rfind("house:", 0) == 0) {
-                    controls.focusCenter(item.x, item.z);
+                    controls.focusVillage(item.x, item.z);
                     break;
                 }
             pendingFocus = false;

@@ -1,6 +1,7 @@
 #pragma once
 #include "profile.h"
 #include "world-placement.h"
+#include "world-camera-obstacles.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -115,6 +116,7 @@ struct WorldFrame {
     } shore;
     std::vector<WorldItem> items;
     uint64_t landscapeRevision = 0;
+    wild::CameraObstacles cameraObstacles;
     float heightAt(float px, float pz) const;
 };
 struct WorldCamera {

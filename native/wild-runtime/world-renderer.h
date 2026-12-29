@@ -41,6 +41,7 @@ class WorldRenderer {
     bool load(const WorldFrame &);
     static std::shared_ptr<WorldPreparedAssets> readAssets(const WorldFrame &, const std::filesystem::path &,
                                                             const std::shared_ptr<std::atomic_bool> &cancelled);
+    static void cameraBounds(const WorldPreparedAssets &, wild::CameraObstacles &);
     bool load(const WorldFrame &, std::shared_ptr<WorldPreparedAssets>);
     enum class LoadStatus { Idle, Creating, Uploading, Finalizing, Ready, Cancelling, Cancelled, Failed, Uncertain };
     // Moves an exclusive draft on the render thread. A successful beginLoad

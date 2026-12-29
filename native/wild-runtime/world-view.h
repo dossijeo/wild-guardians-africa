@@ -193,6 +193,7 @@ class WorldView {
             populateWorld(*result->frame, game);
             result->frame->night = night;
             result->assets = WorldRenderer::readAssets(*result->frame, dir, cancelled);
+            WorldRenderer::cameraBounds(*result->assets, result->frame->cameraObstacles);
             return result;
         }));
     }
@@ -586,18 +587,20 @@ class WorldView {
             modal || layout.reading, wild::render::CastSource::published(published).present(),
             !controls.guideTool().empty()}, dt, card.graphics.reduced);
         if (cue && cue->started) {
-            controls.focusCenter(cue->x, cue->z, false);
+            controls.focusCenter(cue->x, cue->z, false, true);
             if (SDL_getenv("WG_FRAME_TRACE"))
                 SDL_Log("WG_TUTORIAL guide=%s x=%.2f z=%.2f", controls.guideTool().c_str(), goal->x, goal->z);
         }
         if (!reveal.moving() && !card.active)
             controls.update(dt);
         elapsed += dt;
-        const auto camera = worldRevealCamera(controls.camera, reveal.progress());
+        auto camera = worldRevealCamera(controls.camera, reveal.progress());
+        wild::clearCameraEye(camera, *frame, pixelWidth, pixelHeight);
+        controls.presentCamera(camera);
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
         const auto guide = layout.portrait();
         renderer.tutorialPortrait(guide.x, guide.y, guide.w, travel.seconds());
-        const auto flight = travel.flight(cue, camera, layout.origin, ground);
+        const auto flight = travel.flight(cue, camera, layout.origin, ground, &controls.guideFocus());
         if (flight) renderer.tutorialFlight(*flight);
         renderer.effects(wild::render::composeEffects(overlay, live.worldEffects(), card.active ? nullptr : &controls,
             travel, flight ? &*flight : nullptr, camera, pixelWidth, pixelHeight, ground));

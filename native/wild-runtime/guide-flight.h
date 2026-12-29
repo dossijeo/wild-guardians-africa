@@ -15,7 +15,7 @@ template <class Vec> Vec guideAim(const GuideFlight &f) {
 }
 template <class Camera, class Rect, class Height>
 GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, int h, const Rect &portrait,
-                        float age, float elapsed, bool reduced, Height heightAt) {
+                        float age, float elapsed, bool reduced, Height heightAt, bool framing = false) {
     const float pitch = std::clamp(cam.pitch, .08f, 1.48f);
     const float cp = std::cos(pitch), sp = std::sin(pitch), sy = std::sin(cam.yaw), cy = std::cos(cam.yaw);
     const float ex = cam.x + cam.distance * cp * sy, ey = cam.y + cam.distance * sp,
@@ -63,7 +63,23 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float startRoom = depth * tanY - up - initial * .60f / std::cos(worldHalfFov);
     const float endRoom = headroom - (endY - ty) * rise - fit * radius / std::cos(worldHalfFov);
     const float sum = std::sqrt(std::max(0.f, startRoom)) + std::sqrt(std::max(0.f, endRoom));
-    const float peak = std::min(arc * fit, .25f * sum * sum / rise);
+    float peak = std::min(arc * fit, .25f * sum * sum / rise);
+    // Seen from above, rising brings the whole silhouette closer. Apply
+    // the bound to the lateral and lower planes during automatic framing.
+    if (framing) {
+        const float sideStart = depth * tanX - std::abs(side) - initial * .48f;
+        const float sideEnd = lateral - gap * fit - (endY - ty) * sp * tanX - size * fit * .48f;
+        const float room = std::sqrt(std::max(0.f, sideStart)) + std::sqrt(std::max(0.f, sideEnd));
+        // Leave a small rounding margin at the lateral tangent.
+        peak = std::min(peak, .2499f * room * room / (sp * tanX));
+        if (sp * tanY > cp) {
+            const float bottomStart = depth * tanY + up - initial * .55f;
+            const float bottomEnd = targetDepth * tanY + targetUp -
+                                    (endY - ty) * (sp * tanY - cp) - size * fit * .55f;
+            const float lower = std::sqrt(std::max(0.f, bottomStart)) + std::sqrt(std::max(0.f, bottomEnd));
+            peak = std::min(peak, .25f * lower * lower / (sp * tanY - cp));
+        }
+    }
     const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
     // Start parallel to the portrait plane, including from steep overhead views.

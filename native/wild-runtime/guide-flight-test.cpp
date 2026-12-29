@@ -1,5 +1,7 @@
 #include "guide-flight.h"
 #include "world-camera.h"
+#include "world-camera-motion.h"
+#include "world-guide.h"
 #ifdef NDEBUG
 #undef NDEBUG
 #endif
@@ -63,6 +65,48 @@ int main() {
             }
         }
     }
+    // Real portrait origins. At 8.5 the offset from ES_15 takes the
+    // uncorrected guide off screen. At 4 the marker can also be lost.
+    for (float distance : {4.f, 8.5f, 38.f})
+        for (float pitch : {.101f, .25f, 1.48f})
+            for (bool portrait : {false,true}) {
+                const int w = portrait ? 390 : 1920, h = portrait ? 844 : 1080;
+                const Rect origin = portrait ? Rect{6,637.2f,93.6f,93.6f} : Rect{386,873,204,204};
+                const float offset = .9f*38*std::tan(wild::worldHalfFov)*1920/1080;
+                WorldCamera cam{offset,0,-6.84f,0,pitch,distance};
+                wild::render::CameraFocus focus;
+                wild::render::GuideTravel travel;
+                focus.start(cam,0,0,false,true);
+                const Aim goal{0,0,0};
+                std::optional<wild::render::GuideTravel::Cue> cue = {{true,0,0,0,w,h}};
+                for (int tick=0; tick<=60; ++tick) {
+                    const float dt = tick ? 1.f/60 : 0;
+                    travel.update(1,false,dt);
+                    if (focus.moving()) focus.advance(cam,dt);
+                    assert(wild::liftCamera(cam,flat));
+                    const auto f = *travel.flight(cue,cam,origin,flat,&focus);
+                    assert(f.targetX==goal.x && f.targetY==goal.y && f.targetZ==goal.z);
+                    wild::WorldScene scene{};
+                    float vp[16], x, y;
+                    assert(wild::worldView(cam.x,cam.y,cam.z,cam.yaw,cam.pitch,distance,w,h,scene,vp));
+                    assert(wild::worldNdc(vp,f.x,f.y,f.z,x,y));
+                    const float depth = vp[3]*f.x + vp[7]*f.y + vp[11]*f.z + vp[15];
+                    const float factor = f.scale/(depth*std::tan(wild::worldHalfFov));
+                    assert(std::abs(x)+.48f*factor*h/w <= 1 && std::abs(y)+.55f*factor <= 1);
+                    if (tick==60) {
+                        assert(wild::render::projectGuide(0,0,0,cam,w,h));
+                        const auto end = *travel.flight(cue,cam,origin,flat);
+                        assert(f.x==end.x && f.y==end.y && f.z==end.z && f.scale==end.scale);
+                    }
+                }
+                focus.start(cam,0,0,false,true);
+                focus.cancel();
+                travel.age = .35f;
+                cam.x = 2;
+                const auto manual = *travel.flight(cue,cam,origin,flat);
+                const auto cancelled = *travel.flight(cue,cam,origin,flat,&focus);
+                assert(manual.x==cancelled.x && manual.y==cancelled.y && manual.z==cancelled.z);
+            }
     auto z = wild::guideFlight(0, 2, 0, c, 1280, 0, p, 0, 7, false, height);
     assert(std::isfinite(z.x) && std::isfinite(z.y) && std::isfinite(z.z));
 }

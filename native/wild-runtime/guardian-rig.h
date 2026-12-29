@@ -55,6 +55,14 @@ struct GuardianRig {
             const float u = std::min({(weight-.12f)/.60f, 1.f, (1.f-weight)/.01f});
             target[2] *= 1.f - .48f*u*u*(3.f-2.f*u);
         }
+        // Let the eyes lead while the marker crosses the shoulders during
+        // a pan. Keep both hands near rest until the lead side settles.
+        // Do this after choosing the side so the solver still aims at the
+        // same point, and preserve the original fully extended pose.
+        if (handoff && weight < 1.f) {
+            const float u = std::clamp((weight-.33f)/.67f,0.f,1.f);
+            weight *= .08f + .92f*u*u*(3.f-2.f*u);
+        }
         reach(skin,target,first,weight);
         if (!handoff) return;
         // Distance to the bisector in shoulder spans. Keep the primary

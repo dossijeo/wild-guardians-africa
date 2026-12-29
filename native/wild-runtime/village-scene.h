@@ -26,6 +26,17 @@ class VillageScene {
         uint32_t face = 0;
         float glance, lift, gazeX, gazeY, turn, tilt, smile, restTurn, restTilt;
     } parting{};
+    // A summon can take over during a local reaction. Keep only the
+    // displayed channels of that witness, not a second selection.
+    static constexpr float WorldActor::*noticeChannels[] = {
+        &WorldActor::glance, &WorldActor::lift, &WorldActor::gazeX, &WorldActor::gazeY,
+        &WorldActor::torsoTurn, &WorldActor::torsoTilt, &WorldActor::mouth, &WorldActor::smile};
+    struct NoticeExit {
+        std::string id;
+        double at = -1;
+        uint32_t face = 0;
+        float start[std::size(noticeChannels)]{};
+    } exitNotice;
     static float lookAt(WorldActor &p, float x, float z, float age, float elevation) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
@@ -196,6 +207,21 @@ class VillageScene {
             }
         }
         const bool local = gesture.is_null() && !h.raid && h.speed<5 && !h.hiring && elapsed >= noticedAt && elapsed < noticedAt+1.1;
+        const bool bridgeNotice = agricultural && h.enabled && window.previousShown &&
+            window.gap >= 0 && window.gap <= .25 && (!h.paused || window.gap == 0);
+        if (!bridgeNotice || started != lastGesture) exitNotice.at = -1;
+        if (bridgeNotice && !h.paused && lastGesture < 0 && !observer.empty() &&
+            shownExchange < 0 && elapsed - window.gap < noticedAt + 1.1) {
+            for (const auto &old : before) {
+                if (old.id != observer || old.clip != "idle" || !worker(old)) continue;
+                exitNotice.id.swap(observer);
+                exitNotice.at = elapsed - window.gap;
+                exitNotice.face = old.faceTraits;
+                for (size_t k=0; k<std::size(noticeChannels); ++k)
+                    exitNotice.start[k] = old.*noticeChannels[k];
+                break;
+            }
+        }
         if (localLook || (!local && (!agricultural || age >= 1.65)) || started != lastGesture) observer.clear();
         const bool choose = castLook || localLook;
         lastGesture = started;
@@ -265,7 +291,7 @@ class VillageScene {
         const bool social = samePair || (candidate && !h.paused && !local);
         shownExchange = -1;
         const size_t absent = observerIndex;
-        size_t speaker = absent, listener = absent;
+        size_t speaker = absent, listener = absent, departing = absent;
         for (size_t i = 0; i < after.size(); ++i) {
             auto &actor = after[i];
             // Match the local +Z aim baked into the sow and pour poses.
@@ -280,6 +306,8 @@ class VillageScene {
             }
             if (!worker(actor) || actor.clip != "idle")
                 continue;
+            if (exitNotice.at >= 0 && actor.faceTraits == exitNotice.face && actor.id == exitNotice.id)
+                departing = i;
             if (rests != j.end() && h.speed < 5 && !h.raid && gesture.is_null()) {
                 const auto pose = rests->find(actor.id);
                 if (pose != rests->end()) {
@@ -492,6 +520,17 @@ class VillageScene {
                     const auto member=channels[n];
                     a.*member += mix*(endA[n]-a.*member);
                     b.*member += mix*(endB[n]-b.*member);
+                }
+            }
+        }
+        if (exitNotice.at >= 0) {
+            const float u = float((elapsed-exitNotice.at)/release);
+            if (departing == absent || !(u >= 0 && u < 1)) exitNotice.at = -1;
+            else {
+                const float weight = 1-u*u*(3-2*u);
+                for (size_t k=0; k<std::size(noticeChannels); ++k) {
+                    auto &value = after[departing].*noticeChannels[k];
+                    value += weight*(exitNotice.start[k]-value);
                 }
             }
         }

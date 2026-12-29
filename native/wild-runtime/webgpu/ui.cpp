@@ -5,6 +5,7 @@
 #include "slot-menu.h"
 #include "sky-pass.h"
 #include "../world-camera.h"
+#include "camera-solids.h"
 #include "../world-guide.h"
 #include "../world-composition.h"
 #include "../world-reveal.h"
@@ -66,6 +67,7 @@ struct Screen {
         size_t batch;
     };
     Plan current, incoming;
+    wild::webgpu::CameraSolids solids;
     std::vector<Resident> resident;
     nlohmann::json villages;
     std::vector<uint8_t> staging;
@@ -130,6 +132,8 @@ struct Screen {
         if (!objects.append(device, format, propVertex, propFragment, sky.dayView(), sky.nightView(),
                             sky.skySampler(), terrain.shadowView(), terrain.shadowSampler(), meshes, textures, geometry))
             return false;
+        for (size_t i = 0; i < meshes.size(); ++i)
+            solids.catalog.add(p->names[i], meshes[i].vertices, meshes[i].vertexCount);
         resident.push_back({id, slot});
         propsReady = true;
         return true;
@@ -188,17 +192,20 @@ struct Screen {
     float focus[3]{}, bounds[4]{};
     bool player = false, paused = false;
     int speed = 1;
-    WorldCamera drawnCamera{};
+    WorldCamera drawnCamera{}, orbitCamera{};
     WorldReveal reveal;
     std::optional<WorldCamera> manualCamera, homeCamera;
     float homeX = 0, homeZ = 0, orbitScale = 1;
     bool populated = false;
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
+    wild::render::EventFrame raidFrame;
 
     bool moveCamera(int action, float dx, float dy, float oldX, float oldY,
                     float otherX = 0, float otherY = 0) {
         if (!action) {
+            raidFrame.cancel();
+            raidFrame.manual = false;
             manualCamera.reset();
             manualSequence = 0;
             cameraDirty = false;
@@ -209,7 +216,7 @@ struct Screen {
             return false;
         // A gesture takes over from the current view, even halfway through a guided flight.
         const auto seq = actors.tutorial.goal ? actors.tutorial.goal->sequence : 0;
-        auto cam = manualCamera && manualSequence == seq ? *manualCamera : drawnCamera;
+        auto cam = manualCamera && manualSequence == seq ? *manualCamera : orbitCamera;
         switch (action) {
         case 1: wild::panCamera(cam, homeX, homeZ, dx, dy); break;
         case 2: wild::orbitCamera(cam, dx, dy); break;
@@ -224,6 +231,7 @@ struct Screen {
         }
         if (!std::isfinite(cam.yaw) || !std::isfinite(cam.distance) || !std::isfinite(heightAt(cam.x,cam.z)))
             return false;
+        raidFrame.interrupt();
         manualCamera = cam;
         manualSequence = seq;
         cameraDirty = true;
@@ -344,6 +352,7 @@ struct Screen {
         low = span = 0;
         tiles.clear();
         resident.clear();
+        solids = {};
         villages.clear();
         current = {};
         incoming = {};
@@ -743,6 +752,7 @@ EMSCRIPTEN_KEEPALIVE int wildProps(unsigned biome, unsigned count) {
                                                terrain.shadowView(), terrain.shadowSampler(), meshes,
                                                textures, geometry, &page))
         return 0;
+    screen->solids.page(screen->nextProp, meshes, rows);
     screen->nextProp = end;
     if (end < 20) return 1;
     rows = {};
@@ -923,7 +933,7 @@ EMSCRIPTEN_KEEPALIVE const float *wildGroundPick(float x, float y, unsigned widt
 }
 EMSCRIPTEN_KEEPALIVE void wildPlayer(int enabled, int paused, int speed) {
     if (!screen) return;
-    if (!enabled) screen->actors.actions.reset();
+    if (!enabled) { screen->actors.actions.reset(); screen->raidFrame = {}; }
     screen->player = enabled != 0;
     screen->paused = paused != 0;
     screen->speed = speed;
@@ -1019,6 +1029,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
                 wild::resizeOrbit(*screen->manualCamera, screen->orbitScale, scale);
                 screen->cameraDirty = true;
             }
+            screen->raidFrame.cancel();
             screen->homeCamera.reset();
             screen->orbitScale = scale;
         }
@@ -1063,20 +1074,33 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         const double now = emscripten_get_now();
         const float delta = screen->guideLast < 0 ? 0.f : float((now - screen->guideLast) * .001);
         screen->guideLast = now;
+        if (screen->player && focus == screen->focus &&
+            actors.actions.raidView(screen->raidFrame,cam,width,height,delta,actors.reducedMotion(),
+                modal || layout.reading || goal.has_value() || screen->reveal.moving() || actors.summoned(),
+                screen->paused)) {
+            if (!wild::liftCamera(cam,ground)) return 0;
+            screen->manualCamera = cam;
+            screen->manualSequence = 0;
+            screen->cameraDirty = false;
+        }
         // TutorialHud accepts a goal only for an active build or plant tool.
         const auto cue = travel.prepare(goal, {int(width), int(height), screen->reveal.moving(),
             modal || layout.reading, actors.summoned(), goal.has_value()},
             delta, actors.reducedMotion());
         if (cue) {
             if (cue->started)
-                screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced);
+                screen->guideFocus.start(cam, cue->x, cue->z, travel.reduced, true);
             if (screen->manualSequence != travel.sequence) {
                 screen->guideFocus.advance(cam, delta);
                 if (!wild::liftCamera(cam, ground)) return 0;
             }
         }
         cam = worldRevealCamera(cam, screen->reveal.progress());
-        actors.flight = travel.flight(cue, cam, layout.origin, ground);
+        // Keep roof clearance out of subsequent manual orbit deltas.
+        screen->orbitCamera = cam;
+        screen->solids.present(cam, screen->biome, screen->current.items(), width, height);
+        actors.flight = travel.flight(cue, cam, layout.origin, ground,
+            screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus);
         screen->drawnCamera = cam;
         if (!projection.prepare(scene, cam, width, height,
                 {screen->biome, screen->waterSeed, screen->low, screen->span, scene.eyeNight[3],

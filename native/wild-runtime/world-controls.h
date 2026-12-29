@@ -7,6 +7,7 @@
 #include "campaign/workforce.h"
 #include "world-camera-motion.h"
 #include "world-guide.h"
+#include "world-event-framing.h"
 #include "micro-field.h"
 #include "world-ground-pick.h"
 #include <SDL3/SDL.h>
@@ -99,6 +100,8 @@ class WorldControls {
     bool arrows[4] = {}, rotateKeys[2] = {}, english = false, showFocus = false;
     bool reducedMotion = false;
     wild::render::CameraFocus cameraFocus;
+    std::optional<WorldCamera> presented;
+    wild::render::EventFrame eventFrame;
     int page = 0, tool = 0, liveArmed = -1, liveFocus = 0, hoverCard = -1;
     int hiringBalance = 0;
     int removalRefund = 0;
@@ -136,11 +139,19 @@ class WorldControls {
             back = true;
     }
     void pan(float dx, float dy) {
-        if (dx != 0 || dy != 0) cameraFocus.cancel();
+        if (dx != 0 || dy != 0) { cameraFocus.cancel(); eventFrame.interrupt(); }
         wild::panCamera(camera, homeX, homeZ, dx, dy);
     }
-    void orbit(float dx, float dy) { wild::orbitCamera(camera, dx, dy); }
-    void zoom(float delta) { wild::zoomCamera(camera, delta); }
+    void orbit(float dx, float dy) {
+        if (cameraFocus.framing && (dx || dy)) cameraFocus.cancel();
+        if (dx || dy) eventFrame.interrupt();
+        wild::orbitCamera(camera, dx, dy);
+    }
+    void zoom(float delta) {
+        if (cameraFocus.framing && delta) cameraFocus.cancel();
+        if (delta) eventFrame.interrupt();
+        wild::zoomCamera(camera, delta);
+    }
     int touchCount() const { return int(touches[0].active) + int(touches[1].active); }
     void touchMove(SDL_FingerID id, float x, float y) {
         int i = -1;
@@ -154,6 +165,7 @@ class WorldControls {
             touches[i].y = y;
             return;
         }
+        if (x != touches[i].x || y != touches[i].y) eventFrame.interrupt();
         if (touchCount() == 1) {
             cameraFocus.cancel();
             wild::touchOrbit(camera, x - touches[i].x, y - touches[i].y, height);
@@ -172,8 +184,11 @@ class WorldControls {
   public:
     bool allowsActing() const noexcept { return !reducedMotion; }
     WorldCamera camera;
+    void presentCamera(const WorldCamera &cam) { presented = cam; }
+    const WorldCamera &presentedCamera() const { return presented ? *presented : camera; }
     template<class Payload> void appendAttackView(Payload &payload) const {
-        payload["attackView"] = {camera.x,camera.y,camera.z,camera.yaw,camera.pitch,camera.distance,width,height};
+        const auto &view = presentedCamera();
+        payload["attackView"] = {view.x,view.y,view.z,view.yaw,view.pitch,view.distance,width,height};
     }
     bool info = false, back = false;
     LiveHud live;
@@ -226,7 +241,7 @@ class WorldControls {
             return;
         }
         float x, z;
-        if (!wild::pickWorldGround(camera, width, height, u, v, x, z, heightAt))
+        if (!wild::pickWorldGround(presentedCamera(), width, height, u, v, x, z, heightAt))
             return;
         const float endY = heightAt(x, z);
         out.push_back({"aim", x, endY, z, tool == 4 ? 1.95f : .65f});
@@ -245,7 +260,7 @@ class WorldControls {
     void observeField(float dt,bool obscured) {
         const bool blocked=obscured || !live.active || live.raid || live.hiring || live.outcome ||
                            live.paused || modal() || tool;
-        live.field.frame(live.crops,live.wood,camera,width,height,live.speed,blocked,dt,reducedMotion);
+        live.field.frame(live.crops,live.wood,presentedCamera(),width,height,live.speed,blocked,dt,reducedMotion);
     }
     float playbackLeft() const {
         const wild::HudActions actions(width, height, live.extra);
@@ -276,6 +291,7 @@ class WorldControls {
         width = w;
         height = h;
         camera = cam;
+        presentCamera(cam);
         game = &view;
         english = en;
         live.active = true;
@@ -409,6 +425,7 @@ class WorldControls {
     }
 #endif
     void open(const WorldFrame &frame, const Campaign &campaign, const Preferences &prefs) {
+        presented.reset();
         world = &frame;
         game = &campaign;
         english = prefs.english;
@@ -425,6 +442,7 @@ class WorldControls {
         extraCenterId.clear();
         material = 0;
         startX = startZ = 0;
+        eventFrame = {};
         live = LiveHud{};
         action.clear();
         page = tool = 0;
@@ -442,6 +460,7 @@ class WorldControls {
         const bool changed = width != std::max(1,w) || height != std::max(1,h);
         width = std::max(1, w);
         height = std::max(1, h);
+        if (changed) eventFrame.cancel();
         if (changed && !hiringInstruction_.empty()) reflowHiringInstruction();
         if (world && previous != portraitScale()) {
             wild::resizeOrbit(camera, previous, portraitScale());
@@ -449,23 +468,42 @@ class WorldControls {
         }
     }
     void recenter() {
+        eventFrame.cancel();
+        eventFrame.manual = false;
         cameraFocus.cancel();
         camera = wild::homeOrbit(homeX, homeZ, game ? game->biome : -1,
                                  world && !world->items.empty(), portraitScale());
         correctHeight();
     }
-    void focusCenter(float x, float z, bool setHome = true) {
+    void focusCenter(float x, float z, bool setHome = true, bool guide = false) {
         if (!world || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(world->heightAt(x, z)))
             return;
+        eventFrame.cancel();
         if (setHome) {
             homeX = x;
             homeZ = z;
         }
-        cameraFocus.start(camera, x, z, reducedMotion);
+        cameraFocus.start(camera, x, z, reducedMotion, guide);
         if (reducedMotion) {
             cameraFocus.advance(camera, 0);
             correctHeight();
         }
+    }
+    const wild::render::CameraFocus &guideFocus() const { return cameraFocus; }
+    void focusVillage(float x, float z) {
+        if (!world || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(world->heightAt(x,z))) return;
+        homeX = x;
+        homeZ = z;
+        if (cameraFocus.moving() || tool || modal() || live.raid) return;
+        eventFrame.begin(camera,x,z,width,height,3.8f,4.5f,false);
+        if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
+    }
+    void focusRaid() {
+        const auto *b = threat();
+        if (!world || !b || !std::isfinite(world->heightAt(b->x,b->z))) return;
+        cameraFocus.cancel();
+        eventFrame.alert(camera,*b,live.beasts,width,height);
+        if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
     }
     void cancelPointer() {
         live.field.release();
@@ -620,8 +658,18 @@ class WorldControls {
         if (!std::isfinite(dt) || dt <= 0)
             return;
         dt = std::min(dt, .1f);
+        if (cameraFocus.framing && rotateKeys[0] != rotateKeys[1]) cameraFocus.cancel();
+        const bool held = mouse || touchCount() || livePointer || rotateKeys[0] || rotateKeys[1] ||
+                          arrows[0] || arrows[1] || arrows[2] || arrows[3];
+        const bool blocked = held || modal() || tool || cameraFocus.moving();
+        if (live.active && eventFrame.notify(live.raid,!live.beasts.empty(),blocked || live.paused))
+            focusRaid();
+        if (blocked) eventFrame.cancel();
         if (cameraFocus.moving())
             cameraFocus.advance(camera, dt);
+        else if (eventFrame.moving())
+            eventFrame.advance(camera,dt,reducedMotion);
+        if (rotateKeys[0] || rotateKeys[1]) eventFrame.interrupt();
         float step = dt * camera.distance * .55f;
         pan((arrows[0] - arrows[1]) * step / .0017f / camera.distance,
             (arrows[3] - arrows[2]) * step / .0017f / camera.distance);
@@ -1024,12 +1072,7 @@ class WorldControls {
         if (id != 22) return choosePanel(id);
         if (live.busy || live.outcome) return;
         hoverCard = -1;
-        if (const auto *target = threat()) {
-            float ox = homeX, oz = homeZ;
-            focusCenter(target->x, target->z);
-            homeX = ox;
-            homeZ = oz;
-        }
+        focusRaid();
     }
     void choosePanel(int id) {
         hoverCard = -1;
@@ -1298,14 +1341,15 @@ class WorldControls {
     bool pickGround(float x, float y) { return groundAt(x, y, pointX, pointZ); }
     bool groundAt(float x, float y, float &hitX, float &hitZ) const {
         if (!world) return false;
-        return wild::pickWorldGround(camera, width, height, x, y, hitX, hitZ,
+        return wild::pickWorldGround(presentedCamera(), width, height, x, y, hitX, hitZ,
                                      [this](float px, float pz) { return world->heightAt(px, pz); });
     }
     const LiveTarget *targetAt(float x, float y, const std::vector<LiveTarget> &targets) const {
-        float pitch = std::clamp(camera.pitch, .08f, 1.48f), dist = std::clamp(camera.distance, 2.f, 300.f);
-        float sy = std::sin(camera.yaw), cy = std::cos(camera.yaw), sp = std::sin(pitch),
+        const auto &view = presentedCamera();
+        float pitch = std::clamp(view.pitch, .08f, 1.48f), dist = std::clamp(view.distance, 2.f, 300.f);
+        float sy = std::sin(view.yaw), cy = std::cos(view.yaw), sp = std::sin(pitch),
               cp = std::cos(pitch);
-        float ex = camera.x + dist * sy * cp, ey = camera.y + dist * sp, ez = camera.z + dist * cy * cp;
+        float ex = view.x + dist * sy * cp, ey = view.y + dist * sp, ez = view.z + dist * cy * cp;
         float fx = -sy * cp, fy = -sp, fz = -cy * cp, rx = cy, rz = -sy, ux = -sy * sp, uy = cp,
               uz = -cy * sp;
         float best = 1e30f;

@@ -35,7 +35,15 @@ inline void focusCamera(WorldCamera &cam, float fromX, float fromZ, float tx, fl
 struct CameraFocus {
     float x = 0, z = 0, destX = 0, destZ = 0, age = focusDuration;
 
-    void start(const WorldCamera &cam, float tx, float tz, bool reduced) {
+    // At minimum zoom the eye's terrain clearance can hide even a centred
+    // ground marker below the image. Only guide trips correct this low orbit.
+    bool framing = false;
+    float initialPitch = 0, lift = 0;
+    void start(const WorldCamera &cam, float tx, float tz, bool reduced, bool guide = false) {
+        framing = guide;
+        initialPitch = cam.pitch;
+        lift = guide ? std::max(0.f, std::asin(std::clamp(2.f / std::max(4.f, cam.distance) -
+                                                    .70f * std::tan(worldHalfFov), 0.f, 1.f)) - cam.pitch) : 0.f;
         x = cam.x;
         z = cam.z;
         destX = tx;
@@ -45,6 +53,10 @@ struct CameraFocus {
     void advance(WorldCamera &cam, float dt) {
         if (std::isfinite(dt))
             age = std::min(focusDuration, age + std::clamp(dt, 0.f, .1f));
+        if (lift > 0) {
+            const float t = age / focusDuration;
+            cam.pitch = initialPitch + lift * (t*t*(3-2*t));
+        }
         if (age == focusDuration) {
             cam.x = destX;
             cam.z = destZ;
@@ -53,7 +65,7 @@ struct CameraFocus {
         }
     }
     bool moving() const { return age < focusDuration; }
-    void cancel() { age = focusDuration; }
+    void cancel() { age = focusDuration; framing = false; lift = 0; }
 };
 
 struct GuideDisplay {
@@ -104,8 +116,24 @@ struct GuideTravel {
     }
     template<class Rect, class Height>
     std::optional<GuideFlight> flight(const std::optional<Cue> &cue, const WorldCamera &cam,
-                                     const Rect &origin, Height ground) const {
+                                     const Rect &origin, Height ground, const CameraFocus *focus = nullptr) const {
         if (!cue) return {};
+        // Project the flight relative to the moving camera. Otherwise the
+        // interpolated world position can cross behind the eye during a pan.
+        // Keep the real target for the arm and marker throughout the trip.
+        if (focus && focus->framing && !reduced && age < .85f &&
+            focus->destX == cue->x && focus->destZ == cue->z) {
+            auto projected = *cue;
+            projected.x = cam.x;
+            projected.z = cam.z;
+            if (focus->moving()) projected.y += ground(cam.x, cam.z) - ground(cue->x, cue->z);
+            auto result = guideFlight(projected.x, projected.y, projected.z, cam, cue->width, cue->height,
+                                      origin, age, seconds(), reduced, ground, true);
+            result.targetX = cue->x;
+            result.targetY = cue->y;
+            result.targetZ = cue->z;
+            return result;
+        }
         return pose(*cue, cam, cue->width, cue->height, origin, ground);
     }
     template<class Target, class Rect, class Height>

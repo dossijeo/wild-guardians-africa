@@ -141,6 +141,42 @@ int main() {
             check(after[0].gazeY<0 && after[1].gazeY<0 && effects.size()==2,
                   "Two harvests gave both lifts to the same worker");
         }
+        // A visible notice yields to a summoned guardian, including when
+        // another worker is closer to the spell than the original witness.
+        for (auto kind : {"arrival","repair","bless"}) for (bool other : {false,true}) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after;
+            std::vector<WorldEffect> effects;
+            const J notice={{"village",J::array({J::array({kind,2,2,0,.65})})}};
+            const J cast={{"gesture",{{"kind","growth"},{"at",12.44},{"contact",{{"x",-2},{"z",2}}}}}};
+            for (int tick=0;tick<=19;++tick) {
+                after.clear();
+                effects.clear();
+                for(int k=0;k<1+int(other);++k) {
+                    auto &p=after.emplace_back();
+                    p.id=k?"worker-2":"worker-1";
+                    p.faceTraits=42+k;
+                    p.model=k?"olderMale":"youngFemale";
+                    p.clip="idle";
+                    p.x=k?-2.f:0.f;
+                }
+                if (tick>=11) {
+                    if (other && tick%2) std::swap(after[0],after[1]);
+                    auto &g=after.emplace_back();
+                    g.id="summoned-guardian";
+                    g.x=-2; g.y=3; g.z=2; g.scale=4; g.time=.04f*(tick-11);
+                }
+                scene.present(!tick?notice:tick>=11?cast:J::object(),12.+.04*tick,
+                              {false,false,false,true,1},{.04,0,tick>0},before,after,effects,
+                              [](float,float){return 0.f;});
+                const auto &p=after[other && tick>=11 && tick%2];
+                if (tick==10) check(p.glance>.55f,"Missing notice before cast");
+                if (tick==11) check(p.glance>.40f && p.glance<.55f,"Cast snapped notice to neutral");
+                if (tick==15 && other) check(p.glance==0 && p.gazeX==0,"Old witness held the cast");
+                if (tick==19) check(after[!other?0:1-tick%2].gazeY>0,"Cast lost its witness");
+                before=after;
+            }
+        }
         // A welcome during the release should not depend on which
         // publication delivered the arrival notice.
         auto welcome = [](const char *task, int shift, int lag) {

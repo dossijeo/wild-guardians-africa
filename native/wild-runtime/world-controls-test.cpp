@@ -147,6 +147,18 @@ static void sessionKeyboard() {
     check(c.sessionKey(3)==82, "enter dispatches default cancel");
 }
 int main() {
+    {
+        WorldControls c;
+        c.camera = {0, 0, 0, 0, .2f, 4};
+        WorldCamera display = c.camera;
+        display.pitch = .8f;
+        display.distance = 6;
+        c.presentCamera(display);
+        nlohmann::json j;
+        c.appendAttackView(j);
+        check(j["attackView"][4] == display.pitch && j["attackView"][5] == display.distance &&
+              c.camera.distance == 4 && c.camera.pitch == .2f, "attack uses display, orbit is unchanged");
+    }
     scaledHud();
     sessionKeyboard();
     terrainPick();
@@ -1344,6 +1356,61 @@ int main() {
     focused.open(village, g, reduced);
     focused.focusCenter(14, 3);
     check(focused.camera.x == 14 && focused.camera.z == 3, "reduced motion focuses immediately");
+    {
+        WorldControls raid;
+        raid.open(village,g,p);
+        raid.live.active = true;
+        raid.camera.distance = 4;
+        raid.camera.pitch = .12f;
+        raid.update(.05f);
+        raid.live.raid = true;
+        raid.update(.05f);
+        raid.live.beasts = {{"far",-20,2,4,1,false},{"lead",4,2,2,1,true},{"near",7,2,2,1,true}};
+        raid.update(.05f);
+        check(raid.camera.x>4 && raid.camera.x<10, "new raid interpolates once targets exist");
+        for (int i=0;i<8;i++) raid.update(.1f);
+        check(raid.camera.x==4 && raid.camera.z==2 && raid.camera.distance>4, "raid follows eligible lead");
+        for (auto size : {std::pair{1280,720}, {390,844}, {740,360}}) {
+            wild::render::EventFrame alert;
+            WorldCamera close{0,.18f,0,1.1f,.12f,4};
+            alert.alert(close,*raid.threat(),raid.live.beasts,size.first,size.second);
+            alert.advance(close,0,true);
+            for (float dx : {-2.f,2.f,5.f})
+                for (float y : {0.f,2.8f}) {
+                    auto point=wild::render::projectGuide(4+dx,y,2,close,size.first,size.second);
+                    check(point && point->x>.1f*size.first && point->x<.9f*size.first &&
+                          point->y>.1f*size.second && point->y<.9f*size.second,"pack fits alert margins");
+                }
+        }
+        raid.live.beasts[1].x=0;
+        raid.update(.1f);
+        check(raid.camera.x==4, "raid snapshots once without tracking");
+        raid.recenter();
+        check(raid.camera.x==10 && raid.camera.z==-5, "raid preserves village");
+        raid.focusRaid();
+        raid.update(.1f);
+        SDL_Event wheel{};
+        wheel.type=SDL_EVENT_MOUSE_WHEEL;
+        wheel.wheel.y=1;
+        raid.event(wheel);
+        auto held=raid.camera;
+        for (int i=0;i<8;i++) raid.update(.1f);
+        check(raid.camera.distance==held.distance && raid.camera.x==held.x,"wheel takes over alert");
+        raid.live.raid=false;
+        raid.update(.1f);
+        raid.live.raid=true;
+        raid.update(.1f);
+        check(raid.camera.x==held.x,"manual camera precedes raid");
+        raid.open(village,g,reduced);
+        raid.live.beasts={{"lead",2,2,3,1,true}};
+        raid.focusRaid();
+        check(raid.camera.x==2 && raid.camera.z==3,"reduced motion alert");
+        raid.camera.distance=4;
+        raid.focusVillage(5,-4);
+        check(raid.camera.x==5 && raid.camera.distance>4,"center includes roof");
+        raid.recenter();
+        check(raid.camera.x==5 && raid.camera.z==-4,"new center becomes home");
+    }
     g.biome = 4;
     std::printf("world controls: %d failures\n", failures);
     return failures ? 1 : 0;

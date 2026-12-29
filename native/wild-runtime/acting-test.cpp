@@ -145,6 +145,21 @@ static void guardianSockets(const fs::path &path) {
         it->frames = 0;
         check(!plan.begin(guide, true, &asset, 0, nullptr), "Empty idle accepted");
         it->frames = frames;
+        // Captured local aims 10 ms apart during a close portrait pan.
+        // The marker crosses the shoulders before the arm fully extends.
+        check(bool(asset.pointing),"Missing guardian pointing rig");
+        const auto &rig = *asset.pointing;
+        using R = GuardianRig;
+        std::vector<float> arm, next;
+        rig.sample(arm,37,6.97f*30,{-1.230646f,-1.789636f,-2.187189f},.376157f,true);
+        rig.sample(next,37,6.98f*30,{-.491575f,-1.715576f,-1.810767f},.400592f,true);
+        for (size_t j : {2u,5u}) {
+            const auto &hand = rig.joints[j];
+            const auto axis = [&](const std::vector<float> &row) {
+                return R::unit(R::transform(row.data()+16*hand.index,hand.axis,0));
+            };
+            check(R::dot(axis(arm),axis(next))>.97f,"Guide wrist snapped while selecting a hand");
+        }
         GuideFlight launch{0,1,0,0,2.4f,6.42f,1,2,0,3};
         check(plan.begin(guide, true, &asset, 0, &launch) && plan.flight == &launch &&
               plan.prepare(guide, nullptr, nullptr) && !guide.bones.empty() &&

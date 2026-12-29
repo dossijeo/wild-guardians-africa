@@ -1501,6 +1501,13 @@ bool WorldRenderer::init(SDL_GPUDevice *gpu, SDL_GPUTextureFormat format, Backgr
     error.clear();
     return true;
 }
+void WorldRenderer::cameraBounds(const WorldPreparedAssets &assets, wild::CameraObstacles &out) {
+    out = {};
+    for (const auto &mesh : assets.meshes)
+        if (mesh.vcount && mesh.voffset <= assets.vertexData.size() &&
+            mesh.vcount <= (assets.vertexData.size() - mesh.voffset) / 32)
+            out.add(mesh.name, assets.vertexData.data() + mesh.voffset, mesh.vcount);
+}
 std::shared_ptr<WorldPreparedAssets> WorldRenderer::readAssets(const WorldFrame &frame,
     const std::filesystem::path &dir, const std::shared_ptr<std::atomic_bool> &cancelled) {
     if (frame.biome < 0 || frame.biome > 5 || frame.culture < 0 || frame.culture > 4)

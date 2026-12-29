@@ -44,6 +44,17 @@ class ActionHud {
             return false;
         }
     }
+    bool raidView(render::EventFrame &frame, WorldCamera &cam, int width, int height,
+                  float dt, bool reduced, bool blocked, bool paused) const {
+        if (!available) { frame.cancel(); return false; }
+        blocked = blocked || controls.targeting() || modal();
+        if (frame.notify(controls.live.raid,!controls.live.beasts.empty(),blocked || paused))
+            frame.alert(cam,*controls.threat(),controls.live.beasts,width,height);
+        if (blocked) frame.cancel();
+        if (!frame.moving()) return false;
+        frame.advance(cam,dt,reduced);
+        return true;
+    }
     void saveNotice(int status) { storageNotice = status; }
     void reset() {
         storageNotice = 0;
@@ -106,7 +117,8 @@ class ActionHud {
             return nullptr;
         storageNotice = 0;
         if (id == 22) {
-            if (const auto *b = controls.threat()) host.moveCamera(5, b->x, b->z, 0, 0);
+            if (const auto *b = controls.threat())
+                host.raidFrame.alert(host.orbitCamera,*b,controls.live.beasts,host.drawnWidth,host.drawnHeight);
             return nullptr;
         }
         controls.sessionInput(view, id, x / host.hudSpace.scale, y / host.hudSpace.scale, [&](float &gx, float &gz) {
