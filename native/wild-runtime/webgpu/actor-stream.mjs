@@ -220,6 +220,9 @@ export function actorStream(
         const {effects, ...permissions} = defense;
         state.hud = {center, energy, extra, raid, workers, wages, shiftEnds, dayClock, suggestPlanting, note,
                      plants: placed?.plants?.length ?? 0, defense: permissions};
+        // Keep damage visible even while repairs are unavailable or assigned.
+        const damaged = placed?.structures?.filter(s => s.hp > 0 && s.hp < s.maxHp);
+        if (damaged?.length) state.hud.structures = damaged;
       }
       if (tutorial || hiring) {
         if (guide) {

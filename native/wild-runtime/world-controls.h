@@ -7,6 +7,7 @@
 #include "campaign/workforce.h"
 #include "world-camera-motion.h"
 #include "world-guide.h"
+#include "hud-structure-health.h"
 #include "world-event-framing.h"
 #include "micro-field.h"
 #include "world-ground-pick.h"
@@ -44,6 +45,7 @@ struct LiveHud {
     struct BlessingTerms { int growth, harvest, wall, neighbor; };
     std::optional<BlessingTerms> blessingTerms;
     wild::hud::micro::Field field;
+    wild::hud::StructureHealth health;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
@@ -1919,6 +1921,17 @@ class WorldControls {
             return;
         }
         wild::HudActions actions(width,height,live.extra);
+        if (!reading) {
+            const auto frame=header();
+            live.health.draw(ui,presentedCamera(),width,height,frame.scale,[&](float x,float y,float w,float h) {
+                if (y<frame.bottom() || (tool && y+h>H-76*frame.scale)) return true;
+                for (const auto &item:items) {
+                    const auto &r=item.r;
+                    if (x<r.x+r.w && x+w>r.x && y<r.y+r.h && y+h>r.y) return true;
+                }
+                return false;
+            });
+        }
         drawHudHeader(ui, width, height, game->day, game->time, game->money, english, live.dayClock);
         for (const auto &i : items) {
             auto r = i.r;

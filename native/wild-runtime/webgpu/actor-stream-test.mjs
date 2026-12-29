@@ -74,6 +74,19 @@ test('campaign HUD projects energy and targets without duplicating effects or ca
   assert.equal(view.save,undefined);
   s.close();
 });
+test('damage survives the HUD handoff during raids and clears on repair', () => {
+  const {s,calls} = fixture();
+  const wall={kind:'wall',status:'intact',gate:true,x:76,z:7,hp:12.5,maxHp:60};
+  const center={kind:'center',status:'intact',culture:'mapungubwe',x:83,z:0,hp:410,maxHp:600};
+  const send=(n,structures)=>{
+    s.publish({...state(1,n),center:true,raid:true,energy:0,defense:{repairs:[]},placed:{structures}});
+    s.present();
+    return calls.at(-1).state.hud.structures;
+  };
+  assert.deepEqual(send(1,[wall,center,{...wall,hp:0,status:'ruined'},{...center,hp:600}]),[wall,center]);
+  assert.equal(send(2,[{...wall,hp:60},{...center,hp:600}]),undefined);
+  s.close();
+});
 test('work and step contacts share the confirmed picture and disappear on expiry', () => {
   const {s,calls} = fixture();
   const fieldFx = [['dust',1,2,.09,.75],['pour',3,4,.81,.2,'worker-1']];

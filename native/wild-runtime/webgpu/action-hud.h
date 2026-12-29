@@ -38,6 +38,7 @@ class ActionHud {
             view.workers = h.value("workers", 0);
             view.plants = h.value("plants", 0);
             readHudDefense(live, h.at("defense"), height);
+            live.health.read(h,height);
             controls.setReducedMotion(state.value("reducedMotion", false));
             available = true;
             return true;

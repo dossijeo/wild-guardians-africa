@@ -285,7 +285,47 @@ static void sessionKeyboard() {
     check(c.bloqueaReloj() && c.testLiveFocus()==82, "exit confirmation defaults to cancel");
     check(c.sessionKey(3)==82, "enter dispatches default cancel");
 }
+static void structureHealth() {
+    using Json=nlohmann::json;
+    struct Probe {
+        std::vector<float> bars, fills;
+        void sprite(const char*,float,float,float w,float,std::uint32_t color) {
+            if (color==0x351e19ff) bars.push_back(w);
+            if (color==0x96d849ff || color==0xf5ab39ff || color==0xf45440ff) fills.push_back(w);
+        }
+    };
+    const Json center={{"kind","center"},{"culture","mapungubwe"},{"x",-3},{"z",0},
+                       {"status","intact"},{"hp",300},{"maxHp",600}};
+    const Json gate={{"kind","wall"},{"material","zarzas"},{"gate",true},{"x",3},{"z",0},
+                     {"status","intact"},{"hp",12.5},{"maxHp",60}};
+    Json placed={{"structures",Json::array({center,gate})}};
+    const auto flat=[](float,float){return 0.f;};
+    wild::hud::StructureHealth health;
+    const WorldCamera cam{0,0,0,0,.68f,25};
+    auto draw=[&](int w,int h,bool hidden=false){
+        Probe probe;
+        health.read(placed,flat);
+        health.draw(probe,cam,w,h,hudHeaderLayout(w,h).scale,[&](float,float,float,float){return hidden;});
+        return probe;
+    };
+    for (auto [w,h]:{std::pair{1280,720},std::pair{916,408},std::pair{390,844}}) {
+        auto p=draw(w,h);
+        check(p.bars.size()==2 && p.fills.size()==2 && p.bars[0]>p.bars[1] &&
+              p.fills[0]==std::round(p.bars[0]*.5f) && p.fills[1]==std::round(p.bars[1]*12.5f/60),
+              "damaged center and gate show remaining health");
+    }
+    check(draw(1280,720,true).bars.empty(),"health stays clear of controls");
+    auto &s=placed["structures"];
+    s[0]["hp"]=600; s[1]["gate"]=false;
+    check(draw(1280,720).bars.size()==1,"repaired center clears while wall remains");
+    s[1]["status"]="collapsing";
+    check(draw(1280,720).bars.empty(),"collapse clears health");
+    s[1]["status"]="ruined"; s[1]["hp"]=0;
+    check(draw(1280,720).bars.empty(),"no health over ruins");
+}
+
 int main() {
+    structureHealth();
     {
         WorldControls c;
         c.camera = {0, 0, 0, 0, .2f, 4};

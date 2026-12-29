@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**377 · Daño en las construcciones.** SDL y WebGPU dibujan la vida restante sobre cada centro de trabajo, muro y puerta dañados que siguen en pie. El indicador lee la salud de la estructura incluso durante una incursión o una reparación. Desaparece al completar la reparación o al comenzar el derrumbe. Las barras evitan la cabecera y los controles.
+
+Pasaron la prueba nativa de controles en tres formatos y las 28 pruebas de publicación de actores en web. En Edge se comprobaron dos partidas del Zenfone de los días 48 y 49, además de una copia de prueba con daño en el centro y varios tramos contiguos. Queda el contraste visual en Android físico.
+
 **366 · Pezuñas del facóquero.** El conversor corrige la geometría y las normales del modelo de juego a partir de los triángulos de apoyo de cada pezuña. La marcha pregrabada compensa el cambio de referencia para conservar sus apoyos y su despegue. Se mantienen el GLB de origen, los tiempos, los pesos, la simulación y el coste de reproducción por fotograma. La calibración está vinculada al hash del modelo actual.
 
 En los 807 fotogramas de carrera y cuatro ataques del banco, el desnivel máximo entre los tres puntos de una suela baja de 46,4 a 0,88 mm. La prueba comprueba además la pezuña de apoyo en las 33 muestras de marcha. Comparación D3D12 sobre terreno plano en dos retiradas de la noche 8 y una variante de fase. Pasaron 16 pruebas nativas, 70 de web y la verificación del mismo WGA en ambos paquetes. Falta contraste gráfico en Android y Edge. La corrección de orientación no fuerza el contacto de la pata en vuelo ni adapta la inclinación a cada pendiente.

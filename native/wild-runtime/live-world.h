@@ -317,6 +317,7 @@ class LiveWorld {
         const auto &defense = j.at("defense");
         const auto heightAt = [&](float x, float z) { return frame.heightAt(x, z); };
         wild::readHudDefense(h, defense, heightAt);
+        h.health.read(j.at("placed"),heightAt);
         if (!visualOnly && previousRaid != h.raid && SDL_getenv("WG_FRAME_TRACE"))
             SDL_Log("WG_RAID active=%d day=%d time=%.3f beasts=%zu speed=%d at_ns=%llu", int(h.raid),
                     game.day, game.time, h.beasts.size(), h.speed,
