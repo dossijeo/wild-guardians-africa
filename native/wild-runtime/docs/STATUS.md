@@ -1,5 +1,18 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**334 · Navegación antes de la incursión.** El motor prepara una zona por avance para las especies de la incursión programada. Solo publica el grafo cuando la ruta lo requiere. Si cambia el terreno, la residencia de las zonas, los obstáculos o el radio, descarta el trabajo que ya no sirve. El control `wild-native-session-test --navigation` cubre seis biomas y las cuatro invalidaciones.
+
+Medianas de tres pasadas por plataforma en la misma máquina, sin dibujo, en milisegundos. Desde los 300 s del día hasta dos segundos después de la entrada, órdenes de avance de 250 ms de simulación. El total suma el tiempo de ejecución de los avances en esa ventana. WebAssembly se midió en Node.
+
+| Plataforma y día | Avance más lento, antes → después | Percentil 95 | Total |
+| --- | ---: | ---: | ---: |
+| Windows 51 | 358,97 → 37,69 | 0,22 → 0,17 | 522 → 355 |
+| Windows 71 | 333,56 → 16,76 | 0,98 → 9,14 | 364 → 237 |
+| WebAssembly 51 | 361,37 → 38,38 | 0,47 → 0,58 | 760 → 659 |
+| WebAssembly 71 | 404,92 → 17,35 | 1,95 → 11,65 | 476 → 323 |
+
+El día 71 la alarma llega a los 323,86 s. La preparación ocupa una proporción mayor de esa ventana corta y sube el percentil 95. Las doce partidas conservan el estado final dentro de cada plataforma al normalizar los identificadores de sesión y ranura y la fecha del guardado. La comparación con la biblioteca anterior coincide en los 13 824 sectores revisados, incluidos los bordes y los obstáculos.
+
 **333 · Incursiones y última cosecha.** Los animales comprueban el escudo a lo largo del camino que les queda hasta el cultivo. Al entrar en grupo, cada uno conserva espacio para llegar al centro si no consigue una parcela. Los controles cubren rodeos, caducidad del escudo y recarga durante la aproximación.
 
 Si al pagar refuerzos queda menos de lo que cuesta una semilla, Despertar protege la última cosecha accesible. La oferta y la confirmación consultan la misma reserva. Otra planta productiva, una caja pendiente de venta o una devolución suficiente pueden permitir la bendición. Una orden que ya no es válida conserva la carga y los encargos.

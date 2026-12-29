@@ -111,7 +111,20 @@ struct BarrierIndex {
 };
 struct Settlement {bool active=false;double x=0,z=0,y=0,hx=0,hz=0,clearRadius=0,softRadius=0,haloRadius=0,waterFalloff=6;};
 struct ChunkRaster {int cx,cz;std::vector<uint8_t> pass,steps,inbound;};
-struct NavProfile {float radius=0;bool worker=false,ready=false;std::unordered_map<uint64_t,ChunkRaster> rasters;};
+struct PreparedSector {
+  int x,z;
+  std::array<uint8_t,sector*sector> pass{},steps{},inbound{};
+};
+// Scratch derived from current world inputs. It holds no route, actor or clock.
+struct NavigationDraft {
+  uint64_t terrain=0,resident=0,overlay=0;
+  float radius=0;
+  bool worker=false;
+  std::unordered_map<uint64_t,ChunkRaster> rasters;
+  std::vector<PreparedSector> sectors;
+  bool matches(float r,bool w) const;
+};
+struct NavProfile {NavigationDraft draft;float radius=0;bool worker=false,ready=false;std::unordered_map<uint64_t,ChunkRaster> rasters;};
 WILD_SAMPLING_LOCAL uint32_t worldSeed=0;
 WILD_SAMPLING_LOCAL int worldBiome=0; // 0: savanna, 1: desert, 2: grand river, 3: volcanoes, 4: mangrove, 5: canyons.
 WILD_SAMPLING_LOCAL bool canyonOpenRight=false; // Experimental biome variant 6: one west wall and a traversable east plateau.
@@ -121,6 +134,10 @@ WILD_SAMPLING_LOCAL int chunkX=0,chunkZ=0;
 int nextBarrierId=1;
 // Main-thread revisions. Workers capture values, never read these concurrently.
 uint64_t terrainInputRevision=1,residencyRevision=1,overlayRevision=1;
+bool NavigationDraft::matches(float r,bool w) const {
+  return radius==r && worker==w && terrain==terrainInputRevision &&
+         resident==residencyRevision && overlay==overlayRevision;
+}
 int nextPolygonId=1;
 WILD_SAMPLING_LOCAL float radiusNow=.3f;
 WILD_SAMPLING_LOCAL bool workerNow=true;
@@ -940,10 +957,46 @@ bool edge(int x,int z,int nx,int nz){
   const bool base=chunk&&!!(chunk->steps[rasterIndex(*chunk,x,z)]&(1<<direction));
   return base&&wallEdgeClear(x,z,nx,nz);
 }
+// One sector plus the four outgoing grid edges. A missing bucket here
+// proves that neither a wall nor a polygon can change the static raster.
+bool sectorHasOverlay(int x,int z){
+  const auto& walls=barrierIndex().buckets;
+  for(int bz=floorDiv(z-1,barrierBucketWidth);bz<=floorDiv(z+sector,barrierBucketWidth);++bz)
+    for(int bx=floorDiv(x-1,barrierBucketWidth);bx<=floorDiv(x+sector,barrierBucketWidth);++bx){
+      const auto key=barrierKey(bx,bz);
+      if(walls.count(key)||(polygonRegistry&&polygonRegistry->buckets.count(key)))return true;
+    }
+  return false;
+}
 void prepareSectorOverlay(int sx,int sz,uint8_t* pass,uint8_t* steps,uint8_t* inbound){
+  const int left=sx*sector,top=sz*sector;
+  const auto* base=rasterAt(left,top);
+  const bool bare=base&&!sectorHasOverlay(left,top);
   constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
   for(int lz=0;lz<sector;lz++)for(int lx=0;lx<sector;lx++){
     const int i=lz*sector+lx,x=sx*sector+lx,z=sz*sector+lz;
+    if(bare){
+      const int j=rasterIndex(*base,x,z);
+      pass[i]=base->pass[j];steps[i]=inbound[i]=0;
+      if(!pass[i])continue;
+      for(int d=0;d<4;++d){
+        const int nx=x+dx[d],nz=z+dz[d];
+        // A sector never straddles a chunk boundary. Only its perimeter
+        // needs a lookup, including the edge of a partially loaded world.
+        const bool inside=unsigned(lx+dx[d])<sector && unsigned(lz+dz[d])<sector;
+        const auto* other=inside?base:rasterAt(nx,nz);
+        if(!other){
+          steps[i]|=base->steps[j]&(1<<d);
+          inbound[i]|=base->inbound[j]&(1<<d);
+          continue;
+        }
+        const int k=rasterIndex(*other,nx,nz);
+        if(!other->pass[k])continue;
+        steps[i]|=base->steps[j]&(1<<d);
+        if(other->steps[k]&(1<<(d^1)))inbound[i]|=1<<d;
+      }
+      continue;
+    }
     pass[i]=walkable(x,z);steps[i]=inbound[i]=0;
     if(!pass[i])continue;
     for(int d=0;d<4;d++){
@@ -1235,10 +1288,6 @@ PreparedChunkData takePreparedChunkData(){
 }
 // Optional, bounded resources of one non-effective native proposal. These are
 // outputs of the canonical recipe, not another resident world or navigation map.
-struct PreparedSector {
-  int x,z;
-  std::array<uint8_t,sector*sector> pass{},steps{},inbound{};
-};
 struct PreparedNavigationDependencies {
   std::array<bool,navigationProfiles> ready{},worker{};
   std::array<float,navigationProfiles> radius{};
@@ -1334,9 +1383,9 @@ void populateChunk(int cx,int cz,bool visual=true){
   selectPreparedChunkData(std::move(prepared));
   publishSelectedChunk();
 }
-// Eviction selects an already resident spatial snapshot. Visual composition is
+// Select an already resident spatial snapshot. Visual composition is
 // needed only if a caller actually reads this replacement chunk's render data.
-void selectResidentAfterEviction(int cx,int cz){
+void selectResidentChunk(int cx,int cz){
   const auto key=chunkKey(cx,cz);
   const auto spatial=residentSpatial().find(key);
   const auto solid=residentSolidProps().find(key),visible=residentVisibleProps().find(key);
@@ -1538,7 +1587,7 @@ bool installPreparedPropChange(const std::vector<std::pair<int,int>>& affected){
     installPreparedSectors(prepared->propChange->sectors[profile]);
   }
   selectProfile(previous);
-  if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))selectResidentAfterEviction(selectedX,selectedZ);
+  if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))selectResidentChunk(selectedX,selectedZ);
   return true;
 }
 void commitChunkSectors(int cx,int cz){
@@ -1659,7 +1708,7 @@ void refreshRemovedPropChunks(const Prop* changed){
   }
   selectProfile(previous);
   if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))
-    selectResidentAfterEviction(selectedX,selectedZ);
+    selectResidentChunk(selectedX,selectedZ);
 }
 void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed,
     const std::set<std::pair<int,int>>* knownChunks=nullptr){
@@ -1708,7 +1757,7 @@ void refreshRemovedPropChunksBatch(const std::vector<Prop>& changed,
   }
   selectProfile(previous);
   if(!loadedChunks.empty()&&(chunkX!=selectedX||chunkZ!=selectedZ))
-    selectResidentAfterEviction(selectedX,selectedZ);
+    selectResidentChunk(selectedX,selectedZ);
 }
 void flushBarrierBatch(){
   const float maxRadius=maxBuiltRadius();
@@ -2044,7 +2093,7 @@ int spatial_generate_biome(uint32_t seed,int biome,int cx,int cz){
   settlements.clear();nearbySettlements.clear();changedSettlementChunks.clear();
   for(int profile=0;profile<navigationProfiles;profile++){
     NavProfile& state=navProfile(profile);
-    state.rasters.clear();state.ready=false;
+    state.draft={};state.rasters.clear();state.ready=false;
     state.radius=0;state.worker=profile==1;
     lazy_select_context(profile);lazy_init(sector);
   }
@@ -2184,7 +2233,7 @@ int removeChunksNative(int count,bool releaseOnly){
   }
   selectProfile(previous);
   if(std::find(removed.begin(),removed.end(),std::pair<int,int>{chunkX,chunkZ})!=removed.end()){
-    if(!loadedChunks.empty())selectResidentAfterEviction(loadedChunks.back().first,loadedChunks.back().second);
+    if(!loadedChunks.empty())selectResidentChunk(loadedChunks.back().first,loadedChunks.back().second);
     else {selectedVisualPending=false;props.clear();solidProps.clear();ponds.clear();heights.clear();colors.clear();water.clear();groundMask.clear();waterLevels.clear();waterTriangles.clear();}
   }
   spatialIntentResidencyCommitted(ticket,int(removed.size()));return int(removed.size());
@@ -2661,6 +2710,36 @@ int spatial_far_query_chunk(int cx,int cz,uint32_t slotMask){
 Prop* spatial_far_query_ptr(){return farVisualProps.data();}
 double spatial_far_query_revision(){return double(farVisualRevision);}
 double spatial_far_world_revision(){return double(terrainInputRevision);}
+// One chunk per call, with the same border order as the synchronous build.
+// Publish nothing until the requested movement profile is actually needed.
+int spatial_prepare_nav_chunk(int index,float radius,int worker){
+#ifdef WILD_PROFILE_TWO_PASS
+  return 0;
+#else
+  if(index<0||index>=navigationProfiles||(index==1)!=(worker!=0)||
+     loadedChunks.empty()||radius<=0||radius>maxIndexedRadius)return 0;
+  auto& profile=navProfile(index);
+  if(profile.ready&&profile.radius==radius)return 0;
+  auto& draft=profile.draft;
+  if(!draft.matches(radius,worker!=0))
+    draft={terrainInputRevision,residencyRevision,overlayRevision,radius,worker!=0,{},{}};
+  if(draft.rasters.size()>=loadedChunks.size())return 0;
+  const auto [cx,cz]=loadedChunks[draft.rasters.size()];
+  const auto key=chunkKey(cx,cz);
+  if(!residentSpatial().count(key)||!residentSolidProps().count(key)||!residentVisibleProps().count(key))return 0;
+  ScopedVisualQueryChunk selection;
+  struct Restore {
+    float radius;bool worker;decltype(chunkRasters) rasters;
+    ~Restore(){radiusNow=radius;workerNow=worker;chunkRasters=rasters;}
+  } restore{radiusNow,workerNow,chunkRasters};
+  radiusNow=radius;workerNow=worker!=0;chunkRasters=&draft.rasters;
+  selectResidentChunk(cx,cz);
+  buildActiveRaster();
+  const auto tiles=prepareChunkAndNeighborSectors(cx,cz);
+  draft.sectors.insert(draft.sectors.end(),tiles.begin(),tiles.end());
+  return 1;
+#endif
+}
 int spatial_build_nav_profile(int index,float radius,int worker){
   if(index<0||index>=navigationProfiles||(index==1)!=(worker!=0))return 0;
   if(loadedChunks.empty()||!chunkRasters||radius<=0||radius>maxIndexedRadius)return 0;
@@ -2668,16 +2747,18 @@ int spatial_build_nav_profile(int index,float radius,int worker){
   if(navReady&&radiusNow==radius)return lazy_loaded_sectors();
   radiusNow=radius;workerNow=worker!=0;
   if(!lazy_init(sector))return 0;
-  const int selectedX=chunkX,selectedZ=chunkZ;
+  // All movement profiles see the same resident relief and obstacle samples.
+  // Keep the selected chunk intact, including any pending visual refresh.
+  ScopedVisualQueryChunk preserve;
   chunkRasters->clear();
 #ifdef WILD_PROFILE_TWO_PASS
   for(const auto& [cx,cz]:loadedChunks){
-    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    SPATIAL_TICK(profilePopulate);selectResidentChunk(cx,cz);SPATIAL_TOCK(14,profilePopulate);
     SPATIAL_TICK(profileRaster);buildActiveRaster();SPATIAL_TOCK(15,profileRaster);
   }
   for(const auto& [cx,cz]:loadedChunks){
 #ifndef WILD_PROFILE_TWO_PASS_DIRECT_COMMIT
-    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    SPATIAL_TICK(profilePopulate);selectResidentChunk(cx,cz);SPATIAL_TOCK(14,profilePopulate);
     SPATIAL_TICK(profileCommit);commitActiveSectors();SPATIAL_TOCK(16,profileCommit);
 #else
     // Experimental: sector overlay reads resident rasters and obstacle
@@ -2696,14 +2777,20 @@ int spatial_build_nav_profile(int index,float radius,int worker){
   lazy_profile_compat_revisions(omittedCommits);
 #endif
 #else
+  auto& draft=navProfile(index).draft;
+  if(draft.matches(radius,worker!=0)){
+    chunkRasters->swap(draft.rasters);
+    installPreparedSectors(draft.sectors);
+  }
+  draft={};
   for(const auto& [cx,cz]:loadedChunks){
-    SPATIAL_TICK(profilePopulate);populateChunk(cx,cz,false);SPATIAL_TOCK(14,profilePopulate);
+    if(chunkRasters->count(chunkKey(cx,cz)))continue;
+    SPATIAL_TICK(profilePopulate);selectResidentChunk(cx,cz);SPATIAL_TOCK(14,profilePopulate);
     SPATIAL_TICK(profileRaster);buildActiveRaster();SPATIAL_TOCK(15,profileRaster);
     SPATIAL_TICK(profileCommit);commitActiveSectors();SPATIAL_TOCK(16,profileCommit);
     SPATIAL_TICK(profileBorder);refreshNeighborBorders(cx,cz);SPATIAL_TOCK(17,profileBorder);
   }
 #endif
-  SPATIAL_TICK(profileRestore);if(chunkX!=selectedX||chunkZ!=selectedZ)populateChunk(selectedX,selectedZ);SPATIAL_TOCK(18,profileRestore);
   navReady=true;
   saveProfile();
   return lazy_loaded_sectors();

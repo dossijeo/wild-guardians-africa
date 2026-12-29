@@ -184,12 +184,12 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
     changedSettlementChunks.push_back(data.cx);changedSettlementChunks.push_back(data.cz);
     selectPreparedChunkData(std::move(data));publishSelectedChunk();}
   for(size_t index=0;index<affected.size();index++){const auto [cx,cz]=affected[index];
-    selectResidentAfterEviction(cx,cz);
+    selectResidentChunk(cx,cz);
     for(int profile=0;profile<navigationProfiles;profile++){selectProfile(profile);if(!navReady)continue;
       if(cached){auto& step=plan.navigation.chunks[index];installPreparedRaster(std::move(*step.rasters[profile]));installPreparedSectors(step.sectors[profile]);}
       else {buildActiveRaster();commitActiveSectors();refreshNeighborBorders(cx,cz);}}
   }
   selectProfile(previous);
-  if(residentSpatial().count(chunkKey(selectedX,selectedZ)))selectResidentAfterEviction(selectedX,selectedZ);
+  if(residentSpatial().count(chunkKey(selectedX,selectedZ)))selectResidentChunk(selectedX,selectedZ);
   spatialIntentTerrainCommitted(ticket,village!=nullptr);return true;
 }

@@ -22,9 +22,22 @@
 #include <chrono>
 
 extern "C" float spatial_surface_anywhere(float,float);
+extern "C" int spatial_prepare_nav_chunk(int,float,int);
 
 namespace wild::campaign {
 namespace {
+// Only an already scheduled group can request work. Do not select any
+// occupants, change the random stream, or delay an encounter for readiness.
+void prepareApproaches(const Json &game) {
+    const auto &plan=game.at("nightPlan");
+    if (!plan.is_object() || plan.at("done")==true || !plan.contains("group")) return;
+    const auto &group=plan.at("group");
+    for (const auto &kind:raids::recipe::animals) {
+        if (std::find(group.begin(),group.end(),kind.id)==group.end()) continue;
+        if (spatial_prepare_nav_chunk(kind.context,float(kind.body),0)) break;
+    }
+}
+
 workforce::Crew readCrew(const Json &input) {
     const auto &list = input.at("crew");
     workforce::Crew crew{};
@@ -312,6 +325,7 @@ struct NativeSession::State {
                 if (input.contains("microView")) director.observe(game,input.at("microView"));
                 consumed=advance(requested);
                 director.advance(game,consumed);
+                if (consumed && !inRaid && !workforce::present(game,"raid")) prepareApproaches(game);
             }
             if (input.contains("requestId")) {
                 auto &ack=extra["advanceAck"];

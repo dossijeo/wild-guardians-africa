@@ -11,6 +11,7 @@
 #include "lesson-test.h"
 #include "encounter-test.h"
 #include "native-slot.h"
+#include "navigation-draft-test.h"
 #include "initial-site-test.h"
 #include "expansion-test.h"
 #include "expansion-access-test.h"
@@ -1447,6 +1448,7 @@ static void harvestGroup() {
 }
 
 int main(int argc,char **argv) try {
+    if (argc==2 && std::string(argv[1])=="--navigation") { test::navigationDraft(); return 0; }
     harvestGroup();
     if (argc==2 && std::string(argv[1])=="--terrain-access") {
         test::expansionTerrain<FarmReplay>();
@@ -1548,6 +1550,7 @@ int main(int argc,char **argv) try {
     test::collapse(Json::parse(worldSites[0][0]),true,true);
     test::randomStarts();
     std::set<std::string> sessions;
+    test::navigationDraft();
     for (int biome=0; biome<6; ++biome) for (int culture=0; culture<5; ++culture) {
         const std::string scene = worldSites[biome][culture];
         const auto state = Json::parse(scene);
