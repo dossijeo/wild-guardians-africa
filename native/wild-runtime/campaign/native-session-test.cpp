@@ -691,8 +691,16 @@ static void urgentWork(const Json &scene) {
         const auto start=slot.at("workers").front();
         const double budget=start.at("runRemaining");
         const bool rush=mode==overload;
+        const double stride=rush?2.4:1.08;
+        const double x0=start.at("x"),z0=start.at("z");
         for (int i=0;i<2;++i) {
-            run.send({{"action","advance"},{"seconds",1.}});
+            if (i && (mode==threshold || rush)) {
+                run.send({{"action","advance"},{"seconds",.1}});
+                const double x=run.save().at("workers").front().at("x");
+                if (std::abs(x-x0-1.1*stride)>1.e-4)
+                    throw std::runtime_error("First step turned back after restore");
+                run.send({{"action","advance"},{"seconds",.9}});
+            } else run.send({{"action","advance"},{"seconds",1.}});
             slot=run.save();
             const auto &w=slot.at("workers").front();
             const double spent=budget-w.at("runRemaining").get<double>();
@@ -700,6 +708,13 @@ static void urgentWork(const Json &scene) {
                                              w.at("z").get<double>()-start.at("z").get<double>());
             if (w.at("running")!=rush || distance<=0 || (rush?(spent<=0 || distance>spent+1e-4):std::abs(spent-(mode==shortRun?.6:0.))>1.e-6))
                 throw std::runtime_error("Wrong shift speed or budget");
+            // The first stretch is straight and clear. Check progress too:
+            // a step backwards also consumes the worker's running budget.
+            if ((mode==threshold || rush) &&
+                (std::abs(w.at("x").get<double>()-x0-(i+1)*stride)>1.e-4 ||
+                 std::abs(w.at("z").get<double>()-z0)>1.e-4 ||
+                 (rush && std::abs(spent-(i+1)*stride)>1.e-4)))
+                throw std::runtime_error("Lost ground on a straight route");
             if (i==0) run.start(slot);
         }
     }

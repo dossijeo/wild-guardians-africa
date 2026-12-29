@@ -289,7 +289,20 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
       for(int attempt=0;attempt<2;attempt++){
         if(count<0){unknown=true;out.graphReason=lazy_connected_reason();break;}
         if(!count)break;
-        if(from.distance>1e-6f)append({float(from.x),float(from.z)});
+        if(from.distance>1e-6f){
+          // A continuous origin can already be past its grid anchor. Only
+          // bypass a backwards connector when the next ordinary cell has
+          // a clear approach. Keep both endpoints of sub-grid portals.
+          const Point anchor{float(from.x),float(from.z)};
+          const int32_t* path=lazy_route_ptr();
+          bool connect=true;
+          if(path[0]!=std::numeric_limits<int32_t>::min()){
+            const Point next{float(path[0]),float(path[1])};
+            if((anchor.x-start.x)*(next.x-start.x)+(anchor.z-start.z)*(next.z-start.z)<0 &&
+               clearWorld(start,next)&&permitted(start,next))connect=false;
+          }
+          if(connect)append(anchor);
+        }
         if(!appendSectorRoute(count)){out.points.clear();unknown=true;out.graphReason=11;break;}
         if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
         if(animalRadius==0)shortenOneCorner(start,end);

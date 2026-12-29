@@ -1117,6 +1117,44 @@ module.exports = async function verifyNative(page, dir) {
       await page.locator('output[data-status="pass"]').waitFor();
     }
   }
+  // Resume between two grid nodes on the clear opening stretch. The first
+  // leg should continue forwards without spending metres retracing the path.
+  const resumedSteps = await page.evaluate(async empty => {
+    const {campaignChannel} = await import('./campaign-channel.mjs');
+    const positions = [];
+    for (const tasks of [2,3]) {
+      let channel = campaignChannel({initialTerrain:false});
+      const issue = async order => {
+        const {state} = await channel.send(order);
+        if (state.note) throw Error(order.action+' refused during route check: '+state.note);
+        return state;
+      };
+      const save = async () => (await issue({action:'save'})).save;
+      try {
+        await issue({action:'start',snapshot:empty});
+        await issue({action:'recommended'});
+        await issue({action:'plant',crop:0,x:82.5,z:6});
+        await issue({action:'hire',crew:[0,0,1,0]});
+        for (const x of [85,80].slice(0,tasks-1)) await issue({action:'plant',crop:0,x,z:6});
+        const origin = JSON.parse(await save()).workers[0];
+        await issue({action:'advance',seconds:1,requestId:1});
+        const snapshot = await save();
+        await channel.send({action:'close'});
+        channel = campaignChannel({initialTerrain:false});
+        await issue({action:'start',snapshot});
+        await issue({action:'advance',seconds:.1,requestId:1});
+        const worker = JSON.parse(await save()).workers[0];
+        const running = tasks===3, distance = (running ? 2.4 : 1.08)*1.1;
+        if (worker.id!==origin.id || worker.running!==running ||
+            Math.abs(worker.x-origin.x-distance)>1e-4 || Math.abs(worker.z-origin.z)>1e-4 ||
+            Math.abs(origin.runRemaining-worker.runRemaining-(running ? distance : 0))>1e-4)
+          throw Error('Backtracking on a clear route after reload with '+tasks+' tasks');
+        positions.push(worker.x);
+      } finally {await channel.send({action:'close'});}
+    }
+    return positions;
+  },read('empty'));
+  console.log('Resumed worker positions',resumedSteps);
   const stats = await page.evaluate(async ({farm, attack, strike, harvest}) => {
     const {campaignChannel} = await import('./campaign-channel.mjs');
     const {campaignStore} = await import('./campaign-store.mjs');
