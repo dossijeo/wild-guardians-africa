@@ -66,6 +66,7 @@ export function campaignSession({
         id !== replaced && !(over && id === 'game_attack_over')) : cues);
     }
     hud.acceptField?.(packet.state);
+    if (packet.state.hudFeedback) hud.acceptFeedback?.(packet.state.hudFeedback);
     command = input;
     binary = packet.binary.length ? packet.binary : undefined;
     return packet.state;

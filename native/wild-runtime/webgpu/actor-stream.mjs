@@ -179,7 +179,7 @@ export function actorStream(
       started = true;
       refresh();
     },
-    publish({actors, emotions, village, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
+    publish({actors, emotions, village, fieldFx, exchange, rests, pauses, elapsed, impactOwners, defense, gesture, tutorial, hiring, hiringReserve, guide, wages, shiftEnds, dayClock, suggestPlanting, center, energy, extra, raid, workers, placed, note}, binary, english = false) {
       if (!started || closed) return;
       if (!Array.isArray(actors) || !Number.isFinite(elapsed) || elapsed < 0 ||
           (binary !== undefined && !(binary instanceof Uint8Array)) ||
@@ -196,6 +196,7 @@ export function actorStream(
       // Only the confirmed message crosses the presentation boundary. Never send profile records.
       const state = {actors, emotions, village, exchange, rests, elapsed, impactOwners,
                      effects: defense?.effects, gesture};
+      if (fieldFx?.length) state.fieldFx = fieldFx;
       if (placed?.crates?.length) state.crates = placed.crates.map(({id,profile,x,z})=>({id,profile,x,z}));
       if (pauses?.length) state.paused = true;
       if (reduced?.matches) state.reducedMotion = true;

@@ -5,6 +5,7 @@
 #include "scene-publication.h"
 #include "world-controls.h"
 #include "hud-defense.h"
+#include "hud-feedback.h"
 #include "world-scene.h"
 #include "gameplay-music-inbox.h"
 #include "world-items-json.h"
@@ -318,6 +319,7 @@ class LiveWorld {
                     h.message.clear();
                 }
             }
+            if (j.contains("hudFeedback")) feedbackHud.accept(j.at("hudFeedback"));
             applyAudioEffects(j, controls.camera);
         }
         const auto at = j.at("elapsed").get<double>();
@@ -412,7 +414,8 @@ class LiveWorld {
 #endif
         const auto &placed = j.at("placed");
         const wild::render::ScenePublication scene{j, placed, &defense.at("effects"), elapsed,
-            {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed}, interval};
+            {h.raid, h.hiring, h.paused, controls.allowsActing(), h.speed}, interval,
+            {&frame.cameraObstacles, &frame.items}};
         if (!scene.present(&villageScene, before, after, effects, heightAt))
             throw std::runtime_error("Invalid campaign effect, gesture or loose crate");
         blend = (h.hiring || h.paused) ? 1 : 0;
@@ -645,6 +648,7 @@ class LiveWorld {
         return animalClockReady_ ? animalBefore_ + (elapsed - animalBefore_) * std::clamp(double(blend), 0.0, 1.0) : 0;
     }
 #endif
+    wild::HudFeedback feedbackHud;
     GameplayMusicFrame &musicFrame() { return score.frame; }
     void finishMusic(bool alert, bool retreat) {
         score.finish(alert, retreat, [&](const char *name) { sound.cue(name); });
@@ -768,6 +772,7 @@ class LiveWorld {
         projectedExits_.clear();
 #endif
         score.reset();
+        feedbackHud = {};
         pendingMovie = 0;
         moviePlaying = false;
 #ifdef WILD_NATIVE_ANIMALS
@@ -954,6 +959,7 @@ class LiveWorld {
                 if (selection.threaded) {
                     testing = std::make_unique<PausedCampaign>(++sessionSerial, profile, reading, english,
                                                                std::move(request), selection.timed);
+                    testing->feedbackSink([this](const Json &facts) { feedbackHud.accept(facts); });
 #ifdef WILD_GAMEPLAY_MUSIC
                     testing->musicSink([this](const Json &publication, uint64_t session) {
                         if (session == sessionSerial)

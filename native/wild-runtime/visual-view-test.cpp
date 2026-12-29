@@ -2075,6 +2075,57 @@ int main() {
         prefs.reduced=false;
         controls.open(frame,game,prefs);
 
+        // A field ticket may draw one nearby gaze, never a new activity.
+        {
+            const auto prior = grow;
+            grow["gesture"]=nullptr;
+            grow["actors"]=J::array({
+                J::array({"worker-1","youngMale","idle",2,3,0,.2,0}),
+                J::array({"worker-2","youngFemale","idle",2,2,0,.2,0}),
+                J::array({"worker-3","olderMale","idle",2,4,3.14159265,.2,0})});
+            auto &d=grow["defense"];
+            d["fieldGestures"]=true;
+            d["crops"]=J::array({J::array({"plant-1",2,5,.55,true})});
+            auto ticket=[&](const char *kind,int left=7000000){
+                d["microevent"]={{"id","micro:1"},{"type",kind},{"remainingMicros",left},{"targetId","plant-1"}};
+            };
+            ticket("butterflies");
+            sample(1310.); sample(1310.10);
+            check(still(world.actors()[0]) && world.actors()[0].gazeY<-.5f,"Field eyes must lead");
+            sample(1310.32); sample(1310.52);
+            const auto p=world.actors()[0];
+            check(p.lift<-.03f && p.lift>-.1f && unseen(world.actors()[1]) && unseen(world.actors()[2]),
+                  "Butterfly witness or height");
+            hud.paused=true; sample(1310.52);
+            check(p.lift==world.actors()[0].lift && p.gazeY==world.actors()[0].gazeY,"Paused butterfly drift");
+            hud.paused=false;
+            grow["actors"][0][2]="walk"; sample(1310.56);
+            check(unseen(world.actors()[1]),"Field witness transferred to neighbour");
+            grow["actors"][0][2]="idle"; sample(1310.68);
+            check(unseen(world.actors()[0]),"Resumed interrupted field gaze");
+            ticket("locusts");
+            sample(1312.); sample(1312.18); sample(1312.36); sample(1312.52);
+            check(world.actors()[0].lift<-.15f,"Swarm should hold attention low");
+            grow["gesture"]=prior["gesture"]; grow["gesture"]["at"]=1312.56;
+            sample(1312.56);
+            check(world.actors()[0].lift>=0,"Stale gaze during spell");
+            grow["gesture"]=nullptr;
+            grow["actors"][0][2]="alert";
+            ticket("locusts"); sample(1314.); sample(1314.36);
+            check(still(world.actors()[0]) && world.actors()[0].gazeY<-.6f,"Alert eyes compensated for a missing neck turn");
+            grow["actors"][0][2]="idle";
+            ticket("locusts",4700000); sample(1315.); sample(1315.3);
+            check(unseen(world.actors()[0]),"Late field restore restarted");
+            ticket("butterflies");
+            hud.speed=5; sample(1317.); sample(1317.4);
+            check(unseen(world.actors()[0]),"Fast field gaze");
+            hud.speed=1; prefs.reduced=true; controls.open(frame,game,prefs);
+            sample(1319.); sample(1319.4);
+            check(unseen(world.actors()[0]),"Reduced field gaze");
+            prefs.reduced=false; controls.open(frame,game,prefs);
+            grow=prior;
+        }
+
         // Loading another campaign with the same worker ids and an earlier
         // clock must not inherit the previous observer or the refractory time.
         check(pub.close(2) && pub.begin(3),"New campaign with a summon");

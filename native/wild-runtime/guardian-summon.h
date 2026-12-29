@@ -24,11 +24,58 @@ inline bool coordinate(const nlohmann::json &object, const char *key, float &out
     return std::isfinite(out);
 }
 } // namespace guardian_summon_detail
+// References only live for one presentation. Use the same loaded, oriented
+// mesh bounds as the camera. No extra geometry or campaign state.
+struct SummonSite {
+    const wild::CameraObstacles *catalog = nullptr;
+    const std::vector<WorldItem> *items = nullptr;
+    template<class Height>
+    void clear(WorldActor &a, float tx, float tz, Height &heightAt) const {
+        if (!catalog || !items || catalog->buildings.empty()) return;
+        // At scale 2.4 the four baked spell clips extend at most .654 m
+        // horizontally and 1.263 m below their origin, including feather motion.
+        constexpr float radius=.74f, below=1.35f;
+        auto safeY = [&](float x,float z,float y) {
+            for (const auto &v : *items) {
+                if (v.mesh.empty() || (v.mesh[0]!='u' && v.mesh[0]!='h')) continue;
+                const auto it=catalog->buildings.find(v.mesh);
+                if (it==catalog->buildings.end()) continue;
+                const auto &b=it->second;
+                const float top=v.y+v.scale*b.top+below;
+                if (!(top>y) || !(b.top>0)) continue;
+                const float dx=x-v.x, dz=z-v.z;
+                const float w=b.x*v.scale*v.scaleX, d=b.z*v.scale;
+                if (std::abs(dx)>w+d+radius || std::abs(dz)>w+d+radius) continue;
+                const float c=std::cos(v.yaw), s=std::sin(v.yaw);
+                const float u=std::max(0.f,std::abs(dx*c-dz*s)-w);
+                const float t=std::max(0.f,std::abs(dx*s+dz*c)-d);
+                if (u*u+t*t < radius*radius) y=top;
+            }
+            return y;
+        };
+        const float lifted=safeY(a.x,a.z,a.y);
+        if (lifted==a.y) return;
+        // Keep the original cast radius and favour the smallest change of
+        // bearing. At an enclosed target rise over the original roof instead.
+        constexpr float r=2.82842712f;
+        constexpr float offsets[][2]={{0,r},{-r,0},{2,2},{-2,-2},{r,0},{0,-r},{2,-2}};
+        for (auto &step : offsets) {
+            const float x=tx+step[0], z=tz+step[1];
+            float y;
+            try { y=heightAt(x,z)+2.25f; }
+            catch (...) { continue; }
+            if (!std::isfinite(y) || safeY(x,z,y)!=y) continue;
+            a.x=x; a.y=y; a.z=z;
+            return;
+        }
+        a.y=lifted;
+    }
+};
 // A false return leaves both outputs untouched. A successful empty projection
 // resets both outputs and signals absence by actor.id.empty().
 template <class Height>
 bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height heightAt, bool castActing,
-                        WorldActor &actor, WorldEffect &effect) {
+                        WorldActor &actor, WorldEffect &effect, SummonSite site = {}) {
     using namespace guardian_summon_detail;
     if (!std::isfinite(elapsed))
         return false;
@@ -79,6 +126,7 @@ bool readGuardianSummon(const nlohmann::json &gesture, double elapsed, Height he
         effect = WorldEffect{};
         return true;
     }
+    if (origin.is_null() && kind != "attack") site.clear(spirit, tx, tz, heightAt);
     spirit.yaw = std::atan2(tx - spirit.x, tz - spirit.z);
     if (!std::isfinite(spirit.yaw))
         return false;

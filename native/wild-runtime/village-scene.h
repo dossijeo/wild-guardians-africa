@@ -38,6 +38,78 @@ class VillageScene {
         float start[std::size(noticeChannels)]{};
         float castSpan = 0; // A cut between spells only releases the first six channels.
     } exitNotice;
+    // The field overlay is published in defense on SDL and hud.defense on WebGPU.
+    // Take one witness on onset. Later arrivals cannot inherit a half-finished look.
+    struct FieldLook {
+        double at = -10;
+        std::string id;
+        float x = 0, z = 0;
+        bool swarm = false;
+    } field;
+    void inspectField(const Json &j, double now, bool free, bool paused,
+                      std::vector<WorldActor> &people) {
+        if (!free || now < field.at) {
+            field.id.clear();
+            field.at = now;
+            return;
+        }
+        auto available = [](const WorldActor &p) {
+            return (p.clip == "idle" || p.clip == "alert") && worker(p) &&
+                   !p.load.release && !p.glance && !p.lift && !p.gazeX && !p.gazeY &&
+                   !p.torsoTurn && !p.torsoTilt && !p.restTurn && !p.restTilt;
+        };
+        if (!paused && now >= field.at + 1.2) {
+            const auto hud = j.find("hud");
+            const auto &root = hud == j.end() ? j : *hud;
+            const auto d = root.find("defense");
+            if (d == root.end()) return;
+            const auto m = d->find("microevent");
+            if (m == d->end() || !m->is_object() || !d->value("fieldGestures",false)) return;
+            // Both flying groups last seven seconds. Reject late restores.
+            const auto life = m->find("remainingMicros");
+            const auto type = m->find("type"), target = m->find("targetId");
+            if (life == m->end() || !life->is_number_integer() || *life < 6800000 || *life > 7000000 ||
+                type == m->end() || (*type != "butterflies" && *type != "locusts") ||
+                target == m->end() || !target->is_string()) return;
+            const auto crops = d->find("crops");
+            if (crops == d->end() || !crops->is_array()) return;
+            field.at = now - (7000000-life->get<int>())*1e-6;
+            field.id.clear();
+            for (const auto &row : *crops) {
+                if (!row.is_array() || row.size()<3 || row[0]!=*target ||
+                    !row[1].is_number() || !row[2].is_number()) continue;
+                field.x = row[1];
+                field.z = row[2];
+                field.swarm = *type=="locusts";
+                float best = 100;
+                for (const auto &p : people) {
+                    if (!available(p)) continue;
+                    const float x=field.x-p.x, z=field.z-p.z, r=x*x+z*z;
+                    if (!(r>.64f && r<16.f)) continue;
+                    const float facing=(x*std::sin(p.yaw)+z*std::cos(p.yaw))/std::sqrt(r);
+                    const float score=r*(2-facing);
+                    if (facing>.66f && (score<best || (score==best && p.id<field.id))) {
+                        field.id=p.id;
+                        best=score;
+                    }
+                }
+                break;
+            }
+        }
+        if (field.id.empty()) return;
+        const float t=float(now-field.at);
+        if (t<1.2f) for (auto &p : people) {
+            if (p.id!=field.id || !available(p)) continue;
+            const float age=t*(field.swarm ? 1.85f : 1.42f);
+            // Locusts cluster at the stalk. Butterflies rise above it.
+            const float rise=field.swarm ? 0.f : .115f*beat(t,.24f,.56f,.71f,1.08f);
+            // Alert already animates the neck. Only the eyes are available
+            // there, so they must acquire the full angle by themselves.
+            lookAt(p,field.x,field.z,age,rise-.17f,p.clip=="alert");
+            return;
+        }
+        field.id.clear();
+    }
     static float lookAt(WorldActor &p, float x, float z, float age, float elevation, bool eyesOnly=false) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
         const float look = smooth((age-.17f)/(.42f-.20f*p.energy()))*smooth((1.65f-age)/.55f);
@@ -600,6 +672,9 @@ class VillageScene {
                 }
             }
         }
+        inspectField(j, elapsed, h.enabled && !h.raid && !h.hiring && h.speed<5 && !local &&
+                     !social && !yielding && gesture.is_null() && parting.at<0 && exitNotice.at<0,
+                     h.paused, after);
         // Put optional contacts after gameplay overlays and casts in the bounded draw list.
         if (j.contains("village")) {
             std::array<unsigned,24> lifts;

@@ -17,6 +17,8 @@ class SessionDelivery {
             throw std::invalid_argument("delivery session");
     }
     using MusicSink = std::function<void(const nlohmann::json &, std::uint64_t)>;
+    using FeedbackSink = std::function<void(const nlohmann::json &)>;
+    void feedbackSink(FeedbackSink sink) { feedbackSink_ = std::move(sink); }
     void musicSink(MusicSink sink) { musicSink_ = std::move(sink); }
     std::optional<TutorialEffectsConsumer::Outcome> takeOutcome() {
         return source_ || failed_ ? std::nullopt : tutorial_.takeOutcome();
@@ -71,6 +73,8 @@ class SessionDelivery {
                 for (const auto &event : batch->events)
                     if (event.at("type") == "music" && musicSink_)
                         musicSink_(event.at("value"), session_);
+                    else if (event.at("type") == "hudFeedback" && feedbackSink_)
+                        feedbackSink_(event.at("value"));
             }
             if (!audioDone_) {
                 const auto r = audio_.apply(*batch, listenerX, listenerZ, sound);
@@ -100,7 +104,7 @@ class SessionDelivery {
                 if (type == "sessionClosed")
                     closing = true;
                 if (type != "advanceAck" && type != "cue" && type != "waterAudio" && type != "sowAudio" &&
-                    type != "harvestAudio" && type != "music")
+                    type != "harvestAudio" && type != "music" && type != "hudFeedback")
                     canContinue_ = false;
             }
             const auto sequence = batch->sequence;
@@ -128,6 +132,7 @@ class SessionDelivery {
     AudioEffectsConsumer &audio_;
     const ResponseEffects *source_ = nullptr;
     MusicSink musicSink_;
+    FeedbackSink feedbackSink_;
     bool musicDone_ = false, audioDone_ = false, tutorialDone_ = false;
     bool failed_ = false, terminal_ = false, canContinue_ = false;
 };

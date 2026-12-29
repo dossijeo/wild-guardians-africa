@@ -551,7 +551,7 @@ template <class Transport> class SessionOwner {
         if (view.contains("raid") && view.at("raid") == false &&
             view.contains("elapsed") && view.at("elapsed").is_number())
             peacefulElapsed_ = view.at("elapsed").get<double>();
-        for (auto field : {"save", "cues", "music", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
+        for (auto field : {"save", "cues", "music", "hudFeedback", "waterAudio", "sowAudio", "harvestAudio", "note", "tutorial",
                            "guide", "advanceAck", "advanceUnconfirmed"})
             view.erase(field);
         return visual_.publish(session_, sequence_, view.dump(), std::move(body));

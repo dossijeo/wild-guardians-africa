@@ -134,7 +134,9 @@ async function main() {
     sprite("portrait"+i,assets["npc_"+key].src,240));
   JSON.parse(fs.readFileSync(rules,"utf8")).crops.forEach(({id},i) => sprite("crop"+i,crops[id],224));
   const microAtlas = path.join(root, 'public/content/microevents/atlas.webp');
-  inputs.push(microAtlas);
+  const feedback = ['raid','dawn','nightfall','critical','victory','defeat']
+    .map(id => ({name:id==='raid'?'hud-raid-edge':'hud-'+id, file:path.join(root,'public/content/game-juice',id+'.webp')}));
+  inputs.push(microAtlas,...feedback.map(item=>item.file));
   for (const file of inputs) if (!fs.statSync(file).isFile()) throw Error("Missing input " + file);
   if (isInputs) {
     console.log(JSON.stringify(inputs));
@@ -163,6 +165,10 @@ async function main() {
     const image = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${left} ${top} ${w} ${h}"><path d="${xml(glyph.path.toSVG())}" transform="scale(${scale} -${scale})" fill="#fff"/></svg>`);
     await raw(prefix + cp, image, { advance: glyph.advanceWidth * scale, bearingX: left, bearingY: top });
   }
+  // Match the source overlays, leaving space for the four ASTC save previews.
+  for (const {name,file} of feedback)
+    await raw(name,await sharp(file).resize(384,216).png().toBuffer());
+  await raw('hud-confirm',Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="144" height="72"><ellipse cx="72" cy="36" rx="69" ry="33" stroke="white" stroke-width="4" fill="none"/></svg>'));
   // Keep the original cells separated by the same gutters as the other
   // controls. Filtering a small particle must not sample a neighboring frame.
   const sheet = await sharp(microAtlas).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -256,20 +262,21 @@ async function main() {
   }
   const width = 4096, pad = 2;
   items.sort((a, b) => b.h - a.h || b.w - a.w || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  let x = pad, y = pad, row = 0;
+  // First-fit shelves: items are sorted by descending height, so later
+  // entries always fit in the unoccupied tail of a taller prior row.
+  const rows = [];
+  let height = pad;
   for (const item of items) {
     if (item.w + pad * 2 > width || item.h + pad * 2 > 4096) throw Error("Sprite too large " + item.name);
-    if (x + item.w + pad > width) {
-      x = pad;
-      y += row + pad;
-      row = 0;
+    let row = rows.find(row=>row.x + item.w + pad <= width);
+    if (!row) {
+      rows.push(row = {x:pad,y:height});
+      height += item.h + pad;
     }
-    item.x = x;
-    item.y = y;
-    x += item.w + pad;
-    row = Math.max(row, item.h);
+    item.x = row.x;
+    item.y = row.y;
+    row.x += item.w + pad;
   }
-  const height = y + row + pad;
   if (height > 4096) throw Error("Atlas exceeds 4096");
   const pixels = Buffer.alloc(width * height * 4);
   for (const item of items) for (let rowIndex = 0; rowIndex < item.h; rowIndex++) item.data.copy(pixels, ((item.y + rowIndex) * width + item.x) * 4, rowIndex * item.w * 4, (rowIndex + 1) * item.w * 4);

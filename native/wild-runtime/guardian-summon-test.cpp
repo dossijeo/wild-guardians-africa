@@ -48,6 +48,33 @@ int main(int argc, char **argv) {
                       a.id.empty() && e.kind.empty(),"cast visible at deadline");
             }
         }
+        // Mapungubwe roof in the shield shot. The work centre spans the
+        // regular summon point. A lateral opening is available behind it.
+        {
+            wild::CameraObstacles catalog;
+            std::vector<WorldItem> items={{"house:mapungubwe",83,.012f,0}};
+            const float roof[][3]={{-4.155f,0,-2.039f},{4.155f,2.481f,2.039f}};
+            catalog.add(items[0].mesh,roof,2,sizeof roof[0]);
+            SummonSite site{&catalog,&items};
+            json g={{"kind","shield"},{"at",8.},{"origin",nullptr},{"contact",{{"x",83},{"y",0},{"z",-2}}}};
+            auto flat=[](float,float){return 0.f;};
+            for (double t : {8.,8.125,8.5,9.,10.19}) {
+                check(readGuardianSummon(g,t,flat,true,a,e,site),"roof summon");
+                check(a.x==81 && a.z==-4 && a.y==2.25f && a.yaw==std::atan2(2.f,2.f) &&
+                      a.x==e.x && a.y==e.y && a.z==e.z && e.toX==83 && e.toZ==-2 &&
+                      e.toY==0 && e.age==a.time,"roof clearance or cast target");
+            }
+            auto edge=[](float x,float z){return x==81 && z==0 ? 0.f : NAN;};
+            check(readGuardianSummon(g,8.,edge,false,a,e,site) && a.y>3.84f && a.y==e.y,
+                  "missing edge samples lost roof lift");
+            g["origin"]={{"x",81},{"y",2},{"z",0}};
+            check(readGuardianSummon(g,8.,flat,true,a,e,site) && a.x==81 && a.y==2 && a.z==0,
+                  "explicit origin changed");
+            g["origin"]=nullptr;
+            items.clear();
+            check(readGuardianSummon(g,8.,flat,true,a,e,site) && a.x==81 && a.y==2.25f && a.z==0,
+                  "absent roof changed a cast");
+        }
         json ground = {
             {"at", 1}, {"kind", "shield"}, {"origin", nullptr}, {"contact", {{"x", 6}, {"y", 4}, {"z", 9}}}};
         auto missing = [](float, float) { return std::numeric_limits<float>::quiet_NaN(); };

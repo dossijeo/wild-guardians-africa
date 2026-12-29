@@ -1,5 +1,6 @@
 #include "micro-test.h"
 #include "farm-contacts-test.h"
+#include "field-effects-test.h"
 #include "crop-impact-test.h"
 #include "contact-test.h"
 #include "session-probe.h"
@@ -78,11 +79,14 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
     Json previous=first.at("actors"),departed=Json::object();
     bool walked=false,planted=false,watered=false;
     std::map<std::string,int> contacts;
+    std::set<std::string> visual;
     double nearest=1e9,travel=0,x=door.at(3),z=door.at(4);
     for (int i=1;i<=2000;++i) {
         auto view=tick();
         for (auto k:{"sowAudio","waterAudio","harvestAudio"})
             if (view.contains(k)) for (const auto &event:view.at(k)) ++contacts[event.at("kind").get<std::string>()];
+        for (const auto *key:{"village","fieldFx"}) if (view.contains(key))
+            for (const auto &row:view.at(key)) visual.insert(row[0].get<std::string>());
         if (!dir.empty() && view.contains("harvestAudio")) for (const auto &event:view.at("harvestAudio")) {
             const auto &kind=event.at("kind");
             if (kind=="contact-start" || kind=="farm_harvest_pick") {
@@ -176,6 +180,8 @@ static void firstWater(const std::string &scene,const Json &options,const std::s
             }
         } else if (paid) throw std::runtime_error("Lost payment");
         if (firstGrowth && departed.size()==4 && paid && people.empty() && now>=paid+2) {
+            for (const char *kind:{"soil","seed","splash","leaf","lift","delivery","arrival","dust","dig","pour","reap"})
+                if (!visual.count(kind)) throw std::runtime_error("Missing field effect: "+label+" "+kind);
             if (contacts["farm_sow"]!=1 || contacts["farm_seeds_drop"]!=1 || contacts["farm_harvest_pick"]!=1 ||
                 !contacts["soil"] || contacts["soil"]!=contacts["can-start"] || contacts["can-stop"]!=contacts["can-start"])
                 throw std::runtime_error("Farm sound count: "+label+" "+Json(contacts).dump());
@@ -437,6 +443,7 @@ static void ending(Json scene) {
     };
     send({{"action","start"},{"snapshot",scene.dump()},{"musicEvents",1}});
     auto win=send({{"action","advance"},{"requestId",1},{"seconds",.25}});
+    if (!win.at("hudFeedback").at("victory").get<bool>()) throw std::runtime_error("Missing victory HUD");
     if (win.at("day")!=101 || win.at("result")!="victory" || win.at("music").at("act")!=10 ||
         win.at("music").at("facts").back()[0]!="CampaignWon") throw std::runtime_error("Missing ending");
     auto movie=send({{"action","cinematicStart"},{"act",10}});
@@ -471,6 +478,15 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
         if (input.contains("requestId") && reply.at("advanceAck").at("requestId")!=input.at("requestId"))
             throw std::runtime_error("Mismatched night request");
         ++publication;
+        const auto &action=input.at("action");
+        if ((action=="start" || action=="save" || action=="tutorialGuide") && reply.contains("hudFeedback"))
+            throw std::runtime_error("A read replayed feedback");
+        if (action=="recommended" || action=="plant") {
+            const auto &hud=reply.at("hudFeedback");
+            if (hud.at("ring").at(3)!=(action=="plant") ||
+                hud.at("payments").at(0).get<std::string>().front()!='-')
+                throw std::runtime_error("Missing confirmed placement or debit");
+        }
         if (input.at("action")=="tutorialGuide") {
             if (reply.contains("music")) throw std::runtime_error("Guide emitted music");
             return reply;
@@ -480,6 +496,10 @@ static Json firstNight(const std::string &scene,const Json &options,const std::f
             throw std::runtime_error("Unordered presentation");
         for (const auto &row:music.at("facts")) {
             ++facts[row[0].get<std::string>()];
+            if ((row[0]=="NightStarted" && reply.at("hudFeedback").at("nightfall")!=true) ||
+                (row[0]=="RaidSpawned" && reply.at("hudFeedback").at("raid")!=true) ||
+                (row[0]=="Dawn" && reply.at("hudFeedback").at("dawn")!=1))
+                throw std::runtime_error("Missing transition HUD");
             if (row[0]=="RaidSpawned" && row[1]!="raid-1-night") throw std::runtime_error("Lost raid identity");
             if (row[0]=="Dawn" && row[2]==0) throw std::runtime_error("Missing dawn variant");
         }
@@ -1547,6 +1567,7 @@ static void harvestGroup() {
 
 int main(int argc,char **argv) try {
     test::farmContacts();
+    test::fieldEffects();
     if (argc==3 && std::string(argv[1])=="--farm-saves") {
         const auto dir=std::filesystem::u8path(argv[2]);
         if (!std::filesystem::create_directory(dir)) throw std::runtime_error("Expected a new directory");

@@ -168,9 +168,16 @@ inline void post(Json &ledger,const std::string &id,std::int64_t amount) {
     ledger.at("entries")[id]={{"n",std::to_string(amount)},{"d","1"}};
 }
 
+// Track actual signed settlements on the same working copy that owns the
+// transaction. Discarded drafts never publish and no ledger history is scanned.
+inline void settleHud(Json &draft,const std::string &id,std::int64_t amount) {
+    post(draft.at("ledger"),id,amount);
+    if (amount && draft.contains("_commandEvents")) draft["_commandPayments"].push_back(amount);
+}
+
 inline void charge(Json &draft,const std::string &id,std::int64_t cost) {
     if (cost<0 || contains(draft.at("commandIds"),id)) throw std::logic_error("Invalid campaign debit");
-    post(draft.at("ledger"),id,-cost);
+    settleHud(draft,id,-cost);
     draft.at("commandIds").push_back(id);
 }
 

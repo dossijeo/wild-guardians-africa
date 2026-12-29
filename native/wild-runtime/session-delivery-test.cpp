@@ -51,7 +51,8 @@ int main() {
             ThreadTutorialController t(7, lang, reading, flow);
             AudioEffectsConsumer a(7);
             D delivery(7, t, a);
-            int musicCalls = 0;
+            int musicCalls = 0, flashes = 0;
+            delivery.feedbackSink([&](const J &j) { if (j.at("payments")[0]=="-5") ++flashes; });
             delivery.musicSink([&](const J &m, std::uint64_t id) { check(id == 7 && m.at("sequence") == 1, "music payload"); ++musicCalls; });
             Sound sound;
             Results results;
@@ -66,6 +67,7 @@ int main() {
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::empty, "empty");
             J intro = {
                 {"hiring", false},
+                {"hudFeedback", {{"payments",J::array({"-5"})}}},
                 {"music", {{"sequence", 1}, {"facts", J::array()}}},
                 {"cues", J::array({"hello"})},
                 {"save", std::string(1024 * 1024, 'x')},
@@ -86,7 +88,7 @@ int main() {
                   "no repeated effects");
             results.reject = false;
             check(delivery.pump(q, 0, 0, sound, persist, results) == D::Status::ready && q.pending() == 0 &&
-                      results.commits == 1 && reading.view(),
+                      results.commits == 1 && flashes == 1 && reading.view(),
                   "commit");
             auto skip = reading.dismiss(false, true);
             check(skip && t.queueDismiss(*skip), "skip");

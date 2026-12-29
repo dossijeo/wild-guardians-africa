@@ -81,7 +81,7 @@ inline void deliver(Json &game,Json &w,Json &crate) {
     const auto base=amount/units+(amount%units!=0);
     if (bonus>std::numeric_limits<std::int64_t>::max()-base) throw std::invalid_argument("Invalid harvest total");
     const auto income=base+bonus;
-    post(game.at("ledger"),"deliver:"+id,income);
+    settleHud(game,"deliver:"+id,income);
     micro::income(game,income);
     if (auto *today=dailyRecord(game)) {
         today->at("deliveryIds").push_back(id);

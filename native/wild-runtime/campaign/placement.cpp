@@ -367,7 +367,7 @@ bool Placement::removeWall(workforce::WorkRoutes &routes,Json &game,const std::s
     Json draft=game;
     auto &buildings=draft.at("structures");
     auto row=buildings.begin()+(it-structures.begin());
-    workforce::post(draft.at("ledger"),command,refund);
+    workforce::settleHud(draft,command,refund);
     draft.at("commandIds").push_back(command);
     workforce::loseBlessing(draft,*row,true);
     workforce::publishEvent(draft,{{"type","WallRemoved"},{"targetId",id},{"refund",refund},

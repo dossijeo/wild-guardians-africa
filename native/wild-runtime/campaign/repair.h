@@ -68,7 +68,7 @@ inline void completeRepair(Json &game,const Json &worker,const Json &task,Json &
     }
     const auto payment="repair:"+task.at("id").get<std::string>();
     const auto before=target.at("hp");
-    post(game.at("ledger"),payment,-price);
+    settleHud(game,payment,-price);
     if (auto *today=dailyRecord(game)) (*today)["repairs"]=today->at("repairs").get<std::int64_t>()+price;
     auto life=lifetime::read(target);
     life.restore();

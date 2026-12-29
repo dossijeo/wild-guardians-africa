@@ -1,6 +1,7 @@
 #include "../wild-ui.h"
 #include "../campaign/native-slot.h"
 #include "../hud-header.h"
+#include "../hud-feedback.h"
 #include "ui-pass.h"
 #include "slot-menu.h"
 #include "sky-pass.h"
@@ -200,6 +201,7 @@ struct Screen {
     std::uint64_t manualSequence = 0;
     bool cameraDirty = false;
     wild::render::EventFrame raidFrame;
+    wild::HudFeedback feedbackHud;
     bool raidHeld = false;
 
     bool moveCamera(int action, float dx, float dy, float oldX, float oldY,
@@ -819,7 +821,8 @@ EMSCRIPTEN_KEEPALIVE int wildActors(unsigned size, unsigned bytes) {
     if (!screen || !screen->terrainReady || !size || size > screen->staging.size())
         return 0;
     if (!screen->actors.publish(screen->staging.data(), size, bytes,
-                                [](float x, float z) { return screen->heightAt(x, z); }, screen->speed, screen->paused))
+                                [](float x, float z) { return screen->heightAt(x, z); }, screen->speed, screen->paused,
+                                {&screen->solids.catalog, &screen->current.items()}))
         return 0;
     return 1;
 }
@@ -1009,6 +1012,21 @@ EMSCRIPTEN_KEEPALIVE int wildGuideVoice(unsigned length, int english) {
 EMSCRIPTEN_KEEPALIVE int wildGuideSpeaking() { return screen && screen->actors.guideSpeaking(); }
 #endif
 EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.guiding(); }
+EMSCRIPTEN_KEEPALIVE int wildFeedback(unsigned size) {
+    if (!screen || size > screen->staging.size()) return 0;
+    if (!size) { screen->feedbackHud = {}; return 1; }
+    try {
+        const auto facts = nlohmann::json::parse(screen->staging.begin(), screen->staging.begin()+size);
+        if (!facts.is_object()) return 0;
+        screen->feedbackHud.accept(facts);
+        return 1;
+    } catch (const nlohmann::json::exception &) {
+        return 0;
+    }
+}
+EMSCRIPTEN_KEEPALIVE int wildFeedbackMoving() {
+    return screen && screen->terrainReady && screen->feedbackHud.animating();
+}
 EMSCRIPTEN_KEEPALIVE int wildRaidMoving() {
     return screen && screen->player && screen->terrainReady && screen->raidFrame.moving();
 }
@@ -1128,6 +1146,12 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         cam = worldRevealCamera(cam, screen->reveal.progress());
         // Keep roof clearance out of subsequent manual orbit deltas.
         screen->orbitCamera = cam;
+        const float shift = screen->feedbackHud.update(!screen->player || modal || layout.reading ||
+            screen->reveal.moving(), screen->raidHeld || screen->raidFrame.manual ||
+            screen->raidFrame.moving() || goal.has_value() || actors.actions.targeting(),
+            actors.reducedMotion(),actors.actions.notice());
+        cam.x += shift;
+        cam.y += shift*.4f;
         screen->solids.present(cam, screen->biome, screen->current.items(), width, height);
         actors.flight = travel.flight(cue, cam, layout.origin, ground,
             screen->manualSequence == travel.sequence ? nullptr : &screen->guideFocus, inset);
@@ -1143,6 +1167,7 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         return screen->submit(width, height, nullptr, 0, &scene, world);
     auto &ui = screen->ui;
     ui.begin();
+    screen->feedbackHud.draw(ui,screen->drawnCamera,sw,sh,english != 0);
     auto &actions = screen->actors.actions;
     if (!actions.draw(ui, sw, sh, day, time, money, english != 0, screen->player,
                       screen->paused, screen->speed, screen->drawnCamera)) {

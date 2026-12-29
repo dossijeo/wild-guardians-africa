@@ -56,6 +56,7 @@ class ActionHud {
         frame.advance(cam,dt,reduced);
         return true;
     }
+    bool notice() const { return storageNotice || !controls.live.message.empty(); }
     void saveNotice(int status) { storageNotice = status; }
     void reset() {
         storageNotice = 0;

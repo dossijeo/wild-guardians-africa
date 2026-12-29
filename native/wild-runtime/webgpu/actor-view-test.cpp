@@ -37,6 +37,19 @@ int main(int argc, char **argv) {
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
         // A paused command publishes time zero. Acquire the witness on
         // resume, not on the frozen frame or after a late publication.
+        {
+            wild::webgpu::ActorView clear;
+            wild::CameraObstacles catalog;
+            std::vector<WorldItem> items={{"house:mapungubwe",83,.012f,0}};
+            const float roof[][3]={{4.155f,2.481f,2.039f}};
+            catalog.add(items[0].mesh,roof,1,sizeof roof[0]);
+            J state={{"elapsed",1.25},{"hud",{{"raid",true}}},{"actors",J::array()},
+                     {"gesture",{{"kind","shield"},{"at",1.},{"origin",nullptr},
+                                 {"contact",{{"x",83},{"y",0},{"z",-2}}}}}};
+            check(clear.build(state,{},[](float,float){return 0.f;},false,1,false,{&catalog,&items}) &&
+                  clear.actors.size()==1 && clear.actors[0].z==-4 && clear.effects.size()==1 &&
+                  clear.effects[0].z==-4 && clear.effects[0].toZ==-2,"Web roof summon");
+        }
         for (auto kind : {"growth", "multiply"}) {
             wild::webgpu::ActorView running, paused, late;
             J state = {{"elapsed",34.}, {"hud",{{"raid",false}}},

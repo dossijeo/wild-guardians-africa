@@ -30,7 +30,7 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
       throw Error('HUD draw failed');
     ++submitted;
     // Finish presentation motion even when the campaign clock is paused.
-    if (module._wildGuideVisible() || module._wildRaidMoving()) refresh();
+    if (module._wildGuideVisible() || module._wildRaidMoving() || module._wildFeedbackMoving?.()) refresh();
   }
   return {
     // Freeze the world in this input turn before issuing the save command.
@@ -214,7 +214,19 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     enableGuide: guide.enable,
     acceptMusic: guide.acceptMusic,
     acceptEffects: guide.acceptEffects,
-    clearEffects: guide.clearEffects,
+    clearEffects() {
+      if (!closed) module._wildFeedback?.(0);
+      guide.clearEffects();
+    },
+    acceptFeedback(facts) {
+      if (closed) return;
+      const bytes = new TextEncoder().encode(JSON.stringify(facts));
+      const ptr = module._wildPlacementBuffer(bytes.length);
+      if (!ptr) throw Error('HUD feedback staging unavailable');
+      module.HEAPU8.set(bytes, ptr);
+      if (!module._wildFeedback(bytes.length)) throw Error('Invalid HUD feedback');
+      refresh();
+    },
     acceptField: guide.acceptField,
     pauseField: guide.pauseField,
     onGuideEnd: guide.onEnd,

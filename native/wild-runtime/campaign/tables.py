@@ -99,6 +99,33 @@ def farm_markers(actor, source):
     return "{" + values + "}"
 
 
+def footsteps(data, workers, animals):
+    # Contact markers use the original continuous clip clocks, not rounded poses.
+    require(data["schema"] == "wg-footsteps/1", "Unsupported footstep calibration")
+    sources = data["sources"]
+    result = []
+    for model in (*workers, *animals):
+        clips = sources[model]["clips"]
+        names = ({"walk": "Walk_Skip", "run": "Run", "carry": "Carry_Crate"}
+                 if model in workers else {"Walking": "Walking", "Running": "Running"})
+        for key, name in names.items():
+            clip = clips[name]
+            duration = number(clip["duration"])
+            contacts = []
+            last = -1
+            for contact in clip["contacts"]:
+                at = number(contact["time"], zero=True)
+                x, z = contact["point"]
+                require(last <= at < duration and math.isfinite(x) and math.isfinite(z),
+                        f"Invalid footstep for {model}/{key}")
+                last = at
+                contacts.append(row(at, x, z))
+            require(1 <= len(contacts) <= 4, "Invalid footprint count")
+            result.append("    " + row(identifier(model), js(key), duration, len(contacts),
+                                       row(*contacts), sep=", ") + ",")
+    return "\n".join(result)
+
+
 def workers(actions, recovery, wages, farm):
     require(farm["schema"] == "wg-farm-actions/1", "Unsupported farm calibration")
     names = "Idle Walk_Skip Run Plant Water Harvest Carry_Crate Alert Fall Worker_GetUp Dig".split()
@@ -307,6 +334,8 @@ def compile_data(balance, gates, content, translations):
     values = pressure(balance, tuning, load(content / "balance/raid_pressure_candidate.json"),
                       load(content / "balance/raid_pressure_v1.json"), load(manifests / "animal-actions.json"), attack)
     values.update(
+        strides=footsteps(load(manifests / "footsteps.json"), load(manifests / "worker-actions.json"),
+                          load(manifests / "animal-actions.json")["animals"]),
         wall_threshold=number(tuning["wall"]["collapse_fraction_remaining"]),
         wall_seconds=number(tuning["wall"]["collapse_seconds"]),
         center_threshold=threshold, center_seconds=number(center["collapse_seconds"]),

@@ -8,20 +8,24 @@
 #include "shield.h"
 #include "../simulation-time.h"
 #include "presentation-events.h"
+#include "hud-events.h"
 #include "work-routes.h"
 #include "raid-entry.h"
 #include "worker-contact.h"
 #include "encounter.h"
 #include "tutorial.h"
 #include "farm-contacts.h"
+#include "field-effects.h"
 #include "placement.h"
 #include "expansion.h"
+#include "receiver-effects.h"
 #include "../campaign-physics/frame-writer.h"
 #include "identity.h"
 #include "../world-terrain-state.h"
 #include <optional>
 #include <chrono>
 
+extern "C" float spatial_fluid_level_anywhere(float,float);
 extern "C" float spatial_surface_anywhere(float,float);
 extern "C" int spatial_pending_nav_chunks(int,float,int);
 extern "C" int spatial_prepare_nav_chunk(int,float,int,int);
@@ -77,9 +81,12 @@ struct NativeSession::State {
     Placement placement{map};
     workforce::Arrivals arrivals;
     presentation::FarmContacts fieldAudio;
+    presentation::FieldEffects fieldEffects;
+    presentation::HudEvents hudEvents;
     workforce::WorkRoutes routes;
     raids::Wave wave;
     micro::Director director;
+    presentation::ReceiverEffects receivers;
     std::uint64_t nextBody = 1, sequence = 0;
 
     void start(const Json &input) {
@@ -106,6 +113,7 @@ struct NativeSession::State {
         }
         music=input.value("musicEvents",0)==1;
         snapshot.erase("_commandEvents");
+        snapshot.erase("_commandPayments");
         if (!workforce::present(snapshot,"cinematicSeenAct"))
             snapshot["cinematicSeenAct"]=std::min(10,snapshot.at("completedNights").get<int>()/10);
         // Normalize old seconds-based saves before creating spatial leases.
@@ -472,7 +480,10 @@ struct NativeSession::State {
         reply["gesture"]=gesture;
         presentation::publish(reply,game,events,sequence+1,action=="start",
                               music && action!="tutorialGuide");
+        fieldEffects.project(reply,game,events,spatial_fluid_level_anywhere);
         if (!events.empty() && input.value("observeEvents",false)) reply["observedEvents"]=events;
+        receivers.publish(reply,game,events,workforce::model::pressure::collapseSeconds);
+        if (action!="start") hudEvents.publish(reply,game,events,spatial_surface_anywhere);
         if (batch!=game.end()) game.erase(batch);
         reply["impactOwners"] = {{"session",identity},{"seq",sequence+1},{"rows",Json::array()}};
         const auto result = writer.write(reply.dump());

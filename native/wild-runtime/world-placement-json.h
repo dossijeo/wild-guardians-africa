@@ -5,6 +5,7 @@
 #include "../../src/world/wild-engine/spatial-worker-session.h"
 #include "../../src/world/wild-engine/spatial-gate-mechanisms-native.h"
 #include <json.hpp>
+#include "receiver-art.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -132,9 +133,15 @@ bool placeWorld(std::vector<WorldItem> &out, const nlohmann::json &state, bool i
             return false;
         const bool ruined = status == "ruined";
         if (kind == "center" && !ruined) {
+            const auto prior=out.size();
             std::string culture;
             if (!text(s, "culture", culture) || !place(s, "house:" + culture, 4.f))
                 return false;
+            if (status=="collapsing" && out.size()>prior) {
+                double descent;
+                if (!optionalNumber(s,"descent",0,descent) || descent<0 || descent>1) return false;
+                out.back().y-=float(descent)*receiver::house(culture).roof;
+            }
         }
         if (kind == "wall") {
             double hp, maxHp, xscale;

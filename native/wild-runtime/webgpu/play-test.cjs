@@ -167,6 +167,7 @@ async function run() {
     await page.addInitScript(() => {
       window.state = {};
       window.contacts = [];
+      window.hudFacts = [];
       const events = window.lifecycle = {started: 0, closed: 0};
       const trials = window.trials = {started: 0, closed: 0};
       window.Worker = class extends Worker {
@@ -187,6 +188,7 @@ async function run() {
             if (this.trial || !data.frame) return;
             const size = new DataView(data.frame).getUint32(4, true);
             const s = JSON.parse(new TextDecoder().decode(new Uint8Array(data.frame, 12, size)));
+            if (s.hudFeedback) window.hudFacts.push(s.hudFeedback);
             for (const list of [s.waterAudio, s.sowAudio, s.harvestAudio])
               for (const event of list ?? []) window.contacts.push(event);
             window.state = {
@@ -326,6 +328,13 @@ async function run() {
     await wait(() => state.reading === 'basic.work');
     await dismiss('basic.work');
     await wait(() => state.workers === 4 && state.time > 0);
+    const feedback = await page.evaluate(() => window.hudFacts);
+    const rings = feedback.filter(f => f.ring).map(f => f.ring);
+    const debits = feedback.flatMap(f => f.payments ?? []).filter(amount => amount.startsWith('-'));
+    assert.deepEqual(rings.map(p => p[3]), [false, true], 'Center and planting confirmations');
+    assert(rings.every(p => p.slice(0,3).every(Number.isFinite)));
+    assert.equal(debits.length, 3, 'One debit each for center, planting and hiring');
+    console.log('Confirmed HUD facts', {rings, debits});
     await capture('working');
     if (files.has('/score/index.json')) {
       await wait(() => playedScore.length >= 8);

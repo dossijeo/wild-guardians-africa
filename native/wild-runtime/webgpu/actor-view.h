@@ -65,7 +65,7 @@ struct ActorView {
     std::vector<wild::campaign::ExitView> exits;
     template <class Height>
     bool build(const nlohmann::json &state, const std::vector<uint8_t> &binary, Height heightAt,
-               bool previousDrawn = false, int speed = 1, bool paused = false) {
+               bool previousDrawn = false, int speed = 1, bool paused = false, SummonSite site = {}) {
         try {
             if (!state.is_object() || !state.contains("actors") || !state.contains("elapsed") ||
                 !state.at("elapsed").is_number())
@@ -159,7 +159,7 @@ struct ActorView {
             const render::ScenePublication scene{state, state, published == state.end() ? nullptr : &*published,
                 elapsed, {hasVillage && hud->value("raid", true), hasVillage && state.value("hiring", false),
                           paused || (hasVillage && state.value("paused", false)), enabled, speed},
-                {span, 0, previousDrawn && sessionId == session}};
+                {span, 0, previousDrawn && sessionId == session}, site};
             if (!scene.present(hasVillage ? &village : nullptr, actors, next, nextEffects, heightAt))
                 return false;
             animateAnimals = animate;

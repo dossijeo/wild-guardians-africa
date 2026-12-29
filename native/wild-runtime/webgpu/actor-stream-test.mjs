@@ -74,6 +74,20 @@ test('campaign HUD projects energy and targets without duplicating effects or ca
   assert.equal(view.save,undefined);
   s.close();
 });
+test('work and step contacts share the confirmed picture and disappear on expiry', () => {
+  const {s,calls} = fixture();
+  const fieldFx = [['dust',1,2,.09,.75],['pour',3,4,.81,.2,'worker-1']];
+  const village = [['splash',3,4,.1,.55]];
+  s.publish({...state(1,1), fieldFx, village});
+  s.present();
+  assert.deepEqual(calls[0].state.fieldFx,fieldFx);
+  assert.deepEqual(calls[0].state.village,village);
+  s.publish(state(1,3));
+  s.present();
+  assert.equal(calls[1].state.fieldFx,undefined);
+  assert.equal(calls[1].state.village,undefined);
+  s.close();
+});
 test('a loose crate keeps only render data and disappears on pickup', () => {
   const {s,calls} = fixture();
   const box = {id:'crate-52', profile:'youngFemale', x:2.5, z:6};

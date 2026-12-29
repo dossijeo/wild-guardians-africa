@@ -596,6 +596,11 @@ class WorldView {
             controls.update(dt);
         elapsed += dt;
         auto camera = worldRevealCamera(controls.camera, reveal.progress());
+        const float shift = live.feedbackHud.update(!controls.live.active || modal || layout.reading ||
+            reveal.moving(), controls.cameraBusy() || goal.has_value(),card.graphics.reduced,
+            !controls.live.message.empty());
+        camera.x += shift;
+        camera.y += shift*.4f;
         wild::clearCameraEye(camera, *frame, pixelWidth, pixelHeight);
         controls.presentCamera(camera);
         const auto ground = [this](float x, float z) { return frame->heightAt(x, z); };
@@ -669,7 +674,10 @@ class WorldView {
         if (card.active)
             card.draw(ui, menu, w, h);
         else
+        {
+            live.feedbackHud.draw(ui,camera,w,h,controls.languageEnglish());
             controls.draw(ui, renderer.assetWarning(), layout.reading);
+        }
         space.apply(ui, firstVertex);
         // Keep the reading and the 3D portrait in physical pixels.
         if (layout.reading) {

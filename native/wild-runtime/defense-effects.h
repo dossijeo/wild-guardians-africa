@@ -1,9 +1,11 @@
 #pragma once
 #include "world-frame.h"
 #include "world-surface.h"
+#include "field-geometry.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include "receiver-draw.h"
 
 struct DefenseVertex {
     float x, y, z, r, g, b, a;
@@ -161,6 +163,14 @@ inline void buildDefenseGeometry(const std::vector<WorldEffect> &effects, const 
                 tri(a2, a1, a3);
             }
         };
+        if (e.kind.rfind("field-", 0)==0) {
+            if (t<1) wild::render::fieldGeometry(e,terrain,vertex,tri);
+            continue;
+        }
+        if (e.kind.rfind("receiver-",0)==0) {
+            wild::receiver::draw(e,terrain,out);
+            continue;
+        }
         if (e.kind.rfind("village-", 0) == 0 || e.kind == "attack") {
             if (t >= 1) continue;
             // Short crossed flecks, in world space. No emitter or per-frame history.

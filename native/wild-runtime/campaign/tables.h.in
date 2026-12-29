@@ -71,4 +71,9 @@ inline constexpr WorkTimes workTimes{$work_times};
 inline constexpr WorkerClips workers[] = {
 $workers
 };
+struct FootContact { double time, x, z; };
+struct Stride { const char *model, *clip; double duration; int count; FootContact contacts[4]; };
+inline constexpr Stride strides[] = {
+$strides
+};
 inline constexpr char lessonData[] = $lessons;

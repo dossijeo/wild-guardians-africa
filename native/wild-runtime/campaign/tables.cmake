@@ -17,7 +17,7 @@ add_custom_command(OUTPUT "${gate_data}"
 set(table_inputs "")
 foreach(input IN ITEMS balance/campaign balance/raid_pressure_candidate balance/raid_pressure_v1
         manifests/animal-actions manifests/farm-actions manifests/worker-actions manifests/worker-recovery
-        manifests/worker-locomotion manifests/guide-messages)
+        manifests/worker-locomotion manifests/guide-messages manifests/footsteps)
   list(APPEND table_inputs "${campaign_content}/${input}.json")
 endforeach()
 set(catalog "${WILD_ASSET_ROOT}/public/i18n/translations.tsv")

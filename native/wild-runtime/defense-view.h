@@ -1,5 +1,6 @@
 #pragma once
 #include "world-frame.h"
+#include "receiver-view.h"
 #include <json.hpp>
 #include <cmath>
 #include <limits>

@@ -268,6 +268,11 @@ class WorldControls {
         if (!header().meter()) return actions.rect(actions.energyId).x;
         return live.extra ? actions.hire().x : wild::playerRect(width, height, 11).x;
     }
+    bool languageEnglish() const { return english; }
+    bool cameraBusy() const {
+        return eventFrame.manual || eventFrame.moving() || cameraFocus.moving() || livePointer ||
+               mouse || touchCount() || targeting();
+    }
     bool bloqueaReloj() const { return live.hiring || page != 0; }
     // Presentation only; changing a page never consumes the tutorial ticket.
     // Standalone hosts provide the confirmed balance and own navigation.

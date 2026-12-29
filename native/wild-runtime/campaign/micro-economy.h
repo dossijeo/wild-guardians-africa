@@ -63,7 +63,7 @@ inline void settle(Json &game,Json &m,const Definition &d,Json &target,bool comp
         if (auto *today=workforce::dailyRecord(game))
             (*today)["eventsCompleted"]=today->at("eventsCompleted").get<int>()+1;
         if (d.effect==Effect::coin && m.at("rewards")<cap(m,true)) {
-            workforce::post(game.at("ledger"),m.at("ticket").at("id"),1);
+            workforce::settleHud(game,m.at("ticket").at("id"),1);
             m["rewards"]=m.at("rewards").get<int>()+1;
         }
     } else if (d.effect==Effect::harvestLoss && m.at("losses")==true && !target.contains("microLoss")) {

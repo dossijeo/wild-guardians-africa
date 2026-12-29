@@ -159,6 +159,10 @@ class ResponseEffects {
                     events.push_back({{"type", "cue"}, {"value", item}});
                 }
             }
+            if (reply.contains("hudFeedback")) {
+                if (!reply.at("hudFeedback").is_object()) return Status::invalid;
+                events.push_back({{"type", "hudFeedback"}, {"value", reply.at("hudFeedback")}});
+            }
             // Farm contacts are edges, never deduplicate them as state.
             for (const auto *field : {"waterAudio", "sowAudio", "harvestAudio"}) {
                 if (!reply.contains(field))
