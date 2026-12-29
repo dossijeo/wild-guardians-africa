@@ -32,3 +32,6 @@ Tests check positions at the cut, valid ownership, single settlement,
 transition deadlines, progress and eventual release. A route chosen after
 loading may differ from the original route. Comparing every later frame
 would incorrectly constrain the planner.
+
+See the [shared campaign checklist](NUCLEO-COMUN.md) for rule ownership,
+remaining migrations and cross-platform save scenarios.
