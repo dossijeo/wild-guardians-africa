@@ -1224,8 +1224,13 @@ int main() {
         field.observeField(.1f,false);
         check(!display.observation() && field.sessionHit(640,360)!=180,"no reissue on retained frame");
         message["microevent"]["id"]="micro:6";
+        message["microevent"]["type"]="seeds";
         display.read(message);
         field.observeField(.05f,false);
+        ui.begin();
+        display.draw(ui);
+        check(ui.entries.count("seed-light")==1 && ui.vertices.size()==14*12,
+              "seed cluster uses one fading light behind each seed");
         touch(SDL_EVENT_FINGER_DOWN,13);
         field.observeField(.05f,true);
         sample=display.observation();

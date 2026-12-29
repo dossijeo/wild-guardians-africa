@@ -122,6 +122,8 @@ struct NavigationDraft {
   bool worker=false;
   std::unordered_map<uint64_t,ChunkRaster> rasters;
   std::vector<PreparedSector> sectors;
+  ChunkRaster partial{};
+  int rows=0;
   bool matches(float r,bool w) const;
 };
 struct NavProfile {NavigationDraft draft;float radius=0;bool worker=false,ready=false;std::unordered_map<uint64_t,ChunkRaster> rasters;};
@@ -939,14 +941,16 @@ bool terrainPropSegment(int x,int z,int nx,int nz){
 bool terrainPropEdge(int x,int z,int nx,int nz){
   return terrainPropWalkable(x,z)&&terrainPropWalkable(nx,nz)&&terrainPropSegment(x,z,nx,nz);
 }
-bool wallEdgeClear(int x,int z,int nx,int nz){
+bool wallEdgeInteriorClear(int x,int z,int nx,int nz){
   if(!wallSegmentClear(x,z,nx,nz))return false;
-  if(!barrierClear(x,z)||!barrierClear(nx,nz))return false;
   for(int i=1;i<5;i++){
     const double t=i/5.0;
     if(!barrierClear(x+(nx-x)*t,z+(nz-z)*t))return false;
   }
   return true;
+}
+bool wallEdgeClear(int x,int z,int nx,int nz){
+  return barrierClear(x,z)&&barrierClear(nx,nz)&&wallEdgeInteriorClear(x,z,nx,nz);
 }
 bool edge(int x,int z,int nx,int nz){
   constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
@@ -971,45 +975,45 @@ bool sectorHasOverlay(int x,int z){
 void prepareSectorOverlay(int sx,int sz,uint8_t* pass,uint8_t* steps,uint8_t* inbound){
   const int left=sx*sector,top=sz*sector;
   const auto* base=rasterAt(left,top);
-  const bool bare=base&&!sectorHasOverlay(left,top);
+  std::fill_n(steps,sector*sector,0);
+  std::fill_n(inbound,sector*sector,0);
+  if(!base){std::fill_n(pass,sector*sector,0);return;}
+  const bool obstacles=sectorHasOverlay(left,top);
   constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
-  for(int lz=0;lz<sector;lz++)for(int lx=0;lx<sector;lx++){
-    const int i=lz*sector+lx,x=sx*sector+lx,z=sz*sector+lz;
-    if(bare){
-      const int j=rasterIndex(*base,x,z);
-      pass[i]=base->pass[j];steps[i]=inbound[i]=0;
-      if(!pass[i])continue;
-      for(int d=0;d<4;++d){
-        const int nx=x+dx[d],nz=z+dz[d];
-        // A sector never straddles a chunk boundary. Only its perimeter
-        // needs a lookup, including the edge of a partially loaded world.
-        const bool inside=unsigned(lx+dx[d])<sector && unsigned(lz+dz[d])<sector;
-        const auto* other=inside?base:rasterAt(nx,nz);
-        if(!other){
-          steps[i]|=base->steps[j]&(1<<d);
-          inbound[i]|=base->inbound[j]&(1<<d);
-          continue;
-        }
-        const int k=rasterIndex(*other,nx,nz);
-        if(!other->pass[k])continue;
-        steps[i]|=base->steps[j]&(1<<d);
-        if(other->steps[k]&(1<<(d^1)))inbound[i]|=1<<d;
-      }
-      continue;
-    }
-    pass[i]=walkable(x,z);steps[i]=inbound[i]=0;
+  const int origin=rasterIndex(*base,left,top);
+  // A sector fits in a single raster. Validate each endpoint once.
+  for(int z=0;z<sector;++z)for(int x=0;x<sector;++x)
+    pass[z*sector+x]=base->pass[origin+z*side+x]&&(!obstacles||barrierClear(left+x,top+z));
+  for(int z=0;z<sector;++z)for(int x=0;x<sector;++x){
+    const int i=z*sector+x;
     if(!pass[i])continue;
-    for(int d=0;d<4;d++){
-      const int nx=x+dx[d],nz=z+dz[d];
-      if(!rasterAt(nx,nz)){
-        const ChunkRaster* chunk=rasterAt(x,z);
-        const int at=rasterIndex(*chunk,x,z);
-        if((chunk->steps[at]&(1<<d))&&wallEdgeClear(x,z,nx,nz))steps[i]|=1<<d;
-        if((chunk->inbound[at]&(1<<d))&&wallEdgeClear(nx,nz,x,z))inbound[i]|=1<<d;
-        continue;
+    const int j=origin+z*side+x;
+    for(int d=0;d<4;++d){
+      const int u=x+dx[d],v=z+dz[d];
+      const int ax=left+x,az=top+z,bx=left+u,bz=top+v;
+      const bool local=unsigned(u)<sector&&unsigned(v)<sector;
+      bool outgoing=base->steps[j]&(1<<d),incoming;
+      if(local){
+        // Visit each pair once, retaining the two directed edge tests.
+        if((d&1)||!pass[v*sector+u])continue;
+        incoming=base->steps[origin+v*side+u]&(1<<(d^1));
+      }else{
+        const auto* other=rasterAt(bx,bz);
+        if(other){
+          const int k=rasterIndex(*other,bx,bz);
+          if(!other->pass[k])continue;
+          incoming=other->steps[k]&(1<<(d^1));
+        }else incoming=base->inbound[j]&(1<<d);
+        if(obstacles&&!barrierClear(bx,bz))continue;
       }
-      if(edge(x,z,nx,nz))steps[i]|=1<<d;
-      if(edge(nx,nz,x,z))inbound[i]|=1<<d;
+      if(outgoing&&(!obstacles||wallEdgeInteriorClear(ax,az,bx,bz))){
+        steps[i]|=1<<d;
+        if(local)inbound[v*sector+u]|=1<<(d^1);
+      }
+      if(incoming&&(!obstacles||wallEdgeInteriorClear(bx,bz,ax,az))){
+        inbound[i]|=1<<d;
+        if(local)steps[v*sector+u]|=1<<(d^1);
+      }
     }
   }
 }
@@ -1399,14 +1403,19 @@ void selectResidentChunk(int cx,int cz){
   indexSolidProps();selectedVisualPending=true;
 }
 // Preparation owns its output; live navigation is not modified until installation.
-ChunkRaster prepareActiveRaster(){
-  ChunkRaster result{chunkX,chunkZ,{},{},{}};
-  auto& staticPass=result.pass;auto& staticSteps=result.steps;auto& staticInbound=result.inbound;
+// Each stripe owns its east and south edges. Sample one extra row for
+// those endpoints before walking the stripe, and carry it into the next.
+void prepareRasterRows(ChunkRaster& result,int first,int end){
+  auto& staticPass=result.pass;auto& staticSteps=result.steps;
   const int firstX=chunkX*side-24,firstZ=chunkZ*side-24;
-  staticPass.resize(side*side);staticSteps.assign(side*side,0);staticInbound.resize(side*side);
-  for(int z=0;z<side;z++)for(int x=0;x<side;x++)staticPass[z*side+x]=terrainPropWalkable(firstX+x,firstZ+z);
+  if(!first){
+    result={chunkX,chunkZ,{},{},{}};
+    staticPass.resize(side*side);staticSteps.resize(side*side);
+  }
+  for(int z=first?first+1:0;z<std::min(end+1,side);++z)
+    for(int x=0;x<side;++x)staticPass[z*side+x]=terrainPropWalkable(firstX+x,firstZ+z);
   constexpr int dx[4]={1,-1,0,0},dz[4]={0,0,1,-1};
-  for(int z=0;z<side;z++)for(int x=0;x<side;x++){
+  for(int z=first;z<end;z++)for(int x=0;x<side;x++){
     const int wx=firstX+x,wz=firstZ+z,i=z*side+x;
     if(!staticPass[i])continue;
     // Interior edges are symmetric: the endpoint passability was already
@@ -1424,7 +1433,11 @@ ChunkRaster prepareActiveRaster(){
     for(const int d:{1,3})if((d==1&&x==0)||(d==3&&z==0))
       if(terrainPropEdge(wx,wz,wx+dx[d],wz+dz[d]))staticSteps[i]|=1<<d;
   }
-  staticInbound=staticSteps;
+  if(end==side)result.inbound=staticSteps;
+}
+ChunkRaster prepareActiveRaster(){
+  ChunkRaster result;
+  prepareRasterRows(result,0,side);
   return result;
 }
 void installPreparedRaster(ChunkRaster raster){
@@ -2710,9 +2723,16 @@ int spatial_far_query_chunk(int cx,int cz,uint32_t slotMask){
 Prop* spatial_far_query_ptr(){return farVisualProps.data();}
 double spatial_far_query_revision(){return double(farVisualRevision);}
 double spatial_far_world_revision(){return double(terrainInputRevision);}
-// One chunk per call, with the same border order as the synchronous build.
+int spatial_pending_nav_chunks(int index,float radius,int worker){
+  if(index<0||index>=navigationProfiles||(index==1)!=(worker!=0))return 0;
+  auto& profile=navProfile(index);
+  if(profile.ready&&profile.radius==radius)return 0;
+  const auto& d=profile.draft;
+  return int(loadedChunks.size())-(d.matches(radius,worker!=0)?int(d.rasters.size()):0);
+}
+// At most one chunk per call, in synchronous border order.
 // Publish nothing until the requested movement profile is actually needed.
-int spatial_prepare_nav_chunk(int index,float radius,int worker){
+int spatial_prepare_nav_chunk(int index,float radius,int worker,int slices){
 #ifdef WILD_PROFILE_TWO_PASS
   return 0;
 #else
@@ -2734,7 +2754,13 @@ int spatial_prepare_nav_chunk(int index,float radius,int worker){
   } restore{radiusNow,workerNow,chunkRasters};
   radiusNow=radius;workerNow=worker!=0;chunkRasters=&draft.rasters;
   selectResidentChunk(cx,cz);
-  buildActiveRaster();
+  const int parts=std::clamp(slices,1,4);
+  const int end=std::min(side,draft.rows+(side+parts-1)/parts);
+  prepareRasterRows(draft.partial,draft.rows,end);
+  draft.rows=end;
+  if(end<side)return 1;
+  installPreparedRaster(std::move(draft.partial));
+  draft.rows=0;
   const auto tiles=prepareChunkAndNeighborSectors(cx,cz);
   draft.sectors.insert(draft.sectors.end(),tiles.begin(),tiles.end());
   return 1;

@@ -168,13 +168,15 @@ void WorkRoutes::moveGates(Json &game,simtime::Tick dt) {
     }
 }
 
-bool WorkRoutes::reserve(Json &w,std::uint64_t body) {
+bool WorkRoutes::reserve(Json &w,std::uint64_t body,bool urgent) {
+    const bool escaping=present(w,"seekingShelter") && w.at("status")=="returning";
+    const auto pace=escaping?spatial::WorkerPace::flight:urgent?spatial::WorkerPace::urgent:spatial::WorkerPace::walk;
     const auto &id=name(w.at("id"));
     spatial::WorkerRoute route{};
     Key blocker=0;
     const auto result=spatial::reserveWorkerRoute(key(w.at("id")),body,model::workerRadius,
                                                  present(w,"recovering") || present(w,"incapacitated"),present(w,"crateId"),w.at("runRemaining"),route,blocker,
-                                                 present(w,"seekingShelter") && w.at("status")=="returning",gates,!leisure::strolling(w));
+                                                 pace,gates,!leisure::strolling(w));
     if (result==spatial::Reservation::invalid) throw std::logic_error("Invalid worker reservation");
     if (result!=spatial::Reservation::ready) {
         if (blocker) wakeAfter.try_emplace(blocker,-1.);
@@ -209,7 +211,7 @@ bool WorkRoutes::canWait(double x,double z) const {
     return true;
 }
 
-void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
+void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body,bool urgent) {
     const auto actor=key(w.at("id"));
     const auto *center=destination(game,w);
     if (!center) return;
@@ -218,7 +220,7 @@ void WorkRoutes::approach(const Json &game,Json &w,std::uint64_t body) {
     const auto tryPoint=[&](terrain::Point at,double dx,double dz) {
         if (!canWait(at[0]+dx,at[1]+dz)) return false;
         return spatial::proposeFarmWalk(actor,at[0]+dx,at[1]+dz,at[0],at[1],model::workerRadius)
-            && reserve(w,body);
+            && reserve(w,body,urgent);
     };
     for (const auto &p:game.at("plants")) {
         if (p.at("alive")!=true || p.at("centerId")!=w.at("centerId")) continue;
@@ -532,9 +534,20 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     wakeAfter.clear();
     // Discretionary travel never owns a worker needed by a new shift,
     // a task or the evacuation. Revoke at the last confirmed position.
-    std::unordered_set<Key> pending;
-    for (const auto &t:game.at("tasks"))
-        if (!present(t,"workerId")) pending.insert(key(t.at("centerId")));
+    // Count each shift once per assignment pass. Work in progress is still
+    // pending until completed. Another village cannot hurry this crew.
+    struct Load { size_t workers=0,tasks=0; bool pending=false; };
+    std::unordered_map<Key,Load> load;
+    for (const auto &t:game.at("tasks")) {
+        auto &local=load[key(t.at("centerId"))];
+        ++local.tasks;
+        if (!present(t,"workerId")) local.pending=true;
+    }
+    const auto urgent=[&](const Json &w) {
+        const auto center=load.find(key(w.at("centerId")));
+        if (center==load.end() || !center->second.workers) return false;
+        return double(center->second.tasks)/center->second.workers>model::runThreshold;
+    };
     bool stopped=false;
     for (auto &w:game.at("workers")) {
         if (!present(w,"idleState")) continue;
@@ -544,7 +557,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
             continue;
         }
         leisure::Anchor a;
-        if (availableNow && !pending.count(key(w.at("centerId"))) && leisure::destination(game,w,a)) continue;
+        if (availableNow && !load[key(w.at("centerId"))].pending && leisure::destination(game,w,a)) continue;
         interrupt(w);
         leisure::settle(w);
         if (!availableNow) w["idleState"]=nullptr;
@@ -594,6 +607,9 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     for (auto &w:game.at("workers")) {
         const auto &id=name(w.at("id"));
         const auto &status=w.at("status");
+        if (present(w,"centerId") && status!="home" && status!="gone" && status!="returning" &&
+            status!="fleeing" && status!="incapacitated" && onDuty(game,w))
+            ++load[key(w.at("centerId"))].workers;
         if (trips.count(id) || status=="acting" || status=="home" || status=="gone" || grounded(w) ||
             (present(w,"incapacitated") && status!="returning")) continue;
         const auto actor=key(w.at("id"));
@@ -636,7 +652,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
         auto &w=*people.at(actor);
         auto &t=*jobs.at(task);
         const auto &id=name(w.at("id"));
-        if (!reserve(w,arrivals.body(id))) continue;
+        if (!reserve(w,arrivals.body(id),urgent(w))) continue;
         w["status"]="walking";
         w["idleState"]=nullptr;
         w["taskId"]=t.at("id");
@@ -665,7 +681,7 @@ void WorkRoutes::assign(Json &game,Arrivals &arrivals) {
     for (auto &w:game.at("workers")) {
         const auto &id=name(w.at("id"));
         if (w.at("status")=="arriving" && people.count(key(w.at("id"))) && !trips.count(id))
-            approach(game,w,arrivals.body(id));
+            approach(game,w,arrivals.body(id),!present(w,"raidReturn") && urgent(w));
     }
     for (auto &w:game.at("workers")) {
         if (!leisure::strolling(w) || trips.count(name(w.at("id")))) continue;

@@ -98,6 +98,12 @@ class Field {
     void release() { gesture.release(); }
     template<class Renderer> void draw(Renderer &ui) const {
         if (!located) return;
+        // Backlight the whole cluster first so overlapping glows cannot cover the grain.
+        if (type=="seeds") gesture.draw([&](int,float dx,float dy,float size,float alpha){
+            const auto radius=size*.85f;
+            ui.sprite("seed-light",x+dx-radius,y+dy-radius,2*radius,2*radius,
+                      0xffffff00u|unsigned(alpha*255));
+        });
         gesture.draw([&](int cell,float dx,float dy,float size,float alpha){
             ui.sprite("micro"+std::to_string(cell),x+dx-size*.5f,y+dy-size*.5f,size,size,
                       0xffffff00u|unsigned(alpha*255));

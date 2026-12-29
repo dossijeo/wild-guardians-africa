@@ -1,5 +1,22 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**335 · Carrera de los granjeros y preparación de rutas.** Cada centro cuenta sus tareas pendientes y su equipo activo. Con más de dos tareas por trabajador, quien tenga metros de carrera disponibles puede correr hacia su objetivo. Se mantiene la marcha al llevar una caja o recuperarse. La huida tiene su propia regla. El control `--urgency` incluye dos centros y una reapertura. En un tramo recto de dos segundos sin reabrir, un trabajador recorre 2,16 m con dos tareas y 4,80 m con tres. Al reabrir a mitad del tramo puede retroceder hasta el primer nodo antes de seguir y gastar parte de esos metros. Se investiga por separado.
+
+La preparación de cada zona se reparte en hasta cuatro franjas. Para aislar este cambio, la carrera estuvo activa en ambas versiones. Medianas de tres pasadas de Windows y WebAssembly en Node sin dibujo, en milisegundos. Desde los 300 s del día hasta el último avance anterior a la alarma, con pasos de 250 ms de simulación. El día 51 abarca 920 avances y el día 71 abarca 96. La medición excluye la entrada de la oleada.
+
+| Plataforma y día | Avance más lento, antes → después | Percentil 95 | Total |
+| --- | ---: | ---: | ---: |
+| Windows 51 | 15,79 → 5,04 | 0,18 → 1,90 | 293 → 276 |
+| Windows 71 | 15,87 → 3,36 | 9,67 → 2,77 | 214 → 177 |
+| WebAssembly 51 | 16,80 → 5,45 | 0,43 → 2,43 | 532 → 547 |
+| WebAssembly 71 | 18,17 → 4,71 | 12,18 → 3,85 | 294 → 243 |
+
+El día 51 hay más avances con trabajo de preparación, sube el percentil 95 y en WebAssembly también el coste acumulado. Los 13 824 sectores coinciden byte a byte. En cada plataforma coinciden los estados guardados dos segundos después de la entrada, descontando fecha y nombres de sesión y ranura.
+
+En la prueba de sabana desde la misma apertura del día 6 y con la misma estrategia, la versión anterior terminó con 428 ventas y 1 489 monedas. La nueva llegó a la victoria y reabrió el día 101 con 583 ventas y 8 510 monedas. Los ingresos por entregas subieron de 21 076 a 28 970 y los gastos de 21 087 a 21 960. El libro coincide en las dos ejecuciones de la nueva versión tras emparejar las órdenes por sesión. La prueba cubre una estrategia de dos granjeros, hasta nueve cultivos y uso de magia. Queda por evaluar el equilibrio en otras partidas.
+
+El grupo de semillas del microevento lleva un halo detrás de cada grano. El HUD compartido dibuja primero las luces y después las semillas. El control de Edge comprueba una recompensa al mantener pulsado, un incremento de 695 a 696 y un solo evento completado al guardar.
+
 **334 · Navegación antes de la incursión.** El motor prepara una zona por avance para las especies de la incursión programada. Solo publica el grafo cuando la ruta lo requiere. Si cambia el terreno, la residencia de las zonas, los obstáculos o el radio, descarta el trabajo que ya no sirve. El control `wild-native-session-test --navigation` cubre seis biomas y las cuatro invalidaciones.
 
 Medianas de tres pasadas por plataforma en la misma máquina, sin dibujo, en milisegundos. Desde los 300 s del día hasta dos segundos después de la entrada, órdenes de avance de 250 ms de simulación. El total suma el tiempo de ejecución de los avances en esa ventana. WebAssembly se midió en Node.

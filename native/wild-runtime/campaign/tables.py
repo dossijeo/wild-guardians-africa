@@ -299,6 +299,7 @@ def compile_data(balance, gates, content, translations):
         shield_radius=number(tuning["shield"]["radius"] if shield["radius_m"] is None else shield["radius_m"]),
         shield_cooldown=cooldown, terms=", ".join(str(n) for n in
             (number(wages["young_wage"], integer=True), number(wages["older_wage"], integer=True), metres)),
+        run_threshold=number(wages["run_start_pending_tasks_per_worker_over"], zero=True),
         worker_radius=number(tuning["worker"]["radius"]),
         exit_seconds=number(tuning["worker"]["recovery_exit_seconds"]),
         workers=workers(load(manifests / "worker-actions.json"), load(manifests / "worker-recovery.json"), wages),

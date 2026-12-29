@@ -22,20 +22,33 @@
 #include <chrono>
 
 extern "C" float spatial_surface_anywhere(float,float);
-extern "C" int spatial_prepare_nav_chunk(int,float,int);
+extern "C" int spatial_pending_nav_chunks(int,float,int);
+extern "C" int spatial_prepare_nav_chunk(int,float,int,int);
 
 namespace wild::campaign {
 namespace {
 // Only an already scheduled group can request work. Do not select any
 // occupants, change the random stream, or delay an encounter for readiness.
-void prepareApproaches(const Json &game) {
+void prepareApproaches(const Json &game,simtime::Tick elapsed) {
     const auto &plan=game.at("nightPlan");
     if (!plan.is_object() || plan.at("done")==true || !plan.contains("group")) return;
     const auto &group=plan.at("group");
+    const raids::recipe::Animal *first=nullptr;
+    int pending=0;
     for (const auto &kind:raids::recipe::animals) {
         if (std::find(group.begin(),group.end(),kind.id)==group.end()) continue;
-        if (spatial_prepare_nav_chunk(kind.context,float(kind.body),0)) break;
+        const int n=spatial_pending_nav_chunks(kind.context,float(kind.body),0);
+        if (!n) continue;
+        pending+=n;
+        if (!first) first=&kind;
     }
+    if (!first) return;
+    // Use observed advance size only to spread optional work. Neither
+    // the alarm nor movement is allowed to wait for preparation.
+    const auto left=simtime::ticks(plan.at("at"))-simtime::ticks(game.at("time"));
+    const auto steps=left/elapsed;
+    const int slices=int(std::clamp<simtime::Tick>(steps/pending,1,4));
+    spatial_prepare_nav_chunk(first->context,float(first->body),0,slices);
 }
 
 workforce::Crew readCrew(const Json &input) {
@@ -325,7 +338,7 @@ struct NativeSession::State {
                 if (input.contains("microView")) director.observe(game,input.at("microView"));
                 consumed=advance(requested);
                 director.advance(game,consumed);
-                if (consumed && !inRaid && !workforce::present(game,"raid")) prepareApproaches(game);
+                if (consumed && !inRaid && !workforce::present(game,"raid")) prepareApproaches(game,consumed);
             }
             if (input.contains("requestId")) {
                 auto &ack=extra["advanceAck"];

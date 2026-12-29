@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -9,7 +10,8 @@ extern "C" {
 int spatial_generate_biome(uint32_t,int,int,int);
 int spatial_add_chunk(int,int);
 int spatial_build_nav_profile(int,float,int);
-int spatial_prepare_nav_chunk(int,float,int);
+int spatial_prepare_nav_chunk(int,float,int,int);
+int spatial_pending_nav_chunks(int,float,int);
 int spatial_add_oriented_barrier(float,float,float,float,float,int);
 float spatial_set_settlement(float,float,float,float);
 int lazy_selected_context();
@@ -27,12 +29,13 @@ namespace wild::campaign::test {
 inline void navigationDraft() {
 #ifndef WILD_PROFILE_TWO_PASS
     enum Change { none, barrier, terrain, resident, radius };
-    auto build=[](int biome,int steps,Change change) {
+    auto build=[](int biome,int steps,Change change,int parts=1) {
         if (spatial_generate_biome(813,biome,0,0)<0 || spatial_add_chunk(1,0)<0 ||
             spatial_build_nav_profile(1,.28f,1)!=32) throw std::runtime_error("Navigation draft setup");
         const auto revision=lazy_route_revision();
         for (int i=0;i<steps;++i) {
-            if (spatial_prepare_nav_chunk(0,1.1f,0)!=(i<2) ||
+            if (spatial_pending_nav_chunks(0,1.1f,0)!=std::max(0,2-i/parts) ||
+                spatial_prepare_nav_chunk(0,1.1f,0,parts)!=(i<2*parts) ||
                 lazy_selected_context()!=1 || lazy_route_revision()!=revision || lazy_loaded_sectors()!=32)
                 throw std::runtime_error("Draft changed live navigation");
         }
@@ -54,9 +57,10 @@ inline void navigationDraft() {
     };
     for (int biome=0;biome<6;++biome) {
         const auto cold=build(biome,0,none);
-        for (int n:{1,3}) if (build(biome,n,none)!=cold) throw std::runtime_error("Different prepared graph");
+        for (int parts:{1,3,4}) for (int n:{1,parts+1,2*parts+1})
+            if (build(biome,n,none,parts)!=cold) throw std::runtime_error("Different prepared graph");
     }
-    for (Change c:{barrier,terrain,resident,radius}) if (build(0,2,c)!=build(0,0,c))
+    for (Change c:{barrier,terrain,resident,radius}) if (build(0,2,c)!=build(0,0,c) || build(0,5,c,3)!=build(0,0,c))
         throw std::runtime_error("Stale navigation draft");
     std::cout<<"Navigation: six biomes, partial and full drafts, four invalidations"<<std::endl;
 #endif

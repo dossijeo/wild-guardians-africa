@@ -666,6 +666,73 @@ static void exportGate(const std::filesystem::path &dir) {
     throw std::runtime_error("No night encounter after building");
 }
 
+static void urgentWork(const Json &scene) {
+    // Solo shift, same door and parcel. Two jobs is the threshold, not
+    // above it. A third job should hurry the worker, even after a save.
+    FarmReplay run;
+    enum Case { threshold, overload, recovering, exhausted, shortRun };
+    for (Case mode:{threshold,overload,recovering,exhausted,shortRun}) {
+        const int count=mode==threshold?2:3;
+        run.start(scene);
+        auto hire=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
+        if (hire.at("hiring")==true) throw std::runtime_error("Urgency hire");
+        for (int i=1;i<count;++i)
+            if (run.send({{"action","plant"},{"crop",0},{"x",i==1?85.:80.},{"z",6.}}).at("note")!="")
+                throw std::runtime_error("Urgency planting");
+        auto slot=run.save();
+        if (slot.at("tasks").size()!=size_t(count)) throw std::runtime_error("Urgency tasks");
+        if (mode>overload) {
+            auto &w=slot.at("workers").front();
+            if (mode==recovering) w["recovering"]=true;
+            if (mode==exhausted) w["runRemaining"]=0.;
+            if (mode==shortRun) w["runRemaining"]=.6;
+            run.start(slot);
+        }
+        const auto start=slot.at("workers").front();
+        const double budget=start.at("runRemaining");
+        const bool rush=mode==overload;
+        for (int i=0;i<2;++i) {
+            run.send({{"action","advance"},{"seconds",1.}});
+            slot=run.save();
+            const auto &w=slot.at("workers").front();
+            const double spent=budget-w.at("runRemaining").get<double>();
+            const double distance=std::hypot(w.at("x").get<double>()-start.at("x").get<double>(),
+                                             w.at("z").get<double>()-start.at("z").get<double>());
+            if (w.at("running")!=rush || distance<=0 || (rush?(spent<=0 || distance>spent+1e-4):std::abs(spent-(mode==shortRun?.6:0.))>1.e-6))
+                throw std::runtime_error("Wrong shift speed or budget");
+            if (i==0) run.start(slot);
+        }
+    }
+    // A worker attached to a different center must not dilute a busy shift.
+    auto funded=scene;
+    wild::campaign::workforce::post(funded.at("ledger"),"test-profit",2000);
+    run.start(funded);
+    run.send({{"action","hire"},{"crew",{0,0,1,0}}});
+    for (double x:{85.,80.}) {
+        if (run.send({{"action","plant"},{"crop",0},{"x",x},{"z",6.}}).at("note")!="")
+            throw std::runtime_error("Urgency second farm planting");
+    }
+    if (run.send({{"action","center"},{"x",83.},{"z",12.}}).at("note")!="")
+        throw std::runtime_error("Urgency second farm");
+    const auto far=run.save().at("structures").back().at("id");
+    if (run.send({{"action","extra"},{"targetId",far},{"crew",{0,0,1,0}}}).at("note")!="")
+        throw std::runtime_error("Urgency extra");
+    auto hired=run.save();
+    const auto &workers=hired.at("workers");
+    if (workers.size()!=2 || workers.front().at("centerId")==far || workers.back().at("centerId")!=far)
+        throw std::runtime_error("Urgency owners");
+    for (const auto &t:hired.at("tasks")) if (t.at("centerId")==far)
+        throw std::runtime_error("Urgency plot reallocated");
+    run.start(hired);
+    run.send({{"action","advance"},{"seconds",2.}});
+    const auto check=run.save();
+    const auto &crew=check.at("workers");
+    if (crew.front().at("runRemaining")>=workers.front().at("runRemaining") ||
+        crew.back().at("runRemaining")!=workers.back().at("runRemaining"))
+        throw std::runtime_error("Urgency leaked between farms");
+    std::cout<<"Workload: two tasks walk, three run across reopen\n";
+}
+
 static void shiftBoundary(Json game) {
     game["pauses"]=Json::array();
     game["initialPreparation"]=false;
@@ -1499,6 +1566,11 @@ int main(int argc,char **argv) try {
         test::alternateCenter<FarmReplay>(Json::parse(input).at(0).at("snapshot"));
         return 0;
     }
+    if (argc==3 && std::string(argv[2])=="--urgency") {
+        std::ifstream input(argv[1]);
+        urgentWork(Json::parse(input).at(0).at("snapshot"));
+        return 0;
+    }
     if (argc==3 && std::string(argv[2])=="--crop") {
         std::ifstream input(argv[1]);
         const auto farm=Json::parse(input).at(0).at("snapshot");
@@ -1680,6 +1752,7 @@ int main(int argc,char **argv) try {
         test::wallEncounter<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
         test::wallControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"),out);
         test::blessingControl<FarmReplay>(cases.front().at("snapshot"),cases.front().at("command"));
+        urgentWork(cases.front().at("snapshot"));
         shiftBoundary(cases.front().at("snapshot"));
         test::shieldControl<FarmReplay>(cases.front().at("snapshot"));
         guardianAttacks(cases.front().at("snapshot"));

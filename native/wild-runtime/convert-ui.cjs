@@ -176,6 +176,12 @@ async function main() {
     }
     items.push({ name:'micro'+cell, w:64, h:64, data, advance:0, bearingX:0, bearingY:0 });
   }
+  await raw("seed-light", svg(48, 48, `<defs><radialGradient id="spark">
+    <stop offset="0" stop-color="#fffad0" stop-opacity=".96"/>
+    <stop offset=".28" stop-color="#ffed96" stop-opacity=".82"/>
+    <stop offset=".62" stop-color="#ffcd53" stop-opacity=".20"/>
+    <stop offset="1" stop-color="#ffb632" stop-opacity="0"/>
+  </radialGradient></defs><circle cx="24" cy="24" r="23" fill="url(#spark)"/>`));
   await raw("white", svg(8, 8, '<rect width="8" height="8" fill="#fff"/>'));
   const logo = await sharp(src.logo).resize({ width: 600, height: 240, fit: "inside", withoutEnlargement: true }).png().toBuffer();
   await raw("logo", logo);

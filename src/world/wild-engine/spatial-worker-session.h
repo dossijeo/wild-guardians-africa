@@ -37,11 +37,13 @@ bool divertWorkerReturn(std::uint64_t actor,double lateral);
 
 bool proposeDelivery(std::uint64_t actor,double x,double z);
 
+enum class WorkerPace { walk, urgent, flight };
+
 // Bind a planned worker to its physical body using the selected biome's
 // clearance policy. A declined plan is still owned by the caller.
 Reservation reserveWorkerRoute(std::uint64_t actor,std::uint64_t body,double radius,
                                bool recovering,bool carrying,double remaining,WorkerRoute &result,std::uint64_t &blockingBody,
-                               bool flight=false,const std::vector<WorkerGate>& gates={},bool allowDetour=true);
+                               WorkerPace pace,const std::vector<WorkerGate>& gates,bool allowDetour=true);
 
 // Apply changed worker, destination and job facts at one simulation boundary.
 // The native planner keeps the same ordered batch and atomic claim as WASM.

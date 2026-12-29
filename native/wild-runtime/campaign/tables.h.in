@@ -62,6 +62,7 @@ inline constexpr double spellSeconds[] = {$durations};
 inline constexpr double shieldRadius=$shield_radius, shieldCooldown=$shield_cooldown;
 inline constexpr double gestureEnd = $gesture_end;
 inline constexpr Terms terms{$terms};
+inline constexpr double runThreshold = $run_threshold;
 inline constexpr double workerRadius = $worker_radius;
 inline constexpr double exitSeconds = $exit_seconds;
 inline constexpr WorkerClips workers[] = {
