@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -38,6 +39,13 @@ struct LiveHud {
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
     std::array<int, 8> seedPrices{};
+    std::string settlementCulture;
+    std::int64_t settlementCost = 0;
+    struct Proposal {
+        bool received=false, valid=false, affordable=false, needsCenter=false;
+        float x=0, z=0;
+        std::vector<WorldEffect> markers;
+    } proposal;
     float cooldown = 0;
     bool canWall = false, canCenter = false, canBless = false, canRepair = false;
     std::string message;
@@ -141,7 +149,12 @@ class WorldControls {
     std::string targetId;
     // A reinforcement destination belongs to the hiring sheet, independently
     // of the most recent spell, crop or repair selection.
-    std::string extraCenterId;
+    std::string extraCenterId, settlementCulture;
+    std::int64_t settlementCost=0;
+    bool showingProposal() const {
+        return page==11 && live.proposal.received && live.proposal.x==pointX && live.proposal.z==pointZ &&
+               live.settlementCost==settlementCost && live.settlementCulture==settlementCulture;
+    }
     int material = 0;
     float startX = 0, startZ = 0;
     float pointX = 0, pointZ = 0;
@@ -159,12 +172,17 @@ class WorldControls {
     }
     // Both presenters use the current camera and the same eligible targets for aiming and picking.
     template <class Height> void appendPreview(std::vector<WorldEffect> &out, Height heightAt) const {
+        if (showingProposal()) {
+            const auto &markers=live.proposal.markers;
+            out.insert(out.end(),markers.begin(),markers.end());
+            return;
+        }
         if (!tool || modal())
             return;
         const float u = pointerAim ? cursorX : width * .5f, v = pointerAim ? cursorY : height * .5f;
         if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
             return;
-        if (tool >= 5) {
+        if (tool >= 5 && tool <= 12) {
             const auto &list = tool == 12 ? live.staffCenters
                              : tool == 11 ? live.harvest
                              : tool == 10 ? live.removals
@@ -269,7 +287,7 @@ class WorldControls {
     template<class Ground> void sessionInput(const Campaign &view, int id, float x, float y, Ground ground) {
         action.clear();
         back = info = false;
-        if (!id) id = page == 4 ? 82 : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
+        if (!id) id = page == 4 ? 82 : page == 11 ? 134 : page == 10 ? 132 : page == 9 ? 130 : page ? 81 : tool ? 19 : 10;
         if (id == 6) {
             if (tool && !modal()) performPick(x, y, [&] { return ground(pointX, pointZ); });
             return;
@@ -651,6 +669,10 @@ class WorldControls {
         return live.canRepair && std::any_of(live.repairs.begin(), live.repairs.end(),
             [](const LiveTarget &t) { return t.eligible && !t.id.empty(); });
     }
+    bool canSettle() const { return live.settlementCost>0 && !live.settlementCulture.empty(); }
+    bool canFound() const {
+        return !live.busy && showingProposal() && live.proposal.valid && live.proposal.affordable;
+    }
     bool removalAvailable() const { return live.canWall && !live.removals.empty(); }
     const LiveTarget *removalQuote() const {
         if (live.canWall)
@@ -662,8 +684,8 @@ class WorldControls {
     Sheet cards(bool staff = false) const {
         float W = float(width), H = float(height);
         bool narrow = W < 600, shortScreen = H < 450, tiny = narrow && H < 400;
-        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? (2 + int(repairAvailable()) + int(removalAvailable())) : page == 7 ? 4 : 5;
-        int cols = std::min(count, narrow ? 2 : page == 8 ? (W >= 720 ? 5 : 3) : 4);
+        int count = staff ? 4 : page == 2 ? 8 : page == 6 ? (2 + int(repairAvailable()) + int(removalAvailable()) + int(canSettle())) : page == 7 ? 4 : 5;
+        int cols = std::min(count, narrow ? 2 : count == 5 ? (W >= 720 ? 5 : 3) : 4);
         int rows = (count + cols - 1) / cols;
         float w = std::min(W - 16, cols * 175.f + 74), pad = narrow ? 28.f : shortScreen ? 29.f : 40.f;
         float top = tiny          ? 40.f
@@ -790,6 +812,10 @@ class WorldControls {
         if (showFocus && liveFocus == item.id)
             ui.sprite("focus", r.x, r.y, r.w, r.h);
     }
+    Rect settlementRect() const {
+        const float w=std::min(width-16.f,440.f),h=std::min(height-16.f,168.f);
+        return {(width-w)/2,height-h-8.f,w,h};
+    }
     std::vector<HudItem> liveItems() const {
         std::vector<HudItem> v;
         if (!live.active && !live.hiring) {
@@ -851,13 +877,23 @@ class WorldControls {
             });
             for (int i = 0; i < grid.count; i++) {
                 int id = page == 2 ? 40 + order[i] : (page == 6 ? 100 : page == 7 ? 110 : 120) + i;
-                if (id == 102 && !repairAvailable()) id = 103;
+                if (page == 6) {
+                    if (id >= 102 && !repairAvailable()) ++id;
+                    if (id >= 103 && !removalAvailable()) ++id;
+                }
                 v.push_back({id, grid.tile(i)});
             }
             const float bottom = grid.y + grid.h - grid.bottom + (grid.top < 43 ? 4 : 9);
             const bool canHarvest = page == 2 && !live.harvest.empty();
             add(81, W / 2 - (canHarvest ? 134 : 65), bottom, 130, 44);
             if (canHarvest) add(48, W / 2 + 4, bottom, 130, 44);
+            return v;
+        }
+        if (page == 11) {
+            const auto panel=settlementRect();
+            const float bw=(panel.w-60)/2;
+            add(134,panel.x+24,panel.y+panel.h-65,bw,44);
+            add(135,panel.x+36+bw,panel.y+panel.h-65,bw,44);
             return v;
         }
         if (page == 9 || page == 10 || page == 4) {
@@ -946,7 +982,7 @@ class WorldControls {
     }
     void choosePanel(int id) {
         hoverCard = -1;
-        if (live.busy && id != 19 && id != 81 && id != 82 && id != 132 && id != 160 && id != 161)
+        if (live.busy && id != 19 && id != 81 && id != 82 && id != 132 && id != 134 && id != 160 && id != 161)
             return;
         if (live.outcome) {
             if (id == 170 && live.outcome > 0) action = "continuePostgame";
@@ -983,7 +1019,7 @@ class WorldControls {
             return;
         }
         if (id == 13) {
-            if (live.center) {
+            if (live.center || canSettle()) {
                 cancelPointer();
                 page = 6;
                 return;
@@ -1073,6 +1109,21 @@ class WorldControls {
                 showFocus = false;
             } else if (live.canBless)
                 feedback = english ? "You need a live crop or a wall" : "Necesitas una planta viva o un muro";
+            return;
+        }
+        if (page==11 && (id==134 || id==135)) {
+            if (id==135 && !canFound()) return;
+            if (id==135) action="foundVillage";
+            live.proposal={};
+            page=0;
+            showFocus=false;
+            return;
+        }
+        if (id==104 && page==6 && canSettle()) {
+            tool=13;
+            page=0;
+            pointerAim=showFocus=false;
+            feedback.clear();
             return;
         }
         if (id == 133 && page == 10) {
@@ -1226,6 +1277,19 @@ class WorldControls {
         return performPick(x, y, [&] { return pickGround(x, y); });
     }
     template<class Ground> bool performPick(float x, float y, Ground ground) {
+        if (tool == 13) {
+            if (!canSettle() || !ground()) return false;
+            settlementCulture=live.settlementCulture;
+            settlementCost=live.settlementCost;
+            live.proposal={};
+            action="previewVillage";
+            page=11;
+            tool=0;
+            pointerAim=false;
+            liveFocus=134;
+            showFocus=true;
+            return true;
+        }
         if (tool == 12) {
             if (!live.extra) return false;
             const auto *selected=targetAt(x,y,live.staffCenters);
@@ -1333,6 +1397,7 @@ class WorldControls {
                 pointerAim = false;
                 if (k == SDLK_ESCAPE) {
                     if (live.outcome) { choose(171); return true; }
+                    if (page == 11) { choose(134); return true; }
                     if (page == 10) { choose(132); return true; }
                     if (page == 4) {
                         page = 0;
@@ -1524,6 +1589,25 @@ class WorldControls {
                        item.id == 170, !live.busy);
             return;
         }
+        if (page==11) {
+            const auto r=settlementRect();
+            paper(ui,r.x,r.y,r.w,r.h,42,english?"Found a village?":"¿Fundar un poblado?");
+            const auto &p=live.proposal;
+            std::string detail;
+            if (!showingProposal())
+                detail=live.busy ? (english?"Checking site...":"Comprobando terreno...")
+                                 : (english?"Choose another site":"Elige otro lugar");
+            else if (!p.valid) detail=english?"This site is unavailable":"Este terreno no está disponible";
+            else if (!p.affordable) detail=english?"Not enough coins":"No hay monedas suficientes";
+            else if (p.needsCenter) detail=english?"Needs its own work center":"Necesitará su propio centro";
+            else detail=english?"Connected to a work center":"Conectado a un centro";
+            text(std::to_string(settlementCost)+(english?" coins":" monedas"),W/2,r.y+56,18,r.w-48,0x431d0eff);
+            text(detail,W/2,r.y+81,16,r.w-48,canFound()?0x431d0eff:0x82310aff);
+            for (const auto &i:items)
+                if (i.id==134) button(i,english?"Cancel":"Cancelar",true);
+                else if (i.id==135) button(i,english?"Found":"Fundar",false,canFound());
+            return;
+        }
         if (page == 10) {
             ui.sprite("white", 0, 0, W, H, 0x100b09b8);
             float pw = std::min(W - 16, 430.f), ph = std::min(H - 16, 210.f);
@@ -1620,6 +1704,10 @@ class WorldControls {
                     label = english ? "Remove" : "Retirar";
                     detail = english ? "Choose wall section" : "Elige un tramo de muro";
                     enabled = removalAvailable();
+                } else if (id == 104) {
+                    icon = "hud-center";
+                    label = english ? "Village" : "Poblado";
+                    detail = std::to_string(live.settlementCost)+(english?" coins":" monedas");
                 } else if (id >= 110 && id < 114) {
                     int n = id - 110;
                     icon = "spell" + std::to_string(n);
@@ -1846,6 +1934,7 @@ class WorldControls {
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 13 ? (english ? "Choose a site for the village" : "Elige dónde fundar el poblado")
                       : tool == 12 ? (english ? "Choose a work center for extra staff" : "Elige el centro que necesita refuerzos")
                       : tool == 11 ? (english ? "Pick a ripe crop to harvest first" : "Elige qué cultivo maduro cosechar primero")
                       : tool == 10 ? (english ? "Choose a wall section to remove" : "Elige el tramo que quieres retirar")

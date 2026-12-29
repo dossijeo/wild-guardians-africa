@@ -479,6 +479,87 @@ module.exports = async function verifyNative(page, dir) {
       // must not claim a box that nobody can reach across the canyon.
       const island = cases.find(s=>s.alarm);
       if (!island?.stranded || island.income!==14) throw Error('Missing isolated delivery fixture');
+      // Pick the isolated bank through the shared HUD. The preview must not
+      // spend money, and a purchase must survive a new campaign channel.
+      await page.evaluate(async ({snapshot,x,z})=>{
+        const hud=window.presentation.hud;
+        const test=window.foundCheck={};
+        const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+          back(){throw Error('Closed settlement scene');},onError:e=>{test.failure=e;}});
+        const start=await session.ready, player=session.playback;
+        test.money=start.money;
+        test.count=JSON.parse(snapshot).villages.length;
+        test.draw=async()=>{
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(test.failure) throw test.failure;
+        };
+        if(!player.control(11) || start.defense.settlement?.cost!==50000) throw Error('Missing settlement tool');
+        await hud.settlePlacement();
+        await hud.settleActors();
+        if(!hud.camera(5,x,z)) throw Error('Cannot focus the new village');
+        await test.draw();
+        test.preview=async()=>{
+          for(const id of [13,104]){
+            if(hud.panelInput(id)) throw Error('Submitted before choosing a site');
+            await test.draw();
+          }
+          const query=hud.panelInput(6,640,360);
+          if(query?.action!=='previewVillage') throw Error('Missing preview request '+JSON.stringify(query));
+          const reply=await player.issue(query);
+          const offer=reply.defense.settlement, quote=offer?.quote;
+          if(reply.note || reply.money!==test.money || offer?.cost!==50000 || !quote?.valid ||
+             !quote.affordable || !quote.needsCenter || quote.buildings?.length!==10 ||
+             quote.x!==query.x || quote.z!==query.z)
+            throw Error('Unexpected quote '+JSON.stringify({query,offer}));
+          await test.draw();
+          if(!hud.panelOpen() || hud.panelKey(3)!==134) throw Error('Must default to cancel');
+          return quote;
+        };
+        await test.preview();
+      },{snapshot:JSON.stringify(island.snapshot),x:island.x,z:island.z});
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-village.png')});
+      const founded=await page.evaluate(async()=>{
+        const {session,money,count,draw,preview}=window.foundCheck;
+        const hud=window.presentation.hud, player=session.playback;
+        let saved,site;
+        try {
+          if(hud.panelInput(134)) throw Error('Cancel submitted an order');
+          await draw();
+          if(hud.panelOpen()) throw Error('Village panel stayed open');
+          const before=await player.issue({action:'save'});
+          if(before.money!==money || JSON.parse(before.save).villages.length!==count)
+            throw Error('Cancellation changed settlement');
+          const quote=await preview();
+          const order=hud.panelInput(135);
+          if(order?.action!=='foundVillage' || order.x!==quote.x || order.z!==quote.z)
+            throw Error('Wrong village order '+JSON.stringify(order));
+          const sale=await player.issue(order);
+          if(sale.note || !sale.expansion?.valid || sale.money!==money-50000) throw Error('Wrong village charge');
+          await hud.settlePlacement();
+          await draw();
+          if(hud.panelInput(135)) throw Error('Stale village confirmation');
+          hud.panelInput(10);
+          await draw();
+          const save=hud.panelInput(18);
+          if(save?.action!=='save') throw Error('Missing village save order');
+          saved=(await player.issue(save)).save;
+          const villages=JSON.parse(saved).villages;
+          site=villages.at(-1);
+          if(villages.length!==count+1 || Math.hypot(site.x-quote.site[0],site.z-quote.site[1])>1e-6)
+            throw Error('Saved settlement diverged from quote');
+        } finally {session.close();await window.presentation.finish();}
+        const {campaignChannel}=await import('./campaign-channel.mjs');
+        const next=campaignChannel();
+        try {
+          const {state,ground}=await next.send({action:'start',snapshot:saved});
+          if(state.money!==money-50000 || ground.villages.length!==count+1) throw Error('Village reload failed');
+          return {villages:ground.villages.length,paid:money-state.money,x:site.x,z:site.z};
+        } finally {await next.send({action:'close'});}
+      });
+      console.log('Reopened HUD village',JSON.stringify(founded));
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
       const recovery = await page.evaluate(async ({alarm,stranded,income})=>{
         const {campaignChannel}=await import('./campaign-channel.mjs');
         const box=alarm.crates[0], receipt='deliver:'+box.id;
@@ -766,8 +847,17 @@ module.exports = async function verifyNative(page, dir) {
           if(centers.length<2 || !point || !hud.camera(5,point[1],point[2]) || !hud.camera(3,10))
             throw Error('No remote center to pick');
           await draw();
-          for (const id of [15,6,70]) {
-            if (hud.panelInput(id,640,330)) throw Error('Premature order from reinforcement sheet');
+          let focus;
+          for(let i=0;i<24 && focus!==15;++i){
+            hud.panelKey(1);
+            focus=hud.panelKey(3);
+          }
+          if(focus!==15 || hud.panelInput(focus)) throw Error('Cannot focus reinforcement tool');
+          await draw();
+          const pick=hud.panelKey(3);
+          if(pick!==6) throw Error('Enter did not switch from the tool to the map');
+          for (const id of [pick,70]) {
+            if (hud.panelInput(id,640,360)) throw Error('Premature order from reinforcement sheet');
             await draw();
           }
           const order = hud.panelInput(80);

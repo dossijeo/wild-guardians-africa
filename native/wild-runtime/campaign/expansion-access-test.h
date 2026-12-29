@@ -511,8 +511,19 @@ void expansionTerrain(nlohmann::json *samples=nullptr) {
         run.start(state);
         const auto before=run.save();
         auto request=[&](bool confirm,double px,double pz) -> Json {
-            return run.send(Json{{"action",confirm?"foundVillage":"previewVillage"},{"culture",initial.at("culture")},
-                {"x",px},{"z",pz}}).at("expansion");
+            const auto response=run.send(Json{{"action",confirm?"foundVillage":"previewVillage"},
+                {"culture",initial.at("culture")},{"x",px},{"z",pz}});
+            const auto &answer=response.at("expansion");
+            if (!confirm && answer.at("valid")==true) {
+                const auto &offer=response.at("defense").at("settlement");
+                const auto &quote=offer.at("quote");
+                check(offer.at("culture")==initial.at("culture") && offer.at("cost")==answer.at("cost") &&
+                      quote.at("x")==px && quote.at("z")==pz && quote.at("affordable")==answer.at("affordable") &&
+                      quote.at("buildings").size()==answer.at("site").at("buildings").size() &&
+                      quote.at("site")[0]==answer.at("site").at("x") && quote.at("site")[1]==answer.at("site").at("z"),
+                      "preview does not match settlement");
+            }
+            return answer;
         };
         auto unchanged=[&](const Json &a,const Json &b) {
             for (auto key:{"villages","ledger","structures","workers","suppressed","nextId","elapsed","time"})

@@ -77,6 +77,11 @@ class SessionCommandAdapter {
                 payload["targetId"] = c.extraCenterId;
             return checkedPayload(std::move(payload));
         }
+        if (action == "previewVillage" || action == "foundVillage") {
+            if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ) || !validName(c.settlementCulture,false))
+                return {Error::invalidData, {}};
+            return checkedPayload({{"action",action},{"culture",c.settlementCulture},{"x",c.pointX},{"z",c.pointZ}});
+        }
         if (action == "center" || action == "shield") {
             if (!std::isfinite(c.pointX) || !std::isfinite(c.pointZ))
                 return {Error::invalidData, {}};

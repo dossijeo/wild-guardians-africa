@@ -224,6 +224,8 @@ class LiveWorld {
                 message(h, "Objetivo ya no disponible", "Target no longer available");
             else if (sent == "shield")
                 message(h, "Elige un área despejada para el escudo", "Choose a clear area for the shield");
+            else if (sent == "previewVillage" || sent == "foundVillage")
+                message(h, "No se puede fundar un poblado en este lugar", "Cannot found a village here");
             else if (sent == "harvest")
                 message(h, "Esa cosecha ya no está disponible", "Harvest no longer available");
             else if (sent == "removeWall")
@@ -252,6 +254,8 @@ class LiveWorld {
             message(h, "Muralla construida", "Wall built");
         else if (sent == "bless")
             message(h, "Bendición aplicada", "Blessing applied");
+        else if (sent == "foundVillage")
+            message(h, "Poblado fundado", "Village founded");
         else if (sent == "harvest")
             message(h, "Cosecha solicitada", "Harvest requested");
         else if (sent == "removeWall")

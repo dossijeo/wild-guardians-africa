@@ -14,6 +14,7 @@
 #include "encounter.h"
 #include "tutorial.h"
 #include "placement.h"
+#include "expansion.h"
 #include "../campaign-physics/frame-writer.h"
 #include "identity.h"
 #include "../world-terrain-state.h"
@@ -381,6 +382,26 @@ struct NativeSession::State {
         auto &defense=reply.at("defense");
         static_assert(std::size(workforce::model::crops)==8);
         for (const auto &crop:workforce::model::crops) defense["seedPrices"].push_back(crop.cost);
+        if (game.value("postgame",false) && Permissions(game).buildCenter()) {
+            if (const auto price=villagePrice(game.at("villages").size()+1)) {
+                auto &offer=defense["settlement"];
+                offer={{"culture",game.at("culture")},{"cost",*price}};
+                // Only return a footprint for a deliberate query. The full
+                // expansion projection remains available to other consumers.
+                if (action=="previewVillage") {
+                    const auto &plan=extra.at("expansion");
+                    auto &quote=offer["quote"];
+                    quote={{"x",input.at("x")},{"z",input.at("z")},{"valid",plan.at("valid")},
+                           {"affordable",plan.value("affordable",false)},{"needsCenter",plan.value("needsCenter",false)}};
+                    if (plan.at("valid")==true) {
+                        const auto &site=plan.at("site");
+                        quote["site"]=Json::array({site.at("x"),site.at("z")});
+                        for (const auto &unit:site.at("buildings"))
+                            quote["buildings"].push_back(Json::array({unit.at("x"),unit.at("z"),unit.at("radius")}));
+                    }
+                }
+            }
+        }
         if (reply.at("extra")==true) {
             defense["extraReserve"]=dawn::startupCost(game);
             for (const auto &s:game.at("structures"))

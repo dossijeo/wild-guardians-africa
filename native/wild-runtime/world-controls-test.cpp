@@ -1107,6 +1107,55 @@ int main() {
     c.action.clear();
     press(81);
     check(c.extraCenterId.empty(),"cancel clears destination");
+    defense["settlement"]={{"culture","mapungubwe"},{"cost",50000}};
+    loadDefense();
+    auto requestSite=[&] {
+        press(13);
+        checkRemovalPanel("settlement alongside ordinary construction");
+        press(104);
+        check(c.targeting(),"aim settlement");
+        c.sessionInput(g,6,640,360,[](float &x,float &z){x=84;z=11;return true;});
+        check(c.action=="previewVillage" && c.testLiveFocus()==134 && c.bloqueaReloj() &&
+              c.pointX==84 && c.pointZ==11 && c.settlementCulture=="mapungubwe","request before founding");
+        c.action.clear();
+    };
+    requestSite();
+    press(135);
+    check(c.action.empty() && c.bloqueaReloj(),"never buy before quote");
+    auto &proposal=defense["settlement"]["quote"];
+    proposal={{"x",84},{"z",11},{"site",{84,11}},{"valid",true},{"affordable",true},
+              {"needsCenter",true},{"buildings",{{85,12,1.5},{83,10,1.1}}}};
+    loadDefense();
+    auto siteEffects=[&] {
+        std::vector<WorldEffect> result;
+        c.appendPreview(result,[&](float x,float z){return f.heightAt(x,z);});
+        return result;
+    };
+    check(siteEffects().size()==2,"draw confirmed layout");
+    checkRemovalPanel("found village confirmation");
+    touchPress(134);
+    check(c.action.empty() && !c.bloqueaReloj() && siteEffects().empty(),"cancel village");
+    requestSite();
+    proposal["x"]=80;
+    loadDefense();
+    press(135);
+    check(c.action.empty() && c.bloqueaReloj(),"stale site quote rejected");
+    proposal["x"]=84;
+    proposal["affordable"]=false;
+    loadDefense();
+    press(135);
+    check(c.action.empty() && c.bloqueaReloj(),"reject unaffordable settlement");
+    key(c, SDLK_ESCAPE);
+    requestSite();
+    proposal["affordable"]=true;
+    loadDefense();
+    touchPress(135);
+    check(c.action=="foundVillage" && !c.bloqueaReloj() && c.pointX==84 && c.pointZ==11,
+          "confirm settlement at original requested location");
+    c.action.clear();
+    defense.erase("settlement");
+    loadDefense();
+    check(c.live.settlementCulture.empty() && !c.live.settlementCost,"no stale settlement after game reset");
     WorldFrame village = f;
     village.items.push_back({});
     g.biome = 0;

@@ -35,6 +35,35 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
         }
     };
     h.extraReserve=d.value("extraReserve",0);
+    if (d.contains("settlement")) {
+        const auto &offer=d.at("settlement");
+        const auto cost=offer.at("cost").template get<std::int64_t>();
+        const auto culture=offer.at("culture").template get<std::string>();
+        if (h.settlementCost!=cost || h.settlementCulture!=culture) h.proposal={};
+        h.settlementCost=cost;
+        h.settlementCulture=culture;
+        if (offer.contains("quote")) {
+            const auto &q=offer.at("quote");
+            auto &p=h.proposal;
+            p={};
+            p.x=q.at("x"); p.z=q.at("z");
+            p.received=true;
+            p.valid=q.at("valid");
+            p.affordable=q.at("affordable");
+            p.needsCenter=q.at("needsCenter");
+            if (p.valid) {
+                for (const auto &row:q.at("buildings")) {
+                    const float x=row.at(0), z=row.at(1), radius=row.at(2);
+                    const float y=height(x,z);
+                    if (std::isfinite(y)) p.markers.push_back({"aim",x,y,z,radius});
+                }
+            }
+        }
+    } else {
+        h.settlementCost=0;
+        h.settlementCulture.clear();
+        h.proposal={};
+    }
     h.staffCenters.clear();
     if (d.contains("staffCenters")) targets("staffCenters", h.staffCenters);
     targets("beasts", h.beasts);

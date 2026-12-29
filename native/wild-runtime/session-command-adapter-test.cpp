@@ -82,6 +82,14 @@ int main() {
     c.pointX = 1.25f;
     c.pointZ = -3.5f;
     CHECK(submit(A::controls(session, id++, c), (J{{"action", "center"}, {"x", 1.25}, {"z", -3.5}})));
+    for (auto action : {"previewVillage","foundVillage"}) {
+        c.action=action;
+        c.settlementCulture.clear();
+        CHECK(A::controls(session, id, c).error == A::Error::invalidData);
+        c.settlementCulture="mapungubwe";
+        CHECK(submit(A::controls(session, id++, c),
+                     (J{{"action",action},{"culture","mapungubwe"},{"x",1.25},{"z",-3.5}})));
+    }
     c.action = "extra";
     c.crew = {1, 0, 2, 1};
     CHECK(submit(A::controls(session, id++, c), (J{{"action", "extra"}, {"crew", J::array({1, 0, 2, 1})}})));

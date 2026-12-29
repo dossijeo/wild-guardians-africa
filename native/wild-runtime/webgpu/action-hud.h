@@ -51,7 +51,9 @@ class ActionHud {
     }
     bool targeting() const { return drawn && controls.targeting(); }
     bool aim(float x, float y) { return drawn && controls.sessionAim(x, y); }
-    const WorldControls *previewControls() const { return targeting() ? &controls : nullptr; }
+    const WorldControls *previewControls() const {
+        return drawn && (controls.targeting() || controls.showingProposal()) ? &controls : nullptr;
+    }
     bool modal() const { return drawn && controls.bloqueaReloj(); }
     int hit(float x, float y) const { return drawn ? controls.sessionHit(x, y) : 0; }
     void hold(int id) { controls.sessionHold(id); }
