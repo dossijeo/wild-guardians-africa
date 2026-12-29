@@ -323,6 +323,27 @@ inline void projectWorkerTransition(WorldActor &a,const std::vector<WorldActor>&
     if(travel>1.f)return;
     if (escapeOnly) {
         if (a.id.empty() || (resumeOnly && !p.step.pickupDash)) return;
+        // A porter can already be in mid-stride at the alarm. Retain the
+        // sampled carry rows without attaching the prop or replaying a lift.
+        if (p.clip=="carry" && p.load.carry && p.load.rise==1 && span<=.125f &&
+            (p.load.planted==0 || p.load.planted==1 || p.step.from==Step::box)) {
+            const float start=p.step.from==Step::box ? p.step.phase : 1.f;
+            if (a.clip=="run" && (span>0 || travel==0)) {
+                const float age=travel>0 ? span : 0.f;
+                a.step={Step::box,p.time,a.time+stepDuration(Step::box,Step::run)-.035f-age,
+                        age,p.load.planted,Step::box,start,p.step.target};
+                a.step.pickupDash=true;
+            } else if (a.clip=="idle" && travel==0) {
+                a.load.lastPhase=p.time;
+                a.load.planted=p.load.planted;
+                a.load.release=std::max(.000001f,span/.35f);
+                a.step.halt=Step::box;
+                a.step.haltAge=start;
+                a.step.haltTarget=p.step.target;
+                a.step.pickupDash=true;
+            }
+            return;
+        }
         // An alarm publishes returning before the route is reserved. A
         // blocked reservation can go straight to Idle on the next tick.
         const bool waiting = p.clip=="run" && p.step.pickupDash &&

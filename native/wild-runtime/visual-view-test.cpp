@@ -76,6 +76,21 @@ int main() {
             auto run=walk;run.clip="run";run.time=0;
             auto start=publish(walk,run,raid);
             check(start.step.otherFoot && start.time==0 && start.step.from==Step::none,"Wrong leading foot");
+            auto fast=raid;
+            fast.speed=5;
+            auto next=run;
+            next.time=.04f;
+            const auto accelerated=publish(start,next,fast);
+            check(accelerated.step.otherFoot && accelerated.time==next.time &&
+                  !accelerated.blink && !publish(walk,run,fast).step.otherFoot,
+                  "Fast forward changed the running foot");
+            check(publish(accelerated,run,raid).step.otherFoot,"Returning from fast forward lost support");
+            auto quiet=raid;
+            quiet.enabled=false;
+            check(publish(start,next,quiet).step.otherFoot && !publish(walk,run,quiet).step.otherFoot,
+                  "Switching reduced motion changed the running foot");
+            next.id="replacement";
+            check(!publish(accelerated,next,fast).step.otherFoot,"Fast forward inherited another stride");
             auto paused=raid;paused.paused=true;
             check(publish(start,run,paused).step.otherFoot && !publish(walk,run,paused).step.otherFoot,
                   "Pause changed foot selection");
@@ -151,8 +166,21 @@ int main() {
             // No root advance is required until the next publication.
             auto steady=lift;
             steady.load.rise=1;
-            check(!publish(steady,still,raid,tick).step.pickupDash,
-                  "Completed pickup restarted during alarm");
+            for (float planted : {0.f,1.f}) {
+                steady.load.planted=planted;
+                for (auto dest : {still,run}) {
+                    const auto alarm=publish(steady,dest,raid,tick);
+                    check(alarm.step.pickupDash && !alarm.load.carry && alarm.load.rise==1 &&
+                          alarm.step.phase==steady.time && alarm.step.planted==planted &&
+                          alarm.step.age==(dest.z==steady.z ? 0.f : .04f),"Lost loaded stride at alarm");
+                }
+                auto idle=still;idle.clip="idle";
+                const auto stop=publish(steady,idle,raid,tick);
+                check(stop.step.pickupDash && !stop.load.carry && stop.load.lastPhase==steady.time &&
+                      stop.load.release>0,"Dropped carry without reservation");
+                check(!publish(steady,still,paused,{0,0,true}).step.pickupDash &&
+                      !publish(steady,still,raid,{.2,0,true}).step.pickupDash,"Late alarm took carry");
+            }
             for (double gap : {0., .04}) {
                 auto ready=still;
                 ready.time=0;
@@ -226,7 +254,7 @@ int main() {
                 if(change==2)p.model="other";
                 if(change==3)p.motionId=5;
                 if(change==4)p.sampleId=2;
-                if(change==5)p.load.rise=1;
+                if(change==5)p.load.carry=false;
                 if(change==6)p.bones.resize(16);
                 check(publish(p,run,raid,tick).step.from==Step::none,"Unrelated escape owner");
             }

@@ -278,11 +278,16 @@ class BeastLinks {
         s.z = actor.z;
         const double dt = now - s.at;
         const float residual = s.corner;
-        if (clip == prev && !attack(clip) && previousStance == actor.stance &&
+        // A coalesced publication can omit the stationary walk key between
+        // a strike and the next route. Spend just one walking step of yaw.
+        const bool retarget = travelling && attack(prev) && clip == Clip::walk && distance2 > .000001f;
+        if ((retarget || (clip == prev && !attack(clip) && previousStance == actor.stance)) &&
             distance2 < 1.f && (s.corner || distance2 > .000001f) && dt > 0) {
             const float arc = std::remainder(s.last.heading + s.corner - key.heading, 6.2831853f);
             const float limit = float(dt * (clip == Clip::run ? 15. : 11.));
-            s.corner = std::clamp(arc - std::clamp(arc, -limit, limit), -2.2f, 2.2f);
+            // Preserve a near half-turn until it decays below the normal cap.
+            const float cap = retarget ? 3.141593f : std::max(2.2f, std::abs(s.corner));
+            s.corner = std::clamp(arc - std::clamp(arc, -limit, limit), -cap, cap);
         } else if (dt != 0 || clip != prev || previousStance != actor.stance ||
                    distance2 != 0 || key.heading != s.last.heading) {
             s.corner = 0;

@@ -136,33 +136,39 @@ class VillageScene {
     }
     static void workers(const Json &j, double elapsed, Options h, Interval window,
                         const std::vector<WorldActor> &before, std::vector<WorldActor> &after) {
-        if (h.speed >= 5) return;
+        // A speed or accessibility change must not swap the legs of a
+        // runner already on screen. Never start an alternate stride here.
+        const bool adjacent = !h.hiring && window.previousShown && window.gap >= 0 && window.gap <= .25;
+        const bool keepStride = adjacent && h.raid;
+        if (h.speed >= 5 && (!keepStride || std::none_of(before.begin(), before.end(),
+                [](const auto &row) { return row.step.otherFoot; }))) return;
         const bool active = h.enabled && !h.hiring;
-        const bool continuous = active && window.previousShown && window.gap >= 0 && window.gap <= .25;
+        const bool continuous = h.speed < 5 && h.enabled && adjacent;
         const bool bridge = continuous && !h.raid;
-        // A dropped crate owns no pose from this point. Let only the
-        // interrupted pickup join an escape, never ordinary raid work.
+        // The prop disappears immediately. Carry the last visible
+        // arm pose into the escape, never ordinary raid work.
         const bool escape = continuous && h.raid && (!h.paused || window.gap==0) &&
             std::any_of(before.begin(),before.end(),[&](const WorldActor &p) {
-                return p.step.pickupDash || (!h.paused && p.load.carry && p.load.rise<1.f);
+                return p.step.pickupDash || (!h.paused && p.load.carry);
             });
         const float span = poseSpan(window, h.speed);
         const auto emotions = j.find("emotions");
         for (auto &row : after) {
             if (!worker(row)) continue;
-            row.blink = blinkAt(row.faceTraits, elapsed);
+            if (h.speed < 5) row.blink = blinkAt(row.faceTraits, elapsed);
             if (bridge) projectWorkerTransition(row, before, span, !h.paused || window.gap==0);
             else if (escape && (row.clip=="run" || row.clip=="idle"))
                 projectWorkerTransition(row,before,span,false,true,h.paused);
-            if (continuous && h.raid && row.clip=="run") {
+            if (keepStride && row.clip=="run") {
                 const auto slot=size_t(&row-after.data());
                 const auto *prior=slot<before.size() ? &before[slot] : nullptr;
                 if (!prior || prior->id!=row.id) {
                     const auto i=std::find_if(before.begin(),before.end(),[&](const auto &p){return p.id==row.id;});
                     prior=i==before.end() ? nullptr : &*i;
                 }
-                if (prior) row.step.otherFoot=otherFoot(*prior,row,!h.paused && span<=.125f);
+                if (prior) row.step.otherFoot=otherFoot(*prior,row,continuous && !h.paused && span<=.125f);
             }
+            if (h.speed >= 5) continue;
             // Only idle observers follow a cast. Keep route and crop
             // focus continuous for workers already on task.
             row.load.field = active && !h.raid && fieldTask(row);

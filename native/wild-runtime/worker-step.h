@@ -293,13 +293,23 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
             // From a stationary pickup use the planted recovery foot only
             // when the next stride rolls onto that same side of the cycle.
             int support = -1;
-            if (cue.planted == 1 && !a.load.release && clip.frames == 21) {
+            const bool pickup = cue.planted == 1 && !a.load.release;
+            if (clip.frames == 21 && (pickup || a.load.release>=.86f)) {
                 const auto key = nearestFrame(index(clip,cue.target-settle));
                 if (key >= 18 || key == 0) support = 0;
                 else if (key >= 8 && key <= 10) support = 10;
+            } else if (cue.planted==0 && a.load.rise==1 && !a.load.release &&
+                       clip.frames==21 && src->frames==88) {
+                // In each of the two Carry cycles the lead foot changes
+                // every half-stride. Use the same lead only if Run is
+                // approaching that contact within a quarter cycle.
+                const float stride = std::fmod(cue.phase,1.4375f);
+                const auto key = nearestFrame(index(clip,cue.target-settle));
+                if (stride>=.16f && stride<.625f && (key>=15 || !key)) support=18;
+                else if (stride>=.88f && stride<1.34f && key>=5 && key<=8) support=8;
             }
             return launch(clip,to,cue.target,right ? pose.b : pose.a,0,settle-resolve,
-                          (cue.age-resolve)/(settle-resolve),0,support < 0 ? .275f : .30f,support);
+                          (cue.age-resolve)/(settle-resolve),0,pickup && support>=0 ? .30f : .275f,support);
         }
         const float progress = (cue.age-.012f)/(.30f*(settle-.012f));
         if (progress < 1)

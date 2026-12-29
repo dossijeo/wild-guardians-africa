@@ -72,6 +72,7 @@ static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
             continue;
         }
         bool changed=false;
+        bool followed[4]{};
         for(size_t k=0;k<clip.frames;k++) {
             float pose[37*16];
             const size_t offset=k*sizeof(pose);
@@ -81,6 +82,39 @@ static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
             if(k==0 || k+1==clip.frames) check(!std::memcmp(pose,next,sizeof pose),"spell boundary");
             changed|=std::memcmp(pose+32,next+32,64)!=0;
             const float gaze=casting::eyePitch(clip.name,float(clip.times[k]));
+            // Reference without secondary motion. No other joint may change.
+            float rigid[37*16];
+            std::memcpy(rigid,pose,sizeof rigid);
+            const auto pitch=casting::timing(clip.name,float(clip.times[k]));
+            casting::shape(rigid,clip.emit[k],pitch);
+            casting::look(rigid,gaze);
+            for (int j=0;j<37;++j) {
+                if (j<6 || j>12 || j%2) {
+                    check(!std::memcmp(rigid+16*j,next+16*j,64),"feather follow leaked");
+                    continue;
+                }
+                using R=GuardianRig;
+                const int tip=(j-6)/2;
+                const size_t lag=(tip==0 || tip==3)?2:1;
+                const float past=casting::timing(clip.name,float(clip.times[k>lag?k-lag:0])).pitch;
+                const float delta=past-pitch.pitch;
+                const auto before=rigid+16*j;
+                const auto after=next+16*j;
+                constexpr R::Vec bind[]{{-.20117150f,.24792451f,-.03418f},{-.1606445f,.13317874f,.0095215f},
+                                        {.16626f,.17004424f,.008301f},{.178711f,.29260248f,-.0187985f}};
+                auto slip=R::sub(R::transform(before,bind[tip],1),R::transform(after,bind[tip],1));
+                check(R::dot(slip,slip)<1e-12f,"cast tip pivot moved");
+                const auto axis=R::unit(R::transform(rigid+16,{1,0,0},0));
+                for (int col=0;col<3;++col) {
+                    R::Vec a{before[4*col],before[4*col+1],before[4*col+2]};
+                    R::Vec b{after[4*col],after[4*col+1],after[4*col+2]};
+                    const float along=R::dot(a,axis);
+                    check(std::abs(R::dot(axis,R::cross(a,b))-(R::dot(a,a)-along*along)*std::sin(delta))<1e-5f,
+                          "wrong cast tip lag");
+                }
+                if (std::abs(delta)>.001f) followed[tip]=true;
+                if (delta==0) check(!std::memcmp(before,after,64),"residual tip delay");
+            }
             check(std::abs(gaze)<.08f,"excessive cast eye motion");
             for (int j : {3,4}) {
                 using R=GuardianRig;
@@ -112,6 +146,7 @@ static void castFrames(const ActorPackage &asset, ActorUpload &upload) {
                 }
             }
         }
+        for (bool f : followed) check(f,"missing tip accent");
         check(changed,"missing spell phrasing");
     }
     upload.matrices.slices=std::move(original);
@@ -187,6 +222,23 @@ static void guardianSockets(const fs::path &path) {
         std::vector<float> scratch;
         check(!casting::prepare(asset, upload, scratch) && scratch.empty(), "duplicate spell accepted");
         clips[b].name = saved;
+        auto &clip = clips[a];
+        const auto slices = upload.matrices.slices;
+        for (int joint : {5,12}) {
+            const auto name = clip.bones[joint];
+            clip.bones[joint] = "unknown";
+            check(casting::prepare(asset, upload, scratch)==4, "unknown feather blocked spell");
+            for (size_t k=0;k<clip.frames;++k) {
+                float frame[37*16];
+                std::memcpy(frame,slices[a].data+k*sizeof frame,sizeof frame);
+                casting::shape(frame,clip.emit[k],casting::timing(clip.name,float(clip.times[k])));
+                casting::look(frame,casting::eyePitch(clip.name,float(clip.times[k])));
+                check(!std::memcmp(frame,upload.matrices.slices[a].data+k*sizeof frame,sizeof frame),
+                      "unknown feather changed spell");
+            }
+            clip.bones[joint] = name;
+            upload.matrices.slices = slices;
+        }
     }
     for (auto spell : {"Spell_Grow","Spell_Multiply","Spell_Attack","Spell_Shield"}) {
         check(casting::eyePitch(spell,.20f)>.03f,"missing early gaze");
@@ -1129,6 +1181,43 @@ static void beasts(const fs::path& path) {
         check(canonical(clock + .04), "bend after discontinuity");
         clock += 1;
     }
+    // A single publication can carry both the end of a strike and the
+    // first walking step. It must spend the same angle as an ordinary step.
+    for (const char *prior : {"Weapon_Combo","Weapon_Combo_2","Right_Hand_Sword_Slash",
+                              "Charged_Upward_Slash"})
+        for (float yaw : {-3.08f,-2.344f,-.095f,.744f,3.08f}) for (int ms : {10,20,40}) {
+            links->clear();
+            draw.clear();
+            const double dt=ms*.001;
+            for (auto &a : actors) {
+                a.clip=prior; a.stance=State::none; a.time=.76f; a.yaw=0;
+            }
+            out=show(clock);
+            std::memcpy(original.data(),out->data(),original.size()*64);
+            const auto calls=allocation_test::calls;
+            for (auto &a : actors) {
+                a.clip="walk"; a.time=.36f; a.yaw=yaw; a.z+=float(dt*1.5);
+            }
+            out=show(clock+dt);
+            for (size_t i=0;i<actors.size();++i) {
+                check(out->origin(i)==draw.batch()->origin(i),"Retarget displaced origin");
+                const size_t j=out->offset(i);
+                const auto &a=original[j].v, &b=out->data()[j].v;
+                double cross=0,dot=0;
+                for (int k=0;k<12;k+=4) {
+                    cross+=a[k+2]*b[k]-a[k]*b[k+2];
+                    dot+=a[k]*b[k]+a[k+2]*b[k+2];
+                }
+                check(std::abs(std::atan2(cross,dot)-std::clamp(double(yaw),-11*dt,11*dt))<.0002,
+                      "Retarget snapped after strike");
+            }
+            std::memcpy(original.data(),out->data(),original.size()*64);
+            out=show(clock+dt);
+            check(!std::memcmp(original.data(),out->data(),original.size()*64),"Paused retarget advanced");
+            for (int i=2;i*ms<=360;++i) out=show(clock+i*dt);
+            check(out==draw.batch() && calls==allocation_test::calls,"Retarget did not settle or allocated");
+            clock+=1;
+        }
     // A retreat can publish its first displacement and new bearing together.
     // Retain the displayed bearing from a walk as well as a completed strike.
     for(const char *prior:{"Weapon_Combo","Weapon_Combo_2","Right_Hand_Sword_Slash",
@@ -1934,6 +2023,50 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
         check(wild::actors::sample(data,runner,standard,&shared) &&
               std::abs(key(standard)-key(swapped))<.00001*CratePoses::skeleton,
               "Escape changed cadence");
+    }
+    for (float t : {0.f,.148f,1.67f,2.8675f}) for (float planted : {0.f,1.f}) {
+        WorldActor porter;
+        porter.id="porter"; porter.model=model; porter.faceTraits=3; porter.clip="carry";
+        porter.time=t; porter.load.carry=true; porter.load.planted=planted;
+        wild::actors::Sample held;
+        check(wild::actors::sample(data,porter,held,&shared),"Missing loaded frame");
+        for (int path : {0,1,2}) {
+            WorldActor alarm;
+            alarm.id=porter.id; alarm.model=model; alarm.faceTraits=3;
+            alarm.clip=path==2 ? "idle" : "run";
+            alarm.z=path==1 ? .096f : 0.f;
+            alarm.time=.04f;
+            projectWorkerTransition(alarm,{porter},.04f,false,true);
+            interpolateLoad(porter,alarm,1.f,.04f);
+            interpolateStep(porter,alarm,1.f);
+            check(!alarm.load.carry && wild::actors::sample(data,alarm,sample,&shared) &&
+                  held.lowerA==sample.lowerA && held.lowerB==sample.lowerB &&
+                  std::abs(held.fraction-sample.fraction)<.0001f,"Alarm snapped loaded hands");
+        }
+    }
+    // Two opposed loaded steps and a departure after releasing the box.
+    for (int path : {0,1,2}) {
+        WorldActor prior;
+        prior.id="porter"; prior.model=model; prior.faceTraits=3; prior.clip="carry";
+        prior.time=path==1 ? 1.f : .35f;
+        prior.load.carry=true;
+        if (path==2) {
+            for (int i=0;i<8;i++) {
+                WorldActor idle;
+                idle.id=prior.id; idle.model=model; idle.faceTraits=3; idle.clip="idle";
+                idle.time=.04f*i;
+                projectWorkerTransition(idle,{prior},.04f,false,true);
+                prior=idle;
+            }
+        }
+        WorldActor dash;
+        dash.id=prior.id; dash.model=model; dash.faceTraits=3; dash.clip="run";
+        dash.time=.04f+(path==1 ? .20f : 0.f); dash.z=.096f;
+        projectWorkerTransition(dash,{prior},.04f,false,true);
+        const auto &run=data.clips.at(shared.stepIndex[unsigned(Step::run)-1]);
+        check(wild::actors::sample(data,dash,sample,&shared) &&
+              sample.lowerB==shared.offset(run,2,path==0 ? 18 : path==1 ? 8 : 0),
+              "Lost escape support after carry");
     }
     // An alarm or delivery can pre-empt a pickup before the box reaches the chest.
     for (bool moving : {false,true}) {

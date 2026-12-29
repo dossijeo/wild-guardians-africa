@@ -102,6 +102,27 @@ inline void look(float *frame, float pitch) noexcept {
         Rotation(R::transform(eye, pivot, 1), axis, pitch).apply(eye);
     }
 }
+// Bind origins from guardian-tracks.json. Only delay the added pitch,
+// keeping each tip attached to its already animated feather.
+inline bool featherChain(const ActorClip &clip) noexcept {
+    if (clip.bones.size() != 37) return false;
+    constexpr const char *names[]{"Feather00", "Feather00Tip", "Feather01", "Feather01Tip",
+                                  "Feather02", "Feather02Tip", "Feather03", "Feather03Tip"};
+    for (size_t j = 0; j < 8; ++j)
+        if (clip.bones[5+j] != names[j]) return false;
+    return true;
+}
+inline void followPitch(float *frame, float inner, float outer) noexcept {
+    constexpr V bind[]{{-.20117150f, .24792451f, -.03418000f}, {-.16064450f, .13317874f, .00952150f},
+                       {.16626000f, .17004424f, .00830100f}, {.17871100f, .29260248f, -.01879850f}};
+    const V axis = R::transform(frame + 16, {1, 0, 0}, 0);
+    for (int j = 0; j < 4; ++j) {
+        const float delta = (j == 0 || j == 3) ? outer : inner;
+        if (delta == 0) continue;
+        auto *tip = frame + (6 + 2*j)*16;
+        Rotation(R::transform(tip, bind[j], 1), axis, delta).apply(tip);
+    }
+}
 inline size_t prepare(const ActorPackage &asset, ActorUpload &upload, std::vector<float> &scratch) {
     if (asset.clips.size() != 5 || upload.matrices.slices.size() < 5 || !asset.pointing)
         return 0;
@@ -132,10 +153,18 @@ inline size_t prepare(const ActorPackage &asset, ActorUpload &upload, std::vecto
         const auto &c = asset.clips[slots[i]];
         float *dst = scratch.data() + i * size;
         std::memcpy(dst, slice.data, slice.length);
+        const bool feathers = featherChain(c);
+        float previous = 0, older = 0;
         const bool eyes = c.bones[3] == "EyeL" && c.bones[4] == "EyeR";
         for (size_t k = 0; k < c.frames; k++) {
             const float t = float(c.times[k]);
-            shape(dst + k * stride, c.emit[k], timing(c.name, t));
+            const Shift shift = timing(c.name, t);
+            shape(dst + k * stride, c.emit[k], shift);
+            // One key of lag inside, two outside. Never touch the boundary poses.
+            if (feathers && k && k + 1 < c.frames && (previous != shift.pitch || older != shift.pitch))
+                followPitch(dst + k * stride, previous - shift.pitch, older - shift.pitch);
+            older = previous;
+            previous = shift.pitch;
             if (eyes) look(dst + k * stride, eyePitch(c.name, t));
         }
         slice.data = reinterpret_cast<const uint8_t *>(dst);

@@ -131,21 +131,54 @@ int main(int argc, char **argv) {
         CHECK(layout.origin.x >= 0 && layout.origin.x + layout.origin.w <= mobile.panel().x);
         CHECK(mobile.panel().x + mobile.panel().w < 2100 && mobile.skipButton().w > 120);
         CHECK(mobile.prepare(2424, 1080, 2100, true).origin.x == layout.origin.x);
+        if (record.id == "basic.plant" || record.id == "basic.center") {
+            TutorialPresentation p;
+            p.apply(TutorialView{record.id, record.variant, record.lang, record.text, true, false});
+            TutorialPanel narrated(p);
+            for (float scale : {1.f, 2.625f}) {
+                narrated.setDensity(scale);
+                const bool phone = scale > 1;
+                const auto shown = narrated.prepare(phone ? 2424 : 1280, phone ? 1080 : 720, phone ? 2100 : 0, false);
+                CHECK(shown.reading && narrated.pageCount() == 1);
+                CHECK(narrated.panel().h <= (phone ? 1080 : 720) * .36f);
+                CHECK(narrated.guardian().x >= 0);
+            }
+        }
         mobile.resize(960, 540, 778);
         CHECK(mobile.guardian().x >= 0 && mobile.panel().x + mobile.panel().w < 778);
         CHECK(mobile.panel().y > 0 && mobile.pageCount() > 0);
-        // Return to the phone surface and tap beyond the old 65 px hitbox.
-        CHECK(mobile.prepare(2424, 1080, 2100, false).reading);
-        const auto skip = mobile.skipButton();
-        SDL_Event tap{};
-        tap.type = SDL_EVENT_FINGER_DOWN;
-        tap.tfinger.fingerID = 37;
-        tap.tfinger.x = (skip.x + .8f * skip.w) / 2424.f;
-        tap.tfinger.y = (skip.y + skip.h * .5f) / 1080.f;
-        CHECK(!mobile.event(tap));
-        tap.type = SDL_EVENT_FINGER_UP;
-        auto dismissed = mobile.event(tap);
-        CHECK(dismissed && dismissed->skip && !mobile.event(tap));
+        const auto tap = [&](TutorialPanelRect rect) {
+            SDL_Event e{};
+            e.type = SDL_EVENT_FINGER_DOWN;
+            e.tfinger.fingerID = 43;
+            e.tfinger.x = (rect.x + rect.w * .5f) / 960;
+            e.tfinger.y = (rect.y + rect.h * .5f) / 540;
+            mobile.event(e);
+            e.type = SDL_EVENT_FINGER_UP;
+            return mobile.event(e);
+        };
+        if (mobile.pageCount() > 1) {
+            CHECK(!tap(mobile.button()) && mobile.page() == 1);
+            CHECK(!reading.waiting());
+        }
+        const auto skip = tap(mobile.skipButton());
+        CHECK(skip && skip->skip && !skip->automatic && reading.pendingMatches(*skip));
+        CHECK(!tap(mobile.button()));
+        CHECK(reading.resolved(skip->ticket));
+        {
+            // Return to the phone surface and tap beyond the old 65 px hitbox.
+            CHECK(mobile.prepare(2424, 1080, 2100, false).reading);
+            const auto skip = mobile.skipButton();
+            SDL_Event tap{};
+            tap.type = SDL_EVENT_FINGER_DOWN;
+            tap.tfinger.fingerID = 37;
+            tap.tfinger.x = (skip.x + .8f * skip.w) / 2424.f;
+            tap.tfinger.y = (skip.y + skip.h * .5f) / 1080.f;
+            CHECK(!mobile.event(tap));
+            tap.type = SDL_EVENT_FINGER_UP;
+            auto dismissed = mobile.event(tap);
+            CHECK(dismissed && dismissed->skip && !mobile.event(tap));
+        }
     }
     TutorialPresentation p;
     p.apply(TutorialView{"intro", "", "es", "Texto", true});

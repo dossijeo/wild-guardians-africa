@@ -32,7 +32,7 @@ class TutorialPanel {
     static float dialogueScale(int w, int h, float dock, float density) {
         const float available = dock > 0 ? dock : w * .8f;
         const float preferred = std::max({20.f / 17.f, h / 780.f, density * (15.f / 17.f)});
-        return std::clamp(std::min({preferred, h / 390.f, available / 620.f}), 14.f / 17.f, preferred);
+        return std::max(14.f / 17.f, std::min({preferred, h / 390.f, available / 620.f}));
     }
     static bool compact(int w, int h, float dock) { return w < 690 || h > w || (dock > 0 && dock < 490); }
     bool compact() const { return compact(w_, h_, dockLeft_); }
@@ -40,6 +40,7 @@ class TutorialPanel {
     bool touch_ = false;
     std::optional<TutorialView> layout_;
     std::vector<std::vector<std::string>> pages_;
+    int extraLines_ = 0;
     static std::size_t chars(const std::string &s) {
         std::size_t n = 0;
         for (unsigned char c : s)
@@ -48,6 +49,7 @@ class TutorialPanel {
         return n;
     }
     void paginate() {
+        extraLines_ = 0;
         pages_.clear();
         page_ = 0;
         if (!presentation_.view())
@@ -55,7 +57,7 @@ class TutorialPanel {
         auto r = panel();
         const auto maxChars =
             std::max<std::size_t>(10, static_cast<std::size_t>(textWidth() / (fontSize() * .565f)));
-        const int linesPerPage = std::max(1, int((r.h - 22 * scale_) / lineHeight()));
+        int linesPerPage = std::max(1, int((r.h - 22 * scale_) / lineHeight()));
         std::istringstream input(presentation_.view()->text);
         std::string word, line;
         std::vector<std::string> lines;
@@ -84,6 +86,13 @@ class TutorialPanel {
         }
         if (lines.empty())
             lines.push_back("");
+        // Keep short overflow with the narration. Requiring a tap to finish
+        // a second page would also dismiss the automatic guide flight.
+        if (!compact() && int(lines.size()) > linesPerPage && int(lines.size()) <= linesPerPage + 2 &&
+            r.h + (int(lines.size()) - linesPerPage) * lineHeight() <= .36f * h_) {
+            extraLines_ = int(lines.size()) - linesPerPage;
+            linesPerPage += extraLines_;
+        }
         for (std::size_t i = 0; i < lines.size(); i += linesPerPage)
             pages_.emplace_back(lines.begin() + i,
                                 lines.begin() + std::min(lines.size(), i + std::size_t(linesPerPage)));
@@ -175,7 +184,7 @@ class TutorialPanel {
             const float right = (dockLeft_ > 0 ? dockLeft_ : w_ * .8f) - 12 * k;
             const float left = guideSize() + 8 * k;
             const float width = std::min(680 * k, right - left);
-            const float height = 108 * k;
+            const float height = 108 * k + extraLines_ * lineHeight();
             return {std::min(right - width, (w_ - width) * .5f + guideSize() * .5f),
                     h_ - height - 12 * k, width, height};
         }
