@@ -201,6 +201,59 @@ test('menu controls isolate acquisition, detached canvas, reconfiguration and at
   assert.match(report.checks.menuPrefix.error,/encoder unavailable/);
 });
 
+test('paired probe waits for a texture clear before acquiring on the same menu device', async () => {
+  const rust=await readFile(new URL('../src-tauri/src/main.rs',import.meta.url),'utf8');
+  const workflow=await readFile(new URL('../.github/workflows/windows.yml',import.meta.url),'utf8');
+  assert.ok(rust.includes('arg == "--menu-paired"'));
+  assert.ok(workflow.split('foreach ($layer in ')[1].split(')')[0].includes("'paired'"));
+  for (const mode of ['resolved','rejected','timeout','lost','mismatch','resize','second-rejected']) {
+    const actions=[];
+    let device;
+    const canvas={width:1028,height:720,getContext:()=>({
+      getConfiguration:()=>({device:mode==='mismatch' && actions.length?{}:device,format:'rgba8unorm',usage:17}),
+      getCurrentTexture(){actions.push('acquire');return {};}
+    })};
+    const {calls,report}=await runDesktopSmoke({layer:'paired',canvas,prefix(watch){
+      const {firstFrame}=watch(device={
+        lost:mode==='lost'?Promise.resolve({reason:'destroyed'}):new Promise(()=>{}),
+        createCommandEncoder:()=>({
+          beginRenderPass(){actions.push('clear');return {end(){}};},finish:()=>({})
+        }),
+        createTexture({usage,format}){
+          assert.equal(format,'rgba8unorm');
+          assert.equal(usage,17);
+          return {createView:()=>({}),destroy(){}};
+        },
+        queue:{
+          submit(){actions.push('submit');},
+          onSubmittedWorkDone(){
+            actions.push('wait');
+            return mode==='second-rejected'?Promise.reject(Error('lost')):Promise.resolve();
+          }
+        }
+      },'menu');
+      const first=mode==='timeout'?new Promise(()=>{}):mode==='rejected'?Promise.reject(Error('first')):Promise.resolve();
+      for(let i=0;i<2;++i){
+        assert.equal(firstFrame('background'),'direct');
+        assert.equal(firstFrame('totem'),false);
+        firstFrame('submitted',first);
+      }
+      assert.deepEqual(actions,['clear','submit']);
+      if(mode==='resize') canvas.width++;
+    }});
+    const both=mode==='resolved'||mode==='second-rejected';
+    assert.deepEqual(actions,both?['clear','submit','acquire','submit','wait']:['clear','submit']);
+    const check=report.checks.menuPrefix;
+    assert.equal(check.status,['mismatch','resize'].includes(mode)?'failed':mode==='second-rejected'?'rejected':mode);
+    if(both) {
+      assert.equal(check.textureQueue,'resolved');
+      assert.ok(check.textureQueueAt<=check.acquireAt);
+    }
+    assert.deepEqual(calls,[]);
+    assert.equal(report.ok,false);
+  }
+});
+
 test('menu controls isolate canvas clear, backdrop and foreground across repeated submissions', async () => {
   const uiSource = await readFile(new URL('../src/ui/wild-ui/index.js',import.meta.url),'utf8');
   const begin = uiSource.indexOf("const probe=firstFrame?.('background')");

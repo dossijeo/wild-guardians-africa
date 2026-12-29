@@ -117,7 +117,7 @@ jobs:
                 # or presentation error. Only these fixed labels leave the runner.
                 factory = 'shared[_ ]?image[_ ]?factory'
                 stub = 'shared[_ ]?image[_ ]?stub'
-                noFactory = '(?:could not find|cannot find|unable to find|no) (?:a |suitable )*backing factory'
+                noFactory = '(?:could not find|cannot find|unable to find|no) (?:a |suitable )*(?:shared[_ ]?image[_ ]?)?backing[_ ]?factory'
                 createFailed = '(?:unable|failed) to create|creation failed'
                 swapChain = 'swap[_ ]?chain'
                 composition = 'dcomp|directcomposition'
@@ -133,7 +133,7 @@ jobs:
                 import = 'import|openShared'
                 access = 'beginAccess|endAccess|produce|representation'
                 copy = 'copy|readback'
-                present = '\bpresent|swap[_ ]?chain'
+                present = '\bpresent(?:ed|ing|ation)?\b'
                 unsupported = 'not supported|unsupported|not implemented|incompatible'
                 invalid = 'invalid|validation error'
                 memory = 'out[_ ]?of[_ ]?((host|device)[_ ]?)?memory'
@@ -192,7 +192,7 @@ jobs:
           $original = Get-Content -Raw -LiteralPath $strict | ConvertFrom-Json
           if (-not ($original.checks.uiDevices | Where-Object { $_.owner -eq 'menu' -and $_.lostAt })) { return }
           $binary = $env:WG_NSIS_QA_EXE
-          foreach ($layer in 'foreground','background','clear','empty','texture','canvas','reconfigure','attachment','acquire','detached','opaque','alternate') {
+          foreach ($layer in 'foreground','background','clear','empty','texture','canvas','reconfigure','attachment','acquire','paired','detached','opaque','alternate') {
             $name = if ($layer -eq 'foreground') { 'desktop-menu-prefix.json' } else { "desktop-menu-$layer.json" }
             $report = Join-Path $env:RUNNER_TEMP $name
             $arguments = '--smoke-report "{0}" --smoke-menu-prefix' -f $report

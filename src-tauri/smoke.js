@@ -14,7 +14,7 @@
   // Keep assets and layout unchanged. Limit every RAF in this separate
   // process so a later submission cannot introduce the excluded layers.
   const configuredLayers = ['reconfigure', 'attachment', 'detached', 'opaque', 'alternate'];
-  const directLayers = ['empty', 'texture', 'canvas', 'acquire', ...configuredLayers];
+  const directLayers = ['empty', 'texture', 'canvas', 'acquire', 'paired', ...configuredLayers];
   const layer = ['clear', 'background', ...directLayers].includes(window.__desktopSmokeMenuLayer)
     ? window.__desktopSmokeMenuLayer : 'foreground';
   const prefix = window.__desktopSmokeMenuPrefix === true
@@ -22,19 +22,31 @@
   // Compare a single empty submission, an independent attachment and the
   // configured surface on the menu's own device, without rendering a scene.
   let detachedCanvas; // Keep the unmounted surface alive until the diagnostic finishes.
-  function submitControl(device) {
-    if (prefix.submission) return;
+  function submitControl(device, step) {
     let target;
     try {
       const encoder = device.createCommandEncoder();
-      if (layer !== 'empty') {
+      if (step !== 'empty') {
         const canvas = document.querySelector('#wild-ui');
         const {width, height} = canvas;
-        const format = navigator.gpu.getPreferredCanvasFormat();
-        prefix.attachment = {width, height, format};
+        const paired = layer === 'paired';
+        const config = paired ? canvas.getContext('webgpu').getConfiguration?.() : null;
+        if (paired && config?.device !== device) throw Error('Menu device mismatch');
+        const format = config?.format ?? navigator.gpu.getPreferredCanvasFormat();
+        const usage = config?.usage ?? GPUTextureUsage.RENDER_ATTACHMENT;
+        if (paired && step === 'acquire') {
+          const previous = prefix.attachment;
+          if (width !== previous.width || height !== previous.height ||
+              format !== previous.format || usage !== previous.usage) {
+            throw Error('Menu surface changed after texture control');
+          }
+        } else {
+          prefix.attachment = {width, height, format};
+          if (paired) prefix.attachment.usage = usage;
+        }
         let texture;
-        if (layer === 'texture') {
-          texture = target = device.createTexture({size: [width, height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT});
+        if (step === 'texture') {
+          texture = target = device.createTexture({size: [width, height], format, usage});
         } else {
           let context = canvas.getContext('webgpu');
           if (configuredLayers.includes(layer)) {
@@ -55,10 +67,11 @@
               originalAlphaMode: config.alphaMode, alphaMode, originalUsage: config.usage, usage};
             context.configure({...config, format: surfaceFormat, alphaMode, usage});
           }
+          if (paired) prefix.acquireAt = at();
           texture = context.getCurrentTexture();
         }
         // Pair acquisition alone with the empty command buffer and the full canvas clear.
-        if (layer !== 'acquire') {
+        if (step !== 'acquire') {
           encoder.beginRenderPass({colorAttachments: [{view: texture.createView(),
             loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0]}]}).end();
         }
@@ -92,7 +105,7 @@
         entry[phase + 'At'] ??= at();
         if (prefix && owner === 'menu' && phase === 'background') {
           if (directLayers.includes(layer)) {
-            submitControl(device);
+            if (!prefix.submission) submitControl(device, layer === 'paired' ? 'texture' : layer);
             return 'direct';
           }
           return prefix.layer;
@@ -101,8 +114,25 @@
         const settled = status => { entry.queue = status; entry.queueAt = at(); };
         try {
           entry.queue = 'pending';
-          (work ?? device.queue.onSubmittedWorkDone()).then(
-            () => settled('resolved'), () => settled('rejected'));
+          const first = work ?? device.queue.onSubmittedWorkDone();
+          if (prefix && layer === 'paired' && owner === 'menu' && prefix.submission === 'sent') {
+            // Stay on the same device. Do not acquire the surface on earlier RAFs
+            // or report success from the independent texture's fence alone.
+            prefix.textureQueue = 'pending';
+            first.then(() => {
+              prefix.textureQueue = 'resolved';
+              prefix.textureQueueAt = at();
+              if (entry.lostAt || prefix.status) return;
+              submitControl(device, 'acquire');
+              if (prefix.submission === 'failed') return settled('failed');
+              return device.queue.onSubmittedWorkDone().then(() => settled('resolved'));
+            }, () => {
+              prefix.textureQueue = 'rejected';
+              settled('rejected');
+            }).catch(() => settled('rejected'));
+          } else {
+            first.then(() => settled('resolved'), () => settled('rejected'));
+          }
         } catch { entry.queue = 'unavailable'; }
       };
       return dispose;
