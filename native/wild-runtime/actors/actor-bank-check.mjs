@@ -3,6 +3,7 @@ import {join, isAbsolute} from 'node:path';
 import assert from 'node:assert/strict';
 import {openActorModel} from './actor-model.mjs';
 import {samplePalette} from './actor-sampler.mjs';
+import {hoofTriangles} from './physics-walk-hooves.mjs';
 import {skinPoint} from './actor-skin.mjs';
 
 // Deliberately separate scalar reference: linear search and four direct WGA reads.
@@ -69,6 +70,32 @@ function close(a, b, what) {
   assert.ok(Number.isFinite(a) && Number.isFinite(b), `${what}: nonfinite`);
   assert.ok(Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(a), Math.abs(b)), `${what}: ${a} != ${b}`);
 }
+// Follow the real sole triangles through every stored key. Walking may
+// rotate the airborne foot, but the lower foot must remain planted.
+function checkHooves(model) {
+  const mesh = model.meshes.find(m => m.name === 'Mesh_0_1');
+  assert.equal(mesh?.vertexCount, 16800);
+  for (const clip of model.clips.values()) {
+    const palette = new Float32Array(16 * (clip.bones.length + clip.attachments.length));
+    for (const time of clip.sampleTimes) {
+      samplePalette(model, {name: clip.name, time, loop: false, recoveryExit: 0}, palette);
+      const feet = hoofTriangles.map(([, ids]) => {
+        const y = ids.map(i => skinPoint(model, mesh, i, clip, palette, new Float32Array(3))[1]);
+        const low = Math.min(...y);
+        return {low, span: Math.max(...y) - low};
+      });
+      const [support] = feet.sort((a, b) => a.low - b.low);
+      const key = 'warthog ' + clip.name + ' ' + time;
+      if (clip.name === 'Walking') {
+        assert.ok(support.low > .02 && support.low < .04, key + ' walking contact');
+        assert.ok(support.span < .001, key + ' walking tilt');
+      } else {
+        assert.ok(feet.every(f => f.span < .001), key + ' sole tilt');
+      }
+    }
+  }
+}
+
 // dir contains the ten WGA files directly, not the parent world directory.
 export function checkBanks(dir) {
   assert.ok(isAbsolute(dir), 'world/actors path must be absolute');
@@ -99,6 +126,7 @@ export function checkBanks(dir) {
     }
     const model = openActorModel(bytes);
     assert.equal(model.id, id);
+    if (id === 'warthog') checkHooves(model);
     assert.ok(model.clips.size > 0);
     assert.ok(model.meshes.length > 0);
     // Compare the two display-only bridges directly with the stored keys.

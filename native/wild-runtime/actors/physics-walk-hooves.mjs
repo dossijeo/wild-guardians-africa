@@ -2,6 +2,11 @@ import {createPhysicsPlayer} from './physics-player.mjs';
 import {createPhysicsPalette} from './physics-palette.mjs';
 import {samplePhysicsPoint} from './physics-points.mjs';
 
+export const hoofTriangles = [
+  ['LeftFoot', [15863, 9505, 1863]],
+  ['RightFoot', [10770, 12498, 9770]],
+];
+
 // Visual-only corrector. Caller supplies a fresh pose and recomputes world after apply.
 export function prepareHoofData(asset) {
   const nodes = asset?.skeleton?.nodes,
@@ -15,12 +20,8 @@ export function prepareHoofData(asset) {
     world = player.sample(null, 0),
     palettes = palette.update(world),
     points = new Float64Array(9);
-  const definitions = [
-      ['LeftFoot', [15863, 9505, 1863]],
-      ['RightFoot', [10770, 12498, 9770]],
-    ],
-    feet = [];
-  for (const [name, ids] of definitions) {
+  const feet = [];
+  for (const [name, ids] of hoofTriangles) {
     const found = [];
     for (let i = 0; i < nodes.length; i++) if (nodes[i].name === name) found.push(i);
     if (found.length !== 1) throw Error('Missing unique ' + name);

@@ -64,6 +64,7 @@ if (inputsOnly) {
 
 async function main() {
   const requireRoot = createRequire(path.join(root, 'package.json'));
+  const {levelWarthogHooves} = await import('./actors/warthog-hooves.mjs');
   const repair = await import('./actors/validated-repair.mjs');
   const decoder = requireRoot('meshoptimizer/decoder.cjs');
   const actions = json(actionsFile);
@@ -73,6 +74,7 @@ async function main() {
   const [{GLTFLoader}, {MeshoptDecoder}] = await Promise.all([
     load('three/addons/loaders/GLTFLoader.js'), load('three/addons/libs/meshopt_decoder.module.js'),
   ]);
+  const three = await load('three');
   await MeshoptDecoder.ready;
   fs.mkdirSync(output, {recursive: true});
 
@@ -82,7 +84,7 @@ async function main() {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const array = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    const {gltf,clips} = p.id==='guardian' ? await require('./bake-guardian.cjs')(p,bytes,loader,await load('three'))
+    const {gltf,clips} = p.id==='guardian' ? await require('./bake-guardian.cjs')(p,bytes,loader,three)
       : {gltf:await loader.parseAsync(array,''),clips:p.clips.map(c=>readClip(p.id,c))};
     gltf.scene.updateMatrixWorld(true);
     const canonical = clips[0];
@@ -199,6 +201,8 @@ async function main() {
         }
       }
       for (let i=0;i<idx.count;i++) { const value=idx.getX(i); if (!Number.isInteger(value) || value<0 || value>=position.count) throw Error('Invalid index'); indices.writeUInt32LE(value,i*4); }
+      if (p.id === 'warthog' && channel && object.name === 'Mesh_0_1')
+        levelWarthogHooves(p.pkg.preview.sha256, object.skeleton, vertices, clips, three);
       // Preserve the eyes, mouth, cloth and authored fur mask.
       if (beast && channel && (object.name === 'Mesh_0' || object.name === 'Mesh_0_1') &&
           descriptors.materials[material].alphaMode === 'OPAQUE') bakeCavity(vertices,indices);
