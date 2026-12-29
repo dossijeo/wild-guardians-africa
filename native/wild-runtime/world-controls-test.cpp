@@ -46,6 +46,47 @@ static void terrainPick() {
     check(!wild::pickWorldGround(cam, 1280, 720, 640, 0, x, z, flat), "sky");
 }
 static void scaledHud() {
+    // A ground tap can also finish a placement. Never activate the inspection
+    // controls beneath a live session, even when both hit tests would succeed.
+    for (bool finger : {false,true}) for (int i : {-1,0,1}) {
+        wild::engine::UiSpace space;
+        space.resize(2424,1080,true);
+        const int w=space.width, h=space.height;
+        WorldControls c;
+        c.resize(w,h);
+        c.live.active = c.live.available = c.live.canBless = true;
+        c.camera = {0,0,0,0,.72f,25};
+        const float x=w*.5f+i*138, y=h-34.f;
+        const float k=2*25*std::tan(20*3.14159265f/180)/h;
+        const float below=(y-h*.5f)*k;
+        c.live.blessings={{"plant-young",(x-w*.5f)*k,-below*std::cos(.72f)-.25f,
+                           below*std::sin(.72f),.25f,true}};
+        auto tap=[&](float a,float b) {
+            SDL_Event e{};
+            if(finger) {
+                e.type=SDL_EVENT_FINGER_DOWN;
+                e.tfinger.fingerID=3;
+                e.tfinger.x=a/w; e.tfinger.y=b/h;
+                c.event(e); e.type=SDL_EVENT_FINGER_UP;
+            } else {
+                e.type=SDL_EVENT_MOUSE_BUTTON_DOWN;
+                e.button.button=SDL_BUTTON_LEFT;
+                e.button.x=a; e.button.y=b;
+                c.event(e); e.type=SDL_EVENT_MOUSE_BUTTON_UP;
+            }
+            c.event(e);
+        };
+        auto energy=wild::HudActions(w,h,false).rect(23);
+        tap(energy.x+energy.w*.5f,energy.y+energy.h*.5f);
+        check(c.sessionHit(x,y)==6,"plant is on selectable ground");
+        tap(x,y);
+        check(!c.back && !c.info && c.camera.x==0 && c.camera.distance==25,
+              "hidden exploration buttons cannot react during play");
+        check(c.targetId=="plant-young" && c.bloqueaReloj() && c.action.empty(),
+              "selecting a young crop opens confirmation without spending");
+        key(c,SDLK_RETURN);
+        check(!c.bloqueaReloj() && c.action.empty(),"cancel preserves charge");
+    }
     for (auto [w,h] : {std::pair{960,540}, {1280,720}, {2424,1080}, {3840,2160}, {390,844}}) {
         wild::engine::UiSpace space;
         space.resize(w,h,true);

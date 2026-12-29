@@ -126,12 +126,14 @@ class WorldControls {
         return {width * .5f + (id - 1) * (bw + gap) - bw * .5f, float(height) - bh - 12, bw, bh};
     }
     int hit(float x, float y) const {
+        if (live.active || live.hiring) return -1;
         for (int i = 0; i < 3; i++)
             if (button(i).hit(x, y))
                 return i;
         return -1;
     }
     void activate(int id) {
+        if (live.active || live.hiring) return;
         if (id == 0)
             recenter();
         else if (id == 1)
@@ -2082,7 +2084,7 @@ class WorldControls {
                                          : (english ? "Choose wall start" : "Elige el inicio del muro"))
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
-                      : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 8 ? (english ? "Bless a crop or a wall" : "Bendice una planta o un muro")
                       : tool == 13 ? (english ? "Choose a site for the village" : "Elige dónde fundar el poblado")
                       : tool == 12 ? (english ? "Choose a work center for extra staff" : "Elige el centro que necesita refuerzos")
                       : tool == 11 ? (english ? "Pick a ripe crop to harvest first" : "Elige qué cultivo maduro cosechar primero")
