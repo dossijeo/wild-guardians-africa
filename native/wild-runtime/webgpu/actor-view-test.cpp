@@ -35,6 +35,30 @@ int main(int argc, char **argv) {
     try {
         wild::webgpu::ActorView v;
         auto height = [](float x, float z) { return 1.f + x * .1f + z * .01f; };
+        // A paused command publishes time zero. Acquire the witness on
+        // resume, not on the frozen frame or after a late publication.
+        for (auto kind : {"growth", "multiply"}) {
+            wild::webgpu::ActorView running, paused, late;
+            J state = {{"elapsed",34.}, {"hud",{{"raid",false}}},
+                       {"gesture",{{"kind",kind},{"at",34.},{"origin",nullptr},
+                                   {"contact",{{"x",82.5},{"y",8.18},{"z",6}}}}},
+                       {"actors",J::array({J::array({"worker-10","youngMale","idle",
+                                                  82.97668,4.21247,-.10934,1.95})})}};
+            check(running.build(state,{},height) && paused.build(state,{},height,false,1,true) &&
+                  paused.build(state,{},height,true,1,true) && late.build(state,{},height,false,1,true),
+                  "paused cast setup");
+            check(!paused.actors[0].glance && !paused.actors[0].gazeX,"paused cast moved eyes");
+            state["elapsed"]=34.04;
+            check(running.build(state,{},height,true) && paused.build(state,{},height,true),
+                  "resumed cast");
+            state["elapsed"]=34.5;
+            check(running.build(state,{},height,true) && paused.build(state,{},height,true) &&
+                  late.build(state,{},height,true),"cast follow-through");
+            const auto &a=running.actors[0], &b=paused.actors[0];
+            check(a.glance<-.25f && b.glance==a.glance && b.gazeX==a.gazeX && b.lift==a.lift,
+                  "paused command consumed the witness before resume");
+            check(!late.actors[0].glance && !late.actors[0].gazeX,"late witness replay");
+        }
         {
             wild::webgpu::ActorView restView;
             J view = {{"elapsed", 15.}, {"hud", {{"raid", false}}}, {"gesture", nullptr},

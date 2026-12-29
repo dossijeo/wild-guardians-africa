@@ -565,7 +565,7 @@ inline void interpolateLoad(const WorldActor &p,WorldActor &a,float tail,float s
     // until the hands close. Require the exact rate of that task.
     bool pouring=false;
     if (a.load.field && p.load.field && a.clip=="water" && p.clip=="plant" &&
-        span>0 && span<=.125f && p.time<=3.8f && a.time>=0) {
+        span>0 && span<=.25f && p.time<=3.8f && a.time>=0) {
         const float rate = a.model=="youngMale" || a.model=="youngFemale" ? 1.5f : 1.f;
         const float advance = (3.8f-p.time)+a.time;
         if (std::abs(advance-rate*span)<.0001f) {
@@ -847,7 +847,9 @@ inline void shareLifts(const std::vector<WorldActor> &people,const std::vector<W
         const auto &e=effects[indices[i]];
         if (!std::isfinite(e.x) || !std::isfinite(e.z)) return;
         auto &slot=owners.find(4,e.x,e.z,elapsed-e.age);
-        if (slot.face) return; // never change a published assignment
+        // A lift published at age zero still meets the onset test at
+        // age == gap. Keep its owner and match the other fresh plants.
+        if (slot.face) continue;
         if (std::find(plants.begin(),plants.begin()+n,&slot)==plants.begin()+n) plants[n++]=&slot;
     }
     if (n<2) return;

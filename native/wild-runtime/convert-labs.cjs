@@ -60,6 +60,29 @@ function separateLeaf(source,leaf) {
  return [indexed(source.name,frame),indexed(source.name+'_hoja',panel)];
 }
 
+// This export has several double-sided floor skins within millimetres of each
+// other. Keep the top fan (9717..9723) and close its missing rear sector with
+// the same UV island. Triangle and vertex numbers belong only to this GLB.
+function mapungubweFloor(mesh,url) {
+ if(mesh.name!=='house:mapungubwe' ||
+    url!=='/assets/2bf77d78c1ab2eb9d1c4f04a3e8328c422fcb576ccd5d083e13796e4072ccdea.glb')return;
+ const {indices,vertices}=mesh;
+ const triangles=(first,end)=>indices.subarray(first*12,end*12);
+ const rear=Buffer.alloc(12);
+ [14069,14070,14068].forEach((id,i)=>rear.writeUInt32LE(id,i*4));
+ mesh.indices=Buffer.concat([
+  triangles(0,6),triangles(7,275),triangles(276,745),triangles(759,5735),
+  triangles(5750,9712),triangles(9717,9724),rear,indices.subarray(9724*12)
+ ]);
+ // These perimeter vertices belong only to the floor, but the exporter
+ // averaged their normals with vertical walls. Keep positions and UVs intact.
+ for(const id of [14055,14057,14060,14061,14063,14066,14068,14069,14070]){
+  vertices.writeFloatLE(0,id*32+12);
+  vertices.writeFloatLE(1,id*32+16);
+  vertices.writeFloatLE(0,id*32+20);
+ }
+}
+
 async function main(){
  const [rootArg,output]=process.argv.slice(2);
  if(!rootArg||!output)throw Error('Usage: convert-labs.cjs <repository-root> <output-file>');
@@ -121,6 +144,7 @@ async function main(){
   const image=g.imageFor(primitive.material),t=await texture(image.key,image.bytes);
   append(name,g.accessor(primitive.attributes.POSITION,'VEC3'),g.accessor(primitive.attributes.NORMAL,'VEC3'),
    g.accessor(primitive.attributes.TEXCOORD_0,'VEC2'),g.accessor(primitive.indices,'SCALAR'),t);
+  mapungubweFloor(meshes[meshes.length-1],url);
  }
  const cg=glb(crop.url);
  for(const node of cg.doc.nodes||[]){

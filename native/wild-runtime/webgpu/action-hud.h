@@ -45,12 +45,13 @@ class ActionHud {
         }
     }
     bool raidView(render::EventFrame &frame, WorldCamera &cam, int width, int height,
-                  float dt, bool reduced, bool blocked, bool paused) const {
+                  float dt, bool reduced, bool blocked, bool paused, bool held = false) const {
         if (!available) { frame.cancel(); return false; }
         blocked = blocked || controls.targeting() || modal();
-        if (frame.notify(controls.live,cam,width,height,blocked || paused))
+        if (frame.notify(controls.live,cam,width,height,blocked || paused || held))
             frame.alert(cam,*controls.threat(),controls.live.beasts,width,height);
         if (blocked) frame.cancel();
+        else if (held) frame.hold();
         if (!frame.moving()) return false;
         frame.advance(cam,dt,reduced);
         return true;
@@ -117,8 +118,18 @@ class ActionHud {
             return nullptr;
         storageNotice = 0;
         if (id == 22) {
-            if (const auto *b = controls.threat())
-                host.raidFrame.alert(host.orbitCamera,*b,controls.live.beasts,host.drawnWidth,host.drawnHeight);
+            if (const auto *b = controls.threat()) {
+                const auto w = host.drawnWidth, h = host.drawnHeight;
+                const bool wider = host.raidFrame.overview(host.orbitCamera,b,controls.live.beasts,w,h,
+                    render::RaidRail(HudActions(host.hudSpace.width,host.hudSpace.height,controls.live.extra)),
+                    [&](WorldCamera &v) {
+                        const auto before = v;
+                        panCamera(v,host.homeX,host.homeZ,0,0);
+                        return v.x==before.x && v.z==before.z &&
+                               liftCamera(v,[&](float x,float z){ return host.heightAt(x,z); });
+                    },[&](WorldCamera &v){ host.solids.present(v,host.biome,host.current.items(),w,h); });
+                if (!wider) host.raidFrame.alert(host.orbitCamera,*b,controls.live.beasts,w,h);
+            }
             return nullptr;
         }
         controls.sessionInput(view, id, x / host.hudSpace.scale, y / host.hudSpace.scale, [&](float &gx, float &gz) {

@@ -1983,6 +1983,20 @@ static void loadTest(const ActorPackage &data, ActorUpload &source, const std::s
                   (recovery < 1.f || (sample.lowerA == shared.rest && sample.lowerB == shared.rest)),
               "Packed transition leaked into recovery");
     }
+    for (auto clip:{"walk","run"}) for (float weight:{.125f,.375f,.625f,.875f}) {
+        auto visual=worker;
+        visual.clip=clip;visual.time=clip[0]=='r' ? .65f : 2.86f;
+        visual.faceTraits=3;visual.recoveryExit=0;visual.gaitSample=weight;
+        auto reference=visual;
+        reference.gaitSample=-1;reference.recoveryExit=weight;
+        wild::actors::Sample expected;
+        check(wild::actors::sample(data,reference,expected,&shared) &&
+              wild::actors::sample(data,visual,sample,&shared) &&
+              sample.lowerA==expected.lowerA && sample.lowerB==expected.lowerB &&
+              sample.upperA==expected.upperA && sample.upperB==expected.upperB &&
+              sample.fraction==expected.fraction && sample.layer==expected.layer &&
+              sample.layer==.5f,"Interpolated recovery read a different packed row");
+    }
     worker.recoveryExit = 0;
     worker.clip = "carry";
     worker.load.planted = 1;

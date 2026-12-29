@@ -138,7 +138,11 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     if (!std::isfinite(time) || !std::isfinite(span) || span <= 0)
         return false;
     const std::uint64_t stride = (std::uint64_t(clip->bones.size()) + clip->attachments.size()) * 4;
-    const float layer = entity.recoveryExit * float(clip->layers - 1);
+    const bool exitSample = entity.gaitSample>entity.recoveryExit && entity.gaitSample<=1 &&
+                            person && entity.faceTraits && !live && !entity.sampleId && clip->layers==5 &&
+                            (entity.clip=="walk" || entity.clip=="run") &&
+                            entity.step.from==WorldActor::Step::none && !entity.step.otherFoot;
+    const float layer = (exitSample ? entity.gaitSample : entity.recoveryExit) * float(clip->layers - 1);
     const Uint32 lo = Uint32(std::floor(layer)), hi = std::min(lo + 1, clip->layers - 1);
     if (stride > UINT32_MAX ||
         std::uint64_t(clip->baseFloat4) + (std::uint64_t(hi) * clip->frames + std::max(a,b)) * stride > UINT32_MAX)
@@ -165,7 +169,7 @@ inline bool sample(const ActorPackage &asset, const WorldActor &entity, Sample &
     const bool planting = fieldPlant && entity.load.furrow && poses.seed.start &&
                           time >= poses.seed.release && time < poses.seed.end;
     const bool reachCan = fieldPlant && a >= Poses::canStart;
-    if (poses.rest && person && !live && !entity.recoveryExit) {
+    if (poses.rest && person && !live && !entity.recoveryExit && !exitSample) {
         const auto &cue = entity.step;
         if (unsigned(cue.from) > unsigned(WorldActor::Step::water))
             return false;

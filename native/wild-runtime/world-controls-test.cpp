@@ -4,6 +4,8 @@
 #include "hud-defense.h"
 #include <json.hpp>
 #include "webgpu/tutorial-hud.h"
+#include "webgpu/camera-solids.h"
+#include "webgpu/action-hud.h"
 #include <cmath>
 #include <cstdio>
 float WorldFrame::heightAt(float x, float z) const {
@@ -75,7 +77,32 @@ static void scaledHud() {
     }
 }
 static void placementHud(WildUI &ui) {
-    for (auto [w,h] : {std::pair{320,240}, {390,270}, {412,280}, {390,320}, {520,240}, {568,320}}) {
+    // A one-pixel resize must not reseat a pointing guide. A new
+    // target still gets a fresh choice, including after a hidden frame.
+    for (bool reduced : {false,true}) {
+        WorldCamera cam{0,.18f,0,0,.72f,14.f};
+        const auto floor=[](float,float){return 0.f;};
+        wild::render::GuideTravel travel;
+        auto at=[&](int w,int sequence) {
+            const wild::HudActions actions(w,280,false);
+            const bool started=travel.update(sequence,false,0,reduced);
+            const std::optional<wild::render::GuideTravel::Cue> cue={{started,0,.025f,0,w,280}};
+            travel.age=1;
+            return *travel.flight(cue,cam,actions.placement(true).hint,floor,nullptr,wild::guideInset(actions));
+        };
+        const auto first=at(412,1);
+        travel.update(1,true,.04f,reduced);
+        const auto edge=at(433,1), next=at(434,1), wide=at(440,1);
+        check(first.x>0 && wide.x>0 && std::abs(edge.x-next.x)<.03f &&
+              std::abs(edge.scale-next.scale)<.03f && wide.weight==1,"Resize switched pointing shoulder");
+        const auto fresh=at(440,2);
+        check(fresh.x>0 && fresh.scale==wide.scale && fresh.x==wide.x,
+              "Reacquiring the same compact site lost the clear shoulder");
+        check(at(520,3).x<0 && at(412,3).x<0,"Next marker retained wrong shoulder");
+        travel.update(0,false,0,reduced);
+        check(at(412,3).x>0,"Dismissal retained the previous shoulder");
+    }
+    for (auto [w,h] : {std::pair{320,240}, {390,270}, {412,280}, {434,280}, {440,280}, {478,280}, {500,320}, {390,320}, {520,240}, {568,320}}) {
         const wild::HudActions actions(w,h,false);
         const auto controls = actions.placement(true);
         const auto inset = wild::guideInset(actions);
@@ -86,8 +113,24 @@ static void placementHud(WildUI &ui) {
             const auto site = wild::render::projectGuide(0,0,0,cam,w,h);
             check(site && actions.groundAt(site->x,site->y,controls), "centred site is tappable");
             const auto pose = wild::guideFlight(0,.025f,0,cam,w,h,controls.hint,1,0,true,floor,1,inset);
+            if (w==390 && h==270 && distance==14.f) {
+                check(pose.x>1.f && pose.scale>2.5f && pose.targetX==0 && pose.targetZ==0,
+                      "compact guide lost size or changed the marker");
+                const auto aim=wild::guideAim<std::array<float,3>>(pose);
+                check(aim[0]<0 && std::abs(pose.x+pose.scale*(aim[0]*std::cos(pose.yaw)+aim[2]*std::sin(pose.yaw)))<.001f,
+                      "compact guide pointed away from the marker");
+            }
             const auto eye = wild::render::projectGuide(pose.x,pose.y+.28f*pose.scale,pose.z,cam,w,h);
             check(eye && actions.groundAt(eye->x,eye->y,controls), "compact hint clears face");
+            if (w>=434 && w<=500) {
+                check(pose.x>0 && pose.scale>1.5f*distance/14.f,"small reacquired guide");
+                for (float side : {-.16f,.16f}) {
+                    const auto edge=wild::render::projectGuide(pose.x+side*pose.scale,
+                        pose.y+.39f*pose.scale,pose.z,cam,w,h);
+                    check(edge && edge->x<actions.rect(17).x && actions.groundAt(edge->x,edge->y,controls),
+                          "compact guide overlaps the confirmation row or rail");
+                }
+            }
         }
     }
     for (auto [w,h] : {std::pair{320,240}, {390,270}, {412,280}, {390,320}, {520,240}, {390,844}, {616,408}, {725,408}, {1280,720}}) {
@@ -1030,6 +1073,64 @@ int main() {
                     {"crops",Rows::array()},{"beasts",Rows::array()},{"blessings",Rows::array()},
                     {"repairs",{{"repair-1",target.x,target.z,1.2,true}}},
                     {"removals",{{target.id,target.x,target.z,1.2,true,6,true}}}};
+    {
+        struct Host {
+            wild::render::EventFrame raidFrame;
+            WorldCamera orbitCamera{0,2,0,.5f,.72f,38.75f},drawnCamera{};
+            unsigned drawnWidth=390,drawnHeight=844,biome=0;
+            float homeX=0,homeZ=0;
+            struct {float scale=1; int width=390,height=844;} hudSpace;
+            struct {std::vector<WorldItem> rows;const auto &items()const{return rows;}} current;
+            wild::webgpu::CameraSolids solids;
+            float heightAt(float,float) const {return 2.f;}
+        } host;
+        wild::webgpu::ActionHud hud;
+        auto d=defense;
+        d["waveIndex"]=2;
+        d["beasts"]={{"a",0,7.8489,1.1,true},{"b",0,-7.8489,1.1,true},
+                     {"c",5.6834,10.8867,1.1,true},{"d",5.6834,-10.8867,1.1,true},
+                     {"e",8.9369,11.0466,1.1,true}};
+        Rows state={{"hud",{{"center",true},{"energy",75},{"raid",true},{"defense",d}}}};
+        check(hud.apply(state,[](float,float){return 2.f;}),"web split wave");
+        auto &cam=host.orbitCamera;
+        ui.begin();
+        check(hud.draw(ui,390,844,20,0,500,false,true,false,1,cam),"web raid HUD");
+        auto advance=[&](bool held){
+            if (hud.raidView(host.raidFrame,cam,390,844,.04f,false,false,false,held))
+                wild::liftCamera(cam,[](float,float){return 2.f;});
+        };
+        auto tap=[&]{
+            host.raidFrame.hold();
+            for(int j=0;j<3;j++) advance(true);
+            check(!hud.input(host,22,0,0),"web alert stays local");
+            for(int j=0;j<17;j++) advance(false);
+        };
+        advance(false);
+        const int originalWave = host.raidFrame.lastWave;
+        tap();
+        check(cam.x==0 && cam.z>7,"web first tap");
+        tap();
+        check(cam.x>8 && cam.z>11,"web repeat after held input");
+        check(originalWave>=0 && host.raidFrame.lastWave==originalWave,"overview preserves the current wave");
+        host.raidFrame.interrupt();
+        cam={0,2,0,0,.72f,38.75f};
+        state["hud"]["defense"]["beasts"]={{"a",-7,0,1.1,true},{"b",7,0,1.1,true}};
+        check(hud.apply(state,[](float,float){return 2.f;}),"web two distant flanks");
+        tap();
+        check(cam.x==-7,"web focus after interruption");
+        tap();
+        check(std::abs(cam.x)<.001f && cam.distance>54 && cam.distance<=65,"web common centre");
+        host.raidFrame.interrupt();
+        cam={0,2,0,0,.72f,38.75f};
+        state["hud"]["defense"]["beasts"]={{"a",-5,0,1.1,true},{"b",5,0,1.1,true}};
+        check(hud.apply(state,[](float,float){return 2.f;}),"web HUD flanks");
+        tap();
+        tap();
+        auto right=wild::render::projectGuide(5,3.1f,0,cam,390,844);
+        auto left=wild::render::projectGuide(-5,3.1f,0,cam,390,844);
+        check(left && left->x>46.8f && right && right->x<wild::HudActions(390,844,false).rect(17).x-15,
+              "web overview keeps the right flank clear of actions");
+    }
     defense["waveIndex"]=2;
     wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
     check(c.live.raidWave==2,"shared defense wave");
@@ -1448,6 +1549,53 @@ int main() {
         raid.update(.1f);
         check(raid.camera.x==held.x,"manual camera precedes raid");
         raid.open(village,g,reduced);
+        {
+            WorldControls split;
+            split.open(village,g,reduced);
+            split.resize(390,844);
+            split.live.active=split.live.raid=true;
+            split.camera={0,2,0,.5f,.72f,38.75f};
+            for (auto pos : {std::pair{20.1511f,7.8489f},{20.1511f,-7.8489f},
+                             {25.8345f,10.8867f},{25.8345f,-10.8867f},{29.088f,11.0466f}})
+                split.live.beasts.push_back({"",pos.first,village.heightAt(pos.first,pos.second),
+                                             pos.second,1.1f,true});
+            auto &pack=split.live.beasts;
+            auto tap=[&] {
+                for (auto r : split.testControls()) if (r[0]==22) {
+                    SDL_Event e{};
+                    e.type=SDL_EVENT_FINGER_DOWN;
+                    e.tfinger.fingerID=97;
+                    e.tfinger.x=(r[1]+r[3]/2)/390;
+                    e.tfinger.y=(r[2]+r[4]/2)/844;
+                    split.event(e);
+                    for (int j=0;j<3;j++) split.update(.04f);
+                    e.type=SDL_EVENT_FINGER_UP;
+                    split.event(e);
+                    return;
+                }
+                check(false,"raid button available");
+            };
+            tap();
+            check(split.camera.x==pack.front().x,"first request keeps the original threat");
+            tap();
+            check(split.camera.x!=pack.front().x,"repeat shows the split pack");
+            const auto bar=wild::HudActions(390,844,false);
+            const auto top=bar.rect(17), bottom=bar.rect(21);
+            for (const auto &b : pack) {
+                auto p=wild::render::projectGuide(b.x,b.y+1.1f,b.z,split.camera,390,844);
+                check(p && p->x>46.8f && p->x<343.2f && p->y>126.6f && p->y<717.4f,
+                      "all eligible threats in the overview");
+                check(p && (p->x<top.x-15 || p->y<top.y-15 || p->y>bottom.y+bottom.h+15),
+                      "touch overview clears the action column");
+            }
+            split.focusRaid();
+            split.event(wheel);
+            tap();
+            check(split.camera.x==pack.front().x,"wheel cancels overview");
+            pack.push_back({"far",-80,2,-80,1,true});
+            tap();
+            check(split.camera.x==pack.front().x,"unreachable overview preserves lead");
+        }
         raid.live.beasts={{"lead",2,2,3,1,true}};
         raid.focusRaid();
         check(raid.camera.x==2 && raid.camera.z==3,"reduced motion alert");

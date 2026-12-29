@@ -119,7 +119,8 @@ struct CameraFocus {
             const float tanY=std::tan(worldHalfFov), tanX=tanY*std::max(1,width)/std::max(1,height);
             const float fit=guideFit(cam.distance*tanY,cam.distance*tanX,cp,sp,tanX,tanY,cam.distance,hud);
             const float reach=cam.distance*cp, y=guideLift*fit;
-            const float x=-guideGap*fit*sz, z=guideGap*fit*sx;
+            const float gap=hud.opposite?-guideGap:guideGap;
+            const float x=-gap*fit*sz, z=gap*fit*sx;
             // A nearby eave occupies more of the frame. Allow up to
             // another ten degrees at close range, fading out by 20 m.
             const float extra=std::clamp((20.f-cam.distance)*.25f,0.f,1.f);
@@ -166,11 +167,13 @@ struct GuideTravel {
     // immediately, but the guide still needs to finish the same arc.
     struct Offset { float x, y, z, age; };
     std::optional<Offset> offset;
+    std::optional<bool> opposite;
 
     float seconds() const { return reduced ? 0.f : elapsed; }
 
     // Hiding the HUD suspends the current target. Losing it ends this trip.
     bool update(std::uint64_t target, bool hidden, float dt, bool reduceMotion = false) {
+        if (!target || target != sequence) opposite.reset();
         if (!target || target != sequence || reduceMotion) offset.reset();
         // Once the guide has appeared at full reach, a preference change
         // must not replay takeoff or pull the arm back on this same trip.
@@ -204,6 +207,12 @@ struct GuideTravel {
                                      const Rect &origin, Height ground, const CameraFocus *focus = nullptr,
                                      GuideInset hud = {}) {
         if (!cue) return {};
+        // A resize can change the panel layout while a hand is already
+        // extended. Keep the chosen side until the marker changes.
+        if (hud.rail>0) {
+            if (!opposite) opposite=hud.opposite;
+            hud.opposite=*opposite;
+        }
         // Project the flight relative to the moving camera. Otherwise the
         // interpolated world position can cross behind the eye during a pan.
         // Keep the real target for the arm and marker throughout the trip.

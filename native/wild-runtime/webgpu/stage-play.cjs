@@ -56,8 +56,9 @@ const graphicsNames = [
 for (let v = 0; v < 2; v++)
   for (let b = 0; b < 6; b++)
     for (let c = 0; c < 5; c++) graphicsNames.push(`site-${v}-${b}-${c}.json`);
+const workers = ['youngMale', 'youngFemale', 'olderMale', 'olderFemale'];
 const models = [
-  'youngMale', 'youngFemale', 'olderMale', 'olderFemale', 'buffalo', 'hyena', 'lion', 'rhino', 'warthog',
+  ...workers, 'buffalo', 'hyena', 'lion', 'rhino', 'warthog',
   'guardian'
 ];
 const engineNames = ['campaign-worker.mjs', 'wild-native-worker.mjs', 'wild-native-worker.wasm'];
@@ -101,7 +102,13 @@ function addRuntimeFiles(add, g, e, a, t, resources, worker = e) {
   }
   for (const n of names) add('tutorial/' + n, t, n);
 }
-function stage(graphics, engine, dest, resources, env = process.env) {
+// Keep the synchronous file-list harness independent of ESM on Node 20.
+// The release entry point additionally checks the actual worker banks.
+async function stageRelease(graphics, engine, dest, resources, env = process.env) {
+  const {verifyWorkerBank} = await import('../actors/verify-worker-bank.mjs');
+  return stage(graphics, engine, dest, resources, env, verifyWorkerBank);
+}
+function stage(graphics, engine, dest, resources, env = process.env, verifyWorkerBank) {
   if (!path.isAbsolute(dest)) throw Error('Destination must be absolute');
   const g = fs.realpathSync(graphics), e = fs.realpathSync(engine),
         worker = fs.realpathSync(env.WILD_NATIVE_WORKER || e),
@@ -141,6 +148,10 @@ function stage(graphics, engine, dest, resources, env = process.env) {
     throw Error('Invalid native campaign module');
   if (fs.readFileSync(files.get('wild-webgpu.js'), 'utf8').includes('_wildProbe'))
     throw Error('Configure with -DWILD_WEB_PROBE=OFF before staging');
+  if (verifyWorkerBank) {
+    for (const id of workers)
+      verifyWorkerBank(id, fs.readFileSync(files.get('actors/' + id + '.wga')));
+  }
   fs.mkdirSync(out);
   for (const [name, source] of files) {
     const target = path.join(out, ...name.split('/'));
@@ -152,19 +163,19 @@ function stage(graphics, engine, dest, resources, env = process.env) {
 module.exports = {
   addRuntimeFiles,
   stage,
+  stageRelease,
   graphicsNames,
   musicFiles,
   engineNames,
   models
 };
-if (require.main === module) {
-  try {
-    if (process.argv.length !== 5)
-      throw Error('usage: stage-play.cjs <graphics> <engine> <new-absolute-directory>');
-    const resources = require('../campaign-physics/web-resources.cjs').resources;
-    console.log('Staged', stage(...process.argv.slice(2), resources), 'files')
-  } catch (e) {
-    console.error(e.message);
-    process.exitCode = 1
-  }
+async function main() {
+  if (process.argv.length !== 5)
+    throw Error('usage: stage-play.cjs <graphics> <engine> <new-absolute-directory>');
+  const resources = require('../campaign-physics/web-resources.cjs').resources;
+  console.log('Staged', await stageRelease(...process.argv.slice(2), resources), 'files');
 }
+if (require.main === module) main().catch(e => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

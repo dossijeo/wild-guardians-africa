@@ -445,6 +445,7 @@ int main() {
         }
         // A single carrier is closest to both plants. Each harvest
         // still needs its own reaction, independent of publication order.
+        for (bool prior : {false,true})
         for (bool reverse : {false,true}) for (bool swap : {false,true}) for (bool constrained : {false,true}) {
             wild::acting::VillageScene scene;
             std::vector<WorldActor> before, after;
@@ -469,12 +470,70 @@ int main() {
                 if (tick>=0)
                     cue["village"]=J::array({J::array({"lift",swap?1.8:0.,0,tick*.04,.55}),
                                              J::array({"lift",swap?0.:1.8,0,tick*.04,.55})});
+                if (prior) {
+                    // A separate harvest completed one publication earlier.
+                    // Its age now equals the gap when the other two lift.
+                    auto &p=after.emplace_back();
+                    p.id="worker-3";
+                    p.faceTraits=44;
+                    p.model="olderMale";
+                    p.clip="carry";
+                    p.time=.04f*(tick+1);
+                    p.x=5.f;
+                    if (tick<0) cue["village"]=J::array();
+                    auto &rows=cue["village"];
+                    rows.insert(rows.begin(),J::array({"lift",5.,0.,.04*(tick+1),.55}));
+                }
                 scene.present(cue,12.+.04*tick,{false,false,false,true,1},{.04,0,tick>=0},
                               before,after,effects,[](float,float){return 0.f;});
                 before=after;
             }
-            check(after[0].gazeY<0 && after[1].gazeY<0 && effects.size()==2,
+            check(after[0].gazeY<0 && after[1].gazeY<0 && effects.size()==(prior?3u:2u),
                   "Two harvests gave both lifts to the same worker");
+            if (prior)
+                check(after[2].gazeY<0,
+                      "Matching new lifts displaced the previous owner");
+        }
+        // Growth on one plot followed by multiplication on another. Only
+        // the existing witness may finish looking away during cooldown.
+        for (bool task : {false,true}) {
+            wild::acting::VillageScene scene;
+            std::vector<WorldActor> before, after;
+            std::vector<WorldEffect> effects;
+            double prior=34.;
+            auto publish=[&](int ms,bool second,bool paused=false) {
+                after.clear();
+                for (int i=0;i<2;++i) {
+                    auto &p=after.emplace_back();
+                    p.id=i?"worker-12":"worker-10"; p.model=i?"youngFemale":"youngMale";
+                    p.clip=task && ms==880 && !i ? "walk" : "idle";
+                    p.x=i?81.57308f:82.97668f; p.z=i?4.39896f:4.21247f;
+                    p.yaw=i?-.81924f:-.10934f;
+                    p.faceTraits=42+i; p.temperament=i?11667070:8744245;
+                }
+                if (second) std::swap(after[0],after[1]);
+                const double now=34.+ms*.001, start=second?34.8:34.;
+                const float x=second?88.5f:82.5f, z=second?10.5f:6.f;
+                auto &g=after.emplace_back();
+                g.id="summoned-guardian"; g.x=x-2; g.z=z+2; g.y=2.25f; g.scale=2.4f; g.time=float(now-start);
+                J input={{"gesture",{{"kind",second?"multiply":"growth"},{"at",start},
+                                     {"contact",{{"x",x},{"z",z}}}}}};
+                scene.present(input,now,{false,false,paused,true,1},{now-prior,0,!before.empty()},
+                              before,after,effects,[](float,float){return 0.f;});
+                check(after[!second].glance==0 && after[!second].gazeY==0,"Spell recruited another witness");
+                prior=now;
+                before=after;
+                return after[second].glance;
+            };
+            for (int ms=0;ms<800;ms+=40) publish(ms,false);
+            const float turn=publish(800,false);
+            check(turn<-.46f && publish(800,true)==turn,"Second spell cut the previous glance");
+            const float easing=publish(840,true);
+            check(std::abs(easing-.84375f*turn)<.00001f && publish(840,true,true)==easing,
+                  "Repeated cast lost the paused gaze");
+            check(std::abs(publish(880,true)-(task?0.f:.5f*turn))<.00001f,"Cast overrode work");
+            check(std::abs(publish(920,true)-(task?0.f:.15625f*turn))<.00001f,"Cast resumed after work");
+            check(!publish(960,true),"Interrupted gaze did not settle");
         }
         // A visible notice yields to a summoned guardian, including when
         // another worker is closer to the spell than the original witness.
@@ -1370,6 +1429,19 @@ int main() {
             // pouring. The can must appear at the grip, not a frame early.
             row[2]="plant";
             const float pourRate=(row[1]=="youngFemale" || row[1]=="youngMale")?1.5f:1.f;
+            // Four ticks can span the last reach and first pour.
+            partialStep(now-.58,3.8-.12*pourRate,1);
+            const auto priorGap=p[0].time;
+            row[2]="water";partialStep(now-.42,.04*pourRate,0);
+            check(p[0].clip=="plant" && p[0].time==priorGap,"Skipped reach flashed the can");
+            world.interpolatePublished(frame,.08f);
+            check(p[0].clip=="plant" && std::abs(p[0].time-(3.8f-.04f*pourRate))<.00001f,
+                  "Skipped reach lost its work clock");
+            world.interpolatePublished(frame,.04f);
+            check(p[0].clip=="water" && p[0].time<.000001f,"Skipped reach missed the grip");
+            world.interpolatePublished(frame,1);
+            check(std::abs(p[0].time-.04f*pourRate)<.00001f,"Skipped reach changed the pour");
+            row[2]="plant";
             partialStep(now-.40,3.8-.06*pourRate,1);
             const auto priorReach=p[0];
             row[2]="water";
@@ -1746,11 +1818,44 @@ int main() {
                 }
             }
         }
+        for (auto model:{"olderMale","olderFemale","youngMale","youngFemale"}) {
+            for (auto clip:{"walk","run"}) {
+                clock+=1;
+                grow["actors"]=J::array({J::array({"worker-1",model,clip,2,3,0,.2,.5})});
+                sample(clock);
+                auto &exitRow=grow["actors"][0];
+                exitRow[7]=1./3.;
+                partialStep(clock+.04,.24,0);
+                check(world.actors()[0].gaitSample==.5f,"Recovery jumped on publication");
+                world.interpolatePublished(frame,.02f);
+                const auto mid=world.actors()[0];
+                check(std::abs(mid.gaitSample-5.f/12)<.00001f && mid.recoveryExit==1.f/3,
+                      "Visual weight replaced authoritative recovery");
+                exitRow[7]=1./6.;
+                partialStep(clock+.08,.28,0);
+                check(std::abs(world.actors()[0].gaitSample-mid.gaitSample)<.00001f,
+                      "Early publication reset the recovery sample");
+                world.interpolatePublished(frame,1);
+                exitRow[7]=0;
+                partialStep(clock+.12,.32,.02f);
+                check(std::abs(world.actors()[0].gaitSample-1.f/12)<.00001f &&
+                      !world.actors()[0].recoveryExit,"Lost the last recovery layer");
+                world.interpolatePublished(frame,1);
+                check(world.actors()[0].gaitSample<0,"Exit sample outlived recovery");
+                exitRow[7]=1;
+                partialStep(clock+.16,.36,.02f);
+                check(world.actors()[0].gaitSample<0,"New recovery inherited an old layer");
+                exitRow[7]=0;
+                partialStep(clock+.20,.40,.02f);
+                check(world.actors()[0].gaitSample<0,"Impossible exit rate entered the palette");
+            }
+        }
         grow["actors"]=J::array({J::array({"worker-1","youngMale","walk",2,3,0,2.83,.8})});
         sample(1100.);
         grow["actors"][0][7]=.6;
         check(std::abs(partialStep(1100.05,.03,.025f)-2.8675f)<.00001f &&
               world.actors()[0].recoveryExit==.6f,"Exit lost walking phase");
+        check(std::abs(world.actors()[0].gaitSample-.7f)<.00001f,"Recovery skipped a layer at wrap");
         auto lastPose=world.actors()[0];
         lastPose.clip="getup";lastPose.recoveryExit=0;lastPose.time=3.18f;
         const auto landed=world.actors()[0];

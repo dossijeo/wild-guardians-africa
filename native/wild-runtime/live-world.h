@@ -490,6 +490,19 @@ class LiveWorld {
                     a.time = wild::acting::wrapWorkerTime(*prev, a, workerSpan, blend);
             }
             if (a.faceTraits) {
+                // Keep the published recovery owner and root. Only the
+                // locomotion palette follows the displayed exit weight.
+                if (continuousActing && (prev->recoveryExit>0 || prev->gaitSample>0) &&
+                    !a.sampleId && !prev->sampleId && !a.motionId && !prev->motionId &&
+                    a.model==prev->model && a.faceTraits==prev->faceTraits &&
+                    a.clip==prev->clip && (a.clip=="walk" || a.clip=="run") &&
+                    a.recoveryExit<=prev->recoveryExit) {
+                    const float prior=prev->gaitSample>=0 ? prev->gaitSample : prev->recoveryExit;
+                    const float drop=prior-a.recoveryExit;
+                    // Exit lasts 240 ms. Reject an unrelated reset or seek.
+                    if (drop>0 && prior<=1 && drop*.24f<=workerSpan+.00001f)
+                        a.gaitSample=a.recoveryExit+drop*tail;
+                }
                 wild::acting::interpolateLoad(*prev,a,tail,workerSpan);
                 wild::acting::interpolateStep(*prev,a,tail);
                 if (continuousActing) wild::acting::interruptWork(*prev,a,tail);

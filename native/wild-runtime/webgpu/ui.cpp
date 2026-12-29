@@ -967,7 +967,7 @@ EMSCRIPTEN_KEEPALIVE int wildPanelAim(float x, float y) {
 EMSCRIPTEN_KEEPALIVE void wildRaidHold(int held) {
     if (!screen) return;
     screen->raidHeld = held != 0;
-    if (held) screen->raidFrame.cancel();
+    if (held) screen->raidFrame.hold();
 }
 EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
     if (screen) screen->actors.actions.hold(id);
@@ -1006,6 +1006,9 @@ EMSCRIPTEN_KEEPALIVE int wildGuideVoice(unsigned length, int english) {
 EMSCRIPTEN_KEEPALIVE int wildGuideSpeaking() { return screen && screen->actors.guideSpeaking(); }
 #endif
 EMSCRIPTEN_KEEPALIVE int wildGuideVisible() { return screen && screen->actors.guiding(); }
+EMSCRIPTEN_KEEPALIVE int wildRaidMoving() {
+    return screen && screen->player && screen->terrainReady && screen->raidFrame.moving();
+}
 EMSCRIPTEN_KEEPALIVE int wildGuideFlight() {
     return screen && screen->actors.flying() ? int(1000 * screen->actors.flight->weight) : -1;
 }
@@ -1094,9 +1097,9 @@ EMSCRIPTEN_KEEPALIVE int wildDraw(unsigned width, unsigned height, int day, doub
         screen->guideLast = now;
         if (screen->player && focus == screen->focus &&
             actors.actions.raidView(screen->raidFrame,cam,width,height,delta,actors.reducedMotion(),
-                screen->raidHeld || modal || layout.reading || goal.has_value() ||
+                modal || layout.reading || goal.has_value() ||
                 screen->reveal.moving() || actors.summoned(),
-                screen->paused)) {
+                screen->paused,screen->raidHeld)) {
             if (!wild::liftCamera(cam,ground)) return 0;
             screen->manualCamera = cam;
             screen->manualSequence = 0;

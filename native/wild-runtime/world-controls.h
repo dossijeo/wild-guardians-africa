@@ -503,11 +503,18 @@ class WorldControls {
         eventFrame.begin(camera,x,z,width,height,3.8f,4.5f,false);
         if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
     }
-    void focusRaid() {
+    void focusRaid(bool requested = false) {
         const auto *b = threat();
         if (!world || !b || !std::isfinite(world->heightAt(b->x,b->z))) return;
         cameraFocus.cancel();
-        eventFrame.alert(camera,*b,live.beasts,width,height);
+        const bool wider = requested && eventFrame.overview(camera,b,live.beasts,width,height,
+            wild::render::RaidRail(wild::HudActions(width,height,live.extra)),[&](WorldCamera &v) {
+                const auto before = v;
+                wild::panCamera(v,homeX,homeZ,0,0);
+                return v.x==before.x && v.z==before.z &&
+                       wild::liftCamera(v,[&](float x,float z){ return world->heightAt(x,z); });
+            },[&](WorldCamera &v){ wild::clearCameraEye(v,*world,width,height); });
+        if (!wider) eventFrame.alert(camera,*b,live.beasts,width,height);
         if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
     }
     void cancelPointer() {
@@ -669,7 +676,10 @@ class WorldControls {
         const bool blocked = held || modal() || tool || cameraFocus.moving();
         if (live.active && eventFrame.notify(live,camera,width,height,blocked || live.paused))
             focusRaid();
-        if (blocked) eventFrame.cancel();
+        if (blocked) {
+            if (livePointer && liveArmed==22) eventFrame.hold();
+            else eventFrame.cancel();
+        }
         if (cameraFocus.moving())
             cameraFocus.advance(camera, dt);
         else if (eventFrame.moving())
@@ -1077,7 +1087,7 @@ class WorldControls {
         if (id != 22) return choosePanel(id);
         if (live.busy || live.outcome) return;
         hoverCard = -1;
-        focusRaid();
+        focusRaid(true);
     }
     void choosePanel(int id) {
         hoverCard = -1;

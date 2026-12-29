@@ -29,8 +29,8 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     if (!module._wildDraw(width, height, day, time, money, english, fx, fy, fz, guide.tick()))
       throw Error('HUD draw failed');
     ++submitted;
-    // Keep the guide moving while the tutorial has paused the simulation.
-    if (module._wildGuideVisible()) refresh();
+    // Finish presentation motion even when the campaign clock is paused.
+    if (module._wildGuideVisible() || module._wildRaidMoving()) refresh();
   }
   return {
     // Freeze the world in this input turn before issuing the save command.

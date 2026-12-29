@@ -6,14 +6,23 @@ namespace wild {
 inline constexpr float guideGap = 2.55f, guideLift = 2.54f;
 // Lower right corner of the placement overlay in viewport fractions.
 struct GuideInset {
-    float right=0, bottom=0, header=0;
+    float right=0, bottom=0, header=0, rail=0;
+    bool opposite=false;
 };
 template<class Actions>
 GuideInset guideInset(const Actions &actions) {
     const auto hint = actions.guideBounds();
     const int w = actions.width, h = actions.height;
     const float header = actions.headerBottom()+3;
-    return {(hint.x+hint.w+3)/std::max(1,w),(hint.y+hint.h+3)/std::max(1,h),header/std::max(1,h)};
+    const float right=(hint.x+hint.w+3)/std::max(1,w), bottom=(hint.y+hint.h+3)/std::max(1,h);
+    const float rail=(actions.rect(17).x-5)/std::max(1,w);
+    // Pick a shoulder on acquisition. The confirmation row can extend
+    // past the centre in a short landscape window.
+    // A few pixels between the button and the marker still leave the
+    // guide buried in the grass. Keep clearance for takeoff on short screens.
+    const bool opposite=actions.lowerHint() && w>=h && rail>.69f && bottom<.445f &&
+                        (right>.5f || (bottom<.405f && .5f-right < .25f*(rail-.5f)));
+    return {right,bottom,header/std::max(1,h),rail,opposite};
 }
 struct GuideFlight {
     float x, y, z, yaw, scale, time, weight;
@@ -42,7 +51,19 @@ inline float guideFit(float headroom, float lateral, float cp, float sp, float t
         const float below=std::max(0.f,1-2*hud.bottom)*tanY;
         const float rightFit=distance*sideRoom/(gap+lift*sp*sideRoom+.24f*size);
         const float lowerFit=distance*below/(lift*(cp+sp*below)+.52f*size);
-        fit=std::min(fit,std::max({.075f,rightFit,lowerFit}));
+        if (hud.opposite) {
+            const float room=std::max(0.f,2*hud.rail-1)*tanX;
+            const float railFit=distance*room/(gap+lift*sp*room+.38f*size);
+            fit=std::min(fit,std::max(.075f,railFit));
+            // In a narrower window the buttons can reach the same
+            // column as the face. Keep the arm, fit under the row.
+            if (hud.right>.5f) {
+                const float margin = (2*hud.rail-1)*(gap-.17f*size)/(gap+lift*sp*room+.38f*size) - (2*hud.right-1);
+                const float u = std::clamp(std::min(margin/.055f,(.234f-hud.header)/.022f),0.f,1.f);
+                const float belowRow = std::min(fit,std::max(.075f,lowerFit));
+                fit = belowRow + (fit-belowRow)*u*u*(3-2*u);
+            }
+        } else fit=std::min(fit,std::max({.075f,rightFit,lowerFit}));
         if (hud.header>0) {
             const float topRoom=std::max(0.f,1-2*hud.header)*tanY;
             const float headerFit=distance*topRoom/(lift*(cp+sp*topRoom)+.52f*size);
@@ -75,7 +96,8 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float headroom = targetDepth * tanY - targetUp;
     const float lateral = targetDepth * tanX - std::abs(targetSide);
     const float fit = guideFit(headroom,lateral,cp,sp,tanX,tanY,cam.distance,hud);
-    const float endX = tx - gap * fit * rightX, endZ = tz - gap * fit * rightZ;
+    const float sideGap = hud.opposite ? -gap : gap;
+    const float endX = tx - sideGap * fit * rightX, endZ = tz - sideGap * fit * rightZ;
     const float endY = std::max(ty, heightAt(endX, endZ)) + lift * fit;
     auto smooth = [](float v) {
         v = std::clamp(v, 0.f, 1.f);
@@ -91,7 +113,11 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     const float startZ = ez - depth * cy * cp - side * sy - up * cy * sp;
     // Clear the hint early, then ease back onto the pointing line.
     const float wide = smooth((float(w)/std::max(1,h)-.85f)/.35f);
-    const float lead = hud.right>0 ? wide*std::max(0.f,-side)*u*(1-u)*2.55f : 0.f;
+    // Pass the confirmation button early and ease back before the rail.
+    const float adjust = hud.opposite ? smooth((.525f-hud.right)/.025f)*smooth((hud.right-.35f)/.08f) : 0.f;
+    const float reach = (hud.opposite?3.35f:2.55f) + adjust *
+        (9.6f/(1.f+45.f*u*u) - 1.53f);
+    const float lead = hud.right>0 ? wide*std::max(0.f,-side)*u*(1-u)*reach : 0.f;
     const float x = startX + (endX - startX) * u + cy*lead;
     const float z = startZ + (endZ - startZ) * u - sy*lead;
     // Bound the parabolic rise by the clearance of the straight line
@@ -123,7 +149,7 @@ GuideFlight guideFlight(float tx, float ty, float tz, const Camera &cam, int w, 
     }
     const float crowded = std::max(wide*smooth((hud.bottom-.35f)/.065f),
                                    smooth((hud.right-.41f)/.08f)*smooth((hud.bottom-.25f)/.08f));
-    peak *= 1.f - .8f*std::max(crowded,smooth((hud.header-.14f)/.04f));
+    peak *= 1.f - (hud.opposite?.98f:.8f)*std::max(crowded,smooth((hud.header-.14f)/.04f));
     const float y = startY + (endY - startY) * u + peak * 4 * u * (1 - u);
     const float scale = initial * (1 - u) + size * fit * u;
     // Start parallel to the portrait plane, including from steep overhead views.

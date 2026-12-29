@@ -36,6 +36,7 @@ class VillageScene {
         double at = -1;
         uint32_t face = 0;
         float start[std::size(noticeChannels)]{};
+        float castSpan = 0; // A cut between spells only releases the first six channels.
     } exitNotice;
     static float lookAt(WorldActor &p, float x, float z, float age, float elevation, bool eyesOnly=false) {
         const auto smooth = [](float t) { t = std::clamp(t, 0.f, 1.f); return t*t*(3.f-2.f*t); };
@@ -254,14 +255,20 @@ class VillageScene {
         const bool local = gesture.is_null() && !h.raid && h.speed<5 && !h.hiring && elapsed >= noticedAt && elapsed < noticedAt+1.1;
         const bool bridgeNotice = agricultural && h.enabled && window.previousShown &&
             window.gap >= 0 && window.gap <= .25 && (!h.paused || window.gap == 0);
-        if (!bridgeNotice || started != lastGesture) exitNotice.at = -1;
-        if (bridgeNotice && !h.paused && lastGesture < 0 && !observer.empty() &&
-            shownExchange < 0 && elapsed - window.gap < noticedAt + 1.1) {
+        // Two crops may be enchanted in succession. Do not recruit a new
+        // witness during cooldown or redirect the old gaze to the new site.
+        const bool repeat = bridgeNotice && lastGesture >= 0 && started > lastGesture &&
+            started < nextGlance && age >= 0 && age < .25 && elapsed - window.gap < lastGesture + 1.65;
+        if (!bridgeNotice || (started != lastGesture && !(repeat && exitNotice.castSpan > 0)))
+            exitNotice.at = -1;
+        if (bridgeNotice && !observer.empty() && shownExchange < 0 &&
+            (repeat || (!h.paused && lastGesture < 0 && elapsed - window.gap < noticedAt + 1.1))) {
             for (const auto &old : before) {
                 if (old.id != observer || old.clip != "idle" || !worker(old)) continue;
                 exitNotice.id.swap(observer);
                 exitNotice.at = elapsed - window.gap;
                 exitNotice.face = old.faceTraits;
+                exitNotice.castSpan = repeat ? float(std::min(.16, lastGesture + 1.65 - exitNotice.at)) : 0.f;
                 for (size_t k=0; k<std::size(noticeChannels); ++k)
                     exitNotice.start[k] = old.*noticeChannels[k];
                 break;
@@ -269,7 +276,10 @@ class VillageScene {
         }
         if (localLook || (!local && (!agricultural || age >= 1.65)) || started != lastGesture) observer.clear();
         const bool choose = castLook || localLook;
-        lastGesture = started;
+        // A command issued at frozen time zero has not had a chance to
+        // select a witness. Keep the existing age and cooldown checks.
+        if (!h.paused || !agricultural || age != 0 || started < nextGlance)
+            lastGesture = started;
         const float tx = castLook ? gesture.at("contact").at("x").get<float>() : noticedX;
         const float tz = castLook ? gesture.at("contact").at("z").get<float>() : noticedZ;
         const float rangeSq = localLook ? 25.f : 49.f;
@@ -577,11 +587,14 @@ class VillageScene {
             }
         }
         if (exitNotice.at >= 0) {
-            const float u = float((elapsed-exitNotice.at)/release);
+            const bool cut = exitNotice.castSpan > 0;
+            const float u = float((elapsed-exitNotice.at)/(cut ? exitNotice.castSpan : release));
             if (departing == absent || !(u >= 0 && u < 1)) exitNotice.at = -1;
             else {
                 const float weight = 1-u*u*(3-2*u);
-                for (size_t k=0; k<std::size(noticeChannels); ++k) {
+                // Leave mouth and smile with the current mood on a repeated spell.
+                const size_t count = cut ? 6 : std::size(noticeChannels);
+                for (size_t k=0; k<count; ++k) {
                     auto &value = after[departing].*noticeChannels[k];
                     value += weight*(exitNotice.start[k]-value);
                 }

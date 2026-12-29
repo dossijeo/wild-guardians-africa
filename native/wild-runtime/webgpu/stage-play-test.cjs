@@ -1,7 +1,7 @@
 'use strict';
 const {test} = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'),
       path = require('node:path');
-const {stage, graphicsNames, engineNames, models} = require('./stage-play.cjs');
+const {stage, stageRelease, graphicsNames, engineNames, models} = require('./stage-play.cjs');
 const root =
     fs.mkdtempSync(path.join(process.env.WG_BETA_TMP || require('node:os').tmpdir(), 'wild-stage-test-'));
 const resources = require('../campaign-physics/web-resources.cjs').resources;
@@ -10,7 +10,7 @@ function put(root, name, data = '') {
   fs.mkdirSync(path.dirname(p), {recursive: true});
   fs.writeFileSync(p, data)
 }
-test('closed whitelist, isolated assets, preflight and no overwrite', () => {
+test('closed whitelist, isolated assets, preflight and no overwrite', async () => {
   let g = path.join(root, 'graphics'), e = path.join(root, 'engine'), a = path.join(root, 'actors'),
       t = path.join(root, 'tutorial'), out = path.join(root, 'out');
   for (const n of graphicsNames) put(g, n);
@@ -42,6 +42,10 @@ test('closed whitelist, isolated assets, preflight and no overwrite', () => {
   assert(graphicsNames.includes('prop-stream.mjs'));
   assert(graphicsNames.includes('licenses/meshoptimizer.txt'));
   assert(graphicsNames.includes('intro.mp4'));
+  // The whitelist fixture has empty WGA files. The release must reject
+  // them before creating a partial output even with an actor override.
+  await assert.rejects(stageRelease(g, e, out, resources, env), /WGA1: truncated header/);
+  assert(!fs.existsSync(out));
   let count = stage(g, e, out, resources, env);
   assert(count > 100);
   assert.deepEqual(fs.readdirSync(path.join(out, 'engine')).sort(), [...engineNames, 'motion-packs'].sort());

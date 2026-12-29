@@ -693,7 +693,13 @@ async function nightControls(earned) {
       saved=null;
       return copy;
     }
+    const priorDraws=hud.submitted;
     await item(22);
+    // Between two taps the camera must finish even with no worker ticks.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await wait(()=>hud.submitted>=priorDraws+6);
+    if(!session.playback.paused || latest.elapsed!==elapsed || session.count!==before)
+      throw Error('Threat framing advanced the paused campaign');
     const focus=latest.defense.beasts.find(row=>row[4]);
     if(!focus)throw Error('No eligible threat');
     const canBless=latest.defense.canBless;
