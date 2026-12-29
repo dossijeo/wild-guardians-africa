@@ -2,12 +2,11 @@
 #include "shift.h"
 #include "micro-economy.h"
 #include "view.h"
-#include "wall-defense.h"
+#include "startup-budget.h"
 #include <cmath>
 #include <limits>
 
 namespace wild::campaign::dawn {
-namespace model=workforce::model;
 using model::wageFloor;
 
 inline double unit(double value) { return std::clamp(value,0.,1.); }
@@ -84,43 +83,6 @@ inline void retire(Json &game) {
     plants.erase(std::remove_if(plants.begin(),plants.end(),[&](const Json &p) {
         return p.at("alive")!=true && !keep.count(p.at("id").get_ref<const std::string &>());
     }),plants.end());
-}
-
-inline int cheapestSeed() {
-    int seed=model::crops[0].cost;
-    for (const auto &crop:model::crops) seed=std::min(seed,crop.cost);
-    return seed;
-}
-
-// Once service has been resolved, a null center is a stranded asset, not
-// a day's work. If the last center fell, rebuilding can restore service.
-template<class Usable> inline bool anyProduce(const Json &game,Usable usable) {
-    for (const auto &crate:game.at("crates"))
-        if (!workforce::present(crate,"delivered") && usable(crate)) return true;
-    for (const auto &p:game.at("plants"))
-        if (p.at("alive")==true && !workforce::present(p,"blessing") && usable(p)) return true;
-    return false;
-}
-
-inline bool hasProduce(const Json &game,bool center) {
-    return anyProduce(game,[&](const Json &row) {
-        return !center || workforce::present(row,"centerId");
-    });
-}
-
-// Keep enough cash for the first productive order after paying the crew.
-// Only a standing center makes a wall refund available before sowing.
-inline int startupCost(const Json &game) {
-    const bool center=activeCenter(game)!=nullptr;
-    int seed=hasProduce(game,center)?0:cheapestSeed();
-    if (center && seed) {
-        for (const auto &s:game.at("structures")) {
-            if (s.at("kind")!="wall") continue;
-            seed=std::max(0,seed-walls::refund(s));
-            if (!seed) break;
-        }
-    }
-    return (center?0:model::centerPrice)+seed;
 }
 
 inline int minimum(const Json &game) {

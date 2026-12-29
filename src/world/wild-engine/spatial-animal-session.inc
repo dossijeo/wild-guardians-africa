@@ -79,6 +79,17 @@ static bool selectCrop(AnimalStart &a,uint64_t center,double yaw,uint64_t event,
     SpatialBodyView origin;
     if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost crop approach body");
     s.attackBlockers.clear();
+    // At admission the formation already assigned one fallback per body.
+    // A field lease must not steal a neighbour's only way to the farm
+    // while that neighbour is still waiting for its own route grant.
+    if (event) for (const auto &other:peers) if (other.actor!=a.actor) {
+        SpatialBodyView body;
+        if (!spatialReadBody(other.body,body)) throw std::logic_error("Lost formation body");
+        const auto radius=body.r+attackSiteMargin;
+        if (radius>2.) return false; // Outside the planner's transient blocker range.
+        s.attackBlockers.insert(s.attackBlockers.end(),{other.wall.id?other.x:other.centerX,
+            other.wall.id?other.z:other.centerZ,radius});
+    }
     // A stunned owner has no moving spatial intent, but its committed
     // order still holds the target while recovering.
     s.attackReservedTargets.clear();
@@ -87,7 +98,7 @@ static bool selectCrop(AnimalStart &a,uint64_t center,double yaw,uint64_t event,
     const auto leases=int(s.attackReservedTargets.size());
     int result;
     if (event) {
-        result=nav_animal_plan_wave_birth_crop(a.actor,origin.x,origin.z,origin.r,1,0,leases,0,
+        result=nav_animal_plan_wave_birth_crop(a.actor,origin.x,origin.z,origin.r,1,int(s.attackBlockers.size()/3),leases,0,
                                               s.session,event,a.body,center,yaw,a.phase);
     } else {
         const auto &held=s.guardianInterrupts.at(a.actor);
@@ -220,38 +231,135 @@ void interruptAnimal(const AnimalStart &a,bool retreat) {
     publishAnimalClock();
 }
 
+// Restore from the current body and the committed site. Only a live intent
+// owns a corridor, including one still waiting for a motion reservation.
+static void cropCorridor(const AnimalStart &a,const SpatialBodyView &origin,std::vector<float> &path) {
+    if (std::hypot(origin.x-a.x,origin.z-a.z)<=.01) {
+        path={float(a.x),float(a.z)};
+        return;
+    }
+    const auto prior=lazy_selected_context();
+    if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
+    const int count=state().gates.empty()?
+        spatial_world_route_cached(float(origin.x),float(origin.z),float(a.x),float(a.z)):
+        spatial_world_animal_retreat_route(float(origin.x),float(origin.z),float(a.x),float(a.z),origin.r);
+    if (count>0) {
+        const auto *points=spatial_world_route_ptr();
+        path.assign(points,points+size_t(count)*2);
+    }
+    spatial_select_nav_profile_index(prior);
+    if (count<=0) throw std::logic_error("Lost crop corridor");
+}
+
+// The chord to a crop can run straight through a building. Sweep the
+// untraveled part of the actual route before releasing its reservation.
+static bool clipAnimalPath(const AnimalStart &a,Point center,double radius,std::vector<float> &path) {
+    SpatialBodyView body;
+    if (!spatialReadBody(a.body,body)) throw std::logic_error("Lost approach body");
+    Point from{body.x,body.z};
+    path.clear();
+    if (!a.crop) {
+        Point end{a.x,a.z};
+        if (!stopAtDisc(from,center,radius,end)) return false;
+        path={float(end[0]),float(end[1])};
+        return true;
+    }
+    const auto &s=state();
+    const auto found=s.activeIntents.find(a.actor);
+    const auto *points=&path;
+    size_t first=0;
+    if (found!=s.activeIntents.end()) {
+        const auto &intent=found->second;
+        const auto &route=s.routeSlots.at(intent.slot);
+        if (!route.active || route.generation!=intent.generation || route.actor!=a.actor)
+            throw std::logic_error("Stale animal corridor");
+        points=&route.points;
+        if (!route.pendingResources && route.hasExecution) first=size_t(route.executionPose[5])*2;
+    } else cropCorridor(a,body,path);
+    for (size_t i=first;i<points->size();i+=2) {
+        Point end{(*points)[i],(*points)[i+1]};
+        if (stopAtDisc(from,center,radius,end)) {
+            if (points==&path) path.resize(i);
+            else path.assign(points->begin()+first,points->begin()+i);
+            path.push_back(float(end[0]));
+            path.push_back(float(end[1]));
+            return true;
+        }
+        from=end;
+    }
+    return false;
+}
+
 // During the stun the engine keeps the physical disc and gait but has no
 // active route. Resume at the live clock, never at the old strike deadline.
-void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
+static bool resumeOnPath(const AnimalStart &a,double yaw,uint64_t center,std::vector<float> path,Point disc={},double radius=0) {
     auto &s=state();
     auto &held=s.guardianInterrupts.at(a.actor);
     if (!nav_animal_guardian_interrupt_current(s.session,a.actor,a.body,held.revocation))
         throw std::logic_error("Lost stunned body");
     // The target may have fallen while a different animal was stunned.
     if (!center && !held.exit) held.exit=std::array<double,2>{a.exitX,a.exitZ};
-    if (center) s.attackRouteInput={float(a.x),float(a.z)};
+    const double x=path.empty()?a.x:path[path.size()-2],z=path.empty()?a.z:path.back();
+    if (center) {
+        if (!path.empty()) s.attackRouteInput=std::move(path);
+        else if (a.crop) {
+            SpatialBodyView origin;
+            if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost crop owner");
+            cropCorridor(a,origin,s.attackRouteInput);
+        } else s.attackRouteInput={float(a.x),float(a.z)};
+    }
     const auto prior=lazy_selected_context();
     if (spatial_select_nav_profile_index(a.profile)<=0) throw std::runtime_error("Missing animal profile");
-    int count=1;
-    if (center && a.crop) {
+    const auto count=int(s.attackRouteInput.size()/2);
+    const auto target=a.crop?a.crop:a.wall.id?a.wall.id:center;
+    auto reserve=[&](double px,double pz) {
+        return nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,target,center,count,
+                                                 px,pz,yaw,held.phase,a.wall.barrier);
+    };
+    int result=center?reserve(x,z):nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,held.revocation,
+                                                                    a.exitX,a.exitZ,yaw,held.phase);
+    // Two approaches that had distinct targets may meet at the same
+    // obstacle. Try nearby contacts on its visible arc, retaining the
+    // prefix. The ordinary lease checks still own the final decision.
+    auto occupied=[&]{return result==-6 || (radius>0 && result==-5);};
+    if (center && radius>0 && occupied()) {
         SpatialBodyView origin;
-        if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost crop owner");
-        if (std::hypot(origin.x-a.x,origin.z-a.z)>.01) {
-            count=spatial_world_route_cached(float(origin.x),float(origin.z),float(a.x),float(a.z));
-            if (count<=0) throw std::logic_error("Lost crop corridor");
-            const auto *path=spatial_world_route_ptr();
-            s.attackRouteInput.assign(path,path+size_t(count)*2);
+        if (!spatialReadBody(a.body,origin)) throw std::logic_error("Lost approach owner");
+        auto &line=s.attackRouteInput;
+        const double ax=count>1?line[line.size()-4]:origin.x,az=count>1?line[line.size()-3]:origin.z;
+        const auto angle=std::atan2(z-disc[1],x-disc[0]);
+        constexpr double step=3.14159265358979323846/12;
+        for (int i=1;i<=12 && occupied();++i) {
+            const double turn=angle+step*(i%2?(i+1)/2:-i/2);
+            const double dx=std::cos(turn),dz=std::sin(turn);
+            const float px=float(disc[0]+radius*dx),pz=float(disc[1]+radius*dz);
+            if ((ax-px)*dx+(az-pz)*dz<0 || spatial_animal_attack_segment_clear(ax,az,px,pz,origin.r)!=1) continue;
+            line[line.size()-2]=px;
+            line.back()=pz;
+            result=reserve(px,pz);
         }
     }
-    const int result=center?
-        nav_animal_plan_guardian_approach(s.session,a.actor,a.body,held.revocation,a.crop?a.crop:a.wall.id?a.wall.id:center,center,count,
-                                         a.x,a.z,yaw,held.phase,a.wall.barrier):
-        nav_animal_plan_guardian_retreat(s.session,a.actor,a.body,held.revocation,
-                                        a.exitX,a.exitZ,yaw,held.phase);
     spatial_select_nav_profile_index(prior);
+    if (center && occupied()) return false;
     requireAnimalStep(result,"Interrupted route");
     publishAnimalClock();
     acquireAnimalRoute(a.actor);
+    return true;
+}
+
+void resumeAnimal(const AnimalStart &a,double yaw,uint64_t center) {
+    if (!resumeOnPath(a,yaw,center,{})) throw std::logic_error("Occupied fixed approach");
+}
+
+DiscApproach approachAnimal(const AnimalStart &a,double yaw,uint64_t center,Point obstacle,double radius,bool live) {
+    std::vector<float> path;
+    const bool clipped=radius>0 && clipAnimalPath(a,obstacle,radius,path);
+    if (live) {
+        if (radius>0 && !clipped) return DiscApproach::Clear;
+        interruptAnimal(a,false);
+    }
+    if (!resumeOnPath(a,yaw,center,std::move(path),obstacle,clipped?radius:0.)) return DiscApproach::Blocked;
+    return clipped?DiscApproach::Contact:DiscApproach::Clear;
 }
 
 // A breach can expose terrain or another obstacle that was never swept

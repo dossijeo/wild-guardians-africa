@@ -285,34 +285,43 @@ void beginHit(Json &game,Json &animal,std::uint64_t actor) {
                        {"heading",spatial::animalPose(actor).yaw}});
 }
 
-// The ordinary approach is already swept for this body. A shield can
-// shorten that segment, never extend it or move its origin. Keep the
-// canonical service point intact for expiry and guardian interruptions.
-spatial::AnimalStart approach(const spatial::AnimalStart &site,Json &animal,const Json *spell) {
-    animal.erase("approachShieldId");
-    if (!spell) return site;
-    Point end{site.x,site.z};
-    const double contact=spell->at("radius").get<double>()+animal.at("radius").get<double>();
-    if (!spatial::stopAtDisc({animal.at("x"),animal.at("z")},{spell->at("x"),spell->at("z")},
-                             contact+spatial::attackSiteMargin,end)) return site;
-    animal["approachShieldId"]=spell->at("id");
-    auto edge=site;
-    edge.x=end[0];
-    edge.z=end[1];
-    return edge;
+void retire(Json &game,Json &a,const char *reason) {
+    a["targetId"]=nullptr;
+    a["status"]="retreating";
+    workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",a.at("id")},{"species",a.at("species")},
+                                  {"hitsRemaining",a.at("hitsRemaining")},{"reason",reason}});
 }
 
-void redirect(const spatial::AnimalStart &site,Json &animal,std::uint64_t focus,const Json *spell) {
+// A shield shortens a committed approach. Its temporary route prefix
+// belongs to this decision only. The saved service point remains intact.
+void resumeApproach(Json &game,spatial::AnimalStart &site,Json &animal,std::uint64_t focus,
+                    const Json *spell,double yaw,bool redirect=false) {
+    animal.erase("approachShieldId");
+    const auto disc=spell?Point{spell->at("x"),spell->at("z")}:Point{};
+    const double contact=spell?spell->at("radius").get<double>()+animal.at("radius").get<double>()+
+                               spatial::attackSiteMargin:0.;
+    const auto result=spatial::approachAnimal(site,yaw,focus,disc,contact,redirect);
+    if (result==spatial::DiscApproach::Blocked) {
+        // No service site is free. Do not spend a swing on a distant target.
+        site.crop=0;
+        spatial::resumeAnimal(site,yaw,0);
+        retire(game,animal,"no-reachable-target");
+        return;
+    }
+    if (result==spatial::DiscApproach::Contact) animal["approachShieldId"]=spell->at("id");
+    else if (spell && redirect) return;
+    if (redirect) {
+        animal["hitApplied"]=false;
+        animal["attackId"]=nullptr;
+        animal["status"]="walking";
+    }
+}
+
+void redirect(Json &game,spatial::AnimalStart &site,Json &animal,std::uint64_t focus,const Json *spell) {
     const bool border=animal.contains("approachShieldId");
     if (border==bool(spell) || animal.at("status")=="attacking" || animal.at("status")=="retreating" ||
         animal.contains("magicStunUntil") || animal.contains("waitingForBreach") || animal.at("hitsRemaining")==0) return;
-    const auto next=approach(site,animal,spell);
-    if (!border && !animal.contains("approachShieldId")) return;
-    spatial::interruptAnimal(site,false);
-    spatial::resumeAnimal(next,animal.at("heading"),focus);
-    animal["hitApplied"]=false;
-    animal["attackId"]=nullptr;
-    animal["status"]="walking";
+    resumeApproach(game,site,animal,focus,spell,animal.at("heading"),true);
 }
 
 void damageStructure(Json &game,const Json &animal,Json &target) {
@@ -514,7 +523,7 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
         if (!bodies[i]) continue;
         auto &a=animals[first+i];
         if (a.contains("magicStunUntil") || a.contains("waitingForBreach")) continue;
-        const auto &site=starts[i];
+        auto &site=starts[i];
         const bool strike=a.at("status")=="attacking";
         // A settled strike owns no route until the next simulation tick.
         if (a.at("hitApplied")==true && a.at("status")=="walking") continue;
@@ -523,8 +532,9 @@ void Wave::restore(Json &game,std::uint64_t &nextBody,Flight flight) {
         if (strike) {
             goal.x=a.at("x");
             goal.z=a.at("z");
-        } else if (!leave) goal=approach(site,a,shield::active(game));
-        spatial::resumeAnimal(goal,a.at("heading"),leave?0:focus);
+        }
+        if (strike || leave) spatial::resumeAnimal(goal,a.at("heading"),leave?0:focus);
+        else resumeApproach(game,site,a,focus,shield::active(game),a.at("heading"));
         if (!strike) continue;
         const auto checkPose=spatial::animalPose(site.actor);
         if (!checkPose.arrived) throw std::invalid_argument("Strike without contact: "+std::to_string(site.actor)+
@@ -671,19 +681,13 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
     std::vector<Transition> pending;
     for (auto &row:game.at("structures")) if (row.at("status")=="collapsing")
         pending.push_back({&row,lifetime::read(row),&row==&center?spatial::SolidGoal{}:walls::solidGoal(row)});
-    auto retire=[&](Json &a,const char *reason) {
-        a["targetId"]=nullptr;
-        a["status"]="retreating";
-        workforce::publishEvent(game,{{"type","AnimalRetreating"},{"targetId",a.at("id")},{"species",a.at("species")},
-                                      {"hitsRemaining",a.at("hitsRemaining")},{"reason",reason}});
-    };
     for (size_t i=0;i<starts.size();++i) {
         auto &a=animals[first+i];
-        if (bodies[i]) redirect(starts[i],a,focus,shield::active(game));
+        if (bodies[i]) redirect(game,starts[i],a,focus,shield::active(game));
         if (!bodies[i] || a.at("status")!="walking" || a.at("hitApplied")!=true) continue;
         const bool retreat=a.at("hitsRemaining")==0;
         spatial::continueAnimal(starts[i],number(a.at("attackId")),retreat,focus);
-        if (retreat) retire(a,"budget-exhausted");
+        if (retreat) retire(game,a,"budget-exhausted");
         else if (spatial::animalPose(starts[i].actor).arrived) beginHit(game,a,starts[i].actor);
         else throw std::logic_error("Repeat strike lost contact");
     }
@@ -761,17 +765,17 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                     if (center.at("status")=="intact" && destinations[i]->at("status")=="collapsing") continue;
                     a.erase("waitingForBreach");
                     if (center.at("status")=="intact" && a.at("status")!="retreating") {
-                        if (!advanceThroughBreach(i,a)) retire(a,"breach-blocked");
+                        if (!advanceThroughBreach(i,a)) retire(game,a,"breach-blocked");
                     }
                 }
                 const bool leave=a.at("status")=="retreating" || center.at("status")!="intact" ||
                                  !viable(i);
-                const auto next=leave?starts[i]:approach(starts[i],a,shield::active(game));
-                spatial::resumeAnimal(next,a.at("heading"),leave?0:focus);
-                if (!leave) {
+                if (leave) spatial::resumeAnimal(starts[i],a.at("heading"),0);
+                else resumeApproach(game,starts[i],a,focus,shield::active(game),a.at("heading"));
+                if (!leave && a.at("status")!="retreating") {
                     a["status"]="walking";
                     a["targetId"]=destinations[i]->at("id");
-                } else if (a.at("status")!="retreating") retire(a,"center-lost");
+                } else if (a.at("status")!="retreating") retire(game,a,"center-lost");
             }
             const auto actor=starts[i].actor;
             const auto pose=spatial::animalPose(actor);
@@ -788,7 +792,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 spatial::resumeAnimal(starts[i],pose.yaw,0);
                 starts[i].crop=0;
                 a.update(Json{{"attackId",nullptr},{"attackRemaining",0},{"hitApplied",false}});
-                retire(a,"budget-exhausted");
+                retire(game,a,"budget-exhausted");
                 continue;
             }
             if (a.at("status")=="retreating") {
@@ -804,7 +808,7 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
             if (pose.pending && game.at("time")>=workforce::model::calendar::cycleSeconds) {
                 spatial::withdrawAnimal(starts[i]);
                 starts[i].crop=0;
-                retire(a,"unclaimed-at-dawn");
+                retire(game,a,"unclaimed-at-dawn");
                 continue;
             }
             if (a.at("status")=="attacking") {
@@ -847,19 +851,21 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                 bindCrop(i);
                 a["status"]="walking";
                 a.erase("approachShieldId");
-                redirect(site,a,focus,shield::active(game));
+                redirect(game,site,a,focus,shield::active(game));
             }
             else {
                 if (!leave && !advanceThroughBreach(i,a,true)) leave=true;
-                spatial::resumeAnimal(leave?site:approach(site,a,shield::active(game)),yaw,leave?0:focus);
+                if (leave) spatial::resumeAnimal(site,yaw,0);
+                else resumeApproach(game,site,a,focus,shield::active(game),yaw);
             }
-            if (leave) retire(a,a.at("hitsRemaining")==0?"budget-exhausted":"no-reachable-target");
+            if (a.at("status")=="retreating") continue;
+            if (leave) retire(game,a,a.at("hitsRemaining")==0?"budget-exhausted":"no-reachable-target");
             else a.update(Json{{"status","walking"},{"targetId",destinations[i]->at("id")},
                                {"attackRemaining",0},{"attackId",nullptr},{"hitApplied",false}});
         }
         if (expired && center.at("status")=="intact") {
             for (size_t i=0;i<starts.size();++i) if (bodies[i] && animals[first+i].at("hitApplied")!=true)
-                redirect(starts[i],animals[first+i],focus,nullptr);
+                redirect(game,starts[i],animals[first+i],focus,nullptr);
         }
         if (impact && !pending.empty()) {
             // Transfer every outstanding approach and swing at this boundary.
@@ -880,13 +886,13 @@ simtime::Tick Wave::advanceMicros(Json &game,simtime::Tick delta,std::uint64_t &
                     continue;
                 }
                 if (a.contains("magicStunUntil") || a.contains("waitingForBreach")) {
-                    retire(a,reason);
+                    retire(game,a,reason);
                     continue;
                 }
                 if (a.at("status")=="walking" && a.at("hitApplied")==true)
                     spatial::continueAnimal(starts[i],number(a.at("attackId")),true,focus);
                 else spatial::withdrawAnimal(starts[i]);
-                retire(a,reason);
+                retire(game,a,reason);
             }
         }
         workforce::Encounters::finish(game);

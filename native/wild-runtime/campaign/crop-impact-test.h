@@ -49,6 +49,45 @@ void cropAttack(nlohmann::json game,nlohmann::json *out=nullptr) {
         }
         if (!finished) throw std::runtime_error("Stalled crop raid");
     }
+    // The farm is between the incoming boar and the field. A shield on
+    // the farm misses the detour. A shield on the field intercepts it.
+    for (int placement=0;placement<3;++placement) for (bool reopen:{false,true}) {
+        const bool onField=placement!=0, delayed=placement==2;
+        auto detour=game;
+        detour["time"]=detour["elapsed"]=322.875;
+        detour["nightPlan"]=detour["dayPlan"];
+        detour["nightPlan"]["at"]=323.;
+        detour["dayPlan"]=nullptr;
+        detour["rng"]=10000; // Enter from negative Z.
+        const auto &where=onField?detour.at("plants").front():detour.at("structures").front();
+        const double x=where.at("x"),z=where.at("z");
+        run.start(detour);
+        Json state;
+        for (int i=0;i<16 && !workforce::present(state,"raid");++i) state=next();
+        // The detour itself can outlast the spell. Protect the field
+        // once the animal is already moving along the side of the farm.
+        if (delayed) for (int i=0;i<32;++i) state=next();
+        if (state.at("raid").at("animals").front().at("z")>=0 ||
+            run.send({{"action","shield"},{"x",x},{"z",z}}).at("note")!="")
+            throw std::runtime_error("Missing shield detour setup");
+        if (reopen) run.start(run.save());
+        state=next();
+        if (state.at("raid").at("animals").front().at("targetId")!=id)
+            throw std::runtime_error("Shield changed crop ownership");
+        if (reopen) run.start(state);
+        for (int i=0;i<320 && workforce::present(state,"raid");++i) {
+            const auto &a=state.at("raid").at("animals").front();
+            if (a.at("status")!="retreating" && !state.at("spells").empty() &&
+                std::hypot(a.at("x").get<double>()-x,a.at("z").get<double>()-z)<1.95+a.at("radius").get<double>()-1e-5)
+                throw std::runtime_error("Crop approach crossed shield");
+            state=next();
+        }
+        if (workforce::present(state,"raid") || state.at("plants").front().at("alive")!=delayed ||
+            state.at("structures").front().at("hp")!=game.at("structures").front().at("hp"))
+            throw std::runtime_error("Wrong shield interception on crop detour");
+        std::cout<<"Crop detour on field="<<onField<<" delayed="<<delayed<<" reopened="<<reopen<<std::endl;
+    }
+
     for (int bad=0;bad<4;++bad) {
         auto changed=before;
         if (bad==0) changed["plants"][0]["alive"]=false;

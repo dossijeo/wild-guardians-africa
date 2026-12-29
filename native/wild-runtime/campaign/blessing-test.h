@@ -50,6 +50,65 @@ template<class Replay> auto chargeAtDawn(nlohmann::json before) {
         final.at("commandIds")!=saved.at("commandIds") || final.at("awakenings").at("total")!=1 ||
         final.at("plants")!=saved.at("plants") || final.at("ledger")!=ready.at("ledger"))
         throw std::runtime_error("Repeated awakening after reopening");
+    // Exercise the same quotation independently at the exact seed
+    // boundary, and with sources of income that need no new sowing.
+    {
+        Json q=ready;
+        auto &cash=q.at("ledger").at("balance").at("n");
+        cash=std::to_string(dawn::cheapestSeed());
+        if (dawn::reservedCrop(q)) throw std::runtime_error("Exact seed budget denied");
+        cash=std::to_string(dawn::cheapestSeed()-1);
+        auto &plots=q.at("plants");
+        if (dawn::reservedCrop(q)!=&plots.front()) throw std::runtime_error("Missing reserve");
+        auto second=plots.front();
+        second["id"]="other";
+        plots.push_back(second);
+        if (dawn::reservedCrop(q)) throw std::runtime_error("Ignored second harvest");
+        plots.back()["centerId"]=nullptr;
+        if (!dawn::reservedCrop(q)) throw std::runtime_error("Counted an isolated field");
+        q.at("crates").push_back(Json{{"centerId",plots.front().at("centerId")},{"delivered",nullptr}});
+        if (dawn::reservedCrop(q)) throw std::runtime_error("Ignored pending sale");
+        q.at("crates").back()["delivered"]=true;
+        if (!dawn::reservedCrop(q)) throw std::runtime_error("Counted a settled sale");
+        q.at("structures").push_back(Json{{"kind","wall"},{"status","intact"},{"cost",10},{"hp",1},{"maxHp",100}});
+        if (dawn::reservedCrop(q)) throw std::runtime_error("Ignored last coin of salvage");
+        q.at("structures").back()["status"]="ruined";
+        if (!dawn::reservedCrop(q)) throw std::runtime_error("Counted ruined wall");
+    }
+    // Spend down to four or fourteen coins in the same live day. Neither
+    // order of actions may consume the last means of planting again.
+    for (bool tight:{true,false}) for (bool blessFirst:{true,false}) {
+        replay.start(ready);
+        const Json extra={{"action","extra"},{"targetId",ready.at("structures").front().at("id")},
+                          {"crew",tight?Json{4,3,4,4}:Json{4,2,5,4}}};
+        const auto first=replay.send(blessFirst?cast:extra);
+        if (first.at("note")!="" || first.at("money")!=(blessFirst?524:tight?4:14))
+            throw std::runtime_error("Awakening budget setup");
+        const auto committed=replay.save();
+        const auto opened=replay.start(committed);
+        const bool offered=!tight && !blessFirst;
+        for (const auto *v:{&first,&opened}) {
+            const auto &menu=v->at("defense");
+            if (menu.at("canBless")!=offered || menu.at("blessings").size()!=size_t(offered) ||
+                menu.contains("blessingTerms")!=offered)
+                throw std::runtime_error("Incorrect awakening offer after payroll");
+        }
+        const auto second=replay.send(blessFirst?extra:cast);
+        const auto after=replay.save();
+        if (tight) {
+            if (second.at("note")!="rejected" || cues(second))
+                throw std::runtime_error("Last seed reserve consumed");
+            for (const char *key:{"workers","plants","tasks","ledger","awakenings","commandIds"})
+                if (after.at(key)!=committed.at(key)) throw std::runtime_error(std::string("Rejected order changed ")+key);
+        } else if (second.at("note")!="" || second.at("money")!=14 || second.at("energy")!=0)
+            throw std::runtime_error("Funded awakening refused");
+        const auto resumed=replay.start(after);
+        if (tight && !blessFirst) {
+            if (resumed.at("energy")!=100 || resumed.at("money")!=4 || resumed.at("defense").at("canBless")!=false)
+                throw std::runtime_error("Last harvest not protected on reopen");
+        } else if (replay.send({{"action","plant"},{"crop",0},{"x",84},{"z",6}}).at("note")!="")
+            throw std::runtime_error("Unable to sow after awakening");
+    }
     std::cout<<"Awakening at dawn: 99 -> 100, saved ready, one cast, saved spent, no replay\n";
     return std::make_pair(ready,saved);
 }

@@ -1,17 +1,9 @@
 #pragma once
-#include "worker-view.h"
+#include "startup-budget.h"
 #include "fertility.h"
 #include "../simulation-time.h"
 
 namespace wild::campaign {
-using Json = nlohmann::json;
-
-inline const Json *activeCenter(const Json &game) {
-    for (const auto &s : game.at("structures"))
-        if (s.at("kind") == "center" && s.at("status") == "intact") return &s;
-    return nullptr;
-}
-
 template<class Accept>
 inline const Json *nearestCenter(const Json &game,double x,double z,Accept accept) {
     const Json *selected=nullptr;
@@ -96,6 +88,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
     const bool crops = game.at("day") >= 1;
     const double cooldown = game.at("cooldowns").value("shield",0.);
     const bool canBless = blessingReady(game,rules);
+    const auto *reserved=canBless?dawn::reservedCrop(game):nullptr;
     Json out;
     for (auto key : {"effects","beasts","crops","blessings","repairs","capacity","cost"}) out[key] = Json::array();
     auto target = [&](const char *group, const Json &v, double radius, bool eligible = true) {
@@ -136,7 +129,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         const bool blessed = present(p,"blessing");
         target("crops",p,.55,!blessed);
         if (blessed) blessing(p);
-        else if (canBless) target("blessings",p,.55);
+        else if (canBless && &p!=reserved) target("blessings",p,.55);
     }
     std::unordered_set<std::string> repairs;
     if (rules.work()) for (const auto &t : game.at("tasks"))
@@ -159,7 +152,7 @@ inline Json defenseView(const Json &game, const Permissions &rules) {
         crops && rules.work(),crops && rules.work(),
         canHit && attackReady(game,rules)});
     out["cooldown"] = cooldown;
-    out["canBless"] = canBless;
+    out["canBless"] = canBless && (!reserved || !out.at("blessings").empty());
     if (canBless && !out.at("blessings").empty()) {
         // One source, before overlap with other fields. This is display data only.
         const auto &b = workforce::model::blessing;

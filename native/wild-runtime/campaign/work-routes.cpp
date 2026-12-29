@@ -365,7 +365,8 @@ bool WorkRoutes::bless(Json &game,const std::string &id,const std::string &comma
     Json *target=find("plants");
     const bool plant=target!=nullptr;
     if (plant) {
-        if (target->at("alive")!=true || !(target->value("attackHitPoints",2.)>0)) return false;
+        if (target->at("alive")!=true || !(target->value("attackHitPoints",2.)>0) ||
+            target==dawn::reservedCrop(game)) return false;
     } else {
         target=find("structures");
         if (!target || target->at("kind")!="wall" || target->at("status")!="intact" ||

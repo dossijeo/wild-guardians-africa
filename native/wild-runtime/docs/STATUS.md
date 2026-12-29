@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**333 · Incursiones y última cosecha.** Los animales comprueban el escudo a lo largo del camino que les queda hasta el cultivo. Al entrar en grupo, cada uno conserva espacio para llegar al centro si no consigue una parcela. Los controles cubren rodeos, caducidad del escudo y recarga durante la aproximación.
+
+Si al pagar refuerzos queda menos de lo que cuesta una semilla, Despertar protege la última cosecha accesible. La oferta y la confirmación consultan la misma reserva. Otra planta productiva, una caja pendiente de venta o una devolución suficiente pueden permitir la bendición. Una orden que ya no es válida conserva la carga y los encargos.
+
 **332 · Cambio de turno.** Al amanecer, el planificador retira los encargos del turno anterior antes de reconstruir la cola de trabajo. Así se conservan las rutas de regreso y se evita asignar una tarea que ya no existe. Se usa la misma operación al perder un centro. El control contrata a 125 ms del final del turno y comprueba que al día siguiente un único trabajador recibe un encargo nuevo para la misma planta, tanto al continuar como al volver a cargar la partida.
 
 **331 · Importación de partidas en WebGPU.** El almacén de la campaña C++ valida la estructura con `nativeSlot` antes de abrir una transacción de escritura. En Edge se descartaron las partidas de incursión sin órdenes, con pasos antiguos, sin aldeas, con resultado final o de versión 1. Se recuperaron sin cambios la partida válida de Windows y una variante con texto Unicode. Las partidas ya almacenadas se conservan. La sesión sigue comprobando la coherencia del mundo al abrirlo.

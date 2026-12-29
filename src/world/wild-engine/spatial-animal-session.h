@@ -1,4 +1,5 @@
 #pragma once
+#include "spatial-site.h"
 #include <cstdint>
 #include <vector>
 
@@ -37,6 +38,11 @@ AnimalPose animalPose(std::uint64_t actor);
 void advanceAnimals(double at,std::uint64_t ruinedCenter=0);
 void interruptAnimal(const AnimalStart &animal,bool retreat);
 void resumeAnimal(const AnimalStart &animal,double yaw,std::uint64_t center);
+enum class DiscApproach { Clear, Contact, Blocked };
+// A new disc only interrupts a live route when it intersects. A radius
+// of zero removes the obstacle and restores the original objective.
+DiscApproach approachAnimal(const AnimalStart &animal,double yaw,std::uint64_t center,
+                              Point obstacle,double radius,bool live);
 bool clearAnimalPassage(const AnimalStart &next,double x,double z,double radius);
 void withdrawAnimal(const AnimalStart &animal);
 double beginAnimalStrike(std::uint64_t actor,std::uint64_t attack,int clip,double duration);

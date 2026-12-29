@@ -388,7 +388,7 @@ module.exports = async function verifyNative(page, dir) {
     console.log('Native HUD awakening',blessing);
     await page.reload();
     await page.locator('output[data-status="pass"]').waitFor();
-    const summary=await page.evaluate(async ({ticket,wall,crop,centers})=>{
+    const summary=await page.evaluate(async ({ticket,wall,crop,centers,ready})=>{
       const {campaignChannel}=await import('./campaign-channel.mjs');
       const results={};
       async function open(snapshot,run) {
@@ -416,6 +416,25 @@ module.exports = async function verifyNative(page, dir) {
         await send(confirm);
         const repeat=await send(claim);
         if(repeat.note!=='rejected'||repeat.money!==first.money) throw Error('Duplicate ticket');
+      });
+      // A late reinforcement can invalidate the crop the player already selected.
+      const reserved=await open(ready,async(send,first)=>{
+        const id=first.defense.blessings[0][0];
+        const targetId=JSON.parse(ready).structures.find(s=>s.kind==='center').id;
+        const hired=await send({action:'extra',targetId,crew:[4,3,4,4]});
+        if(hired.note || hired.money!==4 || hired.defense.canBless || hired.defense.blessings.length)
+          throw Error('Last affordable harvest still offered');
+        const result=await send({action:'bless',targetId:id});
+        if(result.note!=='rejected' || result.energy!==100 || result.cues.includes('spirit_power_activate'))
+          throw Error('Spent a charge on a stale crop offer');
+        return (await send({action:'save'})).save;
+      });
+      await open(reserved,async(send,first)=>{
+        const state=JSON.parse((await send({action:'save'})).save);
+        if(first.defense.canBless || first.energy!==100 || first.money!==4 ||
+           !state.plants.some(p=>p.alive && !p.blessing && p.centerId))
+          throw Error('Lost protected crop on reload');
+        results.reservedEnergy=first.energy;
       });
       const piece=JSON.parse(wall).structures.at(-1);
       const remove={action:'removeWall',targetId:piece.id};
@@ -463,7 +482,7 @@ module.exports = async function verifyNative(page, dir) {
         });
       }
       return results;
-    },{ticket:load('ticket'),wall:load('wall'),crop:load('crop'),centers:load('centers')});
+    },{ticket:load('ticket'),wall:load('wall'),crop:load('crop'),centers:load('centers'),ready:read('awakening-ready')});
     console.log('Native controls',summary);
     // Drive the shared removal panel on the Windows save, including its
     // safe default and a second attempt after the authoritative settlement.

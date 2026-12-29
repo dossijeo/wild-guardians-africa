@@ -1,5 +1,6 @@
 #pragma once
 #include "wall-stroke.h"
+#include "startup-budget.h"
 #include "identity.h"
 #include "../world-gate.h"
 #include "../../../src/world/wild-engine/spatial-animal-session.h"
@@ -11,19 +12,6 @@ inline int movingLeaf(const Json &wall) {
     if (!wall.value("gate",false)) return 0;
     return gateModel(wall.at("material").get_ref<const std::string &>());
 }
-inline bool standing(const Json &s) {
-    return s.at("kind")=="wall" && s.at("status")=="intact" && s.at("hp")>0;
-}
-
-inline int refund(const Json &wall) {
-    if (!standing(wall)) return 0;
-    const double hp=wall.at("hp"),maximum=wall.at("maxHp");
-    const int cost=wall.at("cost");
-    // Upward rounding, even a fraction above a whole coin on a converted gate.
-    const int whole=int(hp*cost/maximum);
-    return std::min(cost,whole+int(std::fma(hp,double(cost),-whole*maximum)>0));
-}
-
 inline spatial::SolidGoal solidGoal(const Json &s) {
     const auto span=physicalSpan(s);
     const bool ruined=s.at("status")=="ruined";
