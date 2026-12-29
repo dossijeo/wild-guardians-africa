@@ -6,7 +6,84 @@
 #include "world-sites.h"
 #include <iostream>
 
+extern "C" int nav_intent_route_reservation_count();
+
 namespace wild::campaign::test {
+// A remote rebuild during another village's shift must not reset that
+// crew's current lease or replay the gesture they have already started.
+template<class Replay>
+void parallelShift(Replay &run,nlohmann::json shift,std::int64_t income) {
+    using Json=nlohmann::json;
+    auto require=[](bool pass,const char *reason) {
+        if (!pass) throw std::runtime_error(std::string("Concurrent farms: ")+reason);
+    };
+    // Use the entire daily contract for the approach from across the map.
+    shift.at("dayPlan")["done"]=true;
+    run.start(shift);
+    const auto &supplier=shift.at("structures").back();
+    const double x=supplier.at("x"),z=supplier.at("z");
+    bool placed=false;
+    for (double d:{4.,-4.,6.,-6.}) {
+        if (run.send({{"action","plant"},{"x",x+d},{"z",z},{"crop",0}}).at("note")=="") {
+            placed=true;
+            break;
+        }
+    }
+    require(placed,"missing original field");
+    const auto hired=run.save();
+    const auto &plot=hired.at("plants").back();
+    require(plot.at("centerId")==supplier.at("id"),"incorrect original supplier");
+    auto step=[&] {run.send({{"action","advance"},{"seconds",.25}});};
+    for (const char *cut:{"walking","acting"}) {
+        run.start(hired);
+        Json prior;
+        for (int tick=0;tick<760;++tick) {
+            step();
+            prior=run.save();
+            const auto &w=prior.at("workers").back();
+            if (w.at("status")==cut && workforce::present(w,"taskId") &&
+                (w.at("status")!="acting" || w.at("actionRemaining")<6.)) break;
+        }
+        const auto &w=prior.at("workers").back();
+        require(w.at("status")==cut && workforce::present(w,"taskId"),"missed working interval");
+        const auto &job=prior.at("tasks").front();
+        const int leases=nav_intent_route_reservation_count();
+        // Starting work releases the path but keeps the service action.
+        const bool active=w.at("status")=="acting" ? (leases==0 && w.at("actionRemaining")>0) : leases==1;
+        require(active && job.at("workerId")==w.at("id") && w.at("taskId")==job.at("id") &&
+                job.at("targetId")==plot.at("id"),"no exclusive job");
+        require(run.send({{"action","center"},{"x",-90.},{"z",22.}}).at("note")=="","rebuild blocked");
+        const auto restored=run.save();
+        const auto &jobs=restored.at("tasks");
+        require(jobs.size()==2 && jobs.front()==job && jobs.back().at("kind")=="crate" &&
+                restored.at("workers").back()==w && nav_intent_route_reservation_count()==leases,
+                "lost an unrelated reservation");
+
+        // Keep the walk live. The second pass also exercises an in-progress
+        // gesture after restoring from the concurrent checkpoint.
+        if (w.at("status")=="acting") run.start(restored);
+        require(run.send({{"action","extra"},{"crew",{1,0,0,0}},
+                          {"targetId",restored.at("structures").back().at("id")}}).at("note")=="",
+                "local reinforcement rejected");
+        const auto initial=workforce::coins(run.save().at("ledger"));
+        Json result;
+        for (int tick=0;tick<800;++tick) {
+            step();
+            if (tick%8!=7) continue;
+            result=run.save();
+            if (result.at("crates").front().at("delivered")==true &&
+                result.at("plants").back().at("water").front().at("status")=="manual") break;
+        }
+        const auto &crate=result.at("crates").front();
+        require(crate.at("delivered")==true &&
+                result.at("plants").back().at("water").front().at("status")=="manual" &&
+                workforce::coins(result.at("ledger"))-initial==income,"unfinished parallel work");
+        step();
+        require(run.save().at("ledger")==result.at("ledger"),"duplicate income after delivery");
+        std::cout<<"Concurrent farms: "<<cut<<" at "<<prior.at("time")<<" route leases="<<leases<<", watered and delivered by "<<result.at("time")<<"\n";
+    }
+}
+
 // Start the alarm on a real carrying frame. The prepared target order and
 // health ensure the local center falls while the distant one survives.
 template<class Replay>
@@ -85,7 +162,49 @@ void lostSupplier(Replay &run,nlohmann::json cargo,nlohmann::json *sample) {
     const auto shift=run.save();
     check(shift.at("hiringPaidDay")==102 && shift.at("tasks").empty() &&
           !workforce::present(shift.at("crates").front(),"centerId"),"payroll reassigned stranded cargo");
+    parallelShift(run,shift,income);
     std::cout<<"Independent farm: drop, loss, 2 reloads, replacement +"<<income<<", stranded through hiring\n";
+}
+
+// Compare the daily assignment with the individual routes already checked
+// at sowing. If one bank loses its center, only its own plots go unserved.
+template<class Replay>
+void fieldService(Replay &run,const nlohmann::json &farm) {
+    run.start(farm);
+    for (const auto &s:farm.at("structures")) {
+        const double x=s.at("x"),z=s.at("z");
+        int count=0;
+        for (int r=2;r<=10 && count<16;++r)
+            for (int i=-r;i<=r && count<16;++i)
+                for (int j=-r;j<=r && count<16;++j) {
+                    if (std::max(std::abs(i),std::abs(j))!=r) continue;
+                    if (run.send({{"action","plant"},{"x",x+1.5*i},{"z",z+1.5*j},{"crop",0}}).at("note")=="")
+                        ++count;
+                }
+        if (count!=16) throw std::runtime_error("Missing field on canyon bank");
+    }
+    auto field=run.save();
+    field.update({{"time",599.875},{"elapsed",60599.875},{"nightPlan",{{"at",360},{"done",true}}}});
+    for (bool lost:{false,true}) {
+        auto &center=field.at("structures").back();
+        if (lost) center.update({{"status","ruined"},{"hp",0},{"transitionMicros",0}});
+        run.start(field);
+        run.send({{"action","advance"},{"seconds",.25}});
+        const auto day=run.save();
+        int served=0;
+        for (size_t i=0;i<32;++i) {
+            const auto &p=day.at("plants").at(i);
+            const auto &old=field.at("plants").at(i);
+            const bool local=lost && old.at("centerId")==center.at("id");
+            if (old.at("id")!=p.at("id") || (local ? !p.at("centerId").is_null() : p.at("centerId")!=old.at("centerId")))
+                throw std::runtime_error("Wrong service at dawn");
+            if (!local) ++served;
+        }
+        if (day.at("day")!=102 || served!=(lost?16:32) || day.at("tasks").size()!=size_t(served))
+            throw std::runtime_error("Incomplete daily assignments");
+    }
+    run.start(farm);
+    std::cout<<"Field service: 32 assigned, 16 after local collapse\n";
 }
 
 // A dry plateau separated from the first village can be worked locally.
@@ -106,7 +225,7 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
     const Json farm=run.save();
     const auto &center=farm.at("structures").back();
     check(center.at("villageId")==village.at("id"),"wrong supplier");
-    run.start(farm);
+    fieldService(run,farm);
     check(run.send(sow).at("note")=="","local seed rejected");
     check(run.send({{"action","extra"},{"crew",{1,0,0,0}},{"targetId",center.at("id")}}).at("workers")==1,
           "local reinforcement rejected");

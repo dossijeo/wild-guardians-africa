@@ -13,7 +13,11 @@ int main() try {
                     {"structures",Json::array()},{"tasks",Json::array()},{"tutorial",Json::object()},
                     {"eventPlan",nullptr},{"pauses",Json::array()},{"awakenings",{{"enabled",false}}}};
         state["ledger"]={{"balance",{{"n",std::to_string(dawn::minimum(state)+delta)},{"d","1"}}}};
-        dawn::closeNight(state,nearestCenter);
+        // Calendar fixture without fields, drops or a spatial world.
+        dawn::closeNight(state,{nearestCenter,[](Json &empty) {
+            if (!empty.at("plants").empty() || !empty.at("crates").empty())
+                throw std::logic_error("Expected an empty farm");
+        }});
         const bool loss=delta<0,won=!loss && day==100 && !postgame;
         if (state.at("day")!=day+1 || state.at("completedNights")!=day || state.at("time")!=0 ||
             state.at("events").back().at("type")!=(loss?"GameOver":won?"CampaignWon":"Dawn") ||

@@ -152,38 +152,33 @@ inline void applyWeather(Json &game) {
                                                          {"targets",affected},{"day",game.at("day")}});
 }
 
-using workforce::FindCenter;
+struct Service {
+    workforce::FindCenter find;
+    void (*bind)(Json &);
+};
 
-inline void reassignFarm(Json &game,FindCenter find) {
-    for (auto &p:game.at("plants")) if (p.at("alive")==true) {
-        const auto *center=find(game,p.at("x"),p.at("z"));
-        p["centerId"]=center?center->at("id"):Json(nullptr);
-    }
-    for (auto &crate:game.at("crates")) {
-        if (workforce::present(crate,"carrierId") || workforce::present(crate,"delivered")) continue;
-        const auto *center=find(game,crate.at("x"),crate.at("z"));
-        crate["centerId"]=center?center->at("id"):Json(nullptr);
-    }
-    workforce::rebuildTasks(game,find);
+inline void reassignFarm(Json &game,Service service) {
+    service.bind(game);
+    workforce::rebuildTasks(game,service.find);
 }
 
-inline void beginShift(Json &game,FindCenter find) {
+inline void beginShift(Json &game,Service service) {
     game["hiringPaidDay"]=nullptr;
-    reassignFarm(game,find);
+    reassignFarm(game,service);
     game.at("pauses").push_back("hiring");
 }
 
-inline bool continuePostgame(Json &game,FindCenter find) {
+inline bool continuePostgame(Json &game,Service service) {
     if (game.at("result")!="victory" || !game.at("pauses").empty()) return false;
     game["result"]=nullptr;
     game["postgame"]=true;
     game["nightPlan"]=game["dayPlan"]=nullptr;
-    beginShift(game,find);
+    beginShift(game,service);
     workforce::publishEvent(game,{{"type","PostgameStarted"}});
     return true;
 }
 
-inline void closeNight(Json &game,FindCenter find) {
+inline void closeNight(Json &game,Service service) {
     if (game.at("time")!=model::calendar::cycleSeconds || workforce::present(game,"raid") || workforce::present(game,"result"))
         throw std::logic_error("Night still active");
     auto &workers=game.at("workers");
@@ -216,7 +211,7 @@ inline void closeNight(Json &game,FindCenter find) {
         workforce::publishEvent(game,{{"type","CampaignWon"}});
         return;
     }
-    beginShift(game,find);
+    beginShift(game,service);
     workforce::publishEvent(game,{{"type","Dawn"},{"completedNights",game.at("completedNights")},{"result",nullptr}});
 }
 } // namespace wild::campaign::dawn

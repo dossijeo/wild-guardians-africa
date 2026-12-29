@@ -200,7 +200,7 @@ struct NativeSession::State {
             constexpr Tick endCycle=workforce::model::calendar::cycleSeconds*second;
             if (now>=endCycle) {
                 placement.prepareMotion(game);
-                dawn::closeNight(game,servingCenter);
+                dawn::closeNight(game,farmService);
                 routes.plotsChanged();
                 return requested-left;
             }
@@ -244,7 +244,7 @@ struct NativeSession::State {
             if (!director.command(game,input)) note="rejected";
         } else if (action=="continuePostgame") {
             if (game.at("result")=="victory") placement.prepareMotion(game);
-            if (!dawn::continuePostgame(game,servingCenter)) note="unavailable";
+            if (!dawn::continuePostgame(game,farmService)) note="unavailable";
             else routes.changed();
         } else if (action=="cinematicStart" || action=="cinematicFinish") {
             if (!presentation::cinematic(game,input)) note="rejected";

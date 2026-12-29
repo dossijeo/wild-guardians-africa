@@ -1,4 +1,6 @@
 #include "placement.h"
+#include "dawn.h"
+#include <map>
 #include "dry-placement.h"
 #include "entity-state.h"
 #include "shift.h"
@@ -166,6 +168,48 @@ const Json *servingCenter(const Json &game,double x,double z) {
         return roundTrip(centerEntrance(game,candidate),{x,z});
     });
 }
+
+namespace {
+// A shared flood can prove both journeys for a whole field. A miss can
+// also mean that the local window was too small, so only trust successes.
+void bindFarm(Json &game) {
+    std::map<const Json *,std::vector<Json *>> groups;
+    auto resolve=[&](Json &row) {
+        const auto *center=servingCenter(game,row.at("x"),row.at("z"));
+        row["centerId"]=center?center->at("id"):Json(nullptr);
+    };
+    auto collect=[&](Json &row) {
+        const auto *candidate=nearestCenter(game,row.at("x"),row.at("z"));
+        // A field switching suppliers may be on a different island.
+        // Query it separately so it cannot invalidate the shared proof for
+        // all the established plots on this bank.
+        if (!candidate) row["centerId"]=nullptr;
+        else if (workforce::present(row,"centerId") && row.at("centerId")==candidate->at("id"))
+            groups[candidate].push_back(&row);
+        else resolve(row);
+    };
+    for (auto &p:game.at("plants")) if (p.at("alive")==true) collect(p);
+    for (auto &crate:game.at("crates"))
+        if (!workforce::present(crate,"carrierId") && !workforce::present(crate,"delivered")) collect(crate);
+
+    const auto &structures=game.at("structures");
+    const bool gates=std::any_of(structures.begin(),structures.end(),[](const Json &s) {
+        return s.value("gate",false) && s.at("status")=="intact";
+    });
+    for (const auto &[candidate,rows]:groups) {
+        // The worker planner also accounts for the swept area of a moving gate.
+        if (!gates && rows.size()>=8) {
+            std::vector<Point> field;
+            field.reserve(rows.size());
+            for (const auto *row:rows) field.push_back(location(*row));
+            if (spatial::Foundation{}.reachesAll(centerEntrance(game,*candidate),field)) continue;
+        }
+        for (auto *row:rows) resolve(*row);
+    }
+}
+} // namespace
+
+const dawn::Service farmService{servingCenter,bindFarm};
 
 void Placement::restoreDefenses(const Json &game) {
     const auto &structures=game.at("structures");
