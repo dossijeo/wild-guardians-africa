@@ -45,8 +45,8 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     hud.fieldPointer?.(phase,(e.clientX-r.left)*canvas.width/r.width,
                      (e.clientY-r.top)*canvas.height/r.height);
   }
-  function releasePointer() {
-    if (held?.kind === 180) fieldPointer(0);
+  function releasePointer(commit=false) {
+    if (held?.kind === 180) hud.fieldPointer?.(commit ? 0 : 3,0,0);
     const button = held?.button;
     if (held?.raidHold) hud.raidHold?.(false);
     held = null;
@@ -154,12 +154,34 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       }
     }).finally(() => { pending = false; });
   }
+  let fieldKey = '', padHeld = false, gamepadFrame = 0;
+  function endKey(e) {
+    if (fieldKey && (!e || e.key===fieldKey)) {
+      fieldKey = '';
+      hud.fieldConfirm?.(false);
+    }
+  }
+  function gamepad() {
+    if (closed) return;
+    let down = false;
+    if (!current && !pending && playback?.active && !document.hidden && document.hasFocus())
+      for (const pad of navigator.getGamepads()) if (pad?.buttons[0]?.pressed) {down=true;break;}
+    if (down !== padHeld && !fieldKey) hud.fieldConfirm?.(down);
+    padHeld=down;
+    gamepadFrame=requestAnimationFrame(gamepad);
+  }
   function onKey(e) {
     if (closed || e.repeat || e.altKey || e.ctrlKey || e.metaKey || pending) return;
     const target = e.target;
     if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '')) return;
     if (!current) {
       const k = e.key.toLowerCase();
+      if ((k==='enter'||k===' '||k==='spacebar') && playback?.active && !padHeld &&
+          !fieldKey && hud.fieldConfirm?.(true)) {
+        fieldKey=e.key;
+        e.preventDefault();
+        return;
+      }
       if ((k === 'p' || k === 'x') && playback?.control(k === 'p' ? 11 : 12)) {
         releasePointer();
         e.preventDefault();
@@ -236,6 +258,14 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     const terrain = canMove() && (kind === 6 || !kind);
     if (kind === 6 && !held) aim(e);
     if (held) {
+      if (held.kind===180 && held.touch && e.pointerType==='touch' && e.pointerId!==held.pointer) {
+        hud.fieldPointer?.(3,0,0);
+        held.kind=0; held.terrain=true; held.drag=true;
+        held.second={pointer:e.pointerId,x:e.clientX,y:e.clientY};
+        try {canvas.setPointerCapture(e.pointerId)} catch {}
+        e.preventDefault();
+        return;
+      }
       if (!terrain || !held.terrain || !held.touch || e.pointerType !== 'touch' ||
           held.second || e.pointerId === held.pointer) return;
       held.drag = true;
@@ -309,7 +339,7 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     if (held.second?.pointer === e.pointerId) return cancel(e);
     if (held.pointer !== e.pointerId) return;
     const previous = held;
-    releasePointer();
+    releasePointer(true);
     if (previous.kind === 180) return;
     if (previous.drag || previous.orbit || !previous.kind || pending || hit(e) !== previous.kind) return;
     if (current) return activate(previous.kind, previous.key);
@@ -319,9 +349,17 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
     place(previous.kind, previous.kind === 6 ? hit(e, true) : null);
   }
   function cancel(e) {
+    if (e?.type==='blur') endKey();
+    if (held?.kind===180 && (e?.pointerId===undefined || e.pointerId===held.pointer)) {
+      hud.fieldPointer?.(3,0,0);
+      held.kind=0;
+    }
     if (!e || !held || e.pointerId === undefined || e.pointerId === held.pointer ||
         e.pointerId === held.second?.pointer) releasePointer();
   }
+  if (typeof navigator!=='undefined' && navigator.getGamepads && typeof requestAnimationFrame==='function')
+    gamepadFrame=requestAnimationFrame(gamepad);
+  keyboard.addEventListener('keyup', endKey);
   keyboard.addEventListener('keydown', onKey);
   keyboard.addEventListener('blur', cancel);
   canvas.addEventListener('pointerdown', down);
@@ -358,6 +396,10 @@ export function tutorialInput(canvas, hud, send, playback = null, host = {}) {
       if (tool) hud.placement?.(null, false, false, false);
       current = null;
       releasePointer();
+      if (gamepadFrame) cancelAnimationFrame(gamepadFrame);
+      endKey();
+      if (padHeld) hud.fieldConfirm?.(false);
+      keyboard.removeEventListener('keyup', endKey);
       keyboard.removeEventListener('keydown', onKey);
       keyboard.removeEventListener('blur', cancel);
       canvas.removeEventListener('pointerdown', down);

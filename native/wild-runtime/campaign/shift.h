@@ -49,6 +49,18 @@ inline bool enqueueFieldOnce(Json &game,const Json &plant,const char *kind,bool 
     return true;
 }
 
+// Both the watering can and a confirmed field shower satisfy exactly one
+// slot. A shower has no worker contact to replay.
+inline void satisfyWater(Json &game,Json &plant,Json &slot,const Json *worker) {
+    slot["status"]="manual";
+    slot["wait"]=0;
+    plant["toleranceBonus"]=0;
+    Json event={{"type","WaterSatisfied"},{"targetId",plant.at("id")}};
+    if (worker) event["workerId"]=worker->at("id");
+    else event["source"]="micro";
+    publishEvent(game,std::move(event));
+}
+
 inline void requestHarvest(Json &game, Json &plant) {
     if (plant.value("harvestRequested",false)) return;
     plant["harvestRequested"] = true;

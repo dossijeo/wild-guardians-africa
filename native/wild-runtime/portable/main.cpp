@@ -1,3 +1,4 @@
+#include "../field-gamepad.h"
 #include "launch.h"
 #include "presentation.h"
 #include "device.h"
@@ -121,9 +122,11 @@ class Runtime {
         FrameReport report;
         unsigned surfaceRetries = 0;
 #endif
+        FieldGamepad fieldPad;
         while (!events.terminating.load()) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
+                fieldPad.device(e);
                 if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return;
                 if (e.type == SDL_EVENT_WINDOW_MINIMIZED || e.type == SDL_EVENT_WINDOW_HIDDEN) hidden = true;
                 if (e.type == SDL_EVENT_WINDOW_RESTORED || e.type == SDL_EVENT_WINDOW_SHOWN) {

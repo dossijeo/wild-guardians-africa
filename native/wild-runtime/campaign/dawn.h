@@ -38,7 +38,10 @@ inline Json scores(const Json &facts,int day,int active,bool center,double balan
     const double economy=8*std::max(margin,care*activity*.75)*sustainable;
     const double survival=value("exposed")>0?unit(1-value("losses")/value("exposed")):0;
     const double defense=center?12*survival*(.5+unit((day-1)/30.)*.5)*unit(value("threat")):0;
-    const double events=std::min(4.,value("eventsCompleted")*2);
+    // Historical records and other event producers retain their existing credit.
+    const double completed=value("eventsCompleted");
+    const double paid=std::clamp(facts.value("microBenefitsPaid",0.),0.,6.);
+    const double events=std::min(4.,std::max(0.,completed-paid)*2);
     const double penalty=!center?3:balance<reserve?2:0;
     const double positive=agriculture+economy+defense+events;
     const double earned=positive/(1.+model::diminishing*active);

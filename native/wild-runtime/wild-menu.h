@@ -17,6 +17,8 @@ struct WildSlot {
 
 struct WildMenu {
     friend struct MenuInspection;
+    int fieldRate = 2;
+    bool fieldHold = false;
     bool quit = false, fireflies = true, reduced = false;
     float sun = 1.f, glow = 1.f;
     bool english = false, musicOn = true, compactHome = false;
@@ -116,7 +118,7 @@ struct WildMenu {
                 return;
             }
             if (k == SDLK_LEFT || k == SDLK_RIGHT) {
-                if (screen == "options" || screen == "light") {
+                if (screen == "options" || screen == "light" || screen == "micro") {
                     for (const std::string id : {"sun", "glow", "firePower", "sfx", "music"})
                         if (focus == id + "-minus" || focus == id + "-plus") {
                             adjust(id, k == SDLK_RIGHT ? .05f : -.05f);
@@ -233,7 +235,9 @@ struct WildMenu {
             title = tr("Ayuda", "Help");
         else if (screen == "exit")
             title = tr("Salir", "Exit");
-        if (screen == "light")
+        if (screen == "micro")
+            title = tr("Microeventos", "Field events");
+        else if (screen == "light")
             title = tr("Luz del santuario", "Sanctuary lighting");
         else if (screen == "preview")
             title = previewScreen == "biome" ? biomeName(biome) : cultureName(culture);
@@ -406,7 +410,7 @@ struct WildMenu {
             maxWidth = 720.f;
         else if (screen == "help")
             maxWidth = 620.f;
-        else if (screen == "options" || screen == "light")
+        else if (screen == "options" || screen == "light" || screen == "micro")
             maxWidth = 710.f;
         return std::max(1.f, std::min(w - margin * 2.f, maxWidth));
     }
@@ -423,7 +427,7 @@ struct WildMenu {
             maxHeight = 360.f;
         else if (screen == "credits")
             maxHeight = 405.f;
-        else if (screen == "options" || screen == "light")
+        else if (screen == "options" || screen == "light" || screen == "micro")
             maxHeight = width < h ? 630.f : 490.f;
         return std::max(1.f, std::min(h - margin * 2.f, maxHeight));
     }
@@ -636,17 +640,18 @@ struct WildMenu {
                 float z = std::min(42.f, ph * .12f);
                 add("zoom", tr("Ampliar", "Zoom"), cx + gw * .5f - z, py + ph * .115f - z * .5f, z, z);
             }
-        } else if (screen == "options" || screen == "light") {
+        } else if (screen == "options" || screen == "light" || screen == "micro") {
             const bool light = screen == "light";
-            const int count = 7, cols = w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
+            const bool micro = screen == "micro";
+            const int count = micro ? 2 : light ? 7 : 8, cols = !micro && w >= h ? 2 : 1, rows = (count + cols - 1) / cols;
             const float areaW = std::min(pw * .88f, 580.f), areaH = ph * .58f, x = cx - areaW * .5f,
                         y = py + ph * .22f;
             const float cw = (areaW - gap * (cols - 1)) / cols, rh = (areaH - gap * (rows - 1)) / rows;
-            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light"};
+            const char *names[] = {"language", "sfx", "music", "quality", "resolution", "sound", "light", "micro"};
             const char *lnames[] = {"sun",     "glow",        "firePower", "fireflies",
                                     "reduced", "menuQuality", "reset"};
             for (int i = 0; i < count; i++) {
-                std::string id = light ? lnames[i] : names[i], label;
+                std::string id = micro ? (i ? "fieldHold" : "fieldRate") : light ? lnames[i] : names[i], label;
                 float xx = x + (i % cols) * (cw + gap), yy = y + (i / cols) * (rh + gap);
                 auto pct = [](float v) { return std::to_string(int(std::round(v * 100))) + " %"; };
                 if (id == "language")
@@ -671,6 +676,15 @@ struct WildMenu {
                             (musicOn ? tr("Sí", "On") : tr("No", "Off"));
                 else if (id == "light")
                     label = tr("Luz del santuario", "Sanctuary lighting");
+                else if (id == "micro")
+                    label = tr("Microeventos", "Field events");
+                else if (id == "fieldRate") {
+                    const char *es[] = {"Desactivados","Baja","Normal","Alta"};
+                    const char *en[] = {"Off","Low","Normal","High"};
+                    label = std::string(tr("Frecuencia","Frequency")) + "  ·  " + (english ? en : es)[fieldRate];
+                } else if (id == "fieldHold")
+                    label = std::string(tr("Controles","Controls")) + "  ·  " +
+                        (fieldHold ? tr("Mantener pulsado","Hold") : tr("Gestos","Gestures"));
                 else if (id == "sun")
                     label = std::string(tr("Luz solar", "Sunlight")) + "  ·  " + pct(sun);
                 else if (id == "glow")
@@ -849,6 +863,8 @@ struct WildMenu {
         else if (screen == "preview")
             go(previewScreen, (previewScreen == "biome" ? "biome" + std::to_string(biome)
                                                         : "culture" + std::to_string(culture)));
+        else if (screen == "micro")
+            go("options","micro");
         else if (screen == "light")
             go("options", "light");
         else if (screen == "credits")
@@ -978,7 +994,7 @@ struct WildMenu {
             }
             return;
         }
-        if (screen == "options" || screen == "light") {
+        if (screen == "options" || screen == "light" || screen == "micro") {
             if (id == "language")
                 english = !english;
             else if (id.size() > 6 &&
@@ -995,6 +1011,12 @@ struct WildMenu {
                 go("light", "sun-minus");
             else if (id == "fireflies")
                 fireflies = !fireflies;
+            else if (id == "micro")
+                go("micro","fieldRate");
+            else if (id == "fieldRate")
+                fieldRate = (fieldRate + 1) % 4;
+            else if (id == "fieldHold")
+                fieldHold = !fieldHold;
             else if (id == "reduced")
                 reduced = !reduced;
             else if (id == "menuQuality")

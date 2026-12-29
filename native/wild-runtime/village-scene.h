@@ -42,7 +42,7 @@ class VillageScene {
     // Take one witness on onset. Later arrivals cannot inherit a half-finished look.
     struct FieldLook {
         double at = -10;
-        std::string id;
+        std::string id, ticket;
         float x = 0, z = 0;
         bool swarm = false;
     } field;
@@ -65,15 +65,28 @@ class VillageScene {
             if (d == root.end()) return;
             const auto m = d->find("microevent");
             if (m == d->end() || !m->is_object() || !d->value("fieldGestures",false)) return;
-            // Both flying groups last seven seconds. Reject late restores.
-            const auto life = m->find("remainingMicros");
+            // Derive onset from the granted lifetime, including first-use
+            // grace. Older seven-second publications did not carry a duration.
+            const auto life = m->find("remainingMicros"), granted=m->find("durationMicros");
             const auto type = m->find("type"), target = m->find("targetId");
-            if (life == m->end() || !life->is_number_integer() || *life < 6800000 || *life > 7000000 ||
+            if (life == m->end() || !life->is_number_integer() ||
                 type == m->end() || (*type != "butterflies" && *type != "locusts") ||
                 target == m->end() || !target->is_string()) return;
+            std::int64_t duration=7000000;
+            const auto id=m->find("id");
+            if(granted!=m->end()){
+                if(!granted->is_number_integer() || *granted<=0 || *granted>60000000 ||
+                   id==m->end() || !id->is_string() || id->get_ref<const std::string &>().empty() ||
+                   *id==field.ticket)return;
+                duration=granted->get<std::int64_t>();
+            }
+            if(*life<=0 || *life>duration || *life<duration-200000)return;
             const auto crops = d->find("crops");
             if (crops == d->end() || !crops->is_array()) return;
-            field.at = now - (7000000-life->get<int>())*1e-6;
+            // A repeated initial frame after a pause or observer interruption
+            // cannot restart the same look. Preserve elapsed age on resume.
+            if(granted!=m->end())field.ticket=id->get_ref<const std::string &>();
+            field.at = now - (duration-life->get<std::int64_t>())*1e-6;
             field.id.clear();
             for (const auto &row : *crops) {
                 if (!row.is_array() || row.size()<3 || row[0]!=*target ||

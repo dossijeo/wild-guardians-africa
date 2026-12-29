@@ -141,14 +141,14 @@ Json encode(const Preferences &p) {
             {"culture", p.culture},
             {"quality", p.quality},
             {"resolution", p.resolution},
-            {"menuQuality", p.menuQuality}};
+            {"menuQuality", p.menuQuality}, {"fieldRate", p.fieldRate}, {"fieldHold", p.fieldHold}};
 }
 } // namespace
 bool Preferences::operator==(const Preferences &p) const {
     return english == p.english && musicOn == p.musicOn && reduced == p.reduced && fireflies == p.fireflies &&
            music == p.music && sfx == p.sfx && sun == p.sun && glow == p.glow && firePower == p.firePower &&
            biome == p.biome && culture == p.culture && quality == p.quality && resolution == p.resolution &&
-           menuQuality == p.menuQuality;
+           menuQuality == p.menuQuality && fieldRate == p.fieldRate && fieldHold == p.fieldHold;
 }
 Preferences Profile::read() const {
     require(!root.empty());
@@ -163,7 +163,8 @@ Preferences Profile::read() const {
             scalar(j.at("sun"), .5f, 1.5f),        scalar(j.at("glow"), .5f, 1.5f),
             scalar(j.at("firePower"), .15f, 2.5f), number(j.at("biome"), 0, 5),
             number(j.at("culture"), 0, 4),         number(j.at("quality"), 0, 3),
-            number(j.at("resolution"), 0, 3),      number(j.at("menuQuality"), 0, 2)};
+            number(j.at("resolution"), 0, 3),      number(j.at("menuQuality"), 0, 2),
+            j.contains("fieldRate") ? number(j.at("fieldRate"), 0, 3) : 2, j.value("fieldHold",false)};
 }
 void Profile::write(const Preferences &p) const {
     require(!root.empty());

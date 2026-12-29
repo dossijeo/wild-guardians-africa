@@ -31,8 +31,11 @@ struct NightSmoke {
     }
     int initialCoins = 0;
     float fingerX=0, fingerY=0;
-    // The test save is poised before the first offer. Let the real clock
-    // and camera generate it, then hold a touch on a rendered seed.
+    int sweepIndex=0;
+    float sweepX=0,sweepY=0,stepX=0,stepY=0;
+    Uint64 lastSweepNs=0;
+    // The test save is poised before the first offer. Use the same projected
+    // hit area as touch, with a field sweep unless hold was explicitly enabled.
     Result harvestSeeds(WorldView &view,int w,int h,Uint64 now) {
         auto &c=view.controls;
         const auto &game=view.card.game;
@@ -61,10 +64,20 @@ struct NightSmoke {
         if (stage==1) {
             wild::engine::UiSpace space;
             space.resize(w,h,true);
-            for (int y=12;y<space.height;y+=12) for (int x=12;x<space.width;x+=12) {
-                if (c.sessionHit(x,y)!=180) continue;
-                fingerX=float(x)/space.width;
-                fingerY=float(y)/space.height;
+            if(!c.live.field.selectable()) return Result::pending;
+            int left=space.width,right=0,top=space.height,bottom=0;
+            for (int y=6;y<space.height;y+=12) for (int x=6;x<space.width;x+=12) {
+                if(c.sessionHit(x,y)!=180) continue;
+                left=std::min(left,x);right=std::max(right,x);
+                top=std::min(top,y);bottom=std::max(bottom,y);
+            }
+            if(left<=right && top<=bottom) {
+                const int midX=(left+right)/2,midY=(top+bottom)/2;
+                if(c.sessionHit(midX,midY)!=180)return Result::failed;
+                fingerX=sweepX=float(midX)/space.width;
+                fingerY=sweepY=float(midY)/space.height;
+                stepX=66.f/space.width;stepY=23.f/space.height;
+                lastSweepNs=now;sweepIndex=0;
                 if (const char *file=SDL_getenv("WG_FIELD_IMAGE")) {
                     SlotPhoto image;
                     if (!view.renderer.photograph(image)) return Result::failed;
@@ -76,6 +89,17 @@ struct NightSmoke {
                 ++stage;
                 return Result::pending;
             }
+        }
+        // Five passes across the projected cluster, coalesced exactly like
+        // a sparse mobile pointer stream. Nothing is paid by this harness.
+        if(stage==2 && !c.live.field.holdMode() && game.money==initialCoins && c.live.field.held() &&
+           sweepIndex<10 && now-lastSweepNs>=45000000ULL) {
+            const int band=sweepIndex/2;
+            fingerX=sweepX+((sweepIndex+1)%4<2?-stepX:stepX);
+            fingerY=sweepY+(band-2)*stepY;
+            finger(SDL_EVENT_FINGER_MOTION);
+            lastSweepNs=now;
+            ++sweepIndex;
         }
         if (stage==2 && game.money!=initialCoins) {
             finger(SDL_EVENT_FINGER_UP);

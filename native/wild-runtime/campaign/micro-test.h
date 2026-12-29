@@ -11,58 +11,49 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     auto require=[](bool pass,const char *reason) {
         if (!pass) throw std::runtime_error(reason);
     };
+    Replay run;
+    auto hiring=game;
     game["pauses"]=Json::array();
     game["initialPreparation"]=false;
     game["hiringPaidDay"]=game.at("day");
     game["dayPlan"]=nullptr;
     game["nightPlan"]=nullptr;
-    auto &plant=game.at("plants").front();
-    const auto target=plant.at("id");
+    game.erase("wildMicro");
+    const auto target=game.at("plants").front().at("id");
     const auto balance=coins(game.at("ledger"));
     Json view={{"action","microSchedule"},{"speed",1},{"frequency","adaptive"},{"economy",true},
                {"moving",false},{"losses",true},{"blocked",false},{"visible",Json::array({target})}};
-    const Json hit={{"action","microSettle"},{"ticket","micro:1"},{"outcome","completed"}};
-    Replay run;
     auto advance=[&](double dt){return run.send({{"action","advance"},{"seconds",dt}});};
-    auto issue=[&](int rng,int income,const char *expected) {
-        Json snapshot=game;
-        auto &m=micro::state(snapshot);
-        m["previousIncome"]=income;
-        m["rng"]=rng;
-        run.start(snapshot);
-        require(run.send(view).at("note")=="","Schedule rejected");
-        require(!advance(14).contains("microevent"),"Retroactive opportunity");
-        auto reply=advance(1);
-        require(reply.at("microevent").at("type")==expected && reply.at("microevent").at("targetId")==target,
-                "Invalid opportunity");
-    };
-    if (out) {
-        // Start just before the opportunity. The normal camera and timer
-        // must trigger it on both clients. The first xorshift32 draw is 1.
-        auto scene=game;
-        auto &m=micro::state(scene);
-        m["previousIncome"]=100;
-        m["rng"]=4071982377u;
-        m["idle"]=18*micro::second;
-        m["remaining"]=0;
-        m["economy"]=true;
-        run.start(scene);
-        (*out)["field"]=run.save();
-    }
-    issue(1,100,"seeds");
-    const auto active=run.save();
-    run.start(active);
-    const Json observation={{"speed",1},{"visible",Json::array({target})},{"moving",false},{"blocked",false}};
-    auto observed=run.send({{"action","advance"},{"seconds",.25},{"microView",observation}});
-    require(observed.at("defense").at("microevent")==observed.at("microevent") &&
-        observed.at("microevent").at("remainingMicros")==5750000,"First visible frame lost its ticket");
     auto soundCount=[](const Json &reply,const char *id) {
         const auto &cues=reply.at("cues");
         return std::count(cues.begin(),cues.end(),id);
     };
+    if (out) {
+        auto scene=game;
+        micro::state(scene)["idle"]=18*micro::second;
+        run.start(scene);
+        (*out)["field"]=run.save();
+    }
+    run.start(game);
+    require(run.send(view).at("note")=="","Schedule rejected");
+    require(!advance(8.99).contains("microevent"),"Retroactive opportunity");
+    const auto first=advance(.01);
+    const auto &t=first.at("microevent");
+    require(t.at("type")=="seeds" && t.at("targetId")==target && t.at("intro")==true &&
+            t.at("effect")=="M" && t.at("amount")==1 && t.at("remainingMicros")==13000000,"First offer");
+    const auto id=t.at("id");
+    const Json hit={{"action","microSettle"},{"ticket",id},{"outcome","completed"}};
+    const auto active=run.save();
+    if (out) (*out)["ticket"]=active;
+    require(!run.start(active).contains("microevent"),"Ticket exposed before visibility");
+    require(run.send(hit).at("note")=="rejected","Unknown visibility on restore");
+    const Json observation={{"speed",1},{"visible",Json::array({target})},{"moving",false},{"blocked",false}};
+    auto observed=run.send({{"action","advance"},{"seconds",.25},{"microView",observation}});
+    require(observed.at("defense").at("microevent")==observed.at("microevent") &&
+        observed.at("microevent").at("remainingMicros")==12750000,"First visible frame lost its ticket");
     require(!soundCount(observed,"farm_seeds_drop") && !observed.contains("microReceipt"),"Load replayed contact");
     auto touch=observation;
-    touch["contact"]="micro:1";
+    touch["contact"]=id;
     const auto press=run.send({{"action","advance"},{"seconds",.05},{"microView",touch}});
     const auto hold=run.send({{"action","advance"},{"seconds",.05},{"microView",touch}});
     require(soundCount(press,"farm_seeds_drop")==1 && !soundCount(hold,"farm_seeds_drop") &&
@@ -71,20 +62,24 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     hidden["visible"]=Json::array();
     auto unseen=run.send({{"action","advance"},{"seconds",.25},{"microView",hidden}});
     require(!unseen.contains("microevent") && !unseen.at("defense").contains("microevent") &&
-        coins(run.save().at("ledger"))==balance,"Hidden ticket still displayed");
+            unseen.at("microReceipt").at("result")=="cancelled" &&
+            coins(run.save().at("ledger"))==balance,"Hidden ticket still displayed");
     run.start(active);
     auto gesture=touch;
-    gesture["completed"]="micro:1";
+    gesture["completed"]=id;
     auto collect=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
+    const auto &receipt=collect.at("microReceipt");
     require(soundCount(collect,"farm_seeds_drop")==1 && soundCount(collect,"eco_gain")==1 &&
-            collect.at("microReceipt")==Json{{"ticket","micro:1"},{"delta",1}},"Missing receipt or confirmed sounds");
+            receipt.at("ticket")==id && receipt.at("delta")==1 && receipt.at("result")=="success",
+            "Missing receipt or confirmed sounds");
     require(!collect.contains("microevent") && collect.at("money")==balance+1,"Gesture not settled");
     auto repeat=run.send({{"action","advance"},{"seconds",.25},{"microView",gesture}});
     require(!soundCount(repeat,"eco_gain") && !soundCount(repeat,"farm_seeds_drop") &&
             !repeat.contains("microReceipt"),"Replayed receipt or sound");
     require(repeat.at("money")==balance+1 && repeat.at("elapsed")>collect.at("elapsed"),
         "Late gesture charged again or stalled the clock");
-    issue(1,100,"seeds");
+    run.start(active);
+    run.send(view);
     Json forged=hit;
     forged["amount"]=5;
     require(!micro::validInput(forged) && run.send(forged).at("note")=="rejected","Client set award");
@@ -92,72 +87,47 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     const auto quote=run.send({{"action","previewVillage"},{"culture",game.at("culture")},{"x",108},{"z",24}});
     require(quote.at("note")=="rejected" && quote.at("microevent")==saved.at("wildMicro").at("ticket") &&
             run.save().at("wildMicro")==saved.at("wildMicro"),"Preview altered pending microevent");
-    if (out) (*out)["ticket"]=saved;
-    require(run.start(saved).at("microevent").at("remainingMicros")==6000000,"Lost ticket on restore");
-    require(run.send(hit).at("note")=="rejected","Unknown visibility on restore");
+    run.start(saved);
     run.send(view);
     require(run.send(hit).at("note")=="" && run.send(hit).at("note")=="rejected","Duplicate claim");
     auto paid=run.save();
     require(coins(paid.at("ledger"))==balance+1 && paid.at("wildMicro").at("rewards")==1 &&
-            paid.at("awakenings").at("current").at("eventsCompleted")==1,"Award or awakening wrong");
+            paid.at("wildMicro").at("income")==0 && paid.at("awakenings").at("current").at("eventsCompleted")==1,
+            "Award or awakening wrong");
     run.start(paid);
     run.send(view);
     require(run.send(hit).at("note")=="rejected" && !advance(1).contains("microevent"),"Replayed payment");
-    issue(1,99,"seeds");
-    const auto capped=run.send(hit);
-    require(!soundCount(capped,"eco_gain") && capped.at("microReceipt").at("delta")==0,
-            "Budget exhaustion sounded like a payment");
-    require(coins(run.save().at("ledger"))==balance,"Budget exceeded");
-    issue(8,800,"butterflies");
-    run.send(hit);
-    require(coins(run.save().at("ledger"))==balance,"Cosmetic paid");
-    plant["species"]="platano";
-    issue(5,800,"birds");
+    run.start(saved);
     view["speed"]=5;
     run.send(view);
-    require(advance(29.999995).at("microevent").at("remainingMicros")==1,"Speed or lifetime drift");
+    require(advance(64.999995).at("microevent").at("remainingMicros")==1,"Speed or lifetime drift");
     auto last=run.save();
+    run.start(last);run.send(view);
+    auto timeout=advance(.000005);
+    require(timeout.at("microReceipt").at("result")=="expired" &&
+        !timeout.contains("microevent") && run.send(hit).at("note")=="rejected","Late completion");
     run.start(last);
-    run.send(view);
-    require(!advance(.000005).contains("microevent") && run.send(hit).at("note")=="rejected","Late completion");
-    auto loss=run.save();
-    require(loss.at("plants").front().at("microLoss")==1 && loss.at("wildMicro").at("reserved")==1 &&
-            coins(loss.at("ledger"))==balance,"Reservation incorrectly applied");
-    run.start(loss);
-    run.send({{"action","advance"},{"seconds",.1},{"microView",observation}});
-    require(run.save().at("plants").front().at("microLoss")==1,"Camera cleared committed loss");
-    run.send({{"action","microDisable"}});
-    require(!run.save().at("plants").front().contains("microLoss"),"Disabled loss persisted");
-    run.start(last);
-    view["visible"]=Json::array();
-    run.send(view);
-    require(!advance(1).contains("microevent") && !run.save().at("plants").front().contains("microLoss"),
-            "Hidden target penalized");
-    run.start(last);
-    require(!advance(1).contains("microevent") && !run.save().at("plants").front().contains("microLoss"),
+    require(!advance(1).contains("microevent") && !run.save().at("wildMicro").contains("ticket"),
             "Unsupported display retained a stale ticket");
-    view["visible"]=Json::array({target});
-    run.start(last);
-    view["blocked"]=true;
+    run.start(last);view["blocked"]=true;
     require(!run.send(view).contains("microevent") && !run.save().at("plants").front().contains("microLoss"),
             "Blocked display penalized");
-    view["blocked"]=false;
+    view["blocked"]=false;view["speed"]=1;
     auto invalid=last;
-    invalid["wildMicro"]["ticket"]["remainingMicros"]=6000001;
+    invalid["wildMicro"]["ticket"]["remainingMicros"]=13000001;
     bool rejected=false;
     try { run.start(invalid); } catch (const std::exception &) { rejected=true; }
     require(rejected,"Forged deadline accepted");
-    auto removed=last;
-    removed.at("plants").clear();
-    micro::Director director;
-    view["visible"]=Json::array({target});
-    director.command(removed,view);
-    require(!removed.at("wildMicro").contains("ticket"),"Lost target stayed active");
-    auto paused=last;
-    paused.at("pauses").push_back("hiring");
-    director.command(paused,view);
-    require(!paused.at("wildMicro").contains("ticket") && !paused.at("plants").front().contains("microLoss"),
-            "Paused settlement");
+
+    // A prior release could have already reserved a loss. Switching the
+    // feature off does not annul it or create a second charge.
+    auto loss=game;
+    auto &old=micro::state(loss);
+    old["version"]=1;old["previousIncome"]=800;old["reserved"]=1;old["losses"]=true;
+    auto &legacyPlant=loss["plants"].front();
+    legacyPlant["species"]="platano";legacyPlant["microLoss"]=1;
+    run.start(loss);run.send({{"action","microDisable"}});loss=run.save();
+    require(loss.at("plants").front().at("microLoss")==1,"Dropped committed loss");
     auto tomorrow=loss;
     tomorrow["day"]=2;
     micro::dawn(tomorrow);
@@ -177,6 +147,38 @@ void microControl(nlohmann::json game,nlohmann::json *out=nullptr) {
     bool repeated=false;
     try { deliver(loss,worker,crate); } catch (const std::logic_error &) { repeated=true; }
     require(repeated && loss.at("wildMicro").at("income")==net,"Repeated income");
-    std::cout<<"Microevents: single credit, cosmetic, budget, 5x expiry, hidden, pickup and delivery "<<net<<"\n";
+
+    // Real approach, not a simulated callback. Force the second watering
+    // boundary on this plot and leave assignment and movement to the planner.
+    hiring["dayPlan"]=nullptr;
+    run.start(hiring);
+    require(run.send({{"action","hire"},{"crew",{0,0,1,0}}}).at("note")=="","Watering hire");
+    auto field=run.save();
+    auto &p=field.at("plants").front();
+    auto &water=p.at("water");
+    water.front()["status"]="manual";
+    water.at(1)["status"]="due";
+    p["growth"]=water.at(1).at("at");
+    bool changed=false;
+    for (auto &job:field.at("tasks")) if (job.at("targetId")==target && job.at("kind")=="initial") {
+        job["kind"]="water";changed=true;
+    }
+    require(changed,"Missing initial job");
+    auto &m=micro::state(field);m["seen"]=true;
+    micro::issue(field,m,*micro::find("raincloud"),p);
+    run.start(field);run.send(view);advance(.5);
+    const auto moving=run.save().at("workers").front();
+    require(moving.at("status")=="walking" && present(moving,"taskId"),"No irrigation route");
+    const auto rain=run.send({{"action","microSettle"},{"ticket",m.at("ticket").at("id")},{"outcome","completed"}});
+    require(rain.at("microReceipt").at("effect")=="W" && rain.at("microReceipt").at("amount")==1,
+            "Irrigation while approaching");
+    auto watered=run.save();
+    require(watered.at("plants").front().at("water").at(1).at("status")=="manual" &&
+        !present(watered.at("workers").front(),"taskId"),"Lost irrigation cancellation");
+    advance(32.);
+    require(std::count_if(run.events.begin(),run.events.end(),[](const Json &e) {
+        return e.at("type")=="WaterSatisfied";
+    })==1,"Duplicate irrigation");
+    std::cout<<"Microevents: isolated credit, active restore, 5x, legacy pickup, live watering\n";
 }
 } // namespace wild::campaign::test

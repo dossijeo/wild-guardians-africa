@@ -32,6 +32,8 @@ int main() {
     Profile p{temp / u8"partidas de prueba · día uno"}, copy{temp / "copy"};
     check(p.read() == Preferences{});
     Preferences settings{true, false, true, false, .47f, .2f, 1.15f, .7f, 2.4f, 5, 4, 0, 3, 2};
+    settings.fieldRate = 0;
+    settings.fieldHold = true;
     p.write(settings);
     check(Profile{p.root}.read() == settings);
     p.write(Preferences{});

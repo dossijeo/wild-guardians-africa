@@ -203,6 +203,11 @@ export function actorStream(
         throw Error('Invalid actor publication');
       // Exit transforms appear in one publication only. Consume them before
       // coalescing, even if the next frame arrives before requestAnimationFrame.
+      // Deliver the previous settlement before replacing the pending frame.
+      if (latest?.state.hud?.defense?.microReceipt) {
+        if (binary?.buffer === module.HEAPU8.buffer) binary = binary.slice();
+        submit();
+      }
       if (latest?.state.impactOwners?.exits?.length &&
           latest.state.impactOwners.session === impactOwners?.session && elapsed >= latest.state.elapsed &&
           elapsed - latest.state.elapsed < .30) {

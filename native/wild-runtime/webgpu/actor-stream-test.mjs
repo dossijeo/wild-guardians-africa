@@ -447,3 +447,19 @@ test('only active village cues from the last publication reach the view', () => 
   assert.deepEqual(calls[1].state, {actors:[], elapsed:2.2});
   s.close();
 });
+
+test('a zero-coin field success survives two publications before paint', () => {
+  const {s,calls}=fixture();
+  const microReceipt={ticket:'micro:8',result:'success',effect:'G',amount:5,delta:0,targetId:'plant-2'};
+  const view=(t,defense)=>({...state(1,t),center:true,energy:65,workers:4,defense});
+  s.publish(view(1,{microReceipt}),new Uint8Array([33]));
+  s.publish(view(1.05,{}));
+  s.publish(view(1.10,{}));
+  s.present();
+  s.present();
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[0].state.hud.defense.microReceipt,microReceipt);
+  assert.deepEqual(calls[0].binary,[33]);
+  assert.equal(calls[1].state.elapsed,1.10);
+  assert.deepEqual(calls[1].state.hud.defense,{});
+});

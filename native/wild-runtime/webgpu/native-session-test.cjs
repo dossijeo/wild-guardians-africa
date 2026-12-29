@@ -449,11 +449,13 @@ module.exports = async function verifyNative(page, dir) {
       const confirm={action:'microSchedule',speed:1,frequency:'adaptive',economy:true,losses:true,
         moving:false,blocked:false,visible:[JSON.parse(ticket).wildMicro.ticket.targetId]};
       const paid=await open(ticket,async(send,first)=>{
-        if(first.microevent?.id!==claim.ticket || first.microevent.remainingMicros!==6000000)
+        if(first.microevent) throw Error('Restored offer shown before camera confirmation');
+        const visible=await send(confirm);
+        if(visible.microevent?.id!==claim.ticket || visible.microevent.remainingMicros!==13000000)
           throw Error('Missing restored ticket');
-        await send(confirm);
         const award=await send(claim);
-        if(award.note || award.money!==first.money+1) throw Error('Invalid ticket credit');
+        if(award.note || award.money!==first.money+1 || award.microReceipt?.ticket!==claim.ticket ||
+           award.microReceipt.result!=='success' || award.defense?.microReceipt?.ticket!==claim.ticket) throw Error('Invalid ticket credit');
         results.award=award.money-first.money;
         return (await send({action:'save'})).save;
       });

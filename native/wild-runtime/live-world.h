@@ -1072,6 +1072,15 @@ class LiveWorld {
 
             if (testing) {
                 controls.observeField(dt,info || pendingMovie || (reading.view() && reading.view()->reading));
+                if (controls.takeFieldHold()) {
+                    try {
+                        auto preferences=profile.read();
+                        preferences.fieldHold=true;
+                        profile.write(preferences);
+                    } catch (const std::exception &e) {
+                        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Field control preference: %s",e.what());
+                    }
+                }
                 if (auto sample=h.field.observation()) testing->observeField(std::move(*sample));
                 return pollPaused(game, frame, controls, info, dt);
             }

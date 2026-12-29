@@ -107,7 +107,7 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     targets("crops", h.crops);
     h.wood.clear();
     if (d.contains("wood")) targets("wood",h.wood);
-    h.field.read(d);
+    h.field.read(d,h.extra);
     h.harvest.clear();
     if (d.contains("harvest")) {
         const auto ids=d.at("harvest").template get<std::unordered_set<std::string>>();

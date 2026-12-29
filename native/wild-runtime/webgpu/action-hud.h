@@ -75,9 +75,17 @@ class ActionHud {
 #ifdef WILD_HUD_TEST
     bool testFieldReduced() const { return controls.live.field.testReducedMotion(); }
 #endif
+    void fieldSettings(int rate,bool hold) { controls.fieldSettings(rate,hold); }
+    bool takeFieldHold() { return controls.takeFieldHold(); }
+    bool confirmField(bool down) { return drawn && controls.confirmField(down); }
     const char *observe(float dt) {
+        static const WorldFrame blank;
+        return observe(dt,blank.cameraObstacles,blank.items);
+    }
+    template<class Items>
+    const char *observe(float dt,const wild::CameraObstacles &catalog,const Items &items) {
         if (!drawn) return nullptr;
-        controls.observeField(dt,false);
+        controls.observeField(dt,false,catalog,items);
         auto view=controls.live.field.observation();
         if (!view) return nullptr;
         command=view->dump();
@@ -85,7 +93,8 @@ class ActionHud {
     }
     void fieldPointer(int phase,float x,float y) {
         auto &field=controls.live.field;
-        if (!phase || !drawn) field.release();
+        if (phase==3 || !drawn) field.cancelPointer();
+        else if (!phase) field.release();
         else if (phase==1 && !modal() && !targeting()) field.begin(x,y);
         else if (phase==2) field.move(x,y);
     }

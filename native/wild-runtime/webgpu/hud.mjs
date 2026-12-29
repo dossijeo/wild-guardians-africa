@@ -274,8 +274,11 @@ export async function createHud(module, bgra, url = new URL('./hud.wgu', import.
     aim(x, y) {
       if (!closed && module._wildPanelAim(x, y)) refresh();
     },
+    fieldConfirm(down) { return !closed && !!module._wildFieldConfirm?.(+down); },
     fieldPointer(phase,x,y) {
-      if (!closed) module._wildFieldPointer(phase,x,y);
+      if (closed) return;
+      module._wildFieldPointer(phase,x,y);
+      if (module._wildFieldChoice?.()) window.dispatchEvent(new Event('wild-field-hold'));
     },
     panelOpen: () => !closed && !!module._wildPanelOpen(),
     raidHold(held) {

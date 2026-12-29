@@ -2123,6 +2123,26 @@ int main() {
             sample(1319.); sample(1319.4);
             check(unseen(world.actors()[0]),"Reduced field gaze");
             prefs.reduced=false; controls.open(frame,game,prefs);
+            auto granted=[&](const char *id,const char *kind,int total,int left){
+                ticket(kind,left);
+                d["microevent"]["durationMicros"]=total;
+                d["microevent"]["id"]=id;
+                d["microevent"]["status"]="active";
+            };
+            granted("field:1","butterflies",13000000,12900000);
+            sample(1321.);sample(1321.22);sample(1321.42);
+            check(world.actors()[0].lift<-.03f && world.actors()[0].lift>-.1f,"First longer butterfly offer");
+            sample(1322.60);sample(1322.94);
+            check(unseen(world.actors()[0]),"Repeated ticket replayed field gaze");
+            granted("field:2","locusts",12000000,6990000);
+            sample(1324.);sample(1324.35);
+            check(unseen(world.actors()[0]),"Seven seconds left restarted a longer ticket");
+            granted("field:3","locusts",15000000,14799999);
+            sample(1325.);sample(1325.3);
+            check(unseen(world.actors()[0]),"Restored outside first 200ms");
+            granted("field:4","locusts",15000000,14800000);
+            sample(1326.);sample(1326.32);
+            check(world.actors()[0].lift<-.15f,"Initial age or swarm duration ignored");
             grow=prior;
         }
 

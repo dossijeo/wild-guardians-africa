@@ -102,6 +102,9 @@ class WorldControls {
     float lastX = 0, lastY = 0;
     bool arrows[4] = {}, rotateKeys[2] = {}, english = false, showFocus = false;
     bool reducedMotion = false;
+    int fieldRate = 2;
+    bool fieldHold = false, fieldConfirm = false;
+    Point fieldFinger{};
     wild::render::CameraFocus cameraFocus;
     std::optional<WorldCamera> presented;
     wild::render::EventFrame eventFrame;
@@ -238,10 +241,69 @@ class WorldControls {
         return true;
     }
     bool targeting() const { return tool && !modal(); }
-    void observeField(float dt,bool obscured) {
+    void fieldSettings(int rate,bool hold) {
+        fieldRate = std::clamp(rate,0,3);
+        fieldHold = hold;
+    }
+    bool takeFieldHold() {
+        if (!live.field.takeHoldChoice()) return false;
+        fieldHold=true;
+        return true;
+    }
+    bool confirmField(bool down) {
+        if (!down) {
+            if (!fieldConfirm) return false;
+            fieldConfirm=false;
+            live.field.confirm(false);
+            return true;
+        }
+        if (fieldConfirm) return true;
+        if (!live.active || live.paused || live.hiring || live.raid || modal() || tool || !live.field.selectable())
+            return false;
+        return fieldConfirm=live.field.confirm(true);
+    }
+    template<class Items>
+    void observeField(float dt,bool obscured,const wild::CameraObstacles &catalog,const Items &items) {
         const bool blocked=obscured || !live.active || live.raid || live.hiring || live.outcome ||
                            live.paused || modal() || tool;
-        live.field.frame(live.crops,live.wood,presentedCamera(),width,height,live.speed,blocked,dt,reducedMotion);
+        constexpr const char *rates[]={"off","low","adaptive","high"};
+        live.field.settings(rates[fieldRate],fieldHold,english);
+        const auto &cam=presentedCamera();
+        const float reach=cam.distance*std::cos(cam.pitch);
+        const float eyeX=cam.x+reach*std::sin(cam.yaw), eyeZ=cam.z+reach*std::cos(cam.yaw);
+        const float eyeY=cam.y+cam.distance*std::sin(cam.pitch);
+        // Test a segment against the same oriented house bounds as the orbit camera.
+        auto covered=[&](float x,float y,float z) {
+            for (const auto &p:items) {
+                if (p.mesh.empty() || (p.mesh[0]!='u' && p.mesh[0]!='h')) continue;
+                auto it=catalog.buildings.find(p.mesh);
+                if (it==catalog.buildings.end()) continue;
+                const auto &box=it->second;
+                const float top=p.y+p.scale*box.top;
+                if (top<std::min(y,eyeY)) continue;
+                float lo=0.f,hi=1.f;
+                auto slab=[&](float a,float b,float extent){
+                    if (std::abs(b)<1e-6f) return std::abs(a)<=extent;
+                    float l=(-extent-a)/b,r=(extent-a)/b;
+                    lo=std::max(lo,std::min(l,r)); hi=std::min(hi,std::max(l,r));
+                    return lo<=hi;
+                };
+                const float c=std::cos(p.yaw),sn=std::sin(p.yaw);
+                const float dx=x-p.x,dz=z-p.z,u=eyeX-x,v=eyeZ-z;
+                if (slab(dx*c-dz*sn,u*c-v*sn,box.x*p.scale*p.scaleX) &&
+                    slab(dx*sn+dz*c,u*sn+v*c,box.z*p.scale) &&
+                    slab(y-(p.y+top)*.5f,eyeY-y,(top-p.y)*.5f)) return true;
+            }
+            return false;
+        };
+        live.field.frame(live.crops,live.wood,cam,width,height,live.speed,blocked,dt,reducedMotion,live.paused,covered);
+    }
+    void observeField(float dt,bool obscured) {
+        if (world) observeField(dt,obscured,world->cameraObstacles,world->items);
+        else {
+            static const WorldFrame blank;
+            observeField(dt,obscured,blank.cameraObstacles,blank.items);
+        }
     }
     float playbackLeft() const {
         const wild::HudActions actions(width, height, live.extra);
@@ -417,6 +479,7 @@ class WorldControls {
         game = &campaign;
         english = prefs.english;
         reducedMotion = prefs.reduced;
+        fieldSettings(prefs.fieldRate,prefs.fieldHold);
         cameraFocus.cancel();
         homeX = frame.x;
         homeZ = frame.z;
@@ -503,7 +566,9 @@ class WorldControls {
         if (reducedMotion) { eventFrame.advance(camera,0,true); correctHeight(); }
     }
     void cancelPointer() {
-        live.field.release();
+        live.field.cancelPointer();
+        fieldConfirm=false;
+        fieldFinger.active=false;
         livePointer = false;
         liveArmed = -1;
         liveDragged = false;
@@ -1416,6 +1481,12 @@ class WorldControls {
             return false;
         }
         bool active = live.active || live.hiring;
+        if ((e.type==SDL_EVENT_KEY_DOWN || e.type==SDL_EVENT_KEY_UP) &&
+            (e.key.key==SDLK_RETURN || e.key.key==SDLK_SPACE) &&
+            (fieldConfirm || !e.key.repeat) && confirmField(e.type==SDL_EVENT_KEY_DOWN)) return true;
+        if ((e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type==SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+            e.gbutton.button==SDL_GAMEPAD_BUTTON_SOUTH &&
+            confirmField(e.type==SDL_EVENT_GAMEPAD_BUTTON_DOWN)) return true;
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
             auto k = e.key.key;
             if (active) {
@@ -1517,12 +1588,20 @@ class WorldControls {
         }
         if (down) {
             int id = itemAt(x, y);
+            if (livePointer && finger && fieldFinger.active && fieldFinger.id!=e.tfinger.fingerID) {
+                live.field.cancelPointer();
+                touches[0]=fieldFinger;
+                fieldFinger.active=livePointer=false;
+                liveArmed=-1;
+                return false;
+            }
             if (livePointer)
                 return true;
             if (active && !tool && !modal() && id<0 && !touchCount() && !mouse && live.field.begin(x,y)) {
                 livePointer=true;
                 liveTouch=finger;
                 liveFinger=finger?e.tfinger.fingerID:0;
+                if (finger) fieldFinger={liveFinger,x,y,true};
                 liveArmed=-1;
                 return true;
             }
@@ -1555,8 +1634,13 @@ class WorldControls {
         if (livePointer) {
             if (finger != liveTouch || (finger && e.tfinger.fingerID != liveFinger))
                 return true;
+            if (fieldFinger.active) {
+                fieldFinger.x=x; fieldFinger.y=y;
+                if (up || e.type==SDL_EVENT_FINGER_CANCELED) fieldFinger.active=false;
+            }
             if (live.field.held()) {
-                if (up || e.type == SDL_EVENT_FINGER_CANCELED) live.field.release();
+                if (e.type == SDL_EVENT_FINGER_CANCELED) live.field.cancelPointer();
+                else if (up) live.field.release();
                 else if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_FINGER_MOTION)
                     live.field.move(x,y);
             }

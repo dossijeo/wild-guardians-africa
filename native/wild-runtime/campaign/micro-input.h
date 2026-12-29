@@ -30,7 +30,7 @@ inline bool validInput(const nlohmann::json &input) {
         (input.at("speed")!=1 && input.at("speed")!=2 && input.at("speed")!=5) ||
         !input.contains("frequency")) return false;
     const auto &f=input.at("frequency");
-    if (f!="low" && f!="adaptive" && f!="high") return false;
+    if (f!="off" && f!="low" && f!="adaptive" && f!="high") return false;
     for (auto k:{"blocked","moving","economy","losses"})
         if (!input.contains(k) || !input.at(k).is_boolean()) return false;
     for (const auto &id:input.at("visible"))

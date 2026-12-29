@@ -1,6 +1,8 @@
 #pragma once
 #include "shift.h"
-#include "worker-view.h"
+#include "cultivation.h"
+#include <array>
+#include <string>
 #include "micro-catalog.h"
 #include "../simulation-time.h"
 
@@ -8,7 +10,26 @@ namespace wild::campaign::micro {
 using Json=nlohmann::json;
 using simtime::second;
 using simtime::Tick;
-inline constexpr Tick rest=14*second;
+inline constexpr Tick rest=25*second;
+inline void counters(Json &m) {
+    m["awakening"]=0;
+    m["growth"]=0;
+    m["watering"]=0;
+    m["ignored"]=0;
+}
+inline void initialize(Json &m) {
+    m["version"]=2;
+    m.erase("negative");
+    m.erase("penalty");
+    counters(m);
+    m["seen"]=m.at("serial")>0;
+    m["learned"]=0;
+    m["shown"]=0;
+    m["failures"]=Json::object();
+    m["recent"]=Json::array();
+    m["emergencyGap"]=2;
+    m["losses"]=false;
+}
 
 inline Json &state(Json &game) {
     auto &m=game["wildMicro"];
@@ -16,8 +37,9 @@ inline Json &state(Json &game) {
         const auto seed=game.value("rng",1u)^0x6d2b79f5u;
         m={{"version",1},{"day",game.at("day")},{"rng",seed?seed:1u},{"serial",0},
            {"income",0},{"previousIncome",0},{"rewards",0},{"reserved",0},{"settled",0},
-           {"economy",true},{"losses",false},{"ignored",0},{"remaining",rest},{"idle",0},
-           {"tenths",0},{"wait",Json::object()},{"penalty",Json::object()},{"negative",Json::array()}};
+           {"economy",true},{"losses",false},{"ignored",0},{"remaining",0},{"idle",0},
+           {"tenths",0},{"wait",Json::object()}};
+        initialize(m);
     }
     return m;
 }
@@ -29,14 +51,37 @@ inline void income(Json &game,std::int64_t amount) {
     total=std::min<std::int64_t>(800,total.get<int>()+std::min<std::int64_t>(800,amount));
 }
 inline int cap(const Json &m,bool reward) {
-    return std::min(reward?5:2,m.at("previousIncome").get<int>()/(reward?100:400));
+    const int sales=m.at("previousIncome");
+    return reward?std::clamp(sales/100,1,5):std::min(2,sales/400);
 }
-inline void cancel(Json &m) {
-    if (m.erase("ticket")) m["remaining"]=rest;
+inline const char *counter(Effect effect) {
+    switch (effect) {
+    case Effect::coin:return "rewards";
+    case Effect::awakening:return "awakening";
+    case Effect::growth:return "growth";
+    case Effect::water:return "watering";
+    }
+    return "";
+}
+inline int used(const Json &m) {
+    return m.at("rewards").get<int>()+m.at("awakening").get<int>()+
+           m.at("growth").get<int>()+m.at("watering").get<int>();
+}
+inline bool available(const Json &m,Effect effect) {
+    const int allowance=effect==Effect::coin?cap(m,true):effect==Effect::water?1:2;
+    return used(m)<6 && m.at(counter(effect))<allowance;
+}
+inline void cancel(Json &m,Tick spacing=rest) {
+    if (m.erase("ticket")) {
+        m["remaining"]=spacing*(m.at("ignored")>=2?2:1);
+        m.erase("waterIndex");m.erase("legacyTicket");
+    }
 }
 inline void dawn(Json &game) {
     if (!game.contains("wildMicro")) return;
     auto &m=state(game);
+    if (m.at("ignored")>=2) m["remaining"]=m.at("remaining").get<Tick>()/2;
+    counters(m);
     cancel(m);
     m["day"]=game.at("day");
     m["previousIncome"]=m.at("income");
@@ -55,29 +100,8 @@ inline Json *anchor(Json &game,const Definition &d,const Json &id) {
         if (row.at("id")==id && eligible(row,d.wood)) return &row;
     return nullptr;
 }
-// Return only the credit committed by this ticket, never the frame balance delta.
-inline int settle(Json &game,Json &m,const Definition &d,Json &target,bool completed) {
-    int ignored=m.at("ignored");
-    m["ignored"]=completed?std::max(0,ignored-1):std::min(1000,ignored+1);
-    if (!m.at("economy").get<bool>()) return 0;
-    if (completed) {
-        if (auto *today=workforce::dailyRecord(game))
-            (*today)["eventsCompleted"]=today->at("eventsCompleted").get<int>()+1;
-        if (d.effect==Effect::coin && m.at("rewards")<cap(m,true)) {
-            workforce::settleHud(game,m.at("ticket").at("id"),1);
-            m["rewards"]=m.at("rewards").get<int>()+1;
-            return 1;
-        }
-    } else if (d.effect==Effect::harvestLoss && m.at("losses")==true && !target.contains("microLoss")) {
-        const int used=m.at("reserved"),loss=std::min(localCap(target),cap(m,false)-used);
-        if (loss>0) {
-            target["microLoss"]=loss;
-            m["reserved"]=used+loss;
-        }
-    }
-    return 0;
-}
-
+// Keep legacy obligations attached to the original crop until harvest.
+// New sessions cannot create a fresh reservation.
 // A loss follows the living crop across dawn. Apply today's cap once, after
 // ordinary bonuses, without reducing or scaling the separate magic payment.
 inline std::int64_t picked(Json &game,Json &plant,std::int64_t amount) {

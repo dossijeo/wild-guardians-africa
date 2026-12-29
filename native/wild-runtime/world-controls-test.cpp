@@ -1515,6 +1515,15 @@ int main() {
         field.live.active=true;
         Json message={{"fieldGestures",true}};
         auto &display=field.live.field;
+        using wild::hud::micro::CardPhase;
+        auto quads=[&](const char *id){
+            const auto &s=ui.entries.at(id);
+            const auto n=std::count_if(ui.vertices.begin(),ui.vertices.end(),[&](const UiVertex &v){
+                return v.u0==float(s.x)/ui.width && v.v0==float(s.y)/ui.height &&
+                       v.u1==float(s.x+s.w)/ui.width && v.v1==float(s.y+s.h)/ui.height;
+            });
+            return n/6;
+        };
         display.read(message);
         field.observeField(.05f,false);
         check(!display.observation(),"empty field has no transport cost");
@@ -1526,13 +1535,26 @@ int main() {
               "field sends only projected available targets");
         field.observeField(.05f,false);
         check(!display.observation(),"stationary field has no repeated observations");
-        message["microevent"]={{"id","micro:5"},{"type","flower"},{"targetId","ripe"},{"remainingMicros",7000000}};
+        wild::CameraObstacles catalog;
+        catalog.buildings["house:test"]={{2.f,1.f,4.f}};
+        std::vector<WorldItem> cover(1);
+        cover.front().mesh="house:test";
+        cover.front().z=1.f;
+        field.observeField(.05f,false,catalog,cover);
+        sample=display.observation();
+        check(sample && sample->at("visible").empty(),"roof blocked by an occupied house");
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample && sample->at("frequency")=="adaptive" && !sample->at("paused").get<bool>() &&
+              sample->at("visible")==Json::array({"ripe"}),"field did not reopen after roof");
+        message["microevent"]={{"id","micro:5"},{"type","flower"},{"targetId","ripe"},
+            {"durationMicros",10000000},{"remainingMicros",7000000},{"status","active"},{"effect","G"},{"amount",5}};
         display.read(message);
         field.observeField(.05f,false);
         check(field.sessionHit(640,360)==180,"field hit after projected ticket");
         ui.begin();
         display.draw(ui);
-        check(ui.vertices.size()==18,"projected flowers missing from real HUD atlas");
+        check(quads("micro34")==3 && quads("notice")>0,"three projected flowers and local card missing");
         for (int i=0;i<64;++i)
             check(ui.entries.count("micro"+std::to_string(i))==1,"missing microevent atlas cell");
         auto touch=[&](Uint32 type,int id) {
@@ -1565,6 +1587,8 @@ int main() {
         check(!display.observation() && field.sessionHit(640,360)!=180,"no reissue on retained frame");
         message["microevent"]["id"]="micro:star";
         message["microevent"]["type"]="star";
+        message["microevent"]["effect"]="D";
+        message["microevent"]["amount"]=1;
         display.read(message);
         field.observeField(.05f,false);
         touch(SDL_EVENT_FINGER_DOWN,14);
@@ -1574,23 +1598,30 @@ int main() {
         check(sample && sample->value("completed","")=="micro:star","missing star observation");
         auto acknowledged=message;
         acknowledged.erase("microevent");
+        field.observeField(.24f,false);
+        check(display.testPhase()==CardPhase::Pending&&!display.held()&&!display.observation()&&
+              field.sessionHit(640,360)!=180,"pending gesture repeated or celebrated before confirmation");
+        acknowledged["microReceipt"]={{"ticket","micro:star"},{"targetId","ripe"},{"type","star"},
+            {"effect","D"},{"amount",1},{"value",100},{"result","success"},{"delta",0},{"reason","ok"}};
         display.read(acknowledged);
         field.observeField(.05f,false);
         ui.begin();
         display.draw(ui);
-        check(ui.vertices.size()==24 && !display.held() && !display.observation() &&
-              field.sessionHit(640,360)!=180,"visual fade retained a hit, lost a mark or repeated completion");
-        for (int i=0;i<6;++i) field.observeField(.1f,false);
+        check(display.testPhase()==CardPhase::Success && quads("notice")>0 && quads("micro37")>=1 &&
+              !display.held() && !display.observation() && field.sessionHit(640,360)!=180,
+              "receipt retained a hit, lost a mark or repeated completion");
+        for (int i=0;i<19;++i){display.read(acknowledged);field.observeField(.1f,false);}
         ui.begin();
         display.draw(ui);
         check(ui.vertices.empty() && !display.observation(),"stale microevent fade");
         message["microevent"]["id"]="micro:6";
         message["microevent"]["type"]="seeds";
+        message["microevent"]["effect"]="M";
         display.read(message);
         field.observeField(.05f,false);
         ui.begin();
         display.draw(ui);
-        check(ui.entries.count("seed-light")==1 && ui.vertices.size()==14*12,
+        check(quads("micro0")==14 && quads("seed-light")>=14 && quads("notice")>0,
               "seed cluster uses one fading light behind each seed");
         touch(SDL_EVENT_FINGER_DOWN,13);
         field.observeField(.05f,true);
@@ -1611,6 +1642,30 @@ int main() {
         field.observeField(.05f,false);
         sample=display.observation();
         check(sample && sample->at("visible")==Json::array({"wood"}),"wood visible after motion");
+        field.live.crops={{"ripe",0,0,0,.6f,true}};
+        field.fieldSettings(1,true);
+        field.observeField(.05f,false);
+        sample=display.observation();
+        check(sample&&sample->at("frequency")=="low"&&field.confirmField(true),"accessible confirmation");
+        field.observeField(.35f,false);
+        display.observation();
+        field.live.paused=true;field.observeField(.5f,false);
+        sample=display.observation();
+        check(sample&&sample->at("paused")==true&&!display.held()&&!display.selectable(),"pause kept finger");
+        field.confirmField(false);
+        field.live.paused=false;field.observeField(.04f,false);
+        display.observation();
+        check(field.confirmField(true),"resume key");
+        field.observeField(.84f,false);
+        check(display.testPhase()==CardPhase::Offer,"hold too short at x5");
+        field.observeField(.02f,false);
+        sample=display.observation();
+        check(sample&&sample->value("completed","")=="micro:6","progress lost across pause");
+        field.confirmField(false);
+        field.fieldSettings(0,false);
+        field.observeField(.01f,false);
+        sample=display.observation();
+        check(sample&&sample->at("frequency")=="off"&&!display.selectable(),"disabled field captures");
         display.read(Json::object());
         check(!display.observation() && !display.held(),"cleared after leaving campaign");
     }

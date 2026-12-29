@@ -779,6 +779,31 @@ test('field gestures forward one captured pointer, cancel without a menu or came
     if (end==='blur') win.emit(end,{});
     else if (end==='close') session.close();
     else canvas.emit(end,{...pointer});
-    assert.deepEqual(phases,[[1,340,160],[2,300,160],[0,0,0]]);
+    assert.deepEqual(phases,[[1,340,160],[2,300,160],[end==='pointerup'?0:3,0,0]]);
   }
+});
+
+test('field switches to pinch and accepts a keyboard hold without sending panel actions', () => {
+  const {input,win,canvas,hud}=fixture();
+  input.close();
+  const phases=[], confirm=[], moves=[];
+  hud.guideHit=()=>180;
+  hud.fieldPointer=(phase)=>phases.push(phase);
+  hud.fieldConfirm=down=>{confirm.push(down);return true};
+  hud.panelInput=assert.fail;
+  hud.panelOpen=()=>false;
+  hud.camera=phase=>moves.push(phase);
+  const session=tutorialInput(canvas,hud,assert.fail,{active:true,setPanel(){}},{back:assert.fail});
+  const p={button:0,pointerType:'touch',pointerId:1,clientX:180,clientY:100}, q={...p,pointerId:2,clientX:210};
+  canvas.emit('pointerdown',p);
+  canvas.emit('pointerdown',q);
+  canvas.emit('pointermove',{...q,clientX:260});
+  canvas.emit('pointerup',q);
+  canvas.emit('pointerup',p);
+  assert.deepEqual(phases,[1,3]);
+  assert.deepEqual(moves,[4]);
+  win.emit('keydown',{key:'Enter'});win.emit('keyup',{key:'Enter'});
+  win.emit('keydown',{key:' '});win.emit('blur',{type:'blur'});
+  assert.deepEqual(confirm,[true,false,true,false]);
+  session.close();
 });

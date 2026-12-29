@@ -3,6 +3,27 @@
 #include "fertility.h"
 
 namespace wild::campaign::workforce {
+inline double waterTolerance(const Json &plant,bool nearbyBlessing) {
+    return model::cropSpec(plant.at("species")).tolerance*
+        (1.+plant.value("toleranceBonus",0.)+(nearbyBlessing?model::blessing.waterTolerance:0.));
+}
+inline void markWaterDue(Json &plant,Json &slot,double tolerance) {
+    slot["status"]="due";
+    if (plant.value("nextTolerancePenalty",0.)!=0.) {
+        slot["wait"]=tolerance*plant.at("nextTolerancePenalty").get<double>();
+        plant["nextTolerancePenalty"]=0;
+    }
+}
+inline bool growthBoundary(Json &game,Json &plant,bool water) {
+    if (!water) {
+        publishEvent(game,{{"type","CropMatured"},{"targetId",plant.at("id")}});
+        auto &lesson=game.at("tutorial").at("step");
+        if (lesson=="observe") lesson="harvest";
+        requestHarvest(game,plant);
+    }
+    return enqueueFieldOnce(game,plant,water?"water":"harvest");
+}
+
 // Advance between the crop's own watering and desiccation boundaries.
 // The first manual watering starts growth. A missed later one suspends it.
 inline bool grow(Json &game,double seconds,Fertility &sources) {
@@ -24,8 +45,7 @@ inline bool grow(Json &game,double seconds,Fertility &sources) {
         const double before=growth;
         const auto count=sources.neighbors(p).size();
         const double passive=Fertility::bonus(count,model::blessing.growth);
-        const double tolerance=model::cropSpec(p.at("species")).tolerance*
-            (1.+p.value("toleranceBonus",0.)+(count?model::blessing.waterTolerance:0.));
+        const double tolerance=waterTolerance(p,count!=0);
         Json *boost=nullptr;
         if (!boosts.empty()) {
             const auto found=boosts.find(p.at("id").get_ref<const std::string &>());
@@ -55,11 +75,7 @@ inline bool grow(Json &game,double seconds,Fertility &sources) {
             if (!dry) extra+=dt*bonus;
             left-=dt;
             if (next && growth>=next->at("at").get<double>()-1e-9) {
-                (*next)["status"]="due";
-                if (p.value("nextTolerancePenalty",0.)!=0.) {
-                    (*next)["wait"]=tolerance*p.at("nextTolerancePenalty").get<double>();
-                    p["nextTolerancePenalty"]=0;
-                }
+                markWaterDue(p,*next,tolerance);
                 newWater=true;
             }
             if (growth>=total-1e-9) {
@@ -71,17 +87,7 @@ inline bool grow(Json &game,double seconds,Fertility &sources) {
         if (extra>0) power::recordGrowth(game,*boost,extra);
         if (today) (*today)["productive"]=today->at("productive").get<double>()+std::clamp(growth-before,0.,seconds)/total;
         p["growth"]=growth;
-        if (newWater || growth==total) {
-            const auto &id=p.at("id").get_ref<const std::string &>();
-            const auto kind=newWater?"water":"harvest";
-            if (growth==total) {
-                publishEvent(game,{{"type","CropMatured"},{"targetId",id}});
-                auto &lesson=game.at("tutorial").at("step");
-                if (lesson=="observe") lesson="harvest";
-                requestHarvest(game,p);
-            }
-            if (enqueueFieldOnce(game,p,kind)) queued=true;
-        }
+        if ((newWater || growth==total) && growthBoundary(game,p,newWater)) queued=true;
     }
     return queued;
 }

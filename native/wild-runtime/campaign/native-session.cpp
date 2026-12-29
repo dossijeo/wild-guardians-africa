@@ -93,7 +93,7 @@ struct NativeSession::State {
     presentation::HudEvents hudEvents;
     workforce::WorkRoutes routes;
     raids::Wave wave;
-    micro::Director director;
+    micro::Director director{routes};
     presentation::ReceiverEffects receivers;
     std::uint64_t nextBody = 1, sequence = 0;
 
@@ -475,7 +475,7 @@ struct NativeSession::State {
         if (defense.contains("unservedCrate") && activeCenter(game) &&
             !dawn::canPlace(game,false,workforce::model::centerPrice))
             defense.erase("unservedCrate");
-        if (game.contains("wildMicro") && game.at("wildMicro").contains("ticket")) {
+        if (director.visibleTicket(game)) {
             reply["microevent"]=game.at("wildMicro").at("ticket");
             defense["microevent"]=reply.at("microevent");
         }
@@ -494,6 +494,9 @@ struct NativeSession::State {
         presentation::publish(reply,game,events,sequence+1,action=="start",
                               music && action!="tutorialGuide");
         director.publish(reply);
+        // Keep the receipt on the confirmed reply for non-visual consumers too.
+        if (const auto it=reply.find("microReceipt"); it!=reply.end())
+            reply.at("defense")["microReceipt"]=*it;
         fieldEffects.project(reply,game,events,spatial_fluid_level_anywhere);
         // Consume this command's confirmed events once. FieldEffects owns
         // arrival and repair notices, including their expiry times.

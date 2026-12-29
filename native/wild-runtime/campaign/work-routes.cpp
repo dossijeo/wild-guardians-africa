@@ -112,10 +112,7 @@ bool work(Json &game,Json &w,double seconds,std::unordered_set<std::string> &res
         w["status"]="carrying";
     } else {
         for (auto &slot:target.at("water")) if (slot.at("status")=="due") {
-            slot["status"]="manual";
-            slot["wait"]=0;
-            target["toleranceBonus"]=0;
-            publishEvent(game,{{"type","WaterSatisfied"},{"workerId",w.at("id")},{"targetId",target.at("id")}});
+            satisfyWater(game,target,slot,&w);
             break;
         }
         w["status"]="idle";
@@ -305,13 +302,20 @@ void WorkRoutes::retireOrders(const Json &game) {
 }
 
 void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget) {
+    releaseJobs(game,id,removeTarget,nullptr);
+}
+
+void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget,const std::string *onlyTask) {
     // Release only jobs for the replaced object. All unrelated cargo and service
     // reservations keep their owner and their confirmed progress.
     auto &tasks=game.at("tasks");
     spatial::WorkerPlan plan;
     if (removeTarget) plan.removeTarget(key(id));
+    auto matches=[&](const Json &t) {
+        return t.at("targetId")==id && (!onlyTask || t.at("id")==*onlyTask);
+    };
     for (const auto &t:tasks) {
-        if (t.at("targetId")!=id) continue;
+        if (!matches(t)) continue;
         plan.removeTask(key(t.at("id")));
         if (!present(t,"workerId")) continue;
         for (auto &w:game.at("workers")) {
@@ -326,7 +330,7 @@ void WorkRoutes::releaseJobs(Json &game,const std::string &id,bool removeTarget)
     }
     releaseInterrupted(game);
     if (!plan.apply()) throw std::runtime_error("Cannot release field tasks");
-    tasks.erase(std::remove_if(tasks.begin(),tasks.end(),[&](const Json &t){return t.at("targetId")==id;}),tasks.end());
+    tasks.erase(std::remove_if(tasks.begin(),tasks.end(),matches),tasks.end());
 }
 
 void WorkRoutes::releaseInterrupted(Json &game) {

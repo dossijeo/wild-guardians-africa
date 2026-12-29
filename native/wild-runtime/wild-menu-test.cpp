@@ -288,6 +288,19 @@ static void menuFlows() {
     check(menu.sun < sun, "decrease sunlight");
     key(menu, SDLK_ESCAPE);
     check(menu.screen == "options" && menu.focus == "light", "light back to options");
+    menu.focus = "micro";
+    key(menu, SDLK_RETURN);
+    check(menu.screen == "micro" && menu.focus == "fieldRate" && menu.fieldRate == 2 && !menu.fieldHold,
+          "field events default to adaptive frequency and gestures");
+    for (const int rate : {3, 0, 1, 2}) {
+        key(menu, SDLK_RETURN);
+        check(menu.fieldRate == rate, "field frequency cycles through off and back to adaptive");
+    }
+    key(menu, SDLK_DOWN);
+    key(menu, SDLK_RETURN);
+    check(menu.fieldHold && menu.fieldRate == 2, "hold control independent of frequency");
+    key(menu, SDLK_ESCAPE);
+    check(menu.screen == "options" && menu.focus == "micro", "field events back to options");
     menu.show("biome", "biome0");
     key(menu, SDLK_V);
     check(menu.screen == "preview", "V opens preview");
@@ -319,7 +332,7 @@ static void geometry() {
     const std::pair<int, int> sizes[] = {{1280, 800}, {740, 360}, {390, 844}, {2424, 1080},
                                          {1920, 1080}, {3840, 2160}, {1024, 768}};
     const char *pages[] = {"home", "continue", "delete",  "options", "light", "library", "credits", "cinema",
-                           "preview",  "summary", "error",   "help",  "exit",    "biome",   "culture"};
+                           "preview",  "summary", "error",   "help",  "exit",    "biome",   "culture", "micro"};
     for (const auto size : sizes) {
         for (bool english : {false, true}) {
             for (bool partialError : {false, true}) {

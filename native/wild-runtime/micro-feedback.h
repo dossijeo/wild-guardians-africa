@@ -41,21 +41,21 @@ struct Feedback {
     float elapsed=0;
     template<class P> void record(int i,const P &piece) {
         auto &m=marks[i];
-        if (piece.progress-m.progress>=.18f)
+        if (piece.progress-m.progress>=.18f || (piece.progress>=1 && m.progress<1))
             m={elapsed,piece.x,piece.y,piece.progress};
     }
     template<class Pieces,class Emit>
     void draw(Cue cue,const Pieces &pieces,int count,float ending,bool reduced,Emit emit) const {
-        if (cue.cell<0 || ending>=.55f) return;
+        if (reduced || cue.cell<0 || ending>=.55f) return;
         // Particle time stops on local completion. Fade the last marks and
         // the additional completed pieces together, as in billboards.js.
-        const float fade=std::min(1.f,elapsed/.25f)*(1-ending/.55f);
+        const float fade=1-ending/.55f;
         for (int i=0;i<count;++i) {
             const auto &p=pieces[i];
             const auto &m=marks[i];
             const float age=elapsed-m.at;
             if (age>=0 && age<.45f) {
-                const float travel=(reduced?8.f:32.f)*age;
+                const float travel=32.f*age;
                 const float size=cue.size*(1-age/.55f);
                 const float alpha=fade*(1-age/.45f)*.7f;
                 if (alpha>.005f) for (int j=0;j<3;++j) {

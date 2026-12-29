@@ -41,6 +41,7 @@ class WorkRoutes {
     void resume(Json &game);
     static void retireOrders(const Json &game);
     void releaseJobs(Json &game,const std::string &id,bool removeTarget=false);
+    void releaseJobs(Json &game,const std::string &id,bool removeTarget,const std::string *onlyTask);
     void releaseCrop(Json &game,Json &crop,bool removed);
     bool bless(Json &game,const std::string &id,const std::string &command);
     void seekShelter(Json &game,Arrivals &arrivals);

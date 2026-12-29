@@ -2,6 +2,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include "field-gamepad.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <windows.h>
@@ -716,6 +717,7 @@ int main(int argc, char **argv) {
     SessionTrace trace;
     GpuFenceSession gpuTrace(app.gpu);
 
+    FieldGamepad fieldPad;
     MemoryWatch memoryWatch;
     while (running) {
         if (trimPending.exchange(false, std::memory_order_relaxed))
@@ -723,6 +725,7 @@ int main(int argc, char **argv) {
         const Uint64 loopStart = trace.now();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            fieldPad.device(event);
             int logicalW = 0, logicalH = 0, pixelW = 0, pixelH = 0;
             if (!SDL_GetWindowSize(app.window, &logicalW, &logicalH) ||
                 !SDL_GetWindowSizeInPixels(app.window, &pixelW, &pixelH)) {

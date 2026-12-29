@@ -20,6 +20,8 @@ struct Preferences {
     bool english = false, musicOn = true, reduced = false, fireflies = true;
     float music = .55f, sfx = 1, sun = 1, glow = 1, firePower = 1.15f;
     int biome = 0, culture = 0, quality = 2, resolution = 0, menuQuality = 1;
+    int fieldRate = 2;
+    bool fieldHold = false;
     template <class Menu> void apply(Menu &m) const {
         m.english = english;
         m.musicOn = musicOn;
@@ -35,10 +37,12 @@ struct Preferences {
         m.quality = quality;
         m.resolution = resolution;
         m.menuQuality = menuQuality;
+        m.fieldRate = fieldRate;
+        m.fieldHold = fieldHold;
     }
     template <class Menu> static Preferences from(const Menu &m) {
         return {m.english, m.musicOn,   m.reduced, m.fireflies, m.music,   m.sfx,        m.sun,
-                m.glow,    m.firePower, m.biome,   m.culture,   m.quality, m.resolution, m.menuQuality};
+                m.glow,    m.firePower, m.biome,   m.culture,   m.quality, m.resolution, m.menuQuality, m.fieldRate, m.fieldHold};
     }
     bool operator==(const Preferences &p) const;
 };

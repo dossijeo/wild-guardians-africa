@@ -979,8 +979,17 @@ EMSCRIPTEN_KEEPALIVE void wildRaidHold(int held) {
 EMSCRIPTEN_KEEPALIVE void wildPanelHold(int id) {
     if (screen) screen->actors.actions.hold(id);
 }
+EMSCRIPTEN_KEEPALIVE void wildFieldSettings(int rate,int hold) {
+    if (screen) screen->actors.actions.fieldSettings(rate,hold!=0);
+}
+EMSCRIPTEN_KEEPALIVE int wildFieldChoice() {
+    return screen && screen->actors.actions.takeFieldHold();
+}
+EMSCRIPTEN_KEEPALIVE int wildFieldConfirm(int down) {
+    return screen && screen->player && screen->actors.actions.confirmField(down!=0);
+}
 EMSCRIPTEN_KEEPALIVE const char *wildFieldObservation(float dt) {
-    return screen && screen->player ? screen->actors.actions.observe(dt) : nullptr;
+    return screen && screen->player ? screen->actors.actions.observe(dt,screen->solids.catalog,screen->current.items()) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE void wildFieldPointer(int phase,float x,float y) {
     if (screen && screen->player && std::isfinite(x) && std::isfinite(y))
