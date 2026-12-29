@@ -1,5 +1,9 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**346 · [Jugador virtual de cien noches](../campaign/qa/README.md).** El destino opcional `wild-virtual-player` usa NativeSession sin dibujar. Queda fuera de la compilación predeterminada y del paquete del juego. En sabana, Windows en dos tandas y los emuladores Android x86_64 de API 29 y 37 coincidieron cada noche en saldo, reloj, actos, alarmas, ataques y escudos. Completaron 240 744 avances y llegaron a la victoria con 9 080 monedas. El verificador rechazó una campaña incompleta, un cierre fallido y una diferencia de una moneda.
+
+La aplicación Android v37 en API 37 abrió el guardado de los últimos cinco segundos de la noche 100. Tras el acto 10 y la victoria, permitió continuar, contratar a dos personas y reabrir el día 101 con 9 020 monedas. La prueba gráfica cubre ese desenlace. Sigue pendiente medir en un dispositivo físico.
+
 **344 · Vista del poblado y reloj.** En la confirmación de fundación, «Ver zona» deja visibles las huellas y mantiene la simulación en pausa. Durante la inspección solo se puede volver al panel, donde «Cancelar» recupera el foco. La consulta conserva la ubicación y el importe. La prueba web con `WILD_TERRAIN_ACCESS` comprueba la inspección a 568 × 320 y 1280 × 720, la cancelación, la compra y la reapertura.
 
 El HUD lee de la campaña el minuto del amanecer y la duración del ciclo mediante `dayClock`. El reloj calcula el minuto visible a partir de los microsegundos de la simulación. La pista de siembra depende de `suggestPlanting`, que comprueba los permisos, la ausencia de plantas vivas y la disponibilidad de dinero para la semilla más barata.
