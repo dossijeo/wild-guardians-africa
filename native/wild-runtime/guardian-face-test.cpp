@@ -44,6 +44,22 @@ int main(int argc, char **argv) {
         };
         check(lid(2.8,0)==1 && lid(2.8,7,true)==1 && !lid(2.8,0,false,true), "blink hold");
         check(lid(2.74,0)>0 && !lid(3.1,3.1) && !lid(3.455,0), "blink cluster");
+        // ES_03 starts Enthusiasm at .987 behind Explain until 1.5.
+        // The first visible frame must not jump to full joy.
+        const auto overlap = GuardianFaceUnit::fromJson(nlohmann::json::parse(R"({
+            "version":1,"records":[{"id":"line","language":"es","duration":3,
+            "mouthCues":[],"pauses":[],"gestures":[
+            {"start":0,"end":1.5,"expression":"surprise"},
+            {"start":0.987,"end":2.487,"expression":"joy"}]}]})"));
+        auto expression = [&](double t) {
+            return overlap.sample("line","es",t,0,true,false,false,false).value();
+        };
+        check(expression(1.499).expression=="surprise" && expression(1.499).expressionWeight<.001,
+              "expression priority");
+        check(expression(1.5).expression=="joy" && expression(1.5).expressionWeight==0 &&
+              std::abs(expression(1.6).expressionWeight-.1)<1e-10 &&
+              expression(1.9).expressionWeight==.35 && expression(2.487).expression.empty(),
+              "visible expression onset");
         GuardianFaceFrame f;
         f.blink = .5;
         bool eyelids = false;

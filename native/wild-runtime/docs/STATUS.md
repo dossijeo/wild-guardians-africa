@@ -1,5 +1,7 @@
 # Estado de Wild Runtime · 29 de diciembre de 2026
 
+**347 · Salida del riego y gestos del guardián.** La transición al reposo, la marcha o la carrera conserva la última postura de riego aunque el reloj coincida con el final del ciclo. Cuando dos gestos del diálogo se solapan, la expresión del segundo empieza a ganar intensidad al quedar visible. Comprobados los fotogramas de la joven y la frase ES_03 en SDL, ocho pruebas nativas y el recorrido web en Edge.
+
 **346 · [Jugador virtual de cien noches](../campaign/qa/README.md).** El destino opcional `wild-virtual-player` usa NativeSession sin dibujar. Queda fuera de la compilación predeterminada y del paquete del juego. En sabana, Windows en dos tandas y los emuladores Android x86_64 de API 29 y 37 coincidieron cada noche en saldo, reloj, actos, alarmas, ataques y escudos. Completaron 240 744 avances y llegaron a la victoria con 9 080 monedas. El verificador rechazó una campaña incompleta, un cierre fallido y una diferencia de una moneda.
 
 La aplicación Android v37 en API 37 abrió el guardado de los últimos cinco segundos de la noche 100. Tras el acto 10 y la victoria, permitió continuar, contratar a dos personas y reabrir el día 101 con 9 020 monedas. La prueba gráfica cubre ese desenlace. Sigue pendiente medir en un dispositivo físico.

@@ -2245,6 +2245,25 @@ static void gripTest(const ActorPackage &data, ActorUpload &source, const std::s
         actor.step.age = .30f;
         check(wild::actors::sample(data, actor, release, &planting) && release.shift == 0,
               "Water grip persisted into normal stride");
+        // The last positive task remainder can round to the exact WGA
+        // duration. Release both hands from the pose displayed at that key.
+        for (auto next : {"idle","walk","run"}) {
+            auto wet=actor, dry=actor;
+            wet.clip="water"; wet.step={}; wet.load.field=true;
+            const auto end=float(data.clips.at(planting.waterIndex).duration);
+            for (float t : {std::nextafter(end,0.f),end}) {
+                wet.time=t;
+                dry.clip=next;
+                dry.step={Step::water,t,.22f,0,0};
+                wild::actors::Sample last{}, first{};
+                check(wild::actors::sample(data,wet,last,&planting) &&
+                      wild::actors::sample(data,dry,first,&planting) &&
+                      first.lowerA==last.lowerA && first.lowerB==last.lowerB &&
+                      std::abs(first.fraction-last.fraction)<.00001f &&
+                      first.shift==last.shift && first.clip->attachments.empty(),
+                      "Water release replayed first pose");
+            }
+        }
         for (auto from : {Step::walk, Step::run, Step::rest}) {
             WorldActor x=actor;
             x.clip="water";

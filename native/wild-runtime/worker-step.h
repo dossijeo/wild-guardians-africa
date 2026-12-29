@@ -62,10 +62,9 @@ inline CratePoses::Sample stepRoute(const WorldActor &a, const ActorPackage &ass
         return std::fmod(t, float(c.duration));
     };
     auto index = [&](const ActorClip &c, float time) {
-        // Match the source sampler even at the short terminal key of Water.
-        double t = finished && &c == src ? (c.loop ? std::fmod(double(time), c.duration)
-                                                   : std::min(double(time), c.times.back()))
-                                         : wrap(c, time);
+        // A finished task holds its last row even if its preview loops.
+        // Match actors::sample when the task clock rounds to the duration.
+        const double t = finished && &c == src ? std::min(double(time), c.times.back()) : wrap(c, time);
         const auto i =
             std::min(unsigned(std::upper_bound(c.times.begin(), c.times.end(), t) - c.times.begin() - 1),
                      c.frames - 2);

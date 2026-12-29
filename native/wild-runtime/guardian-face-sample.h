@@ -139,14 +139,21 @@ class GuardianFaceUnit {
                     out.blink = std::max(out.blink, std::pow(std::cos(d / .11 * 1.5707963267948966), 2));
             }
         }
-        if (talking)
-            for (const auto &event : voice.events)
+        if (talking) {
+            // Fade from the first visible instant, as for the spoken gesture.
+            double available = 0;
+            for (const auto &event : voice.events) {
+                if (voiceTime >= event.end)
+                    available = std::max(available, event.end);
                 if (voiceTime >= event.start && voiceTime < event.end) {
+                    const double onset = std::max(available, event.start);
                     out.expression = event.expression;
                     out.expressionWeight =
-                        .35 * std::min({1., (voiceTime - event.start) / .35, (event.end - voiceTime) / .45});
+                        .35 * std::min({1., (voiceTime - onset) / .35, (event.end - voiceTime) / .45});
                     break;
                 }
+            }
+        }
         return out;
     }
 };
