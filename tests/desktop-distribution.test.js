@@ -23,7 +23,7 @@ test('Windows software graphics policy is confined to the installed QA executabl
  }
  const flags=setup.match(/\$flags = '([^']+)' -f \$gpuLog/)[1];
  assert.match(flags,/--use-webgpu-adapter=swiftshader\b/);
- assert.match(flags,/--use-angle=swiftshader\b/);
+ assert.doesNotMatch(flags,/--use-angle\b/);
  assert.equal(cleanup.match(/\$expected = '([^']+)' -f \$gpuLog/)[1],flags);
  assert.match(setup,/New-ItemProperty -LiteralPath \$key -Name \$name .* -Value \$flags/);
  assert.match(cleanup,/Remove-ItemProperty -LiteralPath \$key -Name \$name/);
