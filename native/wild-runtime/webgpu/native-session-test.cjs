@@ -579,17 +579,52 @@ module.exports = async function verifyNative(page, dir) {
       await page.keyboard.press('Shift+Digit4');
       await page.keyboard.press('Enter');
       await page.waitForFunction(()=>window.payrollFailure || window.payrollReply,undefined,{timeout:10000});
-      const balance=await page.evaluate(async()=>{
+      const paidSlot=await page.evaluate(async()=>{
         try {
           if(window.payrollFailure) throw window.payrollFailure;
           const {state:paid,crew}=window.payrollReply;
           if(JSON.stringify(crew)!=='[0,0,1,0]') throw Error('Wrong daily crew');
           if(paid.note || paid.money!==34 || paid.hiring || paid.defense.unservedCrate)
             throw Error('Wrong payroll or unfunded construction hint');
-          return paid.money;
+          return (await window.payrollSession.playback.issue({action:'save'})).save;
         } finally {window.payrollSession.close();await window.presentation.finish();}
       });
-      console.log('Reopened payroll with seed reserve, paid balance',balance);
+      console.log('Reopened payroll with seed reserve, paid balance',JSON.parse(paidSlot).ledger.balance.n);
+      await page.reload();
+      await page.locator('output[data-status="pass"]').waitFor();
+      // Reopen after the first wage. Splitting the same request into a
+      // daily hire and an extra worker must not spend the seed reserve.
+      await page.evaluate(async snapshot=>{
+        const hud=window.presentation.hud;
+        const test=window.extraCheck={};
+        const session=test.session=window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
+          back(){throw Error('Closed reinforcement check');},onError:e=>{test.failure=e;}});
+        const start=await session.ready;
+        if(!start.extra || !session.playback.control(11) || start.money!==34 ||
+           start.defense.extraReserve!==5 || start.defense.staffCenters?.length!==1)
+          throw Error('Missing reinforcement reserve on reopen');
+        await hud.settlePlacement();
+        await hud.settleActors();
+        for(const id of [15,73,80]){
+          if(hud.panelInput(id)) throw Error('Spent seed reserve on reinforcement');
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          if(test.failure) throw test.failure;
+        }
+        if(!hud.panelOpen()) throw Error('Rejected reinforcement dismissed the panel');
+      },paidSlot);
+      if(process.env.WILD_HUD_PNG)
+        await page.locator('#wild').screenshot({path:process.env.WILD_HUD_PNG.replace(/\.png$/, '-reserve.png')});
+      await page.evaluate(async()=>{
+        const {session}=window.extraCheck;
+        try {
+          const hud=window.presentation.hud;
+          hud.panelInput(81);
+          const state=JSON.parse((await session.playback.issue({action:'save'})).save);
+          if(state.workers.length!==1 || state.ledger.balance.n!=='34')
+            throw Error('Declined reinforcement changed the roster or cash');
+        } finally {session.close();await window.presentation.finish();}
+      });
+      console.log('Reopened reinforcement panel retained 5 of 34 coins');
       await page.reload();
       await page.locator('output[data-status="pass"]').waitFor();
       // The Windows fixture has two ripe plots, a single worker, and no
@@ -711,8 +746,8 @@ module.exports = async function verifyNative(page, dir) {
       },load('crew'));
       console.log('Native remote hire',JSON.stringify(hire));
       // Exercise the WebAssembly HUD, not just the native channel above.
-      // An untargeted hire must still use the original center and cost the same.
-      const sheet = await page.evaluate(async ({snapshot,paid}) => {
+      // Select the remote center on the map, then verify the saved assignment.
+      const sheet = await page.evaluate(async ({snapshot,paid,target}) => {
         const hud = window.presentation.hud;
         let failure;
         const session = window.openCampaign({snapshot,tutorial:false,width:1280,height:720,
@@ -726,12 +761,17 @@ module.exports = async function verifyNative(page, dir) {
             if (failure) throw failure;
           };
           await draw();
-          for (const id of [15,70]) {
-            if (hud.panelInput(id)) throw Error('Premature order from reinforcement sheet');
+          const centers=start.defense.staffCenters;
+          const point=centers.find(row=>row[0]===target);
+          if(centers.length<2 || !point || !hud.camera(5,point[1],point[2]) || !hud.camera(3,10))
+            throw Error('No remote center to pick');
+          await draw();
+          for (const id of [15,6,70]) {
+            if (hud.panelInput(id,640,330)) throw Error('Premature order from reinforcement sheet');
             await draw();
           }
           const order = hud.panelInput(80);
-          if (order?.action !== 'extra' || 'targetId' in order || JSON.stringify(order.crew) !== '[1,0,0,0]')
+          if (order?.action !== 'extra' || order.targetId!==target || JSON.stringify(order.crew) !== '[1,0,0,0]')
             throw Error('Wrong reinforcement payload '+JSON.stringify(order));
           const hired = await player.issue(order);
           if (hired?.note || hired?.workers !== 5 || start.money-hired.money !== paid)
@@ -744,13 +784,13 @@ module.exports = async function verifyNative(page, dir) {
           const save = hud.panelInput(18);
           if (save?.action !== 'save') throw Error('Missing HUD save order');
           const state = JSON.parse((await player.issue(save)).save);
-          const center = state.structures.find(s=>s.kind==='center' && s.status==='intact');
+          const center = state.structures.find(s=>s.id===target && s.kind==='center' && s.status==='intact');
           if (!center || state.workers.at(-1).centerId !== center.id || state.workers.length !== 5 ||
               Number(state.ledger.balance.n)/Number(state.ledger.balance.d) !== hired.money)
-            throw Error('Default reinforcement changed when saving');
+            throw Error('Selected reinforcement changed when saving');
           return {center:center.id,paid,workers:hired.workers};
         } finally {session.close();}
-      },{snapshot:load('crew'),paid:hire.paid});
+      },{snapshot:load('crew'),paid:hire.paid,target:hire.center});
       console.log('Native HUD hire',JSON.stringify(sheet));
       await page.evaluate(()=>window.presentation.finish());
       await page.reload();

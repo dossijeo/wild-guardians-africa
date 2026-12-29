@@ -31,12 +31,13 @@ struct LiveHud {
     bool available = false, active = false, busy = false, paused = false, hiring = false, center = false,
          raid = false, extra = false;
     int speed = 1;
-    int youngWage = 40, olderWage = 30, hiringReserve = 0;
-    std::vector<LiveTarget> beasts, crops, harvest;
+    int youngWage = 40, olderWage = 30, hiringReserve = 0, extraReserve = 0;
+    std::vector<LiveTarget> beasts, crops, harvest, staffCenters;
     std::vector<LiveTarget> blessings, repairs, removals;
     // Orden WebGPU: shield, growth, multiply, attack.
     std::array<bool, 4> unlocked{}, enabled{};
     std::array<int, 5> capacity{}, cost{};
+    std::array<int, 8> seedPrices{};
     float cooldown = 0;
     bool canWall = false, canCenter = false, canBless = false, canRepair = false;
     std::string message;
@@ -164,7 +165,8 @@ class WorldControls {
         if (pointerAim && (u < 0 || v < 0 || u >= width || v >= height || itemAt(u, v) >= 0))
             return;
         if (tool >= 5) {
-            const auto &list = tool == 11 ? live.harvest
+            const auto &list = tool == 12 ? live.staffCenters
+                             : tool == 11 ? live.harvest
                              : tool == 10 ? live.removals
                              : tool == 9  ? live.repairs
                              : tool == 8  ? live.blessings
@@ -841,8 +843,12 @@ class WorldControls {
         }
         if (page == 2 || page == 6 || page == 7 || page == 8) {
             const auto grid = cards();
-            // The WebGPU crop picker sorts by price. Keep the actual balance IDs.
-            constexpr int order[] = {0, 2, 3, 4, 6, 1, 5, 7};
+            // Price is presentation order only. Commands always use species IDs.
+            std::array<int, 8> order{0,1,2,3,4,5,6,7};
+            if (page == 2) std::sort(order.begin(), order.end(), [&](int a,int b) {
+                if (live.seedPrices[a]!=live.seedPrices[b]) return live.seedPrices[a]<live.seedPrices[b];
+                return a<b;
+            });
             for (int i = 0; i < grid.count; i++) {
                 int id = page == 2 ? 40 + order[i] : (page == 6 ? 100 : page == 7 ? 110 : 120) + i;
                 if (id == 102 && !repairAvailable()) id = 103;
@@ -900,6 +906,15 @@ class WorldControls {
         }
         return false;
     }
+    bool canConfirmCrew() const {
+        if (!hireQuote().payable(hireFunds())) return false;
+        if (live.hiring) return true;
+        if (!live.extra) return false;
+        if (extraCenterId.empty()) return live.staffCenters.size() <= 1;
+        return std::any_of(live.staffCenters.begin(),live.staffCenters.end(),[&](const LiveTarget &c) {
+            return c.eligible && c.id==extraCenterId;
+        });
+    }
     bool editCrew(int id) {
         if (id >= 60 && id < 64) {
             crew[id - 60] = std::max(0, crew[id - 60] - 1);
@@ -912,8 +927,7 @@ class WorldControls {
             return true;
         }
         if (id == 80) {
-            const auto bill = hireQuote();
-            if (bill.payable(hireFunds()))
+            if (canConfirmCrew())
                 action = live.hiring ? "hire" : "extra";
             return true;
         }
@@ -990,9 +1004,13 @@ class WorldControls {
         if (id == 15) {
             if (live.extra) {
                 cancelPointer();
-                page = 3;
+                pointerAim = wallStarted = false;
+                feedback.clear();
                 crew = {};
                 extraCenterId.clear();
+                tool = live.staffCenters.size() > 1 ? 12 : 0;
+                page = tool ? 0 : 3;
+                if (live.staffCenters.size()==1) extraCenterId=live.staffCenters.front().id;
             }
             return;
         }
@@ -1131,6 +1149,7 @@ class WorldControls {
         }
         if (editCrew(id)) return;
         if (id == 81) {
+            if (page == 3) extraCenterId.clear();
             page = 0;
             return;
         }
@@ -1154,9 +1173,10 @@ class WorldControls {
         return wild::campaign::workforce::quote(crew, live.youngWage, live.olderWage,
                                                 live.hiring ? 0 : std::max(0., game->time));
     }
+    int crewReserve() const { return live.hiring ? live.hiringReserve : live.extraReserve; }
     int hireFunds() const {
         const int balance = standaloneHiring ? hiringBalance : game->money;
-        return live.hiring ? balance - live.hiringReserve : balance;
+        return balance - crewReserve();
     }
     int hireCost() const { return hireQuote().cost; }
     bool pickGround(float x, float y) { return groundAt(x, y, pointX, pointZ); }
@@ -1206,6 +1226,16 @@ class WorldControls {
         return performPick(x, y, [&] { return pickGround(x, y); });
     }
     template<class Ground> bool performPick(float x, float y, Ground ground) {
+        if (tool == 12) {
+            if (!live.extra) return false;
+            const auto *selected=targetAt(x,y,live.staffCenters);
+            if (!selected) return false;
+            extraCenterId=selected->id;
+            tool=0;
+            page=3;
+            pointerAim=showFocus=false;
+            return true;
+        }
         if (tool == 11) {
             if (!pickTarget(x,y,live.harvest)) return false;
             action = "harvest";
@@ -1314,6 +1344,7 @@ class WorldControls {
                         return true;
                     }
                     if (modal()) {
+                        if (page == 3) extraCenterId.clear();
                         page = 0;
                         showFocus = false;
                         return true;
@@ -1550,7 +1581,6 @@ class WorldControls {
             const char *es[] = {"Mijo", "Girasol", "Sorgo", "Maíz", "Batata", "Algodón", "Yuca", "Plátano"};
             const char *en[] = {"Millet",       "Sunflower", "Sorghum", "Maize",
                                 "Sweet potato", "Cotton",    "Cassava", "Banana"};
-            const int prices[] = {5, 18, 6, 8, 10, 100, 12, 150};
             const char *spES[] = {"Escudo", "Crecimiento", "Multiplicar", "Ataque"};
             const char *spEN[] = {"Shield", "Growth", "Multiply", "Attack"};
             const char *wallES[] = {"Zarzas", "Madera", "Adobe", "Reforzado", "Piedra"};
@@ -1571,7 +1601,7 @@ class WorldControls {
                     int n = id - 40;
                     icon = "hud-crop" + std::to_string(n);
                     label = english ? en[n] : es[n];
-                    detail = std::to_string(prices[n]);
+                    if (live.seedPrices[n]>0) detail = std::to_string(live.seedPrices[n]);
                 } else if (id == 100) {
                     icon = "hud-center";
                     label = english ? "Work center" : "Centro";
@@ -1695,8 +1725,8 @@ class WorldControls {
             const auto bill = hireQuote();
             text((english ? "Cost " : "Coste ") + std::to_string(bill.cost) + "  ·  " +
                      (english ? "Balance " : "Saldo ") + std::to_string(game->money) +
-                     (live.hiring && live.hiringReserve > 0
-                          ? (english ? "  ·  Reserved " : "  ·  Reserva ") + std::to_string(live.hiringReserve)
+                     (crewReserve() > 0
+                          ? (english ? "  ·  Reserved " : "  ·  Reserva ") + std::to_string(crewReserve())
                           : std::string{}),
                  W / 2, footer - 14, compactHiring() ? 13.f : 16.f, available,
                  bill.ended || bill.cost > hireFunds() ? 0x9c2012ff : 0x451e0fff);
@@ -1707,7 +1737,7 @@ class WorldControls {
                     if (showFocus && liveFocus == i.id)
                         ui.sprite("focus", r.x, r.y, r.w, r.h);
                 } else if (i.id == 80)
-                    button(i, english ? "Confirm" : "Confirmar", true, bill.payable(hireFunds()));
+                    button(i, english ? "Confirm" : "Confirmar", true, canConfirmCrew());
                 else if (i.id == 81)
                     button(i, english ? "Cancel" : "Cancelar");
                 else if (i.id == 84)
@@ -1816,6 +1846,7 @@ class WorldControls {
                       : tool == 4 ? (english ? "Choose shield location" : "Elige el lugar del escudo")
                       : tool == 7 ? (english ? "Choose a beast" : "Elige una bestia")
                       : tool == 8 ? (english ? "Choose a blessing target" : "Elige objetivo de bendición")
+                      : tool == 12 ? (english ? "Choose a work center for extra staff" : "Elige el centro que necesita refuerzos")
                       : tool == 11 ? (english ? "Pick a ripe crop to harvest first" : "Elige qué cultivo maduro cosechar primero")
                       : tool == 10 ? (english ? "Choose a wall section to remove" : "Elige el tramo que quieres retirar")
                       : tool == 9 ? (english ? "Choose a damaged structure" : "Elige una estructura dañada")

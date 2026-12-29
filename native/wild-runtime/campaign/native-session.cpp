@@ -158,7 +158,9 @@ struct NativeSession::State {
         if (workforce::hire(draft,order,workforce::model::terms,servingCenter) != workforce::HireResult::accepted)
             return false;
 
-        if (!extra && workforce::coins(draft.at("ledger"))<dawn::startupCost(game)) return false;
+        // Splitting the payroll into an initial shift and reinforcements
+        // must not spend the money needed to resume production.
+        if (workforce::coins(draft.at("ledger"))<dawn::startupCost(draft)) return false;
 
         // A daily shift can retain workers still finishing a previous job.
         // Match by identity, not by the size of yesterday's roster.
@@ -377,6 +379,14 @@ struct NativeSession::State {
         auto reply=workdayView(game,std::move(actors));
         if (reply.at("hiring")==true) reply["hiringReserve"]=dawn::startupCost(game);
         auto &defense=reply.at("defense");
+        static_assert(std::size(workforce::model::crops)==8);
+        for (const auto &crop:workforce::model::crops) defense["seedPrices"].push_back(crop.cost);
+        if (reply.at("extra")==true) {
+            defense["extraReserve"]=dawn::startupCost(game);
+            for (const auto &s:game.at("structures"))
+                if (s.at("kind")=="center" && s.at("status")=="intact")
+                    defense["staffCenters"].push_back(Json::array({s.at("id"),s.at("x"),s.at("z"),1.8,true}));
+        }
         if (Permissions(game).work()) {
             for (const auto &task:game.at("tasks"))
                 if (task.at("kind")=="harvest" && !workforce::present(task,"workerId") && !task.value("preferred",false))

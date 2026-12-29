@@ -166,7 +166,7 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
     };
     struct Case { int money; bool crate; bool noCenter=false,reachable=false; };
     constexpr Case cases[]={{29,true},{30,true},{34,true},{35,true},{30,false},{35,false},
-                     {64,false},{65,false},{65,true},{829,true},{830,true},{859,true},{860,true},
+                     {59,false},{60,false},{64,false},{65,false},{65,true},{80,false},{60,true,false,true},{829,true},{830,true},{859,true},{860,true},
                      {829,true,true},{830,true,true},{834,true,true},{835,true,true},{834,false,true},{835,false,true},{30,true,false,true}};
     for (Case test:cases) {
         auto slot=night;
@@ -194,13 +194,51 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
             const auto resumed=run.start(run.save());
             require(resumed.at("hiringReserve")==5,"lost seed on reload");
         }
-        if (test.money==64) {
-            const auto refused=run.send({{"action","hire"},{"crew",{0,0,1,1}}});
-            require(refused.at("hiring")==true && refused.at("money")==64 && refused.at("note")!="",
-                    "payroll consumed seed money");
+        if (!test.crate && test.money>=59 && test.money<=65) {
+            const auto open=run.save();
+            const auto both=run.send({{"action","hire"},{"crew",{0,0,1,1}}});
+            require((both.at("hiring")==false)==(test.money==65) &&
+                    both.at("money")==test.money-(test.money==65?60:0),"daily payroll threshold");
+            run.start(open);
         }
         const auto paid=run.send({{"action","hire"},{"crew",{0,0,1,0}}});
         require(paid.at("hiring")==false && paid.at("money")==test.money-30,"minimum hire failed");
+        if ((!test.crate && test.money>=59 && test.money<=80) || (test.reachable && test.money==60)) {
+            const auto before=run.save();
+            const auto &s=slot.at("structures").back();
+            const double x=s.at("x"),z=s.at("z");
+            const Json extra={{"action","extra"},{"crew",{0,0,0,1}},{"targetId",s.at("id")}};
+            if (test.money==80) {
+                bool built=false;
+                for (int j=0;j<12 && !built;++j) {
+                    const auto wall=run.send({{"action","wall"},{"startX",x-2},{"x",x+2},
+                                              {"startZ",z+3+j},{"z",z+3+j},{"material",0}});
+                    built=wall.at("note")=="";
+                }
+                require(built && run.start(run.save()).at("defense").at("extraReserve")==0,"missing wall credit");
+                const auto added=run.send(extra);
+                require(added.at("note")=="" && added.at("money")==0,"refundable wall ignored");
+                const auto target=added.at("defense").at("removals")[0][0];
+                require(run.send({{"action","removeWall"},{"targetId",target}}).at("money")==10,"refund unavailable");
+                require(run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}}).at("money")==5,
+                        "refund cannot pay for seed");
+                continue;
+            } else {
+                const auto restored=run.start(before);
+                require(restored.at("defense").at("extraReserve")==startup,"reserve lost on reopen");
+                const auto added=run.send(extra);
+                const bool accepted=test.money==65 || test.reachable;
+                require((added.at("note")=="")==accepted &&
+                        added.at("money")==test.money-(accepted?60:30),"split payroll bypass");
+                const auto after=run.save();
+                if (!accepted) for (auto key:{"ledger","workers","tasks","nextId"})
+                    require(before.at(key)==after.at(key),"denied reinforcement changed shift");
+                if (!test.reachable)
+                    require(run.send({{"action","plant"},{"crop",0},{"x",x-6},{"z",z}}).at("note")=="",
+                            "seed lost after split hire");
+            }
+            run.start(before);
+        }
         if (test.crate && !test.noCenter && !test.reachable)
             require(paid.at("defense").value("unservedCrate",false)==(test.money>=860),"unaffordable hint");
         if (test.reachable) {
@@ -247,7 +285,7 @@ void startupBudget(Replay &run,const nlohmann::json &night) {
                     "second seed spent the reserve");
         }
     }
-    std::cout<<"Startup budget: 20 canyon cases with accessible, stranded and missing produce\n";
+    std::cout<<"Startup budget: 24 canyon cases with accessible, stranded and missing produce\n";
 }
 
 // Start the alarm on a real carrying frame. The prepared target order and
@@ -393,6 +431,22 @@ void independentShift(Replay &run,const nlohmann::json &settled,nlohmann::json *
     const Json farm=run.save();
     const auto &center=farm.at("structures").back();
     check(center.at("villageId")==village.at("id"),"wrong supplier");
+    const auto offers=run.send({{"action","save"}}).at("defense").at("staffCenters");
+    check(offers.size()==2 && offers.back().at(0)==center.at("id") &&
+          offers.back().at(1)==center.at("x") && offers.back().at(2)==center.at("z"),"missing staffing destination");
+    for (size_t i=0;i<std::size(workforce::model::crops);++i) {
+        const auto opened=run.start(farm);
+        const auto &prices=opened.at("defense").at("seedPrices");
+        check(prices.size()==std::size(workforce::model::crops),"incomplete seed prices");
+        auto selected=sow;
+        selected["crop"]=i;
+        const auto bought=run.send(selected);
+        check(bought.at("note")=="" && bought.at("money").template get<int>()+prices.at(i).template get<int>()==
+              opened.at("money").template get<int>() &&
+              run.save().at("plants").back().at("species")==workforce::model::crops[i].species,
+              "displayed seed price or species differs from actual purchase");
+    }
+    run.start(farm);
     fieldService(run,farm);
     check(run.send(sow).at("note")=="","local seed rejected");
     check(run.send({{"action","extra"},{"crew",{1,0,0,0}},{"targetId",center.at("id")}}).at("workers")==1,

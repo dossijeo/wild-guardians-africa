@@ -509,6 +509,7 @@ int main() {
     c.action.clear();
     key(c, SDLK_C);
     check(c.bloqueaReloj(), "crop chooser blocks clock");
+    c.live.seedPrices={5,18,6,8,10,100,12,150};
     const int sorted[] = {40, 42, 43, 44, 46, 41, 45, 47};
     auto choices = c.testControls();
     check(choices.size() == 9, "all eight crops and close");
@@ -971,10 +972,18 @@ int main() {
                     {"crops",Rows::array()},{"beasts",Rows::array()},{"blessings",Rows::array()},
                     {"repairs",{{"repair-1",target.x,target.z,1.2,true}}},
                     {"removals",{{target.id,target.x,target.z,1.2,true,6,true}}}};
+    defense["seedPrices"]={10,6,6,8,5,100,12,150};
     auto loadDefense = [&] {
         wild::readHudDefense(c.live,defense,[&](float x,float z){return f.heightAt(x,z);});
     };
     loadDefense();
+    press(14);
+    auto repriced=c.testControls();
+    check(repriced.size()==9 && repriced[0][0]==44 && repriced[1][0]==41 && repriced[2][0]==42,
+          "updated prices sort by cost and species without changing identity");
+    press(44);
+    check(c.crop==4, "repriced crop retains its species");
+    key(c, SDLK_ESCAPE);
     check(c.live.removals.size()==1 && c.live.removals.front().refund==6 && c.live.removals.front().blessed,
           "read authoritative removal terms");
     press(13);
@@ -1045,10 +1054,59 @@ int main() {
     press(14);
     press(48);
     defense.erase("harvest");
+    defense.erase("seedPrices");
     loadDefense();
+    check(c.live.seedPrices[4]==0, "missing catalog does not retain previous seed prices");
     key(c, SDLK_RETURN);
     check(c.live.harvest.empty() && c.action.empty(), "harvest offer withdrawn before pick");
     key(c, SDLK_ESCAPE);
+    defense["staffCenters"]={{"home",target.x+30,target.z,1.8,true},{"remote",target.x,target.z,1.8,true}};
+    loadDefense();
+    c.live.extra=true;
+    g.time=0;
+    press(15);
+    check(c.targeting() && !c.bloqueaReloj(),"choose where to send additional staff");
+    repairTouch.type = SDL_EVENT_FINGER_DOWN;
+    c.event(repairTouch);
+    repairTouch.type = SDL_EVENT_FINGER_UP;
+    c.event(repairTouch);
+    check(c.bloqueaReloj() && c.extraCenterId=="remote","picked remote center");
+    press(70);
+    press(80);
+    check(c.action=="extra" && c.extraCenterId=="remote" && c.testHireCost()==40, "reinforce selected center");
+    c.action.clear();
+    c.extraAccepted();
+    check(c.extraCenterId.empty(),"accepted crew clears destination");
+    press(15);
+    key(c, SDLK_RETURN);
+    press(70);
+    defense["staffCenters"].erase(1);
+    loadDefense();
+    press(80);
+    check(c.action.empty(),"no fallback assignment after center loss");
+    key(c, SDLK_ESCAPE);
+    press(15);
+    check(c.bloqueaReloj() && c.extraCenterId=="home", "single center opens hiring directly");
+    const int priorBalance=g.money;
+    defense["extraReserve"]=5;
+    loadDefense();
+    press(73);
+    g.money=34;
+    press(80);
+    check(c.action.empty() && c.bloqueaReloj(),"extra hire cannot consume first seed");
+    g.money=35;
+    press(80);
+    check(c.action=="extra" && c.extraCenterId=="home","extra hire leaves exactly one seed");
+    c.action.clear();
+    defense.erase("extraReserve");
+    loadDefense();
+    g.money=30;
+    press(80);
+    check(c.action=="extra","previous reserve clears when no longer needed");
+    g.money=priorBalance;
+    c.action.clear();
+    press(81);
+    check(c.extraCenterId.empty(),"cancel clears destination");
     WorldFrame village = f;
     village.items.push_back({});
     g.biome = 0;

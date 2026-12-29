@@ -8,6 +8,8 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
     d.at("enabled").get_to(h.enabled);
     d.at("capacity").get_to(h.capacity);
     d.at("cost").get_to(h.cost);
+    h.seedPrices.fill(0);
+    if (d.contains("seedPrices")) d.at("seedPrices").get_to(h.seedPrices);
     h.canCenter = d.at("canCenter");
     h.unservedCrate = d.value("unservedCrate",false);
     h.canWall = d.at("canWall");
@@ -32,6 +34,9 @@ template <class Json, class Height> void readHudDefense(LiveHud &h, const Json &
                 list.push_back(std::move(t));
         }
     };
+    h.extraReserve=d.value("extraReserve",0);
+    h.staffCenters.clear();
+    if (d.contains("staffCenters")) targets("staffCenters", h.staffCenters);
     targets("beasts", h.beasts);
     targets("crops", h.crops);
     h.harvest.clear();
